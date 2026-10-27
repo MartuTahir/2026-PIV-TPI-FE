@@ -1,23 +1,29 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../core/http';
 
 import { SectionRestrictionConfiguration } from './course-section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
 
 class HttpGenericServiceStub {
   readonly resourceRef = {} as HttpResourceRef<unknown>;
-  readonly resource = vi.fn<(requestFactory: () => string | undefined) => HttpResourceRef<unknown>>(
-    () => this.resourceRef,
-  );
+  readonly resource = vi.fn<
+    (requestFactory: () => HttpResourceRequest | string | undefined) => HttpResourceRef<unknown>
+  >(() => this.resourceRef);
   readonly put = vi.fn((_endpoint: string, _body: string, _options: unknown): Observable<unknown> =>
     of({}),
   );
-  readonly get = vi.fn((_endpoint: string): Observable<unknown> => of({}));
+  readonly get = vi.fn((_endpoint: string, _options?: unknown): Observable<unknown> => of({}));
+}
+
+/** Every request of the service lets its screen show the failure: none raises the global toast. */
+function isQuiet(options: unknown): boolean {
+  const context = (options as { context?: HttpContext } | undefined)?.context;
+  return context?.get(SKIP_ERROR_TOAST) === true;
 }
 
 describe('SectionRestrictionsService', () => {
@@ -40,20 +46,25 @@ describe('SectionRestrictionsService', () => {
     service.listSections(() => 'cohort-1');
     const requestFactory = http.resource.mock.calls[0][0];
 
-    expect(requestFactory()).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
+    const request = requestFactory() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
+    expect(isQuiet(request)).toBe(true);
   });
 
   it('builds the restriction query from the section id signal', () => {
     service.restrictions(() => 'section-1');
     const requestFactory = http.resource.mock.calls[0][0];
 
-    expect(requestFactory()).toBe('/course/course-sections/section-1/restrictions');
+    const request = requestFactory() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-sections/section-1/restrictions');
+    expect(isQuiet(request)).toBe(true);
   });
 
   it('retrieves restrictions by section id for read-only summaries', () => {
     service.getRestrictions('section-1').subscribe();
 
-    expect(http.get).toHaveBeenCalledWith('/course/course-sections/section-1/restrictions');
+    expect(http.get.mock.calls[0][0]).toBe('/course/course-sections/section-1/restrictions');
+    expect(isQuiet(http.get.mock.calls[0][1])).toBe(true);
   });
 
   it('unwraps the standard API response envelope when reading restrictions', () => {
@@ -84,10 +95,11 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put.mock.calls[0]).toEqual([
+    expect(http.put.mock.calls[0].slice(0, 2)).toEqual([
       '/course/course-sections/section-1/restrictions',
       configuration,
     ]);
+    expect(isQuiet(http.put.mock.calls[0][2])).toBe(true);
   });
 
   it('keeps requiredSectionId in the completed-section condition', () => {
@@ -104,7 +116,7 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put.mock.calls[0]).toEqual([
+    expect(http.put.mock.calls[0].slice(0, 2)).toEqual([
       '/course/course-sections/section-1/restrictions',
       configuration,
     ]);

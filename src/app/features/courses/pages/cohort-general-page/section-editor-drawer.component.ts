@@ -98,6 +98,11 @@ import { BIOME_LABEL } from '../../../roadmap/ui/labels';
 /** Tabs of the section drawer. */
 type SectionTab = 'identity' | 'rules';
 
+/** A failure the roadmap store already reported with its own toast. */
+class StoreReportedError {
+  constructor(readonly cause: unknown) {}
+}
+
 /**
  * Editor of a Courses section from the course content page: its settings, its map biome, the
  * group/date visibility filter and the unlock rules of the roadmap unit, in the same drawer the
@@ -548,7 +553,10 @@ export class SectionEditorDrawerComponent implements OnInit {
           this.saved.emit();
           this.closed.emit();
         },
-        error: (error: unknown) => this.saveError.set(this.errorText(error)),
+        // The roadmap store already toasts a failed rules save: the drawer only stays open.
+        error: (error: unknown) => {
+          if (!(error instanceof StoreReportedError)) this.saveError.set(this.errorText(error));
+        },
       });
   }
 
@@ -584,7 +592,7 @@ export class SectionEditorDrawerComponent implements OnInit {
           subscriber.next();
           subscriber.complete();
         },
-        error => subscriber.error(error),
+        error => subscriber.error(new StoreReportedError(error)),
       );
     });
   }

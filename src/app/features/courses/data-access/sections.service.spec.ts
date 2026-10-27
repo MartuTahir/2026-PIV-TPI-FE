@@ -5,6 +5,7 @@ import { Observable, of } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { SectionsService } from './sections.service';
 import {
   DEFAULT_SECTION_SETTINGS,
@@ -102,6 +103,18 @@ describe('SectionsService', () => {
       () => 50,
     );
     expect(http.resourceEndpoint).toBe('/course/course-cohorts/cohort-1/sections?page=2&size=50');
+    expect(http.resourceContext).toBeUndefined();
+  });
+
+  it('lists the sections without the global toast for a screen that shows the failure', () => {
+    service.listCohortSections(
+      () => 'cohort-1',
+      () => 0,
+      () => 50,
+      { quiet: true },
+    );
+    expect(http.resourceEndpoint).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
+    expect(http.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('pauses the list request when there is no cohort id', () => {
@@ -135,7 +148,9 @@ describe('SectionsService', () => {
 
     expect(http.lastPost?.endpoint).toBe('/course/course-cohorts/cohort-1/sections');
     expect(http.lastPost?.body).toEqual({ title: 'Nueva', isVisible: false });
-    expect(http.lastPost?.options?.context).toBeUndefined();
+    // The screens show the failure themselves; the case conversion still applies.
+    expect(http.lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(http.lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('creates a subsection through the section endpoint with its parent identifier', () => {
@@ -162,7 +177,9 @@ describe('SectionsService', () => {
 
     expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-1');
     expect(http.lastPut?.body).toEqual({ title: 'Editada', description: 'd', isVisible: true });
-    expect(http.lastPut?.options?.context).toBeUndefined();
+    // The screens show the failure themselves; the case conversion still applies.
+    expect(http.lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('replaces settings with the quoted If-Match revision', () => {
@@ -173,7 +190,9 @@ describe('SectionsService', () => {
       'Content-Type': 'application/json',
       'If-Match': '"4"',
     });
-    expect(http.lastPut?.options?.context).toBeUndefined();
+    // The screens show the failure themselves; the case conversion still applies.
+    expect(http.lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('patches settings without sending a complete document', () => {
@@ -194,12 +213,15 @@ describe('SectionsService', () => {
 
     expect(http.lastPut?.endpoint).toBe('/course/course-cohorts/cohort-1/sections/order');
     expect(http.lastPut?.body).toEqual({ orderedSectionIds: ['a', 'b', 'c'] });
-    expect(http.lastPut?.options?.context).toBeUndefined();
+    // The screens show the failure themselves; the case conversion still applies.
+    expect(http.lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('deletes (baja) a section by id', () => {
     service.deleteSection('sec-2').subscribe();
     expect(http.deleteEndpoint).toBe('/course/course-sections/sec-2');
+    expect(http.deleteOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('marks a section as completed for the enrolled student', () => {
