@@ -357,8 +357,9 @@ export class AuthService {
     return this.http.post<void>(API.secondaryEmailConfirm, body);
   }
 
+  /** The reset screen explains its failure. */
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
-    return this.http.post<void>(API.passwordResetConfirm, body);
+    return this.http.post<void>(API.passwordResetConfirm, body, { context: skipErrorToast() });
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {
