@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../core/http';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import { CsvImportResult } from './csv-import.models';
@@ -33,9 +33,12 @@ class HttpStub {
   lastPostBody: unknown = null;
   postResponse: Observable<unknown> = of({});
 
-  post<T, B>(endpoint: string, body: B): Observable<T> {
+  lastPostOptions: RequestOptions | undefined;
+
+  post<T, B>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     this.lastPostEndpoint = endpoint;
     this.lastPostBody = body;
+    this.lastPostOptions = options;
     return this.postResponse as Observable<T>;
   }
 }
@@ -77,6 +80,8 @@ describe('RosterUploadService', () => {
     expect(http.lastPostEndpoint).toBe('/course/course-cohorts/cohort-1/student-roster/entries');
     expect(http.lastPostEndpoint).not.toBe('/course/course-cohorts/cohort-1/students');
     expect(http.lastPostBody).toEqual({ institutionalEmail: 'a@utn.edu.ar' });
+    // The roster modal shows the failure itself.
+    expect(http.lastPostOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('escapes the cohort id in the manual endpoint', () => {
@@ -102,6 +107,8 @@ describe('RosterUploadService', () => {
     expect(http.lastPostEndpoint).toBe('/course/course-cohorts/cohort-1/student-template');
     expect(http.lastPostBody).toBeInstanceOf(FormData);
     expect((http.lastPostBody as FormData).get('file')).toBeInstanceOf(File);
+    // The roster modal and the CSV import page show the failure themselves.
+    expect(http.lastPostOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('uses the shared text of the status when the service sends a code', async () => {

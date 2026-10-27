@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
 import {
   ApiError,
@@ -143,8 +143,11 @@ export class RosterUploadService {
       return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = MANUAL_ENROLLMENT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
+    // The roster modal shows the failure (or the "already listed" notice) itself.
     return this.httpService
-      .post<RawStudentRosterEntryDto, ManualEnrollmentRequest>(endpoint, payload)
+      .post<RawStudentRosterEntryDto, ManualEnrollmentRequest>(endpoint, payload, {
+        context: skipErrorToast(),
+      })
       .pipe(
         map(() => addedResult()),
         catchError(error => {
@@ -177,16 +180,19 @@ export class RosterUploadService {
     const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();
     formData.append('file', file, file.name);
-    return this.httpService.post<RawStudentRosterUploadSummaryDto>(endpoint, formData).pipe(
-      map(raw => normalizeCsvImportResult(raw)),
-      catchError(error =>
-        throwError(
-          () =>
-            new RosterUploadError(
-              rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.processCsv'),
-            ),
+    // The roster modal and the CSV import page show the failure themselves.
+    return this.httpService
+      .post<RawStudentRosterUploadSummaryDto>(endpoint, formData, { context: skipErrorToast() })
+      .pipe(
+        map(raw => normalizeCsvImportResult(raw)),
+        catchError(error =>
+          throwError(
+            () =>
+              new RosterUploadError(
+                rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.processCsv'),
+              ),
+          ),
         ),
-      ),
-    );
+      );
   }
 }

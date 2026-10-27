@@ -143,19 +143,27 @@ export class CoursesService {
     );
   }
 
-  /** Regenerates the invitation code for an active or draft Course Cohort. */
+  /**
+   * Regenerates the invitation code for an active or draft Course Cohort. Quiet: the
+   * participants page shows the failure next to the code.
+   */
   regenerateInvitationCode(cohortId: string): Observable<CourseCohortResponse> {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       {},
+      inlineErrorOptions(),
     );
   }
 
-  /** Replaces the invitation code with a custom one chosen by the professor or manager. */
+  /**
+   * Replaces the invitation code with a custom one chosen by the professor or manager. Quiet:
+   * the code modal shows the failure (a taken code, 409, included).
+   */
   setInvitationCode(cohortId: string, invitationCode: string): Observable<CourseCohortResponse> {
     return this.httpService.put<CourseCohortResponse, SetInvitationCodeRequest>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       { invitationCode },
+      inlineErrorOptions(),
     );
   }
 

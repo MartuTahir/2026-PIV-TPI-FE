@@ -38,6 +38,7 @@ export class CohortParticipantsService {
     role: () => string = () => '',
     page: () => number = () => 0,
     size: () => number = () => 100,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
@@ -60,7 +61,8 @@ export class CohortParticipantsService {
       }
 
       const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
-      return `${endpoint}?${params.toString()}`;
+      const url = `${endpoint}?${params.toString()}`;
+      return options.quiet ? { url, context: skipErrorToast() } : url;
     });
   }
 
@@ -100,6 +102,7 @@ export class CohortParticipantsService {
     cohortId: string,
     professorId: string,
     payload: UpdateCohortProfessorStatusRequest,
+    options: { quiet?: boolean } = {},
   ): Observable<CohortParticipant> {
     if (!cohortId) {
       return throwError(() => new Error('Falta el identificador del curso.'));
@@ -113,7 +116,11 @@ export class CohortParticipantsService {
       encodeURIComponent(cohortId),
     ).replace('{professorId}', encodeURIComponent(professorId));
 
-    return this.httpService.patch<CohortParticipant>(endpoint, payload);
+    return this.httpService.patch<CohortParticipant>(
+      endpoint,
+      payload,
+      options.quiet ? { context: skipErrorToast() } : undefined,
+    );
   }
 
   /**

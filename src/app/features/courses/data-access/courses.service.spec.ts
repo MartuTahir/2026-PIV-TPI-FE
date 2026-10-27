@@ -99,9 +99,12 @@ class HttpGenericServiceStub {
   putEndpoint = '';
   putBody: unknown;
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  putOptions: RequestOptions | undefined;
+
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putEndpoint = endpoint;
     this.putBody = body;
+    this.putOptions = options;
     return of({ id: 'cohort-1', invitationCode: 'MI-CODIGO' } as T);
   }
 }
@@ -196,6 +199,8 @@ describe('CoursesService', () => {
     service.regenerateInvitationCode('cohort-uuid-123').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
+    // The participants page shows the failure next to the code.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('puts the custom invitation code to the invitation code endpoint', () => {
@@ -208,6 +213,8 @@ describe('CoursesService', () => {
     // camelCase here: caseConverterInterceptor sends it as { invitation_code }.
     expect(httpService.putBody).toEqual({ invitationCode: 'MI-CODIGO' });
     expect(invitationCode).toBe('MI-CODIGO');
+    // The code modal shows the failure, a taken code included.
+    expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends patch request to activateCourseCohort endpoint', () => {
