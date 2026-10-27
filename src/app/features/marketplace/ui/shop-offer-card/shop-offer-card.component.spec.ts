@@ -151,22 +151,26 @@ describe('ShopOfferCardComponent', () => {
     });
 
     it.each([
-      ['soldOut', 'Agotada'],
-      ['unavailable', 'No disponible'],
-      ['courseClosed', 'Curso cerrado'],
-      ['maxLivesReached', 'Máximo de vidas'],
-    ])('is a disabled "%s" label that never buys, whatever the coins say', (input, label) => {
-      const bought = vi.fn();
-      const root = render({ compact: true, lack: 50, [input]: true });
-      fixture.componentInstance.buy.subscribe(bought);
+      ['soldOut', 'Agotada', true],
+      ['unavailable', 'No disponible', true],
+      ['courseClosed', 'Curso cerrado', true],
+      ['maxLivesReached', 'Máximo de vidas', true],
+      ['livesRoom', 'Supera el máximo', 2],
+    ])(
+      'is a disabled "%s" label that never buys, whatever the coins say',
+      (input, label, value) => {
+        const bought = vi.fn();
+        const root = render({ compact: true, lack: 50, [input]: value });
+        fixture.componentInstance.buy.subscribe(bought);
 
-      buyButton(root).click();
+        buyButton(root).click();
 
-      expect(buyButton(root).textContent?.trim()).toBe(label);
-      expect(buyButton(root).disabled).toBe(true);
-      expect(notes(root)).not.toContain('Te faltan');
-      expect(bought).not.toHaveBeenCalled();
-    });
+        expect(buyButton(root).textContent?.trim()).toBe(label);
+        expect(buyButton(root).disabled).toBe(true);
+        expect(notes(root)).not.toContain('Te faltan');
+        expect(bought).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('notes', () => {
@@ -175,9 +179,13 @@ describe('ShopOfferCardComponent', () => {
       expect(notes(root)).toBe('Ya tenés el máximo de vidas de este curso');
     });
 
-    it('shows partial lives notice when partialLives is set', () => {
-      expect(notes(render({ compact: true, partialLives: 1 }))).toBe('Solo vas a recibir 1 vida');
-      expect(notes(render({ compact: true, partialLives: 2 }))).toBe('Solo vas a recibir 2 vidas');
+    it('says how many lives are left to the maximum when the offer grants more', () => {
+      expect(notes(render({ compact: true, livesRoom: 1 }))).toBe(
+        'Solo te falta 1 vida para el máximo',
+      );
+      expect(notes(render({ compact: true, livesRoom: 2 }))).toBe(
+        'Solo te faltan 2 vidas para el máximo',
+      );
     });
 
     it('shows the stock when it is limited', () => {
@@ -257,6 +265,19 @@ describe('ShopOfferCardComponent', () => {
         }
       },
     );
+
+    it.each([
+      [{ maxLivesReached: true }, 'Ya tenés el máximo de vidas de este curso', 'Máximo de vidas'],
+      [{ livesRoom: 1 }, 'Solo te falta 1 vida para el máximo', 'Supera el máximo'],
+    ])('says why the lives cap blocks the row: %j', (inputs, reason, label) => {
+      const root = render({ view: 'list', ...inputs });
+      const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
+
+      expect(state).toContain(reason);
+      expect(state).not.toContain('Disponible');
+      expect(buyButton(root).textContent?.trim()).toBe(label);
+      expect(buyButton(root).disabled).toBe(true);
+    });
 
     it('keeps the full long name accessible and the expiry beside the price', () => {
       const name = 'Escudo protector con un nombre extraordinariamente largo '.repeat(2);

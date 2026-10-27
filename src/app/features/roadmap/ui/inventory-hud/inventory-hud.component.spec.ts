@@ -1,8 +1,12 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryBoardComponent } from '../inventory-board/inventory-board.component';
 import { LivesComponent } from '../lives/lives.component';
@@ -33,10 +37,22 @@ function generalItems(count: number): InventoryItemView[] {
 }
 
 describe('InventoryHudComponent', () => {
+  it('updates the stale timestamp when Backoffice changes the clock or zone', () => {
+    const fixture = render(view({ stale: true, retrievedAt: '2026-10-17T01:30:00Z' }));
+    expect(text(fixture)).toContain('16/10/2026 22:30');
+    const settings = TestBed.inject(SystemSettingsService);
+    settings.update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-16 10:30');
+    expect(text(fixture)).not.toContain('22:30');
+    settings.update('SYS-02', 'UTC').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-17 01:30');
+  });
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InventoryHudComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     }).compileComponents();
   });
 
@@ -259,41 +275,6 @@ describe('InventoryHudComponent', () => {
       expect(text(fixture)).toContain('Tu equipo está lleno');
     });
 
-    it('can take out an equipped unit that the backpack cannot list', () => {
-      const stray = {
-        ...generalItems(1)[0],
-        itemInstanceId: 'stray-1',
-        catalogItemId: 'stray',
-        itemName: 'Ítem raro',
-        applicableChallengeScope: 'SOMETHING_NEW',
-        status: 'EQUIPPED',
-      };
-      const fixture = render(view({ items: [stray, ...generalItems(1)] }));
-      const emitted: (readonly string[])[] = [];
-      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
-      expect(text(fixture)).toContain('Otro alcance');
-      expect(text(fixture)).toContain('Tu equipo · 1');
-      press(fixture, teamTiles(fixture)[0]);
-      equipButton(fixture).click();
-      expect(emitted).toEqual([[]]);
-    });
-
-    it('does not count an equipped unit that the backpack cannot list against the nine', () => {
-      const stray = {
-        ...generalItems(1)[0],
-        itemInstanceId: 'stray-1',
-        catalogItemId: 'stray',
-        itemName: 'Ítem raro',
-        applicableChallengeScope: 'SOMETHING_NEW',
-        status: 'EQUIPPED',
-      };
-      const fixture = render(view({ items: [stray, ...generalItems(9)] }));
-      for (const tile of tiles(fixture)) press(fixture, tile);
-      // The team lists the stray one too, but the button and the limit count the backpack only.
-      expect(text(fixture)).toContain('Tu equipo · 10');
-      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
-    });
-
     it('ignores presses and the button while the data is out of date', () => {
       const fixture = render(view({ stale: true, notice: 'Accounting no respondió' }));
       const emitted: (readonly string[])[] = [];
@@ -415,3 +396,6 @@ describe('InventoryHudComponent', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

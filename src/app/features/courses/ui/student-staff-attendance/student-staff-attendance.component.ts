@@ -11,14 +11,13 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -43,13 +42,12 @@ const PAGE_SIZE = 10;
     AttendanceStatusChipComponent,
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    GenericTitle,
     TPipe,
   ],
   templateUrl: './student-staff-attendance.component.html',
@@ -67,6 +65,19 @@ export class StudentStaffAttendanceComponent {
 
   /** Asks the page to reload the attendance. */
   readonly retry = output<void>();
+
+  /** One line under the title while the section is closed: classes given and classes missed. */
+  protected readonly summary = computed<string>(() => {
+    this.i18n.lang();
+    const classes = this.classes();
+    if (this.state() !== 'ready' || !classes || classes.length === 0) {
+      return '';
+    }
+    return this.i18n.t('dashboard.studentProgress.staff.attendanceClasses.summary', {
+      classes: classes.length,
+      absences: classes.filter(mark => !mark.present).length,
+    });
+  });
 
   protected readonly pageSize = PAGE_SIZE;
 

@@ -11,9 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { RouterOutlet } from '@angular/router';
 
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
@@ -36,19 +34,6 @@ import { AuthStageController } from './auth-stage.controller';
 })
 export class AuthStage {
   protected readonly controller = inject(AuthStageController);
-
-  private readonly router = inject(Router);
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(event => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
-  /** Login steps keep the mascot. The staff invitation uses the same card without it. */
-  protected readonly showMascot = computed(
-    () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
-  );
 
   private readonly mascot = viewChild(MascotComponent);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');

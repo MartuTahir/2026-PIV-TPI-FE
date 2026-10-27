@@ -35,6 +35,49 @@ app-challenge-rich-text-field .rt-bar generic-button {
   display: inline-flex;
 }
 
+/* Preview popover. Its panel renders in the kit's overlay, outside this host, and this component
+   has no view encapsulation: scope the rules to the kit popover panel so they reach nothing else. */
+.tpi-popover-panel .rt-preview-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tpi-popover-panel .rt-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.tpi-popover-panel .rt-preview-head button {
+  border: 0;
+  background: none;
+  color: var(--tpi-text);
+  cursor: pointer;
+  font-size: var(--fs-title-2);
+}
+
+.tpi-popover-panel .rt-preview-frame {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+
+  /* The long page scrolls inside the frame; the popover clamps itself to the viewport. */
+  height: min(480px, 60dvh);
+  border: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--tpi-surface);
+}
+
+app-challenge-rich-text-field .rt-preview-toggle:focus-visible,
+.tpi-popover-panel .rt-preview-head button:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn {
   min-width: 26px;
   width: 26px;
@@ -139,8 +182,8 @@ app-challenge-rich-text-field .rt-doc generic-textarea textarea.tpi-control {
   outline: none;
 }
 
-/* Preview close button */
-app-challenge-rich-text-field .rt-preview-head generic-button button.tpi-btn {
+/* Preview close button, last: it is more specific than the toolbar button rules above. */
+.tpi-popover-panel .rt-preview-head generic-button button.tpi-btn {
   width: 28px;
   height: 28px;
   padding: 0;

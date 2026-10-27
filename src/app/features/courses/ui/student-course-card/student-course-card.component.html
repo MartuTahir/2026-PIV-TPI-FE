@@ -1,3 +1,4 @@
+<!-- ui-review: The primary/gold actions are mutually exclusive across views and adventure state. -->
 @if (view() === 'summary') {
   <article
     class="grid-card tile-card tpi-card tpi-studs summary-card"
@@ -37,15 +38,14 @@
       <div class="summary-actions">
         <generic-button
           block
-          class="action-roadmap"
-          variant="gold"
+          variant="primary"
           size="sm"
           type="button"
-          [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
-          (click)="openRoadmap.emit(course().id)"
+          [ariaLabel]="enterLabel() + ': ' + course().name"
+          (click)="opened.emit(course().id)"
         >
-          <generic-icon name="star" [size]="14" />
-          {{ 'courses.card.roadmap' | t }}
+          {{ enterLabel() }}
+          <generic-icon name="arrow-right" [size]="16" />
         </generic-button>
       </div>
     </footer>
@@ -110,7 +110,6 @@
           </generic-button>
         } @else {
           <generic-button
-            class="action-roadmap"
             variant="gold"
             size="sm"
             type="button"
@@ -123,13 +122,13 @@
         }
         <a
           genericButton
-          variant="secondary"
+          variant="ghost"
           size="sm"
+          iconOnly
           [routerLink]="['/ranking', course().id]"
           [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
         >
           <generic-icon name="trophy" [size]="16" />
-          {{ 'courses.card.ranking' | t }}
         </a>
       </div>
     </div>
@@ -187,9 +186,39 @@
     </header>
 
     <div class="tile-body">
-      @if (course().description) {
-        <p class="course-description">{{ course().description }}</p>
-      }
+      <div #slotEl class="course-description-slot">
+        @if (course().description; as desc) {
+          @if (isTruncated()) {
+            <generic-popover
+              [triggerLabel]="'courses.studentCard.fullDescription' | t: { name: course().name }"
+              [panelLabel]="'courses.studentCard.fullDescription' | t: { name: course().name }"
+              placement="top"
+              [width]="300"
+              [open]="popoverOpen()"
+              (openChange)="onOpenChange($event)"
+              (mouseenter)="onTriggerMouseEnter()"
+              (mouseleave)="onTriggerMouseLeave()"
+              (focusin)="onTriggerFocusIn()"
+              (focusout)="onTriggerFocusOut()"
+              (closed)="onPopoverClosed()"
+            >
+              <p popoverTrigger #descEl class="course-description">
+                {{ desc }}
+              </p>
+
+              <div
+                class="course-popover-panel"
+                (mouseenter)="onPanelMouseEnter()"
+                (mouseleave)="onPanelMouseLeave()"
+              >
+                <p class="course-popover-text">{{ desc }}</p>
+              </div>
+            </generic-popover>
+          } @else {
+            <p #descEl class="course-description">{{ desc }}</p>
+          }
+        }
+      </div>
 
       @if (course().stats; as stats) {
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
@@ -212,7 +241,6 @@
       } @else {
         <generic-button
           block
-          class="action-roadmap"
           variant="gold"
           size="sm"
           type="button"
@@ -225,15 +253,13 @@
       }
       <a
         genericButton
-        block
-        class="action-ranking"
-        variant="secondary"
+        variant="ghost"
         size="sm"
+        iconOnly
         [routerLink]="['/ranking', course().id]"
         [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
       >
         <generic-icon name="trophy" [size]="16" />
-        {{ 'courses.card.ranking' | t }}
       </a>
     </footer>
   </article>

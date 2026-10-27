@@ -210,7 +210,14 @@ describe('TheoryBankPageComponent', () => {
         { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
-        { provide: CohortContextFacade, useValue: { cohort: courseCohort } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: courseCohort,
+            isLoading: (): boolean => false,
+            error: (): null => null,
+          },
+        },
       ],
     });
   });
@@ -555,7 +562,7 @@ describe('TheoryBankPageComponent', () => {
   it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
     const page = render();
 
-    expect(pageText()).toContain('Importar desde archivo');
+    expect(pageText()).toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
   });
 

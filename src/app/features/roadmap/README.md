@@ -260,6 +260,31 @@ mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequi
 - **Código**: la lógica pura —orden, armado del árbol, validación del XP y resumen— está en
   `domain/requirement-picker.ts` y sus pruebas en `requirement-picker.spec.ts`.
 
+### Selector de prerrequisitos dentro del editor del nodo
+
+La pestaña «Reglas» de `EntityEditorDialogComponent` (que abre el editor de nodos de `RoadmapSectionNodesComponent`)
+usa `PrerequisitePickerComponent` y elige con el mismo modelo que el grafo del mapa:
+
+- **Candidatos**: `domain/prerequisite-options.ts` arma el árbol desde `store.sections()` con `withSubsections`: todos
+  los nodos obligatorios del curso —sin importar la unidad ni el orden, PR #1424— y, además, cada unidad y
+  subsección como elemento propio. Quedan afuera el nodo dueño de la regla, los nodos opcionales y los boundary.
+  Un candidato que cerraría un ciclo `requires` se muestra deshabilitado con el motivo, salvo que ya estuviera
+  guardado, para poder quitarlo.
+- **Modo selección**: la pestaña tiene un botón «Elegir prerrequisitos»; mientras está activo el drawer no se cierra
+  con un clic afuera (`dismissable` en `false`) y `Esc` sale del modo sin descartar lo elegido. Un clic simple en
+  una unidad o subsección la abre o cierra; `Ctrl`/`Cmd` + clic suma o quita cualquier elemento (nodo, unidad o
+  subsección), igual que `Enter`/`Espacio` en la fila enfocada; un clic simple en un nodo también lo suma o quita.
+  «Terminar selección» vuelve al modo normal conservando lo elegido. Fuera del modo la lista es de solo lectura:
+  todas las secciones abiertas y ningún clic cambia nada.
+- **Estado visible**: los elegidos llevan contorno de acento, número de orden y `aria-pressed`; nunca depende solo
+  del color.
+- **Panel y acción final**: `RequirementsRulePanelComponent` lista lo elegido con su ×, el selector Y/O con dos o
+  más y la acción «Crear regla» / «Crear grupo de reglas» (operadores mezclados). El contorno es transitorio:
+  confirmar, terminar, descartar o cerrar el drawer lo apagan; lo elegido queda en la regla hasta «Guardar», y
+  descartar o cerrar además la devuelven a lo que el nodo tenía guardado. El árbol `RuleGroup` se usa cuando hay
+  grupos, XP mínimo o cuando la regla nombra una sección (el contrato resuelve el tipo de la hoja `{ elementId }`
+  por id).
+
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 
@@ -274,6 +299,15 @@ editor de lista redirigen ahí.
 
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
   usa desde la UI y se puede borrar.
+
+## Requerimiento del editor de grafo unificado
+
+La especificación del editor docente está documentada en dos archivos complementarios:
+
+- [Requerimiento de integración](../../../../docs/roadmap/graph-editor-requirements.md): alcance, diferencias con la implementación actual, reglas vigentes y criterios de aceptación específicos del repositorio.
+- [Handoff completo de implementación](../../../../docs/roadmap/graph-editor-handoff.md): composición visual, interacciones, casos extremos, modelos propuestos, fixture, pruebas y código de referencia de la visualización.
+
+El requerimiento de integración prevalece sobre las suposiciones históricas del prototipo. Documentar esta pantalla no significa que ya esté implementada ni que su contrato completo esté desplegado en el backend.
 
 ## Pendiente para integrarlo en el monolito
 

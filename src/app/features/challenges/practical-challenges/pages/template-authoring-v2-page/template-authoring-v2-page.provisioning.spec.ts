@@ -1,4 +1,6 @@
 import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
@@ -7,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   AUTHORING_DRAFT_VERSION,
@@ -28,8 +31,12 @@ import {
   TemplateRefExpectation,
 } from '../../data-access/challenge-authoring.models';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { PracticalAuthoringService } from '../../data-access/practical-authoring.service';
+import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent provisioning', () => {
@@ -112,8 +119,53 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     });
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
   const toast = { info: vi.fn(), error: vi.fn() };
+  // A settled 204 (`null`) is the discovery answer: no actionable pending proposal.
+  const pendingProposal = {
+    ...resource(),
+    hasValue: (): boolean => true,
+    value: (): unknown => null,
+  };
+  const copilotApi = {
+    proposal: resource(),
+    pendingProposal,
+    operation: resource(),
+    snapshot: resource(),
+    selectProposal: vi.fn(),
+    clearProposal: vi.fn(),
+    reloadProposal: vi.fn(),
+    selectPendingProposal: vi.fn(),
+    clearPendingProposal: vi.fn(),
+    reloadPendingProposal: vi.fn(),
+    selectOperation: vi.fn(),
+    clearOperation: vi.fn(),
+    reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
+    createOperation: vi.fn(),
+    decideProposal: vi.fn(),
+  };
+  const copilotPoller = {
+    operation: signal(undefined),
+    polling: signal(false),
+    lastError: signal(undefined),
+    proposalId: signal(undefined),
+    observe: vi.fn(),
+    stop: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
@@ -168,6 +220,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.templateResourceRefs.mockReturnValue([]);
     api.syncTemplate.mockReset();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       writable: true,
@@ -184,12 +241,26 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         removeListener: vi.fn(),
       })),
     });
+    TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+      set: {
+        providers: [
+          ChallengeProvisioningPoller,
+          { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+        ],
+      },
+    });
+    // jsdom cannot run Monaco; the empty template keeps the component inputs available
+    // without creating an editor that installs a window-level clipboard listener.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),
@@ -205,6 +276,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   });
 
   afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
     vi.useRealTimers();
   });
 
@@ -237,7 +310,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(saveDisabled()).toBe(true);
-    expect(host().querySelector('#save-hint')?.textContent).toContain('verificando');
+    expect(host().querySelector('#save-hint')).toBeNull();
+    saveControl().focus();
+    fixture.detectChanges();
+    expect(tooltipOf(saveControl())?.textContent).toContain('verificando');
   });
 
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
@@ -247,13 +323,17 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
-    // The blocked Save stays keyboard reachable and points at its persistent reason.
+    // The blocked Save stays keyboard reachable and explains itself in a tooltip on focus.
     expect(saveControl().disabled).toBe(false);
     expect(saveControl().getAttribute('aria-disabled')).toBe('true');
-    expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
-    const hint = host().querySelector<HTMLElement>('#save-hint');
-    expect(hint?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().hasAttribute('aria-describedby')).toBe(false);
+    expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
+    fixture.detectChanges();
+    const tooltip = tooltipOf(saveControl());
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     expect(document.activeElement).toBe(saveControl());
     expect(saveButton().hasAttribute('title')).toBe(false);
     saveControl().click();
@@ -842,9 +922,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a creation failure that arrives while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
-      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(fixture.componentInstance.activeTab()).toBe('preview');
       expect(
         host()
           .querySelector<HTMLElement>('.provisioning-banners')
@@ -862,7 +942,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a missing challenge when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -874,7 +954,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces denied access when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -915,33 +995,38 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       );
     });
 
-    it('keeps the blocked Save reason associated even before there is something to save', () => {
+    it('keeps the blocked Save reason available on focus even before there is something to save', () => {
       render({ status: 'PROVISIONING' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+      saveControl().focus();
+      fixture.detectChanges();
+      let tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
 
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     });
 
-    it('keeps the failed creation reason associated with Save while there is nothing to save', () => {
+    it('keeps the failed creation reason available on focus while there is nothing to save', () => {
       render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'Reintentá la creación del repositorio',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
+      fixture.detectChanges();
+      const tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
       expect(document.activeElement).toBe(saveControl());
       expect(saveDisabled()).toBe(true);
     });

@@ -1,0 +1,83 @@
+<div class="item-filters">
+  <generic-search-field
+    [label]="'entityEditor.itemList.search' | t"
+    [placeholder]="'entityEditor.itemList.searchPlaceholder' | t"
+    [clearLabel]="'challengePool.clear' | t"
+    [value]="search()"
+    (valueChange)="search.set($event)"
+  />
+  <generic-select
+    [label]="'entityEditor.itemList.type' | t"
+    [options]="typeOptions()"
+    [value]="typeFilter()"
+    (valueChange)="setTypeFilter($event)"
+  />
+</div>
+
+@if (filteredRows().length === 0) {
+  <p class="list-empty">{{ 'entityEditor.itemList.emptyFilter' | t }}</p>
+} @else {
+  <div class="select-all">
+    <generic-checkbox
+      [label]="'entityEditor.allowedItemsSelectAll' | t"
+      [checked]="allSelected()"
+      (checkedChange)="setAll($event)"
+    />
+  </div>
+  <!-- ui-kit#162: selectable list of the catalog, until the kit has a filterable listbox. -->
+  <div class="item-table">
+    <!-- Column titles; hidden from readers, each option already says what it holds. -->
+    <div class="item-columns" aria-hidden="true">
+      <span></span>
+      <span>{{ 'entityEditor.itemList.columns.icon' | t }}</span>
+      <span>{{ 'entityEditor.itemList.columns.name' | t }}</span>
+      <span>{{ 'entityEditor.itemList.columns.type' | t }}</span>
+      <span>{{ 'entityEditor.itemList.columns.effect' | t }}</span>
+    </div>
+    <div
+      class="item-list"
+      role="listbox"
+      aria-multiselectable="true"
+      [attr.aria-label]="'entityEditor.allowedItems' | t"
+    >
+      @for (row of filteredRows(); track row.key) {
+        <button
+          #option
+          type="button"
+          genericButton
+          variant="quiet"
+          class="item-option"
+          [class.selected]="isSelected(row)"
+          role="option"
+          [attr.aria-selected]="isSelected(row)"
+          [attr.tabindex]="tabIndexOf(row)"
+          (focus)="onOptionFocus(row)"
+          (keydown)="onListKeydown($event)"
+          (click)="toggle(row)"
+        >
+          <!-- Painted tick: the row is the control and aria-selected already announces it. -->
+          <span class="item-check" aria-hidden="true">
+            @if (isSelected(row)) {
+              <generic-icon name="check" [size]="12" />
+            }
+          </span>
+          <span class="item-icon">
+            <generic-item-icon
+              [kind]="row.kind"
+              [tier]="row.tier ?? 1"
+              [variant]="row.variant ?? 'default'"
+              [size]="28"
+            />
+          </span>
+          <strong class="item-name">{{ row.name }}</strong>
+          <span class="item-badge">
+            <generic-badge tone="neutral" appearance="soft" size="sm">
+              {{ 'entityEditor.itemList.types.' + row.type | t }}
+            </generic-badge>
+          </span>
+          <span class="item-effect">{{ row.effectLabel }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}

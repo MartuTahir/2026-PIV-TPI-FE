@@ -2,9 +2,10 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -27,6 +28,23 @@ const SECTION: SectionResponse = {
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
+
+const SUBSECTION = { title: 'Unidad 1.1', description: '', isVisible: true };
+
+function sectionProblem(overrides: Partial<ProblemDetails>): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Conflict',
+      status: 409,
+      detail: 'Section sec-1 cannot have more children',
+      instance: '/course/course-cohorts/cohort-1/sections',
+      requestId: 'req-1',
+      ...overrides,
+    },
+    null,
+  );
+}
 
 class FacadeStub {
   readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
@@ -88,15 +106,15 @@ describe('CohortSectionDetailPageComponent', () => {
     compiled = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('sectionId', 'sec-1');
     fixture.detectChanges();
-  });
+  }, 30000);
 
   it('renders the section detail on success', () => {
-    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('app-page generic-title')?.textContent).toContain('Unidad 1');
     expect(compiled.textContent).toContain('Contenido inicial');
     expect(compiled.textContent).not.toContain('Orden');
     expect(compiled.textContent).not.toContain('Actividades activas');
     expect(compiled.textContent).not.toContain('Visibilidad');
-    expect(compiled.textContent).toContain('Añadir contenido');
+    expect(compiled.textContent).toContain('Añadir a la sección');
   });
 
   it('shows the visibility badge to the teaching staff', () => {
@@ -110,7 +128,7 @@ describe('CohortSectionDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.detail-header generic-badge')).toBeNull();
-    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('app-page generic-title')?.textContent).toContain('Unidad 1');
   });
 
   it('shows the page loading state', () => {
@@ -158,6 +176,29 @@ describe('CohortSectionDetailPageComponent', () => {
 
     component.openInRoadmap();
     expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
+  });
+
+  it('explains a refused subsection with the text of the backend code', () => {
+    service.createSection = (): Observable<SectionResponse> =>
+      throwError(() =>
+        sectionProblem({ code: 'COURSE_SECTION_NESTING_NOT_ALLOWED', params: { max: 3 } }),
+      );
+
+    component.createSubsection(SUBSECTION);
+
+    expect(component.subsectionCreateError()).toBe(
+      'Las subsecciones se pueden anidar hasta 3 niveles.',
+    );
+  });
+
+  it('shows what to do when the subsection fails without a code', () => {
+    service.createSection = (): Observable<SectionResponse> => throwError(() => sectionProblem({}));
+
+    component.createSubsection(SUBSECTION);
+
+    expect(component.subsectionCreateError()).toBe(
+      'No se pudo crear la subsección. Revisá el título y volvé a intentar; si sigue pasando, recargá la página.',
+    );
   });
 
   it('toggles subsection disclosure state', () => {

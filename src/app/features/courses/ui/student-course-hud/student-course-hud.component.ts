@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericIcon, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   StudentCourseStats,
@@ -27,6 +28,7 @@ import {
 })
 export class StudentCourseHudComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly stats = input.required<StudentCourseStats>();
   readonly courseId = input.required<string>();
@@ -34,18 +36,14 @@ export class StudentCourseHudComponent {
 
   protected readonly iconSize = computed(() => (this.layout() === 'row' ? 14 : 16));
   protected readonly formattedCoins = computed(() =>
-    new Intl.NumberFormat(this.i18n.locale()).format(this.stats().coins),
+    this.regionalFormat.number(this.stats().coins),
   );
 
   protected readonly hasXpMetrics = computed(() => hasXpMetrics(this.stats()));
   protected readonly xpPercent = computed(() => xpPercent(this.stats()));
 
-  protected readonly displayXp = computed(() => {
-    const rawXp = this.stats().xp;
-    if (rawXp === null || rawXp === undefined) {
-      return `0 ${this.i18n.t('courses.studentCard.xp')}`;
-    }
-    const formatted = new Intl.NumberFormat(this.i18n.locale()).format(rawXp);
-    return `${formatted} ${this.i18n.t('courses.studentCard.xp')}`;
-  });
+  protected readonly displayXp = computed(
+    () =>
+      `${this.regionalFormat.number(this.stats().xp ?? 0)} ${this.i18n.t('courses.studentCard.xp')}`,
+  );
 }

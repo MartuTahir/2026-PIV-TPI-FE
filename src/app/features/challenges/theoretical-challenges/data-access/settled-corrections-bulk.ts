@@ -96,15 +96,12 @@ export function calculateBulkImpact(
 
   for (const item of items) {
     const currentCents = toScaleCents(item.currentScore, item.gradeScale);
-    let targetCents = 0;
-
-    if (mode === 'FULL_SCORE') {
-      targetCents = toScaleCents(item.points, item.gradeScale);
-    } else if (mode === 'ZERO') {
-      targetCents = 0;
-    } else {
-      targetCents = typedTargetCents ?? 0;
-    }
+    const targetCents =
+      mode === 'FULL_SCORE'
+        ? toScaleCents(item.points, item.gradeScale)
+        : mode === 'ZERO'
+          ? 0
+          : (typedTargetCents ?? 0);
 
     const diffCents = targetCents - currentCents;
     if (diffCents === 0) {
@@ -184,12 +181,7 @@ export function summarizeBulkErrors(
 
   const summaries: BulkErrorSummaryItem[] = [];
   for (const [code, count] of counts.entries()) {
-    let message = '';
-    if (code === 'unknown') {
-      message = i18n.t('rectifyAnswers.bulk.errors.unknown');
-    } else {
-      message = i18n.t(`rectifyAnswers.bulk.errors.${code}`);
-    }
+    const message = i18n.t(`rectifyAnswers.bulk.errors.${code}`);
     summaries.push({ code, message, count });
   }
 

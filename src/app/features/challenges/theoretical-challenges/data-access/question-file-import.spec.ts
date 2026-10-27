@@ -102,6 +102,8 @@ describe('HU108 - question file import rules', () => {
     ['PREGUNTAS.CSV', 10, undefined],
     ['preguntas.xlsx', 10, undefined],
     ['PREGUNTAS.XLSX', 10, undefined],
+    ['respaldo.json', 10, undefined],
+    ['RESPALDO.JSON', 10, undefined],
     ['banco.xml', 10, undefined],
     ['banco.gift', 10, undefined],
     ['banco.txt', 10, undefined],

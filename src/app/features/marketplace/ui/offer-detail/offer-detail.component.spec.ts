@@ -178,19 +178,19 @@ describe('OfferDetailComponent', () => {
     expect(callout?.textContent).toContain('Ya tenés el máximo de vidas de este curso');
   });
 
-  it('shows partial lives info callout when partialLives is set', () => {
-    fixture.componentRef.setInput('partialLives', 1);
+  it('warns that the offer cannot be bought when it grants more lives than are left', () => {
+    fixture.componentRef.setInput('livesRoom', 1);
     fixture.detectChanges();
 
-    const callout1 = host.querySelector('generic-callout[tone="info"]');
+    const callout1 = host.querySelector('generic-callout[tone="warning"]');
     expect(callout1).not.toBeNull();
-    expect(callout1?.textContent).toContain('Solo vas a recibir 1 vida');
+    expect(callout1?.textContent).toContain('(te falta 1), así que no podés comprarla');
 
-    fixture.componentRef.setInput('partialLives', 2);
+    fixture.componentRef.setInput('livesRoom', 2);
     fixture.detectChanges();
 
-    const callout2 = host.querySelector('generic-callout[tone="info"]');
-    expect(callout2?.textContent).toContain('Solo vas a recibir 2 vidas');
+    const callout2 = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout2?.textContent).toContain('(te faltan 2), así que no podés comprarla');
   });
 
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {

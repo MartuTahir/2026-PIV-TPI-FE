@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -16,7 +17,6 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
@@ -75,6 +76,13 @@ export interface PickerStateChange {
   firstPage: boolean;
 }
 
+/** How many students of a course are in each zone, shown on its ranking card. */
+export interface CourseStandingCounts {
+  promo: number;
+  regular: number;
+  risk: number;
+}
+
 /** One year of the page, with how many courses that year has in all the pages. */
 interface YearGroup {
   year: string;
@@ -99,7 +107,6 @@ interface YearGroup {
     AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -115,6 +122,7 @@ interface YearGroup {
 })
 export class RankingCoursePickerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Courses of the user, as `/course/course-cohorts/me` lists them. */
   readonly courses = input.required<readonly CourseCohortItem[]>();
@@ -122,6 +130,8 @@ export class RankingCoursePickerComponent {
   readonly student = input(false);
   /** Query params of the page's URL, where the picker's state lives. */
   readonly params = input<ParamMap>(convertToParamMap({}));
+  /** Staff-only zone counts per course, loaded by the ranking page. */
+  readonly standings = input<ReadonlyMap<string, CourseStandingCounts>>(new Map());
 
   /** A filter, order, view or page change, for the page to write in the URL. */
   readonly stateChange = output<PickerStateChange>();
@@ -140,9 +150,9 @@ export class RankingCoursePickerComponent {
     const value = this.params().get('sort');
     return SORTS.includes(value as PickerSort) ? (value as PickerSort) : 'recent';
   });
-  protected readonly showArchived = computed(
-    () => !this.student() && this.params().get('archived') === '1',
-  );
+  /** Local copy of the switch: it applies even before the URL round-trip comes back. */
+  private readonly archived = linkedSignal(() => this.params().get('archived') === '1');
+  protected readonly showArchived = computed(() => !this.student() && this.archived());
   protected readonly view = computed<ViewMode>(() => {
     const value = this.params().get('view');
     return value === 'cards' || value === 'list' ? value : readRankingPickerView();
@@ -173,11 +183,8 @@ export class RankingCoursePickerComponent {
   }
 
   private readonly all = computed<PickerCourse[]>(() => {
-    const month = new Intl.DateTimeFormat(this.i18n.locale(), { month: 'short', year: 'numeric' });
-    const when = (date: string | undefined): string => {
-      const time = date ? Date.parse(date) : NaN;
-      return isNaN(time) ? '' : month.format(time);
-    };
+    const when = (date: string | undefined): string =>
+      date && !Number.isNaN(Date.parse(date)) ? this.regional.date(date) : '';
     return this.courses()
       .filter(course => !this.student() || course.status === 'ACTIVE')
       .map(course => {
@@ -296,6 +303,7 @@ export class RankingCoursePickerComponent {
   }
 
   protected onArchived(checked: boolean): void {
+    this.archived.set(checked);
     this.update({ archived: checked ? '1' : null });
   }
 
@@ -310,6 +318,7 @@ export class RankingCoursePickerComponent {
 
   protected clearFilters(): void {
     this.searchText.set('');
+    this.archived.set(false);
     this.update({ q: null, year: null, archived: null });
   }
 

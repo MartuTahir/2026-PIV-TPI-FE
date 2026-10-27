@@ -76,14 +76,6 @@
               [(value)]="context.to"
               [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
             />
-            @if (activityType() === 'periods') {
-              <generic-select
-                [label]="'courseAiCredits.period.granularity' | t"
-                [options]="granularityOptions()"
-                [value]="context.granularity()"
-                (valueChange)="context.setGranularity($event)"
-              />
-            }
             <generic-button type="submit" variant="primary">
               {{ 'aiCredits.period.apply' | t }}
             </generic-button>
@@ -118,7 +110,10 @@
           data.availability.status !== 'NOT_ENFORCED' &&
           data.availability.status !== 'CHECK_ON_REQUEST'
         ) {
-          <app-credit-availability [availability]="data.availability" />
+          <app-credit-availability
+            [availability]="data.availability"
+            [showInitialization]="data.availability.status !== 'INITIALIZATION_REQUIRED'"
+          />
         }
         <p>
           {{
@@ -126,27 +121,19 @@
               | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
           }}
         </p>
-        @if (activityType() === 'usage' || activityType() === 'periods') {
-          <app-course-credit-physical
-            [report]="data.physical"
-            [breakdown]="activityType() === 'periods' ? 'periods' : 'domains'"
-          />
-        }
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />
       }
-      @if (activityType() === 'MOVEMENTS' || activityType() === 'RESERVATIONS') {
-        <app-course-credit-history
-          [items]="historyCurrent() ? cursor.historyItems() : []"
-          [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
-          [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
-          [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
-          [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
-          [view]="view()"
-          (more)="cursor.moreHistory()"
-          (retry)="cursor.retryHistory()"
-        />
-      }
+      <app-course-credit-history
+        [items]="historyCurrent() ? cursor.historyItems() : []"
+        [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
+        [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
+        [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
+        [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
+        [view]="view()"
+        (more)="cursor.moreHistory()"
+        (retry)="cursor.retryHistory()"
+      />
       @if (displayed(); as data) {
         <section [attr.aria-label]="'courseAiCredits.layout.accountDetails' | t">
           <div class="filter-content">
@@ -160,7 +147,11 @@
               data.availability.status === 'NOT_ENFORCED' ||
               data.availability.status === 'CHECK_ON_REQUEST'
             ) {
-              <app-credit-availability [availability]="data.availability" />
+              <!-- A course without limits never opens accounts: its "not open yet" says nothing. -->
+              <app-credit-availability
+                [availability]="data.availability"
+                [showInitialization]="data.availability.status !== 'NOT_ENFORCED'"
+              />
             }
           </div>
         </section>

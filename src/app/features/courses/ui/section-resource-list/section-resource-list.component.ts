@@ -1,15 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCheckbox,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { CourseContent } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  isPrivateRepository,
+  repositoryName,
+} from '../../data-access/course-content.models';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
 } from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+import { RepositoryFolderTreeComponent } from '../repository-folder-tree/repository-folder-tree.component';
 
 /** Part a row plays while a node of the unit is marked: the node, one it needs, or neither. */
 export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
@@ -38,11 +57,13 @@ export interface ResourceEntry {
   selector: 'app-section-resource-list',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCheckbox,
     GenericIcon,
     GenericSpinner,
     PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     TPipe,
   ],
   template: `
@@ -84,17 +105,23 @@ export interface ResourceEntry {
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (content.type === 'GITHUB_REPO') {
+                    <!-- A repository opens its folders under its row, without leaving the page. -->
+                    <generic-button
+                      class="resource-title-link"
+                      variant="link"
+                      size="sm"
+                      [ariaExpanded]="isExpanded(row)"
+                      (click)="toggleExpanded(row)"
+                    >
+                      {{ titleOf(row) }}
+                    </generic-button>
                   } @else if (opensInViewer(content)) {
                     <generic-button
                       class="resource-title-link"
                       variant="link"
                       size="sm"
-                      [ariaLabel]="
-                        (content.type === 'FILE'
-                          ? 'courses.resourceList.openFileAria'
-                          : 'courses.resourceList.openVideoAria'
-                        ) | t: { title: titleOf(row) }
-                      "
+                      [ariaLabel]="openAriaKey(content) | t: { title: titleOf(row) }"
                       (click)="openFileRequested.emit(content)"
                     >
                       {{ titleOf(row) }}
@@ -113,13 +140,17 @@ export interface ResourceEntry {
                     <span class="resource-title">{{ titleOf(row) }}</span>
                   }
                   @if (info?.state === 'blocked') {
-                    <span class="resource-state-label">
+                    <generic-badge tone="gold" size="sm" class="resource-status-badge">
                       {{ 'courses.resourceList.blocked' | t }}
-                    </span>
+                    </generic-badge>
                   } @else if (info?.state === 'resolved') {
-                    <span class="resource-state-label resource-state-read">
-                      {{ 'courses.resourceList.read' | t }}
-                    </span>
+                    <generic-badge tone="success" size="sm" class="resource-status-badge">
+                      {{ 'studentNodeStatus.read' | t }}
+                    </generic-badge>
+                  } @else if (info?.state === 'available') {
+                    <generic-badge tone="neutral" size="sm" class="resource-status-badge">
+                      {{ 'studentNodeStatus.pendingReading' | t }}
+                    </generic-badge>
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
@@ -139,6 +170,15 @@ export interface ResourceEntry {
                   [checked]="completionChecked()"
                   [disabled]="completionDisabled()"
                   (checkedChange)="completionRequested.emit()"
+                />
+              }
+              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+                <app-repository-folder-tree
+                  class="repository-contents"
+                  [contentId]="content.id"
+                  [cohortId]="content.courseCohortId"
+                  [sectionId]="content.courseSectionId"
+                  [label]="'courses.repositoryTree.aria' | t: { title: titleOf(row) }"
                 />
               }
             </li>
@@ -175,6 +215,9 @@ export interface ResourceEntry {
     }
     .completion-control {
       justify-self: end;
+    }
+    .repository-contents {
+      grid-column: 1 / -1;
     }
     ul {
       display: grid;
@@ -237,6 +280,15 @@ export interface ResourceEntry {
       min-width: 0;
       align-items: center;
       gap: var(--space-2);
+    }
+    .resource-title,
+    .resource-title-link {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .resource-status-badge {
+      margin-left: auto;
+      flex-shrink: 0;
     }
     .resource-read-icon,
     .resource-state-label.resource-state-read {
@@ -312,9 +364,37 @@ export class SectionResourceListComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  /** Files and YouTube or Vimeo videos open in the viewer; any other address opens in a new tab. */
+  /** Keys of the repository rows open under their title; all start closed. */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  protected isExpanded(row: ResourceEntry): boolean {
+    return this.expanded().has(row.key);
+  }
+
+  protected toggleExpanded(row: ResourceEntry): void {
+    const next = new Set(this.expanded());
+    if (next.has(row.key)) next.delete(row.key);
+    else next.add(row.key);
+    this.expanded.set(next);
+  }
+
+  /**
+   * Files, YouTube or Vimeo videos and GitHub repositories open in their viewer; any other address
+   * opens in a new tab.
+   */
   protected opensInViewer(content: CourseContent): boolean {
-    return content.type === 'FILE' || contentPreviewKindOf(content) === 'video';
+    return (
+      content.type === 'FILE' ||
+      content.type === 'GITHUB_REPO' ||
+      contentPreviewKindOf(content) === 'video'
+    );
+  }
+
+  /** Accessible name of the open action: what kind of thing it opens. */
+  protected openAriaKey(content: CourseContent): string {
+    if (content.type === 'FILE') return 'courses.resourceList.openFileAria';
+    if (content.type === 'GITHUB_REPO') return 'courses.resourceList.openRepositoryAria';
+    return 'courses.resourceList.openVideoAria';
   }
 
   protected iconName(content: CourseContent): ContentIconName {
@@ -347,6 +427,8 @@ export type ContentIconName = 'pdf' | 'folder' | 'link' | 'video';
 export function contentIconName(content: CourseContent): ContentIconName {
   if (content.type === 'LINK') return 'link';
   if (content.type === 'VIDEO_EXTERNAL') return 'video';
+  // The kit has no repository icon: a repository reads as a folder of files.
+  if (content.type === 'GITHUB_REPO') return 'folder';
   return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
 }
 
@@ -354,6 +436,15 @@ export function contentIconName(content: CourseContent): ContentIconName {
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
+  if (content.type === 'GITHUB_REPO') {
+    const name = repositoryName(content);
+    if (name && isPrivateRepository(content)) {
+      return i18n.t('courses.resourceList.repositoryPrivate', { name });
+    }
+    return name
+      ? i18n.t('courses.resourceList.repository', { name })
+      : i18n.t('courses.resourceList.repositoryUnnamed');
+  }
   return i18n.t('courses.resourceList.file', { size: fileSize(i18n, content.size) });
 }
 

@@ -1,7 +1,10 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { convertToParamMap, provideRouter, type Params } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { RankingCoursePickerComponent } from './ranking-course-picker.component';
@@ -42,7 +45,11 @@ function open(
   TestBed.configureTestingModule({
     imports: [RankingCoursePickerComponent],
     // Any path resolves: the card's routerLink navigates on a plain click, as it does in the app.
-    providers: [provideRouter([{ path: '**', children: [] }]), provideSpanishI18n()],
+    providers: [
+      provideSystemSettingsTesting(),
+      provideRouter([{ path: '**', children: [] }]),
+      provideSpanishI18n(),
+    ],
   });
   const fixture = TestBed.createComponent(RankingCoursePickerComponent);
   fixture.componentRef.setInput('courses', courses);
@@ -197,14 +204,14 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('opens the ranking from the kit button stretched over the card, without an arrow', () => {
+  it('opens the ranking from the whole card, not from a nested button', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
-    const link = el.querySelector<HTMLAnchorElement>('.course a.course-cta')!;
+    const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
-    expect(link.hasAttribute('genericbutton')).toBe(true);
-    expect(link.textContent?.trim()).toBe('Ver ranking');
-    expect(link.getAttribute('aria-label')).toBe('Ver ranking de Algoritmos');
+    expect(link.textContent).toContain('Algoritmos');
+    expect(link.textContent).toContain('Ver ranking de Algoritmos');
+    expect(link.querySelector('a, button')).toBeNull();
 
     // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
@@ -233,3 +240,6 @@ describe('RankingCoursePickerComponent', () => {
     expect(input.value).toBe('algo');
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

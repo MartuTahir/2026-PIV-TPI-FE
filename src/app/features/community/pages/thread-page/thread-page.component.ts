@@ -13,7 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import {
@@ -137,6 +137,7 @@ export class ThreadPageComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -768,7 +769,11 @@ export class ThreadPageComponent implements OnInit {
     this.moderation.confirmDelete(
       _id => {
         this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
-        this.showPageToast('success', this.i18n.t('community.thread.deleteConfirm.successPost'));
+        // Untracked toast: it must outlive the thread, which is left for the forum feed.
+        this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+        void this.router.navigate(['/courses', this.cohortId(), 'community'], {
+          queryParams: { foro: this.post()?.forumId ?? null },
+        });
       },
       id => {
         this.answers.update(list =>

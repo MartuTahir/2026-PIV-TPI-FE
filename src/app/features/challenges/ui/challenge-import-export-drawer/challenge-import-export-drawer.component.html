@@ -1,10 +1,12 @@
-<generic-modal
+<!-- Without a backdrop, as in the design: the form stays visible and usable beside it. -->
+<generic-drawer
+  side="right"
+  size="md"
+  [modal]="false"
   [open]="open()"
   (openChange)="openChange.emit($event)"
-  (closed)="close()"
   [title]="'challengeCreate.io.title' | t"
   [closeLabel]="'common.actions.close' | t"
-  size="md"
 >
   <generic-tabs
     #ioTabs
@@ -149,7 +151,7 @@
               </generic-button>
               <generic-button
                 id="dlPrompt"
-                variant="link"
+                variant="secondary"
                 size="sm"
                 (click)="downloadPrompt($event.target)"
               >
@@ -214,15 +216,9 @@
       {{ 'common.actions.cancel' | t }}
     </generic-button>
     @if (activeTab() === 'load' && result()?.ok) {
-      <generic-button
-        variant="primary"
-        size="sm"
-        id="impApply"
-        class="io-modal-apply"
-        (click)="applyImport()"
-      >
+      <generic-button variant="primary" size="sm" id="impApply" (click)="applyImport()">
         {{ 'challengeCreate.io.apply' | t }}
       </generic-button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

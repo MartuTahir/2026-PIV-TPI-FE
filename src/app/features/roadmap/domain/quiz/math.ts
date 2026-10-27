@@ -31,8 +31,8 @@ export function genQuestion(seed: string): Question {
   const r = rng(hash(seed));
   const pick = (n: number): number => Math.floor(r() * n);
   const kind = pick(3);
-  let text = '';
-  let answer = 0;
+  let text: string;
+  let answer: number;
   if (kind === 0) {
     const a = 2 + pick(11);
     let b = 2 + pick(9);

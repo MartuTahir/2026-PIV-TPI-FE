@@ -1,6 +1,6 @@
 export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED';
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
-export type ParameterOrigin = 'MICROSERVICE' | 'MANUAL';
+export type ParameterOrigin = 'DECLARED' | 'MANUAL';
 export type ParameterReadiness = 'READY' | 'PLANNED';
 
 /**

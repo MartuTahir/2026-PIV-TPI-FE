@@ -165,6 +165,22 @@ export interface PlanPrompt {
   readonly approvedAt: string | null;
 }
 
+/**
+ * Whether two prompts are the same text for the model: the rules it receives, the criterion and
+ * guidance it is given and the schema it must answer with. Approving a saved prompt is only
+ * the same decision as the one shown when every part matches.
+ */
+export function isSamePrompt(
+  shown: Pick<PlanPrompt, 'systemInstructions' | 'inputJson' | 'outputSchemaJson'>,
+  saved: Pick<PlanPrompt, 'systemInstructions' | 'inputJson' | 'outputSchemaJson'>,
+): boolean {
+  return (
+    shown.systemInstructions === saved.systemInstructions &&
+    shown.inputJson === saved.inputJson &&
+    shown.outputSchemaJson === saved.outputSchemaJson
+  );
+}
+
 /** `GET /versions/{id}/prompts` entry. */
 export interface PlanPromptEntry {
   readonly planVersionId: string;

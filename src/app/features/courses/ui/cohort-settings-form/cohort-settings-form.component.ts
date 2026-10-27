@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -107,6 +108,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   invitationLinkTtlHours: 'enrollment',
   registrationAlertDays: 'advanced',
   aiEnabled: 'ai',
+  authoringEnabled: 'ai',
 };
 
 /**
@@ -421,6 +423,12 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             @if (aiSwitch() && aiCalibrationHint()) {
               <p class="hint">{{ aiCalibrationHint() }}</p>
             }
+            <generic-switch
+              [label]="'courses.settings.authoringSwitch' | t"
+              [hint]="authoringHint()"
+              [disabled]="locked() || aiSwitch() !== true"
+              [(checked)]="authoringSwitch"
+            />
             <ng-content select="[settingsAi]" />
           </div>
         </app-cohort-settings-section>
@@ -514,6 +522,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
 })
 export class CohortSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -531,6 +540,8 @@ export class CohortSettingsFormComponent {
   readonly aiEnabled = input(true);
   /** The saved preference is waiting for an active calibration. */
   readonly aiRequested = input(false);
+  /** Whether the cohort keeps the practical-authoring preference, as saved. Missing means off. */
+  readonly authoringEnabled = input(false);
   /** Reminder shown while AI is turned on and the calibration is not approved yet. */
   readonly aiCalibrationHint = input('');
   /** Message of the last failed save, shown in the save bar. */
@@ -599,9 +610,21 @@ export class CohortSettingsFormComponent {
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
   readonly aiSwitch = linkedSignal(() => this.aiEnabled());
+  readonly authoringSwitch = linkedSignal(() => this.authoringEnabled());
   readonly registrationAlertDays = linkedSignal(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
+
+  /**
+   * Explains that authoring needs the course AI. The saved preference stays as is when AI
+   * is off, so the hint tells the effective availability without resetting it.
+   */
+  readonly authoringHint = computed(() => {
+    this.i18n.lang();
+    return this.authoringSwitch() && !this.aiSwitch()
+      ? this.i18n.t('courses.settings.authoringNeedsAiHint')
+      : this.i18n.t('courses.settings.authoringHint');
+  });
 
   readonly submitHint = signal('');
 
@@ -826,6 +849,9 @@ export class CohortSettingsFormComponent {
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
     if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
+    if (this.authoringSwitch() !== this.authoringEnabled()) {
+      changes.authoringEnabled = this.authoringSwitch();
+    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -891,6 +917,13 @@ export class CohortSettingsFormComponent {
               ? 'courses.settings.sections.ai.pending'
               : 'courses.settings.sections.ai.on'
             : 'courses.settings.sections.ai.off',
+        ),
+        this.i18n.t(
+          this.authoringSwitch()
+            ? this.aiSwitch()
+              ? 'courses.settings.sections.ai.authoringOn'
+              : 'courses.settings.sections.ai.authoringNeedsAi'
+            : 'courses.settings.sections.ai.authoringOff',
         ),
       ]),
       advanced: withPending('advanced', [
@@ -993,15 +1026,9 @@ export class CohortSettingsFormComponent {
     ];
   }
 
-  /** Formats an ISO date (`yyyy-MM-dd`) as a short date in the active language. */
+  /** Formats an ISO date (`yyyy-MM-dd`) with the platform date format (SYS-03/SYS-04). */
   private formatDate(isoDate: string): string {
-    const [year, month, day] = isoDate.split('-').map(Number);
-    if (!year || !month || !day) return isoDate;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    return this.regionalFormat.date(isoDate);
   }
 
   submit(): void {
@@ -1045,6 +1072,7 @@ export class CohortSettingsFormComponent {
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
     this.aiSwitch.set(this.aiEnabled());
+    this.authoringSwitch.set(this.authoringEnabled());
     this.submitHint.set('');
   }
 
