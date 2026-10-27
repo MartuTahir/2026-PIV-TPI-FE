@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
@@ -321,8 +322,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   /** Enrolled student courses mapped from active/archived cohorts and accounting ledger. */
   readonly courses = computed<StudentCourse[]>(() => {
+    // value() of a failed resource throws: the sidebar shows its own error instead of the list.
+    if (this.coursesError()) return [];
     const cohorts = this.facade.cohorts();
-    const accountingData = this.accounting.userAccounting.value();
+    const accountingData = valueOr(this.accounting.userAccounting, undefined);
     const courseAccountingMap = new Map<string, CourseBalance>();
     accountingData?.courses.forEach(c => {
       courseAccountingMap.set(c.courseId, c);

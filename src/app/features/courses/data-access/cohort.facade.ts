@@ -34,12 +34,14 @@ export class CohortFacade {
   readonly pageSize = signal<number>(10);
 
   /**
-   * Reactive HTTP resource querying cohorts for the authenticated professor.
+   * Reactive HTTP resource querying cohorts for the authenticated professor. Quiet on failure:
+   * its screens (the courses list, the harbor sidebar) show their own error with a retry.
    */
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
+    { quiet: true },
   );
 
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
