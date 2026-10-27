@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../http';
+import { HttpGenericService, skipErrorToast } from '../../http';
 import { TokenStoreService } from '../../services/token-store.service';
 import {
   SystemSetting,
@@ -27,8 +27,14 @@ export class SystemSettingsService {
   private readonly httpService = inject(HttpGenericService);
   private readonly tokenStore = inject(TokenStoreService);
 
+  /**
+   * A background read at sign-in: a failure only keeps the defaults (the settings screen shows
+   * `hasLoadError` itself), so it is never toasted.
+   */
   private readonly settingsResource = this.httpService.resource<SystemSetting[]>(() =>
-    this.tokenStore.isAuthenticated() ? SYSTEM_SETTINGS_ENDPOINT : undefined,
+    this.tokenStore.isAuthenticated()
+      ? { url: SYSTEM_SETTINGS_ENDPOINT, context: skipErrorToast() }
+      : undefined,
   );
 
   /**
