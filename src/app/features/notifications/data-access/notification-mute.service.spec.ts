@@ -16,6 +16,7 @@ describe('NotificationMuteService', () => {
   };
 
   beforeEach(() => {
+    TestBed.resetTestingModule();
     categoriesSignal = signal<Record<string, boolean>>({
       MENSAJES: true,
       DESAFIOS: true,
