@@ -516,23 +516,12 @@ export class ProfilePageComponent {
   /** Uploads the photo the user adjusted in the crop dialog. */
   protected applyPhoto(file: File): void {
     if (this.photoBusy()) return;
-    this.photoBusy.set(true);
-    this.photoUploadError.set(null);
-    this.profileService.uploadAvatar(file).subscribe({
-      next: me => {
-        this.photoBusy.set(false);
-        this.photoDraft.set(null);
-        this.me.set(me);
-        this.authService.setAvatarUrl(me.avatarUrl ?? null);
-        this.toast.success(this.i18n.t('profile.photo.updated'));
-      },
-      error: (error: unknown) => {
-        this.photoBusy.set(false);
-        this.photoUploadError.set(
-          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.failed'),
-        );
-      },
-    });
+    this.runPhoto(
+      this.profileService.uploadAvatar(file),
+      'profile.photo.updated',
+      'profile.photo.errors.failed',
+      this.photoUploadError,
+    );
   }
 
   protected cancelPhotoAdjust(): void {
@@ -542,6 +531,9 @@ export class ProfilePageComponent {
 
   protected removePhoto(): void {
     if (this.photoBusy()) return;
+    // A pending crop must not upload later and bring the removed photo back.
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
     this.runPhoto(
       this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
       'profile.photo.removed',
@@ -612,19 +604,27 @@ export class ProfilePageComponent {
     });
   }
 
-  private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
+  /** `errorTarget` is where a failure is shown: the card by default, the crop dialog on upload. */
+  private runPhoto(
+    request: Observable<MeResponse>,
+    doneKey: string,
+    fallbackKey: string,
+    errorTarget: WritableSignal<string | null> = this.photoError,
+  ): void {
     this.photoBusy.set(true);
     this.photoError.set(null);
+    errorTarget.set(null);
     request.subscribe({
       next: me => {
         this.photoBusy.set(false);
+        this.photoDraft.set(null);
         this.me.set(me);
         this.authService.setAvatarUrl(me.avatarUrl ?? null);
         this.toast.success(this.i18n.t(doneKey));
       },
       error: (error: unknown) => {
         this.photoBusy.set(false);
-        this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
+        errorTarget.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
   }

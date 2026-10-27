@@ -87,6 +87,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let shellAvatars: (string | null)[];
   let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
+  let uploadAvatar: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
     get: ReturnType<typeof vi.fn>;
@@ -97,6 +98,7 @@ describe('ProfilePageComponent logout confirmation', () => {
     logoutCalls = 0;
     shellAvatars = [];
     profileMe = vi.fn(() => of(me));
+    uploadAvatar = vi.fn(() => of({ ...me, avatarUrl: 'https://files.example/ana.png' }));
     uploadBanner = vi.fn(() => of({ ...me, bannerUrl: 'https://files.example/banner.jpg' }));
     deleteBanner = vi.fn(() => of(undefined));
     notificationPreferences = {
@@ -115,8 +117,7 @@ describe('ProfilePageComponent logout confirmation', () => {
           provide: ProfileService,
           useValue: {
             me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
-            uploadAvatar: (): Observable<MeResponse> =>
-              of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
+            uploadAvatar: (file: File): Observable<MeResponse> => uploadAvatar(file),
             deleteAvatar: (): Observable<void> => of(undefined),
             uploadBanner: (file: File): Observable<MeResponse> => uploadBanner(file),
             deleteBanner: (): Observable<void> => deleteBanner(),
@@ -259,6 +260,62 @@ describe('ProfilePageComponent logout confirmation', () => {
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
+
+  it('keeps the photo editor open when the upload fails and closes it after a retry', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      photoDraft(): File | null;
+      photoError(): string | null;
+      photoUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    const cropped = new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' });
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+
+    page.changePhoto(source);
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBe(source);
+    expect(page.photoError()).toBeNull();
+    expect(page.photoUploadError()).not.toBeNull();
+    expect(shellAvatars).toEqual([]);
+
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+    expect(shellAvatars).toEqual(['https://files.example/ana.png']);
+  });
+
+  it('drops the photo draft and its upload error when the editor is cancelled', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      cancelPhotoAdjust(): void;
+      photoDraft(): File | null;
+      photoUploadError(): string | null;
+    };
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' }));
+
+    page.cancelPhotoAdjust();
+
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+  });
+
+  it('discards a pending photo draft when the photo is removed', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      removePhoto(): void;
+      photoDraft(): File | null;
+    };
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+
+    page.removePhoto();
+
+    expect(page.photoDraft()).toBeNull();
   });
 
   it('keeps the banner editor open when the upload fails and closes it after a retry', () => {

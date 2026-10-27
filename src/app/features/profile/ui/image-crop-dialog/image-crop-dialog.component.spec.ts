@@ -215,3 +215,69 @@ describe('ImageCropDialogComponent error texts', () => {
     expect(calloutText()).not.toContain('No pudimos subir el banner');
   });
 });
+
+describe('ImageCropDialogComponent profile photo setup', () => {
+  let fixture: ComponentFixture<ImageCropDialogComponent>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width does not matter for the setup checks.
+        }
+        disconnect(): void {
+          // No native observer was registered by this stub.
+        }
+      },
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [ImageCropDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(ImageCropDialogComponent);
+    fixture.componentRef.setInput(
+      'source',
+      new File(['photo'], 'photo.png', { type: 'image/png' }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function frame(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.frame')!;
+  }
+
+  it('keeps the banner look by default', () => {
+    fixture.detectChanges();
+
+    expect(frame().classList).not.toContain('round');
+    expect(frame().style.maxWidth).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ajustar banner');
+  });
+
+  it('masks the frame as a circle and caps its width for a profile photo', () => {
+    fixture.componentRef.setInput('round', true);
+    fixture.componentRef.setInput('maxFrameWidth', 360);
+    fixture.componentRef.setInput('aspectRatio', 1);
+    fixture.detectChanges();
+
+    expect(frame().classList).toContain('round');
+    expect(frame().style.maxWidth).toBe('360px');
+    expect(frame().style.aspectRatio).toBe('1 / 1');
+  });
+
+  it('reads its texts from the given key prefix', () => {
+    fixture.componentRef.setInput('keyPrefix', 'profile.photo');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ajustar foto');
+    expect(text).not.toContain('Ajustar banner');
+  });
+});
