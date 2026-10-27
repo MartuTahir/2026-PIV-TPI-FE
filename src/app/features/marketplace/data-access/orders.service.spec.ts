@@ -8,6 +8,7 @@ import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
 } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { CreateOrderResponse } from './orders.models';
 import { OrdersService, PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
@@ -82,6 +83,15 @@ describe('OrdersService', () => {
     req.flush(ACCEPTED_ORDER_WIRE);
   });
 
+  it('skips the global toast: the purchase modal explains a refusal itself', () => {
+    service.createOrder({ offerId: 7, courseId: 'COURSE 1', idempotencyKey: 'key-1' }).subscribe();
+
+    const req = http.expectOne(ORDERS_URL);
+
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(ACCEPTED_ORDER_WIRE);
+  });
+
   it('waits 30 seconds for tpi-market to accept the purchase', () => {
     expect(PURCHASE_REQUEST_TIMEOUT_MS).toBe(30_000);
     http.verify();
@@ -111,6 +121,8 @@ describe('OrdersService', () => {
     const req = http.expectOne('/api/market/orders/order%2Fspecial%201/cancel');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({});
+    // The screens show why a cancellation failed next to the order.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       order_id: 'order/special 1',
       status: 'CANCELLED',
