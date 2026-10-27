@@ -156,3 +156,49 @@ describe('NodeCreationWizardComponent shared editor', () => {
     expect(editor(fixture).initialChallengeCreatedNotice()).toBe(true);
   });
 });
+
+describe('NodeCreationWizardComponent discard confirmation (audit 2026-10-27, theme 05)', () => {
+  async function createStepped() {
+    await TestBed.configureTestingModule({
+      imports: [NodeCreationWizardComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NodeCreationWizardComponent);
+    fixture.componentRef.setInput('sections', SECTIONS);
+    fixture.componentRef.setInput('initialSectionId', 'unit');
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('closes at once when nothing was chosen or typed', async () => {
+    const fixture = await createStepped();
+    const component = fixture.componentInstance;
+    const cancelled = vi.fn();
+    component.cancelled.subscribe(cancelled);
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('asks before closing with something typed, and keeps it when the teacher stays', async () => {
+    const fixture = await createStepped();
+    const component = fixture.componentInstance;
+    const cancelled = vi.fn();
+    component.cancelled.subscribe(cancelled);
+    component.name.set('Lectura de bucles');
+
+    component.requestCancel();
+    fixture.detectChanges();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled).not.toHaveBeenCalled();
+    component.discardConfirmationOpen.set(false);
+    expect(component.name()).toBe('Lectura de bucles');
+
+    component.requestCancel();
+    component.confirmDiscard();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+});

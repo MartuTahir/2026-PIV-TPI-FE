@@ -22111,6 +22111,12 @@
     "goToInUnit": "Go to {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "Discard what you entered?",
+      "message": "The node or unit you were building is not created yet. If you close the assistant, what you chose and wrote is lost.",
+      "confirm": "Discard",
+      "cancel": "Stay in the assistant"
+    },
     "title": "Node assistant",
     "subtitle": "Unit, type, detail, prerequisites and review before saving",
     "step": {
@@ -23358,6 +23364,12 @@
     "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "Discard the rule changes?",
+      "message": "What you chose in this rule is not saved yet. If you close, the saved rule stays.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
     "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
     "modeQuestion": "Do they all count or is one enough?",
     "modeAll": "All the ticked ones",

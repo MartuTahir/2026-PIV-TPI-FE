@@ -19,8 +19,18 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  catchError,
+  filter,
+  finalize,
+  map,
+  of,
+  Subject,
+  switchMap,
+  take,
+  type Observable,
+} from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -44,6 +54,12 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import {
   CatalogManageService,
   mapOffer,
@@ -446,6 +462,15 @@ export class RoadmapSectionNodesComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
   readonly wizardDraft = signal<NodeWizardDraft | null>(null);
+  /**
+   * «Subir archivo» of the assistant: the file is published in the Courses section with the same
+   * service the node editor's upload uses, and the assistant links the published content.
+   */
+  readonly contentUploading = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
+  private readonly courseContent = inject(CourseContentService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
@@ -2054,6 +2079,37 @@ export class RoadmapSectionNodesComponent {
     this.wizardDraft.set(null);
     this.wizardSectionId.set(null);
     this.wizardSaving.set(false);
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
+  }
+
+  /**
+   * Publishes the file the assistant asked to upload; once published, the assistant selects it as
+   * the node's material. A failure stays in the assistant, which keeps what was chosen.
+   */
+  onWizardContentUpload(request: SectionContentPublishRequest): void {
+    if (this.contentUploading()) return;
+    const courseCohortId = this.store.courseCohortId();
+    if (!courseCohortId) {
+      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+      return;
+    }
+    this.contentUploading.set(true);
+    this.contentUploadError.set(null);
+    this.courseContent
+      .publish(courseCohortId, request.draft, request.courseSectionId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.contentUploading.set(false)),
+      )
+      .subscribe({
+        next: content => {
+          this.uploadedContent.set(content);
+          this.store.loadMaterials();
+        },
+        error: (error: unknown) =>
+          this.contentUploadError.set(contentErrorMessage(error, this.i18n)),
+      });
   }
 
   /** Saves the assistant node once, at the chosen position; a second click is ignored. */
