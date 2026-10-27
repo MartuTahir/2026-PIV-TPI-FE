@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { ActiveSessionsService } from './active-sessions.service';
 
@@ -46,6 +47,8 @@ describe('ActiveSessionsService (users-service wire contract)', () => {
 
     const request = http.expectOne('/api/users/auth/sessions');
     expect(request.request.method).toBe('GET');
+    // The page shows a failed read in its own callout, with a retry.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(ACTIVE_SESSIONS_WIRE);
     await TestBed.inject(ApplicationRef).whenStable();
 
@@ -61,6 +64,7 @@ describe('ActiveSessionsService (users-service wire contract)', () => {
 
     const request = http.expectOne('/api/users/auth/sessions/sid-2');
     expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(null);
 
     expect(completed).toBe(true);
@@ -71,6 +75,7 @@ describe('ActiveSessionsService (users-service wire contract)', () => {
 
     const request = http.expectOne('/api/users/auth/sessions');
     expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(null);
   });
 });
