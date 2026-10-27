@@ -151,7 +151,7 @@
   color: var(--tpi-text);
 }
 
-/* Two even rows: Adventure Mode + ranking, then Enter + Chat; the right column shares one width. */
+/* Single enter action; the footer sticks to the bottom of the card. */
 .tile-foot {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -161,9 +161,7 @@
 }
 
 .tile-foot generic-button,
-.tile-foot a[genericButton],
-.row-action generic-button,
-.row-action a[genericButton] {
+.row-action generic-button {
   min-width: 0;
 }
 

@@ -91,8 +91,15 @@ function toAnonymous(row: BackendRankingRow): RankingAnonRow {
   return { ...statsOf(row, placeholderAvatar(pseudonym)), pseudonym };
 }
 
+/**
+ * Row of the student view. Only the caller's own row may be identified (RF-RNK-03): a row of
+ * somebody else stays anonymous even if the backend sent its `studentId` or `profile`, so no
+ * name, file number or photo of another student ever reaches the screen.
+ */
 function toRow(row: BackendRankingRow, self: SelfProfile): RankingRow | RankingAnonRow {
-  return row.studentId ? toIdentified(row, row.studentId, self) : toAnonymous(row);
+  return row.studentId && row.studentId === self.id
+    ? toIdentified(row, row.studentId, self)
+    : toAnonymous(row);
 }
 
 /**
@@ -118,7 +125,7 @@ export function toRankingView(
       roadmapId: view.roadmapId,
     };
   }
-  // In the student view the only identified row is the caller's own one.
+  // In the student view the only identified row is the caller's own one: `toRow` enforces it.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
   return {
     role: 'STUDENT',
