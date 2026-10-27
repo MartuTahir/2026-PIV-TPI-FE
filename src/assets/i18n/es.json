@@ -10811,6 +10811,94 @@
           "createdValue": "Nuevo: {{ value }}",
           "removedValue": "Quitado: {{ value }}"
         },
+        "tabs": {
+          "label": "Fuentes de auditoría",
+          "parameters": "Parámetros",
+          "users": "Usuarios y accesos"
+        },
+        "users": {
+          "filters": {
+            "label": "Filtros de usuarios y accesos",
+            "kind": "Registro",
+            "allKinds": "Todos los registros",
+            "period": "Período"
+          },
+          "kinds": {
+            "USER": "Cuenta",
+            "WHITELIST_ENTRY": "Lista blanca",
+            "WHITELIST_REQUEST": "Solicitud de acceso",
+            "STAFF_INVITATION": "Invitación de staff",
+            "SERVICE_CLIENT": "Cliente de servicio",
+            "GIT_PROVIDER_LINK": "Vínculo con Git",
+            "PLATFORM_SETTINGS": "Ajustes de la plataforma",
+            "LEGAL_SETTINGS": "Ajustes legales"
+          },
+          "actions": {
+            "created": "Alta",
+            "removed": "Baja",
+            "restored": "Restauración",
+            "roleChanged": "Cambio de rol",
+            "statusChanged": "Cambio de estado",
+            "updated": "Modificación",
+            "unchanged": "Guardado sin cambios"
+          },
+          "summary": {
+            "created": "{{ actor }} dio de alta «{{ subject }}».",
+            "createdNoActor": "Se dio de alta «{{ subject }}».",
+            "removed": "{{ actor }} dio de baja «{{ subject }}».",
+            "removedNoActor": "Se dio de baja «{{ subject }}».",
+            "restored": "{{ actor }} restauró «{{ subject }}».",
+            "restoredNoActor": "Se restauró «{{ subject }}».",
+            "roleChanged": "{{ actor }} cambió el rol de «{{ subject }}».",
+            "roleChangedNoActor": "Cambió el rol de «{{ subject }}».",
+            "statusChanged": "{{ actor }} cambió el estado de «{{ subject }}».",
+            "statusChangedNoActor": "Cambió el estado de «{{ subject }}».",
+            "updated": "{{ actor }} modificó «{{ subject }}».",
+            "updatedNoActor": "Se modificó «{{ subject }}».",
+            "unchanged": "{{ actor }} guardó «{{ subject }}» sin cambiar sus datos auditados.",
+            "unchangedNoActor": "Se guardó «{{ subject }}» sin cambiar sus datos auditados."
+          },
+          "table": {
+            "caption": "Historial de usuarios y accesos",
+            "columns": {
+              "changedAt": "Cuándo",
+              "actor": "Quién",
+              "action": "Qué pasó",
+              "kind": "Registro",
+              "subject": "Afectado",
+              "actions": "Acciones"
+            },
+            "emptyTitle": "Sin movimientos",
+            "emptyDescription": "No hay cambios de usuarios ni de accesos con estos filtros.",
+            "viewDetail": "Ver detalle",
+            "viewDetailOf": "Ver detalle de {{ name }}",
+            "loading": "Cargando el historial de usuarios y accesos…",
+            "loadErrorTitle": "No se pudo cargar el historial de usuarios y accesos",
+            "noun": "movimientos",
+            "navLabel": "Paginación del historial de usuarios y accesos",
+            "range": "Mostrando {{ from }}–{{ to }} de {{ total }}"
+          },
+          "actor": {
+            "noActor": "Sin autor registrado"
+          },
+          "detail": {
+            "who": "Quién",
+            "what": "Qué pasó",
+            "kind": "Registro",
+            "subject": "Afectado",
+            "when": "Cuándo",
+            "changes": "Qué cambió",
+            "initialValues": "Datos con los que se creó",
+            "loadingPrevious": "Leyendo el estado anterior…",
+            "previousFailed": "No se pudo leer el estado anterior, así que no se muestra la comparación.",
+            "unchanged": "Esta escritura no cambió ningún dato auditado.",
+            "close": "Cerrar"
+          },
+          "values": {
+            "yes": "Sí",
+            "no": "No"
+          }
+        },
         "diff": {
           "who": "Quién",
           "noActor": "Sin autor registrado",
@@ -10836,6 +10924,39 @@
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo",
           "fields": {
+            "firstNames": "Nombres",
+            "lastNames": "Apellidos",
+            "legajo": "Legajo",
+            "email": "Email",
+            "secondaryEmail": "Email secundario",
+            "secondaryEmailVerified": "Email secundario verificado",
+            "googleEmail": "Email de Google",
+            "role": "Rol",
+            "accountStatus": "Estado de la cuenta",
+            "emailVerified": "Email verificado",
+            "mustChangePassword": "Debe cambiar la contraseña",
+            "passwordChangedAt": "Último cambio de contraseña",
+            "githubUsername": "Usuario de GitHub",
+            "deletedAt": "Dado de baja",
+            "addedBy": "Agregado por",
+            "requestedEmail": "Email solicitado",
+            "requestedBy": "Solicitado por",
+            "reason": "Motivo",
+            "resolvedBy": "Resuelto por",
+            "rejectionReason": "Motivo del rechazo",
+            "resolvedAt": "Resuelto el",
+            "inviterId": "Invitado por",
+            "state": "Estado",
+            "expiresAt": "Vence el",
+            "acceptedAt": "Aceptada el",
+            "revokedAt": "Revocada el",
+            "clientId": "Identificador del cliente",
+            "userId": "Usuario",
+            "provider": "Proveedor",
+            "username": "Usuario en el proveedor",
+            "gitLinkRequired": "Vínculo con Git obligatorio",
+            "minDaysBetweenVersions": "Días mínimos entre versiones",
+            "fallbackLocale": "Idioma por defecto",
             "paramKey": "Clave",
             "name": "Nombre",
             "description": "Descripción",

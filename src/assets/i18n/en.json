@@ -10811,6 +10811,94 @@
           "createdValue": "New: {{ value }}",
           "removedValue": "Removed: {{ value }}"
         },
+        "tabs": {
+          "label": "Audit sources",
+          "parameters": "Parameters",
+          "users": "Users and access"
+        },
+        "users": {
+          "filters": {
+            "label": "Users and access filters",
+            "kind": "Record",
+            "allKinds": "All records",
+            "period": "Period"
+          },
+          "kinds": {
+            "USER": "Account",
+            "WHITELIST_ENTRY": "Whitelist",
+            "WHITELIST_REQUEST": "Access request",
+            "STAFF_INVITATION": "Staff invitation",
+            "SERVICE_CLIENT": "Service client",
+            "GIT_PROVIDER_LINK": "Git link",
+            "PLATFORM_SETTINGS": "Platform settings",
+            "LEGAL_SETTINGS": "Legal settings"
+          },
+          "actions": {
+            "created": "Created",
+            "removed": "Removed",
+            "restored": "Restored",
+            "roleChanged": "Role change",
+            "statusChanged": "Status change",
+            "updated": "Update",
+            "unchanged": "Saved without changes"
+          },
+          "summary": {
+            "created": "{{ actor }} created “{{ subject }}”.",
+            "createdNoActor": "“{{ subject }}” was created.",
+            "removed": "{{ actor }} removed “{{ subject }}”.",
+            "removedNoActor": "“{{ subject }}” was removed.",
+            "restored": "{{ actor }} restored “{{ subject }}”.",
+            "restoredNoActor": "“{{ subject }}” was restored.",
+            "roleChanged": "{{ actor }} changed the role of “{{ subject }}”.",
+            "roleChangedNoActor": "The role of “{{ subject }}” changed.",
+            "statusChanged": "{{ actor }} changed the status of “{{ subject }}”.",
+            "statusChangedNoActor": "The status of “{{ subject }}” changed.",
+            "updated": "{{ actor }} updated “{{ subject }}”.",
+            "updatedNoActor": "“{{ subject }}” was updated.",
+            "unchanged": "{{ actor }} saved “{{ subject }}” without changing its audited data.",
+            "unchangedNoActor": "“{{ subject }}” was saved without changing its audited data."
+          },
+          "table": {
+            "caption": "Users and access history",
+            "columns": {
+              "changedAt": "When",
+              "actor": "Who",
+              "action": "What happened",
+              "kind": "Record",
+              "subject": "Affected",
+              "actions": "Actions"
+            },
+            "emptyTitle": "No activity",
+            "emptyDescription": "There are no user or access changes with these filters.",
+            "viewDetail": "View detail",
+            "viewDetailOf": "View detail of {{ name }}",
+            "loading": "Loading the users and access history…",
+            "loadErrorTitle": "The users and access history could not be loaded",
+            "noun": "entries",
+            "navLabel": "Users and access history pagination",
+            "range": "Showing {{ from }}–{{ to }} of {{ total }}"
+          },
+          "actor": {
+            "noActor": "No author recorded"
+          },
+          "detail": {
+            "who": "Who",
+            "what": "What happened",
+            "kind": "Record",
+            "subject": "Affected",
+            "when": "When",
+            "changes": "What changed",
+            "initialValues": "Data it was created with",
+            "loadingPrevious": "Reading the previous state…",
+            "previousFailed": "The previous state could not be read, so the comparison is not shown.",
+            "unchanged": "This write did not change any audited data.",
+            "close": "Close"
+          },
+          "values": {
+            "yes": "Yes",
+            "no": "No"
+          }
+        },
         "diff": {
           "who": "Who",
           "noActor": "No author recorded",
@@ -10836,6 +10924,39 @@
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason",
           "fields": {
+            "firstNames": "First names",
+            "lastNames": "Last names",
+            "legajo": "File number",
+            "email": "Email",
+            "secondaryEmail": "Secondary email",
+            "secondaryEmailVerified": "Secondary email verified",
+            "googleEmail": "Google email",
+            "role": "Role",
+            "accountStatus": "Account status",
+            "emailVerified": "Email verified",
+            "mustChangePassword": "Must change password",
+            "passwordChangedAt": "Last password change",
+            "githubUsername": "GitHub user",
+            "deletedAt": "Removed",
+            "addedBy": "Added by",
+            "requestedEmail": "Requested email",
+            "requestedBy": "Requested by",
+            "reason": "Reason",
+            "resolvedBy": "Resolved by",
+            "rejectionReason": "Rejection reason",
+            "resolvedAt": "Resolved on",
+            "inviterId": "Invited by",
+            "state": "Status",
+            "expiresAt": "Expires on",
+            "acceptedAt": "Accepted on",
+            "revokedAt": "Revoked on",
+            "clientId": "Client id",
+            "userId": "User",
+            "provider": "Provider",
+            "username": "Provider user name",
+            "gitLinkRequired": "Git link required",
+            "minDaysBetweenVersions": "Minimum days between versions",
+            "fallbackLocale": "Default language",
             "paramKey": "Key",
             "name": "Name",
             "description": "Description",

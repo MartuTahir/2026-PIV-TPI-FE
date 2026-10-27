@@ -1,0 +1,145 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { RegionalFormatService } from '../../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { UserAuditAction, UserAuditEntry } from '../../data-access/users-audit.models';
+import {
+  userAuditActorLabel,
+  userAuditKindLabel,
+  userAuditSubjectLabel,
+} from '../../data-access/users-audit.labels';
+import { userAuditAction } from '../../data-access/users-audit.view';
+
+type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
+
+/** Badge tone of each action; the label says the action too, so the color is never the only cue. */
+const ACTION_TONES: Readonly<Record<UserAuditAction, BadgeTone>> = {
+  created: 'success',
+  removed: 'danger',
+  restored: 'success',
+  roleChanged: 'gold',
+  statusChanged: 'secondary',
+  updated: 'neutral',
+  unchanged: 'neutral',
+};
+
+/** i18n prefix of the users and access texts. */
+const USERS_KEYS = 'admin.backoffice.audit.users';
+
+/**
+ * Presentational table of one page of the users and access history: when, who, what happened,
+ * which kind of record and which record. Every row opens its detail. People are named, never shown
+ * by their account id; the record is named by its own data as it was in that state.
+ */
+@Component({
+  selector: 'app-users-audit-table',
+  standalone: true,
+  imports: [
+    GenericBadge,
+    GenericButtonStyle,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
+  template: `
+    @if (entries().length === 0) {
+      <generic-empty-state
+        [title]="'admin.backoffice.audit.users.table.emptyTitle' | t"
+        [description]="'admin.backoffice.audit.users.table.emptyDescription' | t"
+      />
+    } @else {
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="entries().length"
+        [caption]="'admin.backoffice.audit.users.table.caption' | t"
+      >
+        <ng-template genericTableCell="action" let-row>
+          <generic-badge [tone]="row.tone" size="sm">{{ row.action }}</generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="actions" let-row>
+          <div class="table-actions">
+            <button
+              genericButton
+              type="button"
+              variant="link"
+              size="sm"
+              class="view-detail"
+              [attr.aria-label]="
+                'admin.backoffice.audit.users.table.viewDetailOf' | t: { name: row.subject }
+              "
+              (click)="openDetail(row.rowId, $event)"
+            >
+              {{ 'admin.backoffice.audit.users.table.viewDetail' | t }}
+            </button>
+          </div>
+        </ng-template>
+      </generic-table>
+    }
+  `,
+  styleUrl: './users-audit-table.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class UsersAuditTableComponent {
+  private readonly format = inject(RegionalFormatService);
+  private readonly i18n = inject(I18nPort);
+
+  readonly entries = input.required<UserAuditEntry[]>();
+  /** Names of the accounts the entries mention, by account id. */
+  readonly names = input<ReadonlyMap<string, string>>(new Map());
+  /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
+  readonly resolving = input(false);
+
+  /** Emitted with the `rowId` of the entry whose detail the ADMIN opens. */
+  readonly detailRequested = output<string>();
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (column: string): string => this.i18n.t(`${USERS_KEYS}.table.columns.${column}`);
+    // Not sortable: the table holds one server page (TODO(ui-kit#K2): sort on the server).
+    return [
+      { key: 'changedAt', header: header('changedAt') },
+      { key: 'actor', header: header('actor') },
+      { key: 'action', header: header('action') },
+      { key: 'kind', header: header('kind') },
+      { key: 'subject', header: header('subject') },
+      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
+  });
+
+  readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    const naming = { names: this.names(), resolving: this.resolving() };
+    return this.entries().map(entry => {
+      const action = userAuditAction(entry);
+      return {
+        rowId: entry.rowId,
+        changedAt: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
+        actor: userAuditActorLabel(this.i18n, entry, naming),
+        action: this.i18n.t(`${USERS_KEYS}.actions.${action}`),
+        tone: ACTION_TONES[action],
+        kind: userAuditKindLabel(this.i18n, entry.entityType),
+        subject: userAuditSubjectLabel(this.i18n, entry),
+      };
+    });
+  });
+
+  /** Opens the detail of an entry; the click must not also select the row. */
+  openDetail(rowId: string, event?: Event): void {
+    event?.stopPropagation();
+    this.detailRequested.emit(rowId);
+  }
+}
