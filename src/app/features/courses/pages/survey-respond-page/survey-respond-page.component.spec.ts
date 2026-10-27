@@ -209,6 +209,40 @@ describe('SurveyRespondPageComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
+  it('lets the student leave at once while nothing was answered', () => {
+    expect(component.canLeave()).toBe(true);
+  });
+
+  it('asks before leaving with answers not sent, and stays when the student says so', async () => {
+    component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+
+    const stay = component.canLeave();
+    expect(component.leaveConfirmOpen()).toBe(true);
+    component.decideLeave(false);
+    await expect(stay).resolves.toBe(false);
+
+    const leave = component.canLeave();
+    component.decideLeave(true);
+    await expect(leave).resolves.toBe(true);
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    component.onBeforeUnload(unload);
+    expect(unload.defaultPrevented).toBe(true);
+  });
+
+  it('does not ask once the answers were sent', () => {
+    component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+    component.onAnswerSelected({
+      questionId: 'q-2',
+      targetProfessorId: 'p-1',
+      selectedOption: 'MUY_BUENO',
+    });
+
+    component.submitSurvey();
+
+    expect(component.canLeave()).toBe(true);
+  });
+
   it('displays error callout when form fails to load', () => {
     mockSurveysService.getSurveyForm.mockReturnValue(throwError(() => new Error('Not found')));
     component.loadForm();

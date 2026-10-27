@@ -12,6 +12,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericSkeleton,
   GenericStep,
   GenericStepper,
@@ -19,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -48,6 +50,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
     GenericButton,
     GenericBadge,
     GenericCallout,
+    GenericConfirmModal,
     GenericSkeleton,
     GenericStepper,
     GenericTextarea,
@@ -214,11 +217,23 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
         </footer>
       }
     </div>
+
+    <generic-confirm-modal
+      [open]="leaveConfirmOpen()"
+      [title]="'courses.common.leaveTitle' | t"
+      [message]="'courses.common.leaveBody' | t"
+      [confirmLabel]="'courses.common.leaveConfirm' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="decideLeave(true)"
+      (cancelled)="decideLeave(false)"
+    />
   `,
   styleUrl: './survey-respond-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class SurveyRespondPageComponent implements OnInit {
+export class SurveyRespondPageComponent implements OnInit, LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly surveysService = inject(SurveysService);
@@ -235,6 +250,12 @@ export class SurveyRespondPageComponent implements OnInit {
 
   /** Map of answers keyed by `${questionId}` or `${questionId}_${targetProfessorId}` */
   readonly answers = signal<Record<string, AnswerSubmission>>({});
+
+  /** The answers only live here until they are sent: leaving asks first. */
+  readonly leaveConfirmOpen = signal(false);
+  private leaveDecision: ((leave: boolean) => void) | null = null;
+  private leaveAllowed = false;
+  private readonly hasUnsentAnswers = computed(() => Object.keys(this.answers()).length > 0);
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -413,6 +434,7 @@ export class SurveyRespondPageComponent implements OnInit {
           this.i18n.t('surveys.respond.successToastTitle'),
           this.i18n.t('surveys.respond.successAllToastBody'),
         );
+        this.leaveAllowed = true;
         void this.router.navigate(['/dashboard']);
       },
       error: (err: unknown) => {
@@ -423,5 +445,24 @@ export class SurveyRespondPageComponent implements OnInit {
         );
       },
     });
+  }
+
+  /** Holds a navigation away while there are answers not sent yet, until the person decides. */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.leaveAllowed || !this.hasUnsentAnswers()) return true;
+    this.leaveDecision?.(false);
+    this.leaveConfirmOpen.set(true);
+    return new Promise(resolve => (this.leaveDecision = resolve));
+  }
+
+  decideLeave(leave: boolean): void {
+    this.leaveConfirmOpen.set(false);
+    this.leaveDecision?.(leave);
+    this.leaveDecision = null;
+  }
+
+  /** Asks the browser to confirm closing or reloading the tab with answers not sent yet. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.leaveAllowed && this.hasUnsentAnswers()) event.preventDefault();
   }
 }
