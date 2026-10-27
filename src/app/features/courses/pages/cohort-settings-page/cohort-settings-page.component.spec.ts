@@ -1512,6 +1512,27 @@ describe('CohortSettingsPageComponent', () => {
       expect(component.cloneError()).toBe('');
     });
 
+    it('marks the name field of the clone form when the name is taken', () => {
+      service.cloneCourseCohort.mockReturnValueOnce(
+        throwError(
+          () => new HttpErrorResponse({ status: 409, error: { code: 'COURSE_COHORT_NAME_TAKEN' } }),
+        ),
+      );
+      component.openCloneModal();
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+
+      expect(component.cloneNameConflict()).toBe(true);
+      expect(component.cloneError()).toBe('');
+    });
+
+    it('opens the clone form at once and does not read the options again while it is open', () => {
+      component.openCloneModal();
+      component.openCloneModal();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(service.getAssignableProfessors).toHaveBeenCalledTimes(1);
+    });
+
     it('checks the roster of the activation without the global toast', () => {
       expect(service.getCohortRosterResource.mock.calls[0][4]).toEqual({ quiet: true });
     });

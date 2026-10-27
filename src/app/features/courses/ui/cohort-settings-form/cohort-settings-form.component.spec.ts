@@ -239,6 +239,19 @@ describe('CohortSettingsFormComponent', () => {
     );
   });
 
+  it('keeps an edit when the same saved settings arrive again, and takes a real change', () => {
+    render();
+    component.displayName.set('Editada');
+
+    fixture.componentRef.setInput('settings', { ...savedSettings });
+    fixture.detectChanges();
+    expect(component.displayName()).toBe('Editada');
+
+    fixture.componentRef.setInput('settings', { ...savedSettings, displayName: 'Guardada' });
+    fixture.detectChanges();
+    expect(component.displayName()).toBe('Guardada');
+  });
+
   it('discards the pending changes', () => {
     render();
     component.displayName.set('Otra');

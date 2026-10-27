@@ -555,6 +555,7 @@ function deleteCohortErrorKey(status: number): string {
           [cloneOriginCohort]="cohortAsItem()"
           [submitting]="isCloning()"
           [requestError]="cloneError()"
+          [nameConflict]="cloneNameConflict()"
           [loadError]="cloneOptionsError()"
           (loadRetried)="reloadCloneOptions()"
           (cloneSubmitted)="onCloneSubmitted($event)"
@@ -675,6 +676,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isCloneModalOpen = signal(false);
   readonly isCloning = signal(false);
   readonly cloneError = signal('');
+  /** The backend said the clone's name is taken: the form marks its name field. */
+  readonly cloneNameConflict = signal(false);
   readonly cloneSuccess = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
@@ -961,9 +964,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   openCloneModal(): void {
     const current = this.cohort();
-    if (!current) return;
+    if (!current || this.isCloneModalOpen()) return;
     this.cloneError.set('');
-    this.loadCloneOptions().subscribe(() => this.isCloneModalOpen.set(true));
+    this.cloneNameConflict.set(false);
+    // The clone does not need the options: the form opens at once, so a click answers right away
+    // and cannot fire the reads again, and the lists fill in behind it.
+    this.isCloneModalOpen.set(true);
+    this.loadCloneOptions().subscribe();
   }
 
   /** Asks for the clone form options again; the form stays open. */
@@ -1006,12 +1013,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       this.isCloneModalOpen.set(false);
       // The modal was the only place of a failed clone: nothing is left behind on the page.
       this.cloneError.set('');
+      this.cloneNameConflict.set(false);
     }
   }
 
   onCloneSubmitted(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
     this.isCloning.set(true);
     this.cloneError.set('');
+    this.cloneNameConflict.set(false);
     this.service
       .cloneCourseCohort(event.originCohortId, event.payload)
       .pipe(finalize(() => this.isCloning.set(false)))
@@ -1025,6 +1034,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
+          // A taken name is shown on the form's name field; anything else in its callout.
+          if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
+            this.cloneNameConflict.set(true);
+            return;
+          }
           this.cloneError.set(cloneErrorMessage(error, this.i18n));
         },
       });
