@@ -809,6 +809,14 @@ export class NodeCreationWizardComponent implements OnInit {
 
   constructor() {
     effect(() => {
+      const options = this.difficultyOptionsInput();
+      // PAR-01 may not offer the base «medium»: a new node starts on a valid key.
+      if (options.length > 0 && !options.some(option => option.key === this.difficulty())) {
+        const fallback = options.find(option => option.key === 'medium') ?? options[0];
+        untracked(() => this.difficulty.set(fallback.key));
+      }
+    });
+    effect(() => {
       const draft = this.initialDraft();
       if (draft) untracked(() => this.restoreDraft(draft));
     });

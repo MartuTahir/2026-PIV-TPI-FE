@@ -897,4 +897,13 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
     expect(component.timeLimitError()).toBe('');
   });
+
+  it('starts on a difficulty that exists when the cohort has no medium', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('difficultyOptionsInput', [{ key: 'very_hard', xp: 900 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.difficulty()).toBe('very_hard');
+  });
 });

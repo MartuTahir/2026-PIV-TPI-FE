@@ -4,21 +4,28 @@ import type { ChallengePoolItem, ChallengePoolType } from './challenge-pool.mode
 
 const KNOWN_TYPES: ReadonlySet<string> = new Set<ChallengePoolType>(['PRACTICAL', 'THEORETICAL']);
 
+const BASE_DIFFICULTIES: ReadonlySet<string> = new Set(['BASIC', 'MEDIUM', 'ADVANCED']);
+
 /** Backend challenge type -> front one; an unknown value has no front equivalent. */
 export function toChallengePoolType(raw: string | null | undefined): ChallengePoolType | undefined {
   const value = (raw ?? '').toUpperCase();
   return KNOWN_TYPES.has(value) ? (value as ChallengePoolType) : undefined;
 }
 
-/** Backend difficulty -> the Motor value the challenge catalog reports. */
+/**
+ * Backend difficulty -> the Motor value the challenge catalog reports.
+ * The three base names travel upper case; any other value is kept as it comes.
+ */
 export function toChallengeDifficulty(raw: string | null | undefined): string {
-  const value = (raw ?? '').trim().toUpperCase();
-  return value || 'MEDIUM';
+  const value = (raw ?? '').trim();
+  if (!value) return 'MEDIUM';
+  const upper = value.toUpperCase();
+  return BASE_DIFFICULTIES.has(upper) ? upper : value;
 }
 
 /**
  * Motor challenge difficulty -> PAR-01 key used by a roadmap node.
- * A custom Motor value is kept in lower case, so a future catalog can still name it.
+ * A custom Motor value is kept as it comes, so it still matches the PAR-01 key.
  */
 export function toNodeDifficulty(challengeDifficulty: string | null | undefined): string {
   const value = (challengeDifficulty ?? '').trim();
