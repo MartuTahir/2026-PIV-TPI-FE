@@ -90,6 +90,11 @@ generic-page-loading {
   min-width: 0;
 }
 
+/* The XP moved up to the stats row, so the latest movements take their own row whole. */
+.wallet .lower-row {
+  grid-column: 1 / -1;
+}
+
 .wallet ::ng-deep generic-card,
 .wallet ::ng-deep .tpi-card {
   height: 100%;

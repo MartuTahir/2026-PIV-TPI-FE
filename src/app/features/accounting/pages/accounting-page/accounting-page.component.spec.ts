@@ -504,10 +504,17 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('generic-empty-state')).toBeNull();
     });
 
-    it('lists the latest XP inside the XP card of the wallet', async () => {
-      const { host } = await open('/accounting', { xp: [xpRow('a-1'), xpRow('a-2')] });
+    it('lists the latest XP with the other movements of the wallet', async () => {
+      const { host } = await open('/accounting', {
+        xp: [xpRow('a-1')],
+        coins: movementsPage([coin('a')], 1),
+      });
+      const recent = [...host.querySelectorAll('.recent-row')].map(row =>
+        (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
 
-      expect([...host.querySelectorAll('.xp-row')].length).toBe(2);
+      expect(recent.length).toBe(2);
+      expect(recent.some(row => row.includes('Desafío aprobado'))).toBe(true);
     });
   });
 
@@ -534,22 +541,19 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory')).toBeNull();
     });
 
-    it('keeps lives and coins on top, then auctions with equipment and movements with the XP', async () => {
+    it('keeps lives, coins and XP on top, then auctions with equipment and the movements', async () => {
       const { host } = await open('/accounting');
-      const [balance, xp] = Array.from(host.querySelectorAll('app-economy-stats'));
+      const stats = Array.from(host.querySelectorAll('app-economy-stats'));
       const grid = host.querySelector('.wallet')!;
 
-      expect(balance.querySelectorAll('.res').length).toBe(2);
-      expect(balance.querySelector('.xp')).toBeNull();
-      // The XP is a kit card of its own, with the icon and name of the lives and coins cells.
-      expect(xp.querySelector('.strip')).toBeNull();
-      expect(xp.querySelector('generic-card .xp-head .res-ico')).not.toBeNull();
-      expect(xp.querySelector('generic-card .xp-head .res-k')?.textContent).toContain('XP');
+      // One row of stats, the three resources together: the XP is not a card below any more.
+      expect(stats.length).toBe(1);
+      expect(stats[0].querySelectorAll('.res').length).toBe(3);
+      expect(stats[0].querySelector('.res.xp .res-k')?.textContent).toContain('XP');
       expect(Array.from(grid.children).map(child => child.tagName.toLowerCase())).toEqual([
         'generic-section-card',
         'app-wallet-inventory-panel',
         'generic-section-card',
-        'app-economy-stats',
       ]);
     });
 
@@ -863,7 +867,7 @@ describe('AccountingPageComponent', () => {
         seen(false, 900);
         harness.detectChanges();
         expect(host.querySelector('.more-below')?.textContent).toContain(
-          'Más abajo: movimientos y XP',
+          'Más abajo: tus últimos movimientos',
         );
         expect(host.querySelector('.more-below generic-button')?.getAttribute('variant')).toBe(
           'primary',

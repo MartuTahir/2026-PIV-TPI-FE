@@ -490,17 +490,6 @@ export class AccountingPageComponent {
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
   );
-  /** Latest XP movements, for the list inside the XP card. */
-  protected readonly recentXp = computed(() =>
-    this.movements()
-      .filter(movement => movement.resource === 'xp')
-      .slice(0, RECENT_COUNT),
-  );
-  /**
-   * True when Roadmap could not be asked for the detail of the XP, so the card says so instead
-   * of showing an empty list that would read as "you earned no XP".
-   */
-  protected readonly xpDetailUnavailable = computed(() => !!this.xpResource.error());
   private readonly shortDate = computed(
     () =>
       new Intl.DateTimeFormat(this.i18n.locale(), {
