@@ -325,6 +325,11 @@ describe('ChallengeRichTextFieldComponent', () => {
       await openPreview();
       component().setMode('manual');
       expect(component().previewOpen()).toBe(true);
+      // The manual mode hides the bar with the eye, and a hidden button takes no focus: close it
+      // back in the rich mode, where the eye is on screen.
+      component().setMode('rich');
+      fixture.detectChanges();
+      expect(component().previewOpen()).toBe(true);
       previewPanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       await fixture.whenStable();

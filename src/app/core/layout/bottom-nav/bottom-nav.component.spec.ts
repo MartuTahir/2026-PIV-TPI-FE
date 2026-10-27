@@ -95,6 +95,8 @@ describe('BottomNavComponent', () => {
     });
 
     it('closes the panel with Escape and returns the focus to the more button', () => {
+      // The bar only shows on a phone; jsdom's window is wider, and a hidden button takes no focus.
+      host.style.display = 'block';
       document.body.appendChild(host);
       moreButton()?.click();
       fixture.detectChanges();
