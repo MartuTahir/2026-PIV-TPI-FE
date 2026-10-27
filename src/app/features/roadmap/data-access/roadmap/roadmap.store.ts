@@ -246,6 +246,15 @@ function sameData(left: unknown, right: unknown): boolean {
   );
 }
 
+/**
+ * How a save reports a failure. By default the store says it in a toast. A screen that shows it
+ * next to its own form passes `inlineError`: the store stays silent, `onError` gets the error and
+ * the screen words it with {@link RoadmapStore.failureMessage}, so the failure is told once.
+ */
+export interface SaveFailureOptions {
+  inlineError?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private reloadAfterReorder = false;
@@ -1119,12 +1128,17 @@ export class RoadmapStore {
       });
   }
 
+  /**
+   * Saves the edit of a node. With `inlineError` a plain failure is left to the screen; a node
+   * saved without its material still says so in a toast, since it is not a failed save.
+   */
   editActivity(
     sectionId: string,
     activityId: string,
     dto: NewActivity,
     onOk: () => void = noop,
-    onError: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1146,11 +1160,11 @@ export class RoadmapStore {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
           this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
-          onError();
+          onError(err);
           return;
         }
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
-        onError();
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
       },
     });
   }
@@ -1437,6 +1451,7 @@ export class RoadmapStore {
     relationType: CatalogRelationType,
     onOk?: () => void,
     onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1453,7 +1468,7 @@ export class RoadmapStore {
           onOk?.();
         },
         error: err => {
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationAddFailed')));
+          this.reportFailure(err, 'roadmapStore.relationAddFailed', options);
           onError?.(err);
         },
       });
@@ -1465,6 +1480,7 @@ export class RoadmapStore {
     patch: RelationPatch,
     onOk?: () => void,
     onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1475,14 +1491,19 @@ export class RoadmapStore {
         onOk?.();
       },
       error: (err: unknown) => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationUpdateFailed')));
+        this.reportFailure(err, 'roadmapStore.relationUpdateFailed', options);
         onError?.(err);
       },
     });
   }
 
   /** Removes a typed relation of the map; the backend keeps it as a logical deletion (HU-65). */
-  removeRelation(relationId: string, onOk?: () => void, onError?: (err: unknown) => void): void {
+  removeRelation(
+    relationId: string,
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeRelation(courseCohortId, relationId).subscribe({
@@ -1492,7 +1513,7 @@ export class RoadmapStore {
         onOk?.();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed')));
+        this.reportFailure(err, 'roadmapStore.relationRemoveFailed', options);
         onError?.(err);
       },
     });
@@ -1508,6 +1529,7 @@ export class RoadmapStore {
     prerequisiteNodeIds: string[],
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1518,7 +1540,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        this.reportFailure(err, 'roadmapStore.rulesFailed', options);
         onError(err);
       },
     });
@@ -1533,6 +1555,7 @@ export class RoadmapStore {
     rule: RuleGroup,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1543,7 +1566,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        this.reportFailure(err, 'roadmapStore.rulesFailed', options);
         onError(err);
       },
     });
@@ -1555,9 +1578,10 @@ export class RoadmapStore {
     choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
-    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError);
-    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError);
+    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError, options);
+    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError, options);
   }
 
   /**
@@ -1803,6 +1827,19 @@ export class RoadmapStore {
       traceId: traceIdOf(err),
     });
     return roadmapPartialErrorMessage(err, this.i18n.t(key), this.i18n);
+  }
+
+  /**
+   * What a failed save says, the same text the store's toast would show: the backend code through
+   * the shared dictionary, or `fallback` with what is known. For a screen that shows it inline.
+   */
+  failureMessage(err: unknown, fallback: string): string {
+    return this.message(err, fallback);
+  }
+
+  /** Tells a failed save in a toast, unless the screen shows it next to its form. */
+  private reportFailure(err: unknown, fallbackKey: string, options: SaveFailureOptions): void {
+    if (!options.inlineError) this.feedback.error(this.message(err, this.i18n.t(fallbackKey)));
   }
 
   private message(err: unknown, fallback: string): string {
