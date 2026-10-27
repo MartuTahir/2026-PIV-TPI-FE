@@ -2083,6 +2083,12 @@
         "citeHint": "Una presunción o una marca grave necesita al menos dos hechos citados.",
         "removeFact": "Quitar cita",
         "validationHint": "Elegí motivo y gravedad y escribí entre 20 y 2000 caracteres. Por encima de una observación, citá dos hechos distintos. Al confirmar, el alumno verá el fundamento.",
+        "fieldErrors": {
+          "motive": "Elegí el motivo.",
+          "severity": "Elegí la gravedad.",
+          "rationale": "Escribí el fundamento con entre 20 y 2000 caracteres.",
+          "citations": "Citá al menos dos hechos distintos para esta gravedad."
+        },
         "error": "No se pudo guardar la marca",
         "errorDetail": "Revisá el fundamento y los hechos citados, y volvé a intentar.",
         "submit": "Marcar y afirmar",

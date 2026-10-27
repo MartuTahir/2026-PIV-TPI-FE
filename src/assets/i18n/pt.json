@@ -2078,6 +2078,12 @@
         "citeHint": "Uma presunção ou uma marca grave precisa de pelo menos dois fatos citados.",
         "removeFact": "Remover citação",
         "validationHint": "Escolha motivo e gravidade e escreva entre 20 e 2000 caracteres. Acima de uma observação, cite dois fatos distintos. Ao confirmar, o aluno verá o fundamento.",
+        "fieldErrors": {
+          "motive": "Escolha o motivo.",
+          "severity": "Escolha a gravidade.",
+          "rationale": "Escreva o fundamento com entre 20 e 2000 caracteres.",
+          "citations": "Cite pelo menos dois fatos diferentes para esta gravidade."
+        },
         "error": "Não foi possível salvar a marca",
         "errorDetail": "Revise a justificativa e os fatos citados e tente novamente.",
         "submit": "Marcar e afirmar",

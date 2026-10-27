@@ -2083,6 +2083,12 @@
         "citeHint": "A presumption or a grave mark needs at least two cited facts.",
         "removeFact": "Remove citation",
         "validationHint": "Choose a motive and severity, and write 20–2000 characters. Above an observation, cite two different facts. The student will see the rationale when you confirm.",
+        "fieldErrors": {
+          "motive": "Choose the reason.",
+          "severity": "Choose the severity.",
+          "rationale": "Write the rationale with 20 to 2000 characters.",
+          "citations": "Cite at least two different facts for this severity."
+        },
         "error": "The mark could not be saved",
         "errorDetail": "Check the rationale and the cited facts, and try again.",
         "submit": "Mark and affirm",

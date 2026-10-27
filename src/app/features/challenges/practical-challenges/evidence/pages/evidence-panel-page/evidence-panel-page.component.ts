@@ -319,8 +319,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 [context]="markContext()"
                 [saving]="markSaving()"
                 [failed]="markFailed()"
+                [draft]="markDraft()"
                 (saved)="saveQuickMark($event)"
-                (closed)="closeQuickMark()"
+                (closed)="closeQuickMark($event)"
               />
             </section>
             @if (!embedded()) {
@@ -719,6 +720,16 @@ export class EvidencePanelPageComponent {
   readonly markFact = signal<TimelineItem | null>(null);
   readonly markSaving = signal(false);
   readonly markFailed = signal(false);
+  /**
+   * Observations written and left without saving, by fact: closing the dialog (Cancel, X or
+   * Escape) keeps the text, and marking the same fact again gives it back.
+   */
+  private readonly markDrafts = new Map<string, string>();
+  /** What was written before for the fact being marked. */
+  readonly markDraft = computed(() => {
+    const fact = this.markFact();
+    return fact ? (this.markDrafts.get(fact.eventId) ?? '') : '';
+  });
   /** How many marks the attempt has, shown on the "Mis marcas" tab. */
   readonly markCount = signal(0);
   /** What the dialog is about, as the inspector names it: the subject and its time. */
@@ -1325,8 +1336,13 @@ export class EvidencePanelPageComponent {
     this.markFact.set(item);
   }
 
-  closeQuickMark(): void {
+  closeQuickMark(written = ''): void {
     if (this.markSaving()) return;
+    const fact = this.markFact();
+    if (fact) {
+      if (written.trim()) this.markDrafts.set(fact.eventId, written);
+      else this.markDrafts.delete(fact.eventId);
+    }
     this.markFact.set(null);
     this.markFailed.set(false);
   }
@@ -1357,6 +1373,7 @@ export class EvidencePanelPageComponent {
       .subscribe({
         next: () => {
           this.markSaving.set(false);
+          this.markDrafts.delete(fact.eventId);
           this.markFact.set(null);
           this.reviewMarks()?.reload();
           this.toast.success(
