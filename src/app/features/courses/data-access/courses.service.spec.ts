@@ -461,6 +461,20 @@ describe('CoursesService', () => {
     ).toBeUndefined();
   });
 
+  it('lists my cohorts with the global toast unless the caller shows the error itself', () => {
+    service.getMyCohorts('ACTIVE').subscribe();
+    const loud = httpService.getOptionsByEndpoint.get(
+      '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+    );
+    expect(loud).toBeUndefined();
+
+    service.getMyCohorts('ACTIVE', 100, { quiet: true }).subscribe();
+    const quiet = httpService.getOptionsByEndpoint.get(
+      '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+    );
+    expect(quiet?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('reads the cohort without the global toast for a screen that shows the error itself', () => {
     httpService.getResponses.set(
       '/course/course-cohorts/cohort-99',
