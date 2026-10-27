@@ -62,16 +62,15 @@
 /* The categories are seldom used: under the answer, small and quiet. */
 .editor-categories {
   min-width: 0;
-
-  font-size: var(--fs-body-sm, 0.875rem);
-  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .editor-categories ::ng-deep .picker-heading {
   margin: 0;
   font-size: var(--fs-body, 1rem);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--tpi-text-secondary);
 }
 
 /*

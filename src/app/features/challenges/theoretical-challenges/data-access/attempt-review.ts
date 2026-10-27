@@ -156,8 +156,9 @@ export const describeResponse = (
 
 /**
  * Describes the correct answer of one question (its criterion, the key the professor's view sends)
- * as readable lines, with the same labels as the student's answer. It reads the types whose key is
- * a plain field of the criterion; any other type reads as no key to show.
+ * as readable lines, with the same labels as the student's answer. It covers the types whose key can be read
+ * off the criterion; a type it does not know reads as no key to show. For an open answer the key is the
+ * rubric, which is what the professor needs when rectifying.
  * @param type      the question type
  * @param criterion the criterion of the question, as the back sends it (camelCase after the converter)
  * @param payload   the payload the question was graded with, for the option texts
@@ -214,9 +215,63 @@ export const describeCriterion = (
           )
         : [];
     }
+    case 'OPEN_ANSWER': {
+      const rubric = responseField(criterion, 'rubric');
+      const instructions = responseField(criterion, 'gradingInstructions');
+      const text = [rubric, instructions].find(
+        (each): each is string => typeof each === 'string' && each.trim() !== '',
+      );
+      return text === undefined ? [] : [line(text)];
+    }
+    case 'ORDERING': {
+      const order = responseField(criterion, 'order');
+      return Array.isArray(order)
+        ? order.map((item, index) => line(String(item), String(index + 1)))
+        : [];
+    }
+    case 'MATCHING':
+    case 'RANDOM_MATCHING': {
+      const pairs = responseField(criterion, 'pairs');
+      return Array.isArray(pairs)
+        ? pairs.map(pair =>
+            line(String(responseField(pair, 'right')), String(responseField(pair, 'left'))),
+          )
+        : [];
+    }
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE':
+    case 'CALCULATED_MULTIPLE_CHOICE': {
+      const formula = responseField(criterion, 'formula');
+      return typeof formula === 'string' && formula.trim() !== '' ? [line(formula)] : [];
+    }
+    case 'CLOZE':
+      return clozeKeyLines(criterion, payload as ClozePayloadView | null, t);
     default:
       return [];
   }
+};
+
+/** The key of a CLOZE, blank by blank, each read as the criterion of its own subtype (HU40). */
+const clozeKeyLines = (
+  criterion: unknown,
+  payload: ClozePayloadView | null,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  const blanks = responseField(criterion, 'blanks');
+  if (!Array.isArray(blanks)) {
+    return [];
+  }
+  return blanks.flatMap((blank, index) => {
+    const view = payload?.blanks?.[index];
+    const declared = responseField(blank, 'type');
+    const blankType = typeof declared === 'string' ? declared : (view?.type ?? '');
+    const text = describeCriterion(blankType, responseField(blank, 'criterion'), view?.payload, t)
+      .map(each => each.text)
+      .join(', ');
+    return text === ''
+      ? []
+      : [line(text, t('theoretical.attempt.review.blank', { number: index + 1 }))];
+  });
 };
 
 /** A CLOZE answers blank by blank, each in the shape of its own subtype (HU40). */

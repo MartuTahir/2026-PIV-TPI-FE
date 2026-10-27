@@ -11,6 +11,7 @@ import {
 import {
   GenericFilterChipOption,
   GenericFilterChips,
+  GenericIconButton,
   GenericPopover,
   GenericSearchField,
 } from '@2026-p4-fe/ui';
@@ -57,7 +58,14 @@ function normalize(text: string): string {
  */
 @Component({
   selector: 'app-item-category-picker',
-  imports: [GenericFilterChips, GenericPopover, GenericSearchField, HelpHintComponent, TPipe],
+  imports: [
+    GenericFilterChips,
+    GenericIconButton,
+    GenericPopover,
+    GenericSearchField,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
     @if (categories().length === 0) {
       @if (heading()) {
@@ -108,6 +116,8 @@ function normalize(text: string): string {
           <!-- The offered categories do not fit in one row: arrows go through them by pages. -->
           <span class="picker-pager">
             <button
+              genericIconButton
+              size="sm"
               type="button"
               class="pager-arrow"
               [disabled]="pageIndex() === 0"
@@ -120,6 +130,8 @@ function normalize(text: string): string {
               {{ pageIndex() + 1 }}/{{ pageCount() }}
             </span>
             <button
+              genericIconButton
+              size="sm"
               type="button"
               class="pager-arrow"
               [disabled]="pageIndex() >= pageCount() - 1"
