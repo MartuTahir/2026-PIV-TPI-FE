@@ -6843,6 +6843,7 @@
           "limitSectionTitle": "Purchase limit",
           "limitEnable": "Set purchase limit per student",
           "limitMaxLabel": "Maximum amount",
+          "limitMaxError": "Enter a whole number greater than zero.",
           "limitPeriodLabel": "Period",
           "prizesSectionTitle": "Available prizes",
           "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",

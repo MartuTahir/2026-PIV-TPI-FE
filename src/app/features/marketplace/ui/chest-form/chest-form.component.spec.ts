@@ -27,6 +27,79 @@ describe('ChestFormComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  function fillValidForm(): void {
+    component.name.set('Cofre Bronce');
+    component.coinPrice.set(100);
+    component.prizes.set([
+      {
+        id: 1,
+        sourceOfferId: 101,
+        rarity: 'COMMON',
+        suggestedRarity: 'COMMON',
+        isCustomRarity: false,
+      },
+    ]);
+  }
+
+  it('allows resubmission after correcting a server validation error through the input', () => {
+    fillValidForm();
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    fixture.componentRef.setInput('serverErrors', { name: 'Name is too long' });
+    fixture.detectChanges();
+    expect(component.nameError()).toBe('Name is too long');
+
+    const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.name-field input',
+    )!;
+    nameInput.value = 'Cofre corregido';
+    nameInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    component.onSubmit();
+
+    expect(component.nameError()).toBe('');
+    expect(emitted.length).toBe(2);
+    expect(emitted[1].name).toBe('Cofre corregido');
+
+    fixture.componentRef.setInput('serverErrors', { name: 'Another validation error' });
+    fixture.detectChanges();
+    expect(component.nameError()).toBe('Another validation error');
+  });
+
+  for (const max of [null, 0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    it(`rejects an enabled purchase limit with invalid maximum ${max}`, () => {
+      fillValidForm();
+      component.limitEnabled.set(true);
+      component.limitMax.set(max);
+      const emitted: ChestRequest[] = [];
+      component.save.subscribe(value => emitted.push(value));
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(emitted.length).toBe(0);
+      expect(component.limitMaxError()).toBeTruthy();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        component.limitMaxError(),
+      );
+
+      component.limitMax.set(3);
+      component.onSubmit();
+      expect(emitted.length).toBe(1);
+      expect(emitted[0].purchaseLimit).toEqual({ maxPerStudent: 3, period: 'DAY' });
+    });
+  }
+
+  it('only removes the purchase limit when the toggle is disabled', () => {
+    fillValidForm();
+    component.limitMax.set(0);
+    component.limitEnabled.set(false);
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    expect(emitted[0].purchaseLimit).toBeNull();
+  });
+
   it('initializes with default values for a new chest', () => {
     expect(component.name()).toBe('');
     expect(component.coinPrice()).toBeNull();

@@ -6843,6 +6843,7 @@
           "limitSectionTitle": "Límite de compra",
           "limitEnable": "Establecer límite de compra por estudiante",
           "limitMaxLabel": "Cantidad máxima",
+          "limitMaxError": "Ingresá un número entero mayor que cero.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Premios disponibles",
           "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",

@@ -124,6 +124,8 @@
             [label]="'marketplace.chests.manage.form.limitMaxLabel' | t"
             [value]="limitMax() !== null ? String(limitMax()) : ''"
             (valueChange)="limitMax.set(+$event); markDirty()"
+            [error]="limitMaxError()"
+            [required]="true"
           />
           <generic-select
             [label]="'marketplace.chests.manage.form.limitPeriodLabel' | t"
