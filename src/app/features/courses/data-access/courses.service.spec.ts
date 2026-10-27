@@ -37,9 +37,12 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
+  readonly getOptionsByEndpoint = new Map<string, RequestOptions | undefined>();
+
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     this.getOptions = options;
+    this.getOptionsByEndpoint.set(endpoint, options);
 
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
@@ -295,7 +298,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
     expect(httpService.postBody).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
-    expect(httpService.postOptions).toBeUndefined();
+    // The assignment drawer shows which assignments failed and why.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(response?.id).toBe('course-1');
   });
 
@@ -438,6 +442,21 @@ describe('CoursesService', () => {
     service.getCohortById('cohort-99').subscribe(c => (result = c));
 
     expect(result).toEqual(mockDetail);
+    expect(
+      httpService.getOptionsByEndpoint.get('/course/course-cohorts/cohort-99'),
+    ).toBeUndefined();
+  });
+
+  it('reads the cohort without the global toast for a screen that shows the error itself', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-99',
+      of({ id: 'cohort-99', courseBaseName: 'Programación IV' } as CourseCohortDetail),
+    );
+
+    service.getCohortById('cohort-99', { quiet: true }).subscribe();
+
+    const options = httpService.getOptionsByEndpoint.get('/course/course-cohorts/cohort-99');
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the global error toast of the cohort detail only when asked to be quiet', () => {

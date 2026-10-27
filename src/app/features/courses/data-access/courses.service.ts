@@ -400,9 +400,13 @@ export class CoursesService {
       switchMap(cohort => {
         const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
 
+        // A missing name is not worth a message: it falls back to the cohort's own name.
         const nameObs$ = needsCourseBaseName
           ? this.httpService
-              .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`, errorOptions())
+              .get<CourseCohortPageResponse>(
+                `/course/course-cohorts/me?size=100`,
+                inlineErrorOptions(),
+              )
               .pipe(
                 map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
                 catchError(() => of('')),
@@ -578,9 +582,11 @@ export class CoursesService {
     courseCohortId: string,
     payload: InviteProfessorRequest,
   ): Observable<CourseCohortProfessorItem> {
+    // The assignment drawer shows which assignments failed and why.
     return this.httpService.post<CourseCohortProfessorItem, InviteProfessorRequest>(
       `/course/course-cohorts/${courseCohortId}/professors`,
       payload,
+      inlineErrorOptions(),
     );
   }
 
