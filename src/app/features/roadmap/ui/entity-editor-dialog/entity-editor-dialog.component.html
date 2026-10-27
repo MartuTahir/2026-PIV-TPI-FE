@@ -171,7 +171,6 @@
               [label]="(kind() === 'node' ? 'entityEditor.nodeName' : 'entityEditor.title') | t"
               [placeholder]="'entityEditor.titlePlaceholder' | t"
               [hint]="titleHint()"
-              [disabled]="existingChallengeNameLocked()"
               [required]="true"
               [maxlength]="nameMaxLength()"
               [error]="titleFieldError()"

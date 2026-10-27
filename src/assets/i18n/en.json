@@ -20603,8 +20603,7 @@
     "title": "Title",
     "nodeName": "Node name",
     "nodeNameHint": "Students see this name on the roadmap map.",
-    "existingChallengeNameHint": "It is the selected challenge title.",
-    "challengeTitleTooShortHint": "The challenge title is too short for a node; enter a name of at least {{ min }} characters.",
+    "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",
@@ -24764,7 +24763,7 @@
         "title": "Node name",
         "step1": "The node name is what your students see on this course’s roadmap map.",
         "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
-        "step3": "For a challenge node, the node name is always the challenge title: a new challenge takes this name, and choosing an existing one gives the node its title."
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
       }
     }
   },

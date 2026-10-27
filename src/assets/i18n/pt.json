@@ -20590,8 +20590,7 @@
     "title": "Título",
     "nodeName": "Nome do nó",
     "nodeNameHint": "É o nome que os estudantes veem no mapa do roteiro.",
-    "existingChallengeNameHint": "É o título do desafio selecionado.",
-    "challengeTitleTooShortHint": "O título do desafio é muito curto para um nó; digite um nome de pelo menos {{ min }} caracteres.",
+    "linkedChallengeNameHint": "Pega o título do desafio ao vinculá-lo; você pode alterá-lo.",
     "titlePlaceholder": "Nome ou título...",
     "titleLength": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
     "titleRequired": "Escreva um título para poder salvar.",
@@ -24895,7 +24894,7 @@
         "title": "Nome do nó",
         "step1": "O nome do nó é o que os estudantes veem no mapa do roteiro deste curso.",
         "step2": "Alterá-lo afeta apenas este nó; não renomeia o desafio no catálogo.",
-        "step3": "Em um nó de desafio, o nome do nó é sempre o título do desafio: um desafio novo recebe esse nome e, ao escolher um existente, o nó recebe seu título."
+        "step3": "Em um nó de desafio, o nome começa com o título do desafio que você vincula; depois você pode alterá-lo."
       }
     }
   },

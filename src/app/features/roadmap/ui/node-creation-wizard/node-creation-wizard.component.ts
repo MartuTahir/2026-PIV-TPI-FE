@@ -410,7 +410,6 @@ const NODE_NAME_MIN = 2;
               [placeholder]="'nodeWizard.namePlaceholder' | t"
               [(value)]="name"
               [hint]="nameHint()"
-              [disabled]="existingChallengeNameLocked()"
               [error]="nameError()"
             />
             <app-help-hint [topic]="help.nodeName" />
@@ -840,21 +839,20 @@ export class NodeCreationWizardComponent implements OnInit {
       const selectedTitle = this.selectedChallengeTitle();
       const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX) : '';
 
-      if (this.existingChallengeNameLocked()) {
-        if (normalizedTitle) this.name.set(normalizedTitle);
-        this.lastHandledChallengeId = id;
-        this.lastHandledChallengeTitle = normalizedTitle;
-      } else if (
+      if (
         id !== this.lastHandledChallengeId ||
         normalizedTitle !== this.lastHandledChallengeTitle
       ) {
-        if (normalizedTitle) {
+        const isRestoredInitialChallenge =
+          id === this.lastHandledChallengeId && this.lastHandledChallengeTitle === '';
+
+        if (normalizedTitle && !isRestoredInitialChallenge) {
           untracked(() => {
             this.name.set(normalizedTitle);
           });
-          this.lastHandledChallengeId = id;
-          this.lastHandledChallengeTitle = normalizedTitle;
         }
+        this.lastHandledChallengeId = id;
+        this.lastHandledChallengeTitle = normalizedTitle;
       }
     });
   }
@@ -901,7 +899,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.contentId.set(draft.contentId);
     this.challengeId.set(draft.challengeId);
     this.lastHandledChallengeId = draft.challengeId;
-    this.lastHandledChallengeTitle = draft.name ? draft.name.trim().slice(0, NAME_MAX) : '';
+    this.lastHandledChallengeTitle = this.selectedChallengeTitle()?.trim().slice(0, NAME_MAX) || '';
     this.difficulty.set(draft.difficulty);
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy);
@@ -984,31 +982,10 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly description = signal('');
   readonly contentId = signal('');
   readonly challengeId = signal('');
-  /**
-   * The backend accepts node names of at least 2 characters (`NODE_NAME_MIN`).
-   * A challenge title shorter than that cannot be locked nor satisfy `canLeaveDetail`.
-   * An empty title means the challenge title is unknown (unloaded or missing): it stays locked
-   * without touching the node name.
-   */
-  readonly challengeTitleValidForNode = computed(() => {
-    const title = this.selectedChallengeTitle().trim().slice(0, NAME_MAX);
-    return title.length === 0 || (title.length >= NODE_NAME_MIN && title.length <= NAME_MAX);
-  });
-  readonly existingChallengeNameLocked = computed(
-    () => this.isChallenge() && !!this.challengeId().trim() && this.challengeTitleValidForNode(),
-  );
-  readonly challengeTitleTooShort = computed(() => {
-    if (!this.isChallenge() || !this.challengeId().trim()) return false;
-    const title = this.selectedChallengeTitle().trim().slice(0, NAME_MAX);
-    return title.length > 0 && title.length < NODE_NAME_MIN;
-  });
   readonly nameHint = computed(() => {
     this.i18n.lang();
-    if (this.existingChallengeNameLocked()) {
-      return this.i18n.t('entityEditor.existingChallengeNameHint');
-    }
-    if (this.challengeTitleTooShort()) {
-      return this.i18n.t('entityEditor.challengeTitleTooShortHint', { min: NODE_NAME_MIN });
+    if (this.isChallenge() && !!this.challengeId().trim()) {
+      return this.i18n.t('entityEditor.linkedChallengeNameHint');
     }
     return this.i18n.t('entityEditor.nodeNameHint');
   });

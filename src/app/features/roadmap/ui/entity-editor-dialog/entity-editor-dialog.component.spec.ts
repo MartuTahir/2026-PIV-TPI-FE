@@ -758,7 +758,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('copies each selected challenge title into the locked node name', async () => {
+  it('preloads the challenge title when chosen, keeps the name input enabled, and shows the hint', async () => {
     await openChallenge(CHALLENGE_POOL);
     const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint');
     expect(help?.querySelector('button')?.getAttribute('aria-label')).toBe(
@@ -769,107 +769,63 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     await fixture.whenStable();
 
     expect(component.title()).toBe('Quiz de memoria');
-    expect(component.existingChallengeNameLocked()).toBe(true);
-    expect(text()).toContain(es.entityEditor.existingChallengeNameHint);
-
-    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(component.title()).toBe('Práctica de punteros');
-  });
-
-  it('syncs an already saved challenge node name on first render', async () => {
-    await openChallenge(
-      CHALLENGE_POOL,
-      'theoretical-challenge',
-      CHALLENGE_POOL.THEORETICAL.challenges[0].challengeId,
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.name-help-row generic-input input',
     );
-    expect(component.title()).toBe('Quiz de memoria');
+    expect(input?.disabled).toBe(false);
+    expect(text()).toContain(es.entityEditor.linkedChallengeNameHint);
   });
 
-  it('uses the authored challenge title after hand-back even before the catalog includes it', async () => {
+  it('preserves the user edited name after choosing a challenge', async () => {
     await openChallenge(CHALLENGE_POOL);
-    fixture.componentRef.setInput('initialChallengeId', 'new-draft-challenge');
-    fixture.componentRef.setInput('initialChallengeTitle', 'Desafío publicado');
-    fixture.componentRef.setInput('initialTitle', 'Desafío publicado');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.selectedChallengeLabel()).toBe('Desafío publicado');
-    expect(component.title()).toBe('Desafío publicado');
-    expect(component.existingChallengeNameLocked()).toBe(true);
-  });
-
-  it('keeps the node name editable when the challenge title is too short, prefilling it as a starting point', async () => {
-    const shortPool: ChallengePoolCatalog = {
-      ...CHALLENGE_POOL,
-      THEORETICAL: {
-        status: 'ready',
-        challenges: [
-          {
-            challengeId: 'short-chal',
-            type: 'THEORETICAL',
-            title: 'R',
-            difficulty: 'BASIC',
-            authorId: 'author-1',
-          },
-          ...CHALLENGE_POOL.THEORETICAL.challenges,
-        ],
-      },
-    };
-    await openChallenge(shortPool);
-    component.selectChallenge(shortPool.THEORETICAL.challenges[0]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.title()).toBe('R');
-    expect(component.existingChallengeNameLocked()).toBe(false);
-    expect(component.canSave()).toBe(false);
-    expect(text()).toContain(es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'));
-
-    component.title.set('Redes');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.canSave()).toBe(true);
-
     component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(component.title()).toBe('Quiz de memoria');
-    expect(component.existingChallengeNameLocked()).toBe(true);
+
+    component.title.set('Mi nombre editado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Mi nombre editado');
     expect(component.canSave()).toBe(true);
-    expect(text()).toContain(es.entityEditor.existingChallengeNameHint);
   });
 
-  it('keeps the node name editable after hand-back when the created challenge title is too short', async () => {
+  it('preloads again when a different challenge is chosen', async () => {
     await openChallenge(CHALLENGE_POOL);
-    fixture.componentRef.setInput('initialChallengeId', 'new-draft-challenge');
-    fixture.componentRef.setInput('initialChallengeTitle', 'R');
-    fixture.componentRef.setInput('initialTitle', 'R');
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.selectedChallengeLabel()).toBe('R');
-    expect(component.title()).toBe('R');
-    expect(component.existingChallengeNameLocked()).toBe(false);
-    expect(component.canSave()).toBe(false);
-    expect(text()).toContain(es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'));
+    component.title.set('Mi nombre editado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Mi nombre editado');
 
-    component.title.set('Redes');
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.canSave()).toBe(true);
+    expect(component.title()).toBe('Práctica de punteros');
   });
 
-  it('keeps the node name locked without showing too-short hint when challenge title is unknown', async () => {
-    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'unknown-challenge');
-    expect(component.selectedChallengeTitle()).toBe('');
-    expect(component.existingChallengeNameLocked()).toBe(true);
-    expect(component.challengeTitleTooShort()).toBe(false);
-    expect(text()).not.toContain('El título del desafío es muy corto');
+  it('preserves a saved node name even if it differs from the challenge title', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialTitle', 'Nombre guardado personalizado');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.THEORETICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Nombre guardado personalizado');
   });
 
   beforeEach(() => {
@@ -2065,7 +2021,7 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
     });
   });
 
-  it('restores the authoritative challenge title when portal inputs bind late', async () => {
+  it('restores general information when portal inputs bind late', async () => {
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     // CDK can construct the view before the parent has bound the restored node inputs.
     await Promise.resolve();
@@ -2077,14 +2033,14 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
     fixture.componentRef.setInput('initialChallengeTitle', 'Otro nombre del desafío');
     fixture.componentRef.setInput('initialAvailable', false);
     fixture.detectChanges();
-    expect(fixture.componentInstance.title()).toBe('Otro nombre del desafío');
+    expect(fixture.componentInstance.title()).toBe('Nodo de prueba');
     expect(fixture.componentInstance.description()).toBe('Descripción del nodo');
     expect(fixture.componentInstance.challengeId()).toBe('created-draft');
     const titleInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       'generic-input input',
     );
-    expect(titleInput?.value).toBe('Otro nombre del desafío');
-    expect(titleInput?.disabled).toBe(true);
+    expect(titleInput?.value).toBe('Nodo de prueba');
+    expect(titleInput?.disabled).toBe(false);
   });
 
   it('keeps a late-bound reading name editable', async () => {

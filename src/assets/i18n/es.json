@@ -20603,8 +20603,7 @@
     "title": "Título",
     "nodeName": "Nombre del nodo",
     "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
-    "existingChallengeNameHint": "Es el título del desafío seleccionado.",
-    "challengeTitleTooShortHint": "El título del desafío es muy corto para un nodo; escribí un nombre de al menos {{ min }} caracteres.",
+    "linkedChallengeNameHint": "Toma el título del desafío al enlazarlo; podés cambiarlo.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "titleRequired": "Escribí un título para poder guardar.",
@@ -24764,7 +24763,7 @@
         "title": "Nombre del nodo",
         "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
         "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
-        "step3": "En un nodo de desafío, el nombre del nodo siempre es el título del desafío: uno nuevo toma este nombre y, si elegís uno existente, el nodo toma su título."
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
       }
     }
   },
