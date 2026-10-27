@@ -297,8 +297,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       !canPreviewBugFix() ||
                       rerunningBaseline() ||
                       bugFixPreviewPending() ||
-                      bugFixBaselinePending() ||
-                      bugFixBaselineNotRun()
+                      bugFixBaselinePending()
                     "
                     (click)="rerunBugFixBaseline()"
                   >
