@@ -18931,7 +18931,6 @@
     "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta."
   },
   "contentPage": {
-    "editStatement": "Editar enunciado",
     "statementPreviewLabel": "Pré-visualização do enunciado",
     "statementPreviewTitle": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado para ver a prévia.",
@@ -23715,21 +23714,6 @@
     }
   },
   "inlineAuthoring": {
-    "bugCount": "{{ count }} bugs",
-    "bugNumber": "Bug {{ n }}",
-    "lines": "Linhas {{ lines }}",
-    "responseAndScoring": "Resposta e avaliação",
-    "fullscreen": "Expandir editor",
-    "exitFullscreen": "Sair da tela cheia",
-    "configurationStatus": "Estado da configuração",
-    "configured": "Configurado",
-    "needsReview": "Requer revisão",
-    "statementComplete": "Enunciado concluído",
-    "statementMissing": "Falta completar o enunciado",
-    "codeLoaded": "Código carregado",
-    "codeMissing": "Falta carregar o código",
-    "reviewWarnings": "Revise estes avisos antes de salvar",
-    "reviewBeforeSave": "Corrija os problemas indicados antes de finalizar a configuração.",
     "codeTitle": "Código que o aluno lê",
     "bugCount": "{{ count }} bugs",
     "bugNumber": "Bug {{ n }}",
