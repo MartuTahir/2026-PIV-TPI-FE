@@ -24,6 +24,7 @@ import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
@@ -127,6 +128,8 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
+        // The settlement reads Motor and Accounting; these specs have no course to read it from.
+        { provide: AttemptSettlementService, useValue: { settle: vi.fn() } },
         {
           provide: IntegrityTelemetryService,
           useValue: {
