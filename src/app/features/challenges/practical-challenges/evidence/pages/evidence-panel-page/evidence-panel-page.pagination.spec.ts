@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../../core/http';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { TimelineItem } from '../../evidence-panel.models';
@@ -151,6 +152,8 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     expect(first.length).toBe(1);
     expect(first[0].request.params.get('limit')).toBe(String(EVIDENCE_MAX_LIMIT));
     expect(first[0].request.params.get('include_registrations')).toBe('true');
+    // A failed page is told by the timeline callout with Retry, not by a toast.
+    expect(first[0].request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     first[0].flush({ items: [item('a')], nextCursor: 'c1' });
     await settle();
     expect(ids()).toEqual(['a']);

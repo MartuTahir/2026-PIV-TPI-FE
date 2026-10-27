@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../../core/http';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { TimelineItem } from '../../evidence-panel.models';
 import { EvidenceReviewMarksComponent } from './evidence-review-marks.component';
@@ -36,7 +37,10 @@ describe('EvidenceReviewMarksComponent', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne(endpoint).flush([]);
+    const list = http.expectOne(endpoint);
+    // The list shows its own error state: no toast.
+    expect(list.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    list.flush([]);
   });
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
@@ -190,6 +194,8 @@ describe('EvidenceReviewMarksComponent', () => {
     component.submit();
     const request = http.expectOne(endpoint);
     expect((request.request.body as Record<string, unknown>)['confirm']).toBe(true);
+    // The callout of the section is the one message of the failure.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 503, statusText: 'Unavailable' });
     expect(component.failed()).toBe(true);
     expect(component.submitting()).toBe(false);

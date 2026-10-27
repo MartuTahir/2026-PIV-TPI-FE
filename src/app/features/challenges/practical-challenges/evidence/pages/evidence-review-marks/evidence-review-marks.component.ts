@@ -736,14 +736,19 @@ export class EvidenceReviewMarksComponent {
     }
     this.submitting.set(true);
     this.failed.set(false);
+    // ownError: the "could not save the mark" callout is the one message of a failure.
     this.reviewMarks
-      .create(attemptId, {
-        motive,
-        severity,
-        rationale: this.rationale().trim(),
-        evidenceEventIds: this.cited().map(fact => fact.eventId),
-        confirm: true,
-      })
+      .create(
+        attemptId,
+        {
+          motive,
+          severity,
+          rationale: this.rationale().trim(),
+          evidenceEventIds: this.cited().map(fact => fact.eventId),
+          confirm: true,
+        },
+        true,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
