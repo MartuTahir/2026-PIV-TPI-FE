@@ -37,7 +37,7 @@ export class CourseHtmlPageService {
    */
   publish(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     title: string,
     fragment: string,
   ): Observable<CourseContent> {
@@ -83,7 +83,7 @@ export class CourseHtmlPageService {
    */
   replace(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     title: string,
     fragment: string,

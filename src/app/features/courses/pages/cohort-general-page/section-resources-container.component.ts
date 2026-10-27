@@ -551,13 +551,14 @@ export class SectionResourcesContainerComponent {
    * its draft and links the page on the way back), or a saved page to change.
    */
   private openHtmlPageEditor(contentId?: string): void {
+    // A unit of its own roadmap has no Courses section: the page is the course's.
+    const sectionId = this.roadmapOnly() ? this.linkedCourseSectionId() : this.courseSectionId();
     void this.router.navigate(
       [
         '/courses',
         this.courseCohortId(),
         'general',
-        'sections',
-        this.linkedCourseSectionId() ?? this.courseSectionId(),
+        ...(sectionId ? ['sections', sectionId] : []),
         'html-page',
       ],
       { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
@@ -577,6 +578,11 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
+  addRepository(): void {
+    this.nodes()?.addRepository();
+  }
+
   /**
    * Takes the teacher to make the resource a new reading needs, with the way back to this page,
    * where the node dialog opens again with the draft: the resources of the section to upload a
@@ -584,15 +590,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
-      if (this.roadmapOnly() && !this.linkedCourseSectionId()) return;
       this.openHtmlPageEditor();
       return;
     }
     if (this.roadmapOnly()) {
-      void this.router.navigate(
-        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
-        { queryParams: { returnUrl: this.router.url } },
-      );
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
+      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
+        queryParams: { returnUrl: this.router.url },
+      });
       return;
     }
     void this.router.navigate(
