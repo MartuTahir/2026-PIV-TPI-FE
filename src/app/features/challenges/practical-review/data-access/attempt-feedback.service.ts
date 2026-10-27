@@ -286,7 +286,8 @@ export class AttemptFeedbackService {
   /**
    * The attempts of one challenge of one student, from Motor's history. Only the teacher route
    * uses it: Motor accepts a professor assigned to the course with an explicit `studentId`, and
-   * the own-attempt list above answers `STUDENT` only. `null` when the history is empty.
+   * the own-attempt list above answers `STUDENT` only. `null` when the history is empty. Another
+   * professor gets a 403 on purpose, which the page shows as history not available: no toast.
    */
   studentChallengeAttempts(
     target: () => { challengeId: string; courseId: string; studentId: string } | undefined,
@@ -298,6 +299,7 @@ export class AttemptFeedbackService {
           this.http
             .get<AttemptHistoryRow[]>(
               `/engine-challenge/challenges/${encode(params.challengeId)}/attempts?courseId=${encode(params.courseId)}&studentId=${encode(params.studentId)}`,
+              { context: quiet() },
             )
             .pipe(map(rows => historyOfChallenge(rows, params.courseId))),
         ),
@@ -307,7 +309,8 @@ export class AttemptFeedbackService {
   /**
    * Attempts left and counted score of the challenge, from Motor's course progress. `null`
    * when the progress does not list the challenge. With a `studentId` (teacher route) the
-   * progress is the one of that student; without it, the one of the signed-in student.
+   * progress is the one of that student; without it, the one of the signed-in student. A professor
+   * not assigned to the course gets a 403, which the page shows as data not available: no toast.
    */
   progress(
     target: () => { courseId: string; challengeId: string; studentId?: string } | undefined,
@@ -357,6 +360,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<CourseProgressWirePage> =>
       this.http.get<CourseProgressWirePage>(
         `/engine-challenge/courses/${encode(courseId)}/progress?${student}page=${index}&size=${PAGE_SIZE}`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>
