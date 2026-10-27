@@ -149,12 +149,15 @@
   </div>
 </section>
 
+<!-- X, Escape and the backdrop only ask: closeEdit decides, so unsaved changes are not lost. -->
 <generic-drawer
   side="right"
-  [(open)]="editOpen"
+  [open]="editOpen()"
+  [confirmClose]="true"
   [title]="'courseRoadmaps.edit.title' | t"
   [subtitle]="editing()?.name ?? ''"
   [closeLabel]="'courseRoadmaps.close' | t"
+  (closeRequested)="closeEdit()"
 >
   @if (editOpen()) {
     <form class="edit-form" (submit)="submitEdit($event)">
@@ -234,6 +237,17 @@
     </form>
   }
 </generic-drawer>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmEditDiscard()"
+  [title]="'courseRoadmaps.edit.discardTitle' | t"
+  [message]="'courseRoadmaps.edit.discardMessage' | t"
+  [confirmLabel]="'courseRoadmaps.edit.discardConfirm' | t"
+  [cancelLabel]="'courseRoadmaps.edit.discardCancel' | t"
+  (confirmed)="resolveEditDiscard(true)"
+  (cancelled)="resolveEditDiscard(false)"
+/>
 
 <generic-drawer
   size="md"
