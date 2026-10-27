@@ -154,4 +154,30 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
     expect(component.lastDraft()).toBeNull();
     expect(component.selectedFiles()).toEqual([]);
   });
+
+  it('updates isDragging on dragover and dragleave', () => {
+    const dragEvent = new DragEvent('dragover');
+    vi.spyOn(dragEvent, 'preventDefault');
+    component.onDragOver(dragEvent);
+    expect(component.isDragging()).toBe(true);
+    expect(dragEvent.preventDefault).toHaveBeenCalled();
+
+    const leaveEvent = new DragEvent('dragleave');
+    component.onDragLeave(leaveEvent);
+    expect(component.isDragging()).toBe(false);
+  });
+
+  it('selects dropped file on drop event', () => {
+    const file = new File(['sample'], 'recurso.pdf', { type: 'application/pdf' });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+
+    const dropEvent = new DragEvent('drop', { dataTransfer });
+    vi.spyOn(dropEvent, 'preventDefault');
+    component.onDrop(dropEvent);
+
+    expect(component.isDragging()).toBe(false);
+    expect(component.selectedFiles().length).toBe(1);
+    expect(component.selectedFiles()[0].name).toBe('recurso.pdf');
+  });
 });

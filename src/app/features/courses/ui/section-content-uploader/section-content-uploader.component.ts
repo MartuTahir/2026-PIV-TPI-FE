@@ -12,6 +12,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericIcon,
   GenericImportButton,
   GenericInput,
   GenericSegmented,
@@ -42,6 +43,7 @@ export type AllowedContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericIcon,
     GenericImportButton,
     GenericInput,
     GenericSegmented,
@@ -63,6 +65,7 @@ export class SectionContentUploaderComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly selectedType = signal<AllowedContentType>('FILE');
+  readonly isDragging = signal(false);
   readonly selectedFiles = signal<File[]>([]);
   readonly title = signal('');
   readonly externalUrl = signal('');
@@ -98,6 +101,32 @@ export class SectionContentUploaderComponent {
   selectFiles(files: File[]): void {
     this.selectedFiles.set(files.slice(0, 1));
     this.validationError.set('');
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.publishing()) {
+      this.isDragging.set(true);
+    }
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+    if (this.publishing()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectFiles(Array.from(files));
+    }
   }
 
   publishSelectedContent(): void {

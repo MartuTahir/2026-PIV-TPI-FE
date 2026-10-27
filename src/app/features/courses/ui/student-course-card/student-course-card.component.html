@@ -32,22 +32,6 @@
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
       }
     </div>
-
-    <footer class="tile-foot summary-foot">
-      <div class="summary-actions">
-        <generic-button
-          block
-          variant="primary"
-          size="sm"
-          type="button"
-          [ariaLabel]="enterLabel() + ': ' + course().name"
-          (click)="opened.emit(course().id)"
-        >
-          {{ enterLabel() }}
-          <generic-icon name="arrow-right" [size]="16" />
-        </generic-button>
-      </div>
-    </footer>
   </article>
 } @else if (view() === 'list') {
   <article
@@ -94,19 +78,6 @@
       @if (course().stats; as stats) {
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="row" />
       }
-
-      <div class="row-action">
-        <generic-button
-          variant="primary"
-          size="sm"
-          type="button"
-          [ariaLabel]="enterLabel() + ': ' + course().name"
-          (click)="opened.emit(course().id)"
-        >
-          {{ enterLabel() }}
-          <generic-icon name="arrow-right" [size]="16" />
-        </generic-button>
-      </div>
     </div>
   </article>
 } @else {
@@ -170,19 +141,5 @@
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
       }
     </div>
-
-    <footer class="tile-foot grid-foot">
-      <generic-button
-        block
-        variant="primary"
-        size="sm"
-        type="button"
-        [ariaLabel]="enterLabel() + ': ' + course().name"
-        (click)="opened.emit(course().id)"
-      >
-        {{ enterLabel() }}
-        <generic-icon name="arrow-right" [size]="16" />
-      </generic-button>
-    </footer>
   </article>
 }

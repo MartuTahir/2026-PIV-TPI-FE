@@ -99,6 +99,26 @@
   color: var(--tpi-text-secondary);
 }
 
+.challenge-score {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.challenge-score.passed {
+  color: var(--tpi-success);
+}
+
+.challenge-score.failed {
+  color: var(--tpi-danger);
+}
+
+.challenge-no-score,
+.challenge-status-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -32,9 +32,12 @@ export class CohortGradesCardsComponent {
   /** The student whose breakdown the page must open in the drawer. */
   readonly selectionChange = output<string>();
 
+  protected readonly isSingleChallenge = computed(() => this.challengeCount() === 1);
+
   protected readonly cards = computed(() => {
     const locale = this.i18n.locale();
     const threshold = this.approvalThreshold();
+    const isSingle = this.isSingleChallenge();
     return this.rows().map(row => {
       const isClosed = row.status === 'APPROVED' || row.status === 'FAILED';
       const scoreState =
@@ -43,12 +46,45 @@ export class CohortGradesCardsComponent {
           : row.status === 'APPROVED' || (row.status !== 'FAILED' && row.finalScore >= threshold)
             ? 'passed'
             : 'failed';
+
+      let challengeScoreLabel: string | null = null;
+      let challengeScoreState: 'passed' | 'failed' | 'neutral' = 'neutral';
+      let challengeStatusLabel = '';
+      let challengeStatusTone: 'success' | 'danger' | 'gold' | 'neutral' = 'neutral';
+      let showChallengeBadge = false;
+
+      if (isSingle) {
+        const cell = row.cells[0];
+        if (cell) {
+          challengeScoreLabel = formatGradeScore(cell.score, locale);
+          challengeScoreState =
+            cell.state === 'passed' ? 'passed' : cell.state === 'failed' ? 'failed' : 'neutral';
+          challengeStatusLabel = this.i18n.t('courses.grades.cell.' + cell.state);
+          challengeStatusTone =
+            cell.state === 'passed'
+              ? 'success'
+              : cell.state === 'failed'
+                ? 'danger'
+                : cell.state === 'pendingCorrection'
+                  ? 'gold'
+                  : 'neutral';
+          showChallengeBadge = cell.state !== 'notStarted';
+        } else {
+          challengeStatusLabel = this.i18n.t('courses.grades.cell.notStarted');
+        }
+      }
+
       return {
         row,
         isClosed,
         scoreState,
         finalLabel: formatGradeScore(row.finalScore, locale),
         showStatusBadge: row.status === 'FAILED' && row.pendingCorrections === 0,
+        challengeScoreLabel,
+        challengeScoreState,
+        challengeStatusLabel,
+        challengeStatusTone,
+        showChallengeBadge,
       };
     });
   });

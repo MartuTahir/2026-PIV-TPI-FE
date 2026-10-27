@@ -57,4 +57,26 @@ describe('CourseBaseFormModalComponent', () => {
       longDescription: 'Curso anual completo',
     });
   });
+
+  it('disables submit button when required name is empty', () => {
+    component.name.set('');
+    expect(component.isSubmitDisabled()).toBe(true);
+  });
+
+  it('enables submit button when required name is valid', () => {
+    component.name.set('Programación IV');
+    expect(component.isSubmitDisabled()).toBe(false);
+  });
+
+  it('disables submit button when name exceeds max length or shortName exceeds max length', () => {
+    component.name.set('a'.repeat(201));
+    expect(component.isSubmitDisabled()).toBe(true);
+
+    component.name.set('Programación IV');
+    component.shortName.set('a'.repeat(51));
+    expect(component.isSubmitDisabled()).toBe(true);
+
+    component.shortName.set('a'.repeat(50));
+    expect(component.isSubmitDisabled()).toBe(false);
+  });
 });

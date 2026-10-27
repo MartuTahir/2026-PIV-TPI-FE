@@ -130,17 +130,16 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows only "Ver curso" action for active cohort with WRITE role', () => {
+    it('shows no extra action button for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
-      const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttons.length).toBe(0);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows only "Ver curso" button for draft cohort', () => {
+    it('shows no extra action button for draft cohort', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
         professorRole: 'PROFESSOR',
@@ -149,11 +148,10 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
-      const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttons.length).toBe(0);
     });
 
-    it('shows only "Ver curso" action for GESTOR role', () => {
+    it('shows no extra action button for GESTOR role', () => {
       const mockCohortGestor: CourseCohortItem = {
         ...mockCohortActive,
         id: 'c-gestor-1',
@@ -163,8 +161,7 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
-      const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttons.length).toBe(0);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -175,8 +172,7 @@ describe('CohortCardComponent', () => {
       expect(component.canMutate()).toBe(false);
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
-      const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttons.length).toBe(0);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -194,7 +190,7 @@ describe('CohortCardComponent', () => {
       expect(shortDesc?.textContent).toContain('Cursada cuatrimestral intensiva de frontend');
     });
 
-    it('emits viewCohort output when clicking "Ver curso" button', () => {
+    it('emits viewCohort output when onViewCohort is called', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -205,7 +201,7 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('offers "Modo Aventura" instead of "Ver curso", next to the ranking link, when opensAdventure is on', () => {
+    it('offers "Modo Aventura" when opensAdventure is on', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
@@ -384,10 +380,10 @@ describe('CohortCardComponent', () => {
       const rowActions = Array.from(
         compiled.querySelectorAll('.row-head .row-action generic-button'),
       ).map(b => b.textContent?.trim());
-      expect(rowActions).toEqual(['Ver curso']);
+      expect(rowActions).toEqual([]);
     });
 
-    it('swaps "Ver curso" for "Modo Aventura" in the list view when opensAdventure is on', () => {
+    it('shows "Modo Aventura" in the list view when opensAdventure is on', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('view', 'list');
       fixture.componentRef.setInput('opensAdventure', true);
