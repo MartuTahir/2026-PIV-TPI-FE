@@ -69,6 +69,24 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('.badges-row')?.textContent).not.toContain('Profesor');
   });
 
+  it('paints each lifecycle status with the shared status families', () => {
+    expect(component.statusInfo()).toEqual({
+      label: 'courses.status.ACTIVE',
+      tone: 'success',
+      icon: 'check',
+    });
+
+    fixture.componentRef.setInput('cohort', { ...mockCohort, status: 'DRAFT' });
+    expect(component.statusInfo().tone).toBe('gold');
+
+    fixture.componentRef.setInput('cohort', { ...mockCohort, status: 'ARCHIVED' });
+    expect(component.statusInfo()).toEqual({
+      label: 'courses.status.ARCHIVED',
+      tone: 'neutral',
+      icon: 'folder',
+    });
+  });
+
   it('renders formatted period dates', () => {
     expect(compiled().textContent).toContain('15/03/2026 — 20/07/2026');
   });
