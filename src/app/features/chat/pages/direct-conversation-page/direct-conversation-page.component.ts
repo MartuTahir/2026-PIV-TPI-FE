@@ -10,7 +10,6 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
 
@@ -701,7 +700,7 @@ export class DirectConversationPageComponent {
 
   /** Why people could not be invited: a block, somebody no longer listed, or a full group. */
   private groupErrorText(error: unknown): string {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = httpStatusOf(error);
     if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
     if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
     if (status === 400 || status === 422) return this.i18n.t('chat.friendGroup.full');
