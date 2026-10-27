@@ -32,9 +32,6 @@ import {
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
 
-/** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
-export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
-
 /** Placeholder for a value T01 did not report. */
 export const MISSING_VALUE = '—';
 
