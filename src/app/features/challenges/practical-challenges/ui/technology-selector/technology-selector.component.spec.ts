@@ -1,0 +1,115 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { TechnologyOption } from '../../data-access/technology-selection.models';
+
+import { TechnologySelectorComponent, TechnologyToggle } from './technology-selector.component';
+
+function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
+  return {
+    id,
+    name: id.toUpperCase(),
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+    ...overrides,
+  };
+}
+
+const OPTIONS: TechnologyOption[] = [
+  option('java', { name: 'Java' }),
+  option('javascript', { name: 'JavaScript', kind: 'dual' }),
+  option('angular', { name: 'Angular', kind: 'frontend' }),
+  option('sql-query', { name: 'SQL', kind: 'neutral' }),
+];
+
+describe('TechnologySelectorComponent', () => {
+  let fixture: ComponentFixture<TechnologySelectorComponent>;
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const items = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('li.option'));
+  const boxOf = (item: HTMLElement | undefined): HTMLInputElement | null =>
+    item?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [TechnologySelectorComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(TechnologySelectorComponent);
+    fixture.componentRef.setInput('options', OPTIONS);
+  });
+
+  it('is one labelled group of native checkboxes, one per technology', () => {
+    fixture.detectChanges();
+    const group = host().querySelector('fieldset');
+    expect(group?.querySelector('legend')?.textContent?.trim()).toBe('Tecnologías');
+    expect(group?.getAttribute('aria-describedby')).toBe(host().querySelector('.hint')?.id);
+    expect(host().querySelectorAll('[role="radio"], [role="group"]').length).toBe(0);
+    expect(items().length).toBe(4);
+    expect(items().every(item => boxOf(item) !== null)).toBe(true);
+    const names = items().map(item => item.querySelector('label')?.textContent?.trim());
+    expect(names).toEqual(['Java', 'JavaScript', 'Angular', 'SQL']);
+  });
+
+  it('writes the capability next to each entry, so colour is never the only cue', () => {
+    fixture.detectChanges();
+    const labels = items().map(item => item.querySelector('generic-badge')?.textContent?.trim());
+    expect(labels).toEqual(['Backend', 'Frontend o backend', 'Frontend', 'Consulta']);
+    const kinds = items().map(item => item.getAttribute('data-kind'));
+    expect(kinds).toEqual(['backend', 'dual', 'frontend', 'neutral']);
+  });
+
+  it('paints frontend blue, backend red, JavaScript violet and SQL neutral from kit tones', () => {
+    fixture.detectChanges();
+    const tones = items().map(
+      item => item.querySelector('generic-badge .tpi-badge')?.className ?? '',
+    );
+    expect(tones[0]).toContain('tpi-badge-danger');
+    expect(tones[1]).toContain('tpi-badge-secondary');
+    expect(tones[2]).toContain('tpi-badge-primary');
+    expect(tones[3]).not.toMatch(/tpi-badge-(primary|secondary|danger)/);
+  });
+
+  it('emits the tick and the untick of an entry', () => {
+    const toggles: TechnologyToggle[] = [];
+    fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+    fixture.componentRef.setInput('selection', ['java']);
+    fixture.detectChanges();
+    expect(boxOf(items()[0])?.checked).toBe(true);
+    boxOf(items()[2])?.click();
+    boxOf(items()[0])?.click();
+    expect(toggles).toEqual([
+      { id: 'angular', checked: true },
+      { id: 'java', checked: false },
+    ]);
+  });
+
+  it('disables an entry that cannot be picked and says why', () => {
+    fixture.componentRef.setInput('reasons', {
+      angular: 'Angular frontend stack is not configured for composition',
+      'sql-query': '',
+    });
+    fixture.detectChanges();
+    expect(boxOf(items()[2])?.disabled).toBe(true);
+    expect(items()[2]?.textContent).toContain(
+      'No disponible: Angular frontend stack is not configured for composition',
+    );
+    expect(boxOf(items()[3])?.disabled).toBe(true);
+    expect(items()[3]?.textContent).toContain('No se ofrece para este tipo de desafío');
+    expect(boxOf(items()[0])?.disabled).toBe(false);
+  });
+
+  it('keeps a ticked entry untickable even when it became unavailable', () => {
+    fixture.componentRef.setInput('selection', ['angular']);
+    fixture.componentRef.setInput('reasons', { angular: 'Not wired' });
+    fixture.detectChanges();
+    expect(boxOf(items()[2])?.disabled).toBe(false);
+  });
+
+  it('disables the whole group while the screen is read only', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    expect(host().querySelector('fieldset')?.disabled).toBe(true);
+  });
+});

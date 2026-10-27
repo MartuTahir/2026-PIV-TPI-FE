@@ -7977,6 +7977,52 @@
     "savedWeights": "Pesos guardados",
     "savedStyleChecks": "Criterios de estilo"
   },
+  "technologySelector": {
+    "legend": "Tecnologías",
+    "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend o backend",
+      "neutral": "Consulta"
+    },
+    "unavailableWithReason": "No disponible: {{ reason }}",
+    "notOffered": "No se ofrece para este tipo de desafío",
+    "role": {
+      "BACKEND": "Se ejecuta como backend",
+      "FRONTEND": "Se ejecuta como frontend"
+    },
+    "function": {
+      "label": "¿Como qué se ejecuta el desafío de JavaScript?",
+      "BACKEND": "Backend (código del servidor)",
+      "FRONTEND": "Frontend (código del navegador)"
+    },
+    "question": {
+      "execution_function": "JavaScript solo puede ejecutarse como backend o como frontend. Elegí una opción para continuar.",
+      "backend": "Este frontend necesita un backend. Marcá el backend que lo acompaña."
+    },
+    "unsupported": {
+      "generic": "Esta combinación no se puede crear.",
+      "csharp_standalone_only": "C# se usa solo; no se combina con otra tecnología.",
+      "sql_query_is_distinct": "Un desafío de consulta SQL se elige solo, aparte de la persistencia de una aplicación.",
+      "single_frontend_only": "Un desafío tiene un frontend como máximo.",
+      "js_backend_with_frontend_not_supported": "JavaScript con un frontend implica un backend en JavaScript, que todavía no está disponible.",
+      "execution_function_not_applicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "technology_unavailable": "Una de las tecnologías elegidas no está disponible por ahora.",
+      "combination_unavailable": "Esta combinación no está disponible por ahora para el tipo de desafío elegido."
+    },
+    "summary": {
+      "title": "Composición de tecnologías",
+      "idle": "Elegí al menos una tecnología para ver cómo se ejecutará el desafío.",
+      "loading": "Verificando la combinación…",
+      "resolved": "Así se ejecutará el desafío:",
+      "needsTitle": "Falta una elección",
+      "unsupportedTitle": "Esta combinación no se puede crear",
+      "failed": "No se pudo verificar la combinación",
+      "failedHint": "No se cambió nada. Reintentá antes de crear el desafío.",
+      "retry": "Reintentar"
+    }
+  },
   "teachingDestination": {
     "title": "Destino de la plantilla",
     "loading": "Cargando cursos y comisiones…",

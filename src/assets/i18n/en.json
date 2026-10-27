@@ -7977,6 +7977,52 @@
     "savedWeights": "Saved weights",
     "savedStyleChecks": "Style checks"
   },
+  "technologySelector": {
+    "legend": "Technologies",
+    "hint": "Tick every technology the challenge uses. The platform checks the combination for you.",
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend or backend",
+      "neutral": "Query"
+    },
+    "unavailableWithReason": "Not available: {{ reason }}",
+    "notOffered": "Not offered for this challenge type",
+    "role": {
+      "BACKEND": "Runs as backend",
+      "FRONTEND": "Runs as frontend"
+    },
+    "function": {
+      "label": "What does the JavaScript challenge run as?",
+      "BACKEND": "Backend (server-side code)",
+      "FRONTEND": "Frontend (browser code)"
+    },
+    "question": {
+      "execution_function": "Standalone JavaScript can run as backend or frontend. Choose one to continue.",
+      "backend": "This frontend needs a backend. Tick the backend that goes with it."
+    },
+    "unsupported": {
+      "generic": "This combination cannot be created.",
+      "csharp_standalone_only": "C# is used on its own; it cannot be combined with another technology.",
+      "sql_query_is_distinct": "A SQL query challenge is chosen on its own, apart from application persistence.",
+      "single_frontend_only": "A challenge has one frontend at most.",
+      "js_backend_with_frontend_not_supported": "JavaScript with a frontend means a JavaScript backend, which is not available yet.",
+      "execution_function_not_applicable": "The execution function only applies to a standalone JavaScript challenge.",
+      "technology_unavailable": "One of the selected technologies is not available right now.",
+      "combination_unavailable": "This combination is not available for the chosen challenge type right now."
+    },
+    "summary": {
+      "title": "Technology composition",
+      "idle": "Pick at least one technology to see how the challenge will run.",
+      "loading": "Checking the combination…",
+      "resolved": "This is how the challenge will run:",
+      "needsTitle": "One more choice",
+      "unsupportedTitle": "This combination cannot be created",
+      "failed": "The combination could not be checked",
+      "failedHint": "Nothing was changed. Try again before creating the challenge.",
+      "retry": "Try again"
+    }
+  },
   "teachingDestination": {
     "title": "Template destination",
     "loading": "Loading courses and cohorts…",

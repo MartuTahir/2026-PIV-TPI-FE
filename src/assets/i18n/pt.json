@@ -7977,6 +7977,52 @@
     "savedWeights": "Pesos salvos",
     "savedStyleChecks": "Critérios de estilo"
   },
+  "technologySelector": {
+    "legend": "Tecnologias",
+    "hint": "Marque todas as tecnologias que o desafio usa. A plataforma verifica a combinação para você.",
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend ou backend",
+      "neutral": "Consulta"
+    },
+    "unavailableWithReason": "Indisponível: {{ reason }}",
+    "notOffered": "Não é oferecida para este tipo de desafio",
+    "role": {
+      "BACKEND": "Executa como backend",
+      "FRONTEND": "Executa como frontend"
+    },
+    "function": {
+      "label": "Como o desafio de JavaScript é executado?",
+      "BACKEND": "Backend (código do servidor)",
+      "FRONTEND": "Frontend (código do navegador)"
+    },
+    "question": {
+      "execution_function": "JavaScript sozinho pode executar como backend ou frontend. Escolha uma opção para continuar.",
+      "backend": "Este frontend precisa de um backend. Marque o backend que o acompanha."
+    },
+    "unsupported": {
+      "generic": "Esta combinação não pode ser criada.",
+      "csharp_standalone_only": "C# é usado sozinho; não se combina com outra tecnologia.",
+      "sql_query_is_distinct": "Um desafio de consulta SQL é escolhido sozinho, à parte da persistência de uma aplicação.",
+      "single_frontend_only": "Um desafio tem no máximo um frontend.",
+      "js_backend_with_frontend_not_supported": "JavaScript com um frontend implica um backend em JavaScript, que ainda não está disponível.",
+      "execution_function_not_applicable": "A função de execução só se aplica a um desafio de JavaScript sozinho.",
+      "technology_unavailable": "Uma das tecnologias escolhidas não está disponível no momento.",
+      "combination_unavailable": "Esta combinação não está disponível no momento para o tipo de desafio escolhido."
+    },
+    "summary": {
+      "title": "Composição de tecnologias",
+      "idle": "Escolha ao menos uma tecnologia para ver como o desafio será executado.",
+      "loading": "Verificando a combinação…",
+      "resolved": "Assim o desafio será executado:",
+      "needsTitle": "Falta uma escolha",
+      "unsupportedTitle": "Esta combinação não pode ser criada",
+      "failed": "Não foi possível verificar a combinação",
+      "failedHint": "Nada foi alterado. Tente novamente antes de criar o desafio.",
+      "retry": "Tentar novamente"
+    }
+  },
   "teachingDestination": {
     "title": "Destino do template",
     "loading": "Carregando cursos e comissões…",
