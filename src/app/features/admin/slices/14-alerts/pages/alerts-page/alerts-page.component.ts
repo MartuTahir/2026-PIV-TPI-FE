@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -259,12 +259,19 @@ export class AlertsPageComponent {
   readonly courseStudentsResource = this.alertsService.courseStudentsResource(
     this.manualAlertCourse,
   );
+  /**
+   * The students the read returned; none while it failed. The drawer is always mounted and
+   * value() throws then, which would keep its "Reintentar" from showing.
+   */
+  private readonly courseStudents = computed(
+    () => valueOr(this.courseStudentsResource, undefined)?.students ?? [],
+  );
 
   /** Students of the picked course by name, in alphabetical order; never by id. */
   readonly manualAlertStudents = computed<CourseStudent[]>(() => {
     const users = this.userLookup.users();
     const unnamed = this.i18n.t('admin.alerts.manual.unnamedStudent');
-    return (this.courseStudentsResource.value()?.students ?? [])
+    return this.courseStudents()
       .map(student => {
         const user = users.get(student.studentId);
         const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
@@ -288,8 +295,7 @@ export class AlertsPageComponent {
     });
     // The drawer lists the students by name: ask for the names of the picked course.
     effect(() => {
-      const students = this.courseStudentsResource.value()?.students ?? [];
-      this.userLookup.request(students.map(student => student.studentId));
+      this.userLookup.request(this.courseStudents().map(student => student.studentId));
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
@@ -557,7 +563,8 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
-        const forbidden = err instanceof HttpErrorResponse && err.status === 403;
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        const forbidden = backofficeErrorStatus(err) === 403;
         this.manualAlertError.set(
           this.i18n.t(`admin.alerts.manual.errors.${forbidden ? 'forbidden' : 'send'}`),
         );
