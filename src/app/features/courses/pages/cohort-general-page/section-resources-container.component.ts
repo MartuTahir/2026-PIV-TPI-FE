@@ -127,6 +127,8 @@ export class SectionResourcesContainerComponent {
   readonly roadmapOnly = input(false);
   /** Set only for a top-level card that represents an OWN roadmap unit. */
   readonly roadmapUnitId = input<string | null>(null);
+  /** Courses section a unit of a non-primary roadmap follows; it hosts its pages and repositories. */
+  readonly linkedCourseSectionId = input<string | undefined>(undefined);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -555,7 +557,7 @@ export class SectionResourcesContainerComponent {
         this.courseCohortId(),
         'general',
         'sections',
-        this.courseSectionId(),
+        this.linkedCourseSectionId() ?? this.courseSectionId(),
         'html-page',
       ],
       { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
@@ -582,7 +584,7 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
-      if (this.roadmapOnly()) return;
+      if (this.roadmapOnly() && !this.linkedCourseSectionId()) return;
       this.openHtmlPageEditor();
       return;
     }

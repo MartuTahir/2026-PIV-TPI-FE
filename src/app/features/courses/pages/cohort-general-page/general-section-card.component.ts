@@ -378,8 +378,10 @@ export class GeneralSectionCardComponent {
     this.i18n.lang();
     // The guided assistant is offered here: its floating button was removed (E-12).
     const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
-    // A repository is a content of Courses: a roadmap of its own publishes none.
-    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
+    // A repository is a content of Courses: a unit of its own roadmap publishes none.
+    return this.roadmapOnly() && !this.section().linkedCourseSectionId
+      ? items.filter(item => item.id !== 'add-repository')
+      : items;
   }
 
   /**

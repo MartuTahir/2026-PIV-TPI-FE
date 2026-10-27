@@ -131,6 +131,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           [courseSectionId]="subsection().id"
           [roadmapOnly]="roadmapOnly()"
           [roadmapUnitId]="roadmapOnly() ? subsection().id : null"
+          [linkedCourseSectionId]="subsection().linkedCourseSectionId"
           [editNodes]="canWrite()"
           [sectionTitle]="subsection().title"
           [showCompletion]="canToggleCompletion(subsection())"
@@ -494,8 +495,10 @@ export class GeneralSubsectionCardComponent {
   contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
     const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
-    // A repository is a content of Courses: a roadmap of its own publishes none.
-    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
+    // A repository is a content of Courses: a unit of its own roadmap publishes none.
+    return this.roadmapOnly() && !this.subsection().linkedCourseSectionId
+      ? items.filter(item => item.id !== 'add-repository')
+      : items;
   }
 
   onContentAction(
