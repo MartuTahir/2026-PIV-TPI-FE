@@ -70,11 +70,28 @@ describe('TermsService.currentTermsResource', () => {
     TestBed.tick();
     http.expectOne(TERMS_URL);
     const terms = always.componentInstance.terms;
-    expect(terms.status()).toBe('loading');
+    expect(terms.isLoading()).toBe(true);
 
     always.destroy();
     TestBed.tick();
-    expect(terms.status()).toBe('idle');
+    expect(terms.isLoading()).toBe(false);
+  });
+
+  it('keeps a failed read off the toast channel and readable for its error branch', async () => {
+    const consumer = TestBed.createComponent(AlwaysConsumer);
+    TestBed.tick();
+    const request = http.expectOne(TERMS_URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    request.flush({}, { status: 500, statusText: 'Server Error' });
+    const terms = consumer.componentInstance.terms;
+    for (let i = 0; i < 20 && terms.isLoading(); i++) {
+      await Promise.resolve();
+      TestBed.tick();
+    }
+    expect(terms.error()).toBeTruthy();
+    expect(() => terms.value()).not.toThrow();
+    expect(terms.value()).toBeUndefined();
   });
 });
 

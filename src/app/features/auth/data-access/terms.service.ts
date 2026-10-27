@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, SafeResource, safeResource, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -32,23 +32,25 @@ export class TermsService {
    * Single `GET /legal/terms` shared by every consumer: the shell's banner, the profile and
    * each terms widget would otherwise fetch the same full legal text in parallel. Idle while
    * no live consumer wants it, so the banner alone never downloads it just to stay hidden.
+   * Every consumer explains a failed read where the terms would go, so it is never toasted.
    */
-  private readonly currentTerms = this.http.resource<TermsOfServiceDocument>(() =>
-    [...this.currentTermsConsumers()].some(enabled => enabled())
-      ? { url: API.terms, params: { locale: this.i18n.lang() } }
-      : undefined,
+  private readonly currentTerms = safeResource(
+    this.http.resource<TermsOfServiceDocument>(() =>
+      [...this.currentTermsConsumers()].some(enabled => enabled())
+        ? { url: API.terms, params: { locale: this.i18n.lang() }, context: skipErrorToast() }
+        : undefined,
+    ),
   );
 
   /**
    * The active version plus the next `SCHEDULED` one, if any (DEC-T11), resolved in the
-   * active language. Refetches automatically when the language changes.
+   * active language. Refetches automatically when the language changes. Its `value()` never
+   * throws: it stays undefined while the read is loading or failed, so check `error()` first.
    *
    * Must be called in an injection context: the caller stays registered as a consumer until
    * it is destroyed, and only counts while `enabled()` is true.
    */
-  currentTermsResource(
-    enabled: () => boolean = () => true,
-  ): HttpResourceRef<TermsOfServiceDocument | undefined> {
+  currentTermsResource(enabled: () => boolean = () => true): SafeResource<TermsOfServiceDocument> {
     this.currentTermsConsumers.update(consumers => new Set(consumers).add(enabled));
     inject(DestroyRef).onDestroy(() =>
       this.currentTermsConsumers.update(consumers => {
