@@ -56,10 +56,16 @@ export class IntegrityReviewService {
       ),
   );
 
+  /**
+   * One flagged attempt with its events and snapshots. The detail page shows a failed read in its
+   * own error state (an evaluation of another professor answers 403), so it raises no toast.
+   */
   detail(evaluationId: () => string): HttpResourceRef<IntegrityReviewDetail | undefined> {
     return this.http.resource<IntegrityReviewDetail>(() => {
       const id = evaluationId();
-      return id ? `${INTEGRITY_REVIEW_PATH}/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `${INTEGRITY_REVIEW_PATH}/${encodeURIComponent(id)}`, context: skipErrorToast() }
+        : undefined;
     });
   }
 }

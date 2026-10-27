@@ -248,7 +248,13 @@ describe('ManualCorrectionService.history (HU34)', () => {
     let result: unknown;
     service.history('c-1').subscribe(res => (result = res));
 
-    expect(getSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1/history');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/history',
+      expect.anything(),
+    );
+    // The history drawer shows a failed read in its own callout.
+    const [, options] = getSpy.mock.calls[0] as [string, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(historyEntries);
   });
 });

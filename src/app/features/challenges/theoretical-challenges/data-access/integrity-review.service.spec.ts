@@ -109,7 +109,10 @@ describe('IntegrityReviewService', () => {
     const evaluationId = signal('eval-2');
     const detail = TestBed.runInInjectionContext(() => service.detail(evaluationId));
     TestBed.tick();
-    http.expectOne(`/api${INTEGRITY_REVIEW_PATH}/eval-2`).flush({
+    const request = http.expectOne(`/api${INTEGRITY_REVIEW_PATH}/eval-2`);
+    // The detail page shows a failed read (a 403 included) in its own error state.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
       evaluation_id: 'eval-2',
       content_title: 'Parcial 2',
       attempt_label: 'Intento 3',
