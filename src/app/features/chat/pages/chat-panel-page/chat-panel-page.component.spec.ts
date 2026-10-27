@@ -15,6 +15,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChatPanelDataService,
@@ -225,6 +226,21 @@ const GROUP_ROW_FIXTURE: PanelRow = {
   muted: false,
   courseTag: 'MAT',
 };
+
+/** A 403 as the interceptor delivers it: every problem+json answer becomes an `ApiError`. */
+function forbidden(): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: '',
+      instance: '',
+      requestId: 'r-1',
+    },
+    'access-denied',
+  );
+}
 
 describe('ChatPanelPageComponent', () => {
   let fixture: ComponentFixture<ChatPanelPageComponent>;
@@ -856,9 +872,7 @@ describe('ChatPanelPageComponent', () => {
     });
 
     it('keeps the form and says why when a block stops the group', async () => {
-      chat.createFriendGroup.mockReturnValueOnce(
-        throwError(() => new HttpErrorResponse({ status: 403 })),
-      );
+      chat.createFriendGroup.mockReturnValueOnce(throwError(() => forbidden()));
       await openGroupTab();
       fixture.componentInstance.openNewGroup();
 

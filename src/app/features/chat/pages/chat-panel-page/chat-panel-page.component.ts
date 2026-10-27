@@ -1,6 +1,5 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -1216,7 +1215,7 @@ export class ChatPanelPageComponent {
 
   /** Why a group could not be created: a block, somebody no longer listed, or a bad form. */
   private createGroupErrorText(error: unknown): string {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = httpStatusOf(error);
     if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
     if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
     if (status === 400 || status === 422) return this.i18n.t('chat.newGroup.errors.invalid');
@@ -1225,7 +1224,7 @@ export class ChatPanelPageComponent {
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */
   private openErrorText(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 403) {
+    if (httpStatusOf(error) === 403) {
       return this.i18n.t('chat.panel.errors.notEnabled');
     }
     return this.i18n.t('chat.panel.errors.openFailed');
