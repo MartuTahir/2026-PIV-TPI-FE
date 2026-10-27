@@ -105,7 +105,11 @@ export class InvitationService {
 
   /** Mails a fresh six-digit code without resetting the attempt counter. */
   resendOtp(token: string): Observable<void> {
-    return this.http.post<void, { token: string }>(API.invitationResendOtp, { token });
+    return this.http.post<void, { token: string }>(
+      API.invitationResendOtp,
+      { token },
+      { context: inlineErrors() },
+    );
   }
 
   /**

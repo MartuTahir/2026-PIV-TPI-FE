@@ -200,6 +200,14 @@ describe('InvitationService (users-service wire contract)', () => {
     req.flush({ status: 'OTP_SENT' });
   });
 
+  it('leaves a failed resend to the page, which explains it inline', () => {
+    service.resendOtp('invite-1').subscribe({ error: () => undefined });
+
+    const req = http.expectOne('/api/users/public/invitations/resend-otp');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null, { status: 500, statusText: 'Server Error' });
+  });
+
   it('redeems the cohort code in snake_case and reads expires_in as camelCase', () => {
     let expiresIn: number | undefined;
     service.redeem('invite-1', 'PIV-2026').subscribe(value => (expiresIn = value.expiresIn));
