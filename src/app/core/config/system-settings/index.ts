@@ -30,3 +30,4 @@ export type {
   TypedSystemSetting,
 } from './system-settings.models';
 export { SYSTEM_SETTINGS_ENDPOINT, SystemSettingsService } from './system-settings.service';
+export { provideSystemLanguage } from './system-language';

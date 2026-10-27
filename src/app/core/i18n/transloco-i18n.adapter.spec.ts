@@ -1,8 +1,8 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Observable, Subject, of } from 'rxjs';
 
 import { provideHttpClient } from '@angular/common/http';
 
@@ -80,5 +80,41 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     expect(i18n.t('does.not.exist')).toBe('does.not.exist');
     expect(i18n.has('does.not.exist')).toBe(false);
     expect(i18n.has('navbar.home')).toBe(true);
+  });
+});
+
+describe('TranslocoI18nAdapter.setLang ordering', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps the latest language when an older call finishes loading last', async () => {
+    // GIVEN: the English dictionary answers only after the Spanish one
+    const english = new Subject<Translation>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideI18n(),
+        {
+          provide: TRANSLOCO_LOADER,
+          useValue: {
+            getTranslation: (lang: string): Observable<Translation> =>
+              lang === 'en' ? english : of(DICTIONARIES[lang]),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(I18nPort);
+    await i18n.setLang('es');
+
+    // WHEN: English is asked first, Spanish second, and English finishes loading last
+    const first = i18n.setLang('en');
+    await i18n.setLang('es');
+    english.next(DICTIONARIES['en']);
+    english.complete();
+    await first;
+
+    // THEN
+    expect(i18n.lang()).toBe('es');
   });
 });

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
@@ -31,6 +31,7 @@ describe('LanguageSwitcherComponent', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
@@ -56,5 +57,19 @@ describe('LanguageSwitcherComponent', () => {
 
     expect(i18n.lang()).toBe('en');
     expect(getSelect().value).toBe('en');
+  });
+
+  it('remembers the picked language as the person preference', async () => {
+    // GIVEN
+    const select = vi.spyOn(i18n, 'selectLang');
+
+    // WHEN
+    getSelect().value = 'en';
+    getSelect().dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    // THEN
+    expect(select).toHaveBeenCalledWith('en');
+    expect(localStorage.getItem('tpi.lang')).toBe('en');
   });
 });
