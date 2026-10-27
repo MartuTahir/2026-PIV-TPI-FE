@@ -298,14 +298,14 @@ describe('CohortAiCreditsPageComponent', () => {
     });
     expect(byId.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toMatchObject({
       allocated: '0',
-      alert: 'Cuenta sin inicializar',
+      alert: 'Se activa en el primer uso',
     });
     expect(byId.get('student-without-records')).toMatchObject({
       name: 'Bruno Díaz',
       allocated: '—',
       consumed: '—',
       available: '—',
-      alert: 'Sin registros en IA',
+      alert: 'Sin cuenta de créditos',
     });
     expect(text()).toContain('Estado');
     // Students without records stay last whatever the credit order.
@@ -319,6 +319,20 @@ describe('CohortAiCreditsPageComponent', () => {
     ]);
     page.onSort({ key: 'availableRank', direction: 'desc' });
     expect(page.filtered().at(-1)?.id).toBe('student-without-records');
+  });
+  it('flags nobody without a credit account in a course without credit limits', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({
+      ...students,
+      items: students.items.map(item => ({
+        ...item,
+        availability: { ...item.availability, status: 'NOT_ENFORCED' },
+      })),
+    });
+    await settle();
+    const byId = new Map(fixture.componentInstance.filtered().map(row => [row.id, row]));
+    expect(byId.get('student-without-records')).toMatchObject({ allocated: '—', alert: '' });
   });
   it('pages the credit table ten students at a time and goes back to the first page on search', async () => {
     tick();

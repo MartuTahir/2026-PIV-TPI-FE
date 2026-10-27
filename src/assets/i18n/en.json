@@ -13813,7 +13813,7 @@
         "title": "Student credit columns",
         "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
-        "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
+        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
       },
       "dashboardSummary": {
         "title": "Cohort summary",
@@ -27085,22 +27085,22 @@
       "title": "AI assistance availability",
       "status": {
         "NOT_ENFORCED": "No credit limit",
-        "INITIALIZATION_REQUIRED": "Account not initialized",
-        "PENDING_COURSE_POOL": "Awaiting course budget",
-        "INSUFFICIENT_BUDGET": "Insufficient balance",
+        "INITIALIZATION_REQUIRED": "Activates on first use",
+        "PENDING_COURSE_POOL": "Blocked: the course budget is short",
+        "INSUFFICIENT_BUDGET": "Blocked: no credits left",
         "CHECK_ON_REQUEST": "Checked on each request"
       },
       "explanation": {
         "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
-        "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
-        "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
-        "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
+        "INITIALIZATION_REQUIRED": "The credit account opens on its own the first time AI is used in the course.",
+        "PENDING_COURSE_POOL": "The course pool is not enough to open the credit account. The course needs more budget.",
+        "INSUFFICIENT_BUDGET": "The available credits are not enough for new AI use. More credits need to be added.",
         "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
       },
       "initialization": {
-        "UNINITIALIZED": "Account awaiting initialization.",
-        "PENDING_POOL": "Initialization awaiting course budget.",
-        "READY": "Account initialized."
+        "UNINITIALIZED": "The credit account is not open yet.",
+        "PENDING_POOL": "The credit account is waiting for course budget to open.",
+        "READY": "Credit account open."
       }
     },
     "debt": {
@@ -27263,10 +27263,12 @@
       "creditsTitle": "Credits per student",
       "allocated": "Allocated",
       "available": "Available",
-      "noRecords": "No AI records",
+      "noRecords": "No credit account",
       "noRecordsValue": "—",
       "noStudents": "No students to show",
-      "uninitialized": "Account not initialized",
+      "status": {
+        "overspent": "Spent more than allocated"
+      },
       "noUsage": "No AI use in the period"
     },
     "reservation": {

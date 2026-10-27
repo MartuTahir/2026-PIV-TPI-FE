@@ -13811,7 +13811,7 @@
         "title": "Colunas de créditos por aluno",
         "step1": "Atribuídos: o total de créditos que o aluno recebeu, recargas incluídas. Consumidos: o que já gastou usando IA.",
         "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
-        "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
+        "step3": "Estado: aparece só quando há algo a atender. \"Bloqueado\" significa que não pode usar a IA até resolver; \"Ativa no primeiro uso\" não o impede."
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
@@ -27083,22 +27083,22 @@
       "title": "Disponibilidade de assistência com IA",
       "status": {
         "NOT_ENFORCED": "Sem limite de créditos",
-        "INITIALIZATION_REQUIRED": "Conta não inicializada",
-        "PENDING_COURSE_POOL": "Aguardando orçamento do curso",
-        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "INITIALIZATION_REQUIRED": "Ativa no primeiro uso",
+        "PENDING_COURSE_POOL": "Bloqueado: falta orçamento do curso",
+        "INSUFFICIENT_BUDGET": "Bloqueado: sem créditos",
         "CHECK_ON_REQUEST": "Verificado em cada solicitação"
       },
       "explanation": {
         "NOT_ENFORCED": "A assistência com IA deste curso não é limitada por créditos.",
-        "INITIALIZATION_REQUIRED": "Sua conta de créditos ainda não foi inicializada. Consulte a equipe docente.",
-        "PENDING_COURSE_POOL": "A atribuição aguarda recursos do curso. Consulte a equipe docente.",
-        "INSUFFICIENT_BUDGET": "O orçamento disponível não cobre novos usos pagos. Consulte a equipe docente.",
+        "INITIALIZATION_REQUIRED": "A conta de créditos é aberta automaticamente na primeira vez que a IA é usada no curso.",
+        "PENDING_COURSE_POOL": "A bolsa do curso não é suficiente para abrir a conta de créditos. É preciso carregar orçamento no curso.",
+        "INSUFFICIENT_BUDGET": "Os créditos disponíveis não são suficientes para novos usos da IA. É preciso adicionar créditos.",
         "CHECK_ON_REQUEST": "Ao solicitar assistência, são verificados saldo, preço e capacidade. Este estado não garante que a próxima solicitação possa ser realizada."
       },
       "initialization": {
-        "UNINITIALIZED": "Conta aguardando inicialização.",
-        "PENDING_POOL": "Inicialização aguardando orçamento do curso.",
-        "READY": "Conta inicializada."
+        "UNINITIALIZED": "A conta de créditos ainda não foi aberta.",
+        "PENDING_POOL": "A conta de créditos aguarda orçamento do curso para abrir.",
+        "READY": "Conta de créditos aberta."
       }
     },
     "debt": {
@@ -27261,10 +27261,12 @@
       "creditsTitle": "Créditos por aluno",
       "allocated": "Atribuídos",
       "available": "Disponíveis",
-      "noRecords": "Sem registros de IA",
+      "noRecords": "Sem conta de créditos",
       "noRecordsValue": "—",
       "noStudents": "Sem alunos para mostrar",
-      "uninitialized": "Conta não inicializada",
+      "status": {
+        "overspent": "Gastou mais do que o atribuído"
+      },
       "noUsage": "Sem uso de IA no período"
     },
     "reservation": {
