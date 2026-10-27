@@ -256,12 +256,6 @@ function deleteCohortErrorKey(status: number): string {
         </generic-callout>
       }
 
-      @if (cloneError()) {
-        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
-          <p>{{ cloneError() }}</p>
-        </generic-callout>
-      }
-
       @if (successMessage()) {
         <generic-callout tone="green" [title]="'courses.settings.activatedTitle' | t">
           <p>{{ successMessage() }}</p>
@@ -628,6 +622,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     () => '',
     () => 0,
     () => 1,
+    // The activation modal says "No se pudo verificar" itself: no global toast.
+    { quiet: true },
   );
   /** At least one active student in the roster, as the backend requires to activate. */
   readonly rosterRequirement = computed<RequirementState>(() => {
@@ -985,12 +981,15 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       return of([]);
     };
 
-    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
-      switchMap((institution: { id: string }) =>
-        this.service.getCourseBasesByInstitution(institution.id),
-      ),
-      catchError(failed),
-    );
+    // The modal shows `cloneOptionsError` itself: both reads skip the global toast.
+    const bases$ = this.service
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
+      .pipe(
+        switchMap((institution: { id: string }) =>
+          this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+        ),
+        catchError(failed),
+      );
     const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
 
     return forkJoin({ bases: bases$, profs: profs$ }).pipe(
@@ -1004,6 +1003,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   closeCloneModal(): void {
     if (!this.isCloning()) {
       this.isCloneModalOpen.set(false);
+      // The modal was the only place of a failed clone: nothing is left behind on the page.
+      this.cloneError.set('');
     }
   }
 

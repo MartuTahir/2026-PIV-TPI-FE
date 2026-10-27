@@ -71,7 +71,9 @@ class CoursesServiceStub {
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(null);
   getCohortRosterResource = vi.fn(
-    (): HttpResourceRef<CohortRosterPageResponse | undefined> =>
+    (
+      ..._args: [unknown?, unknown?, unknown?, unknown?, { quiet?: boolean }?]
+    ): HttpResourceRef<CohortRosterPageResponse | undefined> =>
       ({
         value: this.rosterValue,
         isLoading: this.rosterLoading,
@@ -82,11 +84,14 @@ class CoursesServiceStub {
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
-  getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
-    of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
-  );
+  getInstitutionByName = vi.fn<
+    (name: string, options?: { quiet?: boolean }) => Observable<{ id: string; name: string }>
+  >(() => of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }));
   getCourseBasesByInstitution = vi.fn<
-    (institutionId: string) => Observable<{ id: string; name: string }[]>
+    (
+      institutionId: string,
+      options?: { quiet?: boolean },
+    ) => Observable<{ id: string; name: string }[]>
   >(() => of([{ id: 'base-1', name: 'Programación IV' }]));
   getAssignableProfessors = vi.fn<() => Observable<{ id: string; name: string }[]>>(() =>
     of([{ id: 'prof-1', name: 'Prof. Paz' }]),
@@ -1486,6 +1491,29 @@ describe('CohortSettingsPageComponent', () => {
       expect(component.availableCourseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
       expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
       expect(text()).not.toContain(NOTICE);
+      // The modal shows a failure of these reads itself: no global toast.
+      expect(service.getInstitutionByName.mock.calls[0][1]).toEqual({ quiet: true });
+      expect(service.getCourseBasesByInstitution.mock.calls[0][1]).toEqual({ quiet: true });
+    });
+
+    it('shows a failed clone only in the modal, and forgets it when the modal closes', () => {
+      service.cloneCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.openCloneModal();
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+      fixture.detectChanges();
+
+      expect(component.cloneError()).not.toBe('');
+      // Once, in the modal: the page no longer repeats it in a callout of its own.
+      expect(text().split('No se pudo clonar el curso').length - 1).toBe(1);
+
+      component.closeCloneModal();
+      expect(component.cloneError()).toBe('');
+    });
+
+    it('checks the roster of the activation without the global toast', () => {
+      expect(service.getCohortRosterResource.mock.calls[0][4]).toEqual({ quiet: true });
     });
 
     it('still opens the clone form when an option list fails, and says so', () => {

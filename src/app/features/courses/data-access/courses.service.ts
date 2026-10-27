@@ -353,13 +353,15 @@ export class CoursesService {
    * Dynamically tracks signal reads for cohort id, search term, page, and size.
    * The search term is matched against the institutional email, the
    * principal identifier of the student in the unified padron (BE-2),
-   * sourced from the unified ENROLLMENT_REQUESTS entity.
+   * sourced from the unified ENROLLMENT_REQUESTS entity. `quiet` skips the global toast, for a
+   * screen that shows the failure itself.
    */
   getCohortRosterResource(
     cohortId: () => string | null | undefined,
     search: () => string,
     page: () => number,
     size: () => number,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortRosterPageResponse | undefined> {
     return this.httpService.resource<CohortRosterPageResponse>(() => {
       const id = cohortId();
@@ -373,7 +375,8 @@ export class CoursesService {
       if (query) {
         params.set('search', query);
       }
-      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+      const url = `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+      return options.quiet ? { url, ...inlineErrorOptions() } : url;
     });
   }
 
