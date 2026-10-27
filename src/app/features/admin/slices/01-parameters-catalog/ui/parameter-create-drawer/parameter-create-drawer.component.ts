@@ -281,6 +281,10 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly hasDeclaredLimits = computed(() => {
+    const rules = this.selectedCapability()?.validation_rules;
+    return rules !== null && rules !== undefined && Object.keys(rules).length > 0;
+  });
   readonly catalogBooleanValue = signal(false);
   readonly catalogAllowsBlank = computed(
     () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
@@ -692,7 +696,24 @@ export class ParameterCreateDrawerComponent {
     ];
   });
 
-  readonly isValid = computed(() => this.isStep1Valid() && this.isStep2Valid());
+  readonly isValid = computed(
+    () => this.isStep0Valid() && this.isStep1Valid() && this.isStep2Valid(),
+  );
+
+  onValueTypeChange(value: string): void {
+    if (value === this.valueType()) return;
+    switch (value) {
+      case 'INTEGER':
+      case 'DECIMAL':
+      case 'BOOLEAN':
+      case 'STRING':
+      case 'OBJECT':
+      case 'ARRAY':
+        this.valueType.set(value);
+        this.defaultValue.set(value === 'BOOLEAN' ? 'false' : '');
+        break;
+    }
+  }
 
   constructor() {
     effect(() => {

@@ -872,6 +872,81 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(element.querySelector('.declared-limits')?.textContent).toContain('10000');
   });
 
+  it('keeps the announcement region ready before a setting is selected', () => {
+    const announcement = element.querySelector('.selection-announcement');
+
+    expect(announcement?.getAttribute('aria-live')).toBe('polite');
+    expect(announcement?.textContent?.trim()).toBe('');
+
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selection-announcement')).toBe(announcement);
+    expect(announcement?.textContent).toContain(capability.description);
+    expect(element.querySelector('.selected-setting-explanation h4')).toBeTruthy();
+  });
+
+  it('hides the declared limits card when a setting has no rules', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't07.chat.enabled',
+        name: 'Activado',
+        parameter_type: 'COURSE',
+        value_type: 'BOOLEAN',
+        default_value: false,
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t07.chat.enabled');
+    component.goToStep(2);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.declared-limits')).toBeNull();
+  });
+
+  it('starts an own boolean setting at false and lets it be created', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.onValueTypeChange('BOOLEAN');
+    const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+    component.created.subscribe(created);
+
+    expect(component.defaultValue()).toBe('false');
+    expect(component.defaultValueError()).toBe('');
+    component.onSubmit();
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(created.mock.calls[0][0].default_value).toBe(false);
+    expect(element.querySelector('.rules-fieldset h4')).toBeTruthy();
+  });
+
+  it('includes the first step in the overall form validity', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.defaultValue.set('1');
+    component.ownerMicroservice.set('');
+
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(true);
+    expect(component.isValid()).toBe(false);
+  });
+
   it('lets a person set an own setting range on the final step', () => {
     fixture.detectChanges();
     component.goToStep(1);

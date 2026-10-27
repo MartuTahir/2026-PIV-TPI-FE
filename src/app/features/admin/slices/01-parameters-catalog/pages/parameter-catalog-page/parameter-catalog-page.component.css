@@ -8,13 +8,6 @@
   gap: var(--page-gap);
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .page-head {
   display: flex;
   flex-wrap: wrap;

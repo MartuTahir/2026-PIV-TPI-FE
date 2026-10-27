@@ -63,10 +63,10 @@
         </p>
 
         @if (selectedCapability(); as cap) {
-          <div class="field-span-2 selected-setting-explanation" aria-live="polite">
-            <generic-title [level]="3">
+          <div class="field-span-2 selected-setting-explanation">
+            <h4 class="subsection-heading">
               {{ 'admin.backoffice.parameters.create.selectedSettingTitle' | t }}
-            </generic-title>
+            </h4>
             <p>
               {{
                 cap.description || ('admin.backoffice.parameters.create.catalogNoDescription' | t)
@@ -74,6 +74,9 @@
             </p>
           </div>
         }
+        <span class="selection-announcement" aria-live="polite" aria-atomic="true">
+          {{ selectedCapability()?.description ?? '' }}
+        </span>
 
         @if (!ownerMicroservice()) {
           <p class="field-span-2 empty-caps-hint">
@@ -210,7 +213,8 @@
             [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
             [options]="valueTypeOptions()"
             [disabled]="submitting()"
-            [(value)]="valueType"
+            [value]="valueType()"
+            (valueChange)="onValueTypeChange($event)"
           />
         }
 
@@ -222,10 +226,7 @@
                 [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
               >
                 <p>
-                  {{
-                    'admin.backoffice.parameters.create.plannedCalloutMessage'
-                      | t: { micro: ownerMicroservice() }
-                  }}
+                  {{ 'admin.backoffice.parameters.create.plannedCalloutMessage' | t }}
                 </p>
               </generic-callout>
             </div>
@@ -272,13 +273,15 @@
         </div>
 
         @if (selectedCapability(); as cap) {
-          <div class="field-span-2 declared-limits">
-            <generic-title [level]="3">
-              {{ 'admin.backoffice.parameters.create.declaredLimitsTitle' | t }}
-            </generic-title>
-            <p>{{ 'admin.backoffice.parameters.create.declaredLimitsHint' | t }}</p>
-            <p>{{ formatCapabilityRules(cap.validation_rules) }}</p>
-          </div>
+          @if (hasDeclaredLimits()) {
+            <div class="field-span-2 declared-limits">
+              <h4 class="subsection-heading">
+                {{ 'admin.backoffice.parameters.create.declaredLimitsTitle' | t }}
+              </h4>
+              <p>{{ 'admin.backoffice.parameters.create.declaredLimitsHint' | t }}</p>
+              <p>{{ formatCapabilityRules(cap.validation_rules) }}</p>
+            </div>
+          }
         }
 
         @if (isManualMode()) {
@@ -289,9 +292,9 @@
             aria-labelledby="h-create-parameter-rules"
           >
             <div class="title-row">
-              <generic-title id="h-create-parameter-rules" [level]="3">
+              <h4 id="h-create-parameter-rules" class="subsection-heading">
                 {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
-              </generic-title>
+              </h4>
               <app-help-hint [topic]="help.validationRules" />
             </div>
 
