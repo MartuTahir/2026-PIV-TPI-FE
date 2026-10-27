@@ -451,7 +451,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
         border: 1px solid var(--tpi-border);
         border-left: 0.25rem solid var(--tpi-primary);
         border-radius: var(--radius-control);
-        background: var(--tpi-primary-soft);
+        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
       }
 
       .answer-box .part-title {
