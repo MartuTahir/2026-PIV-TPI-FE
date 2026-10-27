@@ -27011,7 +27011,8 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "ANSWER_SNAPSHOT": "A snapshot of the answer text was saved"
     },
     "player": {
       "label": "Answer playback",

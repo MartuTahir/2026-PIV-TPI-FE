@@ -27011,7 +27011,8 @@
       "input": "Escribió {{ count }} caracteres sin tipear",
       "VISIBILITY_VISIBLE": "Volvió a la pestaña",
       "WINDOW_BLUR": "La ventana perdió el foco",
-      "WINDOW_FOCUS": "La ventana volvió a tener el foco"
+      "WINDOW_FOCUS": "La ventana volvió a tener el foco",
+      "ANSWER_SNAPSHOT": "Se guardó una foto del texto de la respuesta"
     },
     "player": {
       "label": "Reproducción de la respuesta",

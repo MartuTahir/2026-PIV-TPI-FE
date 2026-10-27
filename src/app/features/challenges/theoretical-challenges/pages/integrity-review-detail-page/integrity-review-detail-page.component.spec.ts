@@ -185,6 +185,50 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(host.textContent).not.toContain('Not the owner.');
   });
 
+  it('shows a statement with code as the student read it, never with its Markdown fences', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question =>
+            question.order === 1
+              ? { ...question, statement: 'Mirá esto\n\n```\nls -la\n```' }
+              : question,
+          ),
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('app-statement-view generic-code-block')).not.toBeNull();
+    expect(host.textContent).not.toContain('```');
+  });
+
+  it('describes a saved answer snapshot in words, not with its raw key', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question =>
+            question.order === 1
+              ? {
+                  ...question,
+                  events: [
+                    ...question.events,
+                    { seq: 2, type: 'ANSWER_SNAPSHOT', clientTs: '2026-10-20T11:01:00Z', data: {} },
+                  ],
+                }
+              : question,
+          ),
+        },
+    );
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Se guardó una foto del texto de la respuesta');
+    expect(text).not.toContain('integrity.events.ANSWER_SNAPSHOT');
+  });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();

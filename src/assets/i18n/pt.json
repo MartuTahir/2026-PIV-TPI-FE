@@ -27110,7 +27110,8 @@
       "input": "Escreveu {{ count }} caracteres sem digitar",
       "VISIBILITY_VISIBLE": "Retornou para a aba",
       "WINDOW_BLUR": "A janela perdeu o foco",
-      "WINDOW_FOCUS": "A janela voltou a ter foco"
+      "WINDOW_FOCUS": "A janela voltou a ter foco",
+      "ANSWER_SNAPSHOT": "Foi salva uma foto do texto da resposta"
     },
     "player": {
       "label": "Reprodução da resposta",
