@@ -64,6 +64,7 @@ class MockChatService {
   readonly conversationRows = signal<readonly Conversation[]>([]);
   readonly conversations = {
     value: this.conversationRows.asReadonly(),
+    hasValue: (): boolean => true,
     error: (): undefined => undefined,
   };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];

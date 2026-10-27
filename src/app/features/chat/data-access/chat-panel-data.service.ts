@@ -198,7 +198,8 @@ export class ChatPanelDataService {
     this.statusState.set('loading');
     this.loadStaff();
     this.coursesService
-      .getMyCohorts('ACTIVE')
+      // The panel shows its own error state, so the failure raises no global toast.
+      .getMyCohorts('ACTIVE', undefined, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cohorts => {

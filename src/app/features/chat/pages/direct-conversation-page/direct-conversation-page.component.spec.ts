@@ -61,7 +61,11 @@ class MockChatService {
     nextCursor: null,
   });
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly(), reload: vi.fn() };
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    hasValue: (): boolean => true,
+    reload: vi.fn(),
+  };
   readonly rooms = { reload: vi.fn() };
   readonly inviteToFriendGroup = vi.fn((): Observable<Conversation> => of(room(false)));
   readonly leaveFriendGroup = vi.fn((): Observable<void> => of(undefined));
