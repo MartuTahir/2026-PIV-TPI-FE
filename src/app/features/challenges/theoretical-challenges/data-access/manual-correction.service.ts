@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, valueOr } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengeResponse } from '../../types/challenge-response';
 
@@ -96,18 +96,23 @@ export class ManualCorrectionService {
    * engine; it is asked only once some answer carries one.
    */
   private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
-    (this.pending.value() ?? []).some(item => item.challengeId)
+    (valueOr(this.pending, undefined) ?? []).some(item => item.challengeId)
       ? OWN_THEORETICAL_CHALLENGES_PATH
       : undefined,
   );
 
   /**
    * HU123: each challenge by id, with its title and the period it was open to take; empty
-   * while the engine has not answered.
+   * while the engine has not answered or when it failed (each group then shows its position).
    */
   readonly challengesById = computed(
     () =>
-      new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
+      new Map(
+        (valueOr(this.challenges, undefined)?.content ?? []).map(challenge => [
+          challenge.id,
+          challenge,
+        ]),
+      ),
   );
 
   /**

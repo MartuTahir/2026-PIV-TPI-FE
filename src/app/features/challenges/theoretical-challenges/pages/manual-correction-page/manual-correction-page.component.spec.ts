@@ -26,6 +26,7 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { Challenge } from '../../../types/challenge-response';
+import { fakeHttpResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { reasonError } from '../../data-access/correction-grading';
 import { gradeError } from '../../data-access/grade-input';
 
@@ -63,16 +64,19 @@ const suggestion = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSu
 });
 
 describe('ManualCorrectionPageComponent', () => {
-  const pendingValue = signal<PendingCorrection[] | undefined>(undefined);
-  const pendingLoading = signal(false);
-  const pendingError = signal<Error | undefined>(undefined);
-  const countValue = signal<PendingByContent[] | undefined>(undefined);
-  const countError = signal<Error | undefined>(undefined);
+  // Like the real `httpResource`, `value()` throws while `error()` is set.
+  const pending = fakeHttpResource<PendingCorrection[] | undefined>(undefined);
+  const pendingValue = pending.value;
+  const pendingLoading = pending.isLoading;
+  const pendingError = pending.error;
+  const counts = fakeHttpResource<PendingByContent[] | undefined>(undefined);
+  const countValue = counts.value;
+  const countError = counts.error;
   const challenges = signal(new Map<string, Challenge>());
 
   const service = {
-    pending: { value: pendingValue, isLoading: pendingLoading, error: pendingError },
-    pendingByContent: { value: countValue, error: countError },
+    pending,
+    pendingByContent: counts,
     challengesById: challenges,
     settle: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -244,6 +248,24 @@ describe('ManualCorrectionPageComponent', () => {
     pendingValue.set([]);
 
     expect(text(render())).toContain('No tenés respuestas para corregir');
+  });
+
+  it('shows the load error with a retry when the queue fails, instead of freezing', () => {
+    pendingError.set(new Error('queue failed'));
+    const fixture = render();
+
+    expect(text(fixture)).toContain('No pudimos traer tu cola de corrección');
+    click(fixture, 'Reintentar');
+    expect(service.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the load error when only the counts fail, never a queue without its deadlines', () => {
+    pendingValue.set([answer()]);
+    countError.set(new Error('counts failed'));
+    const fixture = render();
+
+    expect(text(fixture)).toContain('No pudimos traer tu cola de corrección');
+    expect(host(fixture).querySelector('generic-section-card')).toBeNull();
   });
 
   it('keeps the theoretical menu by default and hides it when mounted from a course', () => {

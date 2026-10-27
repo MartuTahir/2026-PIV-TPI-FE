@@ -72,6 +72,7 @@ import {
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../../core/http';
 import { errorStatus } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -162,9 +163,9 @@ interface GroupDeadline {
         </generic-callout>
       }
 
-      @if (pending.isLoading() && !pending.value()) {
+      @if (pending.isLoading() && !pending.hasValue()) {
         <generic-spinner [label]="'manualCorrection.searching' | t" />
-      } @else if (pending.error()) {
+      } @else if (pending.error() || service.pendingByContent.error()) {
         <generic-empty-state
           role="status"
           [title]="'manualCorrection.loadErrorTitle' | t"
@@ -1146,17 +1147,23 @@ export class ManualCorrectionPageComponent {
   protected readonly pending = this.service.pending;
 
   /** The pending answers to render, oldest first as the service orders them. */
-  protected readonly items = computed(() => this.pending.value() ?? []);
+  protected readonly items = computed(() => valueOr(this.pending, undefined) ?? []);
+
+  /**
+   * How many answers wait in each content; empty until they load. A failed read shows the load
+   * error instead of the queue, so the empty list never stands for a real answer.
+   */
+  private readonly counts = computed(() => valueOr(this.service.pendingByContent, undefined) ?? []);
 
   /** How many answers wait in all the professor's contents. */
   protected readonly total = computed(() =>
-    (this.service.pendingByContent.value() ?? []).reduce((sum, count) => sum + count.pending, 0),
+    this.counts().reduce((sum, count) => sum + count.pending, 0),
   );
 
   /** The badge text, with how many contents the answers are spread across. */
   protected readonly totalLabel = computed(() => {
     this.i18n.lang();
-    const contents = (this.service.pendingByContent.value() ?? []).length;
+    const contents = this.counts().length;
     const answers =
       this.total() === 1
         ? this.i18n.t('manualCorrection.answersOne')
@@ -1215,7 +1222,7 @@ export class ManualCorrectionPageComponent {
       }));
     return groupQueue(
       this.items(),
-      this.service.pendingByContent.value() ?? [],
+      this.counts(),
       [...fromService, ...this.graded()],
       this.order(),
     );
