@@ -15,6 +15,12 @@
   gap: 1rem;
 }
 
+.scope-note {
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .queue {
   display: grid;
   gap: 1rem;

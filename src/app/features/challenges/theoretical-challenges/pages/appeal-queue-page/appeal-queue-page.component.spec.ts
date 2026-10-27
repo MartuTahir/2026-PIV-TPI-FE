@@ -110,6 +110,8 @@ describe('AppealQueuePageComponent (HU122)', () => {
     expect(host().querySelector('[data-appeal="ap-here"]')).not.toBeNull();
     expect(host().querySelector('[data-appeal="ap-elsewhere"]')).toBeNull();
     expect(text()).toContain('1 apelación pendiente');
+    // Narrowed to one content, it does not claim to span every course.
+    expect(text()).not.toContain('Incluye las apelaciones de todos tus cuestionarios');
   });
 
   it('never shows who appealed, even if the response carried it', () => {
@@ -123,6 +125,12 @@ describe('AppealQueuePageComponent (HU122)', () => {
 
     expect(host().innerHTML).not.toContain('alumno-secreto-42');
     expect(host().innerHTML).not.toContain('intento-99');
+  });
+
+  it('says the inbox spans every course, since the service takes no course to narrow it', () => {
+    render([pendingAppeal()]);
+
+    expect(text()).toContain('Incluye las apelaciones de todos tus cuestionarios');
   });
 
   it('shows an empty state when there are no appeals', () => {
