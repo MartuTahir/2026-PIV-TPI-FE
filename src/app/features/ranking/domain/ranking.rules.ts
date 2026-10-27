@@ -3,12 +3,24 @@
 // cohort and assigns positions and zones; the page only reads them with these rules.
 
 import {
+  RankingAnonRow,
   RankingGroupMembers,
   RankingOrder,
   RankingRow,
   TiebreakCriterion,
 } from '../data-access/ranking.models';
 import { compareText } from '../../../core/format';
+
+/**
+ * Row of somebody else as the student view shows it (RF-RNK-03): the stats under the given
+ * pseudonym, with no id, name, file number or photo, even if the row came identified.
+ */
+export function censorRow(row: RankingRow | RankingAnonRow, pseudonym: string): RankingAnonRow {
+  const { studentId, name, lastName, fileNumber, photoUrl, ...stats } = row as Partial<RankingRow> &
+    RankingAnonRow;
+  void [studentId, name, lastName, fileNumber, photoUrl];
+  return { ...stats, pseudonym };
+}
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
