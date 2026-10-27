@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
@@ -39,8 +39,14 @@ class MockCoursesService {
     _pageSignal?: () => number,
     _sizeSignal?: () => number,
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    // Like Angular's httpResource, `value()` throws while the request is in error.
+    const failed = (): boolean => this.mockError() !== undefined && this.mockError() !== null;
     return {
-      value: this.mockData,
+      value: computed(() => {
+        if (failed()) throw new Error('Resource is currently in an error state');
+        return this.mockData();
+      }),
+      hasValue: () => !failed() && this.mockData() !== undefined,
       isLoading: this.mockLoading,
       error: this.mockError,
       status: signal(200),
@@ -126,6 +132,16 @@ describe('CohortFacade', () => {
       serviceMock.mockLoading.set(false);
       serviceMock.mockError.set(new Error('Backend offline'));
       expect(facade.isEmpty()).toBe(false);
+    });
+
+    it('reads an empty page instead of throwing while GET /course-cohorts/me failed', () => {
+      serviceMock.mockError.set(new Error('Backend offline'));
+
+      expect(facade.cohorts()).toEqual([]);
+      expect(facade.totalElements()).toBe(0);
+      expect(facade.totalPages()).toBe(0);
+      expect(facade.isGestor()).toBe(false);
+      expect(facade.error()).toBeInstanceOf(Error);
     });
   });
 

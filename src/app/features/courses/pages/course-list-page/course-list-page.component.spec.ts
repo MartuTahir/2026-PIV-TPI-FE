@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { ResourceRef, signal } from '@angular/core';
+import { computed, ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -206,8 +206,14 @@ class CoursesServiceStub {
     _pageSignal?: () => number,
     _sizeSignal?: () => number,
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    // Like Angular's httpResource, `value()` throws while the request is in error.
+    const failed = (): boolean => this.errorSignal() !== undefined && this.errorSignal() !== null;
     return {
-      value: this.mockCohortsSignal,
+      value: computed(() => {
+        if (failed()) throw new Error('Resource is currently in an error state');
+        return this.mockCohortsSignal();
+      }),
+      hasValue: (): boolean => !failed() && this.mockCohortsSignal() !== undefined,
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal(200),
