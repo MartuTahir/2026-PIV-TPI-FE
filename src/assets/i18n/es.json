@@ -27475,6 +27475,8 @@
     "done": "asignado",
     "pendingAssignment": "pendiente de asignación",
     "pendingCreate": "pendiente de creación",
+    "remove": "Quitar",
+    "removeAria": "Quitar el roadmap {{ n }}",
     "add": "Agregar roadmap",
     "saving": "Guardando…",
     "confirm": "Confirmar",
