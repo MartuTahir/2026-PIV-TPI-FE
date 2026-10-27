@@ -7,10 +7,13 @@ import {
   UnavailableLanguage,
 } from './language-catalog.service';
 import { JAVA_LANGUAGE, LanguageDescriptor, languageDefinition } from './language-registry';
+import { TechnologyOption } from './technology-selection.models';
 
 export interface FakeLanguageCatalogOptions {
   readonly state?: LanguageCatalogState;
   readonly unavailable?: readonly UnavailableLanguage[];
+  /** Selector entries; defaults to one available backend option per language. */
+  readonly options?: readonly TechnologyOption[];
 }
 
 /** What `provideFakeLanguageCatalog` registers: the service surface plus signals a spec can drive. */
@@ -18,6 +21,7 @@ export interface FakeLanguageCatalog {
   readonly languages: WritableSignal<readonly LanguageDescriptor[]>;
   readonly unavailable: WritableSignal<readonly UnavailableLanguage[]>;
   readonly state: WritableSignal<LanguageCatalogState>;
+  readonly options: WritableSignal<readonly TechnologyOption[]>;
   /** How many times a consumer asked for a retry. */
   readonly reloads: Signal<number>;
 }
@@ -31,10 +35,22 @@ export function provideFakeLanguageCatalog(
   const unavailable = signal(options.unavailable ?? []);
   const state = signal<LanguageCatalogState>(options.state ?? 'ready');
   const reloads = signal(0);
+  const selectorOptions = signal<readonly TechnologyOption[]>(
+    options.options ??
+      entries.map(entry => ({
+        id: entry.code.toLowerCase(),
+        name: entry.name,
+        kind: 'backend' as const,
+        available: true,
+        reason: null,
+        combinations: [],
+      })),
+  );
   return {
     provide: LanguageCatalogService,
     useValue: {
       languages,
+      options: selectorOptions,
       unavailable,
       state,
       reloads: reloads.asReadonly(),

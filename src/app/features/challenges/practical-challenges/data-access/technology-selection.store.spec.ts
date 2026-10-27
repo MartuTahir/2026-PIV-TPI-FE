@@ -1,0 +1,254 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { provideFakeLanguageCatalog } from './language-catalog-testing';
+import { TechnologyOption } from './technology-selection.models';
+import { TechnologySelectionStore } from './technology-selection.store';
+
+const URL = '/api/practical-challenge/technology-catalog/composition';
+
+function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
+  return {
+    id,
+    name: id,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+    ...overrides,
+  };
+}
+
+const CATALOG = [
+  option('java'),
+  option('javascript', { kind: 'dual' }),
+  option('typescript', { kind: 'frontend' }),
+  option('angular', { kind: 'frontend' }),
+];
+
+function resolved(selection: string[], extra: Record<string, unknown> = {}): object {
+  return {
+    catalog_version: 1,
+    selection,
+    status: 'RESOLVED',
+    language: 'JAVA',
+    frontend_kind: 'ANGULAR',
+    composition_version: 1,
+    components: [],
+    ...extra,
+  };
+}
+
+describe('TechnologySelectionStore', () => {
+  let store: TechnologySelectionStore;
+  let http: HttpTestingController;
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+      ],
+    });
+    store = TestBed.inject(TechnologySelectionStore);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('asks nothing until something is picked', async () => {
+    await settle();
+    http.expectNone(URL);
+    expect(store.state()).toBe('idle');
+    expect(store.resolved()).toBe(false);
+  });
+
+  it('sends the same set whatever order the boxes were ticked in', async () => {
+    store.toggle('angular', true);
+    store.toggle('java', true);
+    await settle();
+    const first = http.expectOne(URL);
+    expect(first.request.body).toEqual({ technologies: ['java', 'angular'] });
+    first.flush(resolved(['java', 'angular']));
+    await settle();
+    const firstAnswer = store.result();
+
+    store.toggle('angular', false);
+    store.toggle('java', false);
+    await settle();
+    store.toggle('java', true);
+    store.toggle('angular', true);
+    await settle();
+    const second = http.expectOne(URL);
+    expect(second.request.body).toEqual({ technologies: ['java', 'angular'] });
+    second.flush(resolved(['java', 'angular']));
+    await settle();
+
+    expect(store.selection()).toEqual(['java', 'angular']);
+    expect(store.result()).toEqual(firstAnswer);
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('asks again when the challenge type changes and sends it', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+
+    store.challengeType.set('BUG_FIXING');
+    await settle();
+    const again = http.expectOne(URL);
+    expect(again.request.body).toEqual({ technologies: ['java'], challenge_type: 'BUG_FIXING' });
+    again.flush({
+      catalog_version: 1,
+      selection: ['java'],
+      status: 'UNSUPPORTED',
+      unsupported_reason: 'combination_unavailable',
+      message: 'No template',
+    });
+    await settle();
+    expect(store.resolved()).toBe(false);
+    expect(store.result()?.unsupportedReason).toBe('combination_unavailable');
+  });
+
+  it('ignores the answer of a request a newer pick replaced', async () => {
+    store.toggle('java', true);
+    await settle();
+    const stale = http.expectOne(URL);
+
+    store.toggle('angular', true);
+    await settle();
+    const current = http.expectOne(URL);
+    current.flush(resolved(['java', 'angular']));
+    await settle();
+    expect(stale.cancelled).toBe(true);
+    expect(store.result()?.selection).toEqual(['java', 'angular']);
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('is not resolved while the answer belongs to another pick', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+    expect(store.resolved()).toBe(true);
+
+    store.toggle('angular', true);
+    await settle();
+    expect(store.state()).toBe('loading');
+    expect(store.resolved()).toBe(false);
+    http.expectOne(URL);
+  });
+
+  it('shows the clarification of a standalone JavaScript pick and sends the answer', async () => {
+    store.toggle('javascript', true);
+    await settle();
+    http.expectOne(URL).flush({
+      catalog_version: 1,
+      selection: ['javascript'],
+      status: 'NEEDS_CLARIFICATION',
+      questions: [
+        {
+          id: 'execution_function',
+          technologies: ['javascript'],
+          options: ['BACKEND', 'FRONTEND'],
+          reason: 'Either',
+        },
+      ],
+      message: 'Say whether it executes as BACKEND or FRONTEND',
+    });
+    await settle();
+    expect(store.asksFunction()).toBe(true);
+    expect(store.question()?.options).toEqual(['BACKEND', 'FRONTEND']);
+    expect(store.resolved()).toBe(false);
+
+    store.chooseFunction('FRONTEND');
+    await settle();
+    const answered = http.expectOne(URL);
+    expect(answered.request.body).toEqual({
+      technologies: ['javascript'],
+      execution_function: 'FRONTEND',
+    });
+    answered.flush(
+      resolved(['javascript'], {
+        language: 'JAVASCRIPT',
+        frontend_kind: 'NONE',
+        execution_function: 'FRONTEND',
+      }),
+    );
+    await settle();
+    expect(store.resolved()).toBe(true);
+    expect(store.asksFunction()).toBe(true);
+    expect(store.result()?.executionFunction).toBe('FRONTEND');
+
+    store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+    await settle();
+    expect(http.expectOne(URL).request.body).toEqual({
+      technologies: ['javascript'],
+      challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      execution_function: 'FRONTEND',
+    });
+  });
+
+  it('drops the function answer when the pick changes', async () => {
+    store.toggle('javascript', true);
+    store.chooseFunction('BACKEND');
+    await settle();
+    http.expectOne(URL);
+    store.toggle('java', true);
+    await settle();
+    expect(http.expectOne(URL).request.body).toEqual({ technologies: ['java', 'javascript'] });
+    expect(store.chosenFunction()).toBeNull();
+  });
+
+  it('reports a failed request as retryable and never as resolved', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.state()).toBe('error');
+    expect(store.resolved()).toBe(false);
+
+    store.retry();
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('explains why a technology cannot be ticked for the chosen type', () => {
+    const unavailable = option('angular', {
+      available: false,
+      reason: 'Angular frontend stack is not configured for composition',
+    });
+    expect(store.disabledReason(unavailable)).toBe(
+      'Angular frontend stack is not configured for composition',
+    );
+    const limited = option('java', {
+      combinations: [
+        {
+          challengeType: 'BUG_FIXING',
+          frontendKind: 'none',
+          available: false,
+          reason: 'No template',
+        },
+      ],
+    });
+    store.challengeType.set('BUG_FIXING');
+    expect(store.disabledReason(limited)).toBe('No template');
+    store.challengeType.set('SQL_QUERY');
+    expect(store.disabledReason(limited)).toBe('');
+    store.challengeType.set(undefined);
+    expect(store.disabledReason(limited)).toBeNull();
+  });
+});

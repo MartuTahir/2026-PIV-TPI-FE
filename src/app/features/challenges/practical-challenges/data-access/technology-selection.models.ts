@@ -1,0 +1,215 @@
+/**
+ * What a technology can do, read from the catalog entry (never from its id):
+ * - `frontend`: executes browser-facing code only (blue).
+ * - `backend`: executes server-side code only (red).
+ * - `dual`: standalone JavaScript, which the author runs as either function (violet).
+ * - `neutral`: a query technology that is neither (SQL).
+ */
+export type TechnologyKind = 'frontend' | 'backend' | 'dual' | 'neutral';
+
+/** Whether creation accepts one (challenge type, frontend) pair of a language right now. */
+export interface TechnologyCombination {
+  readonly challengeType: string;
+  readonly frontendKind: string;
+  readonly available: boolean;
+  /** Free text published by the backend while the pair is not accepted. */
+  readonly reason: string | null;
+}
+
+/** A selectable entry of the catalog: a language or a framework, with what the backend published. */
+export interface TechnologyOption {
+  /** Stable catalog id, such as `java` or `sql-query`; the only value sent to the resolver. */
+  readonly id: string;
+  readonly name: string;
+  readonly kind: TechnologyKind;
+  readonly available: boolean;
+  /** Free text published by the backend while the technology is unavailable. */
+  readonly reason: string | null;
+  /** Per-type availability; empty for a framework and for an unavailable technology. */
+  readonly combinations: readonly TechnologyCombination[];
+}
+
+export type SelectionStatus = 'RESOLVED' | 'NEEDS_CLARIFICATION' | 'UNSUPPORTED';
+
+/** The function a standalone JavaScript challenge executes as. */
+export type ExecutionFunction = 'BACKEND' | 'FRONTEND';
+
+export interface SelectionComponent {
+  readonly technology: string;
+  /** The function the technology executes as; not an actor authorization role. */
+  readonly role: string;
+  readonly runtime: string;
+}
+
+export interface SelectionQuestion {
+  /** Stable id, also the name of the request field that answers it. */
+  readonly id: string;
+  readonly technologies: readonly string[];
+  readonly options: readonly string[];
+  readonly reason: string;
+}
+
+/** The backend's authoritative answer for a selection; nothing here is deduced by the client. */
+export interface SelectionResolution {
+  readonly catalogVersion: number;
+  readonly selection: readonly string[];
+  readonly status: SelectionStatus;
+  readonly language: string | null;
+  readonly frontendKind: string | null;
+  readonly compositionVersion: number | null;
+  readonly executionFunction: ExecutionFunction | null;
+  readonly components: readonly SelectionComponent[];
+  readonly questions: readonly SelectionQuestion[];
+  readonly unsupportedReason: string | null;
+  readonly message: string | null;
+}
+
+/** Body of `POST /technology-catalog/composition`; `technologies` is a set, never an ordered list. */
+export interface SelectionRequest {
+  readonly technologies: readonly string[];
+  readonly challengeType?: string;
+  readonly executionFunction?: ExecutionFunction;
+  readonly compositionVersion?: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function invalid(detail: string): never {
+  throw new Error(`Invalid technology selection: ${detail}`);
+}
+
+function isExecutionFunction(value: unknown): value is ExecutionFunction {
+  return value === 'BACKEND' || value === 'FRONTEND';
+}
+
+/**
+ * Reads the capability of a catalog entry from its execution roles. `BOTH` is the catalog's word for
+ * "either function"; a query technology has no execution role of its own.
+ * @param executionRoles `execution_roles` of the entry
+ * @param capabilities `capabilities` of the entry
+ * @returns the kind to paint and label
+ */
+export function technologyKindOf(
+  executionRoles: readonly string[],
+  capabilities: readonly string[],
+): TechnologyKind {
+  if (executionRoles.includes('BOTH')) return 'dual';
+  if (capabilities.includes('SQL_QUERY')) return 'neutral';
+  const frontend = executionRoles.includes('FRONTEND');
+  const backend = executionRoles.includes('BACKEND');
+  if (frontend && backend) return 'dual';
+  if (frontend) return 'frontend';
+  return backend ? 'backend' : 'neutral';
+}
+
+/**
+ * Reads the technologies the catalog lists, available or not, in backend order.
+ * @param entries the `technologies` array of the camel-cased catalog payload
+ * @returns the options; an entry without id or availability rejects the catalog, one without a
+ *          display name is labelled by its id
+ */
+export function parseTechnologyOptions(entries: readonly unknown[]): readonly TechnologyOption[] {
+  return entries.map(entry => {
+    if (
+      !isRecord(entry) ||
+      typeof entry['id'] !== 'string' ||
+      typeof entry['available'] !== 'boolean'
+    ) {
+      return invalid('catalog entry without id or availability');
+    }
+    const roles = isStringArray(entry['executionRoles']) ? entry['executionRoles'] : [];
+    const capabilities = isStringArray(entry['capabilities']) ? entry['capabilities'] : [];
+    const combinations = Array.isArray(entry['challengeTypes'])
+      ? (entry['challengeTypes'] as unknown[])
+          .filter(isRecord)
+          .map((item): TechnologyCombination => ({
+            challengeType: String(item['challengeType']),
+            frontendKind: String(item['frontendKind']),
+            available: item['available'] === true,
+            reason: optionalString(item['availabilityReason']),
+          }))
+      : [];
+    return {
+      id: entry['id'],
+      name: typeof entry['displayName'] === 'string' ? entry['displayName'] : entry['id'],
+      kind: technologyKindOf(roles, capabilities),
+      available: entry['available'],
+      reason: optionalString(entry['availabilityReason']),
+      combinations,
+    };
+  });
+}
+
+/**
+ * Why a technology cannot be picked for a challenge type, or null when it can. The answer comes from
+ * the published availability: the technology itself first, then the per-type pairs of its language.
+ * @param option the catalog entry
+ * @param challengeType the type being authored, if one is chosen
+ * @returns the backend's reason, an empty string when the backend gave none, or null when selectable
+ */
+export function disabledReasonOf(
+  option: TechnologyOption,
+  challengeType: string | undefined,
+): string | null {
+  if (!option.available) return option.reason ?? '';
+  if (!challengeType || option.combinations.length === 0) return null;
+  const forType = option.combinations.filter(pair => pair.challengeType === challengeType);
+  if (forType.length === 0) return '';
+  if (forType.some(pair => pair.available)) return null;
+  return forType[0]?.reason ?? '';
+}
+
+/**
+ * Reads the camel-cased answer of the resolver. Anything that is not a known status rejects the
+ * answer, so a caller never acts on a shape it does not understand.
+ * @param value parsed JSON body
+ * @returns the resolution
+ */
+export function parseSelectionResolution(value: unknown): SelectionResolution {
+  if (!isRecord(value) || !isStringArray(value['selection'])) return invalid('missing selection');
+  const status = value['status'];
+  if (status !== 'RESOLVED' && status !== 'NEEDS_CLARIFICATION' && status !== 'UNSUPPORTED') {
+    return invalid('unknown status');
+  }
+  const components = Array.isArray(value['components'])
+    ? (value['components'] as unknown[]).filter(isRecord).map((item): SelectionComponent => ({
+        technology: String(item['technology']),
+        role: String(item['role']),
+        runtime: String(item['runtime']),
+      }))
+    : [];
+  const questions = Array.isArray(value['questions'])
+    ? (value['questions'] as unknown[]).filter(isRecord).map((item): SelectionQuestion => ({
+        id: String(item['id']),
+        technologies: isStringArray(item['technologies']) ? item['technologies'] : [],
+        options: isStringArray(item['options']) ? item['options'] : [],
+        reason: optionalString(item['reason']) ?? '',
+      }))
+    : [];
+  return {
+    catalogVersion: typeof value['catalogVersion'] === 'number' ? value['catalogVersion'] : 0,
+    selection: value['selection'],
+    status,
+    language: optionalString(value['language']),
+    frontendKind: optionalString(value['frontendKind']),
+    compositionVersion:
+      typeof value['compositionVersion'] === 'number' ? value['compositionVersion'] : null,
+    executionFunction: isExecutionFunction(value['executionFunction'])
+      ? value['executionFunction']
+      : null,
+    components,
+    questions,
+    unsupportedReason: optionalString(value['unsupportedReason']),
+    message: optionalString(value['message']),
+  };
+}

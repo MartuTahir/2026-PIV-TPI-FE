@@ -1,0 +1,142 @@
+import { HttpContext } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+
+import { map } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LanguageCatalogService } from './language-catalog.service';
+import {
+  ExecutionFunction,
+  SelectionRequest,
+  SelectionResolution,
+  TechnologyOption,
+  disabledReasonOf,
+  parseSelectionResolution,
+} from './technology-selection.models';
+
+const COMPOSITION_ENDPOINT = '/practical-challenge/technology-catalog/composition';
+
+/** What the screen shows about the resolver: waiting, failed (retryable) or answered. */
+export type SelectionState = 'idle' | 'loading' | 'error' | 'answered';
+
+/**
+ * The technologies an author picked and the backend's answer for them. The answer is always the
+ * backend's: the client never deduces a language, a frontend or an execution function.
+ *
+ * The pick is a set kept in catalog order, so the request (and therefore the answer) is the same
+ * whatever order the boxes were ticked in. A resource asks again on every change of the set, of the
+ * challenge type or of the clarification answer, and drops the answer of a request that a newer one
+ * replaced, so a slow response never overwrites a later pick.
+ */
+@Injectable()
+export class TechnologySelectionStore {
+  private readonly http = inject(HttpGenericService);
+  private readonly catalog = inject(LanguageCatalogService);
+
+  private readonly picked = signal<ReadonlySet<string>>(new Set());
+  private readonly answer = signal<ExecutionFunction | null>(null);
+
+  /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
+  readonly challengeType = signal<string | undefined>(undefined);
+
+  /** Technologies the catalog lists, in backend order. */
+  readonly options = this.catalog.options;
+
+  /** The pick in catalog order, whatever order it was made in. */
+  readonly selection = computed<readonly string[]>(() =>
+    this.options()
+      .map(option => option.id)
+      .filter(id => this.picked().has(id)),
+  );
+
+  /** The execution function the author chose for a standalone JavaScript pick. */
+  readonly chosenFunction = this.answer.asReadonly();
+
+  private readonly request = computed<SelectionRequest | undefined>(
+    () => {
+      const technologies = this.selection();
+      if (technologies.length === 0) return undefined;
+      const answer = this.answer();
+      const challengeType = this.challengeType();
+      return {
+        technologies,
+        ...(challengeType ? { challengeType } : {}),
+        ...(answer ? { executionFunction: answer } : {}),
+      };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  private readonly resolution = rxResource({
+    params: () => this.request(),
+    stream: ({ params }) =>
+      this.http
+        .post<unknown>(COMPOSITION_ENDPOINT, params, {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+        .pipe(map(parseSelectionResolution)),
+  });
+
+  /** The backend's answer for the current request; undefined while it is asked or has failed. */
+  readonly result = computed<SelectionResolution | undefined>(() =>
+    this.resolution.hasValue() ? this.resolution.value() : undefined,
+  );
+
+  readonly state = computed<SelectionState>(() => {
+    if (!this.request()) return 'idle';
+    if (this.resolution.error()) return 'error';
+    return this.resolution.hasValue() && !this.resolution.isLoading() ? 'answered' : 'loading';
+  });
+
+  /** Whether creation may proceed: the backend resolved exactly the selection on screen. */
+  readonly resolved = computed(() => {
+    const result = this.result();
+    return (
+      this.state() === 'answered' &&
+      result?.status === 'RESOLVED' &&
+      result.selection.join() === this.selection().join()
+    );
+  });
+
+  /** The clarification the backend asks, if any (a standalone JavaScript pick asks its function). */
+  readonly question = computed(() => this.result()?.questions[0]);
+
+  /** The function picker stays while the backend asked for it or resolved with one. */
+  readonly asksFunction = computed(
+    () =>
+      this.question()?.id === 'execution_function' ||
+      (this.state() === 'answered' && this.result()?.executionFunction != null),
+  );
+
+  /** Why a technology cannot be ticked for the current challenge type, or null when it can. */
+  disabledReason(option: TechnologyOption): string | null {
+    return disabledReasonOf(option, this.challengeType());
+  }
+
+  /** Ticks or unticks one technology; the answer to a function question never outlives its pick. */
+  toggle(id: string, checked: boolean): void {
+    const next = new Set(this.picked());
+    if (checked) next.add(id);
+    else next.delete(id);
+    this.picked.set(next);
+    this.answer.set(null);
+  }
+
+  /** Answers the function question of a standalone JavaScript pick. */
+  chooseFunction(value: ExecutionFunction): void {
+    this.answer.set(value);
+  }
+
+  /** Replaces the pick, for a challenge that was already saved with technologies. */
+  replace(ids: readonly string[]): void {
+    this.picked.set(new Set(ids));
+    this.answer.set(null);
+  }
+
+  /** Asks again after a failed request. */
+  retry(): void {
+    this.resolution.reload();
+  }
+}

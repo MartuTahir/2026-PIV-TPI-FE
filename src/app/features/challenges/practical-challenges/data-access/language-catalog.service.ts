@@ -6,6 +6,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { LanguageDescriptor, LanguageDefinition, languageDefinition } from './language-registry';
+import { TechnologyOption, parseTechnologyOptions } from './technology-selection.models';
 
 const CATALOG_SESSION = new HttpContextToken<string | null>(() => null);
 
@@ -25,6 +26,8 @@ export interface TechnologyCatalog {
   readonly languages: readonly LanguageDescriptor[];
   /** Standalone languages the backend lists without a toolchain. */
   readonly unavailable: readonly UnavailableLanguage[];
+  /** Every entry the catalog lists (languages and frameworks, available or not), in backend order. */
+  readonly options: readonly TechnologyOption[];
 }
 
 /** `loading` covers the first request and a session switch; `error` covers a failed or invalid read. */
@@ -136,7 +139,7 @@ export function parseTechnologyCatalog(value: unknown): TechnologyCatalog {
       });
     }
   }
-  return { languages, unavailable };
+  return { languages, unavailable, options: parseTechnologyOptions(value['technologies']) };
 }
 
 /**
@@ -174,6 +177,10 @@ export class LanguageCatalogService {
   /** Listed languages that cannot be authored with right now, with the backend's reason. */
   readonly unavailable = computed<readonly UnavailableLanguage[]>(() =>
     this.catalog.hasValue() ? this.catalog.value().unavailable : [],
+  );
+  /** Technologies offered by the composition selector, with their capability and availability. */
+  readonly options = computed<readonly TechnologyOption[]>(() =>
+    this.catalog.hasValue() ? this.catalog.value().options : [],
   );
   /** Authoring metadata; undefined for an unavailable or unknown language. */
   descriptor(code: string): LanguageDescriptor | undefined {

@@ -1,0 +1,138 @@
+import {
+  disabledReasonOf,
+  parseSelectionResolution,
+  parseTechnologyOptions,
+  technologyKindOf,
+} from './technology-selection.models';
+
+describe('technologyKindOf', () => {
+  it('reads the capability from the execution roles, never from the id', () => {
+    expect(technologyKindOf(['BACKEND'], ['CODE'])).toBe('backend');
+    expect(technologyKindOf(['FRONTEND'], ['FRONTEND'])).toBe('frontend');
+    expect(technologyKindOf(['BOTH'], ['CODE', 'FRONTEND'])).toBe('dual');
+    expect(technologyKindOf(['BACKEND'], ['SQL_QUERY'])).toBe('neutral');
+    expect(technologyKindOf([], [])).toBe('neutral');
+  });
+});
+
+describe('parseTechnologyOptions', () => {
+  const java = {
+    id: 'java',
+    displayName: 'Java',
+    executionRoles: ['BACKEND'],
+    capabilities: ['CODE'],
+    available: true,
+    challengeTypes: [
+      {
+        challengeType: 'BUG_FIXING',
+        frontendKind: 'none',
+        available: false,
+        availabilityReason: 'No template',
+      },
+    ],
+  };
+
+  it('keeps unavailable entries, frameworks and per-type availability', () => {
+    const options = parseTechnologyOptions([
+      java,
+      {
+        id: 'angular',
+        displayName: 'Angular',
+        executionRoles: ['FRONTEND'],
+        available: false,
+        availabilityReason: 'Not wired',
+      },
+    ]);
+    expect(options.map(option => [option.id, option.kind, option.available])).toEqual([
+      ['java', 'backend', true],
+      ['angular', 'frontend', false],
+    ]);
+    expect(options[0]?.combinations).toEqual([
+      {
+        challengeType: 'BUG_FIXING',
+        frontendKind: 'none',
+        available: false,
+        reason: 'No template',
+      },
+    ]);
+    expect(options[1]?.reason).toBe('Not wired');
+  });
+
+  it('labels an entry without a display name by its id and rejects an entry without availability', () => {
+    expect(parseTechnologyOptions([{ id: 'x', available: true }])[0]?.name).toBe('x');
+    expect(() => parseTechnologyOptions([{ id: 'x' }])).toThrow();
+  });
+});
+
+describe('disabledReasonOf', () => {
+  const option = parseTechnologyOptions([
+    {
+      id: 'java',
+      available: true,
+      executionRoles: ['BACKEND'],
+      challengeTypes: [
+        { challengeType: 'A', frontendKind: 'none', available: false, availabilityReason: 'Off' },
+        { challengeType: 'A', frontendKind: 'angular', available: true },
+        { challengeType: 'B', frontendKind: 'none', available: false, availabilityReason: 'Off B' },
+      ],
+    },
+  ])[0];
+
+  it('is selectable when any pair of the type is accepted', () => {
+    expect(disabledReasonOf(option, 'A')).toBeNull();
+  });
+
+  it('explains a type whose pairs are all refused, and a type the language does not offer', () => {
+    expect(disabledReasonOf(option, 'B')).toBe('Off B');
+    expect(disabledReasonOf(option, 'C')).toBe('');
+  });
+});
+
+describe('parseSelectionResolution', () => {
+  it('reads a resolved answer with its components', () => {
+    const answer = parseSelectionResolution({
+      catalogVersion: 1,
+      selection: ['java', 'angular'],
+      status: 'RESOLVED',
+      language: 'JAVA',
+      frontendKind: 'ANGULAR',
+      compositionVersion: 1,
+      components: [
+        { technology: 'java', role: 'BACKEND', runtime: 'java' },
+        { technology: 'angular', role: 'FRONTEND', runtime: 'node' },
+      ],
+    });
+    expect(answer.status).toBe('RESOLVED');
+    expect(answer.frontendKind).toBe('ANGULAR');
+    expect(answer.components.map(component => component.role)).toEqual(['BACKEND', 'FRONTEND']);
+    expect(answer.executionFunction).toBeNull();
+  });
+
+  it('reads a clarification and an unsupported answer', () => {
+    const asked = parseSelectionResolution({
+      selection: ['javascript'],
+      status: 'NEEDS_CLARIFICATION',
+      questions: [
+        {
+          id: 'execution_function',
+          technologies: ['javascript'],
+          options: ['BACKEND', 'FRONTEND'],
+          reason: 'r',
+        },
+      ],
+    });
+    expect(asked.questions[0]?.options).toEqual(['BACKEND', 'FRONTEND']);
+    const refused = parseSelectionResolution({
+      selection: ['csharp', 'java'],
+      status: 'UNSUPPORTED',
+      unsupportedReason: 'csharp_standalone_only',
+      message: 'C# is standalone only',
+    });
+    expect(refused.unsupportedReason).toBe('csharp_standalone_only');
+  });
+
+  it('rejects an answer with an unknown status', () => {
+    expect(() => parseSelectionResolution({ selection: [], status: 'MAYBE' })).toThrow();
+    expect(() => parseSelectionResolution(null)).toThrow();
+  });
+});
