@@ -17,22 +17,35 @@ import { DirectoryUser } from '../../data-access/admin-support.models';
 import { AdminSupportService } from '../../data-access/admin-support.service';
 import { AdminSupportPageComponent } from './admin-support-page.component';
 
+const USERS: DirectoryUser[] = [
+  {
+    id: 'u-1',
+    firstNames: 'Ana',
+    lastNames: 'Pérez',
+    fullName: 'Ana Pérez',
+    email: 'ana@utn.edu.ar',
+    role: 'STUDENT',
+  },
+  {
+    id: 'u-2',
+    firstNames: 'Bruno',
+    lastNames: 'Gómez',
+    fullName: 'Bruno Gómez',
+    email: 'bruno@utn.edu.ar',
+    role: 'PROFESSOR',
+  },
+];
+
 class MockAdminSupportService {
-  readonly directoryValue = signal<DirectoryUser[]>([
-    { id: 'u-1', firstNames: 'Ana', lastNames: 'Pérez', email: 'ana@utn.edu.ar', role: 'STUDENT' },
-    {
-      id: 'u-2',
-      firstNames: 'Bruno',
-      lastNames: 'Gómez',
-      email: 'bruno@utn.edu.ar',
-      role: 'PROFESSOR',
-    },
-  ]);
+  readonly search = signal('');
+  readonly usersValue = signal<DirectoryUser[]>(USERS);
+
+  readonly users = this.usersValue.asReadonly();
 
   readonly directory = {
-    value: this.directoryValue,
+    value: signal<{ content: DirectoryUser[] } | undefined>({ content: USERS }),
     isLoading: signal(false),
-    error: signal(null),
+    error: signal<unknown>(null),
     reload: vi.fn(),
   };
 
@@ -69,17 +82,12 @@ describe('AdminSupportPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('filters the directory in the client', () => {
-    fixture.componentInstance.search.set('bruno');
-    expect(fixture.componentInstance.filteredUsers()).toEqual([
-      {
-        id: 'u-2',
-        firstNames: 'Bruno',
-        lastNames: 'Gómez',
-        email: 'bruno@utn.edu.ar',
-        role: 'PROFESSOR',
-      },
-    ]);
+  it('delegates search changes to the service and resets the selection', () => {
+    fixture.componentInstance.selectUser('u-1');
+    fixture.componentInstance.onSearchChange('ana');
+
+    expect(service.search()).toBe('ana');
+    expect(fixture.componentInstance.selectedUserId()).toBeNull();
   });
 
   it('opens the support conversation and navigates to it', () => {
@@ -93,6 +101,7 @@ describe('AdminSupportPageComponent', () => {
         id: 'u-1',
         firstNames: 'Ana',
         lastNames: 'Pérez',
+        fullName: 'Ana Pérez',
         email: 'ana@utn.edu.ar',
         role: 'STUDENT',
       },
