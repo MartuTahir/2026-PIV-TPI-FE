@@ -426,6 +426,8 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42`);
     expect(req.request.method).toBe('PATCH');
+    // The edit form shows the refusal itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       title: 'Título actualizado',
       target_amount: 400,
