@@ -495,6 +495,8 @@ export class ParameterEditModalComponent {
     const descTrimmed = this.descriptionValue().trim();
     if (descTrimmed) {
       payload.description = descTrimmed;
+    } else if (this.parameter().description) {
+      payload.description = '';
     }
     this.confirmed.emit(payload);
   }

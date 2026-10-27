@@ -154,6 +154,9 @@
   <generic-confirm-modal
     destructive
     [open]="paramToDelete() !== null"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="isDeleting()"
+    [cancelDisabled]="isDeleting()"
     [title]="deleteModalTitle()"
     [message]="'admin.backoffice.parameters.delete.modalMessage' | t"
     [confirmLabel]="'admin.backoffice.parameters.delete.confirmButton' | t"

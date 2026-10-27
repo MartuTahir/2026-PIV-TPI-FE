@@ -1583,6 +1583,34 @@ describe('ParameterCatalogPageComponent', () => {
       expect(resource.reloadCalls).toBe(1);
     });
 
+    it('clicks real confirm button, keeps modal open and shows error callout when delete fails', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
+      );
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      const modalButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      );
+      const confirmButton = modalButtons[modalButtons.length - 1];
+      expect(confirmButton).not.toBeUndefined();
+      confirmButton.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
+      const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
+      expect(modalPanel).not.toBeNull();
+      const callout = element().querySelector(
+        'generic-confirm-modal generic-callout[tone="danger"]',
+      );
+      expect(callout).not.toBeNull();
+    });
     it('handles error on delete and preserves paramToDelete while showing error message', async () => {
       // GIVEN
       deleteResult = throwError(

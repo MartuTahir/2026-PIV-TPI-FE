@@ -1173,6 +1173,33 @@ describe('ParameterEditModalComponent', () => {
       expect(renderedErrors()).toContain('El nombre no puede estar vacío.');
       expect(confirmed).toEqual([]);
     });
+
+    it('emits empty string for description when cleared from existing description', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Descripción anterior',
+      });
+
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
+      typeInto(descTextarea, '');
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: 3,
+          reason: validReason,
+          name: 'Vidas iniciales',
+          description: '',
+        },
+      ]);
+    });
   });
 });
 
