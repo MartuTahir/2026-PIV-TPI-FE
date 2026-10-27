@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { it, vi } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -222,13 +223,7 @@ describe('GoalDetailManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.formattedDeadline()).toBe(
-      new Date(Date.UTC(2026, 10, 20, 12, 0, 0)).toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      TestBed.inject(RegionalFormatService).dateTime('2026-11-20T12:00:00Z'),
     );
   });
 

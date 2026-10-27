@@ -11,6 +11,7 @@ import {
 import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { describePrice } from '../../data-access/offer-effect.text';
@@ -151,6 +152,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 })
 export class PurchaseConfirmModalComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly offer = input<MarketplaceOffer | null>(null);
 
@@ -199,7 +201,7 @@ export class PurchaseConfirmModalComponent {
   protected readonly shop = computed<ShopOffer | null>(() => {
     const offer = this.offer();
     this.i18n.lang();
-    return offer ? toShopOffer(this.i18n, offer, null) : null;
+    return offer ? toShopOffer(this.i18n, offer, null, this.format) : null;
   });
 
   protected readonly money = computed(() => {

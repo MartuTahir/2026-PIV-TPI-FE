@@ -1,4 +1,4 @@
-import { formatInstantDay, formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import type { StoredItemIcon } from './item-icon';
 
@@ -61,6 +61,7 @@ export interface StorefrontOffer extends StoredItemIcon {
  */
 export function formatPublicationExpiry(
   i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'date'>,
   expiresAt: string | null | undefined,
 ): string | null {
   if (!expiresAt) {
@@ -70,10 +71,8 @@ export function formatPublicationExpiry(
   if (!match) {
     return null;
   }
-  const locale = i18n.locale();
   // An instant with a zone is the day it is for the user; a zoneless value keeps its own day.
   const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt);
-  const date =
-    (zoned ? formatInstantDay(expiresAt, locale) : null) ?? formatIsoDay(expiresAt, locale);
+  const date = format.date(expiresAt, zoned ? undefined : 'UTC');
   return date ? i18n.t('marketplace.shop.availableUntil', { date }) : null;
 }

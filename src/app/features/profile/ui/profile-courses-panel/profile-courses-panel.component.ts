@@ -11,7 +11,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StudentEnrollment } from '../../data-access/profile.service';
 
@@ -79,6 +79,7 @@ import { StudentEnrollment } from '../../data-access/profile.service';
 })
 export class ProfileCoursesPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   /** `undefined` while loading is unknown, `null` when the request failed. */
   readonly enrollments = input<StudentEnrollment[] | null | undefined>(undefined);
@@ -103,12 +104,12 @@ export class ProfileCoursesPanelComponent {
     (this.enrollments() ?? []).map(enrollment => ({
       cohortId: enrollment.cohortId,
       course: enrollment.courseBaseName,
-      period: `${this.formatDate(enrollment.startDate)} – ${this.formatDate(enrollment.endDate)}`,
+      period: `${this.formatCalendarDay(enrollment.startDate)} – ${this.formatCalendarDay(enrollment.endDate)}`,
     })),
   );
 
-  private formatDate(isoDate: string): string {
-    return formatIsoDay(isoDate, this.i18n.locale()) ?? isoDate;
+  private formatCalendarDay(isoDate: string): string {
+    return this.format.date(isoDate, 'UTC');
   }
 
   protected onEnter(row: GenericTableRow): void {

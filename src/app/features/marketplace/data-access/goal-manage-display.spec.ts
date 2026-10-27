@@ -5,15 +5,9 @@ import { GoalStatus } from './course-goals-manage.models';
 import { goalActionsFor, goalClosingDate } from './goal-manage-display';
 
 const i18n = spanishI18n();
+const format = { dateTime: (): string => '01/12/2026 20:59' };
 /** Read as UTC, like every tpi-market date. */
 const CLOSES_AT = '2026-12-01T23:59:59';
-const CLOSES_AT_TEXT = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
 describe('goal manage display', () => {
   describe('goalActionsFor', () => {
@@ -39,11 +33,11 @@ describe('goal manage display', () => {
 
   describe('goalClosingDate', () => {
     it('shows the closing date and time in the active locale', () => {
-      expect(goalClosingDate(i18n, CLOSES_AT)).toBe(CLOSES_AT_TEXT);
+      expect(goalClosingDate(i18n, format, CLOSES_AT)).toBe('01/12/2026 20:59');
     });
 
     it('shows an unreadable deadline as the server sent it', () => {
-      expect(goalClosingDate(i18n, 'soon')).toBe('soon');
+      expect(goalClosingDate(i18n, format, 'soon')).toBe('soon');
     });
   });
 });

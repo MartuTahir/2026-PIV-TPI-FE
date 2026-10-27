@@ -1,4 +1,5 @@
 import { GoalMyContribution, GoalStatus, GoalStudentView } from './course-goals-student.models';
+import type { RegionalFormatService } from '../../../core/format';
 
 /** Tabs of the student goals list (US-9481). */
 export type StudentGoalTab = 'inProgress' | 'finished';
@@ -24,11 +25,12 @@ export function studentGoalTab(status: GoalStatus): StudentGoalTab {
  * @param locale the active locale
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export function formatGoalDate(value: string, locale: string): string {
+export function formatGoalDate(
+  value: string,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime()) ? value : format.dateTime(date);
 }
 
 /**

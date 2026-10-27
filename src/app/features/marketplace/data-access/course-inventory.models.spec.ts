@@ -1,4 +1,5 @@
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
+import { formatInstantDay, formatIsoDay } from '../../../core/format';
 import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { formatDay, toCourseInventoryView } from './course-inventory.models';
 
@@ -14,10 +15,14 @@ function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
 }
 
 const i18n = spanishI18n();
+const format = {
+  date: (value: string | Date, timeZone?: string): string =>
+    (timeZone ? formatIsoDay(String(value), 'es-AR') : formatInstantDay(value, 'es-AR')) ?? '',
+};
 
 describe('toCourseInventoryView', () => {
   it('labels the type and status and formats the purchase day', () => {
-    expect(toCourseInventoryView(i18n, [item({})])).toEqual([
+    expect(toCourseInventoryView(i18n, format, [item({})])).toEqual([
       {
         id: 'i-1',
         name: 'Escudo rúnico',
@@ -29,7 +34,7 @@ describe('toCourseInventoryView', () => {
   });
 
   it('lists usable items first and the newest first within a status', () => {
-    const rows = toCourseInventoryView(i18n, [
+    const rows = toCourseInventoryView(i18n, format, [
       item({ itemInstanceId: 'consumed', status: 'CONSUMED' }),
       item({ itemInstanceId: 'old', createdDatetime: '2026-09-01T10:00:00Z' }),
       item({ itemInstanceId: 'equipped', status: 'EQUIPPED' }),
@@ -40,9 +45,9 @@ describe('toCourseInventoryView', () => {
   });
 
   it('shows the raw code of an item type it does not know', () => {
-    expect(toCourseInventoryView(i18n, [item({ itemType: 'MYSTERY_BOX' })])[0]?.typeLabel).toBe(
-      'MYSTERY_BOX',
-    );
+    expect(
+      toCourseInventoryView(i18n, format, [item({ itemType: 'MYSTERY_BOX' })])[0]?.typeLabel,
+    ).toBe('MYSTERY_BOX');
   });
 
   it('does not mutate the backend list', () => {
@@ -51,13 +56,13 @@ describe('toCourseInventoryView', () => {
       item({ itemInstanceId: 'a' }),
     ];
 
-    toCourseInventoryView(i18n, items);
+    toCourseInventoryView(i18n, format, items);
 
     expect(items.map(i => i.itemInstanceId)).toEqual(['b', 'a']);
   });
 
   it('falls back to the raw status code with neutral tone for unknown statuses', () => {
-    const rows = toCourseInventoryView(i18n, [
+    const rows = toCourseInventoryView(i18n, format, [
       item({ status: 'EXPIRED' as unknown as BackendInventoryItem['status'] }),
     ]);
 
@@ -65,7 +70,7 @@ describe('toCourseInventoryView', () => {
   });
 
   it('handles empty or missing createdDatetime gracefully without crashing sort or format', () => {
-    const rows = toCourseInventoryView(i18n, [
+    const rows = toCourseInventoryView(i18n, format, [
       item({ itemInstanceId: 'no-date', createdDatetime: '' }),
       item({ itemInstanceId: 'with-date', createdDatetime: '2026-09-30T12:00:00Z' }),
     ]);
@@ -76,23 +81,18 @@ describe('toCourseInventoryView', () => {
 });
 
 describe('formatDay', () => {
-  const localDay = (iso: string): string =>
-    new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
-      new Date(iso),
-    );
-
   it('shows a zoned timestamp in the local day, not the UTC one', () => {
     // 01:30 UTC is still the previous day in UTC-3.
-    expect(formatDay('2026-10-01T01:30:00Z')).toBe(localDay('2026-10-01T01:30:00Z'));
-    expect(formatDay('2026-09-30T22:30:00-03:00')).toBe(localDay('2026-09-30T22:30:00-03:00'));
+    expect(formatDay('2026-10-01T01:30:00Z', format)).toBe('30/09/2026');
+    expect(formatDay('2026-09-30T22:30:00-03:00', format)).toBe('30/09/2026');
   });
 
   it('keeps the written day of a timestamp without a zone', () => {
-    expect(formatDay('2026-09-30T22:30:00')).toBe('30/09/2026');
+    expect(formatDay('2026-09-30T22:30:00', format)).toBe('30/09/2026');
   });
 
   it('returns an empty label for missing or malformed values', () => {
-    expect(formatDay(null)).toBe('');
-    expect(formatDay('ayer')).toBe('');
+    expect(formatDay(null, format)).toBe('');
+    expect(formatDay('ayer', format)).toBe('');
   });
 });

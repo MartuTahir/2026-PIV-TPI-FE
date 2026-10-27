@@ -17,6 +17,7 @@ function offer(overrides: Partial<MarketplaceOffer> = {}): MarketplaceOffer {
 }
 
 const i18n = spanishI18n();
+const format = { date: (): string => '30/11/2026' };
 
 describe('toShopOffer', () => {
   it('describes the offer with the shared type label, tone, art and one effect sentence', () => {
@@ -119,6 +120,7 @@ describe('toShopOffer', () => {
       i18n,
       offer({ publicationExpiresAt: '2026-11-30T23:59:59Z' }),
       1000,
+      format,
     );
     expect(expiredShop.view.publicationExpiry).toBe('Disponible hasta 30/11/2026');
     expect(expiredShop.view.facts).toEqual([

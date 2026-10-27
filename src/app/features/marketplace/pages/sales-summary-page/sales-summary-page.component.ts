@@ -22,7 +22,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -271,6 +271,7 @@ export class SalesSummaryPageComponent {
   private readonly salesService = inject(SalesSummaryService);
   private readonly permissions = inject(PermissionsService);
   protected readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly catalogService = inject(CatalogManageService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -304,11 +305,9 @@ export class SalesSummaryPageComponent {
     if (!from && !to) return this.i18n.t('marketplace.professor.analysis.wholeCourse');
     return this.i18n.t('marketplace.professor.analysis.range', {
       from: from
-        ? (formatIsoDay(from, this.i18n.locale()) ?? from)
+        ? this.format.date(from, 'UTC')
         : this.i18n.t('marketplace.professor.analysis.start'),
-      to: to
-        ? (formatIsoDay(to, this.i18n.locale()) ?? to)
-        : this.i18n.t('marketplace.professor.analysis.today'),
+      to: to ? this.format.date(to, 'UTC') : this.i18n.t('marketplace.professor.analysis.today'),
     });
   });
 

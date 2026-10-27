@@ -26,6 +26,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
@@ -112,6 +113,7 @@ export class PublicProfilePageComponent {
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
 
@@ -253,7 +255,7 @@ export class PublicProfilePageComponent {
     if (p.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(p.createdAt).toLocaleDateString(this.i18n.locale()),
+        value: this.format.date(p.createdAt),
       });
     }
     return facts;

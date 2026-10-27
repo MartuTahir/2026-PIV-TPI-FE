@@ -12,6 +12,7 @@ import {
 import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import {
   canPickMore,
@@ -89,6 +90,7 @@ export class InventoryHudComponent {
   readonly equip = output<readonly string[]>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   /** Type of challenge the backpack is narrowed to (`ANY`: all of it). */
   protected readonly filter = signal('ANY');
@@ -188,10 +190,7 @@ export class InventoryHudComponent {
     const raw = this.view().retrievedAt;
     const at = raw ? new Date(raw) : null;
     if (!at || Number.isNaN(at.getTime())) return raw ?? '';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(at);
+    return this.format.dateTime(at);
   });
 
   protected pick(stack: AccountingItem): void {

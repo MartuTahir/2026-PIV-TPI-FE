@@ -46,6 +46,8 @@ const life = (id: string, quantity: number, at: string): BackendLivesMovement =>
   reversedByEntryId: null,
 });
 
+const format = { date: (): string => '08/10/2026' };
+
 describe('accounting movements', () => {
   const movements = toWalletMovements(
     [
@@ -107,7 +109,12 @@ describe('accounting movements', () => {
   });
 
   it('groups by day naming yesterday', () => {
-    const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
+    const groups = groupMovementsByDay(
+      movements,
+      SPANISH_DAYS,
+      format,
+      new Date('2026-10-08T12:00:00'),
+    );
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
   });

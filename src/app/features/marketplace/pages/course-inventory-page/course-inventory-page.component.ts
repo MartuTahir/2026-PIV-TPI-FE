@@ -11,6 +11,7 @@ import {
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { toCourseInventoryView } from '../../data-access/course-inventory.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -113,6 +114,7 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
 })
 export class CourseInventoryPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly accounting = inject(AccountingApiService);
   private readonly context = inject(CourseMarketContextService);
 
@@ -122,7 +124,7 @@ export class CourseInventoryPageComponent {
 
   readonly items = computed(() => {
     this.i18n.lang();
-    return toCourseInventoryView(this.i18n, this.itemsResource.value()?.items ?? []);
+    return toCourseInventoryView(this.i18n, this.format, this.itemsResource.value()?.items ?? []);
   });
 
   readonly courseName = this.context.courseName(() => this.courseId());

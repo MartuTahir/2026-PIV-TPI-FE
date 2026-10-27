@@ -1,3 +1,4 @@
+import { formatIsoDay } from '../../../core/format';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { CohortRole, CourseCohortItem } from '../../courses/data-access/course-cohort.models';
 import {
@@ -50,20 +51,28 @@ describe('catalogManageEligibility', () => {
 });
 
 describe('formatCohortPeriod', () => {
+  const format = (locale: string): { date: (value: string) => string } => ({
+    date: (value: string): string => formatIsoDay(value, locale) ?? value,
+  });
+
   it('formats ISO dates as DD/MM/YYYY without shifting the day', () => {
-    expect(formatCohortPeriod('2026-03-01', '2026-07-31')).toBe('01/03/2026 — 31/07/2026');
+    expect(formatCohortPeriod('2026-03-01', '2026-07-31', format('es-AR'))).toBe(
+      '01/03/2026 — 31/07/2026',
+    );
   });
   it('follows the locale it is given, still without shifting the day', () => {
-    expect(formatCohortPeriod('2026-03-01', '2026-07-31', 'en')).toBe('03/01/2026 — 07/31/2026');
+    expect(formatCohortPeriod('2026-03-01', '2026-07-31', format('en'))).toBe(
+      '03/01/2026 — 07/31/2026',
+    );
   });
   it('shows a placeholder for a missing side', () => {
-    expect(formatCohortPeriod('2026-03-01', '')).toBe('01/03/2026 — —');
+    expect(formatCohortPeriod('2026-03-01', '', format('es-AR'))).toBe('01/03/2026 — —');
   });
   it('collapses to a single placeholder when both dates are missing', () => {
-    expect(formatCohortPeriod('', '')).toBe('—');
+    expect(formatCohortPeriod('', '', format('es-AR'))).toBe('—');
   });
   it('reads the date of a datetime string', () => {
-    expect(formatCohortPeriod('2027-03-01T00:00:00', '2027-07-31T23:59:59')).toBe(
+    expect(formatCohortPeriod('2027-03-01T00:00:00', '2027-07-31T23:59:59', format('es-AR'))).toBe(
       '01/03/2027 — 31/07/2027',
     );
   });

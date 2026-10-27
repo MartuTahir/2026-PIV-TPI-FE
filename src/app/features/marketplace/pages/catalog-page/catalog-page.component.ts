@@ -40,6 +40,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -555,6 +556,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
 })
 export class CatalogPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
@@ -731,7 +733,9 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const balance = this.balance();
     this.i18n.lang();
-    return this.offers().map(offer => forShopCard(toShopOffer(this.i18n, offer, balance)));
+    return this.offers().map(offer =>
+      forShopCard(toShopOffer(this.i18n, offer, balance, this.format)),
+    );
   });
 
   readonly errorMessage = computed(() => {

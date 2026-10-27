@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
@@ -168,6 +169,7 @@ interface CardBadge {
 })
 export class GoalStudentCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
   private readonly renderer = inject(Renderer2);
 
@@ -283,7 +285,7 @@ export class GoalStudentCardComponent {
   readonly deadlineLabel = computed(() => {
     this.i18n.lang();
     const g = this.goal();
-    const date = formatGoalDate(g.closesAt, this.i18n.locale());
+    const date = formatGoalDate(g.closesAt, this.format);
     if (g.status !== 'OPEN') {
       // A goal cancelled or funded before its date never closed on that day.
       const left = goalRemainingMs(g);

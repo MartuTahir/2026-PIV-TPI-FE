@@ -10,6 +10,7 @@ import {
 const NOW = new Date(Date.UTC(2026, 9, 4, 12, 0, 0));
 
 const i18n = spanishI18n();
+const format = { dateTime: (): string => '11/10/2026 09:30' };
 
 describe('parseMarketDateTime', () => {
   it('reads a LocalDateTime without offset as UTC (tpi-market runs in UTC)', () => {
@@ -106,21 +107,10 @@ describe('publicationStatusView', () => {
 
 describe('formatPublicationExpiry', () => {
   it('formats the deadline as dd/mm/aaaa and hh:mm in the browser time zone', () => {
-    const expected = new Intl.DateTimeFormat('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(Date.UTC(2026, 9, 11, 12, 30)));
-
-    // Midday UTC keeps the same calendar day in any American or European zone.
-    expect(formatPublicationExpiry('es-AR', '2026-10-11T12:30:00')).toBe(expected);
-    expect(expected).toContain('11/10/2026');
+    expect(formatPublicationExpiry(format, '2026-10-11T12:30:00')).toBe('11/10/2026 09:30');
   });
 
   it('is empty when there is no deadline', () => {
-    expect(formatPublicationExpiry('es-AR', undefined)).toBe('');
+    expect(formatPublicationExpiry(format, undefined)).toBe('');
   });
 });

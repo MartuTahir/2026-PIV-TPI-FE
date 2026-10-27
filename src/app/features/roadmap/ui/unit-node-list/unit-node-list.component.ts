@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import type { NodeCountedAttempt } from '../../data-access/challenge-attempt/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
@@ -29,25 +30,15 @@ import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
 
-function formatUnlockDate(availableAt: string, locale: string): { date: string; time: string } {
+function formatUnlockDate(
+  availableAt: string,
+  format: Pick<RegionalFormatService, 'date' | 'time'>,
+): { date: string; time: string } {
   if (!availableAt) return { date: '', time: '' };
-  if (availableAt.includes(' ') && !availableAt.includes('T')) {
-    const parts = availableAt.split(' ');
-    return { date: parts[0], time: parts.slice(1).join(' ') };
-  }
   const timestamp = Date.parse(availableAt);
   if (!isNaN(timestamp)) {
-    const d = new Date(timestamp);
-    const date = new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(d);
-    const time = new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(d);
+    const date = format.date(new Date(timestamp));
+    const time = format.time(new Date(timestamp));
     return { date, time };
   }
   return { date: availableAt, time: '' };
@@ -308,6 +299,7 @@ function missingIdsOf(missing: MissingRule): string[] {
 })
 export class UnitNodeListComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly visits = inject(VisitService);
   readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
@@ -570,11 +562,11 @@ export class UnitNodeListComponent {
     const unitLockReason = this.unitLockReason();
     if (node.blockReason === 'unit_prerequisite_pending' && unitLockReason) return unitLockReason;
     if (node.blockReason === 'date_restricted' && node.availableAt) {
-      const { date } = formatUnlockDate(node.availableAt, this.i18n.locale());
+      const { date } = formatUnlockDate(node.availableAt, this.format);
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
     }
     if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
-      const { date, time } = formatUnlockDate(node.availableAt, this.i18n.locale());
+      const { date, time } = formatUnlockDate(node.availableAt, this.format);
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);

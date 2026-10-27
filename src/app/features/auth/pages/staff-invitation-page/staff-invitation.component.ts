@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
@@ -71,6 +72,7 @@ export class StaffInvitationComponent {
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
   private readonly authService = inject(AuthService);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
@@ -260,9 +262,7 @@ export class StaffInvitationComponent {
   }
 
   protected expiryText(value: string): string {
-    const locale =
-      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-US';
-    return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+    return this.format.dateTime(value);
   }
 
   /** A transient failure keeps the person on `step` to retry; anything else ends the flow. */

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { GoalRowComponent } from './goal-row.component';
@@ -109,13 +110,7 @@ describe('GoalRowComponent', () => {
 
   it('shows the progress with grouped thousands, the contributors and the closing date', async () => {
     const root = await render();
-    const closesAt = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const closesAt = TestBed.inject(RegionalFormatService).dateTime('2026-12-01T23:59:59Z');
 
     expect(squash(root.querySelector('.amounts')?.textContent)).toBe('3.750 / 12.500 (30%)');
     expect(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')).toBe('30%');

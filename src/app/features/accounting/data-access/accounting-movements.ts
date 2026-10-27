@@ -1,3 +1,4 @@
+import type { RegionalFormatService } from '../../../core/format';
 import type {
   BackendCoinsMovement,
   BackendLivesMovement,
@@ -307,7 +308,6 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
 
 /** How the day groups are named: today and yesterday by name, older days by `locale`. */
 export interface DayLabels {
-  locale: string;
   today: string;
   yesterday: string;
 }
@@ -319,13 +319,9 @@ export interface DayLabels {
 export function groupMovementsByDay(
   movements: readonly WalletMovement[],
   labels: DayLabels,
+  format: Pick<RegionalFormatService, 'date'>,
   now: Date = new Date(),
 ): MovementDayGroup[] {
-  const longDate = new Intl.DateTimeFormat(labels.locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
   const today = dayKey(now);
   const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const groups: MovementDayGroup[] = [];
@@ -333,7 +329,7 @@ export function groupMovementsByDay(
     const key = dayKey(movement.occurredAt);
     let group = groups.at(-1);
     if (group?.key !== key) {
-      let label = longDate.format(movement.occurredAt);
+      let label = format.date(movement.occurredAt);
       if (key === today) {
         label = labels.today;
       } else if (key === yesterday) {

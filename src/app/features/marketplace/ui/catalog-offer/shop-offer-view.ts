@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../../core/i18n';
+import type { RegionalFormatService } from '../../../../core/format';
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
@@ -53,11 +54,12 @@ export function toShopOffer(
   i18n: I18nPort,
   offer: MarketplaceOffer,
   balance: number | null | undefined,
+  format?: Pick<RegionalFormatService, 'date'>,
 ): ShopOffer {
   const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(i18n, offer, soldOut);
-  const expiry = formatPublicationExpiry(i18n, offer.publicationExpiresAt);
+  const expiry = format ? formatPublicationExpiry(i18n, format, offer.publicationExpiresAt) : null;
   const icon = itemIconOf(offer.itemType, offer, offer.configuration);
   return {
     offer,

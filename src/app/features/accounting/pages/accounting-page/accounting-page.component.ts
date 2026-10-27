@@ -73,6 +73,7 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import {
@@ -170,6 +171,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
 
@@ -377,7 +379,7 @@ export class AccountingPageComponent {
   /** Courses of the picker, with the dates of the cohorts that share a subject name. */
   protected readonly switchableCourses = computed((): SwitchableCourse[] => {
     this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.data.courses());
+    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
   });
 
   /** Name of the picked course in the picker: the same one its menu entry shows. */
@@ -433,16 +435,6 @@ export class AccountingPageComponent {
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
   );
-  private readonly shortDate = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-  );
-
   /** The count received when either ledger was cut, so the list states how many were shown. */
   protected readonly truncatedAt = computed(() => {
     const coins = this.coinsResource.value();
@@ -516,7 +508,7 @@ export class AccountingPageComponent {
 
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
-    return this.shortDate().format(movement.occurredAt);
+    return this.format.dateTime(movement.occurredAt);
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */

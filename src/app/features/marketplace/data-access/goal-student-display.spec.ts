@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+const format = { dateTime: (): string => '20/11/2026 09:00' };
+
 import { GoalStudentView } from './course-goals-student.models';
 import {
   allowanceBlockReason,
@@ -21,11 +23,11 @@ describe('studentGoalTab', () => {
 
 describe('formatGoalDate', () => {
   it('keeps an unparseable value as is', () => {
-    expect(formatGoalDate('not-a-date', 'es-AR')).toBe('not-a-date');
+    expect(formatGoalDate('not-a-date', format)).toBe('not-a-date');
   });
 
   it('formats a zoneless date', () => {
-    expect(formatGoalDate('2026-11-20T12:00:00', 'es-AR')).toContain('2026');
+    expect(formatGoalDate('2026-11-20T12:00:00', format)).toBe('20/11/2026 09:00');
   });
 });
 

@@ -48,6 +48,7 @@ import {
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -400,6 +401,7 @@ export class RankingPageComponent {
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly exporter = inject(ExportService);
 
   /**
@@ -913,20 +915,11 @@ export class RankingPageComponent {
     // A missing or unreadable time still warns, without it.
     if (isNaN(built.getTime()))
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleNoTime' };
-    const locale = this.i18n.locale();
-    const time = new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(built);
-    if (built.toDateString() === new Date().toDateString()) {
+    const time = this.format.time(built);
+    if (this.format.date(built) === this.format.date(new Date())) {
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleToday', params: { time } };
     }
-    const date = new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(built);
+    const date = this.format.date(built);
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');

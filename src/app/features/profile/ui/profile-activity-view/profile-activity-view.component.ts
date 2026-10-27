@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { formatRelativeTime } from '../../../../core/format/relative-time';
 import { ProfileDetails } from '../../data-access/profile-details.models';
@@ -52,6 +53,7 @@ export function hasAccessActivity(dates: AccessDates): boolean {
 })
 export class ProfileActivityViewComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly details = input.required<AccessDates>();
 
@@ -79,7 +81,7 @@ export class ProfileActivityViewComponent {
     const locale = this.locale();
     return {
       relative: formatRelativeTime(date, { locale, now: this.clock() }),
-      exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
+      exact: this.format.date(date),
     };
   }
 }
