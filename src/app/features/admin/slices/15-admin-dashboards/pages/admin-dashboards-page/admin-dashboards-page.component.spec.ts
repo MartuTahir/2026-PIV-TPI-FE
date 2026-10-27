@@ -32,6 +32,7 @@ describe('AdminDashboardsPageComponent', () => {
 
   const fakeDashboardsService = {
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+    hasAccountingSource: true,
     explainCourseFailures: vi.fn(),
     retryCourses: vi.fn(),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
@@ -69,6 +70,7 @@ describe('AdminDashboardsPageComponent', () => {
     TestBed.resetTestingModule();
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
+    fakeDashboardsService.hasAccountingSource = true;
 
     await TestBed.configureTestingModule({
       imports: [AdminDashboardsPageComponent],
@@ -240,6 +242,22 @@ describe('AdminDashboardsPageComponent', () => {
 
     const errorContainer = host.querySelector<HTMLElement>('[data-testid="courses-error"]');
     expect(errorContainer).not.toBeNull();
+  });
+
+  it('hides the accounting tab while there is no real accounting source', (): void => {
+    fakeDashboardsService.hasAccountingSource = false;
+    const withoutSource = TestBed.createComponent(AdminDashboardsPageComponent);
+    withoutSource.detectChanges();
+
+    expect(withoutSource.componentInstance.tabs().map(tab => tab.id)).toEqual(['courses', 'users']);
+    withoutSource.componentInstance.onTabSelected('accounting');
+    expect(withoutSource.componentInstance.selectedTab()).toBe('courses');
+    withoutSource.detectChanges();
+    expect(
+      (withoutSource.nativeElement as HTMLElement).querySelector(
+        '#admin-dashboards-panel-accounting',
+      ),
+    ).toBeNull();
   });
 
   it('explains a failed course read itself, with a retry, and keeps the toast out', (): void => {

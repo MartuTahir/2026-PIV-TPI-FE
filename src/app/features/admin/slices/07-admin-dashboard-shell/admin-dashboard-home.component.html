@@ -267,33 +267,36 @@
                   </a>
                 </li>
 
-                <li>
-                  <a
-                    class="dashboard-shortcut"
-                    aria-labelledby="dashboard-accounting-title"
-                    routerLink="/admin/dashboards"
-                    [queryParams]="{ tab: 'accounting' }"
-                  >
-                    <generic-card class="dashboard-tile" padding="sm">
-                      <div class="dashboard-tile-content">
-                        <div class="dashboard-tile-head">
-                          <span class="dashboard-icon" aria-hidden="true">
-                            <generic-icon name="calculator" [size]="22" />
-                          </span>
-                          <span class="dashboard-tile-title">
-                            <h4 id="dashboard-accounting-title" class="dashboard-name">
-                              {{ 'admin.dashboards.tabs.accounting' | t }}
-                            </h4>
+                <!-- Only with a real accounting source: the dashboards hide the tab otherwise. -->
+                @if (hasAccountingDashboard) {
+                  <li>
+                    <a
+                      class="dashboard-shortcut"
+                      aria-labelledby="dashboard-accounting-title"
+                      routerLink="/admin/dashboards"
+                      [queryParams]="{ tab: 'accounting' }"
+                    >
+                      <generic-card class="dashboard-tile" padding="sm">
+                        <div class="dashboard-tile-content">
+                          <div class="dashboard-tile-head">
+                            <span class="dashboard-icon" aria-hidden="true">
+                              <generic-icon name="calculator" [size]="22" />
+                            </span>
+                            <span class="dashboard-tile-title">
+                              <h4 id="dashboard-accounting-title" class="dashboard-name">
+                                {{ 'admin.dashboards.tabs.accounting' | t }}
+                              </h4>
+                            </span>
+                          </div>
+                          <span class="dashboard-action">
+                            {{ 'admin.backoffice.home.dashboards.view' | t }}
+                            <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
                           </span>
                         </div>
-                        <span class="dashboard-action">
-                          {{ 'admin.backoffice.home.dashboards.view' | t }}
-                          <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
-                        </span>
-                      </div>
-                    </generic-card>
-                  </a>
-                </li>
+                      </generic-card>
+                    </a>
+                  </li>
+                }
               </ul>
             </nav>
           </section>

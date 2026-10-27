@@ -244,6 +244,8 @@ export class AdminDashboardHomeComponent {
   private readonly kpiService = this.isAdmin ? inject(KpiDashboardService) : undefined;
   private readonly satisfaction = this.kpiService?.platformKpis;
   private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
+  /** The accounting shortcut shows only while the dashboards have a real accounting source. */
+  protected readonly hasAccountingDashboard = this.dashboardsService?.hasAccountingSource ?? false;
 
   /** User preview distinguishes a pending request from missing or failed data. */
   private readonly dashboardUserPreview = toSignal(
