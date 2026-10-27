@@ -30,8 +30,14 @@ export const resolveAppealEndpoint = (appealId: string): string =>
 export class AppealQueueService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** The pending appeals of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingAppeal[]>(() => APPEALS_PATH);
+  /**
+   * The pending appeals of the professor's contents, oldest first. The inbox shows a failed read in
+   * its own error state, so it raises no global toast.
+   */
+  readonly pending = this.httpService.resource<PendingAppeal[]>(() => ({
+    url: APPEALS_PATH,
+    context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+  }));
 
   /**
    * Resolves an appeal: keeps the grade or changes it, always with an answer for the student.

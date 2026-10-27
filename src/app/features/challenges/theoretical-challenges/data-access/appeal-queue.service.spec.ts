@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -37,12 +38,15 @@ describe('AppealQueueService (HU122)', () => {
     );
   });
 
-  it('reads the pending appeals', () => {
+  it('reads the pending appeals without the global toast, since the inbox shows the failure', () => {
     const { resource } = setup();
 
-    const paths = resource.mock.calls.map(call => (call[0] as () => string)());
+    const requests = resource.mock.calls.map(call =>
+      (call[0] as () => { url: string; context: HttpContext })(),
+    );
 
-    expect(paths).toEqual([APPEALS_PATH]);
+    expect(requests.map(request => request.url)).toEqual([APPEALS_PATH]);
+    expect(requests[0].context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('resolves an appeal with the decision, the new grade and the answer, without a toast', () => {

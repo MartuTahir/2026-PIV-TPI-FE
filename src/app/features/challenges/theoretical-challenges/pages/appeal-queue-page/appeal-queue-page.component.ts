@@ -28,6 +28,7 @@ import {
 import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus, valueOr } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { appealResponseError } from '../../data-access/appeal-response';
 import {
@@ -74,6 +75,7 @@ interface AppealFormErrors {
     GenericSubtitle,
     GenericTextarea,
     GenericTitle,
+    ErrorStateComponent,
     TPipe,
   ],
   templateUrl: './appeal-queue-page.component.html',
