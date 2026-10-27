@@ -92,7 +92,11 @@ export class TeacherHomePageComponent {
    */
   load(): void {
     this.loadState.set('loading');
-    forkJoin(COHORT_STATUS_ORDER.map(status => this.coursesService.getMyCohorts(status)))
+    forkJoin(
+      COHORT_STATUS_ORDER.map(status =>
+        this.coursesService.getMyCohorts(status, undefined, { quiet: true }),
+      ),
+    )
       .pipe(
         map(groups => dedupeById(groups.flat())),
         switchMap(cohorts =>

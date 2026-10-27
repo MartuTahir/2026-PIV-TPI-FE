@@ -142,7 +142,7 @@ export class CourseRoadmapsPageComponent {
     { initialValue: this.courseRoute.snapshot.paramMap.get('id') ?? '' },
   );
 
-  readonly list = this.service.listResource(this.courseId);
+  readonly list = this.service.listResource(this.courseId, { quiet: true });
   /** Quiet: the page shows a failed read of the settings next to the switch. */
   readonly settings = this.service.settingsResource(this.courseId, { quiet: true });
 
@@ -151,7 +151,9 @@ export class CourseRoadmapsPageComponent {
   );
 
   /** Groups of the course in Courses, to choose who sees each roadmap (HU-61, T-61.3). */
-  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined);
+  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined, {
+    quiet: true,
+  });
   readonly courseGroups = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
   readonly groupNames = computed(
     () => new Map(this.courseGroups().map(group => [group.id, group.name])),
@@ -596,6 +598,7 @@ export class CourseRoadmapsPageComponent {
             undefined,
             () => 0,
             () => 100,
+            { quiet: true },
           ),
         ),
       );

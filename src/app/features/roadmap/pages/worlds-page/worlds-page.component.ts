@@ -660,7 +660,7 @@ export class WorldsPageComponent implements OnDestroy {
       cachedName !== null
         ? of(cachedName)
         : inject(CoursesService)
-            .getCohortById(id)
+            .getCohortById(id, { quiet: true })
             .pipe(
               map(cohort => cohortDisplayName(cohort)),
               catchError(() => of(null)),
