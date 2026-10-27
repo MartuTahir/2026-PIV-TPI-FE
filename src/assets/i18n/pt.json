@@ -27143,7 +27143,6 @@
       "descriptionPlaceholder": "Por exemplo: A solução passa nos testes sem modificar os casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 e 100. A soma de todos os critérios deve ser exatamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar critério",
       "remove": "Remover critério",
       "empty": "Ainda não há critérios. Adicione pelo menos um."
@@ -27156,7 +27155,6 @@
       "titlePlaceholder": "Por exemplo: Como detalhar a pontuação",
       "content": "Instruções",
       "contentPlaceholder": "Escreva as instruções que o avaliador deve seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar seção",
       "remove": "Remover seção",
       "empty": "Não há instruções privadas. Você pode salvar sem nenhuma."

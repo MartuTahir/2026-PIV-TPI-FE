@@ -27044,7 +27044,6 @@
       "descriptionPlaceholder": "For example: The solution passes the tests without changing the cases.",
       "weight": "Weight (%)",
       "weightHint": "Between 0.01 and 100. All criteria must add up to exactly 100.",
-      "id": "Identifier: {{ id }}",
       "add": "Add criterion",
       "remove": "Remove criterion",
       "empty": "There are no criteria yet. Add at least one."
@@ -27057,7 +27056,6 @@
       "titlePlaceholder": "For example: How to detail the score",
       "content": "Instructions",
       "contentPlaceholder": "Write the guidance the evaluator must follow.",
-      "id": "Identifier: {{ id }}",
       "add": "Add section",
       "remove": "Remove section",
       "empty": "No private instructions. You can save without any."

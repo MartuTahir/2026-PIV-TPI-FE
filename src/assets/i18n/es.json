@@ -27044,7 +27044,6 @@
       "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
@@ -27057,7 +27056,6 @@
       "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
       "content": "Instrucciones",
       "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar sección",
       "remove": "Quitar sección",
       "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
