@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -344,7 +346,7 @@ export type DraftQuestionAction =
             variant="secondary"
             size="sm"
             [disabled]="busy() || !regenerable()"
-            (click)="action.emit({ kind: 'regenerate' })"
+            (click)="confirmingRegenerate.set(true)"
           >
             {{ regenerateLabel() }}
           </generic-button>
@@ -363,6 +365,19 @@ export type DraftQuestionAction =
       [confirmLabel]="'theoretical.draftQuestion.discardConfirm.confirm' | t"
       [cancelLabel]="'theoretical.draftQuestion.cancel' | t"
       (confirmed)="action.emit({ kind: 'review', status: 'DISCARDED' })"
+    />
+
+    <!-- Regenerating replaces the question, saved edits included, and spends one of its tries. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingRegenerate"
+      [title]="'theoretical.draftQuestion.regenerateConfirm.title' | t: { number: q.position }"
+      [message]="
+        'theoretical.draftQuestion.regenerateConfirm.message' | t: { count: q.regenerationsLeft }
+      "
+      [confirmLabel]="'theoretical.draftQuestion.regenerateConfirm.confirm' | t"
+      [cancelLabel]="'theoretical.draftQuestion.cancel' | t"
+      (confirmed)="action.emit({ kind: 'regenerate' })"
     />
   `,
   styles: [
@@ -515,6 +530,26 @@ export class DraftQuestionCardComponent {
   protected readonly editing = signal(false);
   /** Whether the discard confirmation is open; discarding keeps the question out of the bank. */
   protected readonly confirmingDiscard = signal(false);
+  /** Whether the regeneration confirmation is open: it replaces the question and spends a try. */
+  protected readonly confirmingRegenerate = signal(false);
+
+  /**
+   * The question as it was when an edit was sent. The page replaces the question only once the edit
+   * is saved, so a new question closes the edit; a failure leaves it open with what was written.
+   */
+  private sentFrom: DraftQuestion | null = null;
+
+  constructor() {
+    effect(() => {
+      const question = this.question();
+      untracked(() => {
+        if (this.sentFrom !== null && question !== this.sentFrom) {
+          this.sentFrom = null;
+          this.editing.set(false);
+        }
+      });
+    });
+  }
 
   /** The edition in progress; it restarts from the question each time it changes. */
   protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionForm>({
@@ -588,15 +623,17 @@ export class DraftQuestionCardComponent {
   }
 
   protected cancelEdit(): void {
+    this.sentFrom = null;
     this.editing.set(false);
   }
 
+  /** Sends the edit and keeps it open until the page saves it (see the constructor). */
   protected saveEdit(): void {
     this.triedToSave.set(true);
     if (this.editErrors().length > 0) {
       return;
     }
+    this.sentFrom = this.question();
     this.action.emit({ kind: 'edit', edit: toQuestionEdit(this.question().type, this.draft()) });
-    this.editing.set(false);
   }
 }

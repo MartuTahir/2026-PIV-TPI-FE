@@ -246,6 +246,49 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     ]);
   });
 
+  it('asks before regenerating, which replaces the question and spends a try', () => {
+    render(question());
+
+    click('Regenerar');
+
+    expect(actions).toEqual([]);
+    const regenerate = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[1]
+      .componentInstance as GenericConfirmModal;
+    expect(regenerate.open()).toBe(true);
+    expect(regenerate.destructive()).toBe(true);
+    expect(regenerate.title()).toBe('¿Regenerar la pregunta 2?');
+
+    regenerate.confirm();
+
+    expect(actions).toEqual([{ kind: 'regenerate' }]);
+  });
+
+  it('keeps the edit open, with what was typed, until the page saves it', () => {
+    const original = question();
+    render(original);
+    click('Editar');
+    const statement = (): GenericTextarea =>
+      fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+    statement().value.set('¿Qué política sigue una pila, LIFO o FIFO?');
+    fixture.detectChanges();
+
+    click('Guardar cambios');
+
+    // Sent, but not saved yet (or the save failed): the edit stays as it was.
+    expect(actions.map(action => action.kind)).toEqual(['edit']);
+    expect(statement().value()).toBe('¿Qué política sigue una pila, LIFO o FIFO?');
+
+    // The page saved it and gives the question back: the edit closes.
+    fixture.componentRef.setInput('question', {
+      ...original,
+      statement: '¿Qué política sigue una pila, LIFO o FIFO?',
+    });
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericTextarea))).toBeNull();
+    expect(text()).toContain('LIFO o FIFO');
+  });
+
   it('asks before discarding, as a destructive action', () => {
     render(question());
 
