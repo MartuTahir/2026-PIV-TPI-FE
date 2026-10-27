@@ -241,5 +241,13 @@ describe('AttendanceService', () => {
     });
     expect(http.captured[1]).toEqual({ method: 'GET', endpoint: '/course/attendance/claim' });
     expect(http.captured[2].endpoint).toBe('/course/attendance/confirm');
+    // The scan page shows every failure of the claim flow itself.
+    for (const url of [
+      '/course/public/attendance/claims',
+      '/course/attendance/claim',
+      '/course/attendance/confirm',
+    ]) {
+      expect(http.quiet.get(url)).toBe(true);
+    }
   });
 });
