@@ -35,7 +35,11 @@ export class InvitationService {
 
   /** Reads the invitation without consuming it (`kind`, email and next step). */
   peek(token: string): Observable<InvitationPeek> {
-    return this.http.post<InvitationPeek, { token: string }>(API.invitationPeek, { token });
+    return this.http.post<InvitationPeek, { token: string }>(
+      API.invitationPeek,
+      { token },
+      { context: inlineErrors() },
+    );
   }
 
   /** Asks for a presigned PUT url bound to the invitation token. */
