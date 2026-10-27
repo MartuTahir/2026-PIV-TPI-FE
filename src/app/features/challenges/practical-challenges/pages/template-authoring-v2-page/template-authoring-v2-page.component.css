@@ -126,7 +126,7 @@
   justify-content: center;
   min-width: 0;
   height: 38px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-control);
   color: var(--on-accent-primary);
