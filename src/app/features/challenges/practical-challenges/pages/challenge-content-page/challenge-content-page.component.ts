@@ -544,7 +544,7 @@ const writeEditorHeight = (key: string, height: number): void => {
           <div class="bug-authoring-layout">
             <div class="bug-authoring-sidebar">
               <ng-container [ngTemplateOutlet]="statementPanel" />
-              <generic-card class="bug-list" stack>
+              <generic-card class="bug-list" fill stack>
                 <generic-title id="bug-list-title" [level]="2">
                   {{ 'inlineAuthoring.bugsTitle' | t }}
                 </generic-title>
@@ -554,81 +554,37 @@ const writeEditorHeight = (key: string, height: number): void => {
                 @if (inlineKey().bugs.length === 0) {
                   <p class="add__hint">{{ 'inlineAuthoring.noBugs' | t }}</p>
                 } @else {
-                  <ol class="bug-list__items">
-                    @for (bug of inlineKey().bugs; track bug.id; let index = $index) {
-                      <li class="bug-list__item">
-                        <span class="bug-list__label">
-                          <strong>{{ 'inlineAuthoring.bugNumber' | t: { n: index + 1 } }}</strong>
-                          <span>
-                            {{ 'inlineAuthoring.lines' | t: { lines: bugRangeLabel(bug.lines) } }}
+                  <div class="bug-list__scroll">
+                    <ol class="bug-list__items">
+                      @for (bug of inlineKey().bugs; track bug.id; let index = $index) {
+                        <li class="bug-list__item">
+                          <span class="bug-list__label">
+                            <strong>{{ 'inlineAuthoring.bugNumber' | t: { n: index + 1 } }}</strong>
+                            <span>
+                              {{ 'inlineAuthoring.lines' | t: { lines: bugRangeLabel(bug.lines) } }}
+                            </span>
                           </span>
-                        </span>
-                        <button
-                          type="button"
-                          genericIconButton
-                          size="sm"
-                          [attr.aria-label]="
-                            'inlineAuthoring.removeNamed'
-                              | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
-                          "
-                          [attr.title]="'inlineAuthoring.remove' | t"
-                          (click)="removeInlineBug(index)"
-                        >
-                          <generic-icon name="close" [size]="16" />
-                        </button>
-                      </li>
-                    }
-                  </ol>
-                }
-              </generic-card>
-              <generic-card class="configuration-status" stack>
-                <generic-title [level]="2">
-                  {{ 'inlineAuthoring.configurationStatus' | t }}
-                </generic-title>
-                <generic-badge
-                  [tone]="configurationReady() ? 'success' : 'gold'"
-                  appearance="soft"
-                  size="sm"
-                >
-                  {{
-                    (configurationReady()
-                      ? 'inlineAuthoring.configured'
-                      : 'inlineAuthoring.needsReview'
-                    ) | t
-                  }}
-                </generic-badge>
-                <ul class="configuration-status__items">
-                  <li>
-                    {{
-                      (statement().trim()
-                        ? 'inlineAuthoring.statementComplete'
-                        : 'inlineAuthoring.statementMissing'
-                      ) | t
-                    }}
-                  </li>
-                  <li>
-                    {{
-                      (inlineSource().trim()
-                        ? 'inlineAuthoring.codeLoaded'
-                        : 'inlineAuthoring.codeMissing'
-                      ) | t
-                    }}
-                  </li>
-                  <li>{{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}</li>
-                </ul>
-                @if (inlineProblems().length > 0) {
-                  <generic-callout tone="warning" [title]="'inlineAuthoring.reviewWarnings' | t">
-                    <p>{{ 'inlineAuthoring.reviewBeforeSave' | t }}</p>
-                    <ul>
-                      @for (problem of inlineProblems(); track problem) {
-                        <li>{{ problem | t }}</li>
+                          <button
+                            type="button"
+                            genericIconButton
+                            size="sm"
+                            [attr.aria-label]="
+                              'inlineAuthoring.removeNamed'
+                                | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
+                            "
+                            [attr.title]="'inlineAuthoring.remove' | t"
+                            (click)="removeInlineBug(index)"
+                          >
+                            <generic-icon name="close" [size]="16" />
+                          </button>
+                        </li>
                       }
-                    </ul>
-                  </generic-callout>
+                    </ol>
+                  </div>
                 }
               </generic-card>
             </div>
-            <generic-card class="bug-authoring-editor" stack>
+            <generic-card class="bug-authoring-editor" fill stack>
               @if (inlineKeyEditable()) {
                 <app-inline-key-editor
                   [source]="inlineSource()"
@@ -641,6 +597,52 @@ const writeEditorHeight = (key: string, height: number): void => {
               } @else {
                 <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
                   <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
+                </generic-callout>
+              }
+            </generic-card>
+            <generic-card class="configuration-status" stack>
+              <generic-title [level]="2">
+                {{ 'inlineAuthoring.configurationStatus' | t }}
+              </generic-title>
+              <generic-badge
+                [tone]="configurationReady() ? 'success' : 'gold'"
+                appearance="soft"
+                size="sm"
+              >
+                {{
+                  (configurationReady()
+                    ? 'inlineAuthoring.configured'
+                    : 'inlineAuthoring.needsReview'
+                  ) | t
+                }}
+              </generic-badge>
+              <ul class="configuration-status__items">
+                <li>
+                  {{
+                    (statement().trim()
+                      ? 'inlineAuthoring.statementComplete'
+                      : 'inlineAuthoring.statementMissing'
+                    ) | t
+                  }}
+                </li>
+                <li>
+                  {{
+                    (inlineSource().trim()
+                      ? 'inlineAuthoring.codeLoaded'
+                      : 'inlineAuthoring.codeMissing'
+                    ) | t
+                  }}
+                </li>
+                <li>{{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}</li>
+              </ul>
+              @if (inlineProblems().length > 0) {
+                <generic-callout tone="warning" [title]="'inlineAuthoring.reviewWarnings' | t">
+                  <p>{{ 'inlineAuthoring.reviewBeforeSave' | t }}</p>
+                  <ul>
+                    @for (problem of inlineProblems(); track problem) {
+                      <li>{{ problem | t }}</li>
+                    }
+                  </ul>
                 </generic-callout>
               }
             </generic-card>
@@ -996,10 +998,19 @@ const writeEditorHeight = (key: string, height: number): void => {
         min-height: 0;
       }
 
+      .content--editor-viewport:has(.bug-authoring-layout) {
+        overflow: hidden;
+      }
+
       .bug-authoring-layout {
         display: grid;
+        flex: 1 1 0;
+        max-height: calc(
+          100% - var(--space-4) - var(--space-4) - var(--space-4) - var(--space-4) -
+            var(--page-gap) - var(--page-gap)
+        );
         grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
-        grid-template-rows: auto auto;
+        grid-template-rows: minmax(0, 1fr) auto auto;
         gap: var(--page-gap);
         min-height: 0;
       }
@@ -1007,18 +1018,16 @@ const writeEditorHeight = (key: string, height: number): void => {
       .bug-authoring-sidebar {
         display: grid;
         grid-column: 1;
-        grid-row: 1 / span 2;
-        align-content: start;
+        grid-row: 1 / span 3;
+        grid-template-rows: auto minmax(0, 1fr);
         gap: var(--space-4);
         min-width: 0;
         min-height: 0;
       }
 
       .bug-list {
-        display: grid;
-        align-content: start;
-        gap: var(--space-3);
         min-width: 0;
+        min-height: 0;
       }
 
       .statement-card,
@@ -1038,6 +1047,14 @@ const writeEditorHeight = (key: string, height: number): void => {
         gap: var(--space-3);
         margin: 0;
         padding-inline-start: var(--space-4);
+      }
+
+      .bug-list__scroll {
+        flex: 1 1 0;
+        margin-block-start: var(--space-2);
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
 
       .bug-list__item {
@@ -1072,10 +1089,15 @@ const writeEditorHeight = (key: string, height: number): void => {
 
       .bug-authoring-save {
         grid-column: 2;
-        grid-row: 2;
+        grid-row: 3;
         flex-direction: row;
         align-items: center;
         justify-content: flex-end;
+      }
+
+      .configuration-status {
+        grid-column: 2;
+        grid-row: 2;
       }
 
       .content--editor-viewport > .card:has(app-inline-key-editor) {
@@ -1324,10 +1346,16 @@ const writeEditorHeight = (key: string, height: number): void => {
           height: auto;
         }
 
+        .content--editor-viewport:has(.bug-authoring-layout) {
+          flex: 0 0 auto;
+          overflow-y: visible;
+        }
+
         .bug-authoring-layout {
           flex: 0 0 auto;
+          max-height: none;
           grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto auto auto;
+          grid-template-rows: auto auto auto auto;
           min-height: auto;
         }
 
@@ -1338,15 +1366,34 @@ const writeEditorHeight = (key: string, height: number): void => {
           padding-inline-end: 0;
         }
 
+        .bug-list {
+          min-height: auto;
+        }
+
+        .bug-list__items {
+          min-height: auto;
+        }
+
+        .bug-list__scroll {
+          flex: 0 0 auto;
+          overflow-y: visible;
+          overscroll-behavior: auto;
+        }
+
         .bug-authoring-editor {
           grid-column: 1;
           grid-row: 2;
           min-height: 22rem;
         }
 
-        .bug-authoring-save {
+        .configuration-status {
           grid-column: 1;
           grid-row: 3;
+        }
+
+        .bug-authoring-save {
+          grid-column: 1;
+          grid-row: 4;
         }
       }
     `,
