@@ -49,21 +49,32 @@ export class AdminUsersService {
       .pipe(map(page => page.totalElements));
   }
 
+  /** The delete modal explains every failure itself, so there is no global toast. */
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {
-    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body);
+    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body, {
+      context: skipErrorToast(),
+    });
   }
 
+  /** The role drawer explains every failure itself, so there is no global toast. */
   changeRole(id: string, body: ChangeRoleRequest): Observable<AdminUser> {
-    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body);
+    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body, {
+      context: skipErrorToast(),
+    });
   }
 
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
     return this.http.post<WhitelistRequest, CreateWhitelistRequest>(API.whitelistRequests, body);
   }
 
-  /** ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). */
+  /**
+   * ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). Both callers (the new user
+   * drawer and the whitelist page) explain every failure themselves, so there is no global toast.
+   */
   addEmailToWhitelist(body: AddEmailRequest): Observable<{ id: string }> {
-    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body);
+    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /**

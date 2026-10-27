@@ -110,6 +110,8 @@ describe('AdminUsersService (wire contract)', () => {
       two_factor_code: '123456',
       username_confirmation: 'ana',
     });
+    // The delete modal explains every failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null);
   });
 
@@ -122,6 +124,8 @@ describe('AdminUsersService (wire contract)', () => {
     const req = controller.expectOne(r => r.method === 'PATCH');
     expect(req.request.url).toBe(API.userRole('u-1'));
     expect(req.request.body).toEqual({ role: 'PROFESSOR' });
+    // The role drawer explains every failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
 
     expect(accountStatus).toBe('ACTIVE');
@@ -140,6 +144,8 @@ describe('AdminUsersService (wire contract)', () => {
 
     const req = controller.expectOne(r => r.method === 'POST' && r.url === API.whitelist);
     expect(req.request.body).toEqual({ email: 'p@utn.edu.ar', role: 'PROFESSOR' });
+    // The new user drawer and the whitelist page explain every failure themselves.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'w-1' });
   });
 
