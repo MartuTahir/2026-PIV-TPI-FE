@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
@@ -5,6 +7,7 @@ import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingRow } from '../../data-access/ranking.models';
@@ -92,6 +95,7 @@ describe('RankingDetailComponent', () => {
     await TestBed.configureTestingModule({
       imports: [RankingDetailComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: badgesDataMock },
         {
@@ -562,3 +566,6 @@ describe('RankingDetailComponent', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

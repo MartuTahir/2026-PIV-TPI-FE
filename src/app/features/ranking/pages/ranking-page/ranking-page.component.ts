@@ -50,6 +50,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -400,6 +401,7 @@ export class RankingPageComponent {
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly exporter = inject(ExportService);
 
   /**
@@ -913,20 +915,11 @@ export class RankingPageComponent {
     // A missing or unreadable time still warns, without it.
     if (isNaN(built.getTime()))
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleNoTime' };
-    const locale = this.i18n.locale();
-    const time = new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(built);
-    if (built.toDateString() === new Date().toDateString()) {
+    const time = this.regional.time(built);
+    const date = this.regional.date(built);
+    if (date === this.regional.date(new Date())) {
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleToday', params: { time } };
     }
-    const date = new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(built);
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');

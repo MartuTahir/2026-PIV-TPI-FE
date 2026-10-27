@@ -1101,9 +1101,18 @@
           "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
           "reasonLabel": "Motivo de la nota",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
+          "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
           "adjustAction": "Ajustar nota",
           "adjustTitle": "Ajustar la nota",
           "confirm": "Confirmar nota",
+          "minimums": {
+            "failedNotice": "Este intento no cumplió los mínimos obligatorios del plan de corrección. Si solo cambiás la nota, el alumno va a seguir desaprobado.",
+            "waiveLabel": "Aprobar aunque no cumpla los mínimos obligatorios",
+            "waiveNotice": "Vas a dispensar los mínimos obligatorios de este intento. Si la nota alcanza el umbral de aprobación, el alumno aprueba, recibe las monedas y la experiencia, y se desbloquean los desafíos que dependen de este. La decisión queda registrada con tu nombre y el motivo.",
+            "confirmTitle": "¿Aprobar sin cumplir los mínimos?",
+            "confirmMessage": "Revisá la nota y el motivo. Un ajuste posterior sin esta opción vuelve a aplicar los mínimos.",
+            "confirmAction": "Aprobar igualmente"
+          },
           "errors": {
             "quality": {
               "required": "Ingresá la nota de la solución.",
@@ -5066,8 +5075,11 @@
       "notAvailable": "No disponible",
       "maxLivesBlocked": "Máximo de vidas",
       "maxLivesReached": "Ya tenés el máximo de vidas de este curso",
-      "partialLivesNoticeOne": "Solo vas a recibir 1 vida",
-      "partialLivesNoticeMany": "Solo vas a recibir {{ count }} vidas",
+      "livesExceedBlocked": "Supera el máximo",
+      "livesRoomNoticeOne": "Solo te falta 1 vida para el máximo",
+      "livesRoomNoticeMany": "Solo te faltan {{ count }} vidas para el máximo",
+      "livesExceedDetailOne": "Esta oferta da más vidas de las que te faltan para el máximo del curso (te falta 1), así que no podés comprarla.",
+      "livesExceedDetailMany": "Esta oferta da más vidas de las que te faltan para el máximo del curso (te faltan {{ count }}), así que no podés comprarla.",
       "pause": "Pausar",
       "activate": "Activar",
       "pausing": "Pausando…",
@@ -13245,6 +13257,11 @@
         "lifeOne": "vida",
         "lifeOther": "vidas"
       },
+      "withChallenge": {
+        "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
+        "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+      },
       "kinds": {
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
@@ -14767,7 +14784,7 @@
       "hiddenAria": "Visibilidad: oculta para los estudiantes"
     },
     "contentActions": {
-      "add": "+ Añadir contenido",
+      "add": "+ Añadir a la sección",
       "resource": "Actividad o recurso",
       "repository": "Repositorio de GitHub",
       "challenge": "Desafío",
@@ -15576,7 +15593,8 @@
         "forbidden": "No tenés permisos para administrar grupos en este curso.",
         "notFound": "El curso, el grupo o el estudiante ya no está disponible.",
         "conflict": "Ya existe un grupo activo con ese nombre.",
-        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar."
+        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar.",
+        "hasMembers": "Este grupo tiene {{ n }} alumno(s) asignado(s). Antes de eliminarlo, movelos a otro grupo."
       },
       "singleGroupBadge": "Grupo en visualización",
       "edit": "Editar grupo",
@@ -18373,9 +18391,15 @@
     "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
   },
   "writeError": {
-    "http": "{{ action }} falló (HTTP {{ status }}).",
-    "type": " Tipo: {{ type }}.",
-    "retryAfter": " Retry-After: {{ value }}.",
+    "connection": "{{ action }}. Revisá tu conexión e intentá de nuevo.",
+    "invalid": "{{ action }}: el servidor rechazó los datos. Revisá lo que cargaste e intentá de nuevo.",
+    "forbidden": "{{ action }}: no tenés permiso para hacerlo. Si creés que es un error, avisale a tu profesor.",
+    "notFound": "{{ action }}: ya no existe lo que querías cambiar. Recargá la página.",
+    "conflict": "{{ action }}: hubo otro cambio al mismo tiempo. Recargá la página e intentá de nuevo.",
+    "server": "{{ action }}: el servidor tuvo un problema. Intentá de nuevo en unos minutos.",
+    "generic": "{{ action }}. Intentá de nuevo en unos minutos.",
+    "rateLimited": "{{ action }}: hiciste muchos intentos seguidos. Esperá un momento y volvé a intentar.",
+    "rateLimitedFor": "{{ action }}: hiciste muchos intentos seguidos. Esperá {{ seconds }} segundos y volvé a intentar.",
     "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
     "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
   },
@@ -18701,6 +18725,7 @@
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
+    "editStatement": "Editar consigna",
     "statementPreviewLabel": "Vista previa de la consigna",
     "statementPreviewTitle": "Vista previa",
     "statementPreviewEmpty": "Escribí el enunciado para ver la vista previa.",
@@ -18812,7 +18837,7 @@
       "cannot": "No se pudo {{ action }}",
       "ensureForbidden": "El desafío no existe, no sos su creador o no es un desafío práctico.",
       "ensureUnavailable": "El servicio de desafíos no está disponible en este momento. Volvé a intentarlo en unos minutos.",
-      "http": "No se pudo {{ action }} (HTTP {{ status }}).",
+      "http": "No se pudo {{ action }}. Intentá de nuevo en unos minutos.",
       "connection": "No se pudo {{ action }}. Revisá tu conexión e intentá de nuevo.",
       "wouldBeIncomplete": "No se pudo {{ action }}: el contenido quedaría incompleto. Revisá lo que falta.",
       "incomplete": "No se pudo {{ action }}: el desafío aún no está completo. {{ missing }}",
@@ -20114,6 +20139,7 @@
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
+      "title": "Lista completa",
       "selected": "Desafío elegido: {{ title }}",
       "untitled": "Desafío sin título",
       "emptyBody": "No hay desafíos publicados disponibles para elegir. Los borradores no aparecen en este catálogo.",
@@ -20123,7 +20149,7 @@
         "PRACTICAL": "Práctico"
       }
     },
-    "createChallenge": "Crear un desafío nuevo",
+    "createChallenge": "Crear desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
@@ -20160,6 +20186,7 @@
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
+    "titleRequired": "Escribí un título para poder guardar.",
     "description": "Descripción",
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Descripción u objetivos...",
@@ -20252,7 +20279,7 @@
       "rules": "Reglas de desbloqueo"
     },
     "tabs": {
-      "identity": "Identidad",
+      "identity": "Información",
       "availability": "Configuración",
       "rules": "Reglas",
       "appearance": "Apariencia"
@@ -20282,6 +20309,7 @@
     "rulesPicker": {
       "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
       "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "newHint": "Si no elegís nada acá, el nodo se desbloquea al completar el anterior de su unidad.",
       "startSelection": "Elegir prerrequisitos",
       "finishSelection": "Terminar selección",
       "cancelSelection": "Descartar la selección",
@@ -20295,6 +20323,13 @@
     "challengeTabs": {
       "existing": "Desafío existente",
       "new": "Desafío nuevo"
+    },
+    "challengeSummary": {
+      "chosen": "Desafío elegido",
+      "type": "Tipo: {{ value }}",
+      "difficulty": "Dificultad: {{ value }}",
+      "edit": "Editar desafío",
+      "change": "Cambiar"
     },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
@@ -20587,6 +20622,8 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito en el Motor",
+    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito en el Motor",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
@@ -20596,19 +20633,20 @@
     "notInRoadmap": "Esta sección todavía no es una unidad del roadmap: se suma sola al sincronizar con el roadmap.",
     "openFileAria": "Abrir {{ title }}",
     "newTab": "en una pestaña nueva",
-    "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
-    "removeAria": "Eliminar el nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "removeResourceAria": "Eliminar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
-    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá sus flechas (o Alt + ↑ / Alt + ↓ desde el nodo).",
+    "moveUpAria": "Subir {{ name }}",
+    "moveDownAria": "Bajar {{ name }}",
+    "editNode": "Editar nodo",
+    "actionsAria": "Acciones del nodo {{ name }}",
+    "actionsResourceAria": "Acciones del material {{ name }}",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
-    "moveMenuAria": "Mover el nodo {{ name }}",
     "studentStatus": {
       "resolved": "Resuelto",
       "blocked": "Bloqueado"
@@ -22569,6 +22607,8 @@
         "approvedBy": "por {{ by }}",
         "approve": "Aprobar prompt",
         "approving": "Aprobando…",
+        "draft": "Borrador",
+        "draftNote": "Así queda el prompt con lo que escribiste. Es solo lectura: para cambiarlo, editá el nombre o la descripción del criterio. Al guardar, el plan queda aprobado con este prompt.",
         "approvedToast": "Prompt aprobado",
         "approveError": "No se pudo aprobar el prompt. Volvé a intentar.",
         "loadFailed": "No se pudo cargar el prompt para revisarlo."
@@ -23166,6 +23206,7 @@
     "statementPreviewTab": "Vista previa",
     "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa.",
     "exitCourse": "Volver al curso",
+    "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a desafíos",
     "exitChallengesHint": "Cierra la edición y vuelve al listado de desafíos. Si hay cambios sin guardar, te pregunta antes."
@@ -23481,6 +23522,21 @@
     "correctOption": "Correcta",
     "wrongOption": "Incorrecta {{ n }}",
     "bugsTitle": "Bugs",
+    "bugCount": "{{ count }} bugs",
+    "bugNumber": "Bug {{ n }}",
+    "lines": "Líneas {{ lines }}",
+    "responseAndScoring": "Respuesta y evaluación",
+    "fullscreen": "Expandir editor",
+    "exitFullscreen": "Salir de pantalla completa",
+    "configurationStatus": "Estado de configuración",
+    "configured": "Configurado",
+    "needsReview": "Requiere revisión",
+    "statementComplete": "Consigna completada",
+    "statementMissing": "Falta completar la consigna",
+    "codeLoaded": "Código cargado",
+    "codeMissing": "Falta cargar el código",
+    "reviewWarnings": "Revisá estas advertencias antes de guardar",
+    "reviewBeforeSave": "Corregí los problemas señalados antes de finalizar la configuración.",
     "noBugs": "Todavía no marcaste ningún bug.",
     "bugLines": "Bug {{ n }} (líneas {{ lines }})",
     "remove": "Quitar",

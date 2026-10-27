@@ -94,16 +94,6 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                     <p>
                       {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
                     </p>
-                    @if (partialLives(); as count) {
-                      <p class="partial-lives-notice">
-                        {{
-                          (count === 1
-                            ? 'marketplace.shop.partialLivesNoticeOne'
-                            : 'marketplace.shop.partialLivesNoticeMany'
-                          ) | t: { count }
-                        }}
-                      </p>
-                    }
                   </div>
                 </div>
               }
@@ -162,9 +152,6 @@ export class PurchaseConfirmModalComponent {
 
   /** Waiting for the request or the final order confirmation. */
   readonly processing = input(false);
-
-  /** When buying a LIFE offer that exceeds the cap, partial credit notice. */
-  readonly partialLives = input<number | null>(null);
 
   /** Item of the confirmed purchase; turns the dialog into its success step (no footer). */
   readonly success = input<{ readonly name: string } | null>(null);

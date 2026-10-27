@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -460,3 +462,6 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(host())).not.toContain('Ver telemetría');
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

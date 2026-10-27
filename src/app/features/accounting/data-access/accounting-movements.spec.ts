@@ -8,6 +8,7 @@ import {
   customWindow,
   filterMovements,
   groupMovementsByDay,
+  hasChallengeMovements,
   isMovementPeriod,
   periodMonths,
   periodStart,
@@ -110,6 +111,74 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('challenge title of a movement', () => {
+  const at = '2026-10-07T10:00:00';
+  const attempt = 'AAAA-1111';
+  const titles = new Map([['aaaa-1111', 'Quiz de SQL']]);
+  const credit = { ...coin('c', 20, at), sourceReferenceId: attempt };
+  const deduct = { ...life('d', -1, at), sourceReferenceId: attempt };
+
+  it('adds the title to a challenge credit and to a life lost or recovered', () => {
+    const [lost, recovered] = toWalletMovements(
+      [],
+      [deduct, { ...deduct, id: 'r', movementType: 'CHALLENGE_RECOVERY_CREDIT', quantity: 1 }],
+      translateEs,
+      titles,
+    );
+    const [solved] = toWalletMovements([credit], [], translateEs, titles);
+
+    expect(solved.title).toBe('Desafío resuelto - Quiz de SQL');
+    expect(lost.title).toBe('Vida perdida - Quiz de SQL');
+    expect(recovered.title).toBe('Vida recuperada - Quiz de SQL');
+  });
+
+  it('keeps the name of the kind, and never the id, when no title is known', () => {
+    const [unknown] = toWalletMovements([credit], [], translateEs, new Map());
+    const [noReference] = toWalletMovements(
+      [{ ...credit, sourceReferenceId: null }],
+      [],
+      translateEs,
+      titles,
+    );
+    const [withoutMap] = toWalletMovements([credit], [], translateEs);
+
+    expect(unknown.title).toBe('Desafío resuelto');
+    expect(noReference.title).toBe('Desafío resuelto');
+    expect(withoutMap.title).toBe('Desafío resuelto');
+    expect(unknown.title).not.toContain(attempt);
+  });
+
+  it('does not name the movements that are not about a challenge', () => {
+    const [purchase] = toWalletMovements(
+      [{ ...coin('p', -150, at, null, 'DIRECT_PURCHASE_DEBIT'), sourceReferenceId: attempt }],
+      [],
+      translateEs,
+      titles,
+    );
+
+    expect(purchase.title).toBe('Compra en Mercado');
+  });
+
+  it('finds the movement by the challenge title', () => {
+    const rows = toWalletMovements([credit, coin('o', 5, at)], [deduct], translateEs, titles);
+
+    expect(filterMovements(rows, 'all', 'quiz de sql').map(m => m.id)).toEqual([
+      'coins-c',
+      'lives-d',
+    ]);
+    expect(filterMovements(rows, 'coins', 'SQL')).toHaveLength(1);
+  });
+
+  it('says whether some movement carries an attempt id', () => {
+    expect(hasChallengeMovements([credit], [])).toBe(true);
+    expect(hasChallengeMovements([], [deduct])).toBe(true);
+    expect(hasChallengeMovements([coin('o', 5, at)], [life('l', -1, at)])).toBe(false);
+    expect(hasChallengeMovements([], [{ ...deduct, movementType: 'LIFE_PURCHASE_CREDIT' }])).toBe(
+      false,
+    );
   });
 });
 
