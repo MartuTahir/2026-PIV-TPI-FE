@@ -79,6 +79,7 @@ class CourseContentServiceStub {
       cohortId: () => string | undefined,
       sectionId: () => string | undefined,
       includeSections: () => boolean,
+      _options?: { quiet?: boolean },
     ) => {
       this.cohortIdSignal.fn = cohortId;
       this.cohortIdSignal.section = sectionId;
@@ -133,6 +134,8 @@ describe('ContentPreviewPageComponent', () => {
     expect(service.cohortIdSignal.fn?.()).toBe('cohort-1');
     expect(service.cohortIdSignal.section?.()).toBeUndefined();
     expect(service.cohortIdSignal.all?.()).toBe(true);
+    // The page shows its own error state when the list fails: no global toast.
+    expect(service.listContents.mock.calls[0][3]).toEqual({ quiet: true });
   });
 
   it('looks the file up in its own section when the link says it', async () => {
