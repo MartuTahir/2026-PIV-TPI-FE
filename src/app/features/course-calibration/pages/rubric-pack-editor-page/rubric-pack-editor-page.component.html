@@ -268,6 +268,17 @@
 </section>
 
 <generic-confirm-modal
+  [(open)]="leaving"
+  [title]="'courses.calibration.leave.title' | t"
+  [message]="'courses.calibration.leave.body' | t"
+  [confirmLabel]="'courses.calibration.leave.confirm' | t"
+  [cancelLabel]="'courses.calibration.leave.stay' | t"
+  destructive
+  (confirmed)="leavePage()"
+  (cancelled)="stayOnPage()"
+/>
+
+<generic-confirm-modal
   [(open)]="removeOpen"
   [title]="'courses.calibration.packs.editor.removeTitle' | t"
   [message]="'courses.calibration.packs.editor.removeBody' | t"
