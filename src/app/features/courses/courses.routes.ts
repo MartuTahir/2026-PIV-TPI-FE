@@ -791,6 +791,8 @@ export const COURSES_ROUTES: Routes = [
                   {
                     path: 'cases/:caseId',
                     title: titleOf('courses.routes.calibrationCase.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [leaveConfirmationGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/golden-set-case-page/golden-set-case-page.component').then(
                         m => m.GoldenSetCasePageComponent,
