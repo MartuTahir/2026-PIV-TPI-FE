@@ -51,7 +51,8 @@ class ExternalGroupsServiceStub {
 }
 
 class CoursesServiceStub {
-  getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortById =
+    vi.fn<(id: string, options?: { quiet?: boolean }) => Observable<CourseCohortDetail>>();
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -361,7 +362,8 @@ describe('CohortSettingsPageComponent', () => {
       component.openConfirmation();
       fixture.detectChanges();
 
-      expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+      // The cohort shell shows the load error itself: the read skips the global toast.
+      expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
       expect(component.calibrationRequirement()).toBe('checking');
       expect(component.confirmActivationDisabled()).toBe(true);
 
