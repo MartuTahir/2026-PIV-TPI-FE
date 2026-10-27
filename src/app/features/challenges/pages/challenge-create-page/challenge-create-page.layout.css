@@ -319,15 +319,26 @@
   background: var(--tpi-warning-soft);
 }
 
+/* The AI uses (Tutor, Evaluador) are kit pill chips inside a 40px box, as in the mockup. The box
+   grows when a narrow column wraps them. */
 .create-page .ai-ctl {
   display: flex;
   align-items: center;
   min-height: 40px;
   min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+  background: var(--tpi-surface-2);
 }
 
 .create-page .ai-uses {
   min-width: 0;
+}
+
+/* The box already keeps the 40px row: drop the pill host's own 40px minimum inside it. */
+.create-page .ai-ctl .ai-uses {
+  min-height: 0;
 }
 
 /* ---- title + description as one block. Texto enriquecido: one box, the first line is the title.
@@ -346,18 +357,11 @@
 }
 
 .create-page .rt-top .lbl {
-  cursor: help;
+  cursor: pointer;
 }
 
 .create-page .rt-top .sp {
   flex: 1 1 auto;
-}
-
-.create-page .grid2 .field:has(.rt-top > .lbl:hover) > .hint {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0.25s, 0.25s, 0s;
 }
 
 .create-page .rt-mode {
@@ -515,25 +519,10 @@
   font-size: var(--fs-micro);
   white-space: nowrap;
   color: var(--tpi-text-muted);
-  cursor: help;
-  border-bottom: 1px dotted var(--tpi-border-strong);
 }
 
 .create-page .rt-plain[hidden] {
   display: none;
-}
-
-/* while writing in the block the help stays out of the way; it shows on the label */
-.create-page
-  .grid2
-  .rt-field:has(:is(.rt, textarea, input):focus):not(:has(.rt-top > .lbl:hover))
-  > .hint {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.create-page .grid2 .rt-field > .hint {
-  max-width: 280px;
 }
 
 .create-page .rt-plain:not([hidden]) + .rt-mode {

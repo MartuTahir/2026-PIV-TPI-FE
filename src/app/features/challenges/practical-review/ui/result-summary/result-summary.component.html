@@ -36,7 +36,6 @@
           <span class="mid">{{ 'practicalReview.resultSummary.pending' | t }}</span>
         </span>
       }
-      <span class="metric-note">{{ 'practicalReview.resultSummary.notCourseGrade' | t }}</span>
     </div>
 
     <div class="metric">
@@ -69,6 +68,19 @@
           }
         </span>
         <span class="metric-note">{{ 'practicalReview.resultSummary.whenDone' | t }}</span>
+      }
+      @if (bonusLabels().length > 0) {
+        <ul
+          class="experience-bonuses"
+          [attr.aria-label]="'practicalReview.resultSummary.adjustmentsLabel' | t"
+        >
+          @for (bonus of bonusLabels(); track $index) {
+            <li>{{ bonus }}</li>
+          }
+        </ul>
+      }
+      @if (baseExperienceLabel(); as baseLabel) {
+        <span class="metric-note">{{ baseLabel }}</span>
       }
     </div>
   </div>

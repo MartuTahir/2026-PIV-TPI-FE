@@ -20,6 +20,11 @@
 .node-detail-badges {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.node-status-badge {
+  margin-left: auto;
 }

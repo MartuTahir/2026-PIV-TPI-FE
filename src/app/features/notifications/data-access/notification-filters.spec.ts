@@ -6,6 +6,7 @@ import {
   filtersFromQuery,
   filtersToQuery,
   hasActiveFilters,
+  matchesCategoryFilter,
   sameFilters,
   toFilterParams,
 } from './notification-filters';
@@ -122,5 +123,29 @@ describe('filters in the URL', () => {
 
     expect(read.filters.from).toBeNull();
     expect(read.page).toBe(0);
+  });
+
+  it('files a notice under the tab it shows, not under the code the server stored', () => {
+    const alert: UserNotification = {
+      ...live,
+      category: 'NOTAS',
+      title: 'Alerta de inactividad en la campaña',
+    };
+    const grades = { ...EMPTY_NOTIFICATION_FILTERS, categories: ['GRADES', 'COURSES'] };
+    const alerts = { ...EMPTY_NOTIFICATION_FILTERS, categories: ['ALERTS'] };
+
+    expect(matchesCategoryFilter(grades, alert)).toBe(false);
+    expect(matchesCategoryFilter(alerts, alert)).toBe(true);
+    expect(acceptsLiveNotification(grades, alert)).toBe(false);
+    expect(matchesCategoryFilter(grades, { ...live, category: 'NOTAS', title: 'Nota' })).toBe(true);
+  });
+
+  it('also asks the server for grades when Alertas is picked, since alerts are stored there', () => {
+    expect(toFilterParams({ ...EMPTY_NOTIFICATION_FILTERS, categories: ['ALERTS'] })).toEqual({
+      categories: ['ALERTS', 'GRADES'],
+    });
+    expect(
+      toFilterParams({ ...EMPTY_NOTIFICATION_FILTERS, categories: ['GRADES', 'COURSES'] }),
+    ).toEqual({ categories: ['GRADES', 'COURSES'] });
   });
 });

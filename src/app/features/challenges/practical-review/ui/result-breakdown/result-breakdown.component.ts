@@ -27,6 +27,7 @@ import {
   ResultBreakdown,
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
+import { breakdownRowName } from '../../data-access/breakdown-row-name';
 import { findingLocation, findingText } from '../../data-access/finding-text';
 import { breakdownColor } from './breakdown-colors';
 
@@ -77,6 +78,7 @@ interface RowView {
   readonly scoreText: string | null;
   readonly weightText: string | null;
   readonly contributionText: string | null;
+  readonly experienceText: string | null;
   readonly lines: readonly LineView[];
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
@@ -113,10 +115,33 @@ export class ResultBreakdownComponent {
   readonly breakdown = input.required<ResultBreakdown>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
+  /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
+  readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
+  /**
+   * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
+   * student's use of the AI tutor (`aiUse`), which has its own texts and no account of points.
+   */
+  readonly variant = input<'result' | 'aiUse'>('result');
+
+  /** Prefix of the texts that change with the variant. */
+  readonly textKey = computed(() => (this.variant() === 'aiUse' ? `${KEY}.aiUse` : `${KEY}`));
+
+  /** A column nobody has a value for would only repeat "not available" on every row. */
+  readonly showWeight = computed(() => this.breakdown().rows.some(row => row.weight !== null));
+  readonly showContribution = computed(() =>
+    this.breakdown().rows.some(
+      row =>
+        row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
+    ),
+  );
 
   readonly columns = computed<ColumnView[]>(() => {
     this.i18n.lang();
-    return COLUMNS.map(key => ({
+    return COLUMNS.filter(
+      key =>
+        (key !== 'weight' || this.showWeight()) &&
+        (key !== 'contribution' || this.showContribution()),
+    ).map(key => ({
       key,
       header: this.t(`columns.${key}`),
       numeric: NUMERIC_COLUMNS.has(key),
@@ -147,9 +172,12 @@ export class ResultBreakdownComponent {
     return total === null ? null : this.regional.number(total, '1.0-1');
   });
 
-  readonly totalLabelKey = computed(() =>
-    this.breakdown().kind === 'dimensions' ? `${KEY}.total.quality` : `${KEY}.total.criteria`,
-  );
+  readonly totalLabelKey = computed(() => {
+    if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
+    return this.breakdown().kind === 'dimensions'
+      ? `${KEY}.total.quality`
+      : `${KEY}.total.criteria`;
+  });
 
   isOpen(id: string): boolean {
     return this.openId() === id;
@@ -179,11 +207,14 @@ export class ResultBreakdownComponent {
   }
 
   private viewOf(row: BreakdownRow, index: number): RowView {
-    const name = row.label ?? this.i18n.t(`practicalReview.dimension.${row.dimension ?? ''}`);
+    const name = breakdownRowName(row, dimension =>
+      this.i18n.t(`practicalReview.dimension.${dimension}`),
+    );
     const graded = row.state === 'graded' && row.score !== null;
     const number = (value: number | null): string | null =>
       value === null ? null : this.regional.number(value, '1.0-1');
     const graderText = row.grader ? this.t(`grader.${row.grader}`) : null;
+    const rowExperience = this.experienceRow(row)?.xpAwarded;
     return {
       id: row.id,
       name,
@@ -197,6 +228,8 @@ export class ResultBreakdownComponent {
       weightText:
         row.weight === null ? null : this.t('percent', { value: number(row.weight) ?? '' }),
       contributionText: number(row.contribution),
+      experienceText:
+        rowExperience === undefined ? null : this.regional.number(rowExperience, '1.0-1'),
       lines: this.linesOf(row),
       facts: this.factsOf(row, name),
       graderText,
@@ -206,6 +239,13 @@ export class ResultBreakdownComponent {
 
   private stateText(state: BreakdownRowState): string {
     return this.t(`state.${state}`);
+  }
+
+  /** Motor prefixes rubric criterion identifiers in the published experience rows. */
+  private experienceRow(row: BreakdownRow): { rowId: string; xpAwarded: number } | null {
+    if (row.dimension !== null) return null;
+    const rowId = `criterion-${row.id}`;
+    return this.experienceRows()?.find(item => item.rowId === rowId) ?? null;
   }
 
   private linesOf(row: BreakdownRow): LineView[] {
@@ -317,7 +357,9 @@ export class ResultBreakdownComponent {
         wide: true,
       });
     }
-    facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
+    if (this.variant() === 'result') {
+      facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
+    }
     return facts;
   }
 

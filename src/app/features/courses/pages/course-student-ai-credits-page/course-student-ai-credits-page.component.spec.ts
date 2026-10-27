@@ -97,18 +97,27 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
-  it('loads usage without prefetching history and reads reservations only when selected', async () => {
+  /** Answers every open history read; the movements are the view the page starts with. */
+  function flushHistory(): void {
+    for (const pending of http.match(req => req.url === BASE + '/history'))
+      pending.flush({ ...history, student_id: student.student_id });
+  }
+  it('shows the balance and the credit movements, never the AI usage, and reads reservations when selected', async () => {
     tick();
     request(DETAIL).flush(student);
-    http.expectNone(req => req.url === BASE + '/history');
+    flushHistory();
     await settle();
+    const page = fixture.componentInstance;
     expect(text()).toContain('Ana Pérez');
-    expect(text()).toContain('US$ 0,42');
+    expect(page.activityOptions().map(option => option.value)).toEqual([
+      'MOVEMENTS',
+      'RESERVATIONS',
+    ]);
+    // The usage of the student (features, evolution, tokens, cost) lives on the Consumption tab.
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
-    ).not.toBeNull();
-    tick();
-    expect(text()).toContain('toda su actividad atribuida');
+    ).toBeNull();
+    expect(text()).not.toContain('toda su actividad atribuida');
     expect(text()).not.toContain('courseAiCredits.');
     fixture.componentInstance.setActivityType('RESERVATIONS');
     tick();
@@ -120,13 +129,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
     tick();
     request(DETAIL).flush(student);
-
+    flushHistory();
     await settle();
     const page = fixture.componentInstance;
-    page.setActivityType('MOVEMENTS');
-    tick();
-    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
-    await settle();
     page.context.from.set('2026-10-01');
     page.context.to.set('2026-10-23');
     page.applyRange();
@@ -153,9 +158,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     page.setActivityType('usage');
     tick();
     http.expectNone(() => true);
+    expect(page.activityType()).toBe('RESERVATIONS');
     expect(page.context.range().from).toBe('2026-10-01');
-    tick();
-    expect(text()).toContain('US$ 0,42');
   });
   it('cancels late data from the previous student and resets history before querying the next', async () => {
     tick();
@@ -196,15 +200,33 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         status: 'INITIALIZATION_REQUIRED',
       },
     });
-
+    flushHistory();
     await settle();
-    expect(text()).toContain('Cuenta sin inicializar');
+    // In a course that limits, the account opens on its own on the first AI use: not a block.
+    expect(text()).toContain('Se activa en el primer uso');
+    expect(text()).toContain('se abre sola');
     expect(text()).not.toContain('No se pudieron cargar');
+  });
+  it('says nothing about opening the account in a course without credit limits', async () => {
+    tick();
+    request(DETAIL).flush({
+      ...student,
+      availability: {
+        ...student.availability,
+        budget_mode: 'OFF',
+        initialization_status: 'UNINITIALIZED',
+        status: 'NOT_ENFORCED',
+      },
+    });
+    flushHistory();
+    await settle();
+    expect(text()).toContain('Sin límite de créditos');
+    expect(text()).not.toContain('todavía no se abrió');
   });
   it('shows denied access without a retry and never exposes server detail', async () => {
     tick();
     request(DETAIL).flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-
+    flushHistory();
     await settle();
     expect(text()).toContain('No tenés permiso para hacer esto.');
     expect(text()).not.toContain('PRIVATE');
@@ -213,11 +235,13 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
     tick();
     request(DETAIL).flush(student);
-
+    flushHistory();
     await settle();
     const page = fixture.componentInstance;
-    page.setActivityType('periods');
+    page.setActivityType('RESERVATIONS');
     tick();
+    flushHistory();
+    await settle();
     const original = page.displayed();
     const refresh = vi.spyOn(page, 'refreshDetail');
     // A burst right after loading is ignored, so slow reads are not restarted.
@@ -231,7 +255,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     tick();
     expect(refresh).toHaveBeenCalledOnce();
     expect(page.displayed()).toEqual(original);
-    expect(page.activityType()).toBe('periods');
+    expect(page.activityType()).toBe('RESERVATIONS');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
     request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
     await settle();
@@ -240,6 +264,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     page.refresh();
     tick();
     request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
+    flushHistory();
     await settle();
     expect(page.displayed()).toBeUndefined();
     page.refresh();

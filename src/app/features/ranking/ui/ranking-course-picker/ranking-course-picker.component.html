@@ -74,9 +74,14 @@
           <ul [class]="view() === 'cards' ? 'grid' : 'rows'" role="list">
             @for (course of group.courses; track course.id) {
               <li>
-                <!-- The "Ver ranking" button is the link, stretched over the card: the whole card
-                     opens the ranking with one tab stop. -->
-                <div class="course" [class.row]="view() === 'list'">
+                <!-- The whole card is the link: one tab stop and one click target, like the
+                     market course cards. -->
+                <a
+                  class="course"
+                  [class.row]="view() === 'list'"
+                  [routerLink]="['/ranking', course.id]"
+                  (click)="open($event, course.id)"
+                >
                   <generic-card [padding]="view() === 'cards' ? 'md' : 'sm'" class="course-card">
                     <div class="course-body">
                       <div class="course-main">
@@ -95,29 +100,31 @@
                             </generic-badge>
                           }
                         </div>
+                        @if (!student() && standings().get(course.id); as counts) {
+                          <div class="course-standings">
+                            <generic-badge tone="success" size="sm">
+                              {{ counts.promo }} {{ 'ranking.picker.standings.promo' | t }}
+                            </generic-badge>
+                            <generic-badge tone="neutral" size="sm">
+                              {{ counts.regular }} {{ 'ranking.picker.standings.regular' | t }}
+                            </generic-badge>
+                            <generic-badge tone="danger" size="sm">
+                              {{ counts.risk }} {{ 'ranking.picker.standings.risk' | t }}
+                            </generic-badge>
+                          </div>
+                        }
                       </div>
-                      <!-- The period and the button share the last line of the card. -->
                       <div class="course-foot">
                         @if (course.period) {
                           <span class="course-period">{{ course.period }}</span>
                         }
-                        <a
-                          genericButton
-                          variant="secondary"
-                          size="sm"
-                          class="course-cta"
-                          [routerLink]="['/ranking', course.id]"
-                          [attr.aria-label]="
-                            'ranking.picker.viewRankingOf' | t: { name: course.name }
-                          "
-                          (click)="open($event, course.id)"
-                        >
-                          {{ 'ranking.picker.viewRanking' | t }}
-                        </a>
+                        <span class="visually-hidden">
+                          {{ 'ranking.picker.viewRankingOf' | t: { name: course.name } }}
+                        </span>
                       </div>
                     </div>
                   </generic-card>
-                </div>
+                </a>
               </li>
             }
           </ul>

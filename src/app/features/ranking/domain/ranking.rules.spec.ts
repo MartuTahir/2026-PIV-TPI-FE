@@ -3,6 +3,7 @@ import { defaultAvatar } from '../../roadmap/data-access/avatar/avatar.models';
 import { RankingRow } from '../data-access/ranking.models';
 import {
   activeCutoffs,
+  censorRow,
   inRiskRegularity,
   isCandidatePromotion,
   positionGap,
@@ -48,6 +49,10 @@ describe('promotion candidate / regularity risk', () => {
     expect(isCandidatePromotion(row({ zone: 'p90', lostLives: 1, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
+    // A source that does not send lives does not turn a p90 student into a non-candidate.
+    expect(
+      isCandidatePromotion(row({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 })),
+    ).toBe(true);
     expect(isCandidatePromotion(row({ zone: 'none', lostLives: 0, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
@@ -307,5 +312,19 @@ describe('rankGroups (ranking of groups)', () => {
       ['Alfa', 1],
       ['Zeta', 2],
     ]);
+  });
+});
+
+describe('censorRow', () => {
+  it('drops id, name, file number and photo, and keeps the stats under the pseudonym', () => {
+    const censored = censorRow(
+      row({ studentId: 'abc', name: 'Mateo', fileNumber: '123', photoUrl: 'u.png', xpTotal: 40 }),
+      'Lambda veloz',
+    );
+
+    expect(censored).toMatchObject({ pseudonym: 'Lambda veloz', xpTotal: 40 });
+    for (const key of ['studentId', 'name', 'lastName', 'fileNumber', 'photoUrl']) {
+      expect(censored).not.toHaveProperty(key);
+    }
   });
 });

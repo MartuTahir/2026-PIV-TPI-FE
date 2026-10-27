@@ -1,4 +1,4 @@
-/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
+﻿/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
 .title-row {
   display: flex;
   align-items: center;
@@ -230,11 +230,36 @@
   order: 3;
 }
 
+/* The whole step is the button that opens the detail (K-01): it resets the kit control box. */
 .podium-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: auto;
   min-width: 0;
+  min-height: 0;
+  padding: 0;
+  white-space: normal;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.podium-card:disabled {
+  cursor: default;
+}
+
+.podium-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* The character, alone above its step. */
@@ -247,11 +272,23 @@
   transition: transform 0.2s ease;
 }
 
-.podium-card:hover .podium-character {
+.podium-card.me .podium-character {
+  padding-bottom: 0;
+  transform: translateY(var(--space-1));
+}
+
+/* The central character can use the free air above the neighboring steps for its pet. */
+.podium-card.gold app-ranking-own-character {
+  flex: 0 0 180%;
+  width: 180%;
+}
+
+.podium-card:not(:disabled, .me):hover .podium-character {
   transform: translateY(-4px);
 }
 
 .podium-name {
+  display: block;
   max-width: 100%;
   margin: auto 0 0;
   padding-top: var(--space-3);
@@ -366,6 +403,7 @@
 }
 
 .podium-empty {
+  display: block;
   margin: auto 0 0;
   text-align: center;
   color: var(--tpi-text-secondary);
@@ -377,6 +415,11 @@
 }
 
 @media (width <= 40rem) {
+  .podium-card.gold app-ranking-own-character {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
   .podium-stage {
     padding-inline: var(--space-2);
   }
@@ -411,9 +454,9 @@
 }
 
 .zone-rows-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;

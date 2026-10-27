@@ -1028,7 +1028,27 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.telemetry.title');
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     expect(text()).not.toContain('practicalReview.rubric.title');
-    expect(text()).toContain('practicalReview.technical.evaluatedAt');
+    // The table already shows the result, so the technical block adds nothing and is not drawn.
+    expect(text()).not.toContain('practicalReview.technical.title');
+    expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
+  });
+
+  it('keeps the technical block when the correction has legacy text nobody else says', async () => {
+    await openReady(
+      [],
+      review(
+        {},
+        { correction: { ...correction(), feedback: ['Texto legado.'], feedback_items: [] } },
+      ),
+    );
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+
+    expect(fixture.componentInstance.breakdown()).not.toBeNull();
+    expect(fixture.componentInstance.showTechnical()).toBe(true);
+    expect(text()).toContain('Texto legado.');
   });
 
   for (const namedCriteria of [false, true]) {
@@ -2494,12 +2514,103 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(text()).toContain('Devolución automática');
       expect(text()).toContain('Buen trabajo en general.');
+      // The rows are engine dimensions, which do not carry the explanation of each criterion.
       expect(text()).toContain('Calidad de código');
       expect(text()).toContain('Mejorar los nombres.');
       expect(text()).toContain('src/Calculator.java:10-12');
       expect(text()).toContain('Extraé la constante repetida.');
       expect(text()).not.toContain('Abrir borrador');
       expect(text()).not.toContain('Editar la devolución');
+    });
+
+    it('does not repeat in the technical block the legacy line the publication already shows as its summary', async () => {
+      await openReady(
+        [],
+        review(
+          {},
+          { correction: { ...correction(), feedback: ['Resumen publicado.'], feedback_items: [] } },
+        ),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            content: { summary: 'Resumen publicado.', criteria: [], comments: [] },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showTechnical()).toBe(false);
+      expect(text().split('Resumen publicado.').length).toBe(2);
+    });
+
+    it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
+      const fixed =
+        'Automatic evaluation completed. Consult the original criterion breakdown and required minima.';
+      await openReady(
+        [],
+        review({}, { correction: { ...correction(), feedback: [fixed], feedback_items: [] } }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            content: { summary: fixed, criteria: [], comments: [] },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
+      expect(fixture.componentInstance.showTechnical()).toBe(false);
+      expect(text()).not.toContain('Automatic evaluation completed');
+    });
+
+    it('keeps the published summary for the student even without observations on the code', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            content: { summary: 'Resumen del evaluador.', criteria: [], comments: [] },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showGradingFeedback()).toBe(true);
+      expect(text()).toContain('Resumen del evaluador.');
+    });
+
+    it('hides the automatic feedback block from the student when the publication has nothing else to say', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            content: { summary: '  ', criteria: [], comments: [] },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
     });
 
     it('shows AI criteria before the publication without technical metrics or private drafts', async () => {
@@ -2530,11 +2641,14 @@ describe('PracticalReviewPageComponent', () => {
       expect(host.querySelector('[data-metric="quality"]')).toBeNull();
       expect(text()).toContain(WIRE_FEEDBACK.content.summary);
       expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+      // The rows are the criteria of the grade and carry their explanation, so the list is not repeated.
+      expect(fixture.componentInstance.criteriaInTable()).toBe(true);
+      expect(host.querySelector('#grading-criteria-title')).toBeNull();
       expect(text()).not.toContain(WIRE_DRAFT.content.summary);
       expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
     });
 
-    it('keeps technical evidence and its table alongside a publication', async () => {
+    it('keeps the table, and not the repeated technical block, alongside a publication', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -2543,7 +2657,7 @@ describe('PracticalReviewPageComponent', () => {
         grading_feedback: { published: WIRE_FEEDBACK, draft: null },
       });
       expect(fixture.componentInstance.breakdown()?.kind).toBe('dimensions');
-      expect(text()).toContain('practicalReview.technical.evaluatedAt');
+      expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
       expect(text()).toContain(WIRE_FEEDBACK.content.summary);
     });
 
@@ -2587,6 +2701,63 @@ describe('PracticalReviewPageComponent', () => {
         contribution: 40,
       });
       expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+    });
+
+    it('shows the explanation the teacher edited, not the original Motor kept', async () => {
+      await openReady(
+        [],
+        review({
+          criteria: [
+            {
+              criterion_id: 'code_quality',
+              label: 'Calidad de código',
+              source: 'NON_DETERMINISTIC',
+              score: 80,
+              contribution: 80,
+              weight: 100,
+              feedback: 'Texto original de Motor.',
+            },
+          ],
+        }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            teacher_modified: true,
+            content: {
+              ...WIRE_FEEDBACK.content,
+              criteria: [
+                { criterion_id: 'code_quality', feedback: 'Texto editado por el docente.' },
+              ],
+            },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.breakdown()?.rows[0].feedback).toBe(
+        'Texto editado por el docente.',
+      );
+      expect(fixture.componentInstance.criteriaInTable()).toBe(true);
+      expect(text()).toContain('Texto editado por el docente.');
+      expect(text()).not.toContain('Texto original de Motor.');
+    });
+
+    it('keeps the list of explanations when the row carries another text', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
+      });
+
+      expect(fixture.componentInstance.criteriaInTable()).toBe(false);
+      expect(text()).toContain('Mejorar los nombres.');
     });
 
     it('shows loading, failure and retry for pinned names without hiding result rows', async () => {

@@ -38,6 +38,16 @@ export const CHALLENGES_ROUTES: Routes = [
       { path: 'library', pathMatch: 'full', redirectTo: '/courses' },
       { path: 'marketplace', pathMatch: 'full', redirectTo: '/courses' },
       {
+        // Read-only staff preview (#302): no attempt, no lives, no items.
+        path: ':challengeId/preview',
+        canMatch: [permissionGuard('previewChallenges')],
+        title: () => inject(I18nPort).t('challengePreview.title'),
+        loadComponent: () =>
+          import('./pages/challenge-preview-page/challenge-preview-page.component').then(
+            m => m.ChallengePreviewPageComponent,
+          ),
+      },
+      {
         path: ':challengeId/edit',
         canMatch: [permissionGuard('authorChallenges')],
         canDeactivate: [unsavedChangesGuard],

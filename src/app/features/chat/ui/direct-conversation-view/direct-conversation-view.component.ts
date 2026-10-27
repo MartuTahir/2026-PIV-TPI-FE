@@ -272,7 +272,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             />
             <button
               genericIconButton
-              size="sm"
+              class="conversation__control"
               type="button"
               [disabled]="composerLocked()"
               [attr.aria-label]="'chat.audio.open' | t"
@@ -296,9 +296,17 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 <path d="M8 21h8" />
               </svg>
             </button>
-            <generic-button type="submit" [disabled]="!canSend()">
-              {{ 'chat.teacherDirect.send' | t }}
-            </generic-button>
+            <button
+              genericButton
+              iconOnly
+              class="conversation__control conversation__send"
+              type="submit"
+              [disabled]="!canSend()"
+              [attr.aria-label]="'chat.teacherDirect.send' | t"
+              [attr.title]="'chat.teacherDirect.send' | t"
+            >
+              <generic-icon name="arrow-right" [size]="18" />
+            </button>
           </div>
           @if (emojiGuard.removed()) {
             <p class="conversation__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
@@ -387,6 +395,73 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       align-items: center;
     }
 
+    /* In the floating chat the text field takes the whole width and the buttons go below it. */
+    :host-context(.panel-conversation) .conversation__composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host-context(.panel-conversation) .conversation__actions {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+
+    /* Every control is as tall as the text field (38px, the kit's default button), none is smaller. */
+    .conversation__actions button.conversation__control {
+      width: 2.375rem;
+      height: 2.375rem;
+      padding: 0;
+    }
+
+    /* Send: the platform's light blue, rounded like its neighbours, dimmed while there is nothing to send. */
+    .conversation__actions button.conversation__send {
+      border: var(--border-width, 1px) solid transparent;
+      border-radius: var(--radius-control, 0.5rem);
+      background: var(--accent-primary);
+      color: var(--on-accent-primary, #03131f);
+      transition:
+        background-color 0.15s ease,
+        box-shadow 0.15s ease,
+        filter 0.15s ease,
+        transform 0.15s ease;
+    }
+
+    .conversation__actions button.conversation__send:hover:not(:disabled) {
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .conversation__actions button.conversation__send:active:not(:disabled) {
+      box-shadow: none;
+      filter: brightness(0.94);
+      transform: none;
+    }
+
+    .conversation__actions button.conversation__send:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    .conversation__actions button.conversation__send:disabled {
+      border-color: var(--border-subtle);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      box-shadow: none;
+      color: var(--text-muted);
+      cursor: not-allowed;
+      filter: none;
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .conversation__actions button.conversation__send {
+        transition: none;
+      }
+
+      .conversation__actions button.conversation__send:hover:not(:disabled) {
+        transform: none;
+      }
+    }
+
     /* The sentence is also read through the live region, so the visible copy stays silent. */
     .conversation__notice {
       grid-column: 1 / -1;
@@ -439,14 +514,6 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
-    }
-
-    :host-context(.panel-conversation) .conversation__composer {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    :host-context(.panel-conversation) .conversation__actions {
-      grid-column: 1 / -1;
     }
 
     :host(.conversation-compact) .conversation__feed {

@@ -6,7 +6,11 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
@@ -14,16 +18,29 @@ import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterStudent } from '../../data-access/roster.models';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
 
-function problemDetail(detail: string, status = 400): ProblemDetails {
-  return {
-    type: 'https://api.utn.edu.ar/problems/access-denied',
-    title: 'Error',
-    status,
-    detail,
-    instance: '/course/course-cohorts/cohort-101/student-roster',
-    requestId: 'req-1',
-  };
+/** The `ApiError` the auth interceptor builds for this answer. */
+function interceptedProblem(problem: ProblemDetails): ApiError {
+  return new ApiError(problem, problemSlug(problem));
 }
+
+const UNTYPED_PROBLEM: ProblemDetails = {
+  type: 'about:blank',
+  title: 'Internal Server Error',
+  status: 500,
+  detail: 'Course Cohort cohort-101 roster query failed',
+  instance: '/course/course-cohorts/cohort-101/student-roster',
+  requestId: 'req-1',
+};
+
+const FORBIDDEN_PROBLEM: ProblemDetails = {
+  type: 'https://tpi.utn.frc/errors/access-denied',
+  title: 'Forbidden',
+  status: 403,
+  detail: 'User 42 is not a member of cohort cohort-101',
+  instance: '/course/course-cohorts/cohort-101/student-roster',
+  requestId: 'req-2',
+  code: 'FORBIDDEN',
+};
 
 class CoursesServiceStub {
   blobResponse: Observable<Blob> = of(
@@ -167,6 +184,10 @@ describe('CohortRosterPageComponent', () => {
 
     const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('Error al cargar el padrón');
+    expect(callout?.textContent).toContain(
+      'No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.',
+    );
+    expect(callout?.textContent).not.toContain('Backend offline');
 
     fixture.debugElement
       .queryAll(By.css('generic-button'))
@@ -175,6 +196,29 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(facade.reloadCalled).toBe(true);
+  });
+
+  it('shows the screen text, never the backend detail, when the roster load fails', () => {
+    facade.error.set(interceptedProblem(UNTYPED_PROBLEM));
+    facade.students.set([]);
+    fixture.detectChanges();
+
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain(
+      'No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.',
+    );
+    expect(callout?.textContent).not.toContain('roster query failed');
+    expect(callout?.textContent).not.toContain('Internal Server Error');
+  });
+
+  it('shows the agreed text of the error type when the roster load is forbidden', () => {
+    facade.error.set(interceptedProblem(FORBIDDEN_PROBLEM));
+    facade.students.set([]);
+    fixture.detectChanges();
+
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
+    expect(callout?.textContent).not.toContain('not a member');
   });
 
   it('shows the empty state without results when the roster is empty', () => {
@@ -288,20 +332,29 @@ describe('CohortRosterPageComponent', () => {
     expect(toolbarButtons.some(text => text.includes('Exportar'))).toBe(false);
   });
 
-  it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {
-    coursesService.blobResponse = throwError(
-      () =>
-        new ApiError(
-          problemDetail('No tenés permisos para exportar el padrón.', 403),
-          'access-denied',
-        ),
-    );
+  it('shows the screen text, never the backend detail, when the CSV export fails', () => {
+    coursesService.blobResponse = throwError(() => interceptedProblem(UNTYPED_PROBLEM));
 
     component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
     const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No tenés permisos para exportar el padrón.');
+    expect(callout?.textContent).toContain(
+      'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
+    );
+    expect(callout?.textContent).not.toContain('roster query failed');
+  });
+
+  it('shows the agreed text of the error type when the CSV export is forbidden', () => {
+    coursesService.blobResponse = throwError(() => interceptedProblem(FORBIDDEN_PROBLEM));
+
+    component.exportRoster();
+    fixture.detectChanges();
+
+    expect(saveSpy).not.toHaveBeenCalled();
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
+    expect(callout?.textContent).not.toContain('not a member');
   });
 });

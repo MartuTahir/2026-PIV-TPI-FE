@@ -38,6 +38,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { challengeEndpoint } from '../../practical-challenges/data-access/practical-challenges.service';
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
@@ -303,10 +304,33 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
-  readonly aiCohortId = computed(() => (this.isEditing() ? null : this.courseCohortId()));
+  /**
+   * Course of a challenge being edited when the URL carries none: the practical-challenge service
+   * knows it. Without it an edit could not tell whether the course allows AI, and a challenge
+   * created without AI could never get it later.
+   */
+  private readonly editedPracticalChallenge = inject(HttpGenericService).resource<
+    Record<string, unknown>
+  >(() => {
+    const id = this.activeChallengeId();
+    if (!id || this.authoringContext().courseCohortId) return undefined;
+    return {
+      url: challengeEndpoint(id),
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    };
+  });
+  readonly aiCohortId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId ?? null;
+    if (!this.isEditing() || fromUrl) return fromUrl;
+    const own = this.editedPracticalChallenge.hasValue()
+      ? this.editedPracticalChallenge.value()
+      : undefined;
+    const id = own?.['courseCohortId'] ?? own?.['course_cohort_id'];
+    return typeof id === 'string' && id ? id : null;
+  });
   /** Fresh read of the origin cohort on every visit: used for breadcrumbs and AI permission. */
   readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(() => {
-    const id = this.courseCohortId();
+    const id = this.aiCohortId();
     if (!id) return undefined;
     return {
       url: `/course/course-cohorts/${encodeURIComponent(id)}`,
@@ -323,6 +347,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         : this.aiCohortResource.value();
     return courseAiPermission(requestedId, { loading, error, value });
   });
+
+  /** What the roadmap node said about AI; absent when the page was not opened from a node. */
+  readonly nodeUsesAi = computed(() => this.authoringContext().usesAi);
+  /**
+   * AI is not offered at all when the node was not configured with it or the course has none.
+   * Nothing is shown to choose, so nothing can be saved by mistake.
+   */
+  readonly aiHidden = computed(
+    () => this.nodeUsesAi() === false || ['none', 'denied'].includes(this.aiPermission()),
+  );
 
   readonly aiEvaluator = signal(false);
 
@@ -889,7 +923,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const permission = this.aiPermission();
       const llmAllowed = this.settings().llmAllowed;
       const aiEvaluator = this.aiEvaluator();
-      if (permission !== 'allowed') {
+      if (permission !== 'allowed' || this.nodeUsesAi() === false) {
         untracked(() => {
           if (llmAllowed) {
             this.settings.update(s => ({ ...s, llmAllowed: false }));
@@ -1054,7 +1088,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? ['/challenges', 'practical', practicalScreen, createdChallenge.id]
         : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
     const destination = this.practicalDestination();
-    const queryParams: Record<string, string> = {
+    const queryParams: Record<string, string | boolean> = {
       ...(this.createdContext ?? this.authoringContext()),
       ...(createdChallenge.type === 'PRACTICAL' && destination
         ? { courseCohortId: destination.cohortId }
@@ -1064,10 +1098,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.programmingLanguage() !== String(ProgrammingLanguage.Java)
         ? { language: this.programmingLanguage() }
         : {}),
+      // The choice is explicit both ways: an unchecked Evaluator must not leave AI criteria on offer.
       ...(createdChallenge.type === 'PRACTICAL' &&
-      this.aiEvaluator() &&
-      this.aiPermission() === 'allowed'
-        ? { aiEvaluator: 'LLM' }
+      this.aiPermission() === 'allowed' &&
+      !this.aiHidden()
+        ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' }
         : {}),
     };
     return Object.keys(queryParams).length > 0
@@ -1156,6 +1191,20 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }
 
+  /**
+   * Where an edit goes once saved. An AI Evaluator chosen while editing continues on the authoring
+   * screen, where its criteria are written; the plan keeps them from then on. Otherwise the list.
+   */
+  private afterEditNavigation(id: string): Promise<boolean> {
+    const cohortId = this.aiCohortId();
+    if (this.type() === 'PRACTICAL' && this.aiEvaluator() && this.aiPermission() === 'allowed') {
+      return this.router.navigate(['/challenges', 'practical', 'edit', id], {
+        queryParams: { ...(cohortId ? { courseCohortId: cohortId } : {}), aiEvaluator: 'LLM' },
+      });
+    }
+    return this.leaveAuthoring();
+  }
+
   private saveExistingChallenge(
     id: string,
     sent: Partial<Record<ChallengeFormField, string>>,
@@ -1177,7 +1226,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       next: () => {
         this.submitting.set(false);
         this.leaveConfirmed = true;
-        void this.leaveAuthoring().finally(() => {
+        void this.afterEditNavigation(id).finally(() => {
           this.leaveConfirmed = false;
         });
       },

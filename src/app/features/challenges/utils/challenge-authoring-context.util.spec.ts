@@ -48,6 +48,16 @@ describe('readChallengeAuthoringContext', () => {
     });
   });
 
+  it('reads whether the node uses the AI, and ignores any other value', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: 'true' }))).toEqual({
+      usesAi: true,
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: ' false ' }))).toEqual({
+      usesAi: false,
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: 'yes' }))).toEqual({});
+  });
+
   it('reads the roadmap unit that waits for the challenge, dropping unsafe values', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: 'unit-7' }))).toEqual({
       nodeUnitId: 'unit-7',

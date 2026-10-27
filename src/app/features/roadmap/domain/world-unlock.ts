@@ -78,7 +78,13 @@ export function worldUnlockWithProgress(
   const open = new Set(
     towerIds.filter(id => {
       const row = rows.get(id);
-      if ((row?.status ?? 'locked') !== 'locked') return true;
+      const status = row?.status ?? 'locked';
+      // A node the student already completed or attempted (failed) stays open: they are inside.
+      if (status === 'completed' || status === 'failed') return true;
+      // The backend keeps a node enabled for students already inside when its rule is saved or
+      // grows later, so an enabled tower must also meet its saved rule (as chests and the course
+      // General page already do).
+      if (status === 'enabled') return derived.open.has(id);
       return blocksOnlyTheAttempt(row?.blockReason) && derived.open.has(id);
     }),
   );

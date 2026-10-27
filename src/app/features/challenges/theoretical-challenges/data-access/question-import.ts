@@ -89,23 +89,39 @@ const toClozeBlank = (blank: DraftQuestionBlank): { payload: unknown; key: Cloze
   }
 };
 
+/** What {@link toImportedItem} needs besides the question; every field is optional. */
+export interface ImportedItemOptions {
+  /** The cohort the request belongs to (HU91). */
+  courseCohortId?: string;
+  /** HU110: the professor's categories for the question; none is the default. */
+  categoryIds?: readonly number[];
+  /** Where the shuffle of `MATCHING` and `ORDERING` draws from. */
+  random?: () => number;
+  /**
+   * HU123: whether an `OPEN_ANSWER` asks for the AI correction. Left out, the field is not sent and
+   * the backend applies its default (on for generated questions). Other types ignore it.
+   */
+  aiCorrection?: boolean;
+}
+
 /**
  * Converts a generated question into an item of the bank (contract with Tema
  * 07, section 9). The answer goes only in the `criterion`, which students never
  * see; the difficulty and the source fragment are not imported.
  * @param question an approved question of an approved draft
  * @param generationRequestId the request the draft belongs to
- * @param courseCohortId the cohort the request belongs to (HU91)
- * @param categoryIds HU110: the professor's categories for the question; none is the default
- * @param random where the shuffle of `MATCHING` and `ORDERING` draws from
+ * @param options the course, categories, shuffle and AI correction of the item
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
   question: DraftQuestion,
   generationRequestId: string,
-  courseCohortId?: string,
-  categoryIds: readonly number[] = [],
-  random: () => number = Math.random,
+  {
+    courseCohortId,
+    categoryIds = [],
+    random = Math.random,
+    aiCorrection,
+  }: ImportedItemOptions = {},
 ): ImportedItemRequest | undefined => {
   const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
@@ -139,11 +155,14 @@ export const toImportedItem = (
     case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.
-      return item(
-        'OPEN_ANSWER',
-        { instructions: question.statement },
-        { rubric: question.expectedAnswer },
-      );
+      return {
+        ...item(
+          'OPEN_ANSWER',
+          { instructions: question.statement },
+          { rubric: question.expectedAnswer },
+        ),
+        ...(aiCorrection !== undefined ? { aiCorrection } : {}),
+      };
     case 'MATCHING': {
       // The right side goes shuffled: in order, each concept would sit next to its definition.
       const pairs = (question.pairs ?? []).map(pair => ({ ...pair }));

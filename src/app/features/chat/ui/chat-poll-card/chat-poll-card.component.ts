@@ -66,7 +66,7 @@ let nextPollCardId = 0;
             <span class="poll__label">
               {{ option.text }}
               @if (poll().myOptionIds.includes(option.optionId)) {
-                <generic-badge tone="primary" appearance="soft" size="sm">
+                <generic-badge tone="primary" appearance="solid" size="sm">
                   {{ 'chat.poll.yourVote' | t }}
                 </generic-badge>
               }
@@ -81,8 +81,10 @@ let nextPollCardId = 0;
 
       @if (!closed()) {
         <div class="poll__actions">
-          <generic-button
+          <button
+            genericButton
             size="sm"
+            class="poll__vote"
             type="button"
             [disabled]="!canVote()"
             (click)="vote.emit(selection())"
@@ -95,17 +97,19 @@ let nextPollCardId = 0;
                   : 'chat.poll.vote'
               ) | t
             }}
-          </generic-button>
+          </button>
           @if (poll().canClose) {
-            <generic-button
+            <button
+              genericButton
               variant="ghost"
               size="sm"
+              class="poll__close"
               type="button"
               [disabled]="busy()"
               (click)="closePoll.emit()"
             >
               {{ 'chat.poll.close' | t }}
-            </generic-button>
+            </button>
           }
         </div>
       }
@@ -118,9 +122,13 @@ let nextPollCardId = 0;
     }
 
     .poll {
+      /* The bubble is light in both themes (ui-kit#253: no kit token stays dark on a light fill). */
+      --poll-ink: #111;
+
       display: grid;
       gap: var(--space-2);
       min-width: 0;
+      color: var(--poll-ink);
     }
 
     .poll__head {
@@ -132,6 +140,7 @@ let nextPollCardId = 0;
 
     .poll__question {
       margin: 0;
+      color: var(--poll-ink);
       font-size: var(--fs-body);
       overflow-wrap: anywhere;
     }
@@ -179,7 +188,7 @@ let nextPollCardId = 0;
       height: 0.45rem;
       overflow: hidden;
       border-radius: 999px;
-      background: color-mix(in srgb, var(--tpi-text) 14%, transparent);
+      background: color-mix(in srgb, var(--poll-ink) 14%, transparent);
     }
 
     .poll__fill {
@@ -209,9 +218,39 @@ let nextPollCardId = 0;
     }
 
     .poll__count {
-      color: var(--tpi-text-secondary);
+      color: color-mix(in srgb, var(--poll-ink) 72%, transparent);
       font-size: var(--fs-micro);
       white-space: nowrap;
+    }
+
+    /* The small kit button leaves 12px at each side, which is tight on the bubble. */
+    button.poll__vote,
+    button.poll__close {
+      padding-inline: var(--space-4);
+    }
+
+    /* A disabled kit button fades to a pale fill that vanishes on the light bubble: keep it readable. */
+    button.poll__vote:disabled {
+      border-color: transparent;
+      background: color-mix(in srgb, var(--accent-primary, var(--tpi-primary)) 35%, white);
+      color: var(--poll-ink);
+      cursor: not-allowed;
+      opacity: 1;
+    }
+
+    /* The ghost kit button writes light text, which vanishes on the light bubble. */
+    button.poll__close {
+      border-color: color-mix(in srgb, var(--poll-ink) 55%, transparent);
+      color: var(--poll-ink);
+    }
+
+    button.poll__close:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--poll-ink) 10%, transparent);
+    }
+
+    button.poll__close:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
     }
 
     .poll__actions {

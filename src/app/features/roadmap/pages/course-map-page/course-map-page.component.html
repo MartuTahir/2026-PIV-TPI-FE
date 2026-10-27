@@ -29,42 +29,71 @@
         </li>
       }
     </ul>
+    <!-- What a circle means, written: the glyph alone is not a label. -->
+    <ul class="map-legend" [attr.aria-label]="'courseMap.legendKinds' | t">
+      @for (kind of kindLegend(); track kind.key) {
+        <li class="legend-item">
+          <generic-badge appearance="outline" size="sm" [tone]="kind.tone">
+            <span aria-hidden="true">{{ kind.glyph }}</span>
+            {{ kind.label }}
+          </generic-badge>
+        </li>
+      }
+    </ul>
+    <!-- Each unit by its numeral and its name: the swell of colour is only a reminder. -->
+    <ul class="map-legend" [attr.aria-label]="'courseMap.legendUnitsLabel' | t">
+      @for (unit of unitLegend(); track unit.id) {
+        <li class="legend-item">
+          <span
+            class="legend-unit-swatch"
+            [style.background]="unit.color"
+            aria-hidden="true"
+          ></span>
+          {{ unit.code }} · {{ unit.name }}
+          @if (unit.hidden) {
+            <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
+          }
+        </li>
+      }
+    </ul>
     <span class="spacer"></span>
-    @if (connectSourceId()) {
-      <div class="connect-banner" role="group">
-        <span>{{ 'courseMap.connecting' | t }}</span>
-        <generic-select
-          #connectType
-          class="connect-type"
-          variant="native"
-          [label]="'courseMap.edgeType' | t"
-          [options]="relationTypeOptions()"
-          [value]="connectRelationType()"
-          (valueChange)="onRelationTypeChange($event)"
-        />
-        <generic-button
-          iconOnly
-          variant="ghost"
-          size="sm"
-          [ariaLabel]="'courseMap.cancelConnect' | t"
-          (click)="cancelConnectMode()"
-        >
-          <generic-icon name="close" [size]="16" />
-        </generic-button>
-      </div>
-    }
     <generic-button variant="ghost" size="sm" (click)="shortcutsModalOpen.set(true)">
       ? {{ 'courseMap.shortcutsButton' | t }}
     </generic-button>
-    <generic-button variant="primary" size="sm" (click)="openAssistant()">
-      {{ 'courseBuilder.wizard' | t }}
-    </generic-button>
-    <generic-button variant="ghost" size="sm" (click)="toggleAll()">
-      {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
-    </generic-button>
-    <generic-button variant="ghost" size="sm" (click)="toggleMinimap()">
-      {{ 'courseMap.minimap' | t }}
-    </generic-button>
+    @if (!showListView()) {
+      <button
+        type="button"
+        genericButton
+        variant="ghost"
+        size="sm"
+        [attr.aria-pressed]="allCollapsed()"
+        (click)="toggleAll()"
+      >
+        {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
+      </button>
+      <button
+        type="button"
+        genericButton
+        variant="ghost"
+        size="sm"
+        [attr.aria-pressed]="showMinimap()"
+        (click)="toggleMinimap()"
+      >
+        {{ 'courseMap.minimap' | t }}
+      </button>
+    }
+    @if (canUseListView()) {
+      <generic-view-toggle
+        class="view-toggle"
+        [mode]="viewMode()"
+        (modeChange)="setViewMode($event)"
+        [groupLabel]="'courseMap.viewGroup' | t"
+        [cardsLabel]="'courseMap.viewMap' | t"
+        [cardsTitle]="'courseMap.viewMapTitle' | t"
+        [listLabel]="'courseMap.viewList' | t"
+        [listTitle]="'courseMap.viewListTitle' | t"
+      />
+    }
   </div>
 
   <!-- Which roadmap and which commission the teacher is looking at -->
@@ -97,7 +126,9 @@
       <span class="context-label">{{ 'courseMap.contextCommission' | t }}:</span>
       {{ commissionLabel() }}
     </span>
-    <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
+    @if (!showListView()) {
+      <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
+    }
   </div>
 
   @if (hasNoVisibleRoadmaps()) {
@@ -106,10 +137,21 @@
     </generic-callout>
   }
   <div class="map-body" [hidden]="hasNoVisibleRoadmaps()">
+    <!-- The accessible view of the same graph: units and nodes as a list, not only as circles. -->
+    @if (showListView()) {
+      <section class="map-list" aria-labelledby="map-list-title">
+        <generic-title id="map-list-title" [level]="2" class="map-list-title">
+          {{ 'courseMap.listTitle' | t }}
+        </generic-title>
+        <p class="map-list-hint">{{ 'courseMap.listHint' | t }}</p>
+        <app-map-unit-list [units]="listUnits()" (nodeSelected)="select($event)" />
+      </section>
+    }
     <!-- Interactive SVG canvas -->
     <div
       #wrap
       class="map-canvas"
+      [class.map-canvas-hidden]="showListView()"
       tabindex="0"
       role="application"
       [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
@@ -131,25 +173,27 @@
         <defs>
           <marker
             id="map-edge-arrow"
-            markerWidth="10"
-            markerHeight="10"
-            refX="9"
-            refY="5"
+            markerWidth="14"
+            markerHeight="14"
+            refX="14"
+            refY="7"
+            markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head" />
+            <path d="M0 0 L14 7 L0 14 Z" class="edge-marker-head" />
           </marker>
           <!-- A relation the student does not see gets its own arrow, so its direction is not read
                from the colour of the line alone. -->
           <marker
             id="map-edge-arrow-muted"
-            markerWidth="10"
-            markerHeight="10"
-            refX="9"
-            refY="5"
+            markerWidth="14"
+            markerHeight="14"
+            refX="14"
+            refY="7"
+            markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head edge-marker-muted" />
+            <path d="M0 0 L14 7 L0 14 Z" class="edge-marker-head edge-marker-muted" />
           </marker>
         </defs>
 
@@ -159,11 +203,15 @@
             <g
               class="map-group-box"
               [class.group-collapsed]="g.collapsed"
+              [class.group-nested]="!!g.parentId"
               [class.group-hidden]="g.hidden"
+              [class.group-dragging]="draggingUnitId() === g.id"
               [class.group-drop-target]="isDropUnit(g.id)"
-              (click)="select(g.id); $event.stopPropagation()"
+              [class.group-labels-compact]="!labelsWrapped()"
+              (pointerdown)="startUnitDrag(g, $event)"
+              (click)="onUnitClick(g.id, $event)"
             >
-              <title>{{ g.hidden ? g.name + ' · ' + ('courseMap.hiddenUnit' | t) : g.name }}</title>
+              <title>{{ unitTitleText(g) }}</title>
               <circle
                 [attr.cx]="g.cx"
                 [attr.cy]="g.cy"
@@ -172,13 +220,25 @@
                 [style.stroke]="g.color"
                 [style.fill]="g.color"
               />
+              <!-- The identifier of the unit, the same numeral the toolbar legend lists: two units
+                   are never told apart by their colour alone. -->
+              <g
+                class="group-code"
+                aria-hidden="true"
+                [attr.transform]="
+                  'translate(' + (g.cx - g.radius * 0.72) + ' ' + (g.cy - g.radius * 0.72) + ')'
+                "
+              >
+                <circle r="18" class="group-code-bg" />
+                <text y="5" text-anchor="middle" class="group-code-text">{{ g.code }}</text>
+              </g>
               <text
                 [attr.x]="g.cx"
                 [attr.y]="g.cy - g.radius - 14"
                 text-anchor="middle"
                 class="group-title"
               >
-                🌍 {{ unitTitle(g.name) }}
+                {{ unitTitle(g.name) }}
                 @if (g.hidden) {
                   <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
                 }
@@ -209,6 +269,7 @@
                 [class.edge-muted]="e.variant === 'muted'"
                 [class.edge-dimmed]="isEdgeDimmed(e)"
                 [class.edge-highlighted]="isEdgeHighlighted(e)"
+                [class.edge-labels-hidden]="!labelsReadable()"
                 [class.edge-dragging]="draggingNodeId() !== null"
                 tabindex="0"
                 role="button"
@@ -237,7 +298,10 @@
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
                 />
                 @if (e.labelVisible || selectedEdgeId() === e.id || focusedEdgeId() === e.id) {
-                  <g [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'">
+                  <g
+                    class="edge-label"
+                    [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'"
+                  >
                     <rect
                       [attr.x]="0 - e.labelWidth / 2"
                       y="-11"
@@ -267,6 +331,7 @@
                 [class.edge-muted]="e.variant === 'muted'"
                 [class.edge-dimmed]="isEdgeDimmed(e)"
                 [class.edge-highlighted]="isEdgeHighlighted(e)"
+                [class.edge-labels-hidden]="!labelsReadable()"
                 [class.edge-dragging]="draggingNodeId() !== null"
                 tabindex="0"
                 role="button"
@@ -295,7 +360,10 @@
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
                 />
                 @if (e.labelVisible || selectedEdgeId() === e.id || focusedEdgeId() === e.id) {
-                  <g [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'">
+                  <g
+                    class="edge-label"
+                    [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'"
+                  >
                     <rect
                       [attr.x]="0 - e.labelWidth / 2"
                       y="-11"
@@ -321,12 +389,12 @@
               <g
                 [id]="'node-elem-' + n.id"
                 [attr.transform]="'translate(' + nodeX(n) + ' ' + nodeY(n) + ')'"
-                (click)="onNodeClick(n); $event.stopPropagation()"
+                (click)="onNodeClick(n, $event); $event.stopPropagation()"
                 (pointerdown)="startNodeDrag(n, $event)"
                 (keydown)="handleNodeKey(n, $event)"
                 tabindex="0"
                 role="button"
-                [attr.aria-label]="nodeAriaLabel(n)"
+                [attr.aria-label]="nodeAriaLabel(n) + multiOrderLabel(n.id)"
                 class="map-node"
                 [class.node-selected]="selected()?.id === n.id"
                 [class.node-connect-source]="connectSourceId() === n.id"
@@ -335,10 +403,11 @@
                 [class.node-passed]="n.passed"
                 [class.node-boundary]="!!n.boundary"
                 [class.node-dragging]="draggingNodeId() === n.id"
-                [class.node-bouncing]="bounceNodeId() === n.id"
                 [class.node-drop-target]="isDropSibling(n)"
+                [class.node-labels-compact]="!labelsWrapped()"
+                [class.node-labels-hidden]="!labelsReadable()"
               >
-                <title>{{ nodeAriaLabel(n) }}</title>
+                <title>{{ nodeAriaLabel(n) + multiOrderLabel(n.id) }}</title>
 
                 <g class="node-scale">
                   <!-- The node itself: one circle, no card -->
@@ -352,12 +421,17 @@
                     {{ emojiFor(n) }}
                   </text>
 
-                  <!-- Title under the circle, at most two lines -->
+                  <!-- Title under the circle, at most two lines; the second one is the first text
+                       the map drops when the drawing is small. -->
                   <text [attr.y]="n.r + 16" text-anchor="middle" class="node-title">
                     {{ lines(n.label)[0] }}
                   </text>
                   @if (lines(n.label)[1]; as secondLine) {
-                    <text [attr.y]="n.r + 28" text-anchor="middle" class="node-title">
+                    <text
+                      [attr.y]="n.r + 28"
+                      text-anchor="middle"
+                      class="node-title node-title-second"
+                    >
                       {{ secondLine }}
                     </text>
                   }
@@ -414,6 +488,24 @@
                   @if (connectSourceId() === n.id) {
                     <circle [attr.r]="n.r + 12" class="node-connect-ring" />
                   }
+
+                  <!-- Picked as a prerequisite: a second ring plus its place in the rule, so the
+                       selection never rests on colour alone. -->
+                  @if (multiOrderOf(n.id); as requirementOrder) {
+                    <circle [attr.r]="n.r + 9" class="node-requirement-ring" />
+                    <g
+                      class="node-requirement-order"
+                      [attr.transform]="'translate(0 ' + (0 - n.r - 18) + ')'"
+                    >
+                      <title>
+                        {{ 'courseMap.multiSelectedOrder' | t: { n: requirementOrder } }}
+                      </title>
+                      <circle r="9" class="node-requirement-order-bg" />
+                      <text y="4" text-anchor="middle" class="node-requirement-order-text">
+                        {{ requirementOrder }}
+                      </text>
+                    </g>
+                  }
                 </g>
               </g>
             }
@@ -436,8 +528,8 @@
 
       <!-- Interactive Minimap (bottom-right) -->
       @if (showMinimap()) {
-        <div class="map-minimap" [attr.aria-label]="'courseMap.minimap' | t">
-          <svg [attr.viewBox]="minimapViewBox()" class="minimap-svg">
+        <div class="map-minimap" role="img" [attr.aria-label]="'courseMap.minimap' | t">
+          <svg [attr.viewBox]="minimapViewBox()" class="minimap-svg" aria-hidden="true">
             @for (g of groupBounds(); track g.id) {
               <circle
                 [attr.cx]="g.cx"
@@ -497,7 +589,74 @@
 
     <!-- Side Detail and Editing Panel: every action of the map lives here -->
     <aside class="map-side" aria-live="polite">
-      @if (selectedEdge(); as edge) {
+      @if (connectSourceId()) {
+        <!-- Connection mode lives in the panel: the toolbar only says what is being looked at. -->
+        <generic-callout tone="warning" density="compact" [title]="'courseMap.connect' | t">
+          <p class="side-text">{{ 'courseMap.connecting' | t }}</p>
+          <generic-select
+            #connectType
+            class="connect-type"
+            variant="native"
+            [label]="'courseMap.edgeType' | t"
+            [options]="relationTypeOptions()"
+            [value]="connectRelationType()"
+            (valueChange)="onRelationTypeChange($event)"
+          />
+          <generic-button
+            class="connect-cancel"
+            variant="secondary"
+            size="sm"
+            (click)="cancelConnectMode()"
+          >
+            {{ 'courseMap.cancelConnect' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (multiOwnerId(); as ownerId) {
+        <!-- Multi-selection: the panel builds the rule of the node the plain click selected. -->
+        <div class="side-head">
+          <generic-badge tone="primary" appearance="outline" size="sm">
+            {{ 'courseMap.prerequisites' | t }}
+          </generic-badge>
+          <generic-button
+            iconOnly
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'courseMap.closePanel' | t"
+            (click)="cancelMultiSelection()"
+          >
+            <generic-icon name="close" [size]="16" />
+          </generic-button>
+        </div>
+
+        <generic-title [level]="2" class="side-title">
+          {{ 'courseMap.multiTitle' | t: { name: nodeNameOf(ownerId) } }}
+        </generic-title>
+        <p class="side-text">{{ 'courseMap.multiHint' | t }}</p>
+
+        <div class="side-rule-panel">
+          <app-requirements-rule-panel
+            [editing]="true"
+            [rows]="multiRows()"
+            [marked]="multiMarked()"
+            [mode]="multiMode()"
+            [submitLabel]="multiSubmitLabel()"
+            [submitDisabled]="multiSaving()"
+            [summary]="multiSummary()"
+            (mark)="toggleMultiOperand($event)"
+            (group)="groupMultiOperands($event)"
+            (remove)="removeMultiRequirement($event)"
+            (modeChange)="setMultiMode($event)"
+            (submitRule)="saveMultiRequirements()"
+          />
+        </div>
+
+        <div class="side-actions">
+          <generic-button variant="ghost" size="sm" class="wide" (click)="cancelMultiSelection()">
+            {{ 'courseMap.multiCancel' | t }}
+          </generic-button>
+        </div>
+      } @else if (selectedEdge(); as edge) {
         <div class="side-head">
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ 'courseMap.edgeDetails' | t }}
@@ -514,11 +673,7 @@
         </div>
 
         <generic-title [level]="2" class="side-title">{{ edge.typeLabel }}</generic-title>
-        <p class="side-text">{{ nodeNameOf(edge.source) }} → {{ nodeNameOf(edge.target) }}</p>
-        <p class="side-text">
-          <strong>{{ 'courseMap.edgeType' | t }}:</strong>
-          {{ edge.typeLabel }}
-        </p>
+        <generic-data-list dense [items]="edgeFacts(edge)" />
 
         @if (edge.kind === 'prereq') {
           <generic-callout tone="info" density="compact">
@@ -609,7 +764,7 @@
         </generic-title>
         @if (s.kind === 'section' && zoneParentOf(s.id); as parent) {
           <!-- A zone (HU-58): back to the section that holds it -->
-          <generic-button variant="ghost" size="sm" (click)="select(parent.id)">
+          <generic-button class="side-back" variant="ghost" size="sm" (click)="select(parent.id)">
             ↩ {{ 'courseMap.backToSection' | t: { name: parent.name } }}
           </generic-button>
         }
@@ -629,20 +784,24 @@
         }
         <p class="side-text">{{ s.detail }}</p>
 
-        @if (s.ruleSummary) {
-          <div class="side-box side-rule">
-            <p>
-              <strong>{{ 'courseMap.ruleSummaryTitle' | t }}:</strong>
-              {{ s.ruleSummary }}
-            </p>
-          </div>
-        }
-
         @if (s.kind === 'section') {
-          <div class="side-box">
-            <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
-            <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
+          <!-- Units belong to Courses; the reminder sits above what this panel does own (M-11). -->
+          @if (!zoneParentOf(s.id)) {
+            <generic-callout tone="info" density="compact" class="side-note">
+              {{ 'courseMap.unitInCourses' | t }}
+            </generic-callout>
+          }
+          <div class="side-stats">
+            <generic-stat
+              [label]="'courseMap.factNodes' | t"
+              [value]="selectedUnitCounts().nodes"
+            />
+            <generic-stat
+              [label]="'courseMap.factVisited' | t"
+              [value]="selectedUnitCounts().done"
+            />
           </div>
+          <generic-data-list dense [items]="unitFacts(s)" />
 
           <!-- Its zones (HU-58), one row each: a row opens that zone's own panel -->
           <section
@@ -695,7 +854,7 @@
         @if (s.kind === 'node' && !s.boundary) {
           <!-- One primary action, one secondary and a menu for the rest; the details fold away (M-11). -->
           <div class="side-primary">
-            @if (challengeIdOf(s.id)) {
+            @if (challengeIdOf(s.id) && canPreviewChallenges()) {
               <generic-button variant="primary" size="sm" (click)="openChallengePreview(s.id)">
                 {{ 'courseMap.viewChallenge' | t }}
               </generic-button>
@@ -714,6 +873,27 @@
             />
           </div>
 
+          @if (removeDependents().length > 0) {
+            <generic-callout
+              tone="info"
+              density="compact"
+              class="side-note"
+              [title]="'courseMap.deleteConnectedTitle' | t"
+            >
+              <p class="side-text">
+                {{
+                  'courseMap.deleteConnectedBody'
+                    | t
+                      : {
+                          names: removeDependents()
+                            .map(item => item.name)
+                            .join(', '),
+                        }
+                }}
+              </p>
+            </generic-callout>
+          }
+
           <generic-disclosure
             class="side-fold"
             flush
@@ -722,19 +902,13 @@
             [open]="requirementsSectionOpen()"
             (openChange)="requirementsSectionOpen.set($event)"
           >
-            <div class="side-fold-body">
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                [routerLink]="requirementLink()"
-                [queryParams]="requirementQuery()"
-              >
-                {{ 'courseMap.prerequisites' | t }}
-              </a>
-              <generic-button variant="secondary" size="sm" (click)="openRules(s.id)">
-                {{ 'courseBuilder.rules' | t }}
-              </generic-button>
+            <div class="side-rule-panel side-fold-body">
+              <app-requirements-rule-panel
+                [rows]="requirementRows()"
+                [mode]="requirementMode()"
+                (remove)="removeRequirement($event)"
+                (modeChange)="setRequirementMode($event)"
+              />
               <a
                 genericButton
                 variant="secondary"
@@ -742,6 +916,20 @@
                 [routerLink]="requirementsLink('node', s.id)"
               >
                 {{ 'requirementsPicker.open' | t }}
+              </a>
+              <generic-button variant="ghost" size="sm" (click)="rulesNodeId.set(s.id)">
+                {{ 'courseMap.editRules' | t }}
+              </generic-button>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                data-testid="open-graph-editor"
+                [routerLink]="graphEditorLink()"
+                [queryParams]="{ node: s.id }"
+                [attr.aria-label]="'courseMap.openGraphEditorAria' | t: { name: s.label }"
+              >
+                {{ 'courseMap.openGraphEditor' | t }}
               </a>
             </div>
           </generic-disclosure>
@@ -764,11 +952,13 @@
           </generic-disclosure>
         }
 
-        <div class="side-actions">
-          @if (s.kind === 'node' && s.boundary) {
-            <p class="side-text wide">{{ 'courseMap.boundaryReadOnly' | t }}</p>
-          }
+        @if (s.kind === 'node' && s.boundary) {
+          <generic-callout tone="info" density="compact">
+            {{ 'courseMap.boundaryReadOnly' | t }}
+          </generic-callout>
+        }
 
+        <div class="side-actions">
           @if (s.kind === 'section') {
             @if (!zoneParentOf(s.id)) {
               <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
@@ -787,8 +977,6 @@
               {{ (zoneParentOf(s.id) ? 'courseMap.newNodeHereZone' : 'courseMap.newNodeHere') | t }}
             </generic-button>
             @if (zoneParentOf(s.id)) {
-              <!-- A zone is the roadmap's own (HU-58): it is edited and removed here, not in
-                   Courses -->
               <generic-button
                 variant="secondary"
                 size="sm"
@@ -855,7 +1043,23 @@
         <generic-title [level]="2" class="side-heading">
           {{ 'courseMap.mapView' | t }}
         </generic-title>
-        <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
+        @if (mapHintVisible()) {
+          <p class="side-hint">
+            {{ 'courseMap.mapHint' | t }}
+            <button
+              type="button"
+              genericButton
+              [iconOnly]="true"
+              variant="quiet"
+              size="sm"
+              class="hint-dismiss"
+              [attr.aria-label]="'courseMap.hideMapHint' | t"
+              (click)="mapHintVisible.set(false)"
+            >
+              <generic-icon name="close" [size]="16" />
+            </button>
+          </p>
+        }
         <p class="side-count">
           {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
         </p>
@@ -961,6 +1165,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="d.heading | t"
+      [isNew]="d.isNew"
       [initialTitle]="d.title"
       [initialDescription]="d.description"
       [initialBiome]="d.biome"
@@ -990,25 +1195,7 @@
       (saveResult)="onSave($event)"
     />
   }
-  @if (assistantOpen()) {
-    <app-node-creation-wizard
-      [sections]="store.sections()"
-      [challengePool]="challengePoolStore.catalog()"
-      [materialsOf]="materialsOf"
-      [aiEnabled]="aiEnabled()"
-      [courseCohortId]="store.courseCohortId() ?? ''"
-      [contentUploading]="contentUploadPending()"
-      [contentUploadError]="contentUploadError()"
-      [uploadedContent]="uploadedContent()"
-      [saving]="assistantSaving()"
-      (cancelled)="closeAssistant()"
-      (contentUploadRequested)="onAssistantContentUpload($event)"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (retryMaterials)="store.loadMaterials()"
-      (completed)="onAssistantSave($event)"
-      (sectionCompleted)="onAssistantSectionSave($event)"
-    />
-  }
+
   @if (shortcutsModalOpen()) {
     <generic-modal
       [open]="true"
@@ -1018,44 +1205,6 @@
     >
       <div class="shortcuts-modal-content">
         <p class="shortcuts-hint">{{ 'courseMap.shortcutHelp' | t }}</p>
-        <div class="shortcuts-grid">
-          <div class="shortcut-item">
-            <kbd>Tab</kbd>
-            <span>{{ 'courseMap.shortcutTraverse' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Flechas</kbd>
-            <span>{{ 'courseMap.shortcutNeighbor' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Espacio</kbd>
-            <span>{{ 'courseMap.shortcutSelect' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Enter</kbd>
-            <span>{{ 'courseMap.shortcutOpenPanel' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>C</kbd>
-            <span>{{ 'courseMap.shortcutConnect' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>E</kbd>
-            <span>{{ 'courseMap.shortcutEdges' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Supr</kbd>
-            <span>{{ 'courseMap.shortcutDelete' | t }}</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>+</kbd>
-            /
-            <kbd>-</kbd>
-            /
-            <kbd>0</kbd>
-            <span>{{ 'courseMap.shortcutZoom' | t }}</span>
-          </div>
-        </div>
       </div>
     </generic-modal>
   }
@@ -1103,13 +1252,35 @@
   (cancelled)="zoneRemoveTarget.set(null)"
 />
 
-<generic-confirm-modal
-  destructive
-  [title]="'courseMap.deleteConfirmTitle' | t"
-  [message]="'courseMap.deleteConfirmMessage' | t: { name: removeTarget()?.label ?? '' }"
-  [confirmLabel]="'courseMap.delete' | t"
-  [cancelLabel]="'common.actions.cancel' | t"
-  [open]="removeTarget() !== null"
-  (confirmed)="confirmRemoveSelected()"
-  (cancelled)="cancelRemoveSelected()"
-/>
+@if (removeTarget(); as target) {
+  <generic-confirm-modal
+    destructive
+    [title]="'courseMap.deleteConfirmTitle' | t"
+    [message]="'courseMap.deleteConfirmMessage' | t: { name: target.label }"
+    [confirmLabel]="'courseMap.delete' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [open]="true"
+    (confirmed)="confirmRemoveSelected()"
+    (cancelled)="cancelRemoveSelected()"
+  >
+    @if (removeDependents().length > 0) {
+      <generic-callout
+        tone="warning"
+        density="compact"
+        [title]="'courseMap.deleteConnectedTitle' | t"
+      >
+        <p class="side-text">
+          {{
+            'courseMap.deleteConnectedBody'
+              | t
+                : {
+                    names: removeDependents()
+                      .map(item => item.name)
+                      .join(', '),
+                  }
+          }}
+        </p>
+      </generic-callout>
+    }
+  </generic-confirm-modal>
+}

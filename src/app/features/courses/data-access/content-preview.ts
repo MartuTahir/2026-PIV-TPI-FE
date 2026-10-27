@@ -54,7 +54,9 @@ const KIND_BY_EXTENSION: Readonly<Record<string, ContentPreviewKind>> = {
  * missing or generic, from the extension of its name. An external video has the player when it is
  * on YouTube or Vimeo. Links never reach the viewer.
  */
-export function contentPreviewKindOf(content: CourseContent): ContentPreviewKind {
+export function contentPreviewKindOf(
+  content: Pick<CourseContent, 'type' | 'contentType' | 'fileName' | 'externalUrl'>,
+): ContentPreviewKind {
   if (content.type === 'VIDEO_EXTERNAL') {
     return videoEmbedUrlOf(content.externalUrl) ? 'video' : 'none';
   }

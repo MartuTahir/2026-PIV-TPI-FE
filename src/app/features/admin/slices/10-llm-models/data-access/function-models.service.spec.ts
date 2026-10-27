@@ -161,6 +161,40 @@ describe('FunctionModelsService', () => {
     single.flush({});
   });
 
+  it('evaluatorCandidates_areListedQuietly_withTheirSlot', () => {
+    let listed: readonly unknown[] = [];
+    service.listEvaluatorCandidates().subscribe(items => (listed = items));
+    const list = http.expectOne('/api/llm/admin/evaluator-models');
+    expect(list.request.method).toBe('GET');
+    expect(list.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    list.flush({
+      items: [
+        { id: 'd3', credential_id: 'p2', model_id: 'claude', candidate_slot: 3, state: 'ACTIVE' },
+      ],
+    });
+
+    expect(listed).toEqual([
+      { id: 'd3', credentialId: 'p2', modelId: 'claude', candidateSlot: 3, state: 'ACTIVE' },
+    ]);
+  });
+
+  it('anEvaluatorCandidate_isCreatedInAnExplicitSlot', () => {
+    let created: unknown;
+    service.createEvaluatorCandidate('p 1', 'llama', 2).subscribe(item => (created = item));
+    const request = http.expectOne('/api/llm/admin/provider-credentials/p%201/deployments');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({ model_id: 'llama', slot: 2 });
+    request.flush({ id: 'd10', model_id: 'llama', candidate_slot: 2, chat_verified_at: null });
+
+    expect(created).toEqual({
+      id: 'd10',
+      modelId: 'llama',
+      candidateSlot: 2,
+      chatVerifiedAt: null,
+    });
+  });
+
   it('evaluatorCandidate_isProposedAndDropped', () => {
     service.proposeEvaluator('d9').subscribe();
     const proposed = http.expectOne('/api/llm/admin/evaluator-models/d9/select-for-calibration');

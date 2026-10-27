@@ -49,7 +49,7 @@ describe('ParameterCreateDrawerComponent', () => {
         key &&
         capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(element.textContent).toContain('Origen y microservicio');
+    expect(element.textContent).toContain('¿Qué querés configurar?');
   });
 
   it('names the validation rules group by its heading and explains it beside it', () => {
@@ -716,7 +716,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('no ofrece ajustes disponibles');
   });
 
   it('distinguishes a catalog not received yet from an intentionally empty catalog', () => {
@@ -724,8 +724,8 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Todavía no se recibió');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Esta área todavía no informó');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
@@ -733,8 +733,12 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilitiesFailed', true);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    const errorCallout = element.querySelector('generic-callout');
+
+    expect(errorCallout?.textContent).toContain('No se pudieron cargar los ajustes disponibles');
+    expect(errorCallout?.textContent).toContain('Podés volver a intentarlo');
+    expect(errorCallout?.textContent).not.toContain('microservicio');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('retries a failed capabilities lookup when requested', () => {
@@ -1132,15 +1136,20 @@ describe('ParameterCreateDrawerComponent', () => {
     component.onCapabilityChange('t10.unit.characters_limit');
     fixture.detectChanges();
 
+    const plannedCallout = element.querySelector('generic-callout');
+
     expect(component.isCapabilityLocked()).toBe(true);
-    expect(element.textContent).toContain('Capacidad planificada');
+    expect(plannedCallout?.textContent).toContain('Ajuste todavía no disponible');
+    expect(plannedCallout?.textContent).toContain('no se aplicará hasta que el área lo habilite');
+    expect(plannedCallout?.textContent).not.toContain('PLANNED');
+    expect(plannedCallout?.textContent).not.toContain('microservicio');
   });
 
   it('does not describe a missing microservice as a successful empty catalog', () => {
     component.ownerMicroservice.set('');
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Seleccioná un microservicio');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Seleccioná un área');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 });

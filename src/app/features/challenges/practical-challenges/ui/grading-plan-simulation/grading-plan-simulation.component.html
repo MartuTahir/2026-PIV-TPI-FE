@@ -129,7 +129,7 @@
                     type="range"
                     min="0"
                     max="100"
-                    [step]="item.source === 'NON_DETERMINISTIC' ? 1 : 'any'"
+                    [step]="item.source === 'NON_DETERMINISTIC' ? 1 : 0.1"
                     [value]="testItem.score"
                     [disabled]="busy()"
                     [attr.aria-label]="
