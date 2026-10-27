@@ -4143,6 +4143,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const tooltipHost = save.closest<HTMLElement>('generic-tooltip');
 
       expect(tooltipHost).not.toBeNull();
+      if (!tooltipHost) throw new Error('Expected the Save tooltip');
       expect(save.closest('generic-tooltip')).toBe(tooltipHost);
       expect(save.disabled).toBe(false);
       expect(save.hasAttribute('title')).toBe(false);
