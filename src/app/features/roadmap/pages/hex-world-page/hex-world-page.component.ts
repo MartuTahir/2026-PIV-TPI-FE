@@ -2185,7 +2185,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
   }
 
-  /** Reads a completed practical result without ever creating or opening an attempt. */
+  /**
+   * Reads a completed practical result without ever creating or opening an attempt. Both reads are
+   * quiet: the panel shows a failure as its own error.
+   */
   async viewFeedback(tower: ModulePlaced): Promise<void> {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
@@ -2193,14 +2196,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.feedback.set({ tower, status: 'loading' });
     try {
       const counted = await firstValueFrom(
-        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
+          quiet: true,
+        }),
       );
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
         this.feedback.set({ tower, status: 'ready', counted });
         return;
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
-      const summary = await firstValueFrom(this.nodeFeedback.summary(counted.countedAttemptId));
+      const summary = await firstValueFrom(
+        this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+      );
       this.feedback.set({ tower, status: 'ready', counted, summary });
     } catch {
       this.feedback.set({ tower, status: 'error' });
@@ -2286,8 +2293,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     )
       return;
     this.countedAttemptReads.add(tower.moduleId);
+    // A background read the student did not ask for: a failure only leaves it to be read again.
     void firstValueFrom(
-      this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+      this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
+        quiet: true,
+      }),
     )
       .then(attempt =>
         this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
@@ -2324,7 +2334,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           if (!activity?.challengeId) return;
           try {
             const attempt = await firstValueFrom(
-              this.nodeFeedback.countedAttempt(this.aid(), nodeId, activity.challengeId),
+              this.nodeFeedback.countedAttempt(this.aid(), nodeId, activity.challengeId, {
+                quiet: true,
+              }),
             );
             if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
             this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));

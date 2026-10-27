@@ -3282,6 +3282,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       await settle();
 
       expect(read).toHaveBeenCalledTimes(2);
+      // A background read the student did not ask for: no toast when it fails.
+      expect(read).toHaveBeenCalledWith(expect.any(String), tower.moduleId, 'challenge-1', {
+        quiet: true,
+      });
       expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
       fixture.destroy();
     });
@@ -3559,9 +3563,9 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         type: 'practical-challenge',
         challengeId: 'challenge-1',
       } as never);
-      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
-        throwError(() => new Error('offline')),
-      );
+      const read = vi
+        .spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt')
+        .mockReturnValue(throwError(() => new Error('offline')));
       const openSpy = vi
         .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
         .mockImplementation(() => undefined);
@@ -3569,6 +3573,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       await comp.viewFeedback({ moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced);
       fixture.detectChanges();
 
+      // Quiet: the panel's error is the only message, no global toast on top.
+      expect(read).toHaveBeenCalledWith(expect.any(String), 'tower-1', 'challenge-1', {
+        quiet: true,
+      });
       expect(comp.feedback()?.status).toBe('error');
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
         'No se pudo cargar el feedback.',
