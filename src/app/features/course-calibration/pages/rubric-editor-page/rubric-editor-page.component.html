@@ -164,4 +164,15 @@
     [subject]="'courses.calibration.rubricEditor.subject' | t"
     (confirmed)="publish()"
   />
+
+  <generic-confirm-modal
+    [(open)]="leaving"
+    [title]="'courses.calibration.leave.title' | t"
+    [message]="'courses.calibration.leave.body' | t"
+    [confirmLabel]="'courses.calibration.leave.confirm' | t"
+    [cancelLabel]="'courses.calibration.leave.stay' | t"
+    destructive
+    (confirmed)="leavePage()"
+    (cancelled)="stayOnPage()"
+  />
 </section>

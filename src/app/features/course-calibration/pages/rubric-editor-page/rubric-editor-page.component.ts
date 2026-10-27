@@ -17,11 +17,13 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -57,6 +59,15 @@ import { RubricDimensionFieldsComponent } from '../../ui/rubric-dimension-fields
 type FieldErrors = Readonly<Record<string, string>>;
 
 /**
+ * @param name the rubric's name
+ * @param dimensions its dimensions while editing
+ * @returns what a save would send, as text, to tell whether the editor holds unsaved edits
+ */
+function snapshotOf(name: string, dimensions: readonly RubricDimension[]): string {
+  return JSON.stringify({ name: name.trim(), dimensions });
+}
+
+/**
  * Course rubric editor (`/courses/:cohortId/settings/calibration/rubrics/:versionId`).
  *
  * The five institutional dimensions are fixed; the teacher writes each criterion, its weight
@@ -71,6 +82,7 @@ type FieldErrors = Readonly<Record<string, string>>;
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
@@ -81,8 +93,9 @@ type FieldErrors = Readonly<Record<string, string>>;
   templateUrl: './rubric-editor-page.component.html',
   styleUrl: './rubric-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class RubricEditorPageComponent {
+export class RubricEditorPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly rubrics = inject(CourseRubricsService);
   private readonly runs = inject(CourseCalibrationRunsService);
@@ -107,6 +120,11 @@ export class RubricEditorPageComponent {
     institutionalDimensions(this.rubric.value()?.dimensions),
   );
   readonly revision = linkedSignal(() => this.rubric.value()?.revision ?? 0);
+  /** The rubric as it was last read or saved; a new read of the rubric starts from it again. */
+  private readonly savedSnapshot = linkedSignal(() => {
+    const rubric = this.rubric.value();
+    return rubric ? snapshotOf(rubric.name, institutionalDimensions(rubric.dimensions)) : null;
+  });
   /** Which dimension disclosures are open; the first one starts open. */
   readonly openDimensions = signal<Readonly<Record<string, boolean>>>({ [DIMENSIONS[0]]: true });
 
@@ -154,6 +172,50 @@ export class RubricEditorPageComponent {
     return this.i18n.t(key, params);
   });
   readonly busy = computed(() => this.saving() || this.publishing() || this.creatingNext());
+  /** The draft holds edits not saved yet. */
+  readonly dirty = computed(() => {
+    const saved = this.savedSnapshot();
+    return (
+      this.editable() && saved !== null && snapshotOf(this.name(), this.dimensions()) !== saved
+    );
+  });
+  /** Whether the question about losing the unsaved edits is open, because the teacher is leaving. */
+  readonly leaving = signal(false);
+  private leaveAnswer?: (canLeave: boolean) => void;
+
+  /**
+   * Asked by the route guard before any navigation leaves the page (the sidebar, the breadcrumb,
+   * the Back button): with unsaved edits it waits for the teacher's answer.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty()) {
+      return true;
+    }
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  stayOnPage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(false);
+    this.leaveAnswer = undefined;
+  }
+
+  leavePage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(true);
+    this.leaveAnswer = undefined;
+  }
+
+  /** Closing or reloading the tab with unsaved edits asks the browser first. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+    }
+  }
 
   /** @returns the dimension's label, from the template or the default name */
   labelOf(dimension: RubricDimension): string {
@@ -328,24 +390,21 @@ export class RubricEditorPageComponent {
     this.saving.set(true);
     this.stale.set(false);
     this.saveError.set(false);
-    return this.rubrics
-      .save(courseId, this.versionId(), this.revision(), {
-        name: this.name().trim(),
-        dimensions: this.dimensions(),
-      })
-      .pipe(
-        map(saved => {
-          this.saving.set(false);
-          this.revision.set(saved.revision);
-          return true;
-        }),
-        catchError((failure: unknown) => {
-          this.saving.set(false);
-          this.handleSaveError(failure);
-          return of(false);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      );
+    const sent = { name: this.name().trim(), dimensions: this.dimensions() };
+    return this.rubrics.save(courseId, this.versionId(), this.revision(), sent).pipe(
+      map(saved => {
+        this.saving.set(false);
+        this.revision.set(saved.revision);
+        this.savedSnapshot.set(snapshotOf(sent.name, sent.dimensions));
+        return true;
+      }),
+      catchError((failure: unknown) => {
+        this.saving.set(false);
+        this.handleSaveError(failure);
+        return of(false);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    );
   }
 
   private handleSaveError(failure: unknown): void {
