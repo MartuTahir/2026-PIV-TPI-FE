@@ -9,6 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import {
   caseConverterInterceptor,
   SKIP_CASE_CONVERSION,
@@ -80,6 +81,8 @@ describe('ParameterMutationService', () => {
       .subscribe();
 
     expect(httpService.putOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The edit drawer and the settings field explain a failure themselves.
+    expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends a well-formed Idempotency-Key header by default', () => {
