@@ -1,15 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { fakeHttpResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { IntegrityReviewList } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityReviewPageComponent } from './integrity-review-page.component';
 
 describe('IntegrityReviewPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewPageComponent>;
-  const result = signal<IntegrityReviewList | undefined>({
+  // Like the real `httpResource`, `value()` throws while `error()` is set.
+  const list = fakeHttpResource<IntegrityReviewList | undefined>({
     items: [
       {
         evaluationId: 'eval-1',
@@ -27,6 +29,7 @@ describe('IntegrityReviewPageComponent', () => {
     size: 10,
     total: 1,
   });
+  const result = list.value;
   const page = signal(0);
   const size = signal(10);
   const challengeId = signal('');
@@ -37,13 +40,14 @@ describe('IntegrityReviewPageComponent', () => {
     ]),
   );
   const service = {
-    list: { value: result, isLoading: signal(false), error: signal(undefined), reload: vi.fn() },
+    list,
     page,
     size,
     challengeId,
     challengeTitles,
   };
   beforeEach(() => {
+    list.error.set(undefined);
     TestBed.configureTestingModule({
       imports: [IntegrityReviewPageComponent],
       providers: [
@@ -61,6 +65,14 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.textContent).not.toContain('content-1');
     expect(root.querySelector('a[href*="eval-1"]')).not.toBeNull();
     expect(root.textContent).toContain('Ana Pérez');
+  });
+  it('shows the load error when the queue fails, instead of freezing', () => {
+    list.error.set(new Error('down'));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No pudimos cargar la revisión',
+    );
   });
   it('shows the unavailable-student label when the name is null', () => {
     result.update(
