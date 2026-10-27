@@ -20,10 +20,12 @@ export class NotificationTriggerService {
   /**
    * Reactive query resource for loading the trigger catalog.
    * Endpoint: GET /api/admin/notification-triggers
+   * The catalog page shows a failed read in its own callout, so there is no global toast.
    */
-  readonly triggersResource = this.httpService.resource<NotificationTrigger[]>(
-    () => '/admin/notification-triggers',
-  );
+  readonly triggersResource = this.httpService.resource<NotificationTrigger[]>(() => ({
+    url: '/admin/notification-triggers',
+    context: skipErrorToast(),
+  }));
 
   /**
    * Refreshes the triggers resource from the backend without a full browser reload.
