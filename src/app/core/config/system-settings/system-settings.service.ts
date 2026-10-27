@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../http';
+import { HttpGenericService, skipErrorToast } from '../../http';
 import { TokenStoreService } from '../../services/token-store.service';
 import {
   SystemSetting,
@@ -28,10 +28,11 @@ export class SystemSettingsService {
   private readonly tokenStore = inject(TokenStoreService);
 
   // Settings belong to an organization: a platform account has none and the Gateway answers 404,
-  // so it keeps the defaults without asking.
+  // so it keeps the defaults without asking. A background read at sign-in: a failure only keeps the
+  // defaults (the settings screen shows `hasLoadError` itself), so it is never toasted.
   private readonly settingsResource = this.httpService.resource<SystemSetting[]>(() =>
     this.tokenStore.isAuthenticated() && this.tokenStore.organizationId()
-      ? SYSTEM_SETTINGS_ENDPOINT
+      ? { url: SYSTEM_SETTINGS_ENDPOINT, context: skipErrorToast() }
       : undefined,
   );
 

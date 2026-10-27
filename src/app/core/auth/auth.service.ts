@@ -174,8 +174,11 @@ export class AuthService {
       return this.refreshInFlight$;
     }
 
+    // A silent refresh (at boot, or scheduled) explains its own failure: a banner on /login, or the
+    // session warning toast. The interceptor must not add its error toast on top.
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, options.silent ?? false)
+      .set(SKIP_ERROR_TOAST, options.silent ?? false)
       .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(
       context,
@@ -299,7 +302,10 @@ export class AuthService {
    * tries again once the backend is back.
    */
   restoreSession(options: { reportLoss?: boolean } = {}): Observable<void> {
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
+    const context = new HttpContext()
+      .set(SILENT_AUTH_CHECK, true)
+      .set(SKIP_ERROR_TOAST, true)
+      .set(BOOT_SESSION_CHECK, true);
     // Only a person who had a session earns an explanation; a first visit is not an expiry. Only the
     // app boot reports it: other callers (invitations) handle their own failure.
     const hadSession = this.tokenStore.sessionHint() === 'signed-in';
@@ -492,10 +498,13 @@ export class AuthService {
     this.currentUser.update(user => (user ? { ...user, avatarUrl } : user));
   }
 
-  /** Asks for a fresh photo url: the presigned one expires after about an hour. */
+  /**
+   * Asks for a fresh photo url: the presigned one expires after about an hour. A background read
+   * the person did not ask for: a failure keeps the current url and shows nothing.
+   */
   refreshAvatarUrl(): void {
     const requested = this.currentUser()?.avatarUrl;
-    this.me().subscribe({
+    this.me({ silent: true }).subscribe({
       // A photo changed or removed meanwhile wins over this older answer.
       next: me => {
         if (this.currentUser()?.avatarUrl === requested) this.setAvatarUrl(me.avatarUrl ?? null);

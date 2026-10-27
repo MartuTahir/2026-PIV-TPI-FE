@@ -221,6 +221,14 @@ describe('AuthService profile photo', () => {
 
     expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
   });
+
+  it('refreshes the photo in the background, without an error toast', () => {
+    auth.refreshAvatarUrl();
+    const request = httpMock.expectOne(API.me);
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
+  });
 });
 
 describe('AuthService launch handoff isolation', () => {
@@ -398,6 +406,21 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const refresh = httpMock.expectOne(API.refresh);
     expect(refresh.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     refresh.flush({}, unauthorized);
+  });
+
+  it('keeps the boot and the scheduled checks off the error toast: they explain their failure', () => {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    const me = httpMock.expectOne(API.me);
+    expect(me.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    me.flush({}, { status: 503, statusText: 'Unavailable' });
+    const refresh = httpMock.expectOne(API.refresh);
+    expect(refresh.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    refresh.flush({}, { status: 503, statusText: 'Unavailable' });
+
+    auth.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const scheduled = httpMock.expectOne(API.refresh);
+    expect(scheduled.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    scheduled.flush({}, unauthorized);
   });
 
   it('does not flag the scheduled background refresh as a boot check', () => {
