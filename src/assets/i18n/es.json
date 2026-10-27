@@ -14390,9 +14390,9 @@
       "HYBRID": "Híbrida"
     },
     "baseForm": {
-      "title": "Crear curso",
-      "subtitle": "Definí la información común para los futuros cursos.",
-      "errorTitle": "No se pudo crear el curso",
+      "title": "Crear materia",
+      "subtitle": "Definí la información común de los cursos de esta materia.",
+      "errorTitle": "No se pudo crear la materia",
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
@@ -14402,7 +14402,7 @@
       "longDescription": "Descripción larga / detallada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, temario, metodología y requisitos...",
       "creating": "Creando...",
-      "submit": "Crear curso",
+      "submit": "Crear materia",
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",

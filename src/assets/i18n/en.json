@@ -14390,9 +14390,9 @@
       "HYBRID": "Hybrid"
     },
     "baseForm": {
-      "title": "Create course",
-      "subtitle": "Define the information shared by future courses.",
-      "errorTitle": "Couldn't create the course",
+      "title": "Create subject",
+      "subtitle": "Define the information shared by the courses of this subject.",
+      "errorTitle": "Couldn't create the subject",
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: PIV",
       "name": "Full name *",
@@ -14402,7 +14402,7 @@
       "longDescription": "Long / detailed description (optional)",
       "longDescriptionPlaceholder": "Goals, syllabus, methodology and requirements...",
       "creating": "Creating...",
-      "submit": "Create course",
+      "submit": "Create subject",
       "errors": {
         "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
