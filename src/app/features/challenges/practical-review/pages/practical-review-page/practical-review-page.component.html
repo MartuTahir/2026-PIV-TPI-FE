@@ -470,10 +470,13 @@
             [coins]="coins()"
             [experienceBreakdown]="current()?.experienceBreakdown ?? null"
             [courseId]="current()?.courseId ?? null"
+            [textAnimationActive]="activeTab() === 'review'"
+            [textAnimationKey]="attemptId()"
             [selectedCriterionId]="selectedCriterionId()"
             [activeCriterionId]="activeCriterionId()"
             [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
             (criterionSelected)="selectCriterion($event)"
+            (criterionHovered)="hoverBarCriterion($event)"
           />
           @if (breakdown(); as result) {
             <app-result-breakdown
@@ -482,6 +485,7 @@
               [experienceRows]="current()?.experienceBreakdown?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
               [activeRowId]="activeCriterionId()"
+              [hoveredBarRowId]="hoveredBarCriterionId()"
               [selectionControlled]="true"
               (rowToggled)="syncSelectedCriterion($event)"
               (rowHovered)="hoverCriterion($event)"

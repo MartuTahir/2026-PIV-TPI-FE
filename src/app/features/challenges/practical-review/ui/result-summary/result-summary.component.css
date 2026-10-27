@@ -128,6 +128,27 @@
   font-size: var(--fs-h1);
 }
 
+.metric-value.xp {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+}
+
+.xp-value-copy {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.metric-item-icon {
+  display: inline-flex;
+  flex: 0 0 1.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
 .metric-value.muted .mid {
   color: var(--tpi-text-secondary);
 }
@@ -138,8 +159,14 @@
 }
 
 .metric-note.coin-note {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
   color: var(--accent-gold-fill);
   font-weight: 600;
+  text-align: right;
 }
 
 .experience-bonuses {
@@ -160,6 +187,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+  width: 100%;
   max-width: 22rem;
   padding-top: var(--space-1);
 }
@@ -173,7 +201,7 @@
 
 .xp-boost-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
   white-space: nowrap;
@@ -181,7 +209,6 @@
 
 .xp-boost-name,
 .xp-boost-amount,
-.xp-boost-market-link,
 .xp-boost-summary {
   font-size: var(--fs-body);
 }
@@ -198,19 +225,6 @@
 .xp-boost-summary {
   color: var(--tpi-text-secondary);
   text-align: right;
-}
-
-.xp-boost-market-link {
-  color: var(--tpi-primary);
-  text-align: right;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
-.xp-boost-market-link:focus-visible {
-  border-radius: var(--radius-card);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
 }
 
 /* Prefer the animated XP total; keep the academic bar as fallback for older results. */
@@ -578,6 +592,11 @@ button.seg.is-selected::before {
   font-size: var(--fs-h1);
 }
 
+.compact .metric-value.xp {
+  display: flex;
+  width: auto;
+}
+
 .compact .metrics {
   justify-content: center;
 }
@@ -597,7 +616,11 @@ button.seg.is-selected::before {
 }
 
 .compact .xp-journey.is-counting .xp-journey-segment {
-  animation: xp-segment-fill 2000ms ease-out both;
+  animation: xp-segment-fill 800ms linear both;
+}
+
+.result:not(.compact) .xp-journey:not(.is-counting) .xp-journey-segment {
+  animation: none;
 }
 
 @media (width <= 48rem) {
@@ -639,10 +662,6 @@ button.seg.is-selected::before {
     flex-wrap: wrap;
     justify-content: flex-start;
     white-space: normal;
-  }
-
-  .xp-boost-market-link {
-    text-align: left;
   }
 
   .xp-journey-label {

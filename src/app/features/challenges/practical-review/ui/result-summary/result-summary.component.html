@@ -62,17 +62,27 @@
 
     <div class="metric">
       <span class="metric-label">
-        {{ 'practicalReview.resultSummary.experience' | t }}
+        {{ 'practicalReview.resultSummary.reward' | t }}
       </span>
       @if (passed() && experienceText(); as xp) {
         <span class="metric-value xp">
-          <span class="mid num">+{{ displayedExperienceText() ?? xp }}</span>
-          @if (!compact() && maxExperienceText(); as max) {
-            <span class="of num">/ {{ max }}</span>
+          @if (!compact()) {
+            <generic-item-icon class="metric-item-icon" kind="xp" [size]="24" />
           }
+          <span class="xp-value-copy">
+            <span class="mid num" [style.color]="compact() ? null : xpHighlightColor()">
+              +{{ displayedExperienceText() ?? xp }}
+            </span>
+            @if (!compact() && maxExperienceText(); as max) {
+              <span class="of num">/ {{ max }}</span>
+            }
+          </span>
         </span>
         @if (!compact() && coinsText(); as coins) {
-          <span class="metric-note coin-note">{{ coins }}</span>
+          <span class="metric-note coin-note" [style.color]="xpHighlightColor()">
+            <generic-item-icon class="metric-item-icon" kind="coin" [size]="24" />
+            {{ coins }}
+          </span>
         }
       } @else if (failed()) {
         <span class="metric-value muted">
@@ -102,24 +112,22 @@
       }
       @if (!compact() && xpBoostItem(); as boost) {
         <div class="xp-boost-item">
-          <generic-item-icon kind="xp-boost" [tier]="boost.tier" [size]="36" />
+          <generic-item-icon
+            class="metric-item-icon"
+            kind="xp-boost"
+            [tier]="boost.tier"
+            [size]="24"
+          />
           <div class="xp-boost-copy">
             <div class="xp-boost-title">
               <span class="xp-boost-name">
                 {{ 'practicalReview.resultSummary.xpBoostName' | t: boost }}
               </span>
-              <span class="xp-boost-amount">
-                {{ boost.delta }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
+              <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
+                {{ displayedBoostXpText() ?? boost.delta }}
+                {{ 'practicalReview.resultSummary.xpUnit' | t }}
               </span>
             </div>
-            @if (courseId(); as course) {
-              <a
-                class="xp-boost-market-link"
-                [routerLink]="['/marketplace/course', course, 'catalog']"
-              >
-                {{ 'practicalReview.resultSummary.xpBoostMarketLink' | t }}
-              </a>
-            }
           </div>
         </div>
       }
@@ -137,7 +145,7 @@
           @if (!compact()) {
             <div class="xp-journey-heading">
               <span>{{ xpHeader().label }}</span>
-              <strong class="num">{{ xpHeader().value }}</strong>
+              <strong class="num" [style.color]="xpHighlightColor()">{{ xpHeader().value }}</strong>
             </div>
           }
           <!-- ui-review: GenericProgress is single-value; this visualization needs colored XP segments linked to evaluations. -->
@@ -156,6 +164,8 @@
                   [style.--segment-color]="segment.color"
                   [style.--xp-width.%]="segment.width"
                   [style.animation-delay.ms]="compact() ? 0 : segment.delay"
+                  (mouseenter)="criterionHovered.emit(criterionId)"
+                  (mouseleave)="criterionHovered.emit(null)"
                   (click)="criterionSelected.emit(criterionId)"
                 ></button>
               } @else {
@@ -190,7 +200,7 @@
                   [style.--segment-color]="label.color"
                 >
                   <span class="xp-active-name">{{ label.name }}</span>
-                  <strong class="xp-active-value">
+                  <strong class="xp-active-value" [style.color]="label.color">
                     {{ label.xp }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
                   </strong>
                   <span class="xp-active-detail">{{ label.detail }}</span>

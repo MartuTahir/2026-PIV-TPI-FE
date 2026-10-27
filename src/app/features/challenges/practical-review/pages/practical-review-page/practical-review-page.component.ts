@@ -349,8 +349,12 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
   });
+  readonly hoveredBarCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
   readonly activeCriterionId = computed(
-    () => this.hoveredCriterionId() ?? this.selectedCriterionId(),
+    () => this.hoveredBarCriterionId() ?? this.hoveredCriterionId() ?? this.selectedCriterionId(),
   );
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
@@ -406,6 +410,12 @@ export class PracticalReviewPageComponent {
   hoverCriterion(id: string | null): void {
     if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
       this.hoveredCriterionId.set(id);
+    }
+  }
+
+  hoverBarCriterion(id: string | null): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+      this.hoveredBarCriterionId.set(id);
     }
   }
   // ---- Motor: composed review (result and technical detail), attempt list and progress ----

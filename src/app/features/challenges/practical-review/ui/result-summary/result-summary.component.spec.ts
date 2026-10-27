@@ -214,9 +214,7 @@ describe('ResultSummaryComponent', () => {
         item.textContent?.includes('Boost de experiencia'),
       ),
     ).toBe(false);
-    expect(
-      host.querySelector<HTMLAnchorElement>('.xp-boost-market-link')?.getAttribute('href'),
-    ).toBe('/marketplace/course/course-42/catalog');
+    expect(host.querySelector('.xp-boost-market-link')).toBeNull();
 
     fixture.componentRef.setInput('compact', true);
     fixture.detectChanges();

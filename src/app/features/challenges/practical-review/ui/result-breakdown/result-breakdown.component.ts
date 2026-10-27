@@ -119,6 +119,7 @@ export class ResultBreakdownComponent {
   readonly breakdown = input.required<ResultBreakdown>();
   readonly selectedRowId = input<string | null>(null);
   readonly activeRowId = input<string | null>(null);
+  readonly hoveredBarRowId = input<string | null>(null);
   readonly selectionControlled = input(false);
   readonly rowToggled = output<string | null>();
   readonly rowHovered = output<string | null>();
@@ -205,12 +206,17 @@ export class ResultBreakdownComponent {
   });
 
   isOpen(id: string): boolean {
-    return this.selectionControlled() ? this.selectedRowId() === id : this.defaultOpenId() === id;
+    return this.selectionControlled()
+      ? this.selectedRowId() === id || this.hoveredBarRowId() === id
+      : this.defaultOpenId() === id || this.hoveredBarRowId() === id;
   }
 
   /** Opens a row and closes the one that was open; a second click closes it. */
   toggle(id: string): void {
-    const selected = this.isOpen(id) ? null : id;
+    const currentSelection = this.selectionControlled()
+      ? this.selectedRowId()
+      : this.defaultOpenId();
+    const selected = currentSelection === id ? null : id;
     if (!this.selectionControlled()) this.defaultOpenId.set(selected);
     this.rowToggled.emit(selected);
   }

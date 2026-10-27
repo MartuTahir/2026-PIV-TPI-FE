@@ -9,7 +9,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericItemIcon, GenericStatusIcon } from '@2026-p4-fe/ui';
 
@@ -23,7 +22,8 @@ import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
 const KEY = 'practicalReview.resultSummary';
-const TEXT_COUNT_DURATION_MS = 2000;
+const TEXT_COUNT_DURATION_MS = 800;
+const XP_SEGMENT_FILL_DURATION_MS = 1050;
 
 /** Tells apart the summaries of the two tabs, which are both in the page. */
 let nextSummaryId = 0;
@@ -79,7 +79,7 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
  */
 @Component({
   selector: 'app-result-summary',
-  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, RouterLink, TPipe],
+  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, TPipe],
   templateUrl: './result-summary.component.html',
   styleUrl: './result-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +104,7 @@ export class ResultSummaryComponent {
   readonly activeCriterionId = input<string | null>(null);
   readonly criteriaInteractive = input(false);
   readonly criterionSelected = output<string>();
+  readonly criterionHovered = output<string | null>();
   readonly reviewRequested = output<void>();
   readonly textAnimationActive = input(false);
   readonly textAnimationKey = input<string | null>(null);
@@ -111,10 +112,15 @@ export class ResultSummaryComponent {
   private readonly runningAnimationKey = signal<string | null>(null);
   private readonly animatedResult = signal<number | null>(null);
   private readonly animatedExperience = signal<number | null>(null);
+  private readonly animatedCoins = signal<number | null>(null);
+  readonly animatedXpColor = signal<string | null>(null);
   private animationTimer: ReturnType<typeof setTimeout> | null = null;
   private animationStartedAt = 0;
+  private animationDurationMs = TEXT_COUNT_DURATION_MS;
+  private animationExperienceSegments: ExperienceSegmentView[] = [];
   private animationResultTarget: number | null = null;
   private animationExperienceTarget: number | null = null;
+  private animationCoinsTarget: number | null = null;
   private animationEntryActive = false;
   private lastAnimationKey: string | null = null;
 
@@ -123,9 +129,12 @@ export class ResultSummaryComponent {
     const active = this.textAnimationActive();
     const result = this.resultValue();
     const experience = this.experience();
-    if (!this.compact() || !active || !key) {
+    if (!active || !key) {
       this.animationEntryActive = false;
       this.animationPlayedThisEntry.set(false);
+      this.animatedXpColor.set(null);
+      this.animatedCoins.set(null);
+      this.animationCoinsTarget = null;
       this.stopTextAnimation();
       return;
     }
@@ -138,10 +147,22 @@ export class ResultSummaryComponent {
     this.animationPlayedThisEntry.set(true);
     if (this.prefersReducedMotion()) return;
 
-    this.animationResultTarget = result;
+    this.animationResultTarget = this.compact() ? result : null;
     this.animationExperienceTarget = experience;
-    this.animatedResult.set(result === null ? null : 0);
+    this.animationCoinsTarget = this.compact() ? null : this.coins();
+    this.animatedResult.set(result === null || !this.compact() ? null : 0);
     this.animatedExperience.set(experience === null ? null : 0);
+    this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
+    this.animationExperienceSegments = this.compact() ? [] : this.experienceSegments();
+    this.animatedXpColor.set(this.animationExperienceSegments[0]?.color ?? null);
+    this.animationDurationMs = this.compact()
+      ? TEXT_COUNT_DURATION_MS
+      : Math.max(
+          TEXT_COUNT_DURATION_MS,
+          ...this.animationExperienceSegments.map(
+            segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS,
+          ),
+        );
     this.animationStartedAt = Date.now();
     this.runningAnimationKey.set(key);
     this.animateTextValues();
@@ -153,7 +174,7 @@ export class ResultSummaryComponent {
 
   readonly showAnimatedText = computed(() => {
     const key = this.textAnimationKey();
-    if (!this.compact() || !key || this.prefersReducedMotion()) return false;
+    if (!key || this.prefersReducedMotion()) return false;
     return (
       this.runningAnimationKey() === key ||
       (this.textAnimationActive() && !this.animationPlayedThisEntry())
@@ -162,11 +183,12 @@ export class ResultSummaryComponent {
 
   readonly displayedResultText = computed(() => {
     const key = this.textAnimationKey();
-    const value = this.showAnimatedText()
-      ? this.runningAnimationKey() === key
-        ? (this.animatedResult() ?? 0)
-        : 0
-      : this.resultValue();
+    const value =
+      this.compact() && this.showAnimatedText()
+        ? this.runningAnimationKey() === key
+          ? (this.animatedResult() ?? 0)
+          : 0
+        : this.resultValue();
     return value === null ? null : this.regional.number(value, '1.0-1');
   });
 
@@ -321,6 +343,13 @@ export class ResultSummaryComponent {
       value: `${this.signedXp(active.xp)} / ${baseTotal ?? this.regional.number(active.xp, '1.0-1')}`,
     };
   });
+  readonly xpHighlightColor = computed(() => {
+    const activeId = this.activeCriterionId();
+    if (!activeId) return this.animatedXpColor();
+    return (
+      this.experienceSegments().find(segment => segment.criterionId === activeId)?.color ?? null
+    );
+  });
   readonly activeXpLabel = computed(() => {
     this.i18n.lang();
     const activeId = this.activeCriterionId();
@@ -420,10 +449,31 @@ export class ResultSummaryComponent {
   });
   readonly coinsText = computed(() => {
     this.i18n.lang();
-    const coins = this.coins();
-    return coins === null || coins === 0
-      ? null
-      : this.t('coins', { value: this.regional.number(coins, '1.0-2') });
+    const targetCoins = this.coins();
+    const isAnimating =
+      !this.compact() &&
+      this.showAnimatedText() &&
+      this.runningAnimationKey() === this.textAnimationKey();
+    if (targetCoins === null || targetCoins === 0) return null;
+    const coins = isAnimating ? (this.animatedCoins() ?? 0) : targetCoins;
+    return this.t('coins', { value: this.regional.number(coins, '1.0-2') });
+  });
+  readonly displayedBoostXpText = computed(() => {
+    const boost = this.xpBoostItem();
+    if (!boost) return null;
+    const key = this.textAnimationKey();
+    const isAnimating =
+      !this.compact() && this.showAnimatedText() && this.runningAnimationKey() === key;
+    if (!isAnimating || this.animatedExperience() === null) return boost.delta;
+    const segment = this.animationExperienceSegments.find(item => item.criterionId === 'boost');
+    if (!segment) return boost.delta;
+    const elapsed = Date.now() - this.animationStartedAt;
+    const progress = Math.max(
+      0,
+      Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS),
+    );
+    const animatedBoostXp = segment.xp * progress;
+    return animatedBoostXp === 0 ? '+0' : this.signedXp(animatedBoostXp);
   });
 
   private readonly failingRows = computed(() =>
@@ -593,13 +643,34 @@ export class ResultSummaryComponent {
   }
 
   private animateTextValues(): void {
-    const progress = Math.min(1, (Date.now() - this.animationStartedAt) / TEXT_COUNT_DURATION_MS);
-    const eased = 1 - Math.pow(1 - progress, 3);
+    const progress = Math.min(1, (Date.now() - this.animationStartedAt) / this.animationDurationMs);
+    const eased = progress;
     if (this.animationResultTarget !== null) {
       this.animatedResult.set(this.animationResultTarget * eased);
     }
     if (this.animationExperienceTarget !== null) {
-      this.animatedExperience.set(this.animationExperienceTarget * eased);
+      const elapsed = Date.now() - this.animationStartedAt;
+      const segmentXp = this.animationExperienceSegments.reduce((total, segment) => {
+        const segmentProgress = Math.max(
+          0,
+          Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS),
+        );
+        return total + segment.xp * segmentProgress;
+      }, 0);
+      const activeSegment = [...this.animationExperienceSegments]
+        .reverse()
+        .find(segment => elapsed >= segment.delay);
+      if (activeSegment) this.animatedXpColor.set(activeSegment.color);
+      const experienceValue =
+        this.animationExperienceSegments.length > 0
+          ? progress >= 1
+            ? this.animationExperienceTarget
+            : segmentXp
+          : this.animationExperienceTarget * eased;
+      this.animatedExperience.set(experienceValue);
+    }
+    if (this.animationCoinsTarget !== null) {
+      this.animatedCoins.set(this.animationCoinsTarget * progress);
     }
 
     if (progress >= 1) {
