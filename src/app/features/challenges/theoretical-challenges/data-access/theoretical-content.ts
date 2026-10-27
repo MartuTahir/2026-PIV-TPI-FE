@@ -31,13 +31,14 @@ export interface TheoreticalContentResources {
 
 /**
  * Wraps the reactive reads of the challenge and its versions to resolve the content reference
- * of the current version in the theoretical views (rectify and tracking).
+ * of the current version in the theoretical views (rectify and tracking). Both views show a
+ * failure of these reads themselves, so neither raises the global toast.
  */
 export function injectTheoreticalContentResources(
   challenges: ChallengesService,
   challengeId: () => string | undefined,
 ): TheoreticalContentResources {
-  const challenge = challenges.getChallengeResource(challengeId);
+  const challenge = challenges.getChallengeResource(challengeId, inlineErrors());
   const versions = challenges.getChallengeVersionsResource(challengeId, inlineErrors());
   const contentId = computed(() => {
     if (challenge.isLoading() || versions.isLoading() || challenge.error() || versions.error()) {

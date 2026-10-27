@@ -15,6 +15,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../core/http';
 import { TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
@@ -64,7 +65,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly contentId = this.contentResources.contentId;
   readonly appealsResource = this.appealsService.resource(this.contentId);
 
-  readonly appealsCount = computed(() => this.appealsResource.value()?.pending);
+  /** Undefined until the count loads, and when it fails (the metric then shows "—"). */
+  readonly appealsCount = computed(() => valueOr(this.appealsResource, undefined)?.pending);
 
   readonly isAppealsLoading = computed(
     () =>
