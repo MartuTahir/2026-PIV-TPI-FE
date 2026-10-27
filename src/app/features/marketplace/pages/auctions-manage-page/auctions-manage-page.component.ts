@@ -75,6 +75,9 @@ const VIEW_KEY = 'tpi.view.marketplace.auctions';
 const LIST_SIZE = 100;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
 const SORTS = ['schedule', 'updated', 'created'] as const;
+
+/** Status groups only the history of ended and cancelled auctions lists. */
+const HISTORY_GROUPS: ReadonlySet<string> = new Set(['ENDED', 'CANCELLED']);
 type AuctionSort = (typeof SORTS)[number];
 
 /** Server order of the drafts for each order of the page. */
@@ -459,16 +462,30 @@ export class AuctionsManagePageComponent {
       : this.auctions().filter(auction => auction.mode === mode);
   });
 
+  /**
+   * Without the history (TODO(backend) in `AuctionManageService.history`) the ended and
+   * cancelled groups would always count 0 and filter to an empty list, as if there were none:
+   * they are left out unless another list brought one, or the person had already chosen it.
+   */
   readonly statusOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value => ({
-      value,
-      label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
-      count:
-        value === 'ALL'
-          ? this.ofMode().length
-          : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
-    }));
+    const historyMissing = this.historyUnavailable();
+    return (['ALL', ...AUCTION_STATUS_GROUPS] as const)
+      .map(value => ({
+        value,
+        label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
+        count:
+          value === 'ALL'
+            ? this.ofMode().length
+            : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
+      }))
+      .filter(
+        option =>
+          !historyMissing ||
+          !HISTORY_GROUPS.has(option.value) ||
+          option.count > 0 ||
+          option.value === this.statusFilter(),
+      );
   });
 
   readonly modeOptions = computed((): GenericFilterChipOption[] => {

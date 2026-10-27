@@ -312,6 +312,27 @@ describe('AuctionsManagePageComponent', () => {
 
     expect(names().length).toBe(3);
     expect(text()).toContain('Todavía no podemos mostrar las subastas finalizadas');
+    // Without the history, the ended and cancelled filters would always be empty.
+    expect(fixture.componentInstance.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'OPEN',
+      'SCHEDULED',
+      'DRAFT',
+    ]);
+  });
+
+  it('offers the ended and cancelled filters when the history answers', async () => {
+    await render();
+    await answer();
+
+    expect(fixture.componentInstance.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'OPEN',
+      'SCHEDULED',
+      'DRAFT',
+      'ENDED',
+      'CANCELLED',
+    ]);
   });
 
   it('shows the error state when the open auctions fail, and retries', async () => {
