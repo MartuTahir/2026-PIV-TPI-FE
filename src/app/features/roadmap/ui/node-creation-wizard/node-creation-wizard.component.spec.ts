@@ -71,6 +71,38 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('closes at once when nothing was chosen or typed', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled).toBe(1);
+  });
+
+  it('asks before closing with something typed, and keeps it when the teacher stays', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+    component.name.set('Lectura de bucles');
+
+    component.requestCancel();
+    fixture.detectChanges();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled).toBe(0);
+    component.discardConfirmationOpen.set(false);
+    expect(component.name()).toBe('Lectura de bucles');
+
+    component.requestCancel();
+    component.confirmDiscard();
+    expect(cancelled).toBe(1);
+  });
+
   it('switches challenge source without creating anything and keeps the existing choice', async () => {
     const fixture = await create(UNITS, 'u1');
     const component = fixture.componentInstance;

@@ -19817,6 +19817,12 @@
     "goToInUnit": "Ir a {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "¿Descartar lo que cargaste?",
+      "message": "El nodo o la unidad que estabas armando todavía no se creó. Si cerrás el asistente, se pierde lo que elegiste y escribiste.",
+      "confirm": "Descartar",
+      "cancel": "Seguir en el asistente"
+    },
     "title": "Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
     "step": {
@@ -20883,6 +20889,12 @@
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "¿Descartar los cambios de la regla?",
+      "message": "Lo que elegiste en esta regla todavía no se guardó. Si cerrás, queda la regla guardada.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
     "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
     "modeAll": "Todos los marcados",
