@@ -164,6 +164,8 @@ describe('course calibration services (wire contract)', () => {
     const request = http.expectOne('/api/llm/courses/c1/rubrics/r1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.headers.get('If-Match')).toBe('4');
+    // The editor explains a failed save on the page.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     const body = request.request.body as { dimensions: { key: string }[] };
     expect(body.dimensions[0].key).toBe('AUTONOMY');
     request.flush({});
@@ -175,6 +177,15 @@ describe('course calibration services (wire contract)', () => {
     const request = http.expectOne('/api/llm/courses/c1/rubrics');
     expect(request.request.body).toEqual({ template_version_id: 't1', name: 'Mi rúbrica' });
     request.flush({});
+  });
+
+  it('publishes a rubric without the global toast: the editor explains it', () => {
+    TestBed.inject(CourseRubricsService).publish(COURSE, 'r1').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/rubrics/r1/publish');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.headers.has('Idempotency-Key')).toBe(true);
+    request.flush(null);
   });
 
   it('creates a rubric and its next version without the global toast: the screens explain it', () => {
