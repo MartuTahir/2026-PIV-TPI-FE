@@ -332,6 +332,27 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(created?.type).toBe('theoretical-challenge');
   });
 
+  it('creates a new node once, even with a second «Guardar» while the first is saving', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const sectionId = component.sections()[0]?.id ?? '';
+    const add = vi
+      .spyOn(component.store, 'addActivityAfterPrevious')
+      .mockImplementation(() => undefined);
+    const quiz = { title: 'Quiz', description: '', nodeType: 'theory' as const, url: '' };
+
+    component.openNewNode(sectionId);
+    component.onSave(quiz);
+    component.onSave(quiz);
+
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(component.editorSaving()).toBe(true);
+    // A refused save lets the teacher save again, with the editor still open.
+    add.mock.calls[0][3]?.();
+    expect(component.editorSaving()).toBe(false);
+    expect(component.dlg()).not.toBeNull();
+  });
+
   it('draws an optional node exactly like a mandatory one (HU-11)', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

@@ -327,6 +327,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
+  /** The host is saving what this drawer emitted: «Guardar» waits, so a second click adds nothing. */
+  readonly saving = input(false);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
@@ -487,14 +489,18 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlSaveError = signal('');
   readonly htmlFileError = signal('');
   readonly htmlFileAccept = '.html,.htm,.md,.markdown,text/html,text/markdown';
-  readonly htmlTooLarge = computed(
-    () =>
-      htmlPageBytes(
-        this.richContentFormat() === 'markdown'
-          ? this.richContentSource()
-          : sanitizeHtmlPage(this.richContentSource()).html,
-      ) > HTML_PAGE_MAX_BYTES,
+  /** Size of what would be published: the Markdown as written, or the sanitized HTML. */
+  private readonly htmlBytes = computed(() =>
+    htmlPageBytes(
+      this.richContentFormat() === 'markdown'
+        ? this.richContentSource()
+        : sanitizeHtmlPage(this.richContentSource()).html,
+    ),
   );
+  readonly htmlTooLarge = computed(() => this.htmlBytes() > HTML_PAGE_MAX_BYTES);
+  /** The counter under the code, in KB like the course HTML page editor's. */
+  readonly htmlSizeKb = computed(() => Math.max(1, Math.ceil(this.htmlBytes() / 1024)));
+  readonly htmlMaxKb = Math.round(HTML_PAGE_MAX_BYTES / 1024);
   readonly htmlIsEmpty = computed(() =>
     this.richContentFormat() === 'markdown'
       ? !this.richContentSource().trim()
@@ -564,6 +570,15 @@ export class EntityEditorDialogComponent implements OnInit {
   );
   /** Set once the initial values are applied, so linking on the way back is not overwritten. */
   private readonly initialized = signal(false);
+  /** What the form held when it opened; closing asks before discarding anything changed since. */
+  private readonly formBaseline = signal<string | null>(null);
+  /** Something was changed and not saved: closing the drawer asks first. */
+  readonly formDirty = computed(() => {
+    const baseline = this.formBaseline();
+    return baseline !== null && baseline !== this.formFingerprint();
+  });
+  /** Opens the «discard the node changes?» confirmation. */
+  readonly discardConfirmationOpen = signal(false);
 
   /**
    * A new reading opened from «Añadir contenido → Actividad o recurso»: the menu already chose
@@ -894,6 +909,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
     this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
     this.initialized.set(true);
+    this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
   }
@@ -1013,11 +1029,29 @@ export class EntityEditorDialogComponent implements OnInit {
     this.closeHtmlEditor();
   }
 
-  /** Handles the drawer close button, backdrop, Escape and the regular cancel action. */
+  /**
+   * Handles the drawer close button, backdrop, Escape and the regular cancel action. With changes
+   * not saved yet it asks before discarding them, as the HTML editor already did for its code.
+   */
   requestCancel(): void {
-    if (this.htmlSaving()) return;
+    if (this.htmlSaving() || this.saving()) return;
     if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
+    if (this.formDirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
     this.cancelled.emit();
+  }
+
+  /** The teacher discards the node changes: the drawer closes without saving. */
+  confirmDiscardForm(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
+
+  /** The teacher keeps editing: the drawer stays as it was. */
+  keepEditingForm(): void {
+    this.discardConfirmationOpen.set(false);
   }
 
   confirmDiscardRichContent(): void {
@@ -1927,7 +1961,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   save(): void {
-    if (!this.canSave()) return;
+    if (this.saving() || !this.canSave()) return;
     this.saveResult.emit(this.snapshot());
   }
 
@@ -1941,6 +1975,14 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!countIsInvalid(value)) return '';
     this.i18n.lang();
     return this.i18n.t('entityEditor.countInvalid');
+  }
+
+  /**
+   * What the form holds, to tell a changed form from the one that opened. The content is the raw
+   * choice: the snapshot words it by the state of the materials list, which is not an edit.
+   */
+  private formFingerprint(): string {
+    return JSON.stringify({ ...this.snapshot(), contentId: this.contentId() });
   }
 
   /** What the form holds right now, as the host saves it. */

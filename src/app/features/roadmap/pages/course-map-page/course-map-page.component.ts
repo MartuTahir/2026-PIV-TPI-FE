@@ -3498,50 +3498,72 @@ export class CourseMapPageComponent {
     });
   }
 
+  /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
+  readonly editorSaving = signal(false);
+
   onSave(r: EditorResult): void {
     const d = this.dlg();
-    if (!d) return;
+    if (!d || this.editorSaving()) return;
+    // A failed step keeps the editor open with what was typed, ready to save again.
+    const failed = (): void => this.editorSaving.set(false);
     if (d.isNew) {
       if (!r.title.trim()) return;
-      this.store.addActivityAfterPrevious(d.sectionId, newNodeFromEditor(r), () => {
-        const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
-        const a = activities[activities.length - 1];
-        if (a) this.selId.set(a.id);
-        this.dlg.set(null);
-      });
+      this.editorSaving.set(true);
+      this.store.addActivityAfterPrevious(
+        d.sectionId,
+        newNodeFromEditor(r),
+        () => {
+          this.editorSaving.set(false);
+          const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
+          const a = activities[activities.length - 1];
+          if (a) this.selId.set(a.id);
+          this.dlg.set(null);
+        },
+        failed,
+      );
       return;
     }
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
     if (!nodeId || !current || !isEditableActivity(current)) return;
-    const close = (): void => this.dlg.set(null);
+    this.editorSaving.set(true);
+    const close = (): void => {
+      this.editorSaving.set(false);
+      this.dlg.set(null);
+    };
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
     const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
     const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
-    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
-      // The AI flag travels on its own endpoint, last: a backend without it yet says so without
-      // undoing the node that is already stored.
-      const afterAi = (): void => {
-        if (usesAiChanged) {
-          this.store.updateAiUsage(nodeId, r.usesAi ?? false, close, close);
+    this.store.editActivity(
+      d.sectionId,
+      nodeId,
+      editedNodeFromEditor(r, current),
+      () => {
+        // The AI flag travels on its own endpoint, last: a backend without it yet says so without
+        // undoing the node that is already stored.
+        const afterAi = (): void => {
+          if (usesAiChanged) {
+            this.store.updateAiUsage(nodeId, r.usesAi ?? false, close, close);
+          } else {
+            close();
+          }
+        };
+        const afterEffects = (): void => {
+          if (effectsChanged) {
+            this.store.updateItemEffects(nodeId, r.allowedItemEffects ?? [], afterAi, close);
+          } else {
+            afterAi();
+          }
+        };
+        if (availabilityChanged && r.available !== undefined) {
+          this.store.updateAvailability(nodeId, r.available, afterEffects, failed);
         } else {
-          close();
+          afterEffects();
         }
-      };
-      const afterEffects = (): void => {
-        if (effectsChanged) {
-          this.store.updateItemEffects(nodeId, r.allowedItemEffects ?? [], afterAi, close);
-        } else {
-          afterAi();
-        }
-      };
-      if (availabilityChanged && r.available !== undefined) {
-        this.store.updateAvailability(nodeId, r.available, afterEffects);
-      } else {
-        afterEffects();
-      }
-    });
+      },
+      failed,
+    );
   }
 
   /** Asks for confirmation; nothing is removed until {@link confirmRemoveSelected}. */

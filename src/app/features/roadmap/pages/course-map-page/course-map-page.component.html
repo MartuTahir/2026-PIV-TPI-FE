@@ -1199,6 +1199,7 @@
       [challengePool]="challengePoolStore.catalog()"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
+      [saving]="editorSaving()"
       (cancelled)="dlg.set(null)"
       (saveResult)="onSave($event)"
     />

@@ -387,6 +387,8 @@ export class RoadmapSectionNodesComponent {
   });
 
   readonly editing = signal<Editing | null>(null);
+  /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
+  readonly nodeSaving = signal(false);
   /**
    * What the rule of the node being edited can require: every mandatory node of the course, plus
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
@@ -1782,16 +1784,23 @@ export class RoadmapSectionNodesComponent {
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
   onSave(r: EditorResult): void {
     const e = this.editing();
-    if (!e) return;
-    const close = (): void => this.cancelEditing();
+    if (!e || this.nodeSaving()) return;
+    const close = (): void => {
+      this.nodeSaving.set(false);
+      this.cancelEditing();
+    };
+    // A failed step keeps the editor open with what was typed, ready to save again.
+    const failed = (): void => this.nodeSaving.set(false);
     if (e.isNew) {
       if (!r.title.trim()) return;
-      this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close);
+      this.nodeSaving.set(true);
+      this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close, failed);
     } else if (e.nodeId) {
       const nodeId: string = e.nodeId;
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       // A boundary has no editable type and the backend refuses its edit (HU-64).
       if (!current || !isEditableActivity(current)) return;
+      this.nodeSaving.set(true);
       const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.
@@ -1804,7 +1813,7 @@ export class RoadmapSectionNodesComponent {
           close();
           return;
         }
-        this.store.updateAiUsage(nodeId, usesAi, close);
+        this.store.updateAiUsage(nodeId, usesAi, close, failed);
       };
       const saveRules = (): void => {
         if (r.ruleIds === undefined) {
@@ -1821,6 +1830,7 @@ export class RoadmapSectionNodesComponent {
             ...(r.rule ? { rule: r.rule } : {}),
           },
           saveEffects,
+          failed,
         );
       };
       const saveEffects = (): void => {
@@ -1834,16 +1844,16 @@ export class RoadmapSectionNodesComponent {
           saveAi();
           return;
         }
-        this.store.updateItemEffects(nodeId, effects, saveAi);
+        this.store.updateItemEffects(nodeId, effects, saveAi, failed);
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, saveRules);
+          this.store.updateAvailability(nodeId, r.available, saveRules, failed);
         } else {
           saveRules();
         }
       };
-      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
+      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
     }
   }
 }
