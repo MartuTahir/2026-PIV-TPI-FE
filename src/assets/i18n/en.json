@@ -8021,6 +8021,23 @@
       "failed": "The combination could not be checked",
       "failedHint": "Nothing was changed. Try again before creating the challenge.",
       "retry": "Try again"
+    },
+    "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
+    "typeReplace": {
+      "title": "The modality has to change",
+      "body": "The technologies you picked do not offer the current modality. Nothing was changed yet: switch to {{ type }} or change the technologies.",
+      "confirm": "Switch to {{ type }}"
+    },
+    "failure": {
+      "unresolved": "The backend did not accept this combination of technologies. Check it again.",
+      "inconsistent": "The language or frontend no longer matches the selected technologies. Check the selection again.",
+      "invalid": "Pick at least one technology.",
+      "unknown": "One of the selected technologies is not in the catalog any more. Reload the catalog and try again.",
+      "conflict": "This challenge is already published with another composition, which cannot be replaced.",
+      "versionUnsupported": "This screen is out of date with the platform. Reload the page and try again.",
+      "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
+      "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
+      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     }
   },
   "teachingDestination": {

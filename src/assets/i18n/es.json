@@ -8021,6 +8021,23 @@
       "failed": "No se pudo verificar la combinación",
       "failedHint": "No se cambió nada. Reintentá antes de crear el desafío.",
       "retry": "Reintentar"
+    },
+    "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "typeReplace": {
+      "title": "Hay que cambiar la modalidad",
+      "body": "Las tecnologías elegidas no ofrecen la modalidad actual. Todavía no se cambió nada: pasá a {{ type }} o cambiá las tecnologías.",
+      "confirm": "Pasar a {{ type }}"
+    },
+    "failure": {
+      "unresolved": "El backend no aceptó esta combinación de tecnologías. Verificala de nuevo.",
+      "inconsistent": "El lenguaje o el frontend ya no coincide con las tecnologías elegidas. Verificá la selección de nuevo.",
+      "invalid": "Elegí al menos una tecnología.",
+      "unknown": "Una de las tecnologías elegidas ya no está en el catálogo. Recargá el catálogo y probá de nuevo.",
+      "conflict": "Este desafío ya está publicado con otra composición, que no se puede reemplazar.",
+      "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     }
   },
   "teachingDestination": {

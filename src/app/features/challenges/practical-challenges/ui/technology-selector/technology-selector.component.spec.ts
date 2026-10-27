@@ -9,6 +9,7 @@ function option(id: string, overrides: Partial<TechnologyOption> = {}): Technolo
   return {
     id,
     name: id.toUpperCase(),
+    language: null,
     kind: 'backend',
     available: true,
     reason: null,

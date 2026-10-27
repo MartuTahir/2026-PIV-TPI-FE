@@ -13,6 +13,7 @@ function option(id: string, overrides: Partial<TechnologyOption> = {}): Technolo
   return {
     id,
     name: id,
+    language: null,
     kind: 'backend',
     available: true,
     reason: null,

@@ -10,10 +10,19 @@ import {
 import { TechnologyCompositionSummaryComponent } from './technology-composition-summary.component';
 
 const OPTIONS: TechnologyOption[] = [
-  { id: 'java', name: 'Java', kind: 'backend', available: true, reason: null, combinations: [] },
+  {
+    id: 'java',
+    name: 'Java',
+    language: null,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+  },
   {
     id: 'javascript',
     name: 'JavaScript',
+    language: null,
     kind: 'dual',
     available: true,
     reason: null,
@@ -22,6 +31,7 @@ const OPTIONS: TechnologyOption[] = [
   {
     id: 'angular',
     name: 'Angular',
+    language: null,
     kind: 'frontend',
     available: true,
     reason: null,

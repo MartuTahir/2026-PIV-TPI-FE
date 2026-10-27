@@ -21,6 +21,8 @@ export interface TechnologyOption {
   /** Stable catalog id, such as `java` or `sql-query`; the only value sent to the resolver. */
   readonly id: string;
   readonly name: string;
+  /** Challenge language code (`JAVA`), null for a framework entry such as Angular. */
+  readonly language: string | null;
   readonly kind: TechnologyKind;
   readonly available: boolean;
   /** Free text published by the backend while the technology is unavailable. */
@@ -142,6 +144,7 @@ export function parseTechnologyOptions(entries: readonly unknown[]): readonly Te
     return {
       id: entry['id'],
       name: typeof entry['displayName'] === 'string' ? entry['displayName'] : entry['id'],
+      language: optionalString(entry['language']),
       kind: technologyKindOf(roles, capabilities),
       available: entry['available'],
       reason: optionalString(entry['availabilityReason']),
@@ -212,4 +215,14 @@ export function parseSelectionResolution(value: unknown): SelectionResolution {
     unsupportedReason: optionalString(value['unsupportedReason']),
     message: optionalString(value['message']),
   };
+}
+
+/**
+ * What the backend resolved for a challenge, to send back at creation. The service resolves the
+ * technologies again and refuses any language, frontend, version or function that disagrees.
+ */
+export interface ChallengeComposition {
+  readonly technologies: readonly string[];
+  readonly compositionVersion: number | null;
+  readonly executionFunction: ExecutionFunction | null;
 }

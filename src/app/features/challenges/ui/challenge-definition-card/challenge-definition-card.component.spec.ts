@@ -1,17 +1,16 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import {
   fakeLanguageCatalog,
   provideFakeLanguageCatalog,
 } from '../../practical-challenges/data-access/language-catalog-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
-import {
-  JAVA_LANGUAGE,
-  LanguageDescriptor,
-} from '../../practical-challenges/data-access/language-registry';
+import { TechnologyOption } from '../../practical-challenges/data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
 import { ChallengeDefinitionCardComponent } from './challenge-definition-card.component';
 
 const elementOf = (fixture: ComponentFixture<ChallengeDefinitionCardComponent>): HTMLElement =>
@@ -28,6 +27,9 @@ describe('ChallengeDefinitionCardComponent', () => {
         provideSpanishI18n(),
         provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        TechnologySelectionStore,
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeDefinitionCardComponent);
@@ -69,7 +71,7 @@ describe('ChallengeDefinitionCardComponent', () => {
     component.programmingLanguage.set('SQL');
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('#modality')).toBeNull();
-    expect(elementOf(fixture).querySelector('#language')).not.toBeNull();
+    expect(elementOf(fixture).querySelector('app-technology-selector')).not.toBeNull();
   });
 
   it('disables both type options when the type is locked', () => {
@@ -79,39 +81,66 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(component.typeOptions().every(option => option.disabled)).toBe(true);
   });
 
-  it('shows backend-provided frontend choices for the selected language', () => {
-    const catalog = TestBed.inject(LanguageCatalogService);
-    (
-      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
-    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
-    component.programmingLanguage.set('JAVA');
-    fixture.detectChanges();
+  describe('technology selection', () => {
+    const option = (id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption => ({
+      id,
+      name: id,
+      language: null,
+      kind: 'backend',
+      available: true,
+      reason: null,
+      combinations: [],
+      ...overrides,
+    });
+    const boxes = (): HTMLInputElement[] =>
+      Array.from(
+        elementOf(fixture).querySelectorAll<HTMLInputElement>(
+          'app-technology-selector input[type="checkbox"]',
+        ),
+      );
 
-    expect(component.frontendOptions().map(option => option.value)).toEqual(['none', 'angular']);
-    expect(elementOf(fixture).querySelector('#frontendKind')).not.toBeNull();
-  });
+    it('replaces the separate language and frontend selects with one group of checkboxes', () => {
+      fakeLanguageCatalog().options.set([option('java'), option('angular', { kind: 'frontend' })]);
+      fixture.detectChanges();
 
-  it('clears an unavailable frontend when the language changes', () => {
-    const catalog = TestBed.inject(LanguageCatalogService);
-    (
-      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
-    ).set([
-      { ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] },
-      {
-        ...JAVA_LANGUAGE,
-        code: 'PYTHON',
-        name: 'Python',
-        availableFrontendKinds: ['none'],
-      },
-    ]);
-    component.programmingLanguage.set('JAVA');
-    component.frontendKind.set('angular');
+      const root = elementOf(fixture);
+      expect(root.querySelector('#language')).toBeNull();
+      expect(root.querySelector('#frontendKind')).toBeNull();
+      expect(root.querySelector('app-technology-selector fieldset legend')).not.toBeNull();
+      expect(boxes().length).toBe(2);
+    });
 
-    component.onLanguageChange('PYTHON');
-    fixture.detectChanges();
+    it('hands every tick to the selection, which asks the backend about the whole pick', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('angular', { kind: 'frontend' })]);
+      fixture.detectChanges();
 
-    expect(component.frontendKind()).toBe('none');
-    expect(elementOf(fixture).querySelector('#frontendKind')).toBeNull();
+      boxes()[1]?.click();
+      boxes()[0]?.click();
+      fixture.detectChanges();
+
+      expect(store.selection()).toEqual(['java', 'angular']);
+      expect(boxes().every(box => box.checked)).toBe(true);
+    });
+
+    it('shows an unavailable technology disabled with the reason the catalog published', () => {
+      fakeLanguageCatalog().options.set([
+        option('java'),
+        option('csharp', { name: 'C#', available: false, reason: 'No toolchain' }),
+      ]);
+      fixture.detectChanges();
+
+      expect(boxes()[1]?.disabled).toBe(true);
+      expect(elementOf(fixture).textContent).toContain('No disponible: No toolchain');
+    });
+
+    it('does not fall back to a language of its own when the catalog is empty', () => {
+      fakeLanguageCatalog().options.set([]);
+      fixture.detectChanges();
+
+      expect(boxes().length).toBe(0);
+      expect(elementOf(fixture).textContent).toContain('Elegí al menos una tecnología');
+    });
   });
 
   it('renders title and description errors with invalid field feedback', () => {
@@ -169,8 +198,8 @@ describe('ChallengeDefinitionCardComponent', () => {
     it('offers no language and a retry when the catalog failed', () => {
       const catalog = fakeLanguageCatalog();
       catalog.languages.set([]);
+      catalog.options.set([]);
       catalog.state.set('error');
-      fixture.componentRef.setInput('languageOptions', []);
       fixture.detectChanges();
 
       expect(
@@ -180,17 +209,6 @@ describe('ChallengeDefinitionCardComponent', () => {
         .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
         ?.click();
       expect(catalog.reloads()).toBe(1);
-    });
-
-    it('lists the unavailable languages with their reason next to the enabled ones', () => {
-      fakeLanguageCatalog().unavailable.set([
-        { code: 'CSHARP', name: 'C#', reason: 'No toolchain' },
-      ]);
-      fixture.detectChanges();
-
-      expect(
-        elementOf(fixture).querySelector('app-language-catalog-notice li')?.textContent,
-      ).toContain('C#: no disponible (No toolchain)');
     });
   });
 });

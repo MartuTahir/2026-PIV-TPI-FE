@@ -39,10 +39,13 @@ import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.m
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
+  compositionFailureKey,
   languageFailureKey,
   WriteHttpError,
 } from '../../practical-challenges/data-access/write-http-error';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import { ChallengeComposition } from '../../practical-challenges/data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
@@ -124,6 +127,7 @@ const isWorkspaceType = (value: string): boolean =>
     GenericIcon,
     GenericSkeleton,
   ],
+  providers: [TechnologySelectionStore],
   templateUrl: './challenge-create-page.component.html',
   // Split in cascade order so each sheet stays under the per-stylesheet budget.
   styleUrls: [
@@ -156,6 +160,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly programmingLanguage = signal<string>(ProgrammingLanguage.Java);
   readonly frontendKind = signal<string>('none');
   readonly languageCatalog = inject(LanguageCatalogService);
+  /** The technologies picked and the backend's answer; the language and frontend follow it. */
+  readonly selection = inject(TechnologySelectionStore);
+  /** Modality the resolved technologies offer instead of the current one, until the author confirms. */
+  readonly pendingType = signal<string | null>(null);
   readonly languageOptions = computed<GenericSelectOption[]>(() =>
     this.languageCatalog
       .languages()
@@ -207,9 +215,21 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const first = options.cohorts[0];
     return first ? { courseId: first.courseId, cohortId: first.value } : undefined;
   });
+  /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
+  readonly composition = computed<ChallengeComposition | undefined>(() => {
+    const answer = this.selection.result();
+    return this.selection.resolved() && answer
+      ? {
+          technologies: answer.selection,
+          compositionVersion: answer.compositionVersion,
+          executionFunction: answer.executionFunction,
+        }
+      : undefined;
+  });
   readonly practicalConfigurationValid = computed(
     () =>
       !!this.practicalDestination() &&
+      this.selection.resolved() &&
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
@@ -738,8 +758,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.retries.set(String(values.retries));
     this.approvalThreshold.set(String(values.approvalThreshold));
     if (values.practicalType) this.practicalType.set(values.practicalType);
-    if (values.language) this.programmingLanguage.set(values.language);
-    if (values.frontendKind) this.frontendKind.set(values.frontendKind);
+    // The imported language and frontend only name technologies: the backend resolves them.
+    if (values.language) {
+      this.selection.replace(this.technologiesFor(values.language, values.frontendKind));
+    }
     this.settings.update(current => ({
       ...withXp(current, values.xp),
       xpSemantics: values.xpSemantics,
@@ -751,6 +773,30 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       scoreRounding: values.scoreRounding,
       coins: values.coins,
     }));
+  }
+
+  /** Catalog technologies an imported language and frontend kind name; the resolver judges them. */
+  private technologiesFor(language: string, frontendKind: string | null | undefined): string[] {
+    const options = this.selection.options();
+    const base = options.find(option => option.language === language);
+    const frontend =
+      frontendKind && frontendKind !== 'none'
+        ? options.find(option => option.id === frontendKind)
+        : undefined;
+    return [base, frontend].flatMap(option => (option ? [option.id] : []));
+  }
+
+  /** Applies the modality the resolved technologies offer, after the author agreed to it. */
+  confirmTypeReplacement(): void {
+    const next = this.pendingType();
+    if (!next) return;
+    this.practicalType.set(next);
+    this.pendingType.set(null);
+  }
+
+  /** Name of a modality, as the selector shows it. */
+  typeLabel(type: string): string {
+    return this.i18n.t('contentPage.type.' + type);
   }
 
   reloadChallenge(): void {
@@ -776,16 +822,32 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    // A language that does not offer the chosen type (an inline one outside Java, anything but a
-    // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
-    // selector does not show.
+    // The resolved technologies are the source of the language and the frontend; the backend judges
+    // them for the chosen modality, so a modality change asks again.
+    effect(() => {
+      const answer = this.selection.result();
+      if (!this.selection.resolved() || !answer) return;
+      untracked(() => {
+        this.programmingLanguage.set(answer.language ?? '');
+        this.frontendKind.set((answer.frontendKind ?? 'none').toLowerCase());
+      });
+    });
+    effect(() => {
+      const type = this.practicalType();
+      untracked(() => this.selection.challengeType.set(type));
+    });
+    // A resolved language that does not offer the chosen modality (a query technology only offers
+    // the query) never swaps it silently: the author confirms the replacement or changes the pick.
     effect(() => {
       const language = this.programmingLanguage();
+      const type = this.practicalType();
+      const resolved = this.selection.resolved();
       untracked(() => {
-        if (!isCreatablePracticalType(this.practicalType(), language)) {
-          const offered = creatablePracticalTypes(language);
-          this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
-        }
+        this.pendingType.set(
+          resolved && !isCreatablePracticalType(type, language)
+            ? (creatablePracticalTypes(language)[0] ?? null)
+            : null,
+        );
       });
     });
 
@@ -927,6 +989,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.errorMessage.set(this.i18n.t('languageCatalog.notReady'));
       return;
     }
+    if (this.needsPracticalPreparation() && !this.selection.resolved()) {
+      this.errorMessage.set(this.i18n.t('technologySelector.notResolved'));
+      return;
+    }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
@@ -1066,6 +1132,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         practicalType,
         destination.cohortId,
         ...this.creationArguments(practicalType),
+        this.composition(),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1084,7 +1151,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.errorMessage.set(
             this.i18n.t(
               error instanceof WriteHttpError
-                ? (languageFailureKey(error.code ?? error.type) ??
+                ? (compositionFailureKey(error.code ?? error.type) ??
+                    languageFailureKey(error.code ?? error.type) ??
                     'challengeForm.practical.prepareFailed')
                 : 'challengeForm.practical.prepareFailed',
             ),
@@ -1113,11 +1181,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * @param type challenge type of the hand-off
    * @returns optional language and frontend arguments of the request
    */
-  private creationArguments(type: PracticalChallengeType): [] | [string] | [undefined, string] {
+  private creationArguments(
+    type: PracticalChallengeType,
+  ): [language: string | undefined, frontendKind: string | undefined] {
     const language = fixedLanguageOf(type) ?? this.programmingLanguage();
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    if (language !== String(ProgrammingLanguage.Java)) return [language, undefined];
     const frontendKind = this.frontendKind();
-    return frontendKind === 'none' ? [] : [undefined, frontendKind];
+    return [undefined, frontendKind === 'none' ? undefined : frontendKind];
   }
 
   private saveExistingChallenge(

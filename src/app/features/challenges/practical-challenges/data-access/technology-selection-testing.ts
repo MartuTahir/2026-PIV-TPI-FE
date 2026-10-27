@@ -1,0 +1,89 @@
+import { Provider, computed, inject, signal } from '@angular/core';
+
+import { LanguageCatalogService } from './language-catalog.service';
+import {
+  ExecutionFunction,
+  SelectionResolution,
+  TechnologyOption,
+  disabledReasonOf,
+} from './technology-selection.models';
+import { SelectionState, TechnologySelectionStore } from './technology-selection.store';
+
+/** A resolved answer for a selection, as the backend would give it; override what a spec drives. */
+export function resolvedSelection(
+  selection: readonly string[],
+  overrides: Partial<SelectionResolution> = {},
+): SelectionResolution {
+  return {
+    catalogVersion: 1,
+    selection,
+    status: 'RESOLVED',
+    language: 'JAVA',
+    frontendKind: 'NONE',
+    compositionVersion: 1,
+    executionFunction: null,
+    components: [],
+    questions: [],
+    unsupportedReason: null,
+    message: null,
+    ...overrides,
+  };
+}
+
+/**
+ * Stand-in for `TechnologySelectionStore` in specs that are not about the resolver: it starts with
+ * Java ticked and resolved, and a spec drives `selection`, `result` and `state` directly.
+ */
+export class FakeTechnologySelectionStore {
+  private readonly catalog = inject(LanguageCatalogService);
+
+  readonly options = this.catalog.options;
+  readonly selection = signal<readonly string[]>(['java']);
+  readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
+  readonly state = signal<SelectionState>('answered');
+  readonly challengeType = signal<string | undefined>(undefined);
+  readonly chosenFunction = signal<ExecutionFunction | null>(null);
+  readonly question = computed(() => this.result()?.questions[0]);
+  readonly asksFunction = computed(() => this.question()?.id === 'execution_function');
+  readonly resolved = computed(
+    () => this.state() === 'answered' && this.result()?.status === 'RESOLVED',
+  );
+  /** Every pick and answer the screen sent, so a spec can tell what the user did. */
+  readonly toggles: { id: string; checked: boolean }[] = [];
+  readonly answers: ExecutionFunction[] = [];
+  retries = 0;
+
+  disabledReason(option: TechnologyOption): string | null {
+    return disabledReasonOf(option, this.challengeType());
+  }
+
+  toggle(id: string, checked: boolean): void {
+    this.toggles.push({ id, checked });
+    this.selection.update(ids => (checked ? [...ids, id] : ids.filter(item => item !== id)));
+  }
+
+  chooseFunction(value: ExecutionFunction): void {
+    this.answers.push(value);
+    this.chosenFunction.set(value);
+  }
+
+  replace(ids: readonly string[]): void {
+    this.selection.set(ids);
+  }
+
+  retry(): void {
+    this.retries += 1;
+  }
+
+  /** Makes the backend "answer" with a resolution for the current pick. */
+  resolveAs(answer: SelectionResolution): void {
+    this.selection.set(answer.selection);
+    this.result.set(answer);
+    this.state.set('answered');
+  }
+}
+
+/** Replaces the page-level store of a screen under test with `FakeTechnologySelectionStore`. */
+export function provideFakeTechnologySelection(): Provider {
+  return { provide: TechnologySelectionStore, useClass: FakeTechnologySelectionStore };
+}

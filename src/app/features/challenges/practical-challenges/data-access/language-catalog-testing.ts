@@ -40,6 +40,7 @@ export function provideFakeLanguageCatalog(
       entries.map(entry => ({
         id: entry.code.toLowerCase(),
         name: entry.name,
+        language: entry.code,
         kind: 'backend' as const,
         available: true,
         reason: null,

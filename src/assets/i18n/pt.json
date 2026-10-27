@@ -8021,6 +8021,23 @@
       "failed": "Não foi possível verificar a combinação",
       "failedHint": "Nada foi alterado. Tente novamente antes de criar o desafio.",
       "retry": "Tentar novamente"
+    },
+    "notResolved": "Escolha as tecnologias e aguarde a confirmação da combinação antes de criar o desafio.",
+    "typeReplace": {
+      "title": "A modalidade precisa mudar",
+      "body": "As tecnologias escolhidas não oferecem a modalidade atual. Nada foi alterado ainda: passe para {{ type }} ou altere as tecnologias.",
+      "confirm": "Passar para {{ type }}"
+    },
+    "failure": {
+      "unresolved": "O backend não aceitou esta combinação de tecnologias. Verifique de novo.",
+      "inconsistent": "A linguagem ou o frontend não corresponde mais às tecnologias escolhidas. Verifique a seleção de novo.",
+      "invalid": "Escolha ao menos uma tecnologia.",
+      "unknown": "Uma das tecnologias escolhidas não está mais no catálogo. Recarregue o catálogo e tente de novo.",
+      "conflict": "Este desafio já está publicado com outra composição, que não pode ser substituída.",
+      "versionUnsupported": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
+      "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
+      "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
+      "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
     }
   },
   "teachingDestination": {

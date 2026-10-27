@@ -43,6 +43,7 @@ import {
   WorkspaceSyncResult,
 } from './practical-challenges.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
+import { ChallengeComposition } from './technology-selection.models';
 import {
   WriteHttpError,
   WriteHttpErrorDetails,
@@ -439,6 +440,9 @@ export class ChallengeAuthoringService {
    *        Git configuration; absent it falls back to the course id
    * @param language optional programming language when the challenge type supports more than one
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
+   * @param composition the technologies the backend resolved for the challenge, with the version and
+   *        execution function of that answer; the service resolves them again and refuses fields
+   *        that disagree with them
    * @returns the challenge as the service knows it
    */
   ensureFromMotor(
@@ -448,6 +452,7 @@ export class ChallengeAuthoringService {
     courseCohortId?: string,
     language?: string,
     frontendKind?: string,
+    composition?: ChallengeComposition,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
@@ -458,6 +463,17 @@ export class ChallengeAuthoringService {
       ...(language ? { language } : {}),
       ...(selectedFrontend && selectedFrontend !== 'NONE'
         ? { frontendKind: selectedFrontend }
+        : {}),
+      ...(composition
+        ? {
+            technologies: composition.technologies,
+            ...(composition.compositionVersion != null
+              ? { compositionVersion: composition.compositionVersion }
+              : {}),
+            ...(composition.executionFunction
+              ? { executionFunction: composition.executionFunction }
+              : {}),
+          }
         : {}),
     }).pipe(
       tap(created => {

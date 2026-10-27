@@ -93,53 +93,30 @@
         </div>
       }
       <div class="field practical-only">
-        <div class="lbl">
-          <label for="language">
-            <span>{{ 'contentPage.language' | t }}</span>
-            <span class="req">*</span>
-          </label>
-          <app-field-help placement="right" field="language" />
-        </div>
-        <generic-select
-          id="language"
-          class="field-select"
-          [label]="'contentPage.language' | t"
-          [labelHidden]="true"
-          [value]="programmingLanguage()"
-          (valueChange)="onLanguageChange($event)"
-          [options]="languageOptions()"
+        <app-technology-selector
+          [options]="selection.options()"
+          [selection]="selection.selection()"
+          [reasons]="reasons()"
           [disabled]="disabled() || readOnly()"
-          [required]="true"
+          (toggled)="selection.toggle($event.id, $event.checked)"
         />
         <app-language-catalog-notice
           [state]="languageCatalog.state()"
-          [availableCount]="languageOptions().length"
-          [unavailable]="languageCatalog.unavailable()"
+          [availableCount]="availableCount()"
+          [unavailable]="[]"
           (retry)="languageCatalog.reload()"
         />
+        <app-technology-composition-summary
+          [state]="selection.state()"
+          [result]="selection.result()"
+          [options]="selection.options()"
+          [question]="selection.question()"
+          [asksFunction]="selection.asksFunction()"
+          [chosenFunction]="selection.chosenFunction()"
+          (functionChosen)="selection.chooseFunction($event)"
+          (retry)="selection.retry()"
+        />
       </div>
-      @if (offersFrontendChoices()) {
-        <div class="field practical-only">
-          <div class="lbl">
-            <label for="frontendKind">
-              <span>{{ 'practicalFrontend.label' | t }}</span>
-              <span class="req">*</span>
-            </label>
-            <app-field-help placement="right" field="frontend" />
-          </div>
-          <generic-select
-            id="frontendKind"
-            class="field-select"
-            [label]="'practicalFrontend.label' | t"
-            [labelHidden]="true"
-            [value]="frontendKind()"
-            (valueChange)="frontendKind.set($event)"
-            [options]="frontendOptions()"
-            [disabled]="disabled() || readOnly()"
-            [required]="true"
-          />
-        </div>
-      }
     }
   </div>
 </section>
