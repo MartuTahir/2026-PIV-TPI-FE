@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericInput, GenericRadioGroup, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { fakeHttpResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 
@@ -31,11 +32,12 @@ const pendingAppeal = (overrides: Partial<PendingAppeal> = {}): PendingAppeal =>
 });
 
 describe('AppealQueuePageComponent (HU122)', () => {
-  const pending = signal<PendingAppeal[] | undefined>(undefined);
-  const isLoading = signal(false);
-  const error = signal<unknown>(undefined);
+  // Like the real `httpResource`, `value()` throws while `error()` is set.
+  const appeals = fakeHttpResource<PendingAppeal[] | undefined>(undefined);
+  const pending = appeals.value;
+  const error = appeals.error;
   const service = {
-    pending: { value: pending, isLoading, error },
+    pending: appeals,
     count: { value: signal(undefined) },
     resolve: vi.fn(),
     reload: vi.fn(),
@@ -78,7 +80,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
   beforeEach(() => {
     service.resolve.mockReset();
     service.reload.mockReset();
-    isLoading.set(false);
+    appeals.isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
       providers: [provideSpanishI18n(), { provide: AppealQueueService, useValue: service }],

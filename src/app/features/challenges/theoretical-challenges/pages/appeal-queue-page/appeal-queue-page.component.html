@@ -25,7 +25,7 @@
     </generic-callout>
   }
 
-  @if (pending.isLoading() && !pending.value()) {
+  @if (pending.isLoading() && !pending.hasValue()) {
     <generic-spinner [label]="'teacherAppeals.searching' | t" />
   } @else if (pending.error()) {
     <generic-empty-state
