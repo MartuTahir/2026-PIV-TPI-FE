@@ -227,6 +227,8 @@ export class MaterialAccessComponent {
   readonly material = input<NodeMaterial | undefined>();
   /** Cohort whose Courses metadata determines the material's preview type. */
   readonly courseCohortId = input<string | undefined>();
+  /** Courses sections the material may belong to (the unit and its zones). */
+  readonly courseSectionIds = input<readonly string[]>([]);
   /** Whether the last attempt to open it failed, so the message is shown. */
   readonly failed = input(false);
   /** Clock used to tell whether the URL expired; replaceable in tests. */
@@ -243,15 +245,17 @@ export class MaterialAccessComponent {
 
   protected readonly url = computed(() => openableUrlOf(this.material()));
 
-  private readonly contents = this.contentsService.listContents(
+  // Per section, like the simple view: the platform answers `include_sections` with an empty list.
+  private readonly contents = this.contentsService.listContentsBySection(
     () => (this.material() ? this.courseCohortId() : undefined),
-    () => undefined,
-    () => true,
+    () => this.courseSectionIds(),
   );
 
   private readonly courseContent = computed(() =>
     this.contents.hasValue()
-      ? this.contents.value()?.find(content => content.id === this.material()?.contentId)
+      ? Object.values(this.contents.value() ?? {})
+          .flat()
+          .find(content => content.id === this.material()?.contentId)
       : undefined,
   );
 

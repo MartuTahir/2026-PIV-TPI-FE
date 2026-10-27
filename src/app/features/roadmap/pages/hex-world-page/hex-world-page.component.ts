@@ -545,6 +545,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
   );
 
+  /** Courses sections of this unit and its zones, where the node material is looked up. */
+  protected readonly unitCourseSectionIds = computed(() => {
+    const unit = this.store.sectionById(this.activeUnitId());
+    return unit
+      ? withSubsections([unit]).flatMap(section =>
+          section.courseSectionId ? [section.courseSectionId] : [],
+        )
+      : [];
+  });
+
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
     return detail?.status === 'unlocked' ? detail : undefined;

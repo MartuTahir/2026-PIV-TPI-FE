@@ -87,7 +87,11 @@ describe('MaterialAccessComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listContents: () => ({ value: contents, hasValue: () => true, isLoading: () => false }),
+            listContentsBySection: () => ({
+              value: () => ({ 'section-1': contents() }),
+              hasValue: () => true,
+              isLoading: () => false,
+            }),
           },
         },
         { provide: CONTENT_PREVIEW_LOADER, useValue: loadPreview },
