@@ -32,8 +32,11 @@ class CoursesServiceStub {
   lastRequestedId = '';
   callCount = 0;
 
-  getCohortById(id: string): Observable<CourseCohortDetail> {
+  lastOptions?: { quiet?: boolean };
+
+  getCohortById(id: string, options?: { quiet?: boolean }): Observable<CourseCohortDetail> {
     this.lastRequestedId = id;
+    this.lastOptions = options;
     this.callCount++;
     return this.cohortByIdResponse;
   }
@@ -115,6 +118,8 @@ describe('CohortContextFacade', () => {
     facade.loadCohort('cohort-100');
 
     expect(coursesService.lastRequestedId).toBe('cohort-100');
+    // The cohort shell shows the load error itself, so the global toast is skipped.
+    expect(coursesService.lastOptions).toEqual({ quiet: true });
     expect(facade.cohort()).toEqual(mockCohort);
     expect(facade.isLoaded()).toBe(true);
     expect(facade.isLoading()).toBe(false);

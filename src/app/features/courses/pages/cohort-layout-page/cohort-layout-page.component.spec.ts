@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -379,6 +380,32 @@ describe('CohortLayoutPageComponent', () => {
       // Detailed error message is displayed
       expect(fixture.componentInstance.assignmentError()).toContain('fallaron 1');
       expect(fixture.componentInstance.assignmentError()).toContain('Profesor Dos');
+    });
+
+    it('explains a refused assignment that arrives as an ApiError, as the interceptor sends it', () => {
+      vi.spyOn(coursesService, 'inviteProfessor').mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Conflict',
+                status: 409,
+                detail: 'Any wording the backend chooses',
+                instance: '/api/course/course-cohorts/cohort-300/professors',
+                requestId: 'request-1',
+              },
+              null,
+            ),
+        ),
+      );
+
+      fixture.componentInstance.openAssignModal();
+      fixture.componentInstance.assignProfessor({ professorIds: ['prof-1'], rol: 'PROFESSOR' });
+
+      expect(fixture.componentInstance.assignmentError()).toBe(
+        'El usuario ya está asignado como profesor de este curso.',
+      );
     });
 
     it('handles complete failure without roster reload and displays specific error', () => {

@@ -160,7 +160,8 @@ export class CohortContextFacade {
     this.error.set(null);
 
     this.loadSubscription = this.coursesService
-      .getCohortById(cohortId)
+      // The cohort shell shows its own error callout for a failed load.
+      .getCohortById(cohortId, { quiet: true })
       .pipe(
         tap(detail => {
           this.cohort.set(detail);

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,8 +15,9 @@ import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { valueOr } from '../../../../core/http';
+import { errorCode, valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -34,16 +34,16 @@ import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
-/** i18n key of the message for a failed professor assignment. */
-function professorAssignmentErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const code =
-    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
-      ? body.code
-      : '';
-  if (code === 'CONFLICT') return 'courses.layout.assignErrors.conflict';
-  if (code === 'NOT_FOUND') return 'courses.layout.assignErrors.notFound';
-  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+/**
+ * i18n key of the message for a failed professor assignment. The drawer is the only place that
+ * shows it (the POST skips the global toast), and a problem+json failure arrives as an `ApiError`.
+ */
+function professorAssignmentErrorKey(error: unknown): string {
+  const code = errorCode(error) ?? '';
+  const status = httpStatusOf(error);
+  if (code === 'CONFLICT' || status === 409) return 'courses.layout.assignErrors.conflict';
+  if (code === 'NOT_FOUND' || status === 404) return 'courses.layout.assignErrors.notFound';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED' || status === 403)
     return 'courses.layout.assignErrors.forbidden';
   return 'courses.layout.assignErrors.generic';
 }
@@ -413,8 +413,12 @@ export class CohortLayoutPageComponent {
           rol: payload.rol,
         })
         .pipe(
-          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
-          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+          map((): { id: string; success: boolean; error: unknown } => ({
+            id,
+            success: true,
+            error: null,
+          })),
+          catchError((error: unknown) => of({ id, success: false, error })),
         ),
     );
 
