@@ -400,35 +400,43 @@ export class CommunityService {
   }
 
   /**
-   * Retrieves the full thread of a post with ordered answers.
+   * Retrieves the full thread of a post with ordered answers. Every caller shows its own failure
+   * (the load callout, the load-more message) or absorbs it (the agent notes poll), so there is no
+   * global toast.
    */
   getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
     return this.http.get<PostDetail>(`${COMMUNITY_BASE}/posts/${postId}`, {
       params: { page, size },
+      context: skipErrorToast(),
     });
   }
 
   /**
-   * Posts an answer to an existing question post thread.
+   * Posts an answer to an existing question post thread. The thread explains a refusal, so there
+   * is no global toast.
    */
   createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
     return this.http.post<ThreadAnswer, CreateAnswerRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/answers`,
       { contentMarkdown },
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Accepts, toggles off, or replaces the accepted answer of a question.
+   * Accepts, toggles off, or replaces the accepted answer of a question. The thread explains a
+   * refusal, so there is no global toast.
    */
   acceptAnswer(answerId: string, page = 0, size = 50): Observable<PostDetail> {
     return this.http.post<PostDetail, null>(`${COMMUNITY_BASE}/answers/${answerId}/accept`, null, {
       params: { page, size },
+      context: skipErrorToast(),
     });
   }
 
   /**
-   * Retrieves a signed download URL valid for 1 hour for the specified attachment.
+   * Retrieves a signed download URL valid for 1 hour for the specified attachment. The download
+   * shows its own failure and the preview keeps the file as a chip, so there is no global toast.
    *
    * @param attachmentId UUID of the attachment.
    * @returns Observable with the download URL and expiration timestamp.
@@ -436,45 +444,57 @@ export class CommunityService {
   getAttachmentDownloadUrl(attachmentId: string): Observable<AttachmentDownloadUrl> {
     return this.http.get<AttachmentDownloadUrl>(
       `${COMMUNITY_BASE}/attachments/${attachmentId}/download-url`,
+      { context: skipErrorToast() },
     );
   }
 
   /**
    * Deletes an attachment permanently from Garage storage and database.
-   * Only the author can perform this operation.
+   * Only the author can perform this operation. The thread shows its own failure.
    *
    * @param attachmentId UUID of the attachment to delete.
    * @returns Observable completing when deleted.
    */
   deleteAttachment(attachmentId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`, {
+      context: skipErrorToast(),
+    });
   }
   /**
-   * Officially validates a post (challenge resolution) as teacher/docente.
+   * Officially validates a post (challenge resolution) as teacher/docente. The thread explains a
+   * refusal, so there is no global toast.
    */
   validatePost(postId: string): Observable<void> {
-    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Removes official teacher validation from a post.
+   * Removes official teacher validation from a post. The thread explains a refusal.
    */
   invalidatePost(postId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Officially validates an answer as teacher/docente.
+   * Officially validates an answer as teacher/docente. The thread explains a refusal.
    */
   validateAnswer(answerId: string): Observable<void> {
-    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Removes official teacher validation from an answer.
+   * Removes official teacher validation from an answer. The thread explains a refusal.
    */
   invalidateAnswer(answerId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -604,37 +624,45 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates a community post (title, tags, markdown content, and optional reason).
+   * Partially updates a community post (title, tags, markdown content, and optional reason). The
+   * thread explains a refusal, so there is no global toast.
    */
   updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
     return this.http.patch<PostDetail, UpdatePostRequest>(
       `${COMMUNITY_BASE}/posts/${postId}`,
       request,
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Soft deletes a post by marking is_deleted = true.
+   * Soft deletes a post by marking is_deleted = true. The thread explains a refusal.
    */
   deletePost(postId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}`);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Partially updates an answer (markdown content, and optional reason).
+   * Partially updates an answer (markdown content, and optional reason). The thread explains a
+   * refusal, so there is no global toast.
    */
   updateAnswer(answerId: string, request: UpdateAnswerRequest): Observable<ThreadAnswer> {
     return this.http.patch<ThreadAnswer, UpdateAnswerRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}`,
       request,
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Soft deletes an answer by marking is_deleted = true.
+   * Soft deletes an answer by marking is_deleted = true. The thread explains a refusal.
    */
   deleteAnswer(answerId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**

@@ -355,9 +355,13 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith('/community/posts/p-1', {
-      params: { page: 1, size: 20 },
-    });
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: unknown; context: HttpContext },
+    ];
+    expect(url).toBe('/community/posts/p-1');
+    expect(options.params).toEqual({ page: 1, size: 20 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(mockPostDetail);
   });
 
@@ -405,9 +409,10 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/answers', {
-      contentMarkdown: mockAnswer.contentMarkdown,
-    });
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/p-1/answers');
+    expect(body).toEqual({ contentMarkdown: mockAnswer.contentMarkdown });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(mockAnswer);
   });
 
@@ -423,9 +428,15 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/accept', null, {
-      params: { page: 0, size: 50 },
-    });
+    const [url, body, options] = httpMock.post.mock.calls[0] as [
+      string,
+      null,
+      { params: unknown; context: HttpContext },
+    ];
+    expect(url).toBe('/community/answers/a-1/accept');
+    expect(body).toBeNull();
+    expect(options.params).toEqual({ page: 0, size: 50 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result?.status).toBe('SOLVED');
   });
 
@@ -441,7 +452,9 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith('/community/attachments/att-1/download-url');
+    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/attachments/att-1/download-url');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(mockDownloadUrl);
   });
 
@@ -455,7 +468,9 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1');
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/attachments/att-1');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -666,7 +681,10 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.patch).toHaveBeenCalledWith('/community/posts/p-1', request);
+    const [url, body, options] = httpMock.patch.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/p-1');
+    expect(body).toEqual(request);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(mockUpdatedPost);
   });
 
@@ -680,7 +698,9 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1');
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/posts/p-1');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -701,7 +721,10 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    expect(httpMock.patch).toHaveBeenCalledWith('/community/answers/a-1', request);
+    const [url, body, options] = httpMock.patch.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/answers/a-1');
+    expect(body).toEqual(request);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(mockUpdatedAnswer);
   });
 
@@ -715,7 +738,9 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1');
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/answers/a-1');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -787,7 +812,10 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/p-1/validation');
+    expect(body).toEqual(null);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -801,7 +829,9 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/posts/p-1/validation');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -815,7 +845,10 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/answers/a-1/validation');
+    expect(body).toEqual(null);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -829,7 +862,9 @@ describe('CommunityService', () => {
       },
     });
 
-    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/answers/a-1/validation');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
