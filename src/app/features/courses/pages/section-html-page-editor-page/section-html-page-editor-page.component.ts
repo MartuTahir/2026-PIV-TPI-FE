@@ -134,9 +134,12 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   readonly editing = computed(() => !!this.contentId());
 
   /** The materials where the page lives, only to find the title of the page being edited. */
+  // A failure shows "No pudimos abrir la página" (pageFailed): no global toast.
   private readonly sectionContents = this.contents.listContents(
     () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
+    () => false,
+    { quiet: true },
   );
   private readonly editedContent = computed(() => {
     const id = this.contentId();

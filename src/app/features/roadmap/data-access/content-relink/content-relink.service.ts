@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, concatMap, forkJoin, from, map, of, toArray } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { CourseRoadmap } from '../course-roadmaps/course-roadmaps.models';
@@ -23,7 +24,9 @@ export interface LinkedNode {
 /**
  * Moves the reading nodes of a course from one Courses content to another, for a material that
  * is replaced by a new upload (an edited HTML page): every roadmap of the course is read, not only
- * the one the page shows, so no node is left pointing at the old content.
+ * the one the page shows, so no node is left pointing at the old content. It only runs inside a
+ * replacement whose screen reports the outcome (the HTML page editor, the node dialog), so none of
+ * its requests raises the global toast.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentRelinkService {
@@ -36,7 +39,7 @@ export class ContentRelinkService {
         forkJoin(
           paths.map(path =>
             this.http
-              .get<ApiResponse<BackendRoadmapResponse>>(path)
+              .get<ApiResponse<BackendRoadmapResponse>>(path, { context: skipErrorToast() })
               .pipe(map(response => backendRoadmapToRoadmap(courseCohortId, response.data))),
           ),
         ),
@@ -67,6 +70,7 @@ export class ContentRelinkService {
           .patch<unknown, BackendContentLinkRequest>(
             `${ROADMAP_API_PREFIX}/nodes/${node.nodeId}/content`,
             body,
+            { context: skipErrorToast() },
           )
           .pipe(map(() => node));
       }),
@@ -77,16 +81,19 @@ export class ContentRelinkService {
   /** Every roadmap of the course; the course route alone when they cannot be listed. */
   private roadmapPaths(courseCohortId: string): Observable<string[]> {
     const course = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}`;
-    return this.http.get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`).pipe(
-      map(response => response?.data ?? []),
-      map(roadmaps =>
-        roadmaps.length
-          ? roadmaps.map(
-              roadmap => `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmap.roadmapId)}`,
-            )
-          : [course],
-      ),
-      catchError(() => of([course])),
-    );
+    return this.http
+      .get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`, { context: skipErrorToast() })
+      .pipe(
+        map(response => response?.data ?? []),
+        map(roadmaps =>
+          roadmaps.length
+            ? roadmaps.map(
+                roadmap =>
+                  `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmap.roadmapId)}`,
+              )
+            : [course],
+        ),
+        catchError(() => of([course])),
+      );
   }
 }

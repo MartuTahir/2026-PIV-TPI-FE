@@ -131,6 +131,28 @@ describe('CourseContentService', () => {
       service.listContents(() => 'c1');
 
       expect(urlOf(http.resourceRequest)).toBe('/course/course-cohorts/c1/contents');
+      expect(typeof http.resourceRequest).toBe('string');
+    });
+
+    it('lists without the global toast for a screen that shows the failure itself', () => {
+      service.listContents(
+        () => 'c1',
+        () => 's1',
+        () => false,
+        { quiet: true },
+      );
+      const request = http.resourceRequest as HttpResourceRequest;
+      expect(request.url).toBe('/course/course-cohorts/c1/contents?course_section_id=s1');
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+      service.listSectionContents(
+        () => 'c1',
+        () => 's1',
+        { quiet: true },
+      );
+      expect((http.resourceRequest as HttpResourceRequest).context?.get(SKIP_ERROR_TOAST)).toBe(
+        true,
+      );
     });
 
     it('lists the content of a section with the courseSectionId query', () => {
@@ -367,7 +389,9 @@ describe('CourseContentService', () => {
       expect(
         http.posts.every(post => post.options?.context?.get(SKIP_CASE_CONVERSION) !== true),
       ).toBe(true);
-      expect(http.getOptions[0]).toBeUndefined();
+      expect(http.getOptions[0]?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+      // Every screen that reads a file shows the failure itself.
+      expect(http.getOptions[0]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(http.deleteOptions[0]).toBeUndefined();
     });
 
@@ -401,8 +425,12 @@ describe('CourseContentService', () => {
 
     it('deletes content by id', async () => {
       await firstValueFrom(service.deleteContent('k1'));
+      await firstValueFrom(service.deleteContent('k2', { quiet: true }));
 
-      expect(http.deletes).toEqual(['/course/course-contents/k1']);
+      expect(http.deletes).toEqual(['/course/course-contents/k1', '/course/course-contents/k2']);
+      expect(http.deleteOptions[0]).toBeUndefined();
+      // A cleanup whose failure the flow absorbs or reports skips the global toast.
+      expect(http.deleteOptions[1]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
