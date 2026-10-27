@@ -31,7 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { errorBody } from '../../../../../core/http';
+import { errorBody, valueOr } from '../../../../../core/http';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -120,7 +120,8 @@ export class RectifyAnswersPageComponent {
     }),
   );
   readonly resource = this.service.resource(this.contentId);
-  readonly items = computed(() => this.resource.value() ?? []);
+  /** The settled answers; empty while loading or failed (the template shows those states first). */
+  readonly items = computed(() => valueOr(this.resource, undefined) ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
       {
