@@ -24,6 +24,7 @@ export class IntegrityReviewService {
   readonly page = signal(0);
   readonly size = signal(10);
 
+  /** The review page shows a failed queue in its own error state, so it raises no global toast. */
   readonly list = this.http.resource<IntegrityReviewList>(() => {
     const params = new URLSearchParams({
       page: String(this.page()),
@@ -32,7 +33,7 @@ export class IntegrityReviewService {
     });
     const challengeId = this.challengeId().trim();
     if (challengeId) params.set('challenge_id', challengeId);
-    return `${INTEGRITY_REVIEW_PATH}?${params.toString()}`;
+    return { url: `${INTEGRITY_REVIEW_PATH}?${params.toString()}`, context: skipErrorToast() };
   });
 
   /**

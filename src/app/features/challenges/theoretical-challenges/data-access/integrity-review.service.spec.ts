@@ -38,9 +38,10 @@ describe('IntegrityReviewService', () => {
 
   it('requests the OPEN queue with server pagination and applies the challenge filter', async () => {
     TestBed.tick();
-    http
-      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
-      .flush({ items: [], page: 0, size: 10, total: 0 });
+    const first = http.expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`);
+    // The page shows a failed queue in its own error state.
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ items: [], page: 0, size: 10, total: 0 });
     flushChallenges();
     await settled();
 

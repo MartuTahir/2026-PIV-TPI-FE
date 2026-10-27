@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
-  GenericButton,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -12,6 +11,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
@@ -21,7 +21,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
   imports: [
     RouterLink,
     GenericBadge,
-    GenericButton,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -29,6 +28,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericSpinner,
     GenericTitle,
     TheoryNavComponent,
+    ErrorStateComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,14 +50,12 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       @if (service.list.isLoading() && !service.list.hasValue()) {
         <generic-spinner [label]="'integrity.loading' | t" />
       } @else if (service.list.error()) {
-        <generic-empty-state
+        <app-error-state
           [title]="'integrity.errorTitle' | t"
           [description]="'integrity.errorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="service.list.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'integrity.retry' | t"
+          (retry)="service.list.reload()"
+        />
       } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
         <generic-empty-state
           [title]="'integrity.emptyTitle' | t"
