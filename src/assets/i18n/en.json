@@ -8203,6 +8203,11 @@
         "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
         "confirm": "Discard"
       },
+      "regenerateConfirm": {
+        "title": "Regenerate question {{ number }}?",
+        "message": "The current question, with the changes you saved to it, is replaced by a new one written from the same fragment. It uses one of the {{ count }} regenerations it has left.",
+        "confirm": "Regenerate"
+      },
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",

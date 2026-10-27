@@ -8175,6 +8175,11 @@
         "message": "A pergunta é descartada e não vai para o banco. Depois você pode colocá-la de volta como pendente.",
         "confirm": "Descartar"
       },
+      "regenerateConfirm": {
+        "title": "Regenerar a pergunta {{ number }}?",
+        "message": "A pergunta atual, com as alterações que você salvou nela, é substituída por uma nova escrita a partir do mesmo fragmento. Usa uma das {{ count }} regenerações que restam.",
+        "confirm": "Regenerar"
+      },
       "pending": "Voltar para pendente",
       "edit": "Editar",
       "limit": "As 3 regenerações desta pergunta já foram usadas.",

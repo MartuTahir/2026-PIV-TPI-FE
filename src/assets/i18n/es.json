@@ -8203,6 +8203,11 @@
         "message": "La pregunta queda descartada y no pasa al banco. Después podés volver a ponerla en pendiente.",
         "confirm": "Descartar"
       },
+      "regenerateConfirm": {
+        "title": "¿Regenerar la pregunta {{ number }}?",
+        "message": "La pregunta actual, con los cambios que le guardaste, se reemplaza por una nueva escrita desde el mismo fragmento. Usa una de las {{ count }} regeneraciones que le quedan.",
+        "confirm": "Regenerar"
+      },
       "pending": "Volver a pendiente",
       "edit": "Editar",
       "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
