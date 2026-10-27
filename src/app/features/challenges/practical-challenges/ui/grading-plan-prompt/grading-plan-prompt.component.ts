@@ -1,42 +1,32 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericCodeBlock,
-  GenericDisclosure,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
+import { promptsMarkdown, readablePolicy } from '../../data-access/llm-grading-prompt.markdown';
 
 /**
- * Review of the prompt an AI item will send, read-only, with the action that approves exactly the
- * version on screen. A plan with AI items only activates once each of these is approved.
+ * Review of the prompt the AI items of a plan will send, read-only, with the action that approves
+ * exactly the versions on screen. The backend keeps one prompt per AI item and evaluates each one
+ * on its own, but the teacher reads them together as one text and approves them in one step. A plan
+ * with AI items only activates once each of these is approved.
  */
 @Component({
   selector: 'app-grading-plan-prompt',
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericCallout,
-    GenericCodeBlock,
-    GenericDisclosure,
-    GenericSkeleton,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericSkeleton, TPipe],
   template: `
     <section class="prompt" [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t">
       <header class="head">
         <h3 class="title">{{ 'rubricAuthoring.gradingPlan.prompt.title' | t }}</h3>
-        <generic-badge size="sm" [tone]="approved() ? 'success' : 'gold'">
+        <generic-badge size="sm" [tone]="draft() ? 'neutral' : approved() ? 'success' : 'gold'">
           {{
-            (approved()
-              ? 'rubricAuthoring.gradingPlan.prompt.approved'
-              : 'rubricAuthoring.gradingPlan.prompt.pending'
+            (draft()
+              ? 'rubricAuthoring.gradingPlan.prompt.draft'
+              : approved()
+                ? 'rubricAuthoring.gradingPlan.prompt.approved'
+                : 'rubricAuthoring.gradingPlan.prompt.pending'
             ) | t
           }}
         </generic-badge>
@@ -51,38 +41,28 @@ import { PlanPromptEntry } from '../../data-access/grading-plan.models';
             {{ 'rubricAuthoring.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else if (entry(); as current) {
-        <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.note' | t }}</p>
-        <generic-disclosure
-          flush
-          [order]="1"
-          [title]="'rubricAuthoring.gradingPlan.prompt.system' | t"
-          [open]="true"
-        >
-          <pre class="text">{{ current.prompt.systemInstructions }}</pre>
-        </generic-disclosure>
-        <generic-disclosure
-          flush
-          [order]="2"
-          [title]="'rubricAuthoring.gradingPlan.prompt.input' | t"
-        >
-          <generic-code-block
-            [code]="current.prompt.inputJson"
-            language="json"
-            [showCopyButton]="false"
-          />
-        </generic-disclosure>
-        <generic-disclosure
-          flush
-          [order]="3"
-          [title]="'rubricAuthoring.gradingPlan.prompt.schema' | t"
-        >
-          <generic-code-block
-            [code]="current.prompt.outputSchemaJson"
-            language="json"
-            [showCopyButton]="false"
-          />
-        </generic-disclosure>
+      } @else if (first(); as current) {
+        <p class="note">
+          {{
+            (draft()
+              ? 'rubricAuthoring.gradingPlan.prompt.draftNote'
+              : 'rubricAuthoring.gradingPlan.prompt.note'
+            ) | t
+          }}
+        </p>
+        @if (entries().length > 1) {
+          <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.perItemNote' | t }}</p>
+        }
+        @if (translated()) {
+          <p class="note">{{ 'llmPromptApproval.policy.note' | t }}</p>
+        }
+        <div
+          class="text document"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'llmPromptApproval.document.label' | t"
+          [textContent]="markdown()"
+        ></div>
         <footer class="foot">
           <span class="meta">
             {{
@@ -97,12 +77,12 @@ import { PlanPromptEntry } from '../../data-access/grading-plan.models';
               }}
             }
           </span>
-          @if (!approved()) {
+          @if (!approved() && !draft()) {
             <generic-button
               variant="primary"
               size="sm"
               [disabled]="approving()"
-              (click)="approve.emit(current)"
+              (click)="approve.emit(pending())"
             >
               {{
                 (approving()
@@ -120,15 +100,47 @@ import { PlanPromptEntry } from '../../data-access/grading-plan.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanPromptComponent {
-  /** The prompt of the item, or null while it is not loaded. */
-  readonly entry = input<PlanPromptEntry | null>(null);
+  /** The prompts of every AI item of the plan, in the order of the plan; empty while not loaded. */
+  readonly entries = input<readonly PlanPromptEntry[]>([]);
+  /** The weight each AI item has in the plan, by item id. */
+  readonly weights = input<ReadonlyMap<string, number>>(new Map());
   readonly loading = input(false);
   readonly failed = input(false);
-  /** An approval of this prompt is in flight. */
+  /** The approval of the pending prompts is in flight. */
   readonly approving = input(false);
+  /** The prompts are a live preview of the unsaved plan: they are approved when the plan is saved. */
+  readonly draft = input(false);
 
-  readonly approve = output<PlanPromptEntry>();
+  /** The prompts that still wait for approval, which the button approves together. */
+  readonly approve = output<readonly PlanPromptEntry[]>();
   readonly retry = output<void>();
 
-  readonly approved = computed(() => this.entry()?.prompt.approvalStatus === 'APPROVED');
+  private readonly i18n = inject(I18nPort);
+
+  readonly first = computed(() => this.entries()[0] ?? null);
+  readonly pending = computed(() =>
+    this.entries().filter(entry => entry.prompt.approvalStatus !== 'APPROVED'),
+  );
+  readonly approved = computed(() => this.entries().length > 0 && this.pending().length === 0);
+
+  /** The prompts as one Markdown text, in the language of the screen. */
+  readonly markdown = computed(() => {
+    this.i18n.lang();
+    const entries = this.entries();
+    return promptsMarkdown(
+      entries.map(entry => entry.prompt),
+      (key, params) => this.i18n.t(key, params),
+      index => this.weights().get(entries[index].itemId) ?? null,
+    );
+  });
+
+  /** The rules on screen are a translation of the original text the model receives. */
+  readonly translated = computed(() => {
+    this.i18n.lang();
+    const current = this.first();
+    return (
+      !!current &&
+      readablePolicy(current.prompt, (key, params) => this.i18n.t(key, params)) !== null
+    );
+  });
 }

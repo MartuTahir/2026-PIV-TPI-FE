@@ -76,7 +76,9 @@ describe('toImportedItem (HU87, contract section 9)', () => {
   });
 
   it('HU91 - carries the cohort of the request in the origin when the page knows it', () => {
-    expect(toImportedItem(question({ position: 2 }), 'req-1', 'c-1')).toMatchObject({
+    expect(
+      toImportedItem(question({ position: 2 }), 'req-1', { courseCohortId: 'c-1' }),
+    ).toMatchObject({
       origin: { generationRequestId: 'req-1', position: 2, courseCohortId: 'c-1' },
     });
   });
@@ -99,15 +101,50 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     });
   });
 
+  it('OPEN_ANSWER leaves the AI correction out unless the caller decides it', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1'),
+    ).not.toHaveProperty('aiCorrection');
+  });
+  it('OPEN_ANSWER carries the AI correction when the caller turns it on', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1', {
+        courseCohortId: 'c-1',
+        aiCorrection: true,
+      }),
+    ).toMatchObject({ aiCorrection: true });
+  });
+  it('OPEN_ANSWER carries the professor choice when the AI correction is turned off', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1', {
+        courseCohortId: 'c-1',
+        aiCorrection: false,
+      }),
+    ).toMatchObject({ aiCorrection: false });
+  });
+  it.each(['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'] as const)(
+    '%s never carries the AI correction',
+    type => {
+      expect(
+        toImportedItem(question({ type }), 'req-1', { courseCohortId: 'c-1', aiCorrection: true }),
+      ).not.toHaveProperty('aiCorrection');
+    },
+  );
   it('HU110 - sends the chosen categories with the new question', () => {
-    expect(toImportedItem(question(), 'req-1', 'c-1', [3, 5])).toMatchObject({
+    expect(
+      toImportedItem(question(), 'req-1', { courseCohortId: 'c-1', categoryIds: [3, 5] }),
+    ).toMatchObject({
       categoryIds: [3, 5],
     });
   });
 
   it('HU110 - without chosen categories the body has none: no category is the default', () => {
-    expect(toImportedItem(question(), 'req-1', 'c-1', [])).not.toHaveProperty('categoryIds');
-    expect(toImportedItem(question(), 'req-1', 'c-1')).not.toHaveProperty('categoryIds');
+    expect(
+      toImportedItem(question(), 'req-1', { courseCohortId: 'c-1', categoryIds: [] }),
+    ).not.toHaveProperty('categoryIds');
+    expect(toImportedItem(question(), 'req-1', { courseCohortId: 'c-1' })).not.toHaveProperty(
+      'categoryIds',
+    );
   });
 
   it('leaves out a type the bank cannot hold', () => {
@@ -253,7 +290,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('sends the item in snake_case with its origin and cohort', () => {
     service
-      .importItem(toImportedItem(question({ position: 3 }), 'req-1', 'course-1')!, 'course-1')
+      .importItem(
+        toImportedItem(question({ position: 3 }), 'req-1', { courseCohortId: 'course-1' })!,
+        'course-1',
+      )
       .subscribe();
 
     // HU111: the question lands in the bank of the course of the generation request.
@@ -310,7 +350,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
   ): (() => ImportedItem | undefined) => {
     let imported: ImportedItem | undefined;
     service
-      .importItem(toImportedItem(question(), 'req-1', 'course-1', categoryIds)!, 'course-1')
+      .importItem(
+        toImportedItem(question(), 'req-1', { courseCohortId: 'course-1', categoryIds })!,
+        'course-1',
+      )
       .subscribe(value => (imported = value));
     http
       .expectOne('/api/theoretical-challenge/items?cohortId=course-1')
@@ -320,7 +363,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('HU110 - sends the chosen categories in snake_case with the new question', () => {
     service
-      .importItem(toImportedItem(question(), 'req-1', 'course-1', [3, 5])!, 'course-1')
+      .importItem(
+        toImportedItem(question(), 'req-1', { courseCohortId: 'course-1', categoryIds: [3, 5] })!,
+        'course-1',
+      )
       .subscribe();
 
     const request = http.expectOne('/api/theoretical-challenge/items?cohortId=course-1');
@@ -394,9 +440,7 @@ describe('toImportedItem, the five types that use the course material (T07 secti
     const item = toImportedItem(
       question({ type: 'MATCHING', options: undefined, correctOptionIndex: undefined, pairs }),
       'req-1',
-      undefined,
-      [],
-      last,
+      { random: last },
     );
 
     expect(item).toMatchObject({ type: 'MATCHING', criterion: { pairs } });
@@ -410,9 +454,7 @@ describe('toImportedItem, the five types that use the course material (T07 secti
     const item = toImportedItem(
       question({ type: 'ORDERING', options: undefined, orderedItems }),
       'req-1',
-      undefined,
-      [],
-      last,
+      { random: last },
     );
 
     expect(item?.criterion).toEqual({ order: orderedItems });

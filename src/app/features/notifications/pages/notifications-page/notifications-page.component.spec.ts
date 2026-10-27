@@ -70,6 +70,17 @@ class HttpStub {
     return of(body as T);
   }
 
+  /** Idle resource for the queries the page pulls in (system settings, managed cohorts). */
+  resource(): unknown {
+    return {
+      value: signal(undefined),
+      hasValue: () => false,
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    };
+  }
+
   patch<T>(): Observable<T> {
     return of(undefined as T);
   }

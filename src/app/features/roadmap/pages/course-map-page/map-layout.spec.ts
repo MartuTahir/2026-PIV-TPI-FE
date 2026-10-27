@@ -4,6 +4,7 @@ import { flatRule, ruleGroup, ruleLeaf } from '../../domain/rule-tree';
 import {
   EDGE_ANCHOR_GAP,
   edgeGeometry,
+  layoutCollapsedRing,
   layoutForceNodes,
   layoutUnitCircles,
   NODE_RADIUS,
@@ -31,6 +32,30 @@ function expectNoOverlap(points: readonly { x: number; y: number }[]): void {
 }
 
 describe('map-layout', () => {
+  describe('layoutCollapsedRing', () => {
+    it('orders the collapsed units around one circle, without overlaps', () => {
+      const ids = ['u1', 'u2', 'u3', 'u4', 'u5'];
+      const centers = layoutCollapsedRing(ids);
+
+      const points = ids.map(id => centers.get(id)!);
+      const radius = Math.hypot(points[0].x, points[0].y);
+      for (const point of points) {
+        expect(Math.hypot(point.x, point.y)).toBeCloseTo(radius, 5);
+      }
+
+      for (let index = 0; index < points.length; index++) {
+        const next = points[(index + 1) % points.length];
+        expect(Math.hypot(next.x - points[index].x, next.y - points[index].y)).toBeGreaterThan(
+          2 * 58,
+        );
+      }
+    });
+
+    it('keeps a single collapsed unit at the centre', () => {
+      expect(layoutCollapsedRing(['only'])).toEqual(new Map([['only', { x: 0, y: 0 }]]));
+    });
+  });
+
   describe('layoutForceNodes', () => {
     const ids = ['hub', ...Array.from({ length: 11 }, (_, index) => `n-${index}`)];
     const pairs: NodePair[] = ids.slice(1).map(id => ({ from: 'hub', to: id }));
@@ -84,11 +109,10 @@ describe('map-layout', () => {
   });
 
   describe('unitRadiusOf', () => {
-    it('grows with the number of nodes and with how far the layout spread them', () => {
-      expect(unitRadiusOf(12, 0)).toBeGreaterThan(unitRadiusOf(2, 0));
-      expect(unitRadiusOf(2, 900)).toBeGreaterThan(unitRadiusOf(2, 100));
+    it('wraps how far the layout spread the nodes, with a floor for an empty unit', () => {
+      expect(unitRadiusOf(900)).toBeGreaterThan(unitRadiusOf(100));
       // A unit always has room for its title, even when it has no nodes.
-      expect(unitRadiusOf(0, 0)).toBeGreaterThan(0);
+      expect(unitRadiusOf(0)).toBeGreaterThan(0);
     });
   });
 

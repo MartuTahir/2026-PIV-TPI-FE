@@ -1,0 +1,164 @@
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject, resource, untracked, type ResourceRef } from '@angular/core';
+
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type {
+  CoursePool,
+  CourseCreditScope,
+  CourseCreditQuery,
+  CourseCreditStudentQuery,
+  CourseCreditHistoryQuery,
+  ProfessorCreditSummary,
+  ProfessorCreditStudent,
+  ProfessorCreditStudentPage,
+  ProfessorCreditHistory,
+} from './course-ai-credit.models';
+
+/** Four read-only cohort endpoints. Never calls ADMIN or budget mutation APIs. */
+/**
+ * Students per credit page: the contract maximum, so a course of about 150 students loads in two
+ * reads and the pages can search, sort and paginate every student on the client.
+ */
+const STUDENTS_PAGE_LIMIT = '100';
+
+@Injectable({ providedIn: 'root' })
+export class CourseAiCreditsService {
+  private readonly http = inject(HttpGenericService);
+
+  poolResource(
+    query: () => CourseCreditScope | undefined,
+  ): HttpResourceRef<CoursePool | undefined> {
+    return this.http.resource<CoursePool>(() => {
+      const q = query();
+      return q?.subjectId && q.cohortId
+        ? {
+            url: '/llm/courses/' + encodeURIComponent(q.cohortId) + '/ai-budget/credits',
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  summaryResource(
+    query: () => CourseCreditQuery | undefined,
+  ): HttpResourceRef<ProfessorCreditSummary | undefined> {
+    return this.readResource(query, '', q => ({ ...this.dates(q), granularity: q.granularity }));
+  }
+  studentsResource(
+    query: () =>
+      | (CourseCreditQuery & { cursor?: string; seenCursors?: readonly (string | undefined)[] })
+      | undefined,
+  ): HttpResourceRef<ProfessorCreditStudentPage | undefined> {
+    return this.readResource<NonNullable<ReturnType<typeof query>>, ProfessorCreditStudentPage>(
+      query,
+      '/students',
+      q => ({
+        ...this.dates(q),
+        granularity: q.granularity,
+        limit: STUDENTS_PAGE_LIMIT,
+        ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+      }),
+      page => {
+        const current = untracked(query);
+        if (
+          page.nextCursor !== null &&
+          (page.nextCursor === current?.cursor || current?.seenCursors?.includes(page.nextCursor))
+        )
+          throw new Error('Repeated student credit cursor');
+        return page;
+      },
+    );
+  }
+  /** Re-read the loaded window using fresh opaque cursors; publish it atomically. */
+  studentsSnapshotResource(
+    query: () => { query: CourseCreditQuery; pageCount: number; revision: number } | undefined,
+  ): ResourceRef<{ page: ProfessorCreditStudentPage; cursor?: string }[] | undefined> {
+    return resource({
+      params: query,
+      loader: async ({ params: request, abortSignal }) => {
+        const pages: { page: ProfessorCreditStudentPage; cursor?: string }[] = [];
+        const visited = new Set<string>();
+        let cursor: string | undefined;
+        for (let index = 0; index < request.pageCount; index++) {
+          abortSignal.throwIfAborted();
+          const page = await firstValueFrom(
+            this.http
+              .get<ProfessorCreditStudentPage>(this.base(request.query.cohortId) + '/students', {
+                params: {
+                  ...this.dates(request.query),
+                  granularity: request.query.granularity,
+                  limit: STUDENTS_PAGE_LIMIT,
+                  ...(cursor === undefined ? {} : { cursor }),
+                },
+                context: this.quiet(),
+              })
+              .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
+            { defaultValue: undefined },
+          );
+          abortSignal.throwIfAborted();
+          if (!page) throw new Error('Missing student credit report');
+          if (page.courseCohortId !== request.query.cohortId)
+            throw new Error('Unexpected cohort in credit report');
+          pages.push({ page, cursor });
+          if (page.nextCursor === null) break;
+          if (visited.has(page.nextCursor)) throw new Error('Repeated student credit cursor');
+          visited.add(page.nextCursor);
+          cursor = page.nextCursor;
+        }
+        return pages;
+      },
+    });
+  }
+  studentResource(
+    query: () => CourseCreditStudentQuery | undefined,
+  ): HttpResourceRef<ProfessorCreditStudent | undefined> {
+    return this.http.resource<ProfessorCreditStudent>(() => {
+      const q = query();
+      return q?.subjectId && q.cohortId && q.studentId
+        ? {
+            url: `${this.base(q.cohortId)}/students/${encodeURIComponent(q.studentId)}`,
+            params: { ...this.dates(q), granularity: q.granularity },
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  historyResource(
+    query: () => (CourseCreditHistoryQuery & { cursor?: string }) | undefined,
+  ): HttpResourceRef<ProfessorCreditHistory | undefined> {
+    return this.readResource(query, '/history', q => ({
+      ...this.dates(q),
+      view: q.view,
+      limit: '20',
+      ...(q.studentId ? { student_id: q.studentId } : {}),
+      ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+    }));
+  }
+  private readResource<Q extends CourseCreditScope, T>(
+    query: () => Q | undefined,
+    suffix: string,
+    params: (q: Q) => Record<string, string>,
+    validate?: (value: T) => T,
+  ): HttpResourceRef<T | undefined> {
+    return this.http.resource<T>(
+      () => {
+        const q = query();
+        return q?.subjectId && q.cohortId
+          ? { url: this.base(q.cohortId) + suffix, params: params(q), context: this.quiet() }
+          : undefined;
+      },
+      validate ? { parse: value => validate(value as T) } : undefined,
+    );
+  }
+  private dates(q: CourseCreditScope): Record<string, string> {
+    return { ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+  }
+  private base(cohortId: string): string {
+    return `/llm/courses/${encodeURIComponent(cohortId)}/ai-consumption/credits`;
+  }
+  private quiet(): HttpContext {
+    return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  }
+}

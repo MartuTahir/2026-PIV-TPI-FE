@@ -137,7 +137,7 @@ export class IngestionEventsTableComponent {
       sourceTeam: event.sourceTeam,
       topic: event.topic,
       // The table sorts by this value, so the column sorts by what is shown.
-      eventType: eventLabel(event.eventType),
+      eventType: eventLabel(event.eventType, this.i18n),
       eventTypeCode: event.eventType,
       producer: event.producer,
       occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),

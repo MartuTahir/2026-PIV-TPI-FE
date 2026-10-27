@@ -66,6 +66,15 @@ export interface ChangeParticipantStatusRequest {
 }
 
 /**
+ * Payload sent to withdraw (`active: false`) or reactivate (`active: true`) a teaching-staff
+ * assignment (`PATCH .../professors/{professorId}`). Students go through their enrollment instead.
+ */
+export interface UpdateCohortProfessorStatusRequest {
+  active: boolean;
+  reason?: string;
+}
+
+/**
  * Endpoint templates for cohort participants.
  * Placeholders `{cohortId}` and `{participantId}` are interpolated at call site.
  */
@@ -76,6 +85,8 @@ export const COHORT_PARTICIPANT_GROUP_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/group';
 export const COHORT_PARTICIPANT_STATUS_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/status';
+export const COHORT_PROFESSOR_ENDPOINT =
+  '/course/course-cohorts/{cohortId}/professors/{professorId}';
 
 /** Fallback page size for the participants listing. */
 export const PARTICIPANTS_DEFAULT_PAGE_SIZE = 10;

@@ -36,6 +36,7 @@ export class NotificationPreferencesService {
 
   private readonly categoriesState = signal<Record<string, boolean>>({ ...DEFAULT_CATEGORIES });
   private readonly soundEnabledState = signal<boolean>(true);
+  private readonly chatSoundEnabledState = signal<boolean>(true);
   private readonly isLoadedState = signal<boolean>(false);
   private readonly isLoadingState = signal<boolean>(false);
 
@@ -44,6 +45,9 @@ export class NotificationPreferencesService {
 
   /** Readonly signal of global notification sound setting. */
   readonly soundEnabled = this.soundEnabledState.asReadonly();
+
+  /** Readonly signal of the chat chime setting. It does not follow the global sound. */
+  readonly chatSoundEnabled = this.chatSoundEnabledState.asReadonly();
 
   /** Whether preferences have been loaded from the backend. */
   readonly isLoaded = this.isLoadedState.asReadonly();
@@ -59,6 +63,7 @@ export class NotificationPreferencesService {
   reset(): void {
     this.categoriesState.set({ ...DEFAULT_CATEGORIES });
     this.soundEnabledState.set(true);
+    this.chatSoundEnabledState.set(true);
     this.isLoadedState.set(false);
     this.isLoadingState.set(false);
     this.soundEngine.setUserSoundEnabled(true);
@@ -147,6 +152,13 @@ export class NotificationPreferencesService {
     this.soundEngine.setUserSoundEnabled(enabled);
   }
 
+  /**
+   * Updates the chat chime setting optimistically.
+   */
+  setChatSoundEnabled(enabled: boolean): void {
+    this.chatSoundEnabledState.set(enabled);
+  }
+
   private applyResponse(response: NotificationPreferencesResponse): void {
     if (response) {
       if (response.categories) {
@@ -158,6 +170,7 @@ export class NotificationPreferencesService {
       const sound = response.sound_enabled ?? true;
       this.soundEnabledState.set(sound);
       this.soundEngine.setUserSoundEnabled(sound);
+      this.chatSoundEnabledState.set(response.chat_sound_enabled ?? true);
     }
   }
 }

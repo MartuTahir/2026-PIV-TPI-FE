@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
+import { isAssetLoadCancelled } from './asset-load-cancelled';
 import type { AvatarBuild } from './avatar-modular.service';
 import type { View } from './camera-controller';
 import type { Avatar } from '../domain/world-gen/world-gen';
@@ -106,7 +107,8 @@ export class CharacterController {
       // Run with Shift: Running_A/B from the same GLB; if missing, it runs with the walk one.
       this.runClip = mclips.find(c => /run/i.test(c.name)) ?? this.walkClip;
       this.idleClip = gclips.find(c => /idle/i.test(c.name)) ?? null;
-    } catch {
+    } catch (error) {
+      if (isAssetLoadCancelled(error)) throw error;
       this.walkClip = null;
       this.runClip = null;
       this.idleClip = null;
@@ -193,11 +195,10 @@ export class CharacterController {
     const qf = x / this.sx - rf / 2;
     const yf = -qf - rf;
     let q = Math.round(qf);
-    let y = Math.round(yf);
+    const y = Math.round(yf);
     let r = Math.round(rf);
     if (Math.abs(q - qf) > Math.abs(y - yf) && Math.abs(q - qf) > Math.abs(r - rf)) q = -y - r;
-    else if (Math.abs(y - yf) > Math.abs(r - rf)) y = -q - r;
-    else r = -q - y;
+    else if (Math.abs(y - yf) <= Math.abs(r - rf)) r = -q - y;
     return `${q},${r}`;
   }
 

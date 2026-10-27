@@ -174,8 +174,9 @@ describe('CohortGradesPageComponent', () => {
     expect(host.querySelector('.title-row .help-trigger')?.getAttribute('aria-label')).toBe(
       'Cómo se calculan las calificaciones',
     );
-    expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
+    // Both views stay rendered (phones always get the cards); the selected one is shown.
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).toBeNull();
     expect(host.querySelector('generic-pagination')).toBeNull();
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Se muestran 2 alumnos.');
   });
@@ -187,8 +188,8 @@ describe('CohortGradesPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host.querySelector('app-cohort-grades-cards')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-table')).toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).toBeNull();
     expect(localStorage.getItem('tpi.view.courses.grades')).toBe('cards');
   });
 
@@ -241,6 +242,7 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.selectedStudentId()).toBe('u24');
     expect(fixture.componentInstance.challengeId()).toBe('c1');
+    expect(fixture.componentInstance.challengeFilter()).toBe('c1');
   });
 
   it('narrows the displayed grade details to the selected challenge without dropping students', async () => {
@@ -269,7 +271,7 @@ describe('CohortGradesPageComponent', () => {
     expect(page.shownPageRows()[0].passedChallenges).toBe(1);
     expect(page.columns()).toHaveLength(2);
 
-    page.challengeId.set('c2');
+    page.challengeFilter.set('c2');
     fixture.detectChanges();
     expect(page.visibleRows()).toHaveLength(2);
     expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
@@ -449,6 +451,30 @@ describe('CohortGradesPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
       queryParams: { cohortId: 'cohort-1' },
     });
+  });
+
+  it('keeps the challenge filter and the challengeId query param in step', async () => {
+    await render();
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    page.setChallengeFilter('c1');
+    expect(page.challengeFilter()).toBe('c1');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { challengeId: 'c1' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
+
+    page.clearFilters();
+    expect(page.challengeFilter()).toBe('');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { challengeId: null } }),
+    );
   });
 
   it('hides the correction shortcuts from a course manager', async () => {

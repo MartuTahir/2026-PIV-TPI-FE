@@ -16,11 +16,12 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { WhitelistableRole } from '../../data-access/admin-users.model';
-import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -37,10 +38,11 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
   imports: [
     NgTemplateOutlet,
     ReactiveFormsModule,
-    SidePanelComponent,
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDrawer,
     GenericInput,
     GenericRadioGroup,
     GenericTitle,
@@ -58,7 +60,7 @@ export class UserCreatePageComponent {
   private readonly permissions = inject(PermissionsService);
   protected readonly i18n = inject(I18nPort);
 
-  /** Renders as a side panel next to the users table and emits `created` instead of navigating. */
+  /** Renders as a drawer over the users table and emits `created` instead of navigating. */
   readonly embedded = input(false);
   readonly created = output();
   readonly cancelled = output();

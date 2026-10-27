@@ -13,10 +13,22 @@ import {
 import { formatDate } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
+import {
+  concatMap,
+  from,
+  map,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   GenericButton,
+  GenericCallout,
+  GenericChatMessage,
   GenericEmptyState,
   GenericPopover,
   GenericSkeleton,
@@ -25,6 +37,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -37,11 +50,21 @@ import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-p
 import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import {
+  ChatStreamEvent,
+  ChatTokens,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '../../data-access/chat-stream';
+import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
   COURSE_FUNCTIONS,
+  DISABLED_EVALUATOR_STATE,
   EMPTY_DRAFT,
+  EvaluatorDeployment,
+  freeEvaluatorSlot,
   FunctionDraft,
   isGraderUnassigned,
   isModerationUnassigned,
@@ -51,10 +74,12 @@ import {
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
   ModelChoice,
+  NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
+import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
   CourseFunctionState,
   EvaluatorState,
@@ -80,6 +105,15 @@ function readable(
   return !resource.isLoading() || resource.value() !== undefined;
 }
 
+/** The function whose test chat is open, and the model it is probing. */
+interface OpenFunctionChat {
+  readonly fn: LlmFunction;
+  readonly ref: string;
+  readonly modelLabel: string;
+  /** Null until a discovered model is registered on the first message; then it is reused. */
+  readonly deploymentId: string | null;
+}
+
 /**
  * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
  * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
@@ -90,6 +124,7 @@ function readable(
   imports: [
     ChatModerationCardComponent,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
@@ -109,6 +144,7 @@ export class LlmFunctionsPanelComponent {
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
 
@@ -200,6 +236,43 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
+  /**
+   * The candidates the last evaluator proposal found holding the three slots, the one in use left
+   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   */
+  readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
+  /** The last evaluator proposal found the three candidate slots taken. */
+  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
+
+  /** The administrator chat: one function at a time, opened from "Probar en chat". */
+  private readonly chatTarget = signal<OpenFunctionChat | null>(null);
+  private readonly chatMessages = signal<GenericChatMessage[]>([]);
+  private readonly chatSending = signal(false);
+  private readonly chatError = signal<string | null>(null);
+  private readonly chatTokens = signal<ChatTokens | null>(null);
+  private chatSubscription: Subscription | null = null;
+  /** Turn counter: every question and reply gets its own id, and late events from an old one are ignored. */
+  private chatTurn = 0;
+  /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+  private chatFinished = true;
+  readonly chatStates = computed<Partial<Record<LlmFunction, FunctionChatState>>>(() => {
+    const target = this.chatTarget();
+    if (!target) {
+      return {};
+    }
+    return {
+      [target.fn]: {
+        ref: target.ref,
+        modelLabel: target.modelLabel,
+        // The state travels as signals: streaming an answer changes them without changing this
+        // object, so the card that holds the chat is not re-rendered on every delta.
+        messages: this.chatMessages.asReadonly(),
+        sending: this.chatSending.asReadonly(),
+        error: this.chatError.asReadonly(),
+        tokens: this.chatTokens.asReadonly(),
+      },
+    };
+  });
   private discoveryContext = '';
   private readonly discoveryRequests = new Map<string, symbol>();
 
@@ -272,6 +345,16 @@ export class LlmFunctionsPanelComponent {
       for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(scope, card, context));
       }
+    });
+
+    // The open chat belongs to the scope it was opened in: switching between the platform and a
+    // course must not send the next message to the model of the previous one.
+    effect(() => {
+      this.scope();
+      untracked(() => {
+        this.cancelChat();
+        this.slotHolders.set([]);
+      });
     });
   }
 
@@ -453,6 +536,200 @@ export class LlmFunctionsPanelComponent {
   }
 
   /**
+   * "Probar en chat": opens the test chat of a function and model. The model is registered on the
+   * first message if it only came from discovery.
+   *
+   * @param fn the function whose card is open
+   * @param ref selector value
+   */
+  openChat(fn: LlmFunction, ref: string): void {
+    // The test chat talks to the administration route with a model registered on the platform.
+    // A course deployment is not documented there, so a course never offers it.
+    if (this.isCourse()) {
+      return;
+    }
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return;
+    }
+    this.cancelChat();
+    this.chatTarget.set({
+      fn,
+      ref,
+      modelLabel: `${choice.providerName} · ${choice.modelId}`,
+      deploymentId: choice.deploymentId ?? null,
+    });
+    this.chatError.set(null);
+  }
+
+  /** Closes the test chat of a function and drops its conversation. */
+  closeChat(fn: LlmFunction): void {
+    // Another function's chat may be the open one: a stale close must not cancel it.
+    if (this.chatTarget()?.fn !== fn) {
+      return;
+    }
+    this.cancelChat();
+  }
+
+  /**
+   * Sends one test message: registers the model if needed, then streams the provider answer.
+   * Failures stay in the chat as a banner; the rest of the screen keeps working.
+   *
+   * @param message what to ask the model
+   */
+  sendChat(message: string): void {
+    const target = this.chatTarget();
+    const text = message.trim();
+    if (!target || !text || this.chatSending()) {
+      return;
+    }
+    this.chatSending.set(true);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+    // Every turn owns its ids: GenericChat tracks by id, and a repeated one would break the log.
+    this.chatTurn += 1;
+    const turn = this.chatTurn;
+    this.chatFinished = false;
+    this.chatMessages.update(current => [
+      ...current,
+      { id: `chat-question-${turn}`, text, from: 'me' },
+      { id: `chat-reply-${turn}`, text: '', from: 'them' },
+    ]);
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = this.deploymentFor(target)
+      .pipe(
+        switchMap(deploymentId => this.models.chatStream(deploymentId, text)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: event => this.applyChatEvent(event, turn),
+        error: (failure: unknown) => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
+          this.chatFinished = true;
+          this.chatSending.set(false);
+          this.chatError.set(this.chatErrorMessage(failure));
+          this.removeEmptyReply();
+        },
+        complete: () => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
+          // A stream can close without `done` (a proxy timeout, llm-service ending early): the
+          // reply must say so instead of leaving an empty bubble forever.
+          this.fillEmptyReply();
+          this.chatFinished = true;
+          this.chatSending.set(false);
+        },
+      });
+  }
+
+  /**
+   * @param target the open chat
+   * @returns the deployment to talk to, registering the model the first time when it only came
+   *          from discovery so later turns reuse it instead of registering it again
+   */
+  private deploymentFor(target: OpenFunctionChat): Observable<string> {
+    if (target.deploymentId) {
+      return of(target.deploymentId);
+    }
+    return this.registered([target.ref]).pipe(
+      map(([deploymentId]) => {
+        this.chatTarget.update(current =>
+          current?.fn === target.fn && current.ref === target.ref
+            ? { ...current, deploymentId }
+            : current,
+        );
+        // The pickers still show the model as discovered: refresh them so saving after a test
+        // chat reuses this deployment instead of registering the model again.
+        this.cards.reload();
+        return deploymentId;
+      }),
+    );
+  }
+
+  private applyChatEvent(event: ChatStreamEvent, turn: number): void {
+    if (turn !== this.chatTurn || this.chatFinished) {
+      return;
+    }
+    switch (event.type) {
+      case 'delta':
+        this.chatMessages.update(current => {
+          const last = current[current.length - 1];
+          if (last?.from !== 'them') {
+            return current;
+          }
+          return [...current.slice(0, -1), { ...last, text: last.text + event.text }];
+        });
+        return;
+      case 'done':
+        if (event.tokens) {
+          this.chatTokens.set(event.tokens);
+        }
+        this.fillEmptyReply();
+        this.chatFinished = true;
+        this.chatSending.set(false);
+        return;
+      case 'error':
+        // The provider message is generic and the backend's text is never shown to a person: it is
+        // logged for diagnosis and the screen keeps the agreed text of the failure.
+        this.logger.warn('The provider ended the test chat with an error', {
+          message: event.message,
+        });
+        this.chatFinished = true;
+        this.chatSending.set(false);
+        this.chatError.set(this.i18n.t('admin.llm.functions.chat.error'));
+        this.removeEmptyReply();
+        return;
+    }
+  }
+
+  /** A failed reply with no text left must not keep an empty bubble. */
+  private removeEmptyReply(): void {
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text ? current.slice(0, -1) : current;
+    });
+  }
+
+  /** A stream that ended without text says so, instead of leaving an empty reply. */
+  private fillEmptyReply(): void {
+    const empty = this.i18n.t('admin.llm.functions.chat.empty');
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text
+        ? [...current.slice(0, -1), { ...last, text: empty }]
+        : current;
+    });
+  }
+
+  private chatErrorMessage(failure: unknown): string {
+    // The empty message never reaches the network (the composer checks it), but if another caller
+    // sends one the banner must not blame the provider for it.
+    if (failure instanceof EmptyChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.emptyMessage');
+    }
+    if (failure instanceof LongChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.tooLong', { max: MAX_CHAT_MESSAGE_LENGTH });
+    }
+    return this.problemText(toProviderProblem(failure));
+  }
+
+  private cancelChat(): void {
+    // A new turn invalidates anything still in flight: a late delta must not reach the next chat.
+    this.chatTurn += 1;
+    this.chatFinished = true;
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = null;
+    this.chatSending.set(false);
+    this.chatTarget.set(null);
+    this.chatMessages.set([]);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+  }
+
+  /**
    * Registers the models that are only discovered, then saves the function.
    *
    * @param fn the function
@@ -460,30 +737,39 @@ export class LlmFunctionsPanelComponent {
    */
   save(fn: LlmFunction, draft: FunctionDraft): void {
     const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    const proposesEvaluator = fn === 'EVALUATOR' && !this.isCourse() && !!draft.principal;
     this.setBusy(fn, true);
-    this.registered(refs)
-      .pipe(
-        switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
-          this.setBusy(fn, false);
-          this.toast.success(this.savedTitle(fn), this.savedBody(fn));
-          this.reload(fn);
-        },
-        error: (failure: unknown) => {
-          this.setBusy(fn, false);
-          this.toastProblem(
-            toProviderProblem(failure),
-            this.isCourse()
-              ? 'admin.llm.functions.toast.courseConfigurationFailed'
-              : 'admin.llm.functions.toast.assignmentFailed',
-          );
-          this.cards.reload();
-        },
-      });
+    if (proposesEvaluator) {
+      this.slotHolders.set([]);
+    }
+    const saved = proposesEvaluator
+      ? this.proposedEvaluator(refs[0])
+      : this.registered(refs).pipe(
+          switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
+        );
+    saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
+        this.setBusy(fn, false);
+        this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+        this.reload(fn);
+      },
+      error: (failure: unknown) => {
+        this.setBusy(fn, false);
+        if (failure instanceof NoFreeEvaluatorSlotError) {
+          // Nothing was registered: the banner asks to drop a candidate instead of a toast.
+          this.slotHolders.set(failure.droppable);
+          return;
+        }
+        this.toastProblem(
+          toProviderProblem(failure),
+          this.isCourse()
+            ? 'admin.llm.functions.toast.courseConfigurationFailed'
+            : 'admin.llm.functions.toast.assignmentFailed',
+        );
+        this.cards.reload();
+      },
+    });
   }
 
   /** @param fn function to give back to the platform configuration */
@@ -545,6 +831,7 @@ export class LlmFunctionsPanelComponent {
       .subscribe({
         next: () => {
           this.setBusy('EVALUATOR', false);
+          this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
         },
@@ -679,6 +966,50 @@ export class LlmFunctionsPanelComponent {
     );
   }
 
+  /**
+   * Proposes a platform evaluator. llm-service only calibrates a deployment that holds a candidate
+   * slot, which a model registered through `/models` never does: a model already in a slot is
+   * reused, any other one is registered in a free slot, never in a held one (that would archive
+   * its candidate, maybe the evaluator in use).
+   *
+   * @param ref selector value of the model
+   * @returns the proposed candidate; `NoFreeEvaluatorSlotError` when the three slots are taken
+   */
+  private proposedEvaluator(ref: string): Observable<EvaluatorDeployment> {
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return throwError(() => new Error(`Unknown model ${ref}`));
+    }
+    const active = this.activeEvaluator.error() ? null : (this.activeEvaluator.value() ?? null);
+    return this.models.listEvaluatorCandidates().pipe(
+      switchMap(candidates => {
+        const held = candidates.find(
+          candidate =>
+            candidate.candidateSlot !== null &&
+            candidate.candidateSlot !== undefined &&
+            candidate.state !== DISABLED_EVALUATOR_STATE &&
+            (candidate.id === choice.deploymentId ||
+              (candidate.credentialId === choice.credentialId &&
+                candidate.modelId === choice.modelId)),
+        );
+        if (held) {
+          return of(held.id);
+        }
+        const slot = freeEvaluatorSlot(candidates, active);
+        if (slot === null) {
+          const droppable = candidates.filter(
+            candidate => candidate.id !== active?.id && candidate.state !== 'ACTIVE',
+          );
+          return throwError(() => new NoFreeEvaluatorSlotError(droppable));
+        }
+        return this.models
+          .createEvaluatorCandidate(choice.credentialId, choice.modelId, slot)
+          .pipe(map(candidate => candidate.id));
+      }),
+      switchMap(deploymentId => this.models.proposeEvaluator(deploymentId)),
+    );
+  }
+
   private persist(
     fn: LlmFunction,
     principal: string,
@@ -765,17 +1096,32 @@ export class LlmFunctionsPanelComponent {
   }
 
   private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.problemText(problem, fallbackKey),
+    );
+  }
+
+  /**
+   * The text of a failed call, shared by the toast and the chat banner so both explain the same
+   * failure the same way (the provider limit and the rate limit have their own copy).
+   *
+   * @param problem what failed
+   * @param fallbackKey key to use when nothing more specific applies
+   * @returns the translated message
+   */
+  private problemText(problem: ProviderProblem, fallbackKey?: string): string {
+    if (problem.error === 'model_limit') {
+      return this.i18n.t('admin.llm.functions.limitBody');
+    }
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.common.rateLimited');
+    }
     const fallback =
       fallbackKey ??
       (problem.status === 0 || problem.status >= 500
         ? 'admin.llm.common.unavailable'
         : 'admin.llm.common.unexpected');
-    const detail =
-      problem.error === 'model_limit'
-        ? this.i18n.t('admin.llm.functions.limitBody')
-        : problem.status === 429
-          ? this.i18n.t('admin.llm.common.rateLimited')
-          : this.i18n.t(fallback);
-    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
+    return this.i18n.t(fallback);
   }
 }

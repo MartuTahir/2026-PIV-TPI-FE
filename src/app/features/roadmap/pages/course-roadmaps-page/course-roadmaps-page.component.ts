@@ -284,13 +284,6 @@ export class CourseRoadmapsPageComponent {
       const error = this.cloneCoursesResource()?.error();
       if (error) untracked(() => this.diagnose(error, 'courses'));
     });
-    effect(() => {
-      if (!this.cloneOpen())
-        untracked(() => {
-          this.cloneCoursesResource()?.destroy();
-          this.cloneCoursesResource.set(undefined);
-        });
-    });
   }
 
   // ── Settings ───────────────────────────────────────────────────────────────
@@ -494,9 +487,13 @@ export class CourseRoadmapsPageComponent {
   }
 
   closeClone(): void {
+    this.cloneOpen.set(false);
     this.cloneCoursesResource()?.destroy();
     this.cloneCoursesResource.set(undefined);
-    this.cloneOpen.set(false);
+  }
+
+  onCloneOpenChange(open: boolean): void {
+    if (!open) this.closeClone();
   }
 
   /** Courses of the teacher that are not archived (an archived course cannot receive a copy). */
@@ -538,7 +535,7 @@ export class CourseRoadmapsPageComponent {
             this.cloneResult.set(cloned);
             return;
           }
-          this.cloneOpen.set(false);
+          this.closeClone();
           // The row the teacher was on can be redrawn with the new list.
           if (here) this.focusHeading();
         },

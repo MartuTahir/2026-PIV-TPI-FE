@@ -80,6 +80,8 @@ describe('CommunityFeedStore', () => {
           createdAt: '2026-10-01T00:00:00Z',
         },
       ]);
+      // No forum is selected by default (the «All forums» view): these tests pick one.
+      community.setSelectedForumId(forumId);
     }
     const store = TestBed.runInInjectionContext(() => new CommunityFeedStore());
     TestBed.tick();
@@ -156,12 +158,6 @@ describe('CommunityFeedStore', () => {
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
       expect(params.get('size')).toBe('12');
-    });
-
-    it('asks nothing until a forum is selected', async () => {
-      await createStore('/', null);
-
-      http.expectNone(request => request.url === FEED_URL);
     });
 
     it('turns the page into cards and keeps the total of every match', async () => {

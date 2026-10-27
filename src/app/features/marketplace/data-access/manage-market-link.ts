@@ -1,9 +1,7 @@
 import { inject, InjectionToken } from '@angular/core';
 
 /**
- * Where the professor's course market lives: `/marketplace/manage/:courseId` on its own, or under
- * the course shell (`/courses/:courseId/market`) when it is embedded there. The embedding route
- * overrides this token, so every link of the market pages stays inside whichever one is showing.
+ * Where the professor's course market lives: `/courses/:courseId/market` under the course shell.
  */
 export const MANAGE_MARKET_BASE = new InjectionToken<(courseId: string) => string[]>(
   'MANAGE_MARKET_BASE',
@@ -11,7 +9,7 @@ export const MANAGE_MARKET_BASE = new InjectionToken<(courseId: string) => strin
     providedIn: 'root',
     factory:
       () =>
-      (courseId: string): string[] => ['/marketplace/manage', courseId],
+      (courseId: string): string[] => ['/courses', courseId, 'market'],
   },
 );
 

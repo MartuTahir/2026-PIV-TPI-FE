@@ -442,6 +442,28 @@ describe('AttemptPageComponent', () => {
         expect(page.needsModeChoice()).toBe(true);
       });
 
+      it('leaves a delivered attempt to its unit, or to the home when the unit is unknown', () => {
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+        expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      });
+
+      it('leaves a delivered attempt to the unit it came from', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+      });
+
       it('has none when the attempt does not know its unit', () => {
         render(false);
 

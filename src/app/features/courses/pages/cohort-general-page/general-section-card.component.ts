@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -52,6 +53,7 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
@@ -114,22 +116,8 @@ export class GeneralSectionCardComponent {
   private readonly resources = viewChild(SectionResourcesContainerComponent);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
-  /** Set while the section must open before its unit rules can be shown. */
-  private readonly pendingUnitRules = signal(false);
 
   constructor() {
-    // The roadmap editor only exists once the section is expanded, so the rules are opened as
-    // soon as the editor shows up on screen.
-    effect(() => {
-      if (!this.pendingUnitRules()) return;
-      const resources = this.resources();
-      if (!resources) return;
-      untracked(() => {
-        this.pendingUnitRules.set(false);
-        resources.openUnitRules();
-      });
-    });
-
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
@@ -338,14 +326,14 @@ export class GeneralSectionCardComponent {
       event.stopPropagation();
       return;
     }
+    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
-    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
 
-    if (moved || dragging || heldDown) {
+    if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -409,20 +397,19 @@ export class GeneralSectionCardComponent {
     if (item.id === 'add-resource') {
       if (resources.addContent() || this.roadmapOnly()) return;
     }
+    // A unit of its own roadmap has no Courses section: the repository is the course's.
+    if (item.id === 'add-repository' && this.roadmapOnly() && !section.linkedCourseSectionId) {
+      resources.addRepository();
+      return;
+    }
     this.action.emit({ section, item });
   }
 
   /**
-   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
-   * only exists while it is expanded, so the section opens first and the rules follow it; every
-   * other entry is the page's business.
+   * An entry of the section menu. Every entry is the page's business; the card only keeps the
+   * resource shortcuts that need the roadmap editor of the section.
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
-    if (item.id === 'unit-rules') {
-      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
-      this.pendingUnitRules.set(true);
-      return;
-    }
     this.action.emit({ section, item });
   }
 
@@ -451,7 +438,6 @@ export class GeneralSectionCardComponent {
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
-      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(

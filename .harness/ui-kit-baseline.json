@@ -12,9 +12,6 @@
     "table": 2,
     "button": 5
   },
-  "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
-    "table": 6
-  },
   "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.html": {
     "button": 1,
     "input": 4
@@ -26,9 +23,7 @@
     "button": 3
   },
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
-    "input": 3,
-    "select": 2,
-    "button": 3
+    "select": 2
   },
   "src/app/features/challenges/practical-challenges/ui/template-file-editor/template-file-editor.component.ts": {
     "button": 1

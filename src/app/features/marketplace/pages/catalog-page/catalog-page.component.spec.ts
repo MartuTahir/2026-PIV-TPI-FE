@@ -1,6 +1,6 @@
 import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -24,7 +24,9 @@ import { elementOf } from '../../../../testing/dom.testing';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseWallet } from '../../data-access/market-header-data.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { MarketplaceService } from '../../data-access/marketplace.service';
+import { MarketplaceService, StorefrontQuery } from '../../data-access/marketplace.service';
+import { fakeStorefront } from '../../data-access/catalog-page.testing';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
@@ -134,16 +136,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const wallet = signal<CourseWallet | null | undefined>(undefined);
   const accountState = signal<BackendAccountState | undefined>(undefined);
 
-  const fakeResource = {
-    value: mockValue.asReadonly(),
+  /** A storefront that answers like the server over `mockValue`. */
+  const fakeMarketplaceService = fakeStorefront(mockValue, {
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
     reload: reloadSpy,
-  };
-
-  const fakeMarketplaceService = {
-    catalog: (): typeof fakeResource => fakeResource,
-  };
+  });
 
   function element(): HTMLElement {
     return elementOf(fixture);
@@ -180,6 +178,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     if (!input) throw new Error('Search input not found');
     input.value = query;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    // The term reaches the server once the typing stops: let that moment pass.
+    vi.useFakeTimers();
+    try {
+      fixture.detectChanges();
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    } finally {
+      vi.useRealTimers();
+    }
     fixture.detectChanges();
   }
 
@@ -785,6 +791,162 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
   });
 
+  describe('server query', () => {
+    const queries = fakeMarketplaceService.queries;
+
+    /** What the screen asks the server for right now (the component of this test is the last). */
+    function asked(): Record<string, unknown> {
+      const query = queries[queries.length - 1];
+      return {
+        itemType: query.itemType?.(),
+        q: query.q?.(),
+        sort: query.sort?.(),
+        affordableUpTo: query.affordableUpTo?.(),
+        page: query.page?.(),
+        size: query.size?.(),
+      };
+    }
+
+    it('asks for the first page with no filter, sized to what the area fits', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      expect(asked()).toEqual({
+        itemType: undefined,
+        q: '',
+        sort: undefined,
+        affordableUpTo: undefined,
+        page: 0,
+        size: 6,
+      });
+    });
+
+    it('sends the chosen type, order and price ceiling', () => {
+      mockValue.set(manyOffers(3));
+      coins(500);
+      component.typeFilter.set('LIFE');
+      component.sort.set('priceDesc');
+      component.affordableOnly.set(true);
+      fixture.detectChanges();
+
+      expect(asked()).toMatchObject({ itemType: 'LIFE', sort: 'price_desc', affordableUpTo: 500 });
+    });
+
+    it('maps each order of the menu to the order of the server', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      const sortOf = (id: string): unknown => {
+        component.sort.set(id);
+        fixture.detectChanges();
+        return asked()['sort'];
+      };
+
+      expect(sortOf('priceAsc')).toBe('price_asc');
+      expect(sortOf('priceDesc')).toBe('price_desc');
+      expect(sortOf('name')).toBe('name');
+      expect(sortOf('featured')).toBeUndefined();
+    });
+
+    it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
+      mockValue.set(manyOffers(3));
+      component.affordableOnly.set(true);
+      fixture.detectChanges();
+      expect(asked()['affordableUpTo']).toBeUndefined();
+
+      coins(0);
+      expect(asked()['affordableUpTo']).toBe(0);
+    });
+
+    it('sends the search only once the typing stops, trimmed', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      vi.useFakeTimers();
+      try {
+        component.searchQuery.set('es');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+        component.searchQuery.set(' esc ');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+        expect(asked()['q']).toBe('');
+
+        vi.advanceTimersByTime(1);
+        expect(asked()['q']).toBe('esc');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears the search at once, with no wait', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      search('vida');
+      expect(asked()['q']).toBe('vida');
+
+      component.clearFilters();
+      fixture.detectChanges();
+
+      expect(asked()['q']).toBe('');
+    });
+
+    it('asks for the page the pager moves to', () => {
+      mockValue.set(manyOffers(14));
+      fixture.detectChanges();
+
+      component.changePage(2);
+      fixture.detectChanges();
+
+      expect(asked()['page']).toBe(2);
+      expect(names()).toEqual(['Oferta 13', 'Oferta 14']);
+    });
+
+    it('reads the pager and the count from the server total, not from the page', () => {
+      mockValue.set(manyOffers(14));
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(6);
+      expect(text('.count')).toBe('14 objetos');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('14');
+    });
+
+    it('keeps the cards in place while the next answer is on its way', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockValue.set(undefined);
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(3);
+      expect(element().querySelector('generic-skeleton')).toBeNull();
+      expect(element().querySelector('generic-search-field')).not.toBeNull();
+    });
+
+    it('shows the skeletons again when the course changes while the next answer loads', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockValue.set(undefined);
+      mockIsLoading.set(true);
+      fixture.componentRef.setInput('courseId', 'OTHER_COURSE');
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(0);
+      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+    });
+
+    it('drops the old cards when a later answer fails', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockError.set(apiError('service-unavailable', 503));
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(0);
+      expect(element().textContent).toContain('No pudimos abrir la vitrina');
+    });
+  });
+
   describe('page size measured from the offers area', () => {
     afterEach(() => vi.unstubAllGlobals());
 
@@ -1165,14 +1327,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(true);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
 
       component.openPurchaseDialog(LIFE_OFFER);
       expect(component.isConfirmOpen()).toBe(false);
     });
 
-    it('computes partial lives notice when currentLives + livesGranted > maxLives', () => {
+    it('blocks purchase when the offer grants more lives than are left to the maximum', () => {
       mockValue.set([LIFE_OFFER]);
       accountState.set({
         availableBalance: 500,
@@ -1187,8 +1349,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBe(1);
-      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+      expect(component.livesRoomOf(LIFE_OFFER)).toBe(1);
+      // Mercado rejects the whole purchase (422 MARKET_LIFE_CAP_REACHED): it never credits part.
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
+
+      component.openPurchaseDialog(LIFE_OFFER);
+      expect(component.isConfirmOpen()).toBe(false);
     });
 
     it('does not block purchase if account query is missing or failed', () => {
@@ -1197,7 +1363,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
     });
 
@@ -1216,7 +1382,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(OFFER)).toBe(false);
-      expect(component.partialLivesOf(OFFER)).toBeNull();
+      expect(component.livesRoomOf(OFFER)).toBeNull();
     });
   });
 });
@@ -1229,18 +1395,17 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
   const mockError = signal<unknown>(undefined);
   const catalogSpy = vi.fn();
 
-  const fakeResource = {
-    value: mockValue.asReadonly(),
+  const storefront = fakeStorefront(mockValue, {
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
-    reload: vi.fn(),
-  };
+  });
 
   const fakeMarketplaceService = {
-    catalog: (): typeof fakeResource => {
+    catalog: (query: StorefrontQuery): ReturnType<typeof storefront.catalog> => {
       catalogSpy();
-      return fakeResource;
+      return storefront.catalog(query);
     },
+    catalogTotal: storefront.catalogTotal,
   };
 
   function element(): HTMLElement {
@@ -1349,16 +1514,10 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
   class MarketplaceServiceStub {
     readonly offers = signal<MarketplaceOffer[] | undefined>([SHIELD, LIFE, SOLD_OUT]);
+    private readonly storefront = fakeStorefront(this.offers, { reload: vi.fn() });
 
-    catalog = vi.fn(
-      () =>
-        ({
-          value: this.offers,
-          isLoading: signal(false),
-          error: signal<unknown>(undefined),
-          reload: vi.fn(),
-        }) as unknown as HttpResourceRef<MarketplaceOffer[] | undefined>,
-    );
+    catalog = vi.fn((query: StorefrontQuery) => this.storefront.catalog(query));
+    catalogTotal = this.storefront.catalogTotal;
   }
 
   class OrdersServiceStub {

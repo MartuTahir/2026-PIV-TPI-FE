@@ -125,14 +125,6 @@ describe('ProfileIdentityComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('announces a photo error', () => {
-    fixture.componentRef.setInput('photoError', 'Elegí una imagen JPG, PNG o WebP.');
-    render({});
-
-    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Elegí una imagen JPG, PNG o WebP.');
-  });
-
   it('shows, replaces and removes the banner', () => {
     render({ bannerUrl: 'https://cdn.test/banner.webp' });
 

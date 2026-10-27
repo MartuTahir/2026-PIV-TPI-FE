@@ -30,6 +30,7 @@ import {
   UserNotificationItem,
 } from '../../data-access/notifications.models';
 import { categoryAccent } from '../../data-access/notification-filter-tabs';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
@@ -77,7 +78,7 @@ const MENU_OPEN = 'open';
           <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" [size]="20" />
         </span>
       } @else {
-        <app-notification-icon class="card-icon" size="md" [category]="item().category" />
+        <app-notification-icon class="card-icon" size="md" [category]="iconCategory()" />
       }
 
       <div class="card-content">
@@ -96,7 +97,7 @@ const MENU_OPEN = 'open';
             </generic-badge>
           }
           @if (category(); as categoryName) {
-            <generic-badge class="category-badge" tone="primary" size="sm">
+            <generic-badge class="category-badge" [tone]="badgeTone()" size="sm">
               {{ categoryName }}
             </generic-badge>
           }
@@ -112,9 +113,9 @@ const MENU_OPEN = 'open';
           </div>
         }
 
-        @if (item().isActionable || (isUrgent() && item().targetUrl)) {
+        @if (showsAction() || (isUrgent() && item().targetUrl)) {
           <footer class="card-footer">
-            @if (item().isActionable) {
+            @if (showsAction()) {
               <generic-button
                 variant="primary"
                 size="sm"
@@ -288,7 +289,7 @@ const MENU_OPEN = 'open';
         height: 0.5rem;
         margin-top: var(--space-2);
         border-radius: 50%;
-        background: var(--accent-primary);
+        background: var(--notice-accent, var(--accent-primary));
       }
 
       .card-menu {
@@ -325,8 +326,14 @@ export class NotificationCardComponent {
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
-  /** Left edge colour, the same one as the category filter and the preference dot. */
-  protected readonly accent = computed(() => categoryAccent(this.item().category));
+  /** Left edge colour. Alerts stay red even when the server filed them with grades. */
+  protected readonly accent = computed(() => categoryAccent(presentedCategory(this.item())));
+  /** Icon category, same split as the edge colour. */
+  protected readonly iconCategory = computed(() => presentedCategory(this.item()));
+  /** The tag keeps its usual colour, except an alert, which wears its own red. */
+  protected readonly badgeTone = computed(() =>
+    presentedCategory(this.item()) === 'ALERTS' ? 'danger' : 'primary',
+  );
   /** Category name in the active language, shown as a tag when known. */
   readonly category = input<string | null>(null);
 
@@ -349,21 +356,26 @@ export class NotificationCardComponent {
 
   /** Resolved person name for a chat title, when the page already looked it up. */
   readonly senderName = input<string | null>(null);
+  /** Message text the page read from the chat, when the notice itself has none. */
+  readonly detail = input<string | null>(null);
 
   /** The title as a sentence; a title that was only an id still gets a readable label. */
   readonly visibleTitle = computed(() => {
     this.i18n.lang();
-    return (
-      chatNotificationTitle(
-        this.item().title,
-        this.senderName(),
-        this.item().notificationType,
-        this.i18n,
-      ) || this.i18n.t('notifications.untitled')
+    const title = chatNotificationTitle(
+      this.item().title,
+      this.senderName(),
+      this.item().notificationType,
+      this.i18n,
     );
+    return title.length > 0 ? title : this.i18n.t('notifications.untitled');
   });
 
-  readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
+  readonly visibleBody = computed(() => {
+    const body = visibleNoticeBody(this.item().body);
+    if (body.length > 0) return body;
+    return this.detail()?.trim() ?? '';
+  });
 
   /** How long ago it arrived: "Hace 4 minutos". */
   readonly relativeTime = computed(() =>
@@ -434,15 +446,25 @@ export class NotificationCardComponent {
    * Click handler on the notification card. Clicks on its menu stay in the menu.
    */
   onClick(event?: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     this.handleAction();
+  }
+
+  /** The notice has a button of its own: the server marked it, or sent a label. */
+  showsAction(): boolean {
+    const current = this.item();
+    return (
+      current.isActionable === true ||
+      Boolean(current.actionLabel?.trim()) ||
+      Boolean(current.actionType?.trim())
+    );
   }
 
   /**
    * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
    */
   onKeyAction(event: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     event.preventDefault();
     this.handleAction();
   }
@@ -514,4 +536,10 @@ export class NotificationCardComponent {
 function isInsideMenu(event: Event | undefined): boolean {
   const target = event?.target;
   return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
+}
+
+/** The action button lives in the footer. A click there must not also open the notice. */
+function isInsideAction(event: Event | undefined): boolean {
+  const target = event?.target;
+  return target instanceof Element && target.closest('.card-footer') !== null;
 }

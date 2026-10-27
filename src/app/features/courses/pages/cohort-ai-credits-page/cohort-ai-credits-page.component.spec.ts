@@ -1,0 +1,503 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
+import { Subject } from 'rxjs';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
+import summary from '../../testing/credits/professor-summary.json';
+import students from '../../testing/credits/professor-students.json';
+import student from '../../testing/credits/professor-student.json';
+import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
+const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
+describe('CohortAiCreditsPageComponent', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
+  let http: HttpTestingController;
+  const cohort = signal({ id: summary.course_cohort_id, aiEnabled: true });
+  const subject = signal<string | null>('teacher');
+  const canWrite = signal(false);
+  let params: Subject<ParamMap>;
+  let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
+  beforeEach(async () => {
+    cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
+    subject.set('teacher');
+    canWrite.set(false);
+    params = new Subject<ParamMap>();
+    const part = {
+      paramMap: params.asObservable(),
+      snapshot: { paramMap: convertToParamMap({ cohortId: summary.course_cohort_id }) },
+    };
+    roster = fakeResource<CourseAiRoster | undefined>({
+      students: [
+        {
+          id: 'membership',
+          userId: student.student_id,
+          fullName: 'Ana Pérez',
+          email: '',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
+        {
+          id: 'membership-2',
+          userId: 'student-without-records',
+          fullName: 'Bruno Díaz',
+          email: '',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
+      ],
+      expectedCount: 2,
+      pendingPages: 0,
+      failedPages: [],
+      complete: true,
+    });
+    const rosterResource = { ...roster, set: roster.value.set };
+    await TestBed.configureTestingModule({
+      imports: [CohortAiCreditsPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { ...part, pathFromRoot: [part] } },
+        { provide: CohortContextFacade, useValue: { cohort, isStudent: signal(false), canWrite } },
+        { provide: TokenStoreService, useValue: { userId: subject } },
+        {
+          provide: CourseAiConsumptionService,
+          useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+  });
+  afterEach(() => {
+    http.verify({ ignoreCancelled: true });
+    params.complete();
+  });
+  function flushPool(): void {
+    for (const req of http.match(request => request.url.endsWith('/ai-budget/credits'))) {
+      req.flush({
+        course_cohort_id: cohort().id,
+        unit: 'CREDITS',
+        policy_version: 'CREDITS_V1',
+        configured: true,
+        version: 1,
+        as_of: '2026-10-26T00:00:00Z',
+        total: { credits: '1000', exact_credits: '1000' },
+        allocated: { credits: '0', exact_credits: '0' },
+        committed_outside_allocations: { credits: '0', exact_credits: '0' },
+        available: { credits: '1000', exact_credits: '1000' },
+        distributable_credits: '1000',
+      });
+    }
+  }
+  function tick(): void {
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    flushPool();
+  }
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    tick();
+  }
+  /** Lets responses and effects run while a request is still open (whenStable would wait). */
+  async function pending(): Promise<void> {
+    tick();
+    await Promise.resolve();
+    tick();
+  }
+  function request(url: string): ReturnType<HttpTestingController['expectOne']> {
+    return http.expectOne(req => req.url === url);
+  }
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+  async function load(): Promise<void> {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush(students);
+    await settle();
+  }
+  function summaryWithConsumed(exactCredits: string): typeof summary {
+    return {
+      ...summary,
+      financial: {
+        ...summary.financial,
+        balance: {
+          ...summary.financial.balance,
+          consumed: { ...summary.financial.balance.consumed, exact_credits: exactCredits },
+        },
+      },
+    };
+  }
+  it('retries a failed roster without rereading credits and restores its names', async () => {
+    const loadedRoster = roster.value();
+    roster.value.set(undefined);
+    roster.error.set(new HttpErrorResponse({ status: 503 }));
+    await load();
+    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+    expect(retry).toBeDefined();
+    retry!.click();
+    tick();
+    expect(roster.reload).toHaveBeenCalledOnce();
+    http.expectNone(() => true);
+    roster.error.set(undefined);
+    roster.value.set(loadedRoster);
+    tick();
+    expect(fixture.componentInstance.names()[student.student_id]).toBe('Ana Pérez');
+  });
+  it.each([401, 403])('does not retry an unauthorized roster: %s', async status => {
+    roster.value.set(undefined);
+    roster.error.set(new HttpErrorResponse({ status }));
+    await load();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.some(button => button.textContent?.trim() === 'Reintentar')).toBe(false);
+    fixture.componentInstance.retryRoster();
+    expect(roster.reload).not.toHaveBeenCalled();
+    http.expectNone(() => true);
+  });
+  it('queues a changed balance until the pending student snapshot finishes', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('7000.000'));
+    await pending();
+    const olderSnapshot = request(BASE + '/students');
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('8000.000'));
+    await pending();
+    http.expectNone(req => req.url === BASE + '/students');
+    olderSnapshot.flush(students);
+    let latestSnapshot: ReturnType<typeof request> | undefined;
+    await vi.waitFor(() => {
+      tick();
+      latestSnapshot ??= http.match(req => req.url === BASE + '/students')[0];
+      expect(latestSnapshot).toBeDefined();
+    });
+    latestSnapshot!.flush(students);
+    await settle();
+    expect(page.allLoaded()).toBe(true);
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('8000.000'));
+    await settle();
+    http.expectNone(() => true);
+  });
+  it('drops a queued student refresh when the course changes', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('7000.000'));
+    await pending();
+    const olderSnapshot = request(BASE + '/students');
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('8000.000'));
+    await pending();
+    cohort.set({ id: 'other', aiEnabled: true });
+    params.next(convertToParamMap({ cohortId: 'other' }));
+    tick();
+    expect(olderSnapshot.cancelled).toBe(true);
+    const otherBase = '/api/llm/courses/other/ai-consumption/credits';
+    request(otherBase).flush({ ...summary, course_cohort_id: 'other' });
+    request(otherBase + '/students').flush({
+      ...students,
+      course_cohort_id: 'other',
+      items: [],
+    });
+    await settle();
+    http.expectNone(() => true);
+  });
+  it('lets an explicit write refresh replace the queued student refresh', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('7000.000'));
+    await pending();
+    const olderSnapshot = request(BASE + '/students');
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('8000.000'));
+    await pending();
+    page.refreshAfterWrite();
+    tick();
+    expect(olderSnapshot.cancelled).toBe(true);
+    request(BASE).flush(summaryWithConsumed('9000.000'));
+    request(BASE + '/students').flush(students);
+    await settle();
+    http.expectNone(() => true);
+    expect(page.allLoaded()).toBe(true);
+  });
+  it('shows the course credits with three main indicators, without reserved nor USD', async () => {
+    await load();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Créditos del curso');
+    for (const label of ['Asignados', 'Consumidos', 'Disponibles']) expect(text()).toContain(label);
+    expect(text()).not.toContain('Reservados');
+    expect(text()).not.toMatch(/USD|US\$/);
+    expect(text()).not.toContain('courseAiCredits.');
+    expect(host.querySelector('app-back-link')).toBeNull();
+    const helps = [...host.querySelectorAll('app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    expect(helps).toEqual([
+      'Ayuda: Créditos disponibles',
+      'Ayuda: Columnas de créditos por alumno',
+    ]);
+    const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    // The student name is the only control that opens the detail (no row click).
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('a.student-link')].find(anchor =>
+      anchor.textContent?.includes('Ana Pérez'),
+    );
+    expect(link).toBeDefined();
+    expect(fixture.componentInstance.studentLink(student.student_id)).toEqual([
+      'students',
+      student.student_id,
+    ]);
+    expect(host.querySelectorAll('main')).toHaveLength(0);
+    http.expectNone(req => req.method !== 'GET');
+  });
+  it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
+    await pending();
+    // A student may be on a page not loaded yet: the table waits for the last page, read alone.
+    expect(fixture.componentInstance.allLoaded()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+    expect(text()).not.toContain('Ver más');
+    const next = request(BASE + '/students');
+    expect(next.request.params.get('cursor')).toBe('opaque');
+    next.flush(students);
+    await settle();
+    const rows = fixture.componentInstance.filtered();
+    const byId = new Map(rows.map(row => [row.id, row]));
+    expect(rows).toHaveLength(3);
+    expect(byId.get(student.student_id)).toMatchObject({
+      name: 'Ana Pérez',
+      allocated: '50.000',
+      consumed: '6.000',
+      available: '42.000',
+      alert: '',
+    });
+    expect(byId.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toMatchObject({
+      allocated: '0',
+      alert: 'Se activa en el primer uso',
+    });
+    expect(byId.get('student-without-records')).toMatchObject({
+      name: 'Bruno Díaz',
+      allocated: '—',
+      consumed: '—',
+      available: '—',
+      alert: 'Sin cuenta de créditos',
+    });
+    expect(text()).toContain('Estado');
+    // Students without records stay last whatever the credit order.
+    const page = fixture.componentInstance;
+    page.onSort({ key: 'availableRank', direction: 'asc' });
+    expect(page.sort()).toEqual({ key: 'availableRank', direction: 'desc' });
+    expect(page.filtered().map(row => row.id)).toEqual([
+      student.student_id,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'student-without-records',
+    ]);
+    page.onSort({ key: 'availableRank', direction: 'desc' });
+    expect(page.filtered().at(-1)?.id).toBe('student-without-records');
+  });
+  it('flags nobody without a credit account in a course without credit limits', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({
+      ...students,
+      items: students.items.map(item => ({
+        ...item,
+        availability: { ...item.availability, status: 'NOT_ENFORCED' },
+      })),
+    });
+    await settle();
+    const byId = new Map(fixture.componentInstance.filtered().map(row => [row.id, row]));
+    expect(byId.get('student-without-records')).toMatchObject({ allocated: '—', alert: '' });
+  });
+  it('pages the credit table ten students at a time and goes back to the first page on search', async () => {
+    tick();
+    request(BASE).flush(summary);
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...students.items[0],
+      student_id: 'student-' + String(index).padStart(2, '0'),
+    }));
+    request(BASE + '/students').flush({ ...students, items: many });
+    await settle();
+    const page = fixture.componentInstance;
+    // Ana and Bruno are roster students without records here.
+    expect(page.filtered()).toHaveLength(14);
+    expect(page.rows()).toHaveLength(10);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
+    page.page.set(1);
+    tick();
+    expect(page.rows()).toHaveLength(4);
+    page.search.set('bruno');
+    tick();
+    expect(page.page()).toBe(0);
+    expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
+  });
+  it('keeps the last balance with a notice on a temporary refresh failure and hides it on denial', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(text()).toContain('No pudimos actualizar los créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-credit-amount'),
+    ).not.toBeNull();
+    page.summary.reload();
+    tick();
+    request(BASE).flush({}, { status: 403, statusText: 'Denied' });
+    await settle();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.course-balance app-credit-amount'),
+    ).toBeNull();
+    expect(text()).toContain('No tenés permiso para hacer esto.');
+  });
+  it.each([403, 503])(
+    'handles a summary failure without leaking server detail or reading its value: %s',
+    async status => {
+      tick();
+      request(BASE).flush({ detail: 'PRIVATE' }, { status, statusText: 'Failure' });
+      request(BASE + '/students').flush(students);
+      await settle();
+      expect(text()).not.toContain('PRIVATE');
+      expect(text()).toContain(
+        status === 403
+          ? 'No tenés permiso para hacer esto.'
+          : 'El servicio no está respondiendo bien',
+      );
+    },
+  );
+  it('cancels old requests on cohort change and pauses on logout or explicitly disabled AI', async () => {
+    tick();
+    const old = request(BASE);
+    const oldStudents = request(BASE + '/students');
+    cohort.set({ id: 'other', aiEnabled: true });
+    params.next(convertToParamMap({ cohortId: 'other' }));
+    tick();
+    expect(old.cancelled).toBe(true);
+    expect(oldStudents.cancelled).toBe(true);
+    const next = http.match(req => req.url.includes('/courses/other/'));
+    expect(next).toHaveLength(2);
+    subject.set(null);
+    tick();
+    await settle();
+    expect(next.every(req => req.cancelled)).toBe(true);
+    cohort.set({ id: 'other', aiEnabled: false });
+    tick();
+    expect(text()).toContain('Este curso no tiene IA habilitada');
+  });
+  it('warns about a progressively loaded roster and clamps the page after it shrinks', async () => {
+    await load();
+    const value = roster.value()!;
+    roster.value.set({
+      ...value,
+      complete: false,
+      pendingPages: 1,
+      students: [
+        ...value.students,
+        ...Array.from({ length: 25 }, (_, i) => ({
+          id: 'm' + i,
+          userId: 's' + i,
+          fullName: 'Student ' + i,
+          email: '',
+          role: 'STUDENT' as const,
+          status: 'ACTIVE',
+        })),
+      ],
+    });
+    tick();
+    expect(fixture.componentInstance.rosterIncomplete()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+    fixture.componentInstance.page.set(2);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(2);
+    roster.value.set(value);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(fixture.componentInstance.rosterIncomplete()).toBe(false);
+  });
+  it('searches students by name ignoring accents and says when nobody matches', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.search.set('ana perez');
+    tick();
+    expect(page.filtered().map(row => row.name)).toEqual(['Ana Pérez']);
+    page.search.set('zzz');
+    tick();
+    expect(page.filtered()).toEqual([]);
+    expect(text()).toContain('Ningún alumno de la lista coincide');
+    http.expectNone(() => true);
+  });
+  it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    expect(text()).not.toContain('Actualizar datos');
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    await settle();
+    http.expectNone(req => req.url === BASE + '/students');
+    expect(roster.reload).not.toHaveBeenCalled();
+    expect(page.allLoaded()).toBe(true);
+  });
+  it('reads the student pages again only when the course balance changed', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush({
+      ...summary,
+      financial: {
+        ...summary.financial,
+        balance: {
+          ...summary.financial.balance,
+          consumed: { ...summary.financial.balance.consumed, exact_credits: '999999.000' },
+        },
+      },
+    });
+    // The re-read of the students stays open, so the test cannot wait for a stable page yet.
+    await pending();
+    request(BASE + '/students').flush(students);
+    await settle();
+    expect(roster.reload).not.toHaveBeenCalled();
+    expect(page.allLoaded()).toBe(true);
+  });
+  it('ends loading with an error when the backend repeats a student cursor', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
+    await pending();
+    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
+    await settle();
+    expect(fixture.componentInstance.cursor.studentsPage.error()).toBeTruthy();
+    expect(fixture.componentInstance.cursor.studentsPage.isLoading()).toBe(false);
+    http.expectNone(req => req.url === BASE + '/students');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+  });
+});

@@ -239,6 +239,15 @@
   margin-top: var(--space-1);
 }
 
+/* The contents list stays open while talking: on screens wide enough for both, the dialogue
+   box moves to the right of it (panel, its 0.5rem margin and the portrait that sticks out of
+   the box's left edge) instead of covering it. Narrower screens keep the full-width box. */
+@media (width >= 64rem) {
+  .hud-dialogue-beside-contents {
+    --npc-dialogue-inset-start: calc(20rem + 0.5rem + 2.25rem);
+  }
+}
+
 .hud-panel-contents .hud-title {
   margin: 0;
   font-size: var(--fs-h2);

@@ -7,18 +7,22 @@ import { provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
+import { GenericPagination } from '@2026-p4-fe/ui';
+
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
+import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
+const VIEW_KEY = 'tpi.view.marketplace.goals';
 
 /** Separates the visible page from the size=1 facet total queries. */
 function isGoalsPageRequest(request: HttpRequest<unknown>): boolean {
@@ -34,10 +38,12 @@ describe('CourseGoalsManagePageComponent', () => {
   const contextResolved = signal(true);
 
   beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
     courseClosed.set(false);
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    localStorage.removeItem(VIEW_KEY);
   });
 
   function element(): HTMLElement {
@@ -77,6 +83,7 @@ describe('CourseGoalsManagePageComponent', () => {
       http.verify();
     } finally {
       TestBed.resetTestingModule();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -196,9 +203,7 @@ describe('CourseGoalsManagePageComponent', () => {
       element().querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
     ).toContain('Metas colaborativas');
     expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe('2 metas');
-    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
-    );
+    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe('/courses/C1/market/goals/publish');
     expect(text()).toContain('Meta de parcial');
     expect(text()).toContain('Borrador de meta');
   });
@@ -242,7 +247,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(text()).toContain('Todavía no hay metas colectivas');
     expect(linkNamed('Crear la primera meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
+      '/courses/C1/market/goals/publish',
     );
   });
 
@@ -577,7 +582,111 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(element().querySelector('app-goal-card')).toBeNull();
     expect(
       element().querySelector('a[aria-label="Ver detalle: Meta de parcial"]')?.getAttribute('href'),
-    ).toBe('/marketplace/manage/C1/goals/10');
+    ).toBe('/courses/C1/market/goals/10');
+  });
+
+  describe('page size by view', () => {
+    const manyGoals: GoalSummary[] = Array.from({ length: 30 }, (_, index) => ({
+      ...sampleGoals[0],
+      goalId: 100 + index,
+      title: `Meta ${index + 1}`,
+    }));
+
+    function pagerSize(): number | undefined {
+      const pager = fixture.debugElement.query(By.directive(GenericPagination));
+      return (pager?.componentInstance as GenericPagination | undefined)?.pageSize();
+    }
+
+    /** Answers the pending goals page request, checking the page and size it asks for. */
+    async function answerPage(page: number, size: number, total = 20): Promise<void> {
+      const request = http.expectOne(isGoalsPageRequest);
+      expect(request.request.params.get('page')).toBe(String(page));
+      expect(request.request.params.get('size')).toBe(String(size));
+      request.flush({
+        content: manyGoals.slice(page * size, page * size + size),
+        page: { size, number: page, totalElements: total, totalPages: Math.ceil(total / size) },
+      });
+      await settle();
+    }
+
+    it('asks for six goals per page and pages by six in the cards view', async () => {
+      await renderAs('PROFESSOR');
+      await answerPage(0, 6);
+
+      expect(element().querySelectorAll('app-goal-card').length).toBe(6);
+      expect(pagerSize()).toBe(6);
+    });
+
+    it('asks for eight goals per page and pages by eight in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderAs('PROFESSOR');
+      await answerPage(0, 8);
+
+      expect(element().querySelectorAll('app-goal-row').length).toBe(8);
+      expect(pagerSize()).toBe(8);
+    });
+
+    it('goes back to the first page with the new size when the view changes', async () => {
+      await renderAs('PROFESSOR');
+      await answerPage(0, 6);
+      fixture.componentInstance.onPageChange(2);
+      fixture.detectChanges();
+      await answerPage(2, 6);
+
+      fixture.componentInstance.onViewModeChange('list');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.page()).toBe(0);
+      await answerPage(0, 8);
+      expect(element().querySelectorAll('app-goal-row').length).toBe(8);
+    });
+
+    it('keeps the search and asks once for the first page of eight when the view changes', async () => {
+      await renderAs('PROFESSOR');
+      await answerPage(0, 6);
+      const page = fixture.componentInstance;
+      page.searchQuery.set('meta');
+      fixture.detectChanges();
+      await answerPage(0, 6, 30);
+      page.onPageChange(3);
+      fixture.detectChanges();
+      await answerPage(3, 6, 30);
+
+      page.onViewModeChange('list');
+      fixture.detectChanges();
+
+      expect(page.shownPage()).toBe(0);
+      const pending = http.match(isGoalsPageRequest).filter(request => !request.cancelled);
+      expect(pending.length).toBe(1);
+      expect(pending[0].request.params.get('q')).toBe('meta');
+      expect(pending[0].request.params.get('page')).toBe('0');
+      expect(pending[0].request.params.get('size')).toBe('8');
+      pending[0].flush({
+        content: manyGoals.slice(0, 8),
+        page: { size: 8, number: 0, totalElements: 30, totalPages: 4 },
+      });
+      await settle();
+      expect(page.displayedGoals().map(goal => goal.title)).toEqual(
+        manyGoals.slice(0, 8).map(goal => goal.title),
+      );
+      expect(pagerSize()).toBe(8);
+    });
+
+    it('shows one card skeleton per goal of a page while loading the cards', async () => {
+      await renderAs('PROFESSOR');
+
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(6);
+      await answerPage(0, 6);
+    });
+
+    it('shows one row skeleton per goal of a page while loading the list', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderAs('PROFESSOR');
+
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      await answerPage(0, 8);
+    });
   });
 
   it('offers in the list view the same per-status actions and data as the cards', async () => {

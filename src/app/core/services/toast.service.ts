@@ -15,6 +15,14 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 
 const MAX_VISIBLE_TOASTS = 2;
 
+function normalizeForComparison(text: string): string {
+  return text
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/, '')
+    .toLocaleLowerCase();
+}
+
 /**
  * Joins the two halves of a toast into a single sentence. A colon between them read as a
  * technical prefix — "Bad Request: invalid_parameters" — as soon as a caller passed a
@@ -45,23 +53,30 @@ export class ToastService {
   show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
     const normalizedTitle = title.trim();
     const normalizedDetail = detail?.trim();
-    const message = normalizedDetail
+    const joined = normalizedDetail
       ? normalizedTitle
         ? asSentence(normalizedTitle, normalizedDetail)
         : normalizedDetail
       : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? 'Error inesperado');
+    // Same sentence regardless of how the caller wrapped it (line breaks, double spaces).
+    const message = joined.replace(/\s+/g, ' ').trim();
     const tone = KIND_TO_TONE[kind];
 
     // The same message still visible: one click, one toast, however many paths announce it.
+    const comparable = normalizeForComparison(message);
     const duplicate = this.uiToast
       .toasts()
-      .find(toast => toast.message === message && toast.tone === tone);
+      .find(toast => toast.tone === tone && normalizeForComparison(toast.message) === comparable);
     if (duplicate) return duplicate.id;
 
     const visible = this.uiToast.toasts();
     const overflow = visible.length - MAX_VISIBLE_TOASTS + 1;
     if (overflow > 0) {
-      for (const stale of visible.slice(0, overflow)) this.uiToast.dismiss(stale.id);
+      // Never drop an error before a milder toast when the stack has to shrink.
+      const stale = [...visible]
+        .sort((a, b) => (a.tone === 'danger' ? 1 : 0) - (b.tone === 'danger' ? 1 : 0))
+        .slice(0, overflow);
+      for (const toast of stale) this.uiToast.dismiss(toast.id);
     }
 
     return this.uiToast.show(message, { tone, duration: timeoutMs });

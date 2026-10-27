@@ -10,6 +10,7 @@ import {
   untracked,
   type WritableSignal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -42,15 +43,6 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
 
 type Channel = 'telegram' | 'discord';
 
-function toBackendCategory(category: string): string {
-  const cat = category.toUpperCase().trim();
-  if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
-  if (cat === 'CHALLENGES') return 'DESAFIOS';
-  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
-  if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
-  return 'SISTEMA';
-}
-
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
 }
@@ -73,6 +65,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     DiscordMarkComponent,
     DiscordReturnDrawerComponent,
     NotificationGuideDrawerComponent,
+    RouterLink,
     NotificationMuteComponent,
     TelegramMarkComponent,
     TPipe,
@@ -100,6 +93,9 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
+  readonly isDiscordDmUnreachable = computed(
+    () => this.isDiscordLinked() && this.preferences()?.discord_dm_reachable === false,
+  );
 
   /** The six personal categories, always in the same order. */
   readonly categories = computed<readonly NotificationCategory[]>(
@@ -168,23 +164,6 @@ export class NotificationChannelsComponent {
 
   categoryHint(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
-  }
-
-  isWebCategoryEnabled(category: NotificationCategory): boolean {
-    return this.webPreferencesService.isCategoryEnabled(toBackendCategory(category));
-  }
-
-  setWebCategory(category: NotificationCategory, on: boolean): void {
-    const backendKey = toBackendCategory(category);
-    const prev = this.webPreferencesService.isCategoryEnabled(backendKey);
-    this.webPreferencesService.setCategoryEnabled(backendKey, on);
-    this.webPreferencesService.updatePreferences({ categories: { [backendKey]: on } }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.savedSuccess')),
-      error: () => {
-        this.webPreferencesService.setCategoryEnabled(backendKey, prev);
-        this.toast.error(this.i18n.t('notifications.preferences.savedError'));
-      },
-    });
   }
 
   isSoundEnabled(): boolean {

@@ -244,6 +244,48 @@ describe('ChannelMessageItemComponent', () => {
     expect(element.textContent).not.toContain('Mensaje indebido de otro');
   });
 
+  it('keeps a reported block red with the conduct notice', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+      reported: true,
+      conductBlock: true,
+      displayMessage: 'Contenido censurado por el moderador.',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain(
+      'Mensaje bloqueado por incumplir las normas de convivencia',
+    );
+    expect(element.textContent).not.toContain('Mensaje indebido');
+    expect(element.textContent).not.toContain('Contenido censurado');
+  });
+
+  it('keeps a cleared report as the original bubble, with a check and no report action', () => {
+    const element = render({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      text: 'Sigue en pie',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      reported: true,
+      review: 'cleared',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(false);
+    expect(article?.classList.contains('message--review')).toBe(false);
+    expect(article?.textContent).toContain('Sigue en pie');
+    const mark = element.querySelector('.message__reviewed');
+    expect(mark?.getAttribute('title')).toContain('revisado');
+    expect(article?.contains(mark)).toBe(false);
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
   it('renders custom displayMessage when present on BLOCKED message', () => {
     const element = render({
       id: '6',

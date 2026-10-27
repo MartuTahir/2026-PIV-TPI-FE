@@ -1,5 +1,4 @@
 import {
-  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -16,6 +15,7 @@ import {
   ApiError,
   ErrorTypeSlug,
   errorStatusMessageKey,
+  ProblemDetails,
   problemSlug,
   toProblemDetails,
   resolveErrorMessage,
@@ -144,6 +144,25 @@ class ConnectionNoticeThrottle {
   }
 }
 
+/**
+ * Screens a person reaches before having a session, other than `/login` itself (which keeps its
+ * own handling): the 2FA step, password recovery, activation and invitations.
+ */
+const SIGN_IN_FLOW_PATHS: readonly string[] = [
+  '/verify-code',
+  '/forgot-password',
+  '/reset',
+  '/resend-activation',
+  '/activate',
+  '/staff-invitation',
+  '/invitation',
+];
+
+function onSignInFlowPage(url: string): boolean {
+  const path = url.split(/[?#]/)[0];
+  return SIGN_IN_FLOW_PATHS.some(base => path === base || path.startsWith(`${base}/`));
+}
+
 /** What the gateway answers, with its own HTML page, when the service behind it is down. */
 const GATEWAY_FAILURES: ReadonlySet<number> = new Set([502, 503, 504]);
 
@@ -181,15 +200,68 @@ export { httpStatusOf } from '../models/problem-details.model';
  * author names in the parameter history): the error still reaches the caller, but no
  * global toast is shown for it.
  */
-export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+export { SKIP_ERROR_TOAST, skipErrorToast };
 
 /**
- * Context for a request whose failure the screen shows itself, so the global toast is skipped.
- * Pass it as `{ context: skipErrorToast() }`. A new context per call, because the interceptor
- * writes to it. Session redirects (401) still happen.
+ * A text response (`responseType: 'text'`, e.g. the SSE chat) carries its problem+json as a raw
+ * string, so the contract reader cannot see its fields: parse it before deciding what failed.
+ *
+ * @param body the error body as the transport delivered it
+ * @returns the body as an object when it is a JSON string, otherwise the same value
  */
-export function skipErrorToast(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+function readProblemBody(body: unknown): unknown {
+  if (typeof body !== 'string' || !body.trimStart().startsWith('{')) {
+    return body;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+}
+
+/**
+ * Opts one request out of the automatic `service-unavailable` retry. The retry
+ * re-sends the same request after `Retry-After`, which is safe for reads and
+ * idempotent writes but not for a non-idempotent decision: a lost response is an
+ * uncertain state the caller must present, never a silent second POST.
+ */
+export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Keeps `Retry-After` available to the authoring flows that read it (the silent
+ * polling GET and the opted-out decision) even though the interceptor replaces
+ * the raw `HttpErrorResponse` with an `ApiError`. Scoped to those contexts so the
+ * global error shape and retry policy stay unchanged.
+ */
+function withRetryAfterHeader(
+  problem: ProblemDetails,
+  rawRetryAfter: string | null,
+  request: HttpRequest<unknown>,
+): ProblemDetails {
+  if (
+    rawRetryAfter === null ||
+    (!request.context.get(SKIP_ERROR_TOAST) && !request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY))
+  ) {
+    return problem;
+  }
+  const numeric = Number(rawRetryAfter);
+  // Retry-After may be delta-seconds or an HTTP-date; round the date up so a
+  // valid server delay is never shortened by the caller's backoff.
+  const delayMs = Number.isFinite(numeric)
+    ? numeric * 1000
+    : Date.parse(rawRetryAfter) - Date.now();
+  if (!Number.isFinite(delayMs) || delayMs < 0) return problem;
+  const headerSeconds = Math.ceil(delayMs / 1000);
+  return {
+    ...problem,
+    // A shorter body extension must not cut a valid header delay.
+    retryAfterSeconds:
+      problem.retryAfterSeconds === undefined
+        ? headerSeconds
+        : Math.max(problem.retryAfterSeconds, headerSeconds),
+  };
 }
 
 /**
@@ -230,13 +302,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => error);
     }
     if (!isUnreachable(error)) connectionNotice.answered();
-    const problem = toProblemDetails(error.error);
+    const problem = toProblemDetails(readProblemBody(error.error));
     if (!problem) {
       noticeUnreachable(error, currentReq);
       return throwError(() => error);
     }
     const slug = problemSlug(problem);
-    const apiError = new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug));
+    const apiError = new ApiError(
+      withRetryAfterHeader(problem, error.headers.get('Retry-After'), currentReq),
+      slug,
+      resolveErrorMessage(i18n, problem, slug),
+    );
 
     switch (slug) {
       case 'session-closed':
@@ -249,7 +325,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // holding the live session — until cookies are wiped by hand.
         // When SILENT_AUTH_CHECK is set (e.g. restoreSession on startup),
         // skip clearing and broadcast so we don't kick other tabs to /login.
-        if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
+        // A 401 on a screen of the sign-in flow (2FA, password recovery, invitations) is a
+        // leftover call of a session that is already gone: it must not tear the flow down.
+        if (!currentReq.context.get(SILENT_AUTH_CHECK) && !onSignInFlowPage(router.url)) {
           authService.clearLocalSession();
           if (!router.url.startsWith('/login')) {
             void router.navigate(['/login'], { queryParams: { reason: slug } });
@@ -272,16 +350,26 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
-      case 'onboarding-pending':
-        // The OAuth callback finishes linking and decides where to navigate itself.
+      case 'onboarding-pending': {
+        // The OAuth callback finishes linking and decides where to navigate itself. At boot the
+        // router has not resolved the URL yet (router.url is '/') while the shell's first calls
+        // already fail with this slug, so the browser location is the reliable signal there.
+        const onLinkCallback =
+          router.url.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/onboarding/github/callback');
+        // The terms come before the onboarding (DEC-T01): a background call refused by the gateway
+        // while the terms are on screen must not take the person away from them.
         if (
           !router.url.startsWith('/onboarding') &&
-          !router.url.startsWith('/vinculacion/callback')
+          router.url !== '/accept-terms' &&
+          !onLinkCallback
         ) {
           announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
+      }
 
       case 'terms-pending':
         // Scenario 6: the active version's enforcementDate crosses while the session is
@@ -296,6 +384,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'service-unavailable': {
+        if (currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)) {
+          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
+            toast.error(apiError.message);
+          }
+          return throwError(() => apiError);
+        }
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);

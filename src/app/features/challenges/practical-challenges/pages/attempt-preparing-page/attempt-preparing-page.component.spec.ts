@@ -103,6 +103,30 @@ describe('AttemptPreparingPageComponent', () => {
     expect(query('[data-testid="preparing-retry"]')).toBeNull();
   });
 
+  it('renders the statement as Markdown for the algorithms type, whose statement is a README', () => {
+    challenge = { ...CHALLENGE, statement: '# Plantilla\n\nUsá **Node 22**.' };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    const statement = query('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')?.textContent).toBe('Plantilla');
+    expect(statement?.querySelector('strong')?.textContent).toBe('Node 22');
+  });
+
+  it('keeps the statement as typed for a type that does not author Markdown', () => {
+    challenge = {
+      ...CHALLENGE,
+      type: ChallengeType.Refactoring,
+      statement: '# Plantilla\n\nUsá **Node 22**.',
+    };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    const statement = query('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')).toBeNull();
+    expect(statement?.textContent).toBe('# Plantilla\n\nUsá **Node 22**.');
+  });
+
   it('shows the refusal with a retry that asks the starter to try again', () => {
     const retry = vi.fn();
     handoff.begin('chal-1', { retry, leave: vi.fn() });

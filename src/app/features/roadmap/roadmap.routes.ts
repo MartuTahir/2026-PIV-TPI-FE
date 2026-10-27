@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
@@ -40,6 +41,8 @@ export const ROADMAP_ROUTES: Routes = [
       {
         path: 'teacher/course/:id/requirements',
         title: () => inject(I18nPort).t('requirementsPicker.sideTitle'),
+        // Back, the sidebar or a link with unsaved prerequisites ask before discarding them.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/requirements-picker-page/requirements-picker-page.component').then(
             m => m.RequirementsPickerPageComponent,
@@ -64,6 +67,17 @@ export const ROADMAP_ROUTES: Routes = [
                 m => m.CourseMapPageComponent,
               ),
           },
+          // Unified graph editor: units and nodes with the active node's unlock rule beside them.
+          {
+            path: 'graph',
+            title: () => inject(I18nPort).t('graphEditor.title'),
+            // Unsaved rule drafts: the page asks to discard them or stay before leaving.
+            canDeactivate: [unsavedChangesGuard],
+            loadComponent: () =>
+              import('./pages/graph-editor-page/graph-editor-page.component').then(
+                m => m.GraphEditorPageComponent,
+              ),
+          },
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',
@@ -78,6 +92,15 @@ export const ROADMAP_ROUTES: Routes = [
             loadComponent: () =>
               import('./pages/roadmap-setup-page/roadmap-setup-page.component').then(
                 m => m.RoadmapSetupPageComponent,
+              ),
+          },
+          {
+            // Reuses the existing badge catalog; the parent `:id` is the course cohort.
+            path: 'badges',
+            title: () => inject(I18nPort).t('breadcrumb.badge'),
+            loadComponent: () =>
+              import('./pages/badges-catalog-page/badges-catalog-page.component').then(
+                m => m.BadgesCatalogPageComponent,
               ),
           },
         ],

@@ -36,6 +36,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   GoalBenefitType,
@@ -175,9 +179,17 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
           >
             @if (loadingFirstTime()) {
               <div aria-busy="true">
-                <div class="goals-grid" aria-hidden="true">
-                  @for (item of loadingPlaceholders; track item) {
-                    <generic-skeleton variant="card" />
+                <div
+                  aria-hidden="true"
+                  [class.goals-grid]="viewMode() === 'cards'"
+                  [class.goals-list]="viewMode() === 'list'"
+                >
+                  @for (item of loadingPlaceholders(); track item) {
+                    @if (viewMode() === 'list') {
+                      <generic-skeleton variant="text" [lines]="2" />
+                    } @else {
+                      <generic-skeleton variant="card" />
+                    }
                   }
                 </div>
               </div>
@@ -335,7 +347,13 @@ export class CourseGoalsManagePageComponent {
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly selectedStatus = signal<string>('ALL');
-  /** A reused page instance for another course starts again from its first page. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
+  /** The cards and the rows page by different sizes. */
+  readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /**
+   * Another course, filter or view (whose page size differs) starts again from the first page in
+   * the same request, so it never asks for a page past the end of the new result.
+   */
   readonly page = linkedSignal<string, number>({
     source: () =>
       [
@@ -351,30 +369,15 @@ export class CourseGoalsManagePageComponent {
   readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-  readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE.cards }, (_, i) => i);
-  readonly viewMode = signal<ViewMode>(this.readInitialView());
-  readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
-
-  private readInitialView(): ViewMode {
-    try {
-      const stored = localStorage.getItem(VIEW_STORAGE_KEY);
-      if (stored === 'cards' || stored === 'list') return stored;
-    } catch {
-      // Ignore in non-browser or sandbox environments
-    }
-    return 'cards';
-  }
+  /** One skeleton per goal of a page, shaped like the view. */
+  readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, i) => i),
+  );
 
   onViewModeChange(mode: ViewMode): void {
     if (mode === this.viewMode()) return;
     this.viewMode.set(mode);
-    // Another page size: the old page number points elsewhere, so the list starts again.
-    this.page.set(0);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, mode);
-    } catch {
-      // Ignore
-    }
+    persistViewMode(VIEW_STORAGE_KEY, mode);
   }
 
   onStatusChange(status: string): void {

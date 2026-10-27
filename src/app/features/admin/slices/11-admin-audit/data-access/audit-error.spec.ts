@@ -1,7 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import { describeAuditError } from './audit-error';
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { describeAuditError as describe_ } from './audit-error';
+
+const describeAuditError = (error: unknown): ReturnType<typeof describe_> =>
+  describe_(error, spanishI18n());
 
 function backendError(status: number, message: string): HttpErrorResponse {
   return new HttpErrorResponse({
@@ -149,5 +153,14 @@ describe('describeAuditError', () => {
     // THEN
     expect(view.message).toContain('No se pudo cargar la auditoría administrativa');
     expect(JSON.stringify(view)).not.toContain('Cannot read');
+  });
+});
+
+describe('describeAuditError in English', () => {
+  it('words the failure in English and keeps hiding the backend text', () => {
+    const view = describe_(backendError(403, 'Access denied for user 42'), englishI18n());
+
+    expect(view.message).toBe('You do not have permission to see the administrative audit.');
+    expect(view.message).not.toContain('42');
   });
 });

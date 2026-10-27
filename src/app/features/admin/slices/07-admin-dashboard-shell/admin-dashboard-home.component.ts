@@ -8,7 +8,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, map, of, startWith, type Observable } from 'rxjs';
 
 import {
   GenericButton,
@@ -40,6 +42,11 @@ import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.ser
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
 import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
@@ -63,6 +70,25 @@ const MAX_RECENT_CHANGES = 3;
 
 /** How often an ADMIN's overview reads every block again while it stays open, silently. */
 export const HOME_REFRESH_MS = DEFAULT_POLL_MS;
+
+type DashboardPreview<T> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'ready'; readonly value: T };
+
+const DASHBOARD_PREVIEW_LOADING = { status: 'loading' } as const;
+
+function dashboardPreviewOf<T>(source: Observable<T> | undefined): Observable<DashboardPreview<T>> {
+  if (!source) {
+    return of<DashboardPreview<T>>({ status: 'error' });
+  }
+
+  return source.pipe(
+    map((value): DashboardPreview<T> => ({ status: 'ready', value })),
+    catchError(() => of<DashboardPreview<T>>({ status: 'error' })),
+    startWith(DASHBOARD_PREVIEW_LOADING),
+  );
+}
 
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
@@ -208,6 +234,71 @@ export class AdminDashboardHomeComponent {
 
   private readonly kpiService = this.isAdmin ? inject(KpiDashboardService) : undefined;
   private readonly satisfaction = this.kpiService?.platformKpis;
+  private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
+
+  /** User preview distinguishes a pending request from missing or failed data. */
+  private readonly dashboardUserPreview = toSignal(
+    dashboardPreviewOf<UserMetricsData>(this.dashboardsService?.getUserMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
+  );
+  readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
+
+  /** Course metrics can emit an empty initial catalog while its source is still loading. */
+  private readonly dashboardCoursePreview = toSignal(
+    dashboardPreviewOf<CourseMetricsData>(this.dashboardsService?.getCourseMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
+  );
+  readonly dashboardCoursePreviewState = computed(() => {
+    const catalogState = this.dashboardsService?.courseCatalogState() ?? 'idle';
+    const previewState = this.dashboardCoursePreview().status;
+
+    if (catalogState === 'idle' || catalogState === 'loading' || previewState === 'loading') {
+      return 'loading';
+    }
+    return catalogState === 'error' || previewState === 'error' ? 'error' : 'ready';
+  });
+
+  readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardUserPreview();
+    if (preview.status !== 'ready') {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('userStatuses', label),
+      value,
+    }));
+  });
+  readonly dashboardCoursePoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardCoursePreview();
+    if (
+      this.dashboardCoursePreviewState() !== 'ready' ||
+      preview.status !== 'ready' ||
+      preview.value.totalCourses === 0
+    ) {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('courseStatuses', label),
+      value,
+    }));
+  });
+
+  private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {
+    const normalizedStatus = status.trim().toUpperCase();
+    const key = `admin.dashboards.${kind}.${normalizedStatus}`;
+    const translated = this.i18n.t(key);
+    if (translated !== key) {
+      return translated;
+    }
+
+    const unknownKey = `admin.dashboards.${kind}.UNKNOWN`;
+    const unknownTranslation = this.i18n.t(unknownKey);
+    return unknownTranslation !== unknownKey ? unknownTranslation : status;
+  }
 
   private readonly lastSatisfaction = lastLoaded(this.satisfaction);
   private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);
@@ -407,18 +498,6 @@ export class AdminDashboardHomeComponent {
   });
 
   // ── Bars ─────────────────────────────────────────────────────────────────────────────────────
-  /** What the risk block says about the course on screen: which one, and how many students it has. */
-  readonly riskCaption = computed(() => {
-    this.i18n.lang();
-    const count = this.studentsInCourse();
-    return this.i18n.t(
-      count === 1
-        ? 'admin.backoffice.home.riskChart.captionOne'
-        : 'admin.backoffice.home.riskChart.captionMany',
-      { course: this.selectedCourseName(), count, calculated: this.studentsWithRisk() },
-    );
-  });
-
   /**
    * One card per risk level of the course, most urgent first: its name, count and share are text,
    * color only adds to them. Each one opens the teacher panel filtered by that level.
@@ -574,18 +653,19 @@ export class AdminDashboardHomeComponent {
   );
 
   /** One row per source: how long it has been silent against how long it may be. */
-  readonly freshnessRows = computed(() =>
-    this.status.sources().map(source => {
+  readonly freshnessRows = computed(() => {
+    this.i18n.lang();
+    return this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: teamName(source.sourceTeam),
+        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
         value: Math.min(source.minutesSinceLastEvent ?? max, max),
       };
-    }),
-  );
+    });
+  });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {

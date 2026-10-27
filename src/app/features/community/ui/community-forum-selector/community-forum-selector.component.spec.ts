@@ -117,11 +117,30 @@ describe('CommunityForumSelectorComponent', () => {
     expect(spy).toHaveBeenCalledWith('f-3');
   });
 
+  it('emits an empty id when the person activates the selected forum, to unselect it', () => {
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
+    fixture.detectChanges();
+    const spy = vi.fn();
+    component.forumSelected.subscribe(spy);
+
+    itemButton(1)?.click();
+
+    expect(spy).toHaveBeenCalledWith('');
+  });
+
   it('falls back to the first forum when the selected id is no longer listed', () => {
     fixture.componentRef.setInput('selectedForumId', 'gone');
     fixture.detectChanges();
 
     expect(itemButton(0)?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('marks no forum while none is selected, which is the «All forums» view', () => {
+    fixture.componentRef.setInput('selectedForumId', null);
+    fixture.detectChanges();
+
+    expect(items().some(item => item.classList.contains('is-selected'))).toBe(false);
+    expect(itemButton(0)?.hasAttribute('aria-current')).toBe(false);
   });
 
   it('renders no list when there are no forums', () => {

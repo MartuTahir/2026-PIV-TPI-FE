@@ -13,15 +13,24 @@
     [roadmapUnitId]="roadmapOnly() ? roadmapUnitId() : null"
     [resources]="resources()"
     [canLeaveToCreate]="true"
-    [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
-    [canAddHtmlPage]="!roadmapOnly()"
+    [courseSectionId]="roadmapOnly() ? (linkedCourseSectionId() ?? '') : courseSectionId()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
     (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="askRemoveResource($event)"
+    [resourceDetail]="repositoryTree"
   />
+  <!-- The folders of a repository, drawn by the roadmap under the row of its reading. -->
+  <ng-template #repositoryTree let-resource>
+    <app-repository-folder-tree
+      [contentId]="resource.id"
+      [cohortId]="courseCohortId()"
+      [sectionId]="resource.courseSectionId"
+      [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
+    />
+  </ng-template>
 } @else {
   @if (challengeNodes().length) {
     <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
@@ -48,9 +57,11 @@
               <span class="node-state-heading">
                 <generic-icon class="node-state-icon" name="check" [size]="16" aria-hidden="true" />
                 <span class="node-title">{{ node.name }}</span>
-                <span class="node-state-label">
-                  {{ 'roadmapNodes.studentStatus.resolved' | t }}
-                </span>
+                @if (challengeBadge(node); as badge) {
+                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
+                    {{ badge.labelKey | t: badge.labelParams }}
+                  </generic-badge>
+                }
               </span>
               <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
               <span class="node-actions">
@@ -67,20 +78,29 @@
                 </generic-button>
               </span>
             } @else if (studentNodeState(node) === 'available') {
-              <generic-button
-                class="node-title-link"
-                variant="link"
-                size="sm"
-                [disabled]="isChallengeLocked(node.id)"
-                (click)="openChallenge(node)"
-              >
-                <span class="node-name">{{ node.name }}</span>
-              </generic-button>
+              <div class="node-head">
+                <generic-button
+                  class="node-title-link"
+                  variant="link"
+                  size="sm"
+                  [disabled]="isChallengeLocked(node.id)"
+                  (click)="openChallenge(node)"
+                >
+                  <span class="node-name">{{ node.name }}</span>
+                </generic-button>
+                @if (challengeBadge(node); as badge) {
+                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
+                    {{ badge.labelKey | t: badge.labelParams }}
+                  </generic-badge>
+                }
+              </div>
             } @else {
               <span class="node-state-heading node-state-heading-blocked">
                 <generic-icon class="node-state-icon" name="lock" [size]="16" aria-hidden="true" />
                 <span class="node-name">{{ node.name }}</span>
-                <span class="node-state-label">{{ 'roadmapNodes.studentStatus.blocked' | t }}</span>
+                <generic-badge tone="gold" size="sm" class="node-status-badge">
+                  {{ 'roadmapNodes.studentStatus.blocked' | t }}
+                </generic-badge>
               </span>
             }
             @if (challengeDetails(node); as details) {

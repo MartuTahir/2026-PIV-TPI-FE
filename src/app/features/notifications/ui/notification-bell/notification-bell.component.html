@@ -128,7 +128,7 @@
                 *ngTemplateOutlet="itemContent; context: { $implicit: item, clamped: true }"
               />
             </button>
-            @if (item.isActionable) {
+            @if (showsAction(item)) {
               <div class="bell-item-actions">
                 <generic-button
                   variant="primary"
@@ -181,7 +181,7 @@
 </generic-popover>
 
 <ng-template #itemContent let-item let-clamped="clamped">
-  <app-notification-icon [category]="item.category" />
+  <app-notification-icon [category]="itemIcon(item)" />
   <span class="bell-item-text">
     <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
     <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>

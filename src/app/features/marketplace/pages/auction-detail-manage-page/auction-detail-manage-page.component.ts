@@ -20,6 +20,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -30,7 +31,12 @@ import {
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import {
+  extractMarketSlug,
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from '../../data-access/market-api-error';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -54,10 +60,23 @@ function minutesBefore(iso: string, minutes: number): string {
   )}:${pad(moment.getMinutes())}:00`;
 }
 
+/** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
+const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
+const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
+
+function isPendingBidsConflict(error: unknown): boolean {
+  if (extractMarketSlug(error) === PENDING_BIDS_SLUG) return true;
+  if (error instanceof ApiError) return error.code === PENDING_BIDS_CODE;
+  const body =
+    error instanceof HttpErrorResponse ? (error.error as { code?: unknown } | null) : null;
+  return body?.code === PENDING_BIDS_CODE;
+}
+
 /**
  * Detail of one auction for the professor: state and bidding badges with the time left, the lot,
  * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
- * auction can be edited; a draft, scheduled or open one can be cancelled after a confirmation.
+ * auction can be edited; a draft, scheduled or open one can be cancelled, and an open one can be
+ * closed now, each after a confirmation.
  */
 @Component({
   selector: 'app-auction-detail-manage-page',
@@ -127,16 +146,31 @@ function minutesBefore(iso: string, minutes: number): string {
                       {{ 'marketplace.professor.auctions.actions.edit' | t }}
                     </a>
                   }
+                  @if (auction.canClose) {
+                    <generic-button variant="primary" [disabled]="locked()" (click)="askClose()">
+                      {{
+                        (closing()
+                          ? 'marketplace.professor.auctions.actions.closing'
+                          : 'marketplace.professor.auctions.actions.close'
+                        ) | t
+                      }}
+                    </generic-button>
+                  }
                   @if (auction.canDiscard) {
-                    <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
                       {{ 'marketplace.professor.auctions.actions.discard' | t }}
                     </generic-button>
                   } @else if (auction.canCancel) {
-                    <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
                       {{ 'marketplace.professor.auctions.actions.cancel' | t }}
                     </generic-button>
                   }
                 </div>
+                <span class="tpi-sr-only" role="status">
+                  @if (closing()) {
+                    {{ 'marketplace.professor.auctions.actions.closingStatus' | t }}
+                  }
+                </span>
               }
             </header>
           </div>
@@ -255,6 +289,16 @@ function minutesBefore(iso: string, minutes: number): string {
         [confirmLabel]="cancelCopy().confirm | t"
         [cancelLabel]="cancelCopy().keep | t"
         (confirmed)="confirmCancel()"
+      />
+      <!-- Closing is irreversible: it stops the bidding and charges the winner. -->
+      <generic-confirm-modal
+        destructive
+        [(open)]="closeOpen"
+        [title]="'marketplace.professor.auctions.modals.closeTitle' | t"
+        [message]="'marketplace.professor.auctions.modals.closeBody' | t"
+        [confirmLabel]="'marketplace.professor.auctions.modals.closeConfirm' | t"
+        [cancelLabel]="'marketplace.professor.auctions.modals.back' | t"
+        (confirmed)="confirmClose()"
       />
     }
   `,
@@ -419,15 +463,77 @@ export class AuctionDetailManagePageComponent {
         },
   );
   readonly busy = signal(false);
+  /** True while the close command is in flight (drives the label and the status message). */
+  readonly closing = signal(false);
+  /**
+   * Mutations stay locked while a command runs and while the detail reloads after it: until the
+   * reload lands the resource still holds the previous state and version.
+   */
+  readonly locked = computed(() => this.busy() || this.detail.isLoading());
+
+  readonly closeOpen = signal(false);
+
+  askClose(): void {
+    if (this.readOnly() || this.locked() || this.auction()?.status !== 'OPEN') return;
+    this.closeOpen.set(true);
+  }
+
+  confirmClose(): void {
+    const auction = this.auction();
+    if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
+    this.busy.set(true);
+    this.closing.set(true);
+    const course = this.courseId();
+    this.service
+      .versionOf(course, auction.id, auction.version)
+      .pipe(switchMap(version => this.service.close(course, auction.id, { version })))
+      .subscribe({
+        next: closed => {
+          this.busy.set(false);
+          this.closing.set(false);
+          this.toast.success(
+            this.i18n.t(
+              closed.status === 'MARKED_DESERTED'
+                ? 'marketplace.professor.auctions.toasts.closedDeserted'
+                : 'marketplace.professor.auctions.toasts.closed',
+            ),
+          );
+          this.detail.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.closing.set(false);
+          if (marketProblemOf(error)?.status === 409) {
+            if (isPendingBidsConflict(error)) {
+              // The auction did not change: nothing to reload, the professor just retries.
+              this.toast.warning(
+                this.i18n.t('marketplace.professor.auctions.toasts.closePendingBids'),
+              );
+              return;
+            }
+            this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
+            this.detail.reload();
+            return;
+          }
+          this.toast.error(
+            marketErrorMessage(
+              this.i18n,
+              error,
+              this.i18n.t('marketplace.professor.auctions.toasts.error'),
+            ),
+          );
+        },
+      });
+  }
 
   askCancel(): void {
-    if (this.readOnly() || this.busy()) return;
+    if (this.readOnly() || this.locked()) return;
     this.cancelOpen.set(true);
   }
 
   confirmCancel(): void {
     const auction = this.auction();
-    if (!auction || this.readOnly() || this.busy()) return;
+    if (!auction || this.readOnly() || this.locked()) return;
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
     const course = this.courseId();

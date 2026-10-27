@@ -1,9 +1,5 @@
 <section class="parameter-catalog">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
-    <app-help-hint [topic]="help.catalog" />
-  </div>
+  <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
 
   <header class="page-head">
     <div class="param-filters">
@@ -20,6 +16,7 @@
         <generic-button variant="primary" (click)="openCreateDrawer()">
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {
@@ -73,17 +70,14 @@
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
               </generic-badge>
             }
-            @if (row['origin'] === 'MANUAL') {
+            @if (row.dynamic && row['origin'] === 'MANUAL') {
               <generic-badge tone="neutral" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.noMicroBadge' | t }}
               </generic-badge>
             }
             @if (row['readiness'] === 'PLANNED') {
               <generic-badge tone="gold" size="sm">
-                {{
-                  'admin.backoffice.parameters.catalog.plannedBadge'
-                    | t: { micro: row['ownerMicroservice'] || '' }
-                }}
+                {{ row['plannedLabel'] }}
               </generic-badge>
             }
             @if (row['drift']) {

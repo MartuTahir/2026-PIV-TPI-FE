@@ -115,31 +115,13 @@ describe('StudentHomeComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('progressMeta_whenTheCourseHasLevelAndXp_returnsTheSummary', () => {
-    const component = fixture.componentInstance as unknown as {
-      progressMeta(cohortId: string): string;
-    };
-    expect(component.progressMeta('cohort-1')).toBe('Nivel 2 · 120 XP');
-  });
-
-  it('progressMeta_whenTheCourseHasNoXp_returnsThePendingNote', () => {
-    stats.set(new Map([['cohort-1', { level: 2, xp: null, coins: 5, lives: 2, maxLives: 3 }]]));
-    const component = fixture.componentInstance as unknown as {
-      progressMeta(cohortId: string): string;
-    };
-    expect(component.progressMeta('cohort-1')).toBe(
-      'Todavía no hay datos de progreso para este curso.',
-    );
-  });
-
-  it('render_whenThereAreCourses_showsTheProgressCardWithItsLink', () => {
+  it('render_whenThereAreCourses_doesNotShowProgressCardOnDashboard', () => {
     fixture.detectChanges();
-    expect(text()).toContain('Mi progreso');
-    expect(text()).toContain('Nivel 2 · 120 XP');
+    expect(text()).not.toContain('Mi progreso');
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
       link => link.getAttribute('href'),
     );
-    expect(links).toContain('/courses/cohort-1/progress');
+    expect(links).not.toContain('/courses/cohort-1/progress');
   });
 
   it('render_whenThereAreNoCourses_showsTheEmptyState', () => {
@@ -289,6 +271,26 @@ describe('StudentHomeComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
   });
 
+  it('render_whenTheBrowserKeepsTheRemovedAdventureSwitch_theCardStillOpensTheCourse', () => {
+    // The "open in Adventure Mode" switch is gone: a value it saved long ago must not keep
+    // sending the student to the roadmap with no way to turn it off.
+    const key = 'tpi.courses.card-opens-adventure';
+    localStorage.setItem(key, 'true');
+    try {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const stale = TestBed.createComponent(StudentHomeComponent);
+      stale.componentRef.setInput('cohorts', [cohort]);
+      stale.detectChanges();
+      const card = stale.debugElement.query(By.css('app-student-course-card article'));
+      (card.nativeElement as HTMLElement).click();
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
+      expect(navigate).not.toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
   it('render_whenAListItemEmits_opensTheAttempt', () => {
     attemptsPage.set({ data: [attempt({ type: 'PRACTICAL' })] } as unknown as MyAttemptsPage);
     const router = TestBed.inject(Router);
@@ -312,7 +314,7 @@ describe('StudentHomeComponent', () => {
   it('render_whenAttemptsFail_showsTheUnavailableState', () => {
     attemptsError.set(new Error('boom'));
     fixture.detectChanges();
-    expect(text()).toContain('No disponible por ahora');
+    expect(text()).toContain('No pudimos cargar estos datos.');
   });
 
   it('render_whenAttemptsExist_showsCompletedAndInProgressRows', () => {

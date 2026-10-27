@@ -3,6 +3,7 @@
  * Registered by `registerPracticalRubricMock`; keeps its state in memory (resets on restart).
  *
  * - GET|PUT /api/practical-challenge/challenges/:id/grading-plan
+ * - POST    .../grading-plan/simulations
  * - GET     .../grading-plan/versions/:version/prompts
  * - PUT     .../grading-plan/versions/:version/items/:item/prompt/approval
  *
@@ -241,6 +242,38 @@ export function registerGradingPlanMock(
     send(res, stateOf(plan));
   });
 
+  app.post(`${BASE}/challenges/:id/grading-plan/simulations`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const document = req.body?.document ?? {};
+    const cases = req.body?.cases;
+    const errors = fieldErrors(document);
+    if (errors.length > 0) {
+      problem(res, 400, 'validation-error', 'Validation failed.', errors, 'VALIDATION_ERROR');
+      return;
+    }
+    if (semanticallyInvalid(document)) {
+      problem(
+        res,
+        400,
+        'practical-evaluation-rubric-invalid',
+        'The grading plan is invalid.',
+        undefined,
+        'PRACTICAL_EVALUATION_RUBRIC_INVALID',
+      );
+      return;
+    }
+    const caseErrors = simulationCaseErrors(document, cases);
+    if (caseErrors.length > 0) {
+      problem(res, 400, 'validation-error', 'Validation failed.', caseErrors, 'VALIDATION_ERROR');
+      return;
+    }
+    const normalized = { ...document, items: document.items.map(filled) };
+    send(res, {
+      passing_threshold: normalized.passing_threshold,
+      cases: cases.map(testCase => simulateCase(normalized, testCase)),
+    });
+  });
+
   app.get(`${BASE}/challenges/:id/grading-plan/versions/:version/prompts`, (req, res) => {
     if (!requireSession(req, res)) return;
     const plan = planOf(req.params.id);
@@ -299,3 +332,139 @@ export function registerGradingPlanMock(
     },
   );
 }
+
+const simulationCaseErrors = (document, cases) => {
+  const errors = [];
+  if (!Array.isArray(cases) || cases.length < 1 || cases.length > 20) {
+    errors.push({
+      field: 'cases',
+      code:
+        Array.isArray(cases) && cases.length > 20 ? 'VALIDATION_TOO_LONG' : 'VALIDATION_TOO_SHORT',
+      params: { min: 1, max: 20 },
+    });
+    return errors;
+  }
+  const caseIds = new Set();
+  cases.forEach((testCase, caseIndex) => {
+    const path = `cases[${caseIndex}]`;
+    if (typeof testCase.case_id !== 'string' || !testCase.case_id.trim()) {
+      errors.push({ field: `${path}.caseId`, code: 'VALIDATION_REQUIRED', params: {} });
+    } else if (testCase.case_id.length > 64) {
+      errors.push({ field: `${path}.caseId`, code: 'VALIDATION_TOO_LONG', params: { max: 64 } });
+    } else if (caseIds.has(testCase.case_id)) {
+      errors.push({ field: `${path}.case_id`, code: 'VALIDATION_DUPLICATE', params: {} });
+    }
+    caseIds.add(testCase.case_id);
+    if (testCase.label != null && String(testCase.label).length > 160) {
+      errors.push({ field: `${path}.label`, code: 'VALIDATION_TOO_LONG', params: { max: 160 } });
+    }
+    const supplied = Array.isArray(testCase.items) ? testCase.items : [];
+    const seen = new Set();
+    supplied.forEach((entry, itemIndex) => {
+      const itemPath = `${path}.items[${itemIndex}]`;
+      const planItem = document.items.find(item => item.item_id === entry.item_id);
+      if (!planItem) {
+        errors.push({ field: `${itemPath}.item_id`, code: 'VALIDATION_INVALID_VALUE', params: {} });
+      }
+      if (seen.has(entry.item_id)) {
+        errors.push({ field: `${itemPath}.item_id`, code: 'VALIDATION_DUPLICATE', params: {} });
+      }
+      seen.add(entry.item_id);
+      if (!['EVALUATED', 'NOT_APPLICABLE'].includes(entry.state)) {
+        errors.push({ field: `${itemPath}.state`, code: 'VALIDATION_REQUIRED', params: {} });
+      } else if (entry.state === 'EVALUATED') {
+        if (typeof entry.score !== 'number') {
+          errors.push({ field: `${itemPath}.score`, code: 'VALIDATION_REQUIRED', params: {} });
+        } else if (!inRange(entry.score, 0, 100)) {
+          errors.push(rangeError(`${itemPath}.score`));
+        } else if (Number(entry.score.toFixed(12)) !== entry.score) {
+          errors.push({ field: `${itemPath}.score`, code: 'VALIDATION_INVALID_VALUE', params: {} });
+        } else if (planItem?.source === 'NON_DETERMINISTIC' && !Number.isInteger(entry.score)) {
+          errors.push({ field: `${itemPath}.score`, code: 'VALIDATION_INVALID_VALUE', params: {} });
+        }
+      } else if (entry.score !== undefined && entry.score !== null) {
+        errors.push({ field: `${itemPath}.score`, code: 'VALIDATION_INVALID_VALUE', params: {} });
+      }
+    });
+    for (const item of document.items) {
+      if (!seen.has(item.item_id)) {
+        errors.push({
+          field: `${path}.items`,
+          code: 'VALIDATION_REQUIRED',
+          params: { item_id: item.item_id },
+        });
+      }
+    }
+  });
+  return errors;
+};
+
+const simulateCase = (document, testCase) => {
+  const itemInputs = new Map(testCase.items.map(entry => [entry.item_id, entry]));
+  const applicable = document.items.filter(
+    item => itemInputs.get(item.item_id)?.state === 'EVALUATED',
+  );
+  const applicableWeight = applicable.reduce((sum, item) => sum + item.weight, 0);
+  const rows = document.items.map(item => {
+    const entry = itemInputs.get(item.item_id);
+    const notApplicable = entry.state === 'NOT_APPLICABLE';
+    const effectiveWeight =
+      notApplicable || applicableWeight === 0 ? 0 : (item.weight / applicableWeight) * 100;
+    const score = notApplicable ? null : entry.score;
+    const exactContribution = notApplicable ? 0 : (effectiveWeight * score) / 100;
+    const minimumMet = item.minimum == null || notApplicable ? null : score >= item.minimum;
+    return {
+      item_id: item.item_id,
+      source: item.source,
+      state: entry.state,
+      score,
+      weight: item.weight,
+      effective_weight: effectiveWeight,
+      contribution: Math.round(exactContribution * 100) / 100,
+      exact_contribution: exactContribution,
+      minimum: item.minimum ?? null,
+      minimum_met: minimumMet,
+    };
+  });
+  const allNotApplicable = applicable.length === 0;
+  if (allNotApplicable) {
+    rows.forEach(row => {
+      row.weight = null;
+      row.effective_weight = null;
+      row.contribution = null;
+      row.exact_contribution = null;
+      row.minimum = null;
+    });
+  }
+  const exactGrade = rows.reduce((sum, row) => sum + (row.exact_contribution ?? 0), 0);
+  const automaticGrade = allNotApplicable ? null : Math.round(exactGrade * 100) / 100;
+  if (!allNotApplicable) {
+    const contributionTotal = rows.reduce((sum, row) => sum + row.contribution, 0);
+    const adjustment = Math.round((automaticGrade - contributionTotal) * 100) / 100;
+    const lastEvaluated = rows.findLast(row => row.state === 'EVALUATED');
+    if (lastEvaluated) lastEvaluated.contribution += adjustment;
+  }
+  const failedMinimumItemIds = rows
+    .filter(row => row.minimum_met === false)
+    .map(row => row.item_id);
+  const belowThreshold = automaticGrade !== null && automaticGrade < document.passing_threshold;
+  const minimumNotMet = failedMinimumItemIds.length > 0;
+  const reason = allNotApplicable
+    ? 'ALL_NOT_APPLICABLE'
+    : belowThreshold && minimumNotMet
+      ? 'BELOW_THRESHOLD_AND_MINIMUM_NOT_MET'
+      : belowThreshold
+        ? 'BELOW_THRESHOLD'
+        : minimumNotMet
+          ? 'MINIMUM_NOT_MET'
+          : 'PASSED';
+  return {
+    case_id: testCase.case_id,
+    label: testCase.label ?? null,
+    items: rows,
+    automatic_grade: automaticGrade,
+    suggested_pass: allNotApplicable ? null : !belowThreshold && !minimumNotMet,
+    failed_minimum_item_ids: failedMinimumItemIds,
+    reason,
+  };
+};

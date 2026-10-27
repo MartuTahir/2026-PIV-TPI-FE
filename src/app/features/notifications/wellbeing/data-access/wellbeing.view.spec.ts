@@ -11,6 +11,7 @@ import {
   componentDetailLines,
   componentIsWeak,
   feedbackView,
+  localeOf,
   nextStateMessage,
   radarValues,
   relativeTime,
@@ -18,6 +19,12 @@ import {
 } from './wellbeing.view';
 
 describe('wellbeing view helpers', () => {
+  it('picks the Intl locale of each supported language', () => {
+    expect(localeOf('es')).toBe('es-AR');
+    expect(localeOf('en')).toBe('en');
+    expect(localeOf('pt')).toBe('pt-BR');
+  });
+
   it('maps the weakest keys to their card', () => {
     expect(weakestComponentKey('VIDAS')).toBe('VIDAS_CONSTANCIA');
     expect(weakestComponentKey('CONSTANCIA')).toBe('VIDAS_CONSTANCIA');

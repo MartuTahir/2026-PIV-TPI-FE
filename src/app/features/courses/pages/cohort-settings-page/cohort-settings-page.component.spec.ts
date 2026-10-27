@@ -13,7 +13,11 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, it, MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
@@ -33,11 +37,13 @@ class ExternalGroupsServiceStub {
     isLoading: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<unknown>>;
     value: ReturnType<typeof signal<undefined>>;
+    hasValue: () => boolean;
   } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),
       value: signal(undefined),
+      hasValue: (): boolean => false,
     };
   }
 
@@ -99,6 +105,14 @@ class CoursesServiceStub {
       }) as unknown as HttpResourceRef<CohortGitConfigResponse | undefined>,
   );
   startCohortGithubInstallation = vi.fn();
+}
+
+const ACTIVATION_CONFLICT =
+  'El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.';
+
+/** The error the interceptor hands over for a problem, with the slug it derives from the type. */
+function interceptedProblem(problem: ProblemDetails): ApiError {
+  return new ApiError(problem, problemSlug(problem));
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -484,7 +498,8 @@ describe('CohortSettingsPageComponent', () => {
 
     // The external groups moved to the invitation centre of the notifications page.
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeNull();
-    expect(section('integrations').querySelector('app-course-alert-rules')).toBeTruthy();
+    // Hidden until the backend serves the inactivity alert rules.
+    expect(section('integrations').querySelector('app-course-alert-rules')).toBeNull();
     expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
     expect(
       section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
@@ -538,6 +553,33 @@ describe('CohortSettingsPageComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('starts the GitHub App installation and redirects in the same tab', () => {
+    const redirectUrl = 'https://github.com/apps/piv/installations/new';
+    service.startCohortGithubInstallation.mockReturnValue(
+      of({ flowId: 'flow-1', redirectUrl, expiresAt: '2026-10-22T12:00:00Z' }),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(service.startCohortGithubInstallation).toHaveBeenCalledWith('cohort-1');
+    expect(redirect).toHaveBeenCalledWith(redirectUrl);
+    expect(component.gitLinking()).toBe(true);
+  });
+
+  it('explains a forbidden installation start without leaving the screen', () => {
+    service.startCohortGithubInstallation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(component.gitLinking()).toBe(false);
+    expect(component.gitLinkError()).toBe('courses.settingsForm.gitStartErrors.forbidden');
+  });
+
   it('feeds the integrations summary from the canonical Git state', async () => {
     service.gitValue.set({
       provider: 'GITHUB',
@@ -561,6 +603,7 @@ describe('CohortSettingsPageComponent', () => {
     vi.spyOn(groups, 'watch').mockReturnValue({
       isLoading: signal(false),
       error: signal<unknown>(null),
+      hasValue: () => true,
       value: signal({
         telegram_ready: true,
         telegram_join_url: 'https://t.me/+abc',
@@ -573,6 +616,26 @@ describe('CohortSettingsPageComponent', () => {
     withGroups.detectChanges();
 
     expect(withGroups.componentInstance.connectedGroups()).toBe(2);
+  });
+
+  it('counts no groups, and does not break, when reading them is forbidden', () => {
+    const groups = TestBed.inject(ExternalGroupsService) as unknown as {
+      watch: () => unknown;
+    };
+    vi.spyOn(groups, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal<unknown>({ status: 403 }),
+      hasValue: () => false,
+      // Like an Angular resource in error, which throws when its value is read.
+      value: () => {
+        throw new Error('The resource is in error');
+      },
+      reload: vi.fn(),
+    });
+    const forbidden = TestBed.createComponent(CohortSettingsPageComponent);
+    forbidden.detectChanges();
+
+    expect(forbidden.componentInstance.connectedGroups()).toBe(0);
   });
 
   it('shows only the settings form, with the parameters in their own nav tab', () => {
@@ -732,7 +795,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
-  it('shows a friendly calibration error returned by the backend', () => {
+  it('explains the activation requirements when the backend refuses it', () => {
     facade.setCohort({
       ...cohort,
       status: 'DRAFT',
@@ -746,22 +809,57 @@ describe('CohortSettingsPageComponent', () => {
       canWrite: true,
     });
 
-    activationResponse = throwError(
-      () =>
-        new HttpErrorResponse({
-          status: 409,
-          error: { detail: 'Course Cohort calibration must be APPROVED' },
-        }),
+    // What tpi-course answers today: the generic CONFLICT code with an English detail.
+    activationResponse = throwError(() =>
+      interceptedProblem({
+        type: 'https://tpi.utn.frc/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Course Cohort calibration must be APPROVED',
+        instance: '/course/course-cohorts/cohort-1/activate',
+        requestId: 'req-1',
+        code: 'CONFLICT',
+        params: {},
+      }),
     );
 
     component.openConfirmation();
     component.activateCohort();
 
-    expect(component.errorMessage()).toContain('calibración');
-    expect(component.errorMessage()).toContain('aprobada');
+    expect(component.errorMessage()).toBe(ACTIVATION_CONFLICT);
+    expect(component.errorMessage()).not.toContain('APPROVED');
   });
 
-  it('shows a friendly roster error returned by the backend', () => {
+  it('explains a refused activation without permission', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    activationResponse = throwError(() =>
+      interceptedProblem({
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'User is not allowed to manage Course Cohort cohort-1',
+        instance: '/course/course-cohorts/cohort-1/activate',
+        requestId: 'req-1',
+        code: 'FORBIDDEN',
+        params: {},
+      }),
+    );
+
+    component.openConfirmation();
+    component.activateCohort();
+
+    expect(component.errorMessage()).toBe(
+      'No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.',
+    );
+  });
+
+  it('never matches the English text of a response that is not a problem', () => {
     facade.setCohort({
       ...cohort,
       status: 'DRAFT',
@@ -786,8 +884,7 @@ describe('CohortSettingsPageComponent', () => {
     component.openConfirmation();
     component.activateCohort();
 
-    expect(component.errorMessage()).toContain('padrón');
-    expect(component.errorMessage()).toContain('estudiante activo');
+    expect(component.errorMessage()).toBe(ACTIVATION_CONFLICT);
   });
 
   it('enables activation for a professor with write access', () => {
@@ -925,6 +1022,75 @@ describe('CohortSettingsPageComponent', () => {
       aiEnabled: false,
     });
     expect(facade.cohort()?.aiEnabled).toBe(false);
+  });
+
+  it('passes the saved authoring preference to the form and applies the canonical response', () => {
+    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: true });
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+    expect(form.authoringSwitch()).toBe(true);
+    expect(component.authoringEnabled()).toBe(true);
+
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: false, authoringEnabled: false }),
+    );
+    component.save({ authoringEnabled: false });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      authoringEnabled: false,
+    });
+    expect(facade.cohort()?.authoringEnabled).toBe(false);
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+  });
+
+  it('saves AI and authoring together when both change', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: true, authoringEnabled: true }),
+    );
+
+    component.save({ aiEnabled: true, authoringEnabled: true });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      aiEnabled: true,
+      authoringEnabled: true,
+    });
+    expect(facade.cohort()?.aiEnabled).toBe(true);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+  });
+
+  it('saves an authoring-only change without touching AI or starting calibration', () => {
+    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: false });
+    fixture.detectChanges();
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: false, authoringEnabled: true }),
+    );
+
+    component.save({ authoringEnabled: true });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      authoringEnabled: true,
+    });
+    expect(service.activateCourseCohort).not.toHaveBeenCalled();
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+    expect(text()).toContain('Cambios guardados');
+  });
+
+  it('does not save the authoring preference on a read-only or archived cohort', () => {
+    facade.setCohort({ ...cohort, status: 'ARCHIVED', authoringEnabled: false });
+    fixture.detectChanges();
+    component.save({ authoringEnabled: true });
+
+    withMembership(false);
+    facade.setCohort({ ...cohort, authoringEnabled: false });
+    fixture.detectChanges();
+    component.save({ authoringEnabled: true });
+
+    expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
   it('lets an active cohort request AI before the calibration', () => {
@@ -1133,6 +1299,64 @@ describe('CohortSettingsPageComponent', () => {
 
     expect(component.deleteError()).toContain('No se pudo dar de baja el curso.');
     expect(component.isDeleting()).toBe(false);
+  });
+
+  it('never shows the backend message when removing the course fails', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Course Cohort cohort-1 has active enrollments' },
+          }),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
+  });
+
+  it('explains a refused removal without permission', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(() =>
+        interceptedProblem({
+          type: 'https://tpi.utn.frc/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'User is not the owner of Course Cohort cohort-1',
+          instance: '/course/course-cohorts/cohort-1/deactivate',
+          requestId: 'req-1',
+          code: 'FORBIDDEN',
+          params: {},
+        }),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No tenés permisos para dar de baja este curso.');
+  });
+
+  it('explains a removal refused by the state of the course, not a concurrent edit', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(() =>
+        interceptedProblem({
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Only a DRAFT Course Cohort can be deactivated',
+          instance: '/course/course-cohorts/cohort-1/deactivate',
+          requestId: 'req-1',
+          code: 'CONFLICT',
+          params: {},
+        }),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
   });
 
   it('does nothing when there is no active cohort', () => {

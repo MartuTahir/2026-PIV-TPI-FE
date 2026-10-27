@@ -19,7 +19,6 @@ import { pendingCorrectionsGuard } from '../course-calibration/data-access/pendi
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
-import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -48,6 +47,12 @@ export const COURSES_ROUTES: Routes = [
       import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
         m => m.OfferDetailPageComponent,
       ),
+  },
+  {
+    // A full page of its own, not a tab inside the cohort layout.
+    path: ':cohortId/community',
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
   },
   {
     path: ':cohortId/chat',
@@ -83,10 +88,6 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
-        path: 'community',
-        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-      },
-      {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
         canActivate: [cohortProfessorGuard],
@@ -112,6 +113,39 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
             m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap: the page belongs to the course.
+      {
+        path: 'general/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // «Repositorio de GitHub»: the professor chooses what students see of a repository.
+      {
+        path: 'general/sections/:sectionId/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap: the repository belongs to the course.
+      {
+        path: 'general/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
           ),
       },
       // An HTML page of the course, shown as a web page and never as source.
@@ -152,6 +186,22 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId/file',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-file-page/repository-file-page.component').then(
+            m => m.RepositoryFilePageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-viewer-page/repository-viewer-page.component').then(
+            m => m.RepositoryViewerPageComponent,
           ),
       },
       {
@@ -371,6 +421,22 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+        // the only route to them: the professor reaches theory from the course, not /challenges.
+        path: 'grades/appeals',
+        title: titleOf('courses.routes.gradesAppeals.title'),
+        canMatch: [permissionGuard('correctAttempts')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+            m => m.AppealQueuePageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesAppeals.title',
+          description: 'courses.routes.gradesAppeals.description',
+        },
+      },
+      {
         // HU111: the professor's question bank of this course, with its editor, inside the course shell.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
@@ -421,13 +487,6 @@ export const COURSES_ROUTES: Routes = [
         path: 'market',
         title: titleOf('courses.nav.market'),
         canActivate: [cohortProfessorGuard],
-        // Every link of the market pages stays under this route instead of /marketplace/manage.
-        providers: [
-          {
-            provide: MANAGE_MARKET_BASE,
-            useValue: (courseId: string) => ['/courses', courseId, 'market'],
-          },
-        ],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
@@ -447,6 +506,29 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.groups.title',
           description: 'courses.routes.groups.description',
         },
+      },
+      {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
       },
       {
         path: 'ai-consumption',

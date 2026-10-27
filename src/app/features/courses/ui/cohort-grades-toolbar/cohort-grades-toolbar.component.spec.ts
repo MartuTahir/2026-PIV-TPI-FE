@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -19,7 +20,16 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.componentRef.setInput('challengeOptions', [{ value: '', label: 'Todos los desafíos' }]);
   });
 
-  it('offers search, export and view on top, and the group filter in a labelled group', () => {
+  /** The filters live in the popover of the «Filtros» button, rendered in the overlay. */
+  async function openFilters(): Promise<HTMLElement | null> {
+    fixture.componentInstance.filtersOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return TestBed.inject(OverlayContainer).getContainerElement().querySelector('.filters');
+  }
+
+  it('offers search, export and view on top, and the group filter in a labelled group', async () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
@@ -34,17 +44,19 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Filtros de calificaciones',
     );
-    expect(host.querySelector('.filters')?.getAttribute('aria-label')).toBe('Filtrar por');
     expect(host.querySelector('.primary-row generic-button')?.textContent).toContain(
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select')).toHaveLength(1);
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
+
+    const filters = await openFilters();
+    expect(filters?.getAttribute('aria-label')).toBe('Filtrar por');
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
   });
 
-  it('offers group and challenge filters when there are choices', () => {
+  it('offers group and challenge filters when there are choices', async () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
@@ -54,8 +66,7 @@ describe('CohortGradesToolbarComponent', () => {
       { value: 'c1', label: 'Desafío 1' },
     ]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const filters = host.querySelector('.filters');
+    const filters = await openFilters();
 
     expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
     expect(filters?.querySelector('app-searchable-select')).not.toBeNull();

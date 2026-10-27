@@ -128,6 +128,37 @@ describe('GradingFeedbackComponent', () => {
     expect(host().querySelector('textarea')).toBeNull();
   });
 
+  it('leaves the list of criteria out when the table already carries it', () => {
+    fixture = TestBed.createComponent(GradingFeedbackComponent);
+    fixture.componentRef.setInput('view', { published, draft: null });
+    fixture.componentRef.setInput('criteria', []);
+    fixture.componentRef.setInput('showCriteria', false);
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('Por criterio');
+    expect(host().textContent).not.toContain('Mejorar los nombres.');
+    expect(host().textContent).toContain('Buen trabajo en general.');
+    expect(host().textContent).toContain('Extraé la constante repetida.');
+  });
+
+  it('does not read the fixed summary of a plan publication', () => {
+    render({
+      published: {
+        ...published,
+        content: {
+          ...published.content,
+          summary:
+            'Automatic evaluation completed. Consult the original criterion breakdown and required minima.',
+        },
+      },
+      draft: null,
+    });
+
+    expect(host().textContent).not.toContain('Automatic evaluation completed');
+    expect(host().textContent).not.toContain('Resumen');
+    expect(host().textContent).toContain('Extraé la constante repetida.');
+  });
+
   it('marks feedback amended by the teacher', () => {
     render({ published: { ...published, teacherModified: true }, draft: null });
 

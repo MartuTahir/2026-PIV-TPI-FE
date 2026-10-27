@@ -37,13 +37,17 @@ Pending import commands are also unsubscribed on ID change, destination change, 
 destruction. HTTP failures leave loading and offer the existing explicit retry.
 A missing challenge (404) still allows the established Motor hand-off form.
 
-SQL does not start the frontend's Git status poller or wait for its READY signal.
-Files/readiness rejected by the backend are surfaced with manual retry, including
-SQL provisioning conflicts; they must not be silently treated as a polling state.
+SQL challenges are provisioned with a template repository like every other type, so
+a read right after creation can answer a transient `challenge-provisioning` 409.
+SQL therefore shares the bounded provisioning poller of project challenges: that
+409 is shown as the "preparing" state (not as a load failure) and the resources
+reload when the status reaches READY. Other read failures (for example a 500) still
+surface the explicit retry.
 
-Project challenges retain their existing bounded provisioning poller: it backs off
-from 1 to 3 seconds, stops scheduling at READY/FAILED and page destruction, and
-ignores stale responses. No Java/JavaScript runner or language default is changed.
+The poller backs off from 1 to 3 seconds, stops scheduling at READY/FAILED and page
+destruction, and ignores stale responses. While the repository is PROVISIONING the
+SQL editor is not shown, because saving the answer key needs the repository. No
+Java/JavaScript runner or language default is changed.
 
 ## Current backend boundary
 
@@ -63,14 +67,16 @@ Read against Practical Challenge develop 7c6fd237:
 - Student SQL execution uses its SQL attempt endpoints; it does not mount the
   teacher editor or the Desktop project flow.
 
-The frontend cannot make an unavailable repository save succeed. It must report
-the refusal and allow an explicit reload rather than enter a navigation/polling loop.
+The frontend cannot make an unavailable repository save succeed. While the
+repository is being created it waits through the bounded poller; when provisioning
+FAILED it reports the refusal and offers an explicit retry.
 
 ## Validation
 
 Regression tests cover direct creation navigation, stable SQL rendering with real
-Angular HTTP resources, one initial read per authoring endpoint, no Git polling,
-visible read failures, and cancellation on ID change/destruction. Existing SQL
+Angular HTTP resources, one initial read per authoring endpoint, a transient
+provisioning 409 shown as "preparing" with a reload on READY, visible read failures,
+and cancellation on ID change/destruction. Existing SQL
 save and Java/JavaScript authoring/provisioning suites are retained.
 
 The normal global TypeScript/test compilation on the inspected develop also has

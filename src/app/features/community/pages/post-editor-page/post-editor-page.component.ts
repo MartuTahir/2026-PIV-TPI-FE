@@ -100,7 +100,7 @@ export class PostEditorPageComponent {
   private nextAttachmentUploadId = 0;
 
   protected readonly attemptsResource = this.attemptsService.resource(
-    () => ({ page: 0, size: 50, search: '', status: 'COMPLETED', type: '' }),
+    () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
 
@@ -380,7 +380,7 @@ export class PostEditorPageComponent {
     );
   }
 
-  /** Announces publication after uploads and opens its question or resolution feed. */
+  /** Announces publication after uploads and opens the feed of its forum. */
   private finishPostNavigation(forumId?: string, postType?: PostType): void {
     if (!forumId || !postType) return;
     const title = this.i18n.t('community.postEditor.successToastTitle');
@@ -395,13 +395,9 @@ export class PostEditorPageComponent {
 
     const cohort = this.cohortId();
     if (cohort) {
-      if (postType === 'QUESTION' && this.createdPostId) {
-        void this.router.navigate(['/courses', cohort, 'community', 'posts', this.createdPostId]);
-      } else {
-        void this.router.navigate(['/courses', cohort, 'community'], {
-          queryParams: { foro: forumId },
-        });
-      }
+      void this.router.navigate(['/courses', cohort, 'community'], {
+        queryParams: { foro: forumId },
+      });
     } else {
       void this.router.navigate(['..'], { relativeTo: this.route });
     }

@@ -195,7 +195,7 @@ describe('IngestionEventsTableComponent', () => {
     // THEN
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('generic-tooltip')).toBeNull();
-    expect(element.querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('render_emptyEvents_showsEmptyStateAndNoRows', () => {

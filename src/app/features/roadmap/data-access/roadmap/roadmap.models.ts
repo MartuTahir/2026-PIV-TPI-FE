@@ -284,6 +284,11 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
 export interface RuleLeaf {
   elementId: string;
+  /**
+   * Kind of element the leaf names, when it is not the one of the rule's owner. A section as a
+   * prerequisite of a node has to travel typed: the backend inherits the owner's type otherwise.
+   */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -366,6 +371,13 @@ export interface NewActivity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
   timeLimitMinutes?: number | null;
+  /**
+   * Edit only, never sent on the wire: this save edits the availability window and the challenge
+   * limits as a whole, so the port has to replace the node (PUT) instead of patching it (PATCH).
+   * A partial update cannot empty a bound or a limit, and omitting one under the full contract is
+   * exactly what clearing it means. The dialog sets it when the teacher changed or emptied them.
+   */
+  replaceBoundaries?: boolean;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.

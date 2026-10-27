@@ -1,10 +1,12 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -35,6 +37,7 @@ import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -138,7 +141,6 @@ function statusValues(raw: string | undefined): string[] {
   imports: [
     AnnouncePaginationDirective,
     LocalDayPipe,
-    NgTemplateOutlet,
     RoleLabelPipe,
     RouterLink,
     GenericAvatar,
@@ -164,6 +166,8 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
@@ -339,6 +343,9 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
+  private readonly photos = new PhotoLoadState();
+
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
@@ -354,6 +361,16 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
+    // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
+    effect(() => {
+      if (!this.users.hasValue()) return;
+      for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
+    });
+  }
+
+  /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
+  protected avatarSrc(user: AdminUser): string | undefined {
+    return this.photos.srcFor(user.avatarUrl);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
@@ -442,8 +459,27 @@ export class UsersListPageComponent {
   }
 
   protected onRoleSaved(): void {
-    this.roleUser.set(null);
+    this.closeRole();
     this.users.reload();
+  }
+
+  /**
+   * Closes the role drawer. The menu item that opened it is gone by then, so the focus goes back
+   * to the menu button of the same row instead of falling to the page body.
+   */
+  protected closeRole(): void {
+    const id = this.roleUser()?.id;
+    this.roleUser.set(null);
+    if (!id) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private updateParams(patch: ParamsPatch): void {

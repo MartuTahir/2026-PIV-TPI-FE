@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -7,6 +9,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams } from '../../../../core/i18n';
@@ -97,6 +101,7 @@ function create(view: StaffRankingView | null): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -136,6 +141,7 @@ function fail(error: unknown): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -216,6 +222,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -322,6 +329,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -377,6 +385,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -475,15 +484,17 @@ describe('RankingPageComponent', () => {
           tag => tag.textContent?.trim() ?? '',
         );
 
-      it('lets a student open any detail from the name, the others anonymous', () => {
+      it('opens any detail from the whole card, the others anonymous (K-01)', () => {
         const me = row(2);
         const el = student({ me, list: [anon(1), me, anon(3)] });
-        const rows = [...el.querySelectorAll('.leaderboard-row')];
+        const cards = [...el.querySelectorAll<HTMLButtonElement>('.rank-card')];
 
-        // No "see detail" button on any row: the podium has it, and the name opens it.
+        // One button per card: the whole card is the target, and it names who it opens.
         expect(el.querySelector('.row-detail-btn')).toBeNull();
-        expect(rows[0].querySelector('.row-name-btn')).not.toBeNull();
-        expect(rows[1].querySelector('.row-name-btn')).not.toBeNull();
+        expect(cards).toHaveLength(3);
+        expect(cards.every(card => card.tagName === 'BUTTON')).toBe(true);
+        expect(cards[0].textContent).toContain('Ver detalle');
+        expect(cards[1].textContent).toContain('Ana N2');
       });
 
       it('numbers a full tie in sequence, so each step holds one row', () => {
@@ -503,27 +514,54 @@ describe('RankingPageComponent', () => {
         ]);
         expect(cards[2].querySelector('.podium-name')?.textContent).toContain('Ana N3');
         expect(el.querySelector('.podium-shared')).toBeNull();
-        const places = [...el.querySelectorAll('.leaderboard-row .row-rank')].map(r =>
-          r.textContent?.trim(),
+        const places = [...el.querySelectorAll('.rank-card')].map(card =>
+          card.querySelector('.rank-card-top generic-badge')?.textContent?.trim(),
         );
         expect(places).toEqual(['#1', '#2', '#3', '#4', '#5']);
-        // Every step opens its detail, anonymous for the others (RF-RNK-07).
-        expect(cards[0].querySelector('.podium-action-btn')).not.toBeNull();
-        expect(cards[2].querySelector('.podium-action-btn')).not.toBeNull();
+        // Every step is a button that opens its detail, anonymous for the others (RF-RNK-07).
+        expect(cards[0].tagName).toBe('BUTTON');
+        expect(cards[2].tagName).toBe('BUTTON');
+        expect(cards[0].textContent).toContain('Ver detalle');
       });
 
-      it('leaves off the podium whoever has not earned XP yet', () => {
+      it('sums the students of each zone above the cards, for staff only (K-01)', () => {
+        // Only the first has every mandatory item: the rest are not promotion candidates, and the
+        // last three make the P10 zone a regularity risk.
+        const rows = Array.from({ length: 30 }, (_, i) =>
+          row(i + 1, { mandatoryPassedPct: i === 0 ? 100 : 0 }),
+        );
+        const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+        const text = (el.querySelector('.standing-summary')?.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        // 30 enrolled: the first three are P90 and the last three P10.
+        expect(text).toContain('1 promocionados');
+        expect(text).toContain('26 regulares');
+        expect(text).toContain('3 libres');
+
+        TestBed.resetTestingModule();
+        const studentEl = student({ me: row(1), list: [row(1)] });
+        // A student's list is trimmed and anonymous: no count that would not match it.
+        expect(studentEl.querySelector('.standing-summary')).toBeNull();
+      });
+
+      it('keeps a small course on the podium even before anyone earns XP', () => {
         const me = row(1, { xpTotal: 400 });
         const el = student({
           me,
           list: [me, anon(2, { xpTotal: 300 }), anon(3, { xpTotal: 0 }), anon(3, { xpTotal: 0 })],
         });
 
-        // The bronze step stays, with nobody on it.
-        expect(stepLabels(el)).toEqual(['1.º puesto · Oro', '2.º puesto · Plata', 'Bronce']);
+        // The bronze step keeps the third student instead of showing an empty place.
+        expect(stepLabels(el)).toEqual([
+          '1.º puesto · Oro',
+          '2.º puesto · Plata',
+          '3.º puesto · Bronce',
+        ]);
         const bronze = [...el.querySelectorAll('.podium-card')][2];
-        expect(bronze.classList.contains('empty')).toBe(true);
-        expect(bronze.textContent).toContain('Puesto libre');
+        expect(bronze.classList.contains('empty')).toBe(false);
+        expect(bronze.textContent).not.toContain('Puesto libre');
       });
 
       it('gives the bronze to the 3rd place even after a tie (1, 2, 3, 4)', () => {
@@ -583,7 +621,10 @@ describe('RankingPageComponent', () => {
     );
 
     expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
-    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
+    expect(el.querySelectorAll('.podium-card')).toHaveLength(3);
+    expect([...el.querySelectorAll('.podium-card')].every(card => card.tagName === 'BUTTON')).toBe(
+      true,
+    );
   });
 
   describe('staff tools: export and clear filters', () => {
@@ -662,6 +703,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -701,6 +743,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -729,6 +772,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           QUIET_MY_COURSES,
@@ -773,6 +817,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -792,7 +837,9 @@ describe('RankingPageComponent', () => {
       const page = fixture.componentInstance as unknown as { onStandingChange(v: string): void };
       page.onStandingChange('promo');
       fixture.detectChanges();
-      expect(bodyRows()).toBe(2);
+      // The promotion filter lists the whole P90 zone (places 1 to 3 of 30), not only the two
+      // official candidates: the third row is regular because of its pending mandatory items.
+      expect(bodyRows()).toBe(3);
       expect(clear().disabled).toBe(false);
 
       clear().click();
@@ -815,6 +862,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -859,7 +907,7 @@ describe('RankingPageComponent', () => {
       // Only the character above each step; the name, the XP and the detail are on the step.
       expect(el.querySelectorAll('.podium-character generic-avatar')).toHaveLength(3);
       expect(el.querySelectorAll('.podium-block .podium-name')).toHaveLength(3);
-      expect(el.querySelectorAll('.podium-block .podium-action-btn')).toHaveLength(3);
+      expect(el.querySelectorAll('.podium-card')).toHaveLength(3);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium: the character is enough.
       expect(el.querySelector('app-mascot')).toBeNull();
@@ -882,9 +930,9 @@ describe('RankingPageComponent', () => {
         'Corte P90 · zona de promoción',
         'Corte P10 · zona de riesgo',
       ]);
-      // The kit tooltip names each metric, never the native title.
-      expect(el.querySelector('.leaderboard-row [title]')).toBeNull();
-      expect(el.querySelectorAll('.leaderboard-row generic-tooltip').length).toBeGreaterThan(0);
+      // The cards keep the metric labels; the explanations stay in the table headers (K-01).
+      expect(el.querySelector('.rank-card [title]')).toBeNull();
+      expect(el.querySelectorAll('.rank-card generic-tooltip')).toHaveLength(0);
     } finally {
       localStorage.setItem('tpi.view.ranking.list', 'list');
     }
@@ -975,6 +1023,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1038,6 +1087,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1098,8 +1148,8 @@ describe('RankingPageComponent', () => {
   });
 
   describe('data notice (T-45.7)', () => {
-    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
-    const NOW = new Date(2026, 9, 16, 12, 0);
+    // A fixed instant: the configured zone defines today.
+    const NOW = new Date('2026-10-16T15:00:00Z');
 
     function notice(el: HTMLElement): string {
       return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
@@ -1128,6 +1178,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           { provide: I18nPort, useValue: i18n },
           IN_COURSE,
@@ -1152,15 +1203,29 @@ describe('RankingPageComponent', () => {
     });
 
     it('tells the time of a stale ranking saved today', () => {
-      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+      const generatedAt = '2026-10-16T04:15:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 01:15.',
       );
     });
 
+    it('uses the configured day to decide today and updates to a 12-hour clock', () => {
+      vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));
+      const el = create({
+        ...staffOf(1),
+        dataStatus: 'STALE',
+        generatedAt: '2026-10-16T23:30:00Z',
+      });
+      expect(notice(el)).toContain('Datos guardados: 20:30.');
+      TestBed.inject(SystemSettingsService).update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+      TestBed.inject(ApplicationRef).tick();
+      expect(notice(el)).toContain('Datos guardados: 08:30');
+      expect(notice(el)).not.toContain('20:30');
+    });
+
     it('tells the date and time of a stale ranking saved another day', () => {
-      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+      const generatedAt = '2026-10-14T23:05:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 14/10/2026 20:05.',
@@ -1207,6 +1272,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1246,6 +1312,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1284,6 +1351,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1313,9 +1381,23 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 
   async function open(courses: object[]): Promise<{ el: HTMLElement; navigate: unknown }> {
     getRanking.mockReset();
+    getRanking.mockReturnValue(
+      of({
+        role: 'TEACHER',
+        rows: [],
+        cutoffs: null,
+        totalEnrolled: 0,
+        availableGroups: [],
+        rankingOrder: 'XP',
+        roadmapId: null,
+        dataStatus: 'OK',
+        generatedAt: '',
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -1343,23 +1425,21 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     return { el: fixture.nativeElement as HTMLElement, navigate };
   }
 
-  it('lists the courses of the user to pick one, without reading any ranking', async () => {
+  it('lists the courses of the user to pick one and reads their zone counts', async () => {
     const { el } = await open([
       course('c-1', 'Programación IV'),
       course('c-2', 'Programación III'),
     ]);
 
-    // Each course is a card: its title and its "view ranking" CTA, linking to the course. Same
-    // year (none here), so they come by name.
-    const links = [
-      ...el.querySelectorAll<HTMLAnchorElement>('app-ranking-course-picker a.course-cta'),
-    ];
+    // Each course is a card: the whole card links to the ranking. Same year (none here), so
+    // they come by name.
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('app-ranking-course-picker a.course')];
     expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
     const titles = [...el.querySelectorAll('app-ranking-course-picker .course-title')].map(t =>
       t.textContent?.trim(),
     );
     expect(titles).toEqual(['Programación III', 'Programación IV']);
-    expect(getRanking).not.toHaveBeenCalled();
+    expect(getRanking).toHaveBeenCalledTimes(2);
   });
 
   it('opens the ranking of the only course straight away', async () => {
@@ -1395,6 +1475,7 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1519,6 +1600,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1582,6 +1664,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1701,6 +1784,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1890,6 +1974,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -1960,6 +2045,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -2076,6 +2162,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2158,6 +2245,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2180,3 +2268,6 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

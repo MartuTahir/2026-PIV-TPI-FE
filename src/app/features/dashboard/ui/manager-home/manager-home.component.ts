@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -53,7 +54,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
       <generic-stat
         icon="clock"
         [label]="'homeSummary.manager.pendingAccounts' | t"
-        [value]="users.isLoading() || users.error() ? '—' : pendingAccounts().length"
+        [value]="accountsLoading() || accountsFailed() ? '—' : (pendingAccounts() ?? '—')"
       />
       <generic-stat
         icon="book"
@@ -108,7 +109,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
       </generic-card>
       <div class="stack">
         <generic-card padding="md">
-          <section aria-labelledby="accounts-heading" [attr.aria-busy]="users.isLoading()">
+          <section aria-labelledby="accounts-heading" [attr.aria-busy]="accountsLoading()">
             <div class="panel-head">
               <generic-title [level]="2" id="accounts-heading">
                 {{ 'homeSummary.manager.accountsTitle' | t }}
@@ -117,11 +118,11 @@ const PENDING_REQUESTS_PREVIEW = 3;
                 {{ 'homeSummary.manager.viewUsers' | t }}
               </a>
             </div>
-            @if (users.isLoading()) {
+            @if (accountsLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
-            } @else if (users.error()) {
+            } @else if (accountsFailed()) {
               <generic-empty-state [description]="'homeSummary.loadError' | t" />
-              <generic-button variant="ghost" size="sm" (click)="users.reload()">
+              <generic-button variant="ghost" size="sm" (click)="reloadAccounts()">
                 {{ 'homeSummary.retry' | t }}
               </generic-button>
             } @else {
@@ -132,7 +133,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
                     [link]="['/admin/users']"
                   >
                     <generic-badge trailing tone="gold" size="sm">
-                      {{ pendingEmail() }}
+                      {{ pendingEmail() ?? '—' }}
                     </generic-badge>
                   </generic-list-item>
                 </li>
@@ -142,7 +143,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
                     [link]="['/admin/users']"
                   >
                     <generic-badge trailing tone="gold" size="sm">
-                      {{ pendingCourse() }}
+                      {{ pendingCourse() ?? '—' }}
                     </generic-badge>
                   </generic-list-item>
                 </li>
@@ -204,7 +205,15 @@ export class ManagerHomeComponent {
   private readonly admin = inject(AdminUsersService);
   private readonly router = inject(Router);
   protected readonly currentUser = inject(AuthService).currentUser;
-  protected readonly users = rxResource({ stream: () => this.admin.listUsers() });
+  // Both counts load, fail and reload together. The card shows its own dash and retry when they fail,
+  // so the interceptor must not toast it too.
+  private readonly accountCounts = rxResource({
+    stream: () =>
+      forkJoin({
+        email: this.admin.countUsersByStatus('PENDING_EMAIL', { quiet: true }),
+        course: this.admin.countUsersByStatus('PENDING_COURSE', { quiet: true }),
+      }),
+  });
   /**
    * The newest pending requests, enough for the preview; the page total counts the whole pending
    * queue, so the home never downloads every request just to count them.
@@ -223,20 +232,25 @@ export class ManagerHomeComponent {
   protected readonly pendingRequestsTotal = computed(() =>
     this.requests.hasValue() ? this.requests.value().totalElements : 0,
   );
-  protected readonly pendingAccounts = computed(() =>
-    (this.users.hasValue() ? this.users.value() : []).filter(user =>
-      ['PENDING_EMAIL', 'PENDING_COURSE'].includes(user.accountStatus),
-    ),
+  /** The counts once both arrived, or `null`: a missing count is never shown as zero or summed. */
+  private readonly counts = computed(() =>
+    this.accountCounts.hasValue() ? this.accountCounts.value() : null,
   );
-  protected readonly pendingEmail = computed(
-    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_EMAIL').length,
-  );
-  protected readonly pendingCourse = computed(
-    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_COURSE').length,
-  );
+  protected readonly pendingEmail = computed(() => this.counts()?.email ?? null);
+  protected readonly pendingCourse = computed(() => this.counts()?.course ?? null);
+  protected readonly pendingAccounts = computed(() => {
+    const counts = this.counts();
+    return counts ? counts.email + counts.course : null;
+  });
+  protected readonly accountsLoading = computed(() => this.accountCounts.isLoading());
+  protected readonly accountsFailed = computed(() => !!this.accountCounts.error());
   protected readonly activeCourses = computed(() =>
     this.cohorts.hasValue() ? this.cohorts.value().content : [],
   );
+
+  protected reloadAccounts(): void {
+    this.accountCounts.reload();
+  }
 
   protected openCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);

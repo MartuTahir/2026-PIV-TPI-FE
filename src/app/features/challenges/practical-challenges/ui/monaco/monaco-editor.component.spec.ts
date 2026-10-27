@@ -229,6 +229,12 @@ describe('MonacoEditorComponent selection action', () => {
 describe('MonacoEditorComponent line marks', () => {
   let onMouseDown: ((event: unknown) => void) | undefined;
   let onContent: ((change: { isFlush: boolean }) => void) | undefined;
+  const history = {
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: vi.fn(() => true),
+    canRedo: vi.fn(() => false),
+  };
   let tracked: { startLineNumber: number; endLineNumber: number }[];
   const ranges = { set: vi.fn(), getRanges: vi.fn(() => tracked) };
   const tags = { set: vi.fn(), getRanges: vi.fn(() => []) };
@@ -271,10 +277,12 @@ describe('MonacoEditorComponent line marks', () => {
       onMouseLeave = listener;
       return { dispose: vi.fn() };
     }),
+    focus: vi.fn(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    history.canRedo.mockReturnValue(false);
     onMouseDown = undefined;
     onMouseMove = undefined;
     onMouseLeave = undefined;
@@ -299,6 +307,7 @@ describe('MonacoEditorComponent line marks', () => {
       dispose: vi.fn(),
       getLineCount: (): number => 4,
       getLineMaxColumn: (): number => 2,
+      ...history,
     } as unknown as ReturnType<typeof monaco.editor.createModel>;
     vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
     vi.spyOn(monaco.editor, 'create').mockReturnValue(
@@ -510,5 +519,22 @@ describe('MonacoEditorComponent line marks', () => {
       editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
     ).getDomNode();
     expect(tag.style.top).toBe('40px');
+  });
+
+  it('says after every edit whether it can undo and redo, and does both through the text model', () => {
+    const fixture = create();
+    const states: unknown[] = [];
+    fixture.componentInstance.historyChange.subscribe(state => states.push(state));
+
+    onContent?.({ isFlush: false });
+    expect(states).toEqual([{ canUndo: true, canRedo: false }]);
+
+    fixture.componentInstance.undo();
+    expect(history.undo).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.redo();
+    expect(history.redo).not.toHaveBeenCalled();
+    history.canRedo.mockReturnValue(true);
+    fixture.componentInstance.redo();
+    expect(history.redo).toHaveBeenCalledTimes(1);
   });
 });

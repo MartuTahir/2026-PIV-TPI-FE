@@ -19,6 +19,8 @@ export const OFFICIAL_PREFERENCE_CATEGORIES: readonly NotificationPreferenceCate
 export interface NotificationPreferencesResponse {
   readonly categories: Record<string, boolean>;
   readonly sound_enabled: boolean;
+  /** Chime of incoming chat messages, independent of `sound_enabled`. Absent on older backends. */
+  readonly chat_sound_enabled?: boolean;
   readonly channel_preferences?: Record<string, Record<string, boolean>>;
 }
 
@@ -28,5 +30,6 @@ export interface NotificationPreferencesResponse {
 export interface UpdateNotificationPreferencesPayload {
   readonly categories?: Record<string, boolean>;
   readonly sound_enabled?: boolean;
+  readonly chat_sound_enabled?: boolean;
   readonly channel_preferences?: Record<string, Record<string, boolean>>;
 }

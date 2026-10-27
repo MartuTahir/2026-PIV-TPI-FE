@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -22,6 +23,7 @@ import {
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -57,6 +59,11 @@ describe('QuestionEditorPageComponent', () => {
   const toastSuccess = vi.fn();
   const toastError = vi.fn();
   const toastStub = { success: toastSuccess, error: toastError };
+
+  /** The course the facade says is in context; each test sets it with `withCohort`. */
+  const cohortContext = signal<{ id: string; aiEnabled?: boolean } | null>(null);
+  /** Whether the course guards are still reading the course. */
+  const cohortLoading = signal(false);
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -218,12 +225,18 @@ describe('QuestionEditorPageComponent', () => {
     toastSuccess.mockReset();
     toastError.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
+    cohortContext.set(null);
+    cohortLoading.set(false);
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         ...provideOpenAnswerRubricStub(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: cohortContext, isLoading: cohortLoading, error: (): null => null },
+        },
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
         { provide: ToastService, useValue: toastStub },
@@ -2287,6 +2300,108 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
       expect(assign).toHaveBeenCalledWith(7, [7]);
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
+    });
+  });
+
+  describe('AI correction of an open answer', () => {
+    const OPEN_ITEM: TheoryItem = {
+      ...EXISTING_ITEM,
+      statement: 'Explain dependency inversion',
+      type: 'OPEN_ANSWER',
+      payload: { instructions: 'Use an example of your own' },
+      criterion: { rubric: 'Mentions abstractions' },
+    };
+
+    const withCohort = (cohort: { id: string; aiEnabled?: boolean } | null): void => {
+      cohortContext.set(cohort);
+    };
+
+    it('tells the form the course has AI only for this course with AI on', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+
+      expect(form().courseHasAi()).toBe(true);
+    });
+
+    it.each([
+      ['another course', { id: 'course-2', aiEnabled: true }],
+      ['a course without AI', { id: 'course-1', aiEnabled: false }],
+      ['a course that did not say', { id: 'course-1' }],
+      ['no course loaded yet', null],
+    ])('does not offer it with %s', (_label, cohort) => {
+      withCohort(cohort);
+      render();
+      chooseType('OPEN_ANSWER');
+
+      expect(form().courseHasAi()).toBe(false);
+    });
+
+    it('creates an open answer asking the AI correction when the course has AI', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().openInstructions.set('Use an example');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: true });
+    });
+
+    it('edits an open answer with the saved value and sends the choice', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      getItem.mockReturnValue(of({ ...OPEN_ITEM, aiCorrection: true }));
+      updateItem.mockReturnValue(of({ ...OPEN_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('7');
+      expect(form().aiCorrection()).toBe(true);
+
+      form().aiCorrection.set(false);
+      submitForm();
+
+      expect(sentRequest(updateItem)).toMatchObject({ aiCorrection: false });
+    });
+
+    it('leaves the field out of the edit when the course has no AI', () => {
+      withCohort({ id: 'course-1', aiEnabled: false });
+      getItem.mockReturnValue(of({ ...OPEN_ITEM, aiCorrection: true }));
+      updateItem.mockReturnValue(of({ ...OPEN_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('7');
+      form().openInstructions.set('Another instruction');
+
+      submitForm();
+
+      expect(sentRequest(updateItem)).not.toHaveProperty('aiCorrection');
+    });
+
+    it('waits for the course before saving, so the switch is not skipped (HU123)', () => {
+      cohortLoading.set(true);
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().openInstructions.set('Use an example');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+
+      cohortLoading.set(false);
+      withCohort({ id: 'course-1', aiEnabled: true });
+      fixture.detectChanges();
+      submitForm();
+
+      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: true });
+    });
+
+    it('asks before leaving when only the switch changed', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      getItem.mockReturnValue(of({ ...OPEN_ITEM, aiCorrection: true }));
+      const page = render('7');
+      expect(page.hasUnsavedChanges()).toBe(false);
+
+      form().aiCorrection.set(false);
+
+      expect(page.hasUnsavedChanges()).toBe(true);
     });
   });
 });

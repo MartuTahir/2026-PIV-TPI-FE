@@ -164,7 +164,7 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
         .flush({
           ...body(),
           flags: Array.from({ length: count }, (_, index) => ({
-            code: 'CHAIN_BREAK',
+            code: 'EXTERNAL_PASTE',
             severity: 'REVIEW',
             evidence_event_ids: [`event-${index}`],
             detail: null,
@@ -196,7 +196,7 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
         ...body(),
         flags: [
           {
-            code: 'CHAIN_BREAK',
+            code: 'EXTERNAL_PASTE',
             severity: 'REVIEW',
             evidence_event_ids: ['linked', 'linked'],
             detail: null,
@@ -206,8 +206,8 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
     await settle();
     const list = root().querySelector('.telemetry-signals')!;
     expect(isDisclosureOpen(list.querySelector('generic-disclosure'))).toBe(true);
-    expect(list.textContent).toContain('problema de integridad');
-    expect(list.textContent).toContain('Pegado');
+    expect(list.textContent).toContain('Pegado grande desde afuera del editor');
+    expect(list.querySelector('app-evidence-linked-events')?.textContent).toContain('Pegado');
     expect(list.querySelectorAll('app-evidence-linked-events li').length).toBe(1);
     const ids: string[] = [];
     fixture.componentInstance.referenceSelected.subscribe(id => ids.push(id));

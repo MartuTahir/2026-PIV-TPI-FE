@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Params, Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,14 +17,23 @@ import {
   SystemSettingsStub,
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import {
+  MicroserviceCapabilitiesResponse,
+  ParameterCapability,
+  ParameterDefinitionRequest,
+} from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
+import {
+  GlobalGitIntegration,
+  GlobalGitIntegrationService,
+} from '../../data-access/global-git-integration.service';
 import {
   GitLinkSettings,
   GitLinkSettingsService,
@@ -47,6 +56,14 @@ describe('SystemSettingsPageComponent', () => {
     createParameter: ReturnType<typeof vi.fn>;
     capabilitiesResource: ReturnType<typeof vi.fn>;
   };
+  /** The capabilities lookup the page reads, driven by the specs of the creation drawer. */
+  let capabilitiesStub: {
+    value: ReturnType<typeof signal<MicroserviceCapabilitiesResponse | undefined>>;
+    isLoading: ReturnType<typeof signal<boolean>>;
+    status: ReturnType<typeof signal<string>>;
+    error: ReturnType<typeof signal<unknown>>;
+    reload: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
 
   /** The stored repository linking setting; `undefined` stands for a failed load. */
@@ -59,20 +76,47 @@ describe('SystemSettingsPageComponent', () => {
   let trustedReload: ReturnType<typeof vi.fn>;
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
+  const canonicalGit: GlobalGitIntegration = {
+    provider: 'GITHUB',
+    organization: 'canonical-global-org',
+    apiBaseUrl: '',
+    installationId: 123,
+    enabled: true,
+    status: 'ACTIVE',
+    updatedAt: '',
+  };
+  let globalGitStored: ReturnType<typeof signal<GlobalGitIntegration | undefined>>;
+  let globalGitError: ReturnType<typeof signal<unknown>>;
+  let globalGitLoading: ReturnType<typeof signal<boolean>>;
+  let globalGitStart: ReturnType<typeof vi.fn>;
+  let globalGitReload: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
+    globalGitStored = signal<GlobalGitIntegration | undefined>(undefined);
+    globalGitError = signal<unknown>(new HttpErrorResponse({ status: 404 }));
+    globalGitLoading = signal(false);
+    globalGitStart = vi.fn().mockReturnValue(
+      of({
+        authorizationUrl: 'https://github.com/apps/example/installations/new',
+        expiresAt: '',
+      }),
+    );
+    globalGitReload = vi.fn();
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    capabilitiesStub = {
+      value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
+      isLoading: signal(false),
+      status: signal('idle'),
+      error: signal<unknown>(undefined),
+      reload: vi.fn(),
+    };
     parametersService = {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
-      capabilitiesResource: vi.fn().mockReturnValue({
-        value: signal([]),
-        isLoading: signal(false),
-        error: signal(undefined),
-        reload: vi.fn(),
-      }),
+      capabilitiesResource: vi.fn().mockReturnValue(capabilitiesStub),
     };
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
@@ -93,6 +137,19 @@ describe('SystemSettingsPageComponent', () => {
       imports: [SystemSettingsPageComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: GlobalGitIntegrationService,
+          useValue: {
+            integrationResource: (): unknown => ({
+              hasValue: (): boolean => !globalGitError() && !!globalGitStored(),
+              value: globalGitStored,
+              error: globalGitError,
+              isLoading: globalGitLoading,
+              reload: globalGitReload,
+            }),
+            startInstallation: globalGitStart,
+          },
+        },
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
@@ -140,6 +197,170 @@ describe('SystemSettingsPageComponent', () => {
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });
+
+  function globalGitRegion(): HTMLElement {
+    return element.querySelector<HTMLElement>('[aria-labelledby="h-settings-global-git"]')!;
+  }
+
+  it('previews the GitHub connection below institutional domains from canonical state', () => {
+    const rows = (): HTMLElement[] => Array.from(element.querySelectorAll('.preview-row'));
+    expect(rows()[1].querySelector('dt')?.textContent).toContain('Conexión con GitHub');
+    expect(rows()[1].querySelector('dd')?.textContent).toContain('Sin vincular');
+    globalGitStored.set({ ...canonicalGit, enabled: false });
+    globalGitError.set(null);
+    fixture.detectChanges();
+    expect(rows()[1].querySelector('dd')?.textContent).toContain('Vinculado');
+    globalGitError.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    expect(rows()[1].querySelector('dd')?.textContent?.trim()).toBe('—');
+  });
+
+  function globalGitButton(): HTMLButtonElement {
+    return globalGitRegion().querySelector<HTMLButtonElement>('.global-git-action button')!;
+  }
+
+  it('places the global GitHub fieldset directly after Organization and allows a 404 empty state', () => {
+    const groups = Array.from(element.querySelectorAll('.groups > fieldset'));
+    expect(groups[0].getAttribute('aria-labelledby')).toBe('h-settings-organization');
+    expect(groups[1]).toBe(globalGitRegion());
+    expect(globalGitRegion().textContent).not.toContain('Todavía no vinculaste');
+    const helpButton = globalGitRegion().querySelector('app-help-hint button');
+    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Vincular GitHub');
+    expect(helpButton?.closest('[role="heading"], legend, label')).toBeNull();
+    expect(globalGitButton().disabled).toBe(false);
+  });
+
+  it('shows the canonical organization read-only and offers relinking, including a disabled integration', () => {
+    globalGitStored.set({ ...canonicalGit, enabled: false });
+    globalGitError.set(null);
+    fixture.detectChanges();
+    const input = globalGitRegion().querySelector<HTMLInputElement>('input')!;
+    expect(input.value).toBe('canonical-global-org');
+    expect(input.disabled).toBe(true);
+    expect(globalGitRegion().textContent).toContain('Deshabilitada');
+    expect(globalGitButton().textContent).toContain('Volver a vincular');
+    expect(globalGitButton().disabled).toBe(false);
+  });
+
+  it('blocks installation while loading or on any failure other than 404 and offers retry', () => {
+    globalGitLoading.set(true);
+    fixture.detectChanges();
+    expect(globalGitButton().disabled).toBe(true);
+    globalGitLoading.set(false);
+    globalGitError.set(new HttpErrorResponse({ status: 409 }));
+    fixture.detectChanges();
+    expect(globalGitButton().disabled).toBe(true);
+    expect(globalGitRegion().textContent).toContain('No pudimos leer');
+    globalGitRegion().querySelector<HTMLButtonElement>('generic-callout button')!.click();
+    expect(globalGitReload).toHaveBeenCalled();
+    expect(globalGitStart).not.toHaveBeenCalled();
+  });
+
+  it('starts the global installation in the same tab and prevents duplicate clicks', () => {
+    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+    globalGitStart.mockReturnValue(pending);
+    const redirect = vi
+      .spyOn(fixture.componentInstance, 'redirectToGithub')
+      .mockImplementation(() => undefined);
+    globalGitButton().click();
+    fixture.detectChanges();
+    globalGitButton().click();
+    expect(globalGitStart).toHaveBeenCalledTimes(1);
+    expect(globalGitStart).toHaveBeenCalledWith();
+    pending.next({
+      authorizationUrl: 'https://github.com/apps/example/installations/new',
+      expiresAt: '',
+    });
+    expect(redirect).toHaveBeenCalledWith('https://github.com/apps/example/installations/new');
+  });
+
+  it('preserves settings edited while installation starts and explains why navigation is blocked', () => {
+    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+    globalGitStart.mockReturnValue(pending);
+    const redirect = vi
+      .spyOn(fixture.componentInstance, 'redirectToGithub')
+      .mockImplementation(() => undefined);
+    globalGitButton().click();
+    const select = selects()[0];
+    select.value = 'en';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    pending.next({
+      authorizationUrl: 'https://github.com/apps/example/installations/new',
+      expiresAt: '',
+    });
+    fixture.detectChanges();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(globalGitButton().disabled).toBe(true);
+    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
+    expect(select.value).toBe('en');
+  });
+
+  it('blocks installation for an unadded domain draft', () => {
+    const input = element.querySelector<HTMLInputElement>('.add-domain-input input')!;
+    input.value = 'example.edu';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(globalGitButton().disabled).toBe(true);
+    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
+  });
+
+  it('keeps backend errors private and allows retry after a failed POST', () => {
+    globalGitStart.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503, error: { detail: 'secret detail' } })),
+    );
+    globalGitButton().click();
+    fixture.detectChanges();
+    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
+    expect(globalGitRegion().textContent).not.toContain('secret detail');
+    expect(globalGitButton().disabled).toBe(false);
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'http://github.com/apps/example/installations/new',
+    'https://example.com/install',
+    'https://github.com.example.com/install',
+    'https://user:password@github.com/install',
+  ])('rejects unsafe authorization URL %s without navigating', authorizationUrl => {
+    globalGitStart.mockReturnValue(of({ authorizationUrl, expiresAt: '' }));
+    const redirect = vi
+      .spyOn(fixture.componentInstance, 'redirectToGithub')
+      .mockImplementation(() => undefined);
+    globalGitButton().click();
+    fixture.detectChanges();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
+  });
+
+  it.each([
+    ['installation_completed', 'GitHub confirmó'],
+    ['installation_cancelled', 'Cancelaste la instalación'],
+    ['invalid_or_expired_state', 'venció o ya se usó'],
+    ['installation_failed', 'No pudimos completar'],
+    ['<script>unknown</script>', 'No pudimos completar'],
+  ])(
+    'handles the Backoffice callback %s without trusting it as canonical state',
+    (result, message) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      (TestBed.inject(ActivatedRoute).queryParams as Subject<Params>).next({
+        result,
+        unrelated: 'keep',
+      });
+      fixture.detectChanges();
+      expect(globalGitRegion().textContent).toContain(message);
+      expect(globalGitRegion().querySelector('input')).toBeNull();
+      expect(globalGitReload).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { result: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        }),
+      );
+    },
+  );
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
   /** Text and number controls; the logo picker's hidden file input is not one of them. */
@@ -327,6 +548,66 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
     // The confirmation left with the focused button: focus lands on the status line, not <body>.
     expect(document.activeElement).toBe(element.querySelector('.actions-note'));
+  });
+
+  it('switches the platform language when the default language select changes', async () => {
+    const i18n = TestBed.inject(I18nPort);
+
+    choose(selects()[0], 'en');
+    await settle();
+    await vi.waitFor(() => expect(i18n.lang()).toBe('en'));
+
+    choose(selects()[0], 'es');
+    await settle();
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+  });
+
+  it('finishes rapid language changes in selection order without saving SYS-01', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const original = i18n.setLang.bind(i18n);
+    let finishEnglish!: () => void;
+    const pending = new Promise<void>(resolve => (finishEnglish = resolve));
+    const change = vi.spyOn(i18n, 'setLang').mockImplementation(async language => {
+      if (language === 'en') await pending;
+      await original(language);
+    });
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+    choose(selects()[0], 'es');
+    await settle();
+    expect(change.mock.calls).toEqual([['en']]);
+
+    finishEnglish();
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+    expect(i18n.lang()).toBe('es');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('reports a dictionary failure and allows the next language change', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const change = vi.spyOn(i18n, 'setLang').mockRejectedValueOnce(new Error('dictionary offline'));
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+
+    expect(i18n.lang()).toBe('es');
+    expect(selects()[0].value).toBe('en');
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo cambiar el idioma de esta sesión. Elegí el idioma de nuevo para reintentar.',
+      ),
+    );
+    expect(update).not.toHaveBeenCalled();
+
+    choose(selects()[0], 'es');
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
+    expect(i18n.lang()).toBe('es');
   });
 
   it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
@@ -1015,7 +1296,9 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Parámetros globales',
         'Ayuda: Organización',
+        'Ayuda: Vincular GitHub',
         'Ayuda: Vinculación de repositorios',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
@@ -1035,6 +1318,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
+        'h-settings-global-git',
         'h-settings-git-link',
         'h-settings-trusted-devices',
         'h-settings-region',
@@ -1047,7 +1331,7 @@ describe('SystemSettingsPageComponent', () => {
         const heading = element.querySelector(`#${labelledBy}`);
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
-        // The trusted devices group has no help yet: the person writes each definition.
+        // These groups have no contextual help definition approved by the person yet.
         if (labelledBy === 'h-settings-trusted-devices') {
           expect(heading?.nextElementSibling).toBeNull();
         } else {
@@ -1131,7 +1415,7 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   it('maps the ApiError the interceptor throws the same way as the HttpErrorResponse', () => {
-    const apiError = (status: number) => new ApiError({ status } as ProblemDetails, null);
+    const apiError = (status: number): ApiError => new ApiError({ status } as ProblemDetails, null);
 
     expect(saveErrorKey(apiError(400))).toBe('admin.settings.errors.rejected');
     expect(saveErrorKey(apiError(403))).toBe('admin.settings.errors.forbidden');
@@ -1147,6 +1431,135 @@ describe('SystemSettingsPageComponent', () => {
         'admin.settings.errors.unexpected',
       );
     }
+  });
+
+  describe('dynamic capabilities of the creation drawer', () => {
+    const capability = (
+      param_key: string,
+      parameter_type: 'COURSE' | 'SYSTEM',
+      status = 'OFFERED',
+    ): ParameterCapability => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status,
+      drift: false,
+    });
+
+    const openDrawer = (): ParameterCreateDrawerComponent => {
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button'))
+        .find(button => button.textContent?.includes('Crear parámetro'))
+        ?.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+    };
+
+    it('asks Backoffice for its capabilities only while the drawer is open', () => {
+      const owner = parametersService.capabilitiesResource.mock.calls[0][0] as () =>
+        string | undefined;
+
+      expect(owner()).toBeUndefined();
+
+      openDrawer();
+
+      expect(owner()).toBe('T12_BACKOFFICE');
+    });
+
+    it('keeps the drawer owner and the page owner in sync, starting from Backoffice', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.ownerMicroservice()).toBe('T12_BACKOFFICE');
+
+      drawer.ownerMicroservice.set('T07_LLM');
+      fixture.detectChanges();
+
+      expect(
+        (
+          fixture.componentInstance as unknown as { capabilityOwner: () => string }
+        ).capabilityOwner(),
+      ).toBe('T07_LLM');
+      const owner = parametersService.capabilitiesResource.mock.calls[0][0] as () =>
+        string | undefined;
+      expect(owner()).toBe('T07_LLM');
+    });
+
+    it('resets the owner to Backoffice every time the drawer is reopened', () => {
+      const drawer = openDrawer();
+      drawer.ownerMicroservice.set('T07_LLM');
+      fixture.detectChanges();
+      drawer.cancelled.emit();
+      fixture.detectChanges();
+
+      const reopened = openDrawer();
+
+      expect(reopened.ownerMicroservice()).toBe('T12_BACKOFFICE');
+    });
+
+    it('hands the drawer the catalog version of the owner it asked for, and none while loading', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.catalogVersion()).toBeNull();
+
+      capabilitiesStub.status.set('resolved');
+      capabilitiesStub.value.set({
+        owner_microservice: 'T12_BACKOFFICE',
+        catalog_version: 3,
+        parameters: [],
+        rejected: [],
+      });
+      fixture.detectChanges();
+
+      expect(drawer.catalogVersion()).toBe(3);
+    });
+
+    it('hands the drawer only the offered system capabilities, with the screen classification locked', () => {
+      const drawer = openDrawer();
+      capabilitiesStub.status.set('resolved');
+      capabilitiesStub.value.set({
+        owner_microservice: 'T12_BACKOFFICE',
+        catalog_version: 3,
+        parameters: [
+          capability('t12.system.timeout', 'SYSTEM'),
+          capability('t12.system.old', 'SYSTEM', 'DEPRECATED'),
+          capability('t12.course.limit', 'COURSE'),
+        ],
+        rejected: [{ param_key: 't12.bad', code: 'INVALID_RULES' }],
+      });
+      fixture.detectChanges();
+
+      expect(drawer.capabilities().map(item => item.param_key)).toEqual(['t12.system.timeout']);
+      expect(drawer.rejectedCapabilities()).toEqual([
+        { param_key: 't12.bad', code: 'INVALID_RULES' },
+      ]);
+      expect(drawer.defaultClassification()).toBe('SYSTEM');
+      expect(drawer.lockClassification()).toBe(true);
+    });
+
+    it('says the lookup is loading until it answers, and that it failed when it errors', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.capabilitiesLoading()).toBe(true);
+      expect(drawer.capabilitiesFailed()).toBe(false);
+
+      capabilitiesStub.error.set(new Error('network unavailable'));
+      fixture.detectChanges();
+
+      expect(drawer.capabilitiesFailed()).toBe(true);
+      expect(drawer.capabilitiesLoading()).toBe(false);
+      expect(drawer.capabilities()).toEqual([]);
+    });
+
+    it('reloads the lookup when the drawer asks to retry', () => {
+      const drawer = openDrawer();
+
+      drawer.retryCapabilities.emit();
+
+      expect(capabilitiesStub.reload).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('parameter creation drawer integration', () => {

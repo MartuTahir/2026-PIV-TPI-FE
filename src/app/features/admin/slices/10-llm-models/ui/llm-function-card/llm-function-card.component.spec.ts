@@ -1,7 +1,7 @@
-import { Component, TemplateRef, viewChild } from '@angular/core';
+import { Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
@@ -15,6 +15,7 @@ import {
   FUNCTIONS,
   FunctionSpec,
 } from '../../data-access/function-models.models';
+import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
 
 const CHOICES = choicesOf(
@@ -30,6 +31,17 @@ class ExtraHostComponent {
 }
 
 const spec = (key: FunctionSpec['key']): FunctionSpec => FUNCTIONS.find(fn => fn.key === key)!;
+
+/** The chat of a card, with its live state, as the panel hands it over. */
+const chatState = (overrides: Partial<FunctionChatState> = {}): FunctionChatState => ({
+  ref: 'p1|llama-3.3-70b-versatile',
+  modelLabel: 'Groq · llama-3.3-70b-versatile',
+  messages: signal<GenericChatMessage[]>([]),
+  sending: signal(false),
+  error: signal<string | null>(null),
+  tokens: signal(null),
+  ...overrides,
+});
 
 describe('LlmFunctionCardComponent', () => {
   let fixture: ComponentFixture<LlmFunctionCardComponent>;
@@ -91,6 +103,111 @@ describe('LlmFunctionCardComponent', () => {
 
     expect(text(host)).toContain('Hay que reindexar');
     expect(card.saveLabel()).toBe('Guardar y reindexar');
+  });
+
+  it('probarEnChatSitsBesideProbar_andEmitsTheModelOfTheSlot', () => {
+    const host = render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const refs: string[] = [];
+    card.chatRequested.subscribe(ref => refs.push(ref));
+
+    const chat = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Probar en chat'),
+    );
+    expect(chat).toBeTruthy();
+    chat?.click();
+
+    expect(refs).toEqual(['p1|llama-3.3-70b-versatile']);
+  });
+
+  it('embeddingsHaveNoChatProbe', () => {
+    const host = render('EMBEDDING', {
+      saved: { principal: 'p4|all-MiniLM-L6-v2', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).not.toContain('Probar en chat');
+  });
+
+  it('aCourseFunctionHasNoChatProbe', () => {
+    const host = render('MODERATOR', {
+      scopeKind: 'course',
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    // The test chat talks to the platform administration route, not to a course.
+    expect(text(host)).not.toContain('Probar en chat');
+  });
+
+  it('closingTheDrawerEndsTheChat', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.closeDrawer();
+
+    expect(closed).toBe(1);
+  });
+
+  it('closingTheDrawerWhileSavingKeepsTheConversation', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    card.closeDrawer();
+
+    // The drawer stays open until the save settles, so its conversation must stay with it.
+    expect(closed).toBe(0);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
+  it('closingTheChatKeepsTheDrawerOpen', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(false) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const closed: string[] = [];
+    card.chatClosed.subscribe(fn => closed.push(fn));
+
+    card.closeChat();
+
+    expect(closed).toEqual(['GENERATOR']);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
+  it('savingEndsTheChat_withoutLeavingItsStreamRunning', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    fixture.detectChanges();
+
+    expect(closed).toBe(1);
   });
 
   it('aFullProviderDisablesItsUnregisteredModels', () => {

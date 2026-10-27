@@ -33,6 +33,24 @@ const STUDENT_OWNER = 'defined by Ornella Gonzalez (Group 01, Courses), 2026-10-
  * nothing here travels in the bundle. The type asks for one entry per topic and each entry for at
  * least one source: a help without evidence does not compile.
  */
+/** llm-service credit contract the AI help rests on, at the commit it was checked against. */
+const AI_CREDITS_CONTRACT = 'tpi-llm@0ca4bded5:docs/contracts/equipos/creditos-estudiantes.md';
+
+/** Owner of the definition of the screen where staff read the progress of a student. */
+const PROGRESS_OWNER = 'approved by Damián Baigorria (Team 12, Backoffice), 2026-10-26';
+
+/** Owner of the AI consumption and credits definitions (UX review of PR #1442). */
+const AI_OWNER = 'defined by Agostina Chapeta (Group 07, llm-service), 2026-10-25';
+
+/** Courses dashboards flow the cohort summary definition rests on, at the commit it was read. */
+const SUMMARY_COURSES_DOC = 'tpi-course@34076d7d:docs/app_doc/flows/dashboards/14-dashboards.md';
+
+/** Roadmap sources of the cohort summary, at the commit they were read. */
+const SUMMARY_ROADMAP = 'tpi-roadmap@211c347b:src/main/java/com/utn/tpi/roadmap';
+
+/** Owner of the definition of the cohort summary tab (module C of the dashboards). */
+const SUMMARY_OWNER = 'defined by Joaquín Cortez (Group 01, Courses), 2026-10-26';
+
 export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSources>> = {
   restrictions: [
     `${CONTRACT} (L1738-1743, L4066-4129)`,
@@ -171,5 +189,29 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/ui/student-courses/student-courses.component.ts (L70-105 tabs, layout views and Adventure Mode switch)`,
     `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L520-539 student active and archived courses)`,
     STUDENT_OWNER,
+  ],
+  studentProgressStaff: [
+    `${SCREEN}/pages/staff-student-progress-page/staff-student-progress-page.component.html (L26-54, the sections it draws: progress, attendance by class, practical deliveries and risk)`,
+    `${SCREEN}/ui/student-progress-view/student-progress-view.component.html (the sections of the shared view: map, level, economy, grade, attendance and ranking)`,
+    'src/app/core/services/permissions.service.ts (L56, viewAttemptEvidence: PROFESSOR only)',
+    `${SCREEN}/ui/student-staff-practical/student-staff-practical.component.html (L31-33, the notice shown to whoever cannot open the evidence)`,
+    PROGRESS_OWNER,
+  ],
+  aiStudentAvailableCredits: [
+    `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
+    AI_OWNER,
+  ],
+  aiStudentCreditColumns: [
+    `${AI_CREDITS_CONTRACT} (allocated includes top-ups; consumed; available deducts consumed and reserved; availability statuses)`,
+    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: overspending and the statuses of a course that limits by credits)`,
+    'tpi-llm@6df79eed0:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/gateway/economy/IndividualBudgetInvocation.java (an account opens on the first AI use; only a short pool or no credits block)',
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
+  ],
+  dashboardSummary: [
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-27 the four blocks: enrollment, attendance, progress and weekly XP)`,
+    `${SUMMARY_COURSES_DOC} (L25 generated_at is the moment of the read, L39 enrollment and attendance counts, L23 no data is not zero, L78 average hidden below PAR-18)`,
+    `${SUMMARY_ROADMAP}/controllers/CohortDashboardController.java (L62-64 progress and active students, L88-90 weekly XP and active students are null with a small sample)`,
+    `${SUMMARY_ROADMAP}/services/dashboard/DashboardProperties.java (L8-13 minimum sample)`,
+    SUMMARY_OWNER,
   ],
 };

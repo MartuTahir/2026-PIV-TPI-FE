@@ -124,10 +124,12 @@
         [class.not-collapsible]="!section().settings.presentation.collapsible"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
+        (pointerup)="onSummaryPointerUp()"
+        (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
         @if (canWrite()) {
-          <span class="drag-handle" aria-hidden="true">
+          <span class="drag-handle" cdkDragHandle aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -267,6 +269,7 @@
                 [courseSectionId]="section().id"
                 [roadmapOnly]="roadmapOnly()"
                 [roadmapUnitId]="roadmapOnly() ? section().id : null"
+                [linkedCourseSectionId]="section().linkedCourseSectionId"
                 [editNodes]="canWrite()"
                 [sectionTitle]="section().title"
                 [showCompletion]="canToggleCompletion(section())"

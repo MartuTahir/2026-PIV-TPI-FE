@@ -37,15 +37,15 @@
   margin-top: 0.5rem;
 }
 
-/* Embedded: the form wraps the whole panel so the footer button submits it. */
-.panel-form {
+/* Embedded: the drawer footer holds the cancel and send buttons. */
+.drawer-actions {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  width: 100%;
 }
 
-app-side-panel .lead {
+generic-drawer .lead {
   margin-top: 0;
   margin-bottom: 1rem;
 }

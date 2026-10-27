@@ -41,6 +41,15 @@ export interface FeedTag {
   usageCount: number;
 }
 
+/** An attachment of a feed post (backend `FEED.md`), ordered by upload. */
+export interface FeedAttachment {
+  id: string;
+  filename: string;
+  fileSize: number;
+  /** Presigned GET for one hour, only for images (png, jpg); null otherwise. */
+  previewUrl: string | null;
+}
+
 export interface FeedPost {
   id: string;
   forumId: string;
@@ -59,6 +68,8 @@ export interface FeedPost {
   myVote?: UserVote;
   /** Plain-text start of the body, at most 200 characters (backend #140); missing or null: none. */
   excerpt?: string | null;
+  /** Always sent by the backend; missing on older backends, read as none. */
+  attachments?: FeedAttachment[];
 }
 
 /** One page of the feed. `page` is zero based and `total` counts every match, not only the page. */

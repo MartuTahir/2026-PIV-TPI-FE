@@ -32,10 +32,12 @@ import { CommunityService } from '../../data-access/community.service';
 import type { ModerationDecision } from '../../data-access/community.view';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
 import { ModerationDecisionModalComponent } from '../../ui/moderation-decision-modal/moderation-decision-modal.component';
+import { ModerationAuditTableComponent } from '../../ui/moderation-audit-table/moderation-audit-table.component';
 import {
   ModerationTableComponent,
   type ModerationRowEvent,
 } from '../../ui/moderation-table/moderation-table.component';
+import { ModerationAuditStore } from '../../data-access/moderation-audit.store';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 
@@ -68,21 +70,24 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
     GenericSubtitle,
     GenericTabs,
     GenericTitle,
+    ModerationAuditTableComponent,
     ModerationDecisionModalComponent,
     ModerationTableComponent,
     RouterLink,
     TPipe,
   ],
-  providers: [ModerationQueueStore],
+  providers: [ModerationQueueStore, ModerationAuditStore],
   template: `
     <section class="moderation" [attr.aria-label]="'community.moderation.title' | t">
       <header class="moderation-head">
-        <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
-        @if (subtitle()) {
-          <generic-subtitle>{{ subtitle() }}</generic-subtitle>
-        }
+        <div class="moderation-title">
+          <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
+          @if (subtitle()) {
+            <generic-subtitle>{{ subtitle() }}</generic-subtitle>
+          }
+        </div>
         @if (canAssignModerators()) {
-          <a genericButton variant="secondary" [routerLink]="moderatorsLink()">
+          <a genericButton variant="primary" size="sm" [routerLink]="moderatorsLink()">
             {{ 'community.moderators.page.entryLink' | t }}
           </a>
         }
@@ -135,80 +140,106 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
           </generic-callout>
         }
 
-        <div class="moderation-toolbar">
-          <generic-search-field
-            class="moderation-search"
-            [value]="searchInput()"
-            [label]="'community.moderation.search.label' | t"
-            [placeholder]="'community.moderation.search.placeholder' | t"
-            [clearLabel]="'community.moderation.search.clear' | t"
-            (valueChange)="onSearchChange($event)"
-            (keydown.enter)="onSearchSubmit(searchInput())"
-          />
-          <!-- Only for screen readers: the search state is announced, never shown under the field. -->
-          <p class="moderation-search-feedback tpi-sr-only" role="status">{{ searchFeedback() }}</p>
-        </div>
-
         <generic-tabs
           #moderationTabs
           idPrefix="community-moderation"
           [tabs]="tabs()"
-          [activeId]="store.status()"
+          [activeId]="activeTab()"
           (tabChange)="selectTab($event)"
         />
 
-        <div
-          class="moderation-panel"
-          role="tabpanel"
-          [id]="moderationTabs.panelId(store.status())"
-          [attr.aria-labelledby]="moderationTabs.tabId(store.status())"
-        >
-          @if (filteredOut()) {
-            <generic-empty-state
-              [title]="'community.moderation.search.noResultsTitle' | t"
-              [description]="noResultsDescription()"
-            >
-              <button
-                action
-                genericButton
-                type="button"
-                variant="secondary"
-                (click)="clearSearch()"
-              >
-                {{ 'community.moderation.search.clear' | t }}
-              </button>
-            </generic-empty-state>
-          } @else {
-            <div class="moderation-list" [attr.aria-busy]="store.isLoading()">
-              <app-community-moderation-table
-                [items]="store.reports()"
-                [status]="store.status()"
-                [loading]="store.isLoading()"
-                [canDecide]="canDecide()"
-                (actionSelected)="onRowAction($event)"
-              />
-            </div>
-          }
-        </div>
+        @if (activeTab() === 'AUDIT') {
+          <div
+            class="moderation-panel"
+            role="tabpanel"
+            [id]="moderationTabs.panelId('AUDIT')"
+            [attr.aria-labelledby]="moderationTabs.tabId('AUDIT')"
+          >
+            <app-community-moderation-audit-table
+              [items]="auditStore.items()"
+              [loading]="auditStore.isLoading()"
+              [total]="auditStore.total()"
+              [page]="auditStore.page()"
+              [pageSize]="auditStore.pageSize()"
+              [actionFilter]="auditStore.action()"
+              [moderatorFilter]="auditStore.moderatorUserId()"
+              [cohortId]="cohortId()"
+              (pageChange)="auditStore.selectPage($event)"
+              (actionFilterChange)="auditStore.filterByAction($event)"
+              (moderatorFilterChange)="auditStore.filterByModerator($event)"
+              (resetFilters)="auditStore.resetFilters()"
+            />
+          </div>
+        } @else {
+          <div class="moderation-toolbar">
+            <generic-search-field
+              class="moderation-search"
+              [value]="searchInput()"
+              [label]="'community.moderation.search.label' | t"
+              [placeholder]="'community.moderation.search.placeholder' | t"
+              [clearLabel]="'community.moderation.search.clear' | t"
+              (valueChange)="onSearchChange($event)"
+              (keydown.enter)="onSearchSubmit(searchInput())"
+            />
+            <!-- Only for screen readers: the search state is announced, never shown under the field. -->
+            <p class="moderation-search-feedback tpi-sr-only" role="status">
+              {{ searchFeedback() }}
+            </p>
+          </div>
 
-        @if (showPagination()) {
-          <!-- Full width on purpose: the approved prototype keeps the pager unwrapped, which
-               takes precedence over the centered wrapper of the list-views skill. -->
-          <generic-pagination
-            appAnnouncePagination
-            [total]="store.total()"
-            [noun]="'community.moderation.pagination.noun' | t"
-            [showingLabel]="'community.moderation.pagination.showing' | t"
-            [ofLabel]="'community.moderation.pagination.of' | t"
-            [pageSizeLabel]="'community.moderation.pagination.pageSize' | t"
-            [navLabel]="'community.moderation.pagination.nav' | t"
-            [previousLabel]="'community.moderation.pagination.previous' | t"
-            [nextLabel]="'community.moderation.pagination.next' | t"
-            [pageLabel]="'community.moderation.pagination.page' | t"
-            [pageSize]="store.pageSize()"
-            [page]="store.page()"
-            (pageChange)="store.selectPage($event)"
-          />
+          <div
+            class="moderation-panel"
+            role="tabpanel"
+            [id]="moderationTabs.panelId(store.status())"
+            [attr.aria-labelledby]="moderationTabs.tabId(store.status())"
+          >
+            @if (filteredOut()) {
+              <generic-empty-state
+                [title]="'community.moderation.search.noResultsTitle' | t"
+                [description]="noResultsDescription()"
+              >
+                <button
+                  action
+                  genericButton
+                  type="button"
+                  variant="secondary"
+                  (click)="clearSearch()"
+                >
+                  {{ 'community.moderation.search.clear' | t }}
+                </button>
+              </generic-empty-state>
+            } @else {
+              <div class="moderation-list" [attr.aria-busy]="store.isLoading()">
+                <app-community-moderation-table
+                  [items]="store.reports()"
+                  [status]="store.status()"
+                  [loading]="store.isLoading()"
+                  [canDecide]="canDecide()"
+                  (actionSelected)="onRowAction($event)"
+                />
+              </div>
+            }
+          </div>
+
+          @if (showPagination()) {
+            <!-- Full width on purpose: the approved prototype keeps the pager unwrapped, which
+                 takes precedence over the centered wrapper of the list-views skill. -->
+            <generic-pagination
+              appAnnouncePagination
+              [total]="store.total()"
+              [noun]="'community.moderation.pagination.noun' | t"
+              [showingLabel]="'community.moderation.pagination.showing' | t"
+              [ofLabel]="'community.moderation.pagination.of' | t"
+              [pageSizeLabel]="'community.moderation.pagination.pageSize' | t"
+              [navLabel]="'community.moderation.pagination.nav' | t"
+              [previousLabel]="'community.moderation.pagination.previous' | t"
+              [nextLabel]="'community.moderation.pagination.next' | t"
+              [pageLabel]="'community.moderation.pagination.page' | t"
+              [pageSize]="store.pageSize()"
+              [page]="store.page()"
+              (pageChange)="store.selectPage($event)"
+            />
+          }
         }
       }
     </section>
@@ -237,6 +268,12 @@ export class ModerationPageComponent {
   /** Store of the tray; the page owns it, so leaving the screen drops the state. */
   protected readonly store = inject(ModerationQueueStore);
 
+  /** Store of the moderation audit logs. */
+  protected readonly auditStore = inject(ModerationAuditStore);
+
+  /** Active tab ID. */
+  protected readonly activeTab = signal<string>('PENDING');
+
   /** Cohort the community access guard resolved (`courses/:cohortId/community/moderation`). */
   protected readonly cohortId = this.store.cohortId;
 
@@ -248,13 +285,22 @@ export class ModerationPageComponent {
   /** Toast left behind by a decision, dismissed when the screen goes away. */
   private toastId: string | null = null;
 
+  /** Whether the user has permission to view the audit tab. */
+  protected readonly canViewAudit = computed(
+    () => this.store.me()?.permissions.canViewAudit === true,
+  );
+
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return [
+    const items: GenericTabItem[] = [
       { id: 'PENDING', label: this.i18n.t('community.moderation.tabs.pending') },
       { id: 'RESOLVED', label: this.i18n.t('community.moderation.tabs.resolved') },
       { id: 'DISMISSED', label: this.i18n.t('community.moderation.tabs.dismissed') },
     ];
+    if (this.canViewAudit()) {
+      items.push({ id: 'AUDIT', label: this.i18n.t('community.moderation.tabs.audit') });
+    }
+    return items;
   });
 
   protected readonly subtitle = computed(() => {
@@ -387,7 +433,10 @@ export class ModerationPageComponent {
   }
 
   protected selectTab(tab: GenericTabItem): void {
-    this.store.selectStatus(tab.id as ReportStatus);
+    this.activeTab.set(tab.id);
+    if (tab.id !== 'AUDIT') {
+      this.store.selectStatus(tab.id as ReportStatus);
+    }
   }
 
   /**

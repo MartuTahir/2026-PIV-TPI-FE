@@ -332,6 +332,20 @@ describe('TestCardComponent', () => {
     expect(toggles).toBe(1);
   });
 
+  it('toggles once when the header text is clicked, and never twice from its own buttons', () => {
+    render({ card: { collapsed: false } });
+    const header = host.querySelector<HTMLElement>('.test-card-header')!;
+
+    header.querySelector<HTMLElement>('.test-card-title-row')?.click();
+    expect(toggles).toBe(1);
+
+    button('toggle')?.click();
+    expect(toggles).toBe(2);
+
+    header.querySelector<HTMLElement>('.test-card-actions button')?.click();
+    expect(toggles).toBe(2);
+  });
+
   it('configures menu with duplicate and delete, disabling duplicate when 100 tests', () => {
     render({ total: 5 });
     const items = fixture.componentInstance.menuItems();

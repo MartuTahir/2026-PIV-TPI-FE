@@ -230,6 +230,15 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Sistemas' },
       },
+      {
+        path: 'ai-consumption/credits',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { sectionTitle: 'Créditos' },
+      },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
       // of one source have their own path, so the breadcrumb is the way back to the overview.
       {

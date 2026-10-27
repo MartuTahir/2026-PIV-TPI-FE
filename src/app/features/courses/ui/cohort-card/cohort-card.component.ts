@@ -1,13 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -51,15 +44,7 @@ export const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-card',
   standalone: true,
-  imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericIcon,
-    TPipe,
-    VisionColorPipe,
-  ],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe, VisionColorPipe],
   templateUrl: './cohort-card.component.html',
   styleUrl: './cohort-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

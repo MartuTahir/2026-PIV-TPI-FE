@@ -13,6 +13,12 @@ const DRAFT_OWNER = 'defined by Claribel Medina (G04), 2026-10-24';
  * least one source: a help without evidence does not compile.
  */
 export const THEORY_HELP_SOURCES: Readonly<Record<keyof typeof THEORY_HELP_TOPICS, HelpSources>> = {
+  // HU56 keeps the queue anonymous; HU121 makes the feedback the only text the student reads.
+  correctionQueue: [
+    'tpi-theoristcal-challenge@develop:src/main/java/ar/edu/utn/frc/tup/p4/dtos/corrections/PendingCorrectionResponse.java',
+    'tpi-theoristcal-challenge@develop:docs/app_doc/hu121-devolucion-del-docente.md',
+    'defined by Claribel Medina (G04), 2026-10-25',
+  ],
   // Twenty is the most categories one question can be in (HU110); past it the backend answers 422.
   categories: [
     '2026-PIV-TPI-FE@c76330797:src/app/features/challenges/theoretical-challenges/data-access/item-category.models.ts (L4-L5)',

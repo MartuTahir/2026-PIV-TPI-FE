@@ -44,7 +44,7 @@ describe('AuctionDetailManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionDetailManagePageComponent>;
   let http: HttpTestingController;
 
-  async function render(): Promise<void> {
+  async function render(readOnly = false): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionDetailManagePageComponent],
       providers: [
@@ -52,7 +52,10 @@ describe('AuctionDetailManagePageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        courseMarketContextDouble(signal(false), { name: signal('Programación II') }),
+        courseMarketContextDouble(signal(false), {
+          name: signal('Programación II'),
+          readOnly: signal(readOnly),
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -190,6 +193,195 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Nadie recibe el lote y se devolvieron todas las monedas reservadas.');
   });
 
+  /** A button of the page header (the confirmation modal repeats the label in its own button). */
+  function button(label: string): HTMLButtonElement | undefined {
+    return Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('.head-tools button'),
+    ).find(candidate => candidate.textContent?.trim() === label);
+  }
+
+  /** A button of the confirmation modals, which render apart from the page header. */
+  function modalButton(label: string): HTMLButtonElement {
+    const found = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(candidate => candidate.textContent?.trim() === label);
+    if (!found) throw new Error(`No modal button "${label}"`);
+    return found;
+  }
+
+  for (const status of ['DRAFT', 'SCHEDULED', 'CLOSED', 'CANCELLED', 'EVALUATING_WINNER']) {
+    it(`offers no close action for a ${status} auction`, async () => {
+      await render();
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status });
+      await settle();
+
+      expect(button('Cerrar subasta')).toBeUndefined();
+    });
+  }
+
+  it('closes an open auction after a destructive confirmation', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+    button('Cerrar subasta')?.click();
+    fixture.detectChanges();
+    expect(text()).toContain('¿Cerrar la subasta ahora?');
+    expect(modalButton('Cerrar subasta').classList.toString()).toContain('danger');
+
+    modalButton('Cerrar subasta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.busy()).toBe(true);
+    expect(button('Cerrando…')?.disabled).toBe(true);
+    expect(elementOf(fixture).querySelector('.page-head [role="status"]')?.textContent).toContain(
+      'Cerrando la subasta',
+    );
+    fixture.componentInstance.confirmClose();
+    const request = http.expectOne('/api/market/courses/C1/auctions/a1/close');
+    expect(request.request.body).toEqual({ version: 4 });
+    request.flush({ id: 'a1', status: 'EVALUATING_WINNER', mode: 'VISIBLE', version: 5 });
+    TestBed.tick();
+
+    expect(success).toHaveBeenCalledWith('Subasta cerrada: se está liquidando al ganador.');
+    expect(fixture.componentInstance.busy()).toBe(false);
+    http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER', version: 5 });
+    await settle();
+    expect(button('Cerrar subasta')).toBeUndefined();
+  });
+
+  it('says so when the closed auction had no bids', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    http
+      .expectOne('/api/market/courses/C1/auctions/a1/close')
+      .flush({ id: 'a1', status: 'MARKED_DESERTED', mode: 'VISIBLE', version: 5 });
+    TestBed.tick();
+
+    expect(success).toHaveBeenCalledWith('Subasta cerrada sin ofertas (desierta).');
+    http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'MARKED_DESERTED', version: 5 });
+    await settle();
+  });
+
+  it('warns to retry, without claiming the auction changed, on a pending-bids 409 when closing', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    http.expectOne('/api/market/courses/C1/auctions/a1/close').flush(
+      {
+        status: 409,
+        code: 'MARKET_AUCTION_CLOSE_PENDING_BIDS',
+        slug: 'auction-close-pending-bids',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    TestBed.tick();
+
+    expect(warning).toHaveBeenCalledWith(
+      'Hay ofertas confirmándose. Reintentá el cierre en unos segundos.',
+    );
+    expect(error).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.busy()).toBe(false);
+    http.expectNone(DETAIL_URL);
+    expect(button('Cerrar subasta')?.disabled).toBe(false);
+  });
+
+  it('reloads the auction and explains it on a 409 when closing', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    http
+      .expectOne('/api/market/courses/C1/auctions/a1/close')
+      .flush({ status: 409 }, { status: 409, statusText: 'Conflict' });
+    TestBed.tick();
+
+    expect(success).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      'La subasta ya cambió (se cerró o se canceló). Mostramos su estado actual.',
+    );
+    expect(fixture.componentInstance.busy()).toBe(false);
+    // The reload is still in flight: the stale OPEN detail must not allow a second command.
+    expect(button('Cerrar subasta')?.disabled).toBe(true);
+    expect(button('Cancelar subasta')?.disabled).toBe(true);
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    fixture.componentInstance.askCancel();
+    fixture.componentInstance.confirmCancel();
+    http.expectNone('/api/market/courses/C1/auctions/a1/close');
+    http.expectNone('/api/market/courses/C1/auctions/a1/cancel');
+    http.expectNone('/api/market/courses/C1/auctions/a1');
+    http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
+    await settle();
+    expect(button('Cerrar subasta')).toBeUndefined();
+  });
+
+  it('offers no close action and ignores the handler when the course is read-only', async () => {
+    await render(true);
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    expect(button('Cerrar subasta')).toBeUndefined();
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    expect(fixture.componentInstance.closeOpen()).toBe(false);
+    expect(fixture.componentInstance.busy()).toBe(false);
+    http.expectNone('/api/market/courses/C1/auctions/a1/close');
+  });
+
+  it('shows the error and sends nothing when the version to close cannot be read', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, version: undefined });
+    await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    button('Cerrar subasta')?.click();
+    fixture.detectChanges();
+    modalButton('Cerrar subasta').click();
+    http
+      .expectOne('/api/market/courses/C1/auctions/a1')
+      .flush({}, { status: 500, statusText: 'Internal Server Error' });
+    TestBed.tick();
+
+    expect(error).toHaveBeenCalled();
+    http.expectNone('/api/market/courses/C1/auctions/a1/close');
+    expect(fixture.componentInstance.busy()).toBe(false);
+    expect(fixture.componentInstance.closing()).toBe(false);
+  });
+
+  it('shows the generic error and never fakes success on other failures', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    http
+      .expectOne('/api/market/courses/C1/auctions/a1/close')
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    TestBed.tick();
+
+    expect(success).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+    expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
   it('reads the version first when the detail comes without one, and never sends 0', async () => {
     await render();
     const withoutVersion = { ...OPEN_DETAIL, version: undefined };
@@ -243,7 +435,7 @@ describe('AuctionDetailManagePageComponent', () => {
     const edit = Array.from(elementOf(fixture).querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Editar',
     );
-    expect(edit?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/a1/edit');
+    expect(edit?.getAttribute('href')).toBe('/courses/C1/market/auctions/a1/edit');
     expect(text()).toContain('Sin programar');
   });
 

@@ -12,18 +12,20 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { map, of } from 'rxjs';
+import { finalize, map, of, switchMap } from 'rxjs';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   AGENT_CANDIDATE_ID,
   AGENT_MENTION_NAME,
   AGENT_ROLE,
 } from '../../../../shared/agent/agent.models';
+import { ChatAudioPlaybackService } from '../../data-access/chat-audio-playback.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
@@ -31,13 +33,21 @@ import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
-import { CourseChannelStatus, normalizeCourseChannel } from '../../data-access/chat.models';
+import {
+  CHAT_AUDIO_MAX_BYTES,
+  CourseChannelStatus,
+  normalizeCourseChannel,
+} from '../../data-access/chat.models';
+import { ChatRecordedAudio } from '../../ui/chat-audio-recorder/chat-audio-recorder.component';
+import { ChatPollDraft } from '../../ui/chat-poll-composer/chat-poll-composer.component';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import {
+  ChannelPinnedView,
+  ChannelPollVote,
   CourseChannelDraft,
   CourseChannelViewComponent,
 } from '../../ui/course-channel-view/course-channel-view.component';
@@ -87,6 +97,9 @@ const PRESENCE_OWNER = 'course-channel';
         [channelId]="channelId() ?? null"
         [selfId]="authorId()"
         [memberIds]="receiptMembers()"
+        [readState]="readState()"
+        [typingUserIds]="typingUserIds()"
+        (typingChange)="notifyTyping($event)"
         [status]="status()"
         [onlineCount]="onlineCount()"
         [messages]="messages()"
@@ -103,6 +116,20 @@ const PRESENCE_OWNER = 'course-channel';
         [replyingTo]="replyingTo()"
         [agentThinking]="agentThinking()"
         [agentNotice]="agentNotice()"
+        [pinned]="pinnedViews()"
+        [pinBusy]="pinBusy()"
+        [pinError]="pinError()"
+        [pollBusy]="creatingPoll()"
+        [pollError]="pollError()"
+        [audioBusy]="sendingAudio()"
+        [audioError]="audioError()"
+        (pinToggle)="togglePin($event.messageId, $event.pin)"
+        (openMessage)="aroundMessageId.set($event)"
+        (createPoll)="createPoll($event)"
+        (vote)="vote($event)"
+        (closePoll)="closePoll($event)"
+        (sendAudio)="sendAudio($event)"
+        (loadAudio)="audioPlayback.load($event)"
         (agentNoticeDismiss)="dismissAgentNotice()"
         (send)="send($event)"
         (reply)="startReply($event)"
@@ -134,6 +161,7 @@ export class CourseChannelPageComponent {
   private readonly people = inject(ChatPeopleDirectory);
   private readonly presence = inject(PresenceService);
   private readonly panelData = inject(ChatPanelDataService);
+  readonly audioPlayback = inject(ChatAudioPlaybackService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -306,13 +334,62 @@ export class CourseChannelPageComponent {
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
       reported: reportedIds.has(message.id || message.clientMessageId),
+      conductBlock: message.conductBlock === true,
       review: reportedIds.has(message.id || message.clientMessageId)
         ? clearedIds.has(message.id || message.clientMessageId)
           ? 'cleared'
           : 'pending'
         : undefined,
+      ...(message.kind === 'POLL' && message.poll
+        ? {
+            kind: 'POLL' as const,
+            poll: message.poll,
+            pollBusy: this.pollsInFlight().has(message.poll.pollId),
+          }
+        : {}),
+      ...(message.kind === 'AUDIO' && message.audio
+        ? {
+            kind: 'AUDIO' as const,
+            audio: message.audio,
+            audioSource: this.audioPlayback.sources().get(message.audio.attachmentId) ?? null,
+          }
+        : {}),
+      pinned: this.pinnedIds().has(message.id),
     }));
   });
+
+  /** When each member last read the channel; null until the server answered. */
+  readonly readState = this.channelState.readState;
+  /** Other members writing right now. */
+  readonly typingUserIds = this.channelState.typingUserIds;
+
+  /** True while a pin change is in flight. */
+  readonly pinBusy = signal(false);
+  /** Why the last pin change failed. */
+  readonly pinError = signal<string | null>(null);
+  readonly creatingPoll = signal(false);
+  readonly pollError = signal<string | null>(null);
+  /** Polls with a vote or a close in flight. */
+  readonly pollsInFlight = signal<ReadonlySet<string>>(new Set());
+  readonly sendingAudio = signal(false);
+  readonly audioError = signal<string | null>(null);
+
+  /** Pinned messages, with their authors named, for the "Anclados" list. */
+  readonly pinnedViews = computed<ChannelPinnedView[]>(() =>
+    this.channelState.pinnedMessages().map(pin => ({
+      id: pin.id,
+      authorName:
+        pin.authorType === 'AGENT' || pin.authorRole === AGENT_ROLE
+          ? this.agentName()
+          : this.people.nameOf(pin.authorId),
+      text: pin.content,
+      kind: pin.kind,
+    })),
+  );
+
+  private readonly pinnedIds = computed(
+    () => new Set(this.channelState.pinnedMessages().map(pin => pin.id)),
+  );
 
   /** True while the feed shows the lines around a mentioned message, not the newest ones. */
   readonly showingOlder = computed(() => this.aroundMessageId() !== null);
@@ -322,6 +399,8 @@ export class CourseChannelPageComponent {
       const id = this.channelId();
       if (id) {
         this.channelState.initializeChannel(id);
+        // Pins belong to course channels only: the direct rooms never ask for them.
+        untracked(() => this.channelState.loadPins());
       }
     });
 
@@ -332,6 +411,7 @@ export class CourseChannelPageComponent {
       if (id) {
         this.channelState.leaveChannel(id);
       }
+      this.audioPlayback.reset();
     });
 
     effect(() => {
@@ -372,6 +452,162 @@ export class CourseChannelPageComponent {
     // The agent is called by "@agente" in the text; only people go as mentions.
     const people = draft.mentions.filter(userId => userId !== AGENT_CANDIDATE_ID);
     this.channelState.sendMessage(authorId, draft.text, people);
+  }
+
+  /** The viewer is writing (or stopped): the state throttles what reaches the others. */
+  notifyTyping(typing: boolean): void {
+    if (!this.readOnly()) this.channelState.notifyTyping(typing);
+  }
+
+  /**
+   * Pins or unpins a message. Any member may; the channel keeps three at most, so a fourth one is
+   * explained instead of failing silently. The list follows the server's answer.
+   */
+  togglePin(messageId: string, pin: boolean): void {
+    const channelId = this.channelId();
+    if (!channelId || this.pinBusy()) return;
+    this.pinBusy.set(true);
+    this.pinError.set(null);
+    const request = pin
+      ? this.chat.pin(channelId, messageId)
+      : this.chat.unpin(channelId, messageId);
+    request
+      .pipe(
+        finalize(() => this.pinBusy.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: answer => {
+          this.channelState.setPins(answer.pinnedMessages ?? []);
+          this.toast.success(this.i18n.t(pin ? 'chat.pins.pinned' : 'chat.pins.unpinned'));
+        },
+        error: (error: unknown) => {
+          const status = httpStatusOf(error);
+          this.pinError.set(
+            this.i18n.t(
+              status === 409
+                ? 'chat.pins.errors.limit'
+                : status === 404
+                  ? 'chat.pins.errors.gone'
+                  : status === 403
+                    ? 'chat.pins.errors.forbidden'
+                    : 'chat.pins.errors.generic',
+            ),
+          );
+          // Someone else may have changed the pins meanwhile: show what the server has.
+          this.channelState.loadPins();
+        },
+      });
+  }
+
+  /** Creates a poll; its question becomes a line of the channel with the poll inside. */
+  createPoll(draft: ChatPollDraft): void {
+    const channelId = this.channelId();
+    const authorId = this.authorId();
+    if (!channelId || !authorId || this.creatingPoll()) return;
+    this.creatingPoll.set(true);
+    this.pollError.set(null);
+    this.chat
+      .createPoll(channelId, { ...draft, clientMessageId: crypto.randomUUID() })
+      .pipe(
+        finalize(() => this.creatingPoll.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: poll => this.channelState.upsertPoll(poll, authorId),
+        error: (error: unknown) => this.pollError.set(this.pollErrorText(error)),
+      });
+  }
+
+  /** Votes in a poll, replacing the viewer's previous vote. */
+  vote(vote: ChannelPollVote): void {
+    this.runPoll(vote.pollId, this.chat.votePoll(vote.pollId, vote.optionIds));
+  }
+
+  /** Closes a poll: only its creator or the staff see the action. */
+  closePoll(pollId: string): void {
+    this.runPoll(pollId, this.chat.closePoll(pollId));
+  }
+
+  /**
+   * Uploads a voice note and sends it as a message. The upload is checked against the 16 MB limit
+   * first; the server answers its own limits with 400 or 413.
+   */
+  sendAudio(take: ChatRecordedAudio): void {
+    const channelId = this.channelId();
+    const authorId = this.authorId();
+    if (!channelId || !authorId || this.sendingAudio()) return;
+    if (take.blob.size > CHAT_AUDIO_MAX_BYTES) {
+      this.audioError.set(this.i18n.t('chat.audio.errors.tooLarge'));
+      return;
+    }
+    this.sendingAudio.set(true);
+    this.audioError.set(null);
+    this.chat
+      .uploadAudio(channelId, take.blob, take.durationMs)
+      .pipe(
+        switchMap(attachment =>
+          this.chat.sendAudioMessage(channelId, {
+            attachmentId: attachment.attachmentId,
+            clientMessageId: crypto.randomUUID(),
+            durationMs: Math.round(take.durationMs),
+          }),
+        ),
+        finalize(() => this.sendingAudio.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: sent => this.channelState.upsertAudio(sent, authorId),
+        error: (error: unknown) => this.audioError.set(this.audioErrorText(error)),
+      });
+  }
+
+  private runPoll(pollId: string, request: ReturnType<ChatService['votePoll']>): void {
+    if (this.pollsInFlight().has(pollId)) return;
+    this.pollsInFlight.update(ids => new Set([...ids, pollId]));
+    request
+      .pipe(
+        finalize(() =>
+          this.pollsInFlight.update(ids => new Set([...ids].filter(id => id !== pollId))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: poll => this.channelState.upsertPoll(poll),
+        error: (error: unknown) => this.toast.error(this.pollErrorText(error)),
+      });
+  }
+
+  private pollErrorText(error: unknown): string {
+    switch (httpStatusOf(error)) {
+      case 409:
+        return this.i18n.t('chat.poll.errors.closed');
+      case 403:
+        return this.i18n.t('chat.poll.errors.forbidden');
+      case 404:
+        return this.i18n.t('chat.poll.errors.gone');
+      case 400:
+        return this.i18n.t('chat.poll.errors.invalid');
+      default:
+        return this.i18n.t('chat.poll.errors.generic');
+    }
+  }
+
+  private audioErrorText(error: unknown): string {
+    switch (httpStatusOf(error)) {
+      case 413:
+        return this.i18n.t('chat.audio.errors.tooLarge');
+      case 422:
+        return this.i18n.t('chat.audio.errors.rejected');
+      case 404:
+        return this.i18n.t('chat.audio.missing');
+      case 400:
+        return this.i18n.t('chat.audio.errors.rejected');
+      case 403:
+        return this.i18n.t('chat.audio.errors.forbidden');
+      default:
+        return this.i18n.t('chat.audio.errors.generic');
+    }
   }
 
   dismissAgentNotice(): void {

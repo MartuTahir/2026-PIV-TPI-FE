@@ -60,8 +60,8 @@ const MOCK_PROVIDERS_DATA: ProvidersConsumption = {
       fundedUsd: '300.0000',
       consumedUsd: '50.0000',
       remainingUsd: '250.0000',
-      liveStatus: 'LIVE',
-      liveCredit: { remainingUsd: '250.0000', checkedAt: '2026-10-10T12:00:00Z' },
+      liveStatus: 'DECLARED_ONLY',
+      liveCredit: null,
       lastFundsUpdate: null,
       keys: 1,
       withoutKeyUsd: '0.0000',
@@ -329,18 +329,29 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(component.filteredItems().length).toBe(1);
   });
 
-  it('filters providers by balance status', async () => {
+  it('offers only the balance states the service can return', async () => {
     await createComponent();
 
-    component.onStatusFilterChange('LIVE');
-    await harness.fixture.whenStable();
-    expect(component.filteredItems().length).toBe(1);
-    expect(component.filteredItems()[0].providerKey).toBe('anthropic');
+    // GIVEN a service that only declares balances today
+    // WHEN the status filter is read
+    // THEN there is no option for a live balance the service never sends
+    expect(component.statusOptions().map(option => option.value)).toEqual(['all', 'DECLARED_ONLY']);
+    expect(component.statusOptions().map(option => option.label)).not.toContain('Saldo en vivo');
+  });
+
+  it('filters every provider under the only declared state, and falls back from a live deep link', async () => {
+    await createComponent();
 
     component.onStatusFilterChange('DECLARED_ONLY');
     await harness.fixture.whenStable();
-    expect(component.filteredItems().length).toBe(1);
-    expect(component.filteredItems()[0].providerKey).toBe('openai');
+    expect(component.filteredItems().length).toBe(2);
+
+    // An old or hand-written ?status=LIVE no longer matches any row: it shows them all instead.
+    await harness.navigateByUrl(`${PAGE_URL}?status=LIVE`, ConsumptionProvidersPageComponent);
+    await harness.fixture.whenStable();
+    expect(component.statusFilter()).toBe('all');
+    expect(component.filteredItems().length).toBe(2);
+    expect(TestBed.inject(Router).url).not.toContain('status=');
 
     component.onStatusFilterChange('all');
     await harness.fixture.whenStable();

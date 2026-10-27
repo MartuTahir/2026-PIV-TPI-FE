@@ -80,14 +80,24 @@ export class CoursesService {
   private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Retrieves the active Institution used to create Course Bases. */
-  getInstitutionByName(name: string): Observable<InstitutionResponse> {
-    return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
+  getInstitutionByName(
+    name: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<InstitutionResponse> {
+    return this.httpService.get<InstitutionResponse>('/course/institution', {
+      params: { name },
+      ...(options.quiet ? inlineErrorOptions() : {}),
+    });
   }
 
   /** Retrieves the list of active Course Bases for a given institution. */
-  getCourseBasesByInstitution(institutionId: string): Observable<CourseBaseResponse[]> {
+  getCourseBasesByInstitution(
+    institutionId: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseBaseResponse[]> {
     return this.httpService.get<CourseBaseResponse[]>(
       `/course/course-base/institution/${institutionId}`,
+      options.quiet ? inlineErrorOptions() : undefined,
     );
   }
 
@@ -157,6 +167,7 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
       aiEnabled === undefined ? {} : { aiEnabled },
+      inlineErrorOptions(),
     );
   }
 
@@ -176,7 +187,11 @@ export class CoursesService {
 
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
-    return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+    return this.httpService.patch<void>(
+      `/course/course-cohorts/${cohortId}/deactivate`,
+      {},
+      inlineErrorOptions(),
+    );
   }
 
   /** Retrieves the safe Git configuration of a Course Cohort. */
@@ -222,7 +237,9 @@ export class CoursesService {
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
    * Every caller shows the failure next to its form, so the global toast is skipped.
    */
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+  getProfessors(
+    options: { quiet?: boolean } = {},
+  ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
       .get<
         {
@@ -234,7 +251,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users', inlineErrorOptions())
+      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
       .pipe(
         map(users =>
           users
@@ -349,6 +366,7 @@ export class CoursesService {
     }
     return this.httpService.getBlob(
       COHORT_ROSTER_EXPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId)),
+      inlineErrorOptions(),
     );
   }
 
@@ -417,6 +435,9 @@ export class CoursesService {
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
                 settings: match.settings,
+                aiEnabled: match.aiEnabled,
+                authoringEnabled: match.authoringEnabled,
+                calibrationStatus: match.calibrationStatus,
                 shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
                 longDescription: match.longDescription ?? match.courseBaseLongDescription,
                 courseBaseShortDescription: match.courseBaseShortDescription,
@@ -575,6 +596,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/approve-exception`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -583,6 +605,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/reject`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -591,6 +614,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/withdraw`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 

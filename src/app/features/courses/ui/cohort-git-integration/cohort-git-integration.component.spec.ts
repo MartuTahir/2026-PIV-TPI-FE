@@ -1,14 +1,10 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  CohortGitConfigResponse,
-  CohortGitInstallationStartResponse,
-} from '../../data-access/cohort-git.models';
+import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortGitIntegrationComponent } from './cohort-git-integration.component';
 
@@ -33,14 +29,13 @@ class CoursesServiceStub {
         reload: this.reload,
       }) as unknown as HttpResourceRef<CohortGitConfigResponse | undefined>,
   );
-  startCohortGithubInstallation =
-    vi.fn<(cohortId: string) => Observable<CohortGitInstallationStartResponse>>();
 }
 
 describe('CohortGitIntegrationComponent', () => {
   let fixture: ComponentFixture<CohortGitIntegrationComponent>;
   let component: CohortGitIntegrationComponent;
   let service: CoursesServiceStub;
+  let linkRequests: number;
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -69,6 +64,8 @@ describe('CohortGitIntegrationComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGitIntegrationComponent);
     component = fixture.componentInstance;
+    linkRequests = 0;
+    component.linkRequested.subscribe(() => linkRequests++);
   });
 
   it('treats a 409 from the canonical GET as not linked and keeps the action enabled', () => {
@@ -107,7 +104,7 @@ describe('CohortGitIntegrationComponent', () => {
     expect(text()).toContain('No pudimos leer la organización vinculada.');
     expect(linkButton().disabled).toBe(true);
     component.link();
-    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
+    expect(linkRequests).toBe(0);
     host().querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
     expect(service.reload).toHaveBeenCalled();
   });
@@ -121,7 +118,7 @@ describe('CohortGitIntegrationComponent', () => {
     expect(text()).not.toContain('Todavía no vinculaste una organización de GitHub.');
     expect(linkButton().disabled).toBe(true);
     component.link();
-    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
+    expect(linkRequests).toBe(0);
 
     host().querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
     expect(service.reload).toHaveBeenCalled();
@@ -133,7 +130,7 @@ describe('CohortGitIntegrationComponent', () => {
 
     expect(linkButton().disabled).toBe(true);
     component.link();
-    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
+    expect(linkRequests).toBe(0);
 
     service.loading.set(false);
     service.error.set(new HttpErrorResponse({ status: 409 }));
@@ -154,33 +151,28 @@ describe('CohortGitIntegrationComponent', () => {
     expect(text()).toContain('Guardá o descartá los cambios antes de vincular la organización.');
   });
 
-  it('starts the installation and redirects in the same tab', () => {
-    const response: CohortGitInstallationStartResponse = {
-      flowId: 'flow-1',
-      redirectUrl: 'https://github.com/apps/piv/installations/new',
-      expiresAt: '2026-10-22T12:00:00Z',
-    };
-    service.startCohortGithubInstallation.mockReturnValue(of(response));
-    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
-
+  it('asks the container to start the installation instead of calling the backend', () => {
+    service.error.set(new HttpErrorResponse({ status: 409 }));
     render();
+
     linkButton().click();
 
-    expect(service.startCohortGithubInstallation).toHaveBeenCalledWith('cohort-1');
-    expect(redirect).toHaveBeenCalledWith(response.redirectUrl);
+    expect(linkRequests).toBe(1);
   });
 
-  it('explains a forbidden POST without leaving the screen', () => {
-    service.startCohortGithubInstallation.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 403 })),
-    );
-
+  it('shows the progress and the start failure the container reports', () => {
+    service.error.set(new HttpErrorResponse({ status: 409 }));
     render();
-    linkButton().click();
-    fixture.detectChanges();
 
+    fixture.componentRef.setInput('linking', true);
+    fixture.detectChanges();
+    expect(linkButton().disabled).toBe(true);
+
+    fixture.componentRef.setInput('linking', false);
+    fixture.componentRef.setInput('linkError', 'courses.settingsForm.gitStartErrors.forbidden');
+    fixture.detectChanges();
     expect(text()).toContain('No tenés permiso para vincular la organización de este curso.');
-    expect(component.linking()).toBe(false);
+    expect(linkButton().disabled).toBe(false);
   });
 
   it('maps the allowlisted callback codes and falls back to a generic message', () => {

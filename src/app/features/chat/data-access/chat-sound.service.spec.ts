@@ -1,6 +1,14 @@
+// @vitest-environment jsdom
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,9 +27,11 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
   const currentUserSignal = signal<{ id: string } | null>({ id: 'user-ana' });
 
   const preferenceSound = signal(true);
+  let lastPayload: unknown = null;
 
   beforeEach(() => {
     preferenceSound.set(true);
+    lastPayload = null;
     audioPlayerMock = vi.fn();
     muteServiceMock = {
       isMuted: vi.fn((_channelId: string): boolean => false),
@@ -45,10 +55,20 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
         {
           provide: NotificationPreferencesService,
           useValue: {
-            soundEnabled: preferenceSound.asReadonly(),
-            setSoundEnabled: (enabled: boolean): void => preferenceSound.set(enabled),
-            updatePreferences: (): Observable<NotificationPreferencesResponse> =>
-              of({ categories: {}, sound_enabled: preferenceSound() }),
+            // The global sound stays on: the chat follows its own switch.
+            soundEnabled: signal(true).asReadonly(),
+            chatSoundEnabled: preferenceSound.asReadonly(),
+            setChatSoundEnabled: (enabled: boolean): void => preferenceSound.set(enabled),
+            updatePreferences: (payload: {
+              chat_sound_enabled?: boolean;
+            }): Observable<NotificationPreferencesResponse> => {
+              lastPayload = payload;
+              return of({
+                categories: {},
+                sound_enabled: true,
+                chat_sound_enabled: preferenceSound(),
+              });
+            },
           },
         },
       ],
@@ -113,6 +133,11 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
 
     expect(played).toBe(false);
     expect(audioPlayerMock).not.toHaveBeenCalled();
+  });
+
+  it('saves the chat sound on its own flag, not on the global one', () => {
+    service.setSoundEnabled(false);
+    expect(lastPayload).toEqual({ chat_sound_enabled: false });
   });
 
   it('re-enabling sound allows audio chime to play again', () => {

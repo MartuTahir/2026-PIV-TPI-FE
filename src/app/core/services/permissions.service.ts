@@ -27,6 +27,8 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /** Read-only challenge preview: the Motor preview endpoint accepts teaching and management. */
+  previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],

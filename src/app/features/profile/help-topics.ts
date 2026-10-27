@@ -15,7 +15,8 @@ export const PROFILE_HELP_TOPICS: Readonly<
     | 'colorblind'
     | 'dyslexia'
     | 'signOut'
-    | 'trustedDevices',
+    | 'trustedDevices'
+    | 'whitelistRequest',
     HelpTopic
   >
 > = {
@@ -65,6 +66,11 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'trustedDevices',
     titleKey: 'profile.help.trustedDevices.title',
     stepKeys: ['profile.help.trustedDevices.step1'],
+  },
+  whitelistRequest: {
+    id: 'whitelistRequest',
+    titleKey: 'profile.help.whitelistRequest.title',
+    stepKeys: ['profile.help.whitelistRequest.step1', 'profile.help.whitelistRequest.step2'],
   },
   signOut: {
     id: 'signOut',

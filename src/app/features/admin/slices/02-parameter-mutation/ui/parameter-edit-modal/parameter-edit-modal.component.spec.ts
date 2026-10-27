@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ParameterToEdit,
   UpdateParameterPayload,
@@ -1082,5 +1082,21 @@ describe('ParameterEditModalComponent', () => {
 
       expect(host.querySelector('.extra-row')).toBeNull();
     });
+  });
+});
+
+describe('ParameterEditModalComponent in English', () => {
+  it('words the discard warning in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ParameterEditModalComponent],
+      providers: [provideEnglishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ParameterEditModalComponent);
+    fixture.componentRef.setInput('parameter', { key: 'PAR-13', value: 3, version: 1 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.discardMessage()).toBe(
+      'If you leave now, your changes will be lost. To keep them, go back to the form and press “Save change”.',
+    );
   });
 });

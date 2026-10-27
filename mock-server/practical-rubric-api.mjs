@@ -184,6 +184,8 @@ const PRESET_DEFINITIONS = [
       items: [
         item('short_functions', 'HIGH', { max_statements: 20 }),
         item('encapsulation', 'MEDIUM'),
+        item('few_parameters', 'MEDIUM', { max_parameters: 4 }),
+        item('project_structure', 'LOW', { required_files: ['README.md', 'src/main/java'] }),
       ],
     },
   },

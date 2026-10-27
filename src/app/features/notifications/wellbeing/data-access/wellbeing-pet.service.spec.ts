@@ -36,38 +36,54 @@ describe('WellbeingPetService', () => {
     return { service: TestBed.inject(WellbeingPetService), http };
   }
 
-  it('reads the global pet endpoint without a manual identity', () => {
+  it('reads the avatar endpoint and skips the error toast', () => {
     const { service, http } = setup();
 
     service.getMyPet();
 
     const request = http.request?.();
-    expect(request).toMatchObject({ url: '/roadmap/students/me/pet' });
+    expect(request).toMatchObject({ url: '/roadmap/students/me/avatar' });
     expect(typeof request === 'object' ? request.context?.get(SKIP_ERROR_TOAST) : undefined).toBe(
       true,
     );
   });
 
-  it('maps a pet and its variant', () => {
+  it('maps the avatar pet and the chicken or robot variant', () => {
     const { service, http } = setup();
 
     service.getMyPet();
 
-    expect(http.parse?.({ data: { pet: 'CHICKEN', color: 'B' } })).toEqual({
+    expect(http.parse?.({ data: { avatar: { pet: 'chicken', chickenVariant: 'B' } } })).toEqual({
       kind: 'CHICKEN',
       color: 'B',
     });
-    expect(http.parse?.({ data: { pet: 'OWL', color: 'B' } })).toEqual({ kind: 'OWL' });
-    expect(http.parse?.({ data: { pet: 'UFO', color: null } })).toEqual({ kind: 'OVNI' });
+    expect(http.parse?.({ data: { avatar: { pet: 'chicken' } } })).toEqual({
+      kind: 'CHICKEN',
+      color: 'A',
+    });
+    expect(http.parse?.({ data: { avatar: { pet: 'chicken', chickenVariant: 'A' } } })).toEqual({
+      kind: 'CHICKEN',
+      color: 'A',
+    });
+    expect(http.parse?.({ data: { avatar: { pet: 'robot', robotVariant: 'B' } } })).toEqual({
+      kind: 'ROBOT',
+      color: 'B',
+    });
+    expect(http.parse?.({ data: { avatar: { pet: 'robot_v2' } } })).toEqual({ kind: 'ROBOT_V2' });
+    expect(http.parse?.({ data: { avatar: { pet: 'demon_walk' } } })).toEqual({
+      kind: 'DEMON_WALK',
+    });
   });
 
-  it('falls back to the roadmap drone when there is no pet or it is unknown', () => {
+  it('falls back to the drone when the avatar has no pet', () => {
     const { service, http } = setup();
 
     service.getMyPet();
 
-    expect(http.parse?.({ data: { pet: null, color: null } })).toEqual(DEFAULT_PET);
-    expect(http.parse?.({ data: { pet: 'UNKNOWN', color: null } })).toEqual(DEFAULT_PET);
+    expect(http.parse?.({ data: { avatar: { pet: 'none' } } })).toEqual(DEFAULT_PET);
+    expect(http.parse?.({ data: { avatar: null } })).toEqual(DEFAULT_PET);
+    expect(http.parse?.({ data: { avatar: { pet: 'unknown' } } })).toEqual(DEFAULT_PET);
     expect(http.parse?.(null)).toEqual(DEFAULT_PET);
+    expect(http.parse?.({ data: null })).toEqual(DEFAULT_PET);
   });
 });

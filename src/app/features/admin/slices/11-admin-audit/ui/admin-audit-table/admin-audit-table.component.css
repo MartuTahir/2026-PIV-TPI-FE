@@ -38,6 +38,11 @@
   flex-shrink: 0;
 }
 
+.table-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .cell-sub {
   overflow: hidden;
   text-overflow: ellipsis;

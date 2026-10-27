@@ -22,6 +22,7 @@ import { isInlineType } from '../../data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
@@ -82,6 +83,7 @@ import {
       } @else if (progress(); as current) {
         <app-attempt-launch-brief
           [statement]="statement()"
+          [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
         />
@@ -185,6 +187,10 @@ export class AttemptPreparingPageComponent {
     return (title === '' ? undefined : title) ?? this.i18n.t('attemptLaunch.title');
   });
   readonly statement = computed(() => this.challengeDetail()?.statement ?? null);
+  /** The challenge type authors its statement as Markdown, so the brief renders it. */
+  readonly statementIsMarkdown = computed(() =>
+    rendersStatementAsMarkdown(this.challengeDetail()?.type),
+  );
   readonly chips = computed(() => {
     this.i18n.lang();
     const challenge = this.challengeDetail();

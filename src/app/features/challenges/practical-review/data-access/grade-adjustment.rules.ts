@@ -28,9 +28,14 @@ export interface GradeDraft {
 
 /**
  * Reads the optional grade section. Both fields empty is "no adjustment"; once one has text, the
- * grade must be valid and the reason is required, because every confirmed grade is audited.
+ * grade must be valid and the reason is required, because every confirmed grade is audited. The
+ * waiver of the minimums travels with the grade only when the teacher checked it.
  */
-export function readGradeDraft(qualityText: string, reasonText: string): GradeDraft {
+export function readGradeDraft(
+  qualityText: string,
+  reasonText: string,
+  minimumsWaived = false,
+): GradeDraft {
   const quality = qualityText.trim();
   const reason = reasonText.trim();
   if (quality === '' && reason === '') {
@@ -41,6 +46,9 @@ export function readGradeDraft(qualityText: string, reasonText: string): GradeDr
     quality === '' ? 'required' : parsed === null ? 'invalid' : null;
   const reasonProblem: ReasonProblem | null =
     reason === '' ? 'required' : [...reason].length > REASON_MAX_LENGTH ? 'tooLong' : null;
-  const change = parsed !== null && reasonProblem === null ? { quality: parsed, reason } : null;
+  const change: GradeChange | null =
+    parsed !== null && reasonProblem === null
+      ? { quality: parsed, reason, ...(minimumsWaived ? { minimumsWaived: true as const } : {}) }
+      : null;
   return { touched: true, change, qualityProblem, reasonProblem };
 }

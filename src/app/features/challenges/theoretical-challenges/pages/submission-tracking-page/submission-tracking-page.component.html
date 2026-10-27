@@ -1,0 +1,244 @@
+<app-page
+  focusTitle
+  [title]="'submissionTracking.title' | t"
+  [backLink]="courseTree()"
+  [backLabel]="'submissionTracking.backToCourse' | t"
+>
+  <section class="tracking" [attr.aria-busy]="resource.isLoading()">
+    <header>
+      @if (snapshot(); as data) {
+        <div class="context">
+          <span>{{ data.challenge.title || ('submissionTracking.unknownTitle' | t) }}</span>
+          <generic-badge tone="neutral" appearance="outline">
+            {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
+          </generic-badge>
+          <generic-badge [tone]="data.challenge.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+            {{ 'submissionTracking.types.' + data.challenge.type | t }}
+          </generic-badge>
+        </div>
+        <p class="cohort">
+          {{ 'submissionTracking.cohort' | t }}:
+          <generic-tooltip [text]="data.context.cohortId">
+            <span>{{ data.cohort.courseBaseName }}</span>
+          </generic-tooltip>
+        </p>
+      }
+    </header>
+    @if (!context()) {
+      <generic-callout tone="warning" [title]="'submissionTracking.missingContextTitle' | t">
+        {{ 'submissionTracking.missingContext' | t }}
+      </generic-callout>
+    } @else if (resource.isLoading()) {
+      <generic-skeleton variant="card" />
+    } @else if (resource.error()) {
+      <generic-callout tone="danger" [title]="'submissionTracking.loadErrorTitle' | t">
+        <p>{{ errorMessage() }}</p>
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'submissionTracking.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (snapshot(); as data) {
+      @if (data.rosterUnavailable) {
+        <generic-callout tone="warning" [title]="'submissionTracking.partialTitle' | t">
+          <p>{{ 'submissionTracking.partialRoster' | t }}</p>
+          <generic-button variant="ghost" (click)="resource.reload()">
+            {{ 'submissionTracking.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      <div class="data">
+        <div class="stats" role="group" [attr.aria-label]="'submissionTracking.summary' | t">
+          <generic-stat
+            [label]="'submissionTracking.total' | t"
+            [value]="summary().total"
+            tone="neutral"
+          />
+          <generic-stat
+            [label]="'submissionTracking.solving' | t"
+            [value]="summary().solving"
+            tone="primary"
+          />
+          <generic-stat
+            [label]="'submissionTracking.pending' | t"
+            [value]="summary().pending"
+            tone="gold"
+          />
+          <generic-stat
+            [label]="'submissionTracking.finished' | t"
+            [value]="summary().finished"
+            [hint]="'submissionTracking.finishedHint' | t"
+            tone="success"
+          />
+          <generic-stat
+            [label]="'submissionTracking.notStarted' | t"
+            [value]="summary().notStarted"
+            tone="neutral"
+          />
+          <generic-tooltip class="stat-tooltip" [text]="appealsTooltipText()">
+            <generic-stat
+              [label]="'submissionTracking.appealedQuestions' | t"
+              [value]="appealsValue()"
+              [tone]="appealsTone()"
+              [attr.aria-label]="appealsAriaLabel()"
+            />
+          </generic-tooltip>
+        </div>
+        <div class="summary-row">
+          <p class="summary-note">
+            {{ 'submissionTracking.summaryNote' | t }}
+            @if (summary().other) {
+              {{ 'submissionTracking.otherCount' | t: { count: summary().other } }}
+            }
+          </p>
+          <generic-button variant="primary" (click)="rectify()">
+            {{ 'rectifyAnswers.title' | t }}
+          </generic-button>
+        </div>
+        @if (rows().length) {
+          <div
+            class="table-scroll"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="'submissionTracking.title' | t"
+          >
+            <generic-table
+              [caption]="'submissionTracking.title' | t"
+              [columns]="columns()"
+              [rows]="tableRows()"
+              [searchable]="false"
+              [pageSize]="20"
+              [emptyMessage]="'submissionTracking.empty' | t"
+            >
+              <ng-template genericTableCell="student" let-value>
+                <!-- ui-review: @let declara una variable del template; no es texto visible -->
+                @let row = rowFor(value);
+                <!-- ui-review: se conserva [attr.title] como alternativa accesible al tooltip del identificador -->
+                <generic-tooltip [text]="row.studentId">
+                  <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
+                    <span class="student-name" [attr.title]="row.studentId">
+                      {{ studentLabel(row) }}
+                    </span>
+                  </app-user-mini-profile>
+                </generic-tooltip>
+                <span class="student-detail">
+                  {{ 'submissionTracking.studentNumber' | t }}:
+                  {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
+                </span>
+                @if (!row.enrolled) {
+                  <span class="student-detail">{{ 'submissionTracking.notEnrolled' | t }}</span>
+                }
+                @if (row.attempt; as attempt) {
+                  <span class="student-detail">
+                    {{ 'submissionTracking.attempt' | t }}
+                    {{ attempt.attemptNumber ?? '—' }}
+                  </span>
+                }
+              </ng-template>
+              <ng-template genericTableCell="state" let-value>
+                <div class="attempt-state">
+                  <!-- ui-review: @let declara una variable del template; no es texto visible -->
+                  @let row = rowFor(value);
+                  <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
+                    {{ stateLabel(row) }}
+                  </generic-badge>
+                </div>
+              </ng-template>
+              <ng-template genericTableCell="started" let-value>
+                <span class="numeric">{{ startedLabel(rowFor(value)) }}</span>
+              </ng-template>
+              <ng-template genericTableCell="score" let-value>
+                <!-- ui-review: @let declara una variable del template; no es texto visible -->
+                @let row = rowFor(value);
+                <span class="numeric">{{ scoreLabel(row) }}</span>
+                @if (rawScoreLabel(row); as raw) {
+                  <span class="student-detail">{{ raw }}</span>
+                }
+                @if (row.attempt?.late) {
+                  <span class="student-detail">{{ 'submissionTracking.late' | t }}</span>
+                }
+              </ng-template>
+              <ng-template genericTableCell="action" let-value>
+                <!-- ui-review: @let declara una variable del template; no es texto visible -->
+                @let row = rowFor(value);
+                @if (showsEvidence()) {
+                  <!-- Sin desafío no se puede consultar el intento, por eso no se ofrece el botón. -->
+                  @if (context(); as tracked) {
+                    @if (row.attempt; as attempt) {
+                      <app-evidence-entry-link
+                        [intentoId]="attempt.attemptId"
+                        [challengeId]="tracked.challengeId"
+                        [cohortId]="tracked.cohortId"
+                        [label]="studentLabel(row)"
+                      />
+                    }
+                  }
+                }
+                @if (annullable(row)) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [destructive]="true"
+                    [ariaLabel]="annulLabel(row)"
+                    [disabled]="submitting()"
+                    (click)="openAnnulment(row)"
+                  >
+                    {{ 'submissionTracking.annul' | t }}
+                  </generic-button>
+                }
+              </ng-template>
+            </generic-table>
+          </div>
+        } @else {
+          <generic-empty-state
+            [title]="'submissionTracking.empty' | t"
+            [description]="'submissionTracking.emptyDetail' | t"
+          />
+        }
+      </div>
+    }
+  </section>
+  @if (selected(); as row) {
+    <!-- Se conserva GenericModal porque la anulación requiere un motivo obligatorio. -->
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="'submissionTracking.annulConfirmTitle' | t: { name: studentLabel(row) }"
+      [dismissable]="!submitting()"
+      [closeLabel]="'submissionTracking.close' | t"
+      (closed)="closeAnnulment()"
+    >
+      <form class="annul-form" (submit)="submitAnnulment($event)">
+        <p>{{ 'submissionTracking.annulExplanation' | t }}</p>
+        @if (mutationError()) {
+          <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
+            {{ mutationError() }}
+          </generic-callout>
+        }
+        <generic-textarea
+          [label]="'submissionTracking.reason' | t"
+          [required]="true"
+          [rows]="4"
+          [(value)]="reason"
+          [error]="reasonError()"
+          [disabled]="submitting()"
+        />
+        <div class="actions">
+          <generic-button
+            variant="ghost"
+            cdkFocusInitial
+            [disabled]="submitting()"
+            (click)="closeAnnulment()"
+          >
+            {{ 'submissionTracking.cancel' | t }}
+          </generic-button>
+          <!-- ui-review: anular un intento es una acción destructiva de moderación -->
+          <generic-button type="submit" variant="danger" [disabled]="submitting()">
+            {{
+              (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t
+            }}
+          </generic-button>
+        </div>
+      </form>
+    </generic-modal>
+  }
+</app-page>

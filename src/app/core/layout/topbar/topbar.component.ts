@@ -122,7 +122,7 @@ export class TopbarComponent {
     effect(() => {
       const hasChat = this.hasChat();
       this.chatPanel.setAvailable(hasChat);
-      if (hasChat) {
+      if (hasChat && this.chatPolling.sessionOpen()) {
         this.chatPolling.start();
       } else {
         this.chatPolling.stop();

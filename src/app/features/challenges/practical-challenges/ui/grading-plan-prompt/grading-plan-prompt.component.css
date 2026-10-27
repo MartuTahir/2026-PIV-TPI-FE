@@ -45,3 +45,11 @@
   gap: var(--space-2, 0.5rem);
   padding-top: var(--space-2, 0.5rem);
 }
+
+.document {
+  max-height: 32rem;
+  overflow-y: auto;
+  padding: var(--space-2, 0.5rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}

@@ -13,8 +13,10 @@ import {
   CONNECTION_NOTICE_WINDOW_MS,
   SILENT_AUTH_CHECK,
   SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
   authInterceptor,
 } from './auth.interceptor';
+import { caseConverterInterceptor } from './case-converter.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
@@ -69,6 +71,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
+    window.history.pushState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -103,6 +106,34 @@ describe('authInterceptor', () => {
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
 
+    it.each(['/verify-code', '/forgot-password', '/reset?token=abc', '/invitation/register'])(
+      'keeps the sign-in flow on %s: no session clearing and no redirect to /login',
+      flowUrl => {
+        routerSpy.url = flowUrl;
+        let errorResponse: unknown;
+
+        httpClient.get('/api/notifications/chat/unread').subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne('/api/notifications/chat/unread').flush(
+          {
+            type: 'https://api.example.com/errors/not-authenticated',
+            status: 401,
+            title: 'Not Authenticated',
+          },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+        expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+      },
+    );
+
     it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
       let errorResponse: unknown;
 
@@ -129,6 +160,36 @@ describe('authInterceptor', () => {
         queryParams: { reason: 'not-authenticated' },
       });
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('reads a problem body that arrived as text, as a stream does', () => {
+      let errorResponse: unknown;
+
+      httpClient
+        .get('/api/llm/admin/evaluator-models/d1/chat/stream', { responseType: 'text' })
+        .subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+      httpTestingController.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream').flush(
+        JSON.stringify({
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'Session expired',
+        }),
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
   });
 
@@ -161,6 +222,58 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not navigate when the browser is on the callback and the router has not resolved it yet', () => {
+      routerSpy.url = '/';
+      window.history.pushState({}, '', '/vinculacion/callback?code=test-code&state=test-state');
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not leave /accept-terms for /onboarding: the terms come first', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
     });
 
@@ -842,6 +955,67 @@ describe('authInterceptor', () => {
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
 
+    it('does not resend a request that opts out of the automatic retry', async () => {
+      vi.useFakeTimers();
+      try {
+        const url =
+          '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+        const context = new HttpContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+        let errorResponse: unknown;
+
+        httpClient.post(url, { decision: 'ACCEPT' }, { context }).subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne(url).flush(
+          {
+            type: 'https://api.example.com/errors/service-unavailable',
+            status: 503,
+            title: 'Service Unavailable',
+          },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+        );
+
+        await vi.advanceTimersByTimeAsync(31_000);
+
+        httpTestingController.expectNone(url);
+        expect(errorResponse).toBeInstanceOf(ApiError);
+        expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+        expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('preserves Retry-After on a silent authoring read', () => {
+      const url =
+        '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+      let errorResponse: unknown;
+
+      httpClient.get(url, { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne(url).flush(
+        {
+          type: 'https://api.example.com/errors/too-many-attempts',
+          status: 429,
+          title: 'Too Many Requests',
+        },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+      );
+
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(7);
+    });
+
     it('routes failed 503 retry returning pending-account through handleHttpError', async () => {
       let errorResponse: unknown;
 
@@ -1024,5 +1198,133 @@ describe('authInterceptor gate notices', () => {
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
     failWith('terms-pending');
     expect(info).not.toHaveBeenCalled();
+  });
+});
+
+describe('authInterceptor with the case converter', () => {
+  let http: HttpClient;
+  let controller: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    toast = { error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toast },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        provideFakeI18n(),
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    controller.verify();
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { decision: 'ACCEPT', acceptedPaths: ['src/main/a_B.java'] },
+    { decision: 'REJECT', acceptedPaths: [] },
+  ])(
+    'does not retry or toast a $decision decision 503 and preserves Retry-After',
+    async ({ decision, acceptedPaths }) => {
+      vi.useFakeTimers();
+      const url =
+        '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+      const context = new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+      let errorResponse: unknown;
+
+      http.post(url, { decision, accepted_paths: acceptedPaths }, { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      controller.expectOne(url).flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+      );
+
+      await vi.advanceTimersByTimeAsync(31_000);
+
+      controller.expectNone(url);
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps Retry-After on a silent polling GET', () => {
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    let errorResponse: unknown;
+
+    http.get(url, { context }).subscribe({
+      next: () => fail('should have failed'),
+      error: err => {
+        errorResponse = err;
+      },
+    });
+
+    controller.expectOne(url).flush(
+      {
+        type: 'https://api.example.com/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+      },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+    );
+
+    expect(errorResponse).toBeInstanceOf(ApiError);
+    expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(7);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('converts an HTTP-date Retry-After without lowering the delay', () => {
+    vi.useFakeTimers();
+    // The header has second precision: from .500, +7.5 s is 00:00:08, so the
+    // remaining delay is 7.5 s and must round up to 8, never down to 7.
+    vi.setSystemTime(new Date('2026-10-23T00:00:00.500Z'));
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    let errorResponse: unknown;
+
+    http.get(url, { context }).subscribe({
+      next: () => fail('should have failed'),
+      error: err => {
+        errorResponse = err;
+      },
+    });
+
+    controller.expectOne(url).flush(
+      {
+        type: 'https://api.example.com/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+      },
+      {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'Retry-After': new Date(Date.now() + 7_500).toUTCString() },
+      },
+    );
+
+    expect(errorResponse).toBeInstanceOf(ApiError);
+    expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(8);
   });
 });

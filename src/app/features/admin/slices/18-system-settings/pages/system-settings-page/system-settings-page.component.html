@@ -12,6 +12,7 @@
         <generic-button variant="primary" (click)="openCreateDrawer()">
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="parameterHelp.catalog" />
       </div>
     }
   </header>
@@ -31,6 +32,10 @@
       [savedNote]="savedNote()"
       [help]="help"
       [gitLink]="gitLink()"
+      [globalGit]="globalGit()"
+      [readOnly]="isReadOnly()"
+      (globalGitLink)="linkGlobalGit()"
+      (globalGitRetry)="retryGlobalGit()"
       [trustedDevices]="trustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
@@ -114,8 +119,15 @@
     [open]="isCreateDrawerOpen()"
     defaultClassification="SYSTEM"
     [lockClassification]="true"
+    [(ownerMicroservice)]="capabilityOwner"
+    [capabilities]="capabilities()"
+    [catalogVersion]="capabilityCatalogVersion()"
+    [rejectedCapabilities]="rejectedCapabilities()"
+    [capabilitiesLoading]="capabilitiesLoading()"
+    [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreatingParameter()"
     [requestError]="createParameterError()"
+    (retryCapabilities)="retryCapabilities()"
     (created)="onCreateParameter($event)"
     (cancelled)="closeCreateDrawer()"
   />

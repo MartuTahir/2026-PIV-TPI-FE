@@ -92,5 +92,6 @@ describe('highlightRows with a grammar that loads in the background', () => {
         Reflect.deleteProperty(window, 'matchMedia');
       }
     }
-  });
+    // Monaco loads on demand and is slow to import while the whole suite runs in parallel.
+  }, 60_000);
 });

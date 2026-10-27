@@ -1,4 +1,4 @@
-<div class="rm-page">
+<div class="rm-page" [class.is-compact]="activeTab() === 'graph'">
   <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
@@ -28,11 +28,18 @@
         </generic-badge>
       </div>
     }
+    <!-- Level and streak are student data: professors get a 403 and the HUD stays hidden. -->
+    @if (store.progress(); as progress) {
+      <div class="editor-hud">
+        <app-level-hud [level]="store.level()" [xpTotal]="progress.xpTotal" />
+        <app-streak [current]="progress.currentStreak" [max]="progress.maxStreak" />
+      </div>
+    }
   </header>
 
   <app-roadmap-course-status [courseCohortId]="courseCohortId()" [roadmapId]="roadmapId()" />
 
-  @if (roadmapId() && activeTab() === 'nodes') {
+  @if (showOtherRoadmap()) {
     <generic-callout
       class="other-roadmap"
       tone="info"
@@ -67,10 +74,8 @@
   <section
     class="editor-view"
     role="tabpanel"
-    [id]="'course-editor-panel-' + (activeTab() === 'roadmaps' ? 'roadmaps' : 'nodes')"
-    [attr.aria-labelledby]="
-      'course-editor-tab-' + (activeTab() === 'roadmaps' ? 'roadmaps' : 'nodes')
-    "
+    [id]="'course-editor-panel-' + outletTab()"
+    [attr.aria-labelledby]="'course-editor-tab-' + outletTab()"
     [hidden]="activeTab() === 'guide'"
   >
     <router-outlet />

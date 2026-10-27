@@ -796,8 +796,8 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
-  it('updates an activity through PUT /nodes/{id} preserving RECOVERY (T-41.1)', () => {
-    httpService.putHandler = (endpoint: string, body: unknown): Observable<never> => {
+  it('patches only the fields that changed, leaving the saved window and limits alone', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;
       const parsed = body as Record<string, unknown>;
       const updated = {
@@ -818,7 +818,6 @@ describe('HttpRoadmapAdapter', () => {
         name: 'Final v2',
         type: 'boss',
         isMandatory: true,
-        allowedRetries: 0,
         livesPolicy: 'RECOVERY',
       })
       .subscribe(activity => {
@@ -828,25 +827,16 @@ describe('HttpRoadmapAdapter', () => {
 
     const body = httpService.lastBody as Record<string, unknown>;
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(body['livesPolicy']).toBe('RECOVERY');
+    // A partial update carries only what changed: the window and the limits are not patchable,
+    // and an exam has no lives policy (T-41.3), so the one the caller passed never travels.
+    expect(body).toEqual({ name: 'Final v2' });
     expect(body['lifeRecovery']).toBeUndefined();
-    expect(body['allowedRetries']).toBe(0);
-    for (const key of [
-      'availableFrom',
-      'availableUntil',
-      'timeLimitMinutes',
-      'available_from',
-      'available_until',
-      'time_limit_minutes',
-    ]) {
-      expect(body[key]).toBeUndefined();
-    }
     expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
 
-  it('persists and clears node windows and challenge limits through the full update', () => {
+  it('replaces the window and the challenge limits through the full PUT', () => {
     const dto = {
       name: 'Challenge',
       type: 'practical-challenge' as const,
@@ -856,6 +846,7 @@ describe('HttpRoadmapAdapter', () => {
       availableUntil: '2026-10-24T10:00:00Z',
       allowedRetries: 2,
       timeLimitMinutes: 45,
+      replaceBoundaries: true,
     };
     adapter.updateActivity('c-1', 's-1', 'n-2', dto).subscribe();
     expect(httpService.lastBody).toMatchObject({
@@ -866,21 +857,22 @@ describe('HttpRoadmapAdapter', () => {
       timeLimitMinutes: 45,
     });
 
+    // Emptying the fields is the full replacement saying «no bound / no limit»: they travel absent.
     adapter
       .updateActivity('c-1', 's-1', 'n-2', {
         name: dto.name,
         type: dto.type,
         isMandatory: true,
         challengeId: dto.challengeId,
+        replaceBoundaries: true,
       })
       .subscribe();
     expect(httpService.lastBody).not.toHaveProperty('availableFrom');
     expect(httpService.lastBody).not.toHaveProperty('availableUntil');
-    expect(httpService.lastBody).not.toHaveProperty('allowedRetries');
     expect(httpService.lastBody).not.toHaveProperty('timeLimitMinutes');
   });
 
-  it('preserves existing node windows and limits when an edit omits those fields', () => {
+  it('keeps the saved window and limits when the edit only renames the node', () => {
     const existing = structuredClone(ROADMAP);
     existing.sections[0].nodes[1] = {
       ...existing.sections[0].nodes[1],
@@ -899,12 +891,19 @@ describe('HttpRoadmapAdapter', () => {
       })
       .subscribe();
 
-    expect(httpService.lastBody).toMatchObject({
-      availableFrom: '2026-10-23T10:00:00Z',
-      availableUntil: '2026-10-24T10:00:00Z',
-      allowedRetries: 3,
-      timeLimitMinutes: 30,
-    });
+    // A PATCH cannot touch them, so the window and the limits stay exactly as they were.
+    expect(httpService.lastBody).toEqual({ name: 'Renamed' });
+    for (const key of ['availableFrom', 'availableUntil', 'allowedRetries', 'timeLimitMinutes']) {
+      expect(httpService.lastBody).not.toHaveProperty(key);
+    }
+  });
+
+  it('does not write the node when the edit changes nothing', () => {
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', { name: 'Final', type: 'boss', isMandatory: true })
+      .subscribe();
+
+    expect(httpService.writeEndpoints).toEqual([]);
   });
 
   it('edits nodes inside a subsection without treating them as missing', () => {
@@ -932,7 +931,7 @@ describe('HttpRoadmapAdapter', () => {
       });
     expect(failed).toBe(false);
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/sub-node');
-    expect(httpService.lastBody).toMatchObject({ name: 'Renamed', sortOrder: 7 });
+    expect(httpService.lastBody).toEqual({ name: 'Renamed' });
   });
 
   it('renames a zone inside a zone, not only a unit (HU-58)', () => {
@@ -975,16 +974,14 @@ describe('HttpRoadmapAdapter', () => {
       };
     });
 
-    it('links the chosen material after saving the node', () => {
+    it('links the chosen material once the node is resolved', () => {
       let contentId: string | undefined;
       adapter
         .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
         .subscribe(activity => (contentId = activity.contentId));
 
-      expect(httpService.writeEndpoints).toEqual([
-        '/roadmap/nodes/n-1',
-        '/roadmap/nodes/n-1/content',
-      ]);
+      // The node body itself did not change, so only the material endpoint is written.
+      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1/content']);
       expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
       expect(contentId).toBe('mat-1');
     });
@@ -1004,7 +1001,8 @@ describe('HttpRoadmapAdapter', () => {
       adapter.updateActivity('c-1', 's-1', 'n-1', theory).subscribe();
       adapter.updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: null }).subscribe();
 
-      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1', '/roadmap/nodes/n-1']);
+      // Nothing of the node body changed and the material is the same: no write at all.
+      expect(httpService.writeEndpoints).toEqual([]);
     });
 
     it('links the material of a new node once it is created', () => {
@@ -1049,12 +1047,12 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('does not report a material problem when it is the node that fails to save', () => {
-      httpService.putHandler = (): Observable<never> =>
+      httpService.patchHandler = (): Observable<never> =>
         throwError(() => new HttpErrorResponse({ status: 500 }));
       let failure: RoadmapApiError | undefined;
 
       adapter
-        .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
+        .updateActivity('c-1', 's-1', 'n-1', { ...theory, name: 'Intro v2', contentId: 'mat-1' })
         .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
 
       expect(failure?.code).not.toBe(CONTENT_LINK_FAILED);

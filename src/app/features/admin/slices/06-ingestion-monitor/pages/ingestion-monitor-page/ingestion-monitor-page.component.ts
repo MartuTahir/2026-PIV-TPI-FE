@@ -238,7 +238,7 @@ export class IngestionMonitorPageComponent {
   );
 
   protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
-  protected readonly sourceName = sourceLabel;
+  protected readonly sourceName = (team: string): string => sourceLabel(team, this.i18n);
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent, this.i18n);
 
@@ -247,7 +247,7 @@ export class IngestionMonitorPageComponent {
     // links back to the overview.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const team = this.team();
-      return team ? [{ label: sourceLabel(team) }] : [];
+      return team ? [{ label: sourceLabel(team, this.i18n) }] : [];
     });
     // A course is shown by its name: ask for the course of each event that has one. Without any,
     // nothing is asked, so a backend that does not send the scope yet costs no extra request.

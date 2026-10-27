@@ -83,8 +83,20 @@ interface ParticipantOption {
       <div class="transfer-grid">
         <section class="participant-panel" aria-labelledby="current-members-title">
           <div class="panel-heading">
-            <h4 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h4>
-            <generic-badge tone="neutral" size="sm">{{ memberOptions().length }}</generic-badge>
+            <div class="panel-heading-title">
+              <h4 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h4>
+              <generic-badge tone="neutral" size="sm">{{ memberOptions().length }}</generic-badge>
+            </div>
+            @if (memberOptions().length > 0) {
+              <div class="panel-selection-toggle">
+                <generic-checkbox
+                  [label]="'courses.groupMembers.selectAll' | t"
+                  [checked]="allMembersSelected()"
+                  [disabled]="busy()"
+                  (checkedChange)="toggleAllMembers($event)"
+                />
+              </div>
+            }
           </div>
           @if (memberOptions().length > 0) {
             <div class="participant-options">
@@ -141,8 +153,22 @@ interface ParticipantOption {
 
         <section class="participant-panel" aria-labelledby="available-students-title">
           <div class="panel-heading">
-            <h4 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h4>
-            <generic-badge tone="neutral" size="sm">{{ candidateOptions().length }}</generic-badge>
+            <div class="panel-heading-title">
+              <h4 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h4>
+              <generic-badge tone="neutral" size="sm">
+                {{ candidateOptions().length }}
+              </generic-badge>
+            </div>
+            @if (candidateOptions().length > 0) {
+              <div class="panel-selection-toggle">
+                <generic-checkbox
+                  [label]="'courses.groupMembers.selectAll' | t"
+                  [checked]="allCandidatesSelected()"
+                  [disabled]="busy()"
+                  (checkedChange)="toggleAllCandidates($event)"
+                />
+              </div>
+            }
           </div>
           @if (candidateOptions().length > 0) {
             <div class="participant-options">
@@ -274,10 +300,26 @@ interface ParticipantOption {
     }
 
     .panel-heading {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
       gap: var(--space-2);
       margin-bottom: var(--space-4);
       padding-bottom: var(--space-3);
       border-bottom: 1px solid var(--tpi-border);
+    }
+
+    .panel-heading-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .panel-selection-toggle {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
     }
 
     .panel-heading h4 {
@@ -411,6 +453,42 @@ export class CohortGroupMembersManagerComponent {
     );
   }
 
+  readonly allMembersSelected = computed(() => {
+    const options = this.memberOptions();
+    if (options.length === 0) return false;
+    const selected = this.selectedMemberIds();
+    return options.every(o => selected.has(o.value));
+  });
+
+  readonly allCandidatesSelected = computed(() => {
+    const options = this.candidateOptions().filter(o => !o.disabled);
+    if (options.length === 0) return false;
+    const selected = this.selectedCandidateIds();
+    return options.every(o => selected.has(o.value));
+  });
+
+  toggleAllMembers(checked: boolean): void {
+    if (checked) {
+      const all = new Set(this.memberOptions().map(o => o.value));
+      this.selectedMemberIds.set(all);
+    } else {
+      this.selectedMemberIds.set(new Set());
+    }
+  }
+
+  toggleAllCandidates(checked: boolean): void {
+    if (checked) {
+      const all = new Set(
+        this.candidateOptions()
+          .filter(o => !o.disabled)
+          .map(o => o.value),
+      );
+      this.selectedCandidateIds.set(all);
+    } else {
+      this.selectedCandidateIds.set(new Set());
+    }
+  }
+
   addSelected(): void {
     const participantIds = [...this.selectedCandidateIds()];
     if (participantIds.length > 0 && !this.busy()) this.addParticipants.emit(participantIds);
@@ -436,15 +514,20 @@ export class CohortGroupMembersManagerComponent {
     if (!participant.id) return [];
     const email =
       cohortParticipantEmail(participant) ?? this.i18n.t('courses.groupMembers.noEmail');
-    const groupNames = (participant.groups ?? []).map(g => g.name).filter(Boolean);
-    const groupInfo =
-      groupNames.length > 0 ? groupNames.join(', ') : this.i18n.t('courses.groupMembers.noGroup');
+    const currentGroupId = this.group().id;
+    const otherGroups = (participant.groups ?? [])
+      .filter(g => g.id !== currentGroupId && g.name)
+      .map(g => g.name);
+    const otherGroupText =
+      otherGroups.length > 0
+        ? ` • ${this.i18n.t('courses.groupMembers.inOtherGroup', { groups: otherGroups.join(', ') })}`
+        : '';
 
     return [
       {
         value: participant.id,
         label: cohortParticipantName(participant),
-        description: `${email} • ${groupInfo}`,
+        description: `${email}${otherGroupText}`,
         disabled,
       },
     ];

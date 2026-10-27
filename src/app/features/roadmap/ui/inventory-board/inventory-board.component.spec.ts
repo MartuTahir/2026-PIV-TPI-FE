@@ -6,6 +6,7 @@ import { InventoryBoardComponent } from './inventory-board.component';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import { equippableStacks } from '../../data-access/inventory/inventory-equipment';
 import type { InventoryItemView } from '../../data-access/inventory/inventory.models';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 function unit(id: string, over: Partial<InventoryItemView> = {}): InventoryItemView {
   return {
@@ -95,7 +96,7 @@ describe('InventoryBoardComponent', () => {
     const labels = Array.from(
       (render().nativeElement as HTMLElement).querySelectorAll('generic-segmented button'),
     ).map(option => option.textContent?.trim());
-    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Accesorios']);
+    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Solo ejercicios']);
   });
 
   it('writes the chosen type into the filter', () => {
@@ -136,9 +137,7 @@ describe('InventoryBoardComponent', () => {
       tiles(fixture)[0].focus();
       tiles(fixture)[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      const tip = (fixture.nativeElement as HTMLElement).querySelector(
-        '[role="tooltip"] .tip-action',
-      );
+      const tip = tooltipOf(tiles(fixture)[0])?.querySelector('.tip-action');
       return tip?.textContent?.trim() ?? '';
     }
 

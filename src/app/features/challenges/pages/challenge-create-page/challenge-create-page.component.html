@@ -1,4 +1,4 @@
-<section class="create-page">
+<section class="create-page" [class.io-open]="importExportOpen()">
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state
@@ -64,7 +64,8 @@
       </generic-callout>
     }
     <div class="e">
-      <div class="main cards-grid board">
+      <!-- cdkScrollable: the kit popover of the rich text preview follows (and closes with) this scroll. -->
+      <div class="main cards-grid board" cdkScrollable>
         <app-challenge-definition-card
           [(title)]="title"
           [(description)]="description"
@@ -118,6 +119,7 @@
             retries: retriesError(),
           }"
           [aiPermission]="aiPermission()"
+          [aiHidden]="aiHidden()"
           [aiLocked]="isEditing()"
           [(aiEvaluator)]="aiEvaluator"
           [evaluatorAvailable]="evaluatorAvailable()"

@@ -14,6 +14,8 @@ import {
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericDropdown } from '@2026-p4-fe/ui';
+
 import {
   BankPage,
   BankSort,
@@ -25,6 +27,7 @@ import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
 
 import {
@@ -144,6 +147,12 @@ describe('TheoryBankPageComponent', () => {
 
   let fixture: ComponentFixture<TheoryBankPageComponent>;
 
+  /** HU120: the course the layout loaded; the generator is offered only with its AI on. */
+  const courseCohort = signal<{ id: string; aiEnabled?: boolean } | null>({
+    id: 'course-1',
+    aiEnabled: true,
+  });
+
   const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     for (const [name, value] of Object.entries(query)) {
@@ -162,6 +171,8 @@ describe('TheoryBankPageComponent', () => {
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
   beforeEach(() => {
+    // HU120: every test starts in a course with AI unless it says otherwise.
+    courseCohort.set({ id: 'course-1', aiEnabled: true });
     selectedType.set(undefined);
     currentPage.set(0);
     value.set(bankPage([]));
@@ -199,7 +210,83 @@ describe('TheoryBankPageComponent', () => {
         { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: courseCohort,
+            isLoading: (): boolean => false,
+            error: (): null => null,
+          },
+        },
       ],
+    });
+  });
+
+  describe('the new question of a course with or without AI (HU120)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const menu = (): GenericDropdown | null =>
+      (fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+        GenericDropdown | undefined) ?? null;
+    const newQuestionLink = (): HTMLAnchorElement | null =>
+      [...host().querySelectorAll('a')].find(link =>
+        link.textContent?.includes('Nueva pregunta'),
+      ) ?? null;
+
+    it('asks how to make it in a course with AI: by hand or with the generator', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+
+      expect(menu()?.label()).toBe('Nueva pregunta');
+      expect(menu()?.menuLabel()).toBe('Cómo crear la pregunta');
+      expect(
+        menu()
+          ?.items()
+          .map(item => item.label),
+      ).toEqual(['Escribirla a mano', 'Generar con IA']);
+      expect(newQuestionLink()).toBeNull();
+    });
+
+    it('opens the editor or the generator of this course from the menu', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const [byHand, withAi] = menu()?.items() ?? [];
+
+      menu()?.itemSelect.emit(withAi);
+      expect(navigateByUrl).toHaveBeenCalledWith(
+        '/challenges/theoretical/generator?course=course-1',
+      );
+
+      menu()?.itemSelect.emit(byHand);
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'course-1',
+        'question-bank',
+        'questions',
+        'new',
+      ]);
+    });
+
+    it('only offers writing it by hand in a course without AI', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: false });
+      render();
+
+      expect(menu()).toBeNull();
+      expect(newQuestionLink()).not.toBeNull();
+      expect(host().textContent).not.toContain('Generar con IA');
+    });
+
+    it('does not offer the AI while the course is not known yet, or when the loaded one is another course', () => {
+      courseCohort.set(null);
+      render();
+      expect(menu()).toBeNull();
+      expect(newQuestionLink()).not.toBeNull();
+
+      courseCohort.set({ id: 'course-9', aiEnabled: true });
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
     });
   });
 
@@ -475,7 +562,7 @@ describe('TheoryBankPageComponent', () => {
   it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
     const page = render();
 
-    expect(pageText()).toContain('Importar desde archivo');
+    expect(pageText()).toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
   });
 

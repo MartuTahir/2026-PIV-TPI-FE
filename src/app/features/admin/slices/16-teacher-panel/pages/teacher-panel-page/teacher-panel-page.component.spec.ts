@@ -183,6 +183,8 @@ describe('TeacherPanelPageComponent', () => {
         provideFakeI18n(
           spanishSubset(
             'admin.courseCatalog',
+            'admin.backoffice.ingestion.freshnessBadge',
+            'admin.teamNames',
             'admin.teacherPanel.page',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',

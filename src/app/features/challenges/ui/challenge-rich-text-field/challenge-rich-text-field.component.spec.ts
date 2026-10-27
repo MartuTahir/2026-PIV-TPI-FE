@@ -1,5 +1,7 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { vi } from 'vitest';
 import { ChallengeRichTextFieldComponent } from './challenge-rich-text-field.component';
 
 describe('ChallengeRichTextFieldComponent', () => {
@@ -271,11 +273,16 @@ describe('ChallengeRichTextFieldComponent', () => {
   });
 
   describe('preview', () => {
+    /** The popover renders its panel in the overlay container, outside the host. */
+    const overlay = (): HTMLElement => TestBed.inject(OverlayContainer).getContainerElement();
+    const previewPanel = (): HTMLElement | null =>
+      overlay().querySelector<HTMLElement>('.rt-preview-panel');
+
     async function openPreview(): Promise<HTMLIFrameElement> {
       component().togglePreview();
       fixture.detectChanges();
       await fixture.whenStable();
-      return host.querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
+      return overlay().querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
     }
 
     it('renders the title and the description as a page in a sandboxed iframe', async () => {
@@ -304,15 +311,153 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(frame.srcdoc).not.toContain('bad()');
     });
 
-    it('closes with Escape and stays open through mode changes', async () => {
+    it('keeps the content when it is closed and opened again without editing', async () => {
+      typeTitle('Mi título');
+      await openPreview();
+      component().togglePreview();
+      fixture.detectChanges();
+      expect(previewPanel()).toBeNull();
+      const frame = await openPreview();
+      expect(frame.srcdoc).toContain('Mi título');
+    });
+
+    it('closes with Escape, hands the focus back to the eye and stays open through mode changes', async () => {
       await openPreview();
       component().setMode('manual');
       expect(component().previewOpen()).toBe(true);
-      host
-        .querySelector<HTMLElement>('.rt-preview-panel')!
-        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      previewPanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('[role=region]')).toBeNull();
+      await fixture.whenStable();
+      expect(component().previewOpen()).toBe(false);
+      expect(previewPanel()).toBeNull();
+      expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+    });
+
+    it('closes from its own close button', async () => {
+      await openPreview();
+      previewPanel()!.querySelector<HTMLButtonElement>('.rt-preview-head button')!.click();
+      fixture.detectChanges();
+      expect(component().previewOpen()).toBe(false);
+      expect(previewPanel()).toBeNull();
+    });
+
+    describe('side', () => {
+      afterEach(() => vi.restoreAllMocks());
+
+      /** Puts the eye's right edge at `right` in a window `width` wide, then presses it. */
+      function pressEyeAt(right: number, width: number): void {
+        const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+        vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue({ right } as DOMRect);
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+        eye.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+      }
+
+      it('opens beside the eye when the panel fits to its right', () => {
+        pressEyeAt(700, 1440);
+        expect(component().previewPlacement()).toBe('right');
+        expect(component().previewGap()).toBe(8);
+      });
+
+      it('opens under the eye, with no gap, when a narrow or zoomed window has no room', () => {
+        pressEyeAt(585, 640);
+        expect(component().previewPlacement()).toBe('bottom');
+        expect(component().previewGap()).toBe(0);
+      });
+    });
+
+    it('opens from the eye as a labelled dialog that the eye controls', async () => {
+      const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+      expect(eye.getAttribute('aria-expanded')).toBe('false');
+      eye.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const dialog = previewPanel()!.closest<HTMLElement>('[role="dialog"]')!;
+      expect(eye.getAttribute('aria-expanded')).toBe('true');
+      expect(eye.getAttribute('aria-controls')).toBe(dialog.id);
+      expect(dialog.getAttribute('aria-label')).toBe('Vista previa');
+    });
+
+    describe('interactions outside it', () => {
+      let outside: HTMLButtonElement;
+      beforeEach(() => {
+        outside = document.createElement('button');
+        document.body.appendChild(outside);
+      });
+      afterEach(() => outside.remove());
+
+      it('stays open while the author clicks and types in the field it previews', async () => {
+        await openPreview();
+        box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        box.focus();
+        typeSource('<p>Sigue abierta</p>');
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        expect(previewPanel()).not.toBeNull();
+      });
+
+      it('stays open when its own panel is clicked', async () => {
+        await openPreview();
+        previewPanel()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+      });
+
+      it('closes on a click elsewhere on the page and leaves the focus where it went', async () => {
+        await openPreview();
+        // A click focuses its target right after pointerdown, before the next render.
+        outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        outside.focus();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+        expect(document.activeElement).toBe(outside);
+      });
+
+      it('closes when the focus moves elsewhere on the page', async () => {
+        await openPreview();
+        outside.focus();
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(false);
+        expect(document.activeElement).toBe(outside);
+      });
+    });
+
+    describe('when its button scrolls out of sight', () => {
+      type Callback = (entries: { isIntersecting: boolean }[]) => void;
+      let callbacks: Callback[];
+
+      beforeEach(() => {
+        callbacks = [];
+        vi.stubGlobal(
+          'IntersectionObserver',
+          class {
+            constructor(callback: Callback) {
+              callbacks.push(callback);
+            }
+            observe = vi.fn();
+            disconnect = vi.fn();
+          },
+        );
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('closes the popover instead of leaving it floating', async () => {
+        await openPreview();
+        callbacks.at(-1)!([{ isIntersecting: false }]);
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+      });
+
+      it('keeps it open while the button is still visible', async () => {
+        await openPreview();
+        callbacks.at(-1)!([{ isIntersecting: true }]);
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        expect(previewPanel()).not.toBeNull();
+      });
     });
   });
 });

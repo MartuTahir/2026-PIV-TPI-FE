@@ -4,6 +4,7 @@ import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 
@@ -394,6 +395,80 @@ describe('CourseContentService', () => {
       await firstValueFrom(service.deleteContent('k1'));
 
       expect(http.deletes).toEqual(['/course/course-contents/k1']);
+    });
+  });
+
+  describe('GitHub repositories', () => {
+    const quiet = (request: string | HttpResourceRequest | undefined): boolean | undefined =>
+      typeof request === 'object' ? request.context?.get(SKIP_ERROR_TOAST) : undefined;
+
+    it('reads the root, or a folder by its encoded path, without the global toast', () => {
+      service.repositoryFolder(
+        () => 'k1',
+        () => '',
+      );
+      expect(urlOf(http.resourceRequest)).toBe('/course/course-contents/k1/repository/tree');
+      expect(quiet(http.resourceRequest)).toBe(true);
+
+      service.repositoryFolder(
+        () => 'k1',
+        () => 'src/mi carpeta',
+      );
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-contents/k1/repository/tree?path=src%2Fmi%20carpeta',
+      );
+    });
+
+    it('reads a file only when there is one to read', () => {
+      service.repositoryFile(
+        () => 'k1',
+        () => null,
+      );
+      expect(http.resourceRequest).toBeUndefined();
+
+      service.repositoryFile(
+        () => 'k1',
+        () => 'README.md',
+      );
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-contents/k1/repository/file?path=README.md',
+      );
+      expect(quiet(http.resourceRequest)).toBe(true);
+    });
+
+    it('refreshes a private repository with the token in the body', async () => {
+      await firstValueFrom(service.refreshRepository('k1', 'github_pat_x'));
+
+      expect(http.posts[0].body).toEqual({ repositoryToken: 'github_pat_x' });
+    });
+
+    it('sends the token of a private repository only when there is one', async () => {
+      http.createResponse = of({ content: content({ type: 'GITHUB_REPO', status: 'READY' }) });
+
+      await firstValueFrom(
+        service.publish('c1', {
+          type: 'GITHUB_REPO',
+          title: 'TP',
+          url: 'https://github.com/utn/tp',
+          repositoryToken: 'github_pat_x',
+        }),
+      );
+
+      expect(http.posts[0].body).toEqual({
+        type: 'GITHUB_REPO',
+        title: 'TP',
+        externalUrl: 'https://github.com/utn/tp',
+        repositoryToken: 'github_pat_x',
+      });
+    });
+
+    it('refreshes a repository with an empty body, without the global toast', async () => {
+      await firstValueFrom(service.refreshRepository('k1'));
+
+      const [refresh] = http.posts;
+      expect(refresh.endpoint).toBe('/course/course-contents/k1/repository/refresh');
+      expect(refresh.body).toBeNull();
+      expect(refresh.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });

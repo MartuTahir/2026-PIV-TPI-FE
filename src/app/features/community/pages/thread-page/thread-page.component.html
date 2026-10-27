@@ -278,8 +278,6 @@
               @if (p.attachments && p.attachments.length > 0) {
                 <app-post-attachments
                   [attachments]="p.attachments"
-                  [previewUrls]="attachmentUrls()"
-                  [previewFailedIds]="attachmentUrlFailures()"
                   [currentUserId]="currentUserId()"
                   [isReadOnly]="isReadOnly()"
                   [isLocked]="p.status === 'LOCKED'"
@@ -310,20 +308,12 @@
         <div class="actions-left">
           <app-comment-button
             id="post-comment-button"
-            [count]="postCommentCount()"
+            [count]="conversationSize()"
+            label="conversation"
             [expanded]="commentComposerTarget() === 'post'"
             [interactive]="canCommentPost()"
             (toggled)="toggleCommentComposer('post')"
           />
-
-          <div
-            class="stat-item"
-            [attr.aria-label]="'community.thread.answersCount' | t: { count: p.totalAnswers }"
-          >
-            <generic-icon name="chat" [size]="16" aria-hidden="true" />
-            <span class="tpi-sr-only">{{ 'community.thread.answersTitle' | t }}:</span>
-            <span>{{ p.totalAnswers }}</span>
-          </div>
 
           <div
             class="stat-item"

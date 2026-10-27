@@ -6,18 +6,25 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
-/** A section of the professor's course market, under `/marketplace/manage/:courseId`. */
-export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'analysis';
+/** A section of the professor's course market, under `/courses/:courseId/market`. */
+export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'chests' | 'analysis';
 
 /** Path segment of each section; the store is the course root. */
 export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, string>> = {
   store: '',
   goals: 'goals',
   auctions: 'auctions',
+  chests: 'chests',
   analysis: 'sales',
 };
 
-const SECTIONS: readonly ManageMarketSection[] = ['store', 'goals', 'auctions', 'analysis'];
+const SECTIONS: readonly ManageMarketSection[] = [
+  'store',
+  'goals',
+  'auctions',
+  'chests',
+  'analysis',
+];
 
 /**
  * Header of the professor's course market, on one row: the title (left) and one tab per section

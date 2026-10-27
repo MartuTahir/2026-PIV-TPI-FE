@@ -160,6 +160,7 @@ describe('BackofficeShellComponent', () => {
         'Funcionalidades',
         'Evolución del costo',
         'Consumo por curso',
+        'Créditos',
         'Sistemas',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
@@ -434,7 +435,7 @@ describe('BackofficeShellComponent', () => {
     it('names the domain of the AI usage detail under Funcionalidades, with its translated name', async () => {
       const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
-      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / Corrector de desafíos teóricos');
+      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / Evaluador Teórico');
     });
 
     it('shows a domain code it cannot name as it came, instead of an empty crumb', async () => {

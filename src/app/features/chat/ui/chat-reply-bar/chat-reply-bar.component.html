@@ -16,6 +16,7 @@
     size="sm"
     class="reply-bar-cancel"
     [attr.aria-label]="'chat.reply.cancel' | t"
+    [attr.title]="'chat.reply.cancel' | t"
     (click)="dismiss.emit()"
   >
     <generic-icon name="close" [size]="16" />

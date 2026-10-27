@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Routes } from '@angular/router';
+import { CanMatchFn, Router, Routes, UrlMatcher, UrlSegment, UrlTree } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
@@ -9,7 +9,7 @@ import { MarketDashboardPageComponent } from './pages/market-dashboard-page/mark
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
+import { CourseChestsStudentPageComponent } from './pages/course-chests-student-page/course-chests-student-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
@@ -33,6 +33,10 @@ import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-stud
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
+import { ChestsManagePageComponent } from './pages/chests-manage-page/chests-manage-page.component';
+import { ChestPublishManagePageComponent } from './pages/chest-publish-manage-page/chest-publish-manage-page.component';
+import { ChestEditManagePageComponent } from './pages/chest-edit-manage-page/chest-edit-manage-page.component';
+import { ChestDetailManagePageComponent } from './pages/chest-detail-manage-page/chest-detail-manage-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -44,8 +48,8 @@ const canPickCatalogCohort: CanMatchFn = () =>
   inject(PermissionsService).can('manageCourseCatalog');
 
 /**
- * The routes of one course's market management, under `manage/:courseId` and also embedded in
- * the course shell (`/courses/:cohortId/market`), which supplies `courseId` as route data.
+ * The routes of one course's market management, embedded in the course shell
+ * (`/courses/:cohortId/market`), which supplies `courseId` as route data.
  */
 export const MANAGE_COURSE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
@@ -118,7 +122,50 @@ export const MANAGE_COURSE_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'chests',
+    title: () => inject(I18nPort).t('marketplace.chests.manage.title'),
+    children: [
+      { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+        component: ChestPublishManagePageComponent,
+      },
+      {
+        path: 'new',
+        redirectTo: 'publish',
+        pathMatch: 'full',
+      },
+      {
+        path: ':chestId',
+        title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: ChestDetailManagePageComponent },
+          {
+            path: 'edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
+            component: ChestEditManagePageComponent,
+          },
+        ],
+      },
+    ],
+  },
 ];
+
+/**
+ * Matches any course management sub-path under `manage/` (`manage/:courseId` and its children)
+ * to redirect to the embedded course market at `/courses/:courseId/market/**`.
+ */
+export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) => {
+  if (segments.length === 0) return null;
+  return {
+    consumed: segments,
+    posParams: { courseId: segments[0] },
+  };
+};
 
 export const MARKETPLACE_ROUTES: Routes = [
   {
@@ -164,12 +211,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   {
     path: 'course/:courseId/chests',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.dashboard.teasers.chest',
-      description: 'marketplace.dashboard.chestsDescription',
-      icon: 'clock',
-    },
+    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
+    component: CourseChestsStudentPageComponent,
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.
@@ -192,9 +235,15 @@ export const MARKETPLACE_ROUTES: Routes = [
         data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
       },
       {
-        path: ':courseId',
-        title: () => inject(I18nPort).t('marketplace.manage.heading'),
-        children: MANAGE_COURSE_ROUTES,
+        matcher: manageCourseRedirectMatcher,
+        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
+          const courseId = url[0]?.path;
+          const rest = url.slice(1).map(s => s.path);
+          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
+            queryParams,
+            fragment: fragment ?? undefined,
+          });
+        },
       },
     ],
   },

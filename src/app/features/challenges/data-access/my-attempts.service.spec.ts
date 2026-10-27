@@ -67,7 +67,7 @@ describe('MyAttemptsService', () => {
     const resource = TestBed.runInInjectionContext(() => {
       const service = TestBed.inject(MyAttemptsService);
       return service.resource(
-        () => ({ page: 0, size: 50, search: '', status: 'COMPLETED', type: '' }),
+        () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
         context,
       );
     });

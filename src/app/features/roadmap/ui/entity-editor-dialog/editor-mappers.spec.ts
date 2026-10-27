@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   editedNodeFromEditor,
   newNodeFromEditor,
+  nodeEditNeedsFullReplace,
   toEditorBiome,
   toRoadmapBiome,
+  dateTimeFieldValue,
 } from './editor-mappers';
 import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
@@ -288,5 +290,124 @@ describe('editedNodeFromEditor limits', () => {
 
     expect(dto.allowedRetries).toBe(4);
     expect(dto.timeLimitMinutes).toBe(35);
+  });
+});
+
+describe('dateTimeFieldValue', () => {
+  it('keeps the current time and can add the default week', () => {
+    const now = new Date(2026, 9, 25, 18, 42);
+    expect(dateTimeFieldValue(now)).toBe('2026-10-25T18:42');
+    expect(dateTimeFieldValue(now, 7)).toBe('2026-11-01T18:42');
+  });
+});
+
+describe('nodeEditNeedsFullReplace', () => {
+  const challenge = activity({
+    type: 'practical-challenge',
+    challengeId: 'ch-1',
+    availableFrom: '2026-10-23T10:00:00Z',
+    availableUntil: '2026-10-24T10:00:00Z',
+    allowedRetries: 2,
+    timeLimitMinutes: 45,
+  });
+
+  it('patches when the window and the limits did not change', () => {
+    const edit = result({
+      nodeType: 'practical-challenge',
+      // The same instants, written with milliseconds: they are the same bound.
+      availableFrom: '2026-10-23T10:00:00.000Z',
+      availableUntil: '2026-10-24T10:00:00.000Z',
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
+    });
+
+    expect(nodeEditNeedsFullReplace(edit, challenge)).toBe(false);
+  });
+
+  it('replaces the node when a bound changed or was emptied', () => {
+    const laterUntil = result({
+      nodeType: 'practical-challenge',
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-26T10:00:00Z',
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
+    });
+    const withoutFrom = result({
+      nodeType: 'practical-challenge',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
+    });
+
+    expect(nodeEditNeedsFullReplace(laterUntil, challenge)).toBe(true);
+    expect(nodeEditNeedsFullReplace(withoutFrom, challenge)).toBe(true);
+  });
+
+  it('replaces the node when the retries or the time limit changed or were emptied', () => {
+    const moreRetries = result({
+      nodeType: 'practical-challenge',
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 5,
+      timeLimitMinutes: 45,
+    });
+    const cleared = result({
+      nodeType: 'practical-challenge',
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: null,
+      timeLimitMinutes: null,
+    });
+
+    expect(nodeEditNeedsFullReplace(moreRetries, challenge)).toBe(true);
+    expect(nodeEditNeedsFullReplace(cleared, challenge)).toBe(true);
+  });
+
+  it('replaces the node when it stops being a challenge, so its limits and challenge go away', () => {
+    const theory = result({ nodeType: 'theory', availableFrom: '2026-10-23T10:00:00Z' });
+
+    expect(nodeEditNeedsFullReplace(theory, challenge)).toBe(true);
+  });
+
+  it('patches a reading node that only changed its name', () => {
+    const reading = activity({ type: 'theory', allowedRetries: undefined });
+
+    expect(nodeEditNeedsFullReplace(result({ nodeType: 'theory' }), reading)).toBe(false);
+  });
+});
+
+describe('editedNodeFromEditor and the write it asks for', () => {
+  it('flags the full replacement only when the window or the limits were touched', () => {
+    const current = activity({
+      type: 'practical-challenge',
+      challengeId: 'ch-1',
+      availableFrom: '2026-10-23T10:00:00Z',
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
+    });
+
+    expect(
+      editedNodeFromEditor(
+        result({
+          nodeType: 'practical-challenge',
+          availableFrom: '2026-10-23T10:00:00Z',
+          allowedRetries: 2,
+          timeLimitMinutes: 45,
+        }),
+        current,
+      ).replaceBoundaries,
+    ).toBe(false);
+
+    expect(
+      editedNodeFromEditor(
+        result({
+          nodeType: 'practical-challenge',
+          availableFrom: '2026-10-23T10:00:00Z',
+          allowedRetries: 3,
+          timeLimitMinutes: 45,
+        }),
+        current,
+      ).replaceBoundaries,
+    ).toBe(true);
   });
 });

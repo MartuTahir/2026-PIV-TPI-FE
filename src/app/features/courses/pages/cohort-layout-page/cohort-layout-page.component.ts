@@ -161,6 +161,12 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       min-height: 0;
     }
 
+    /* A tab can ask for the whole window to work on one task (grading one challenge, HU123):
+       the course header steps aside and only the tabs stay. */
+    :host:has([data-hide-course-header]) app-cohort-professor-header {
+      display: none;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;

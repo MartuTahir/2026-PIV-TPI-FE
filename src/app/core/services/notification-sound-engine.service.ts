@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { onSessionReset } from '../auth/session-reset';
 import { environment } from '../../../environments/environment';
@@ -7,7 +8,12 @@ import { environment } from '../../../environments/environment';
 export type NotificationSoundKind =
   'CHAT_INDIVIDUAL' | 'CHAT_GROUP' | 'CHALLENGES' | 'COURSES' | 'MARKET' | 'ACCOUNT' | 'SYSTEM';
 
-/** Mapping from sound kind to static asset path. */
+/** Chat chimes follow the chat preference, not the global sound. */
+export function isChatSound(kind: NotificationSoundKind): boolean {
+  return kind === 'CHAT_INDIVIDUAL' || kind === 'CHAT_GROUP';
+}
+
+/** Mapping from sound kind to static asset path for Arcade mode. */
 export const SOUND_ASSET_PATHS: Readonly<Record<NotificationSoundKind, string>> = {
   CHAT_INDIVIDUAL: '/assets/sounds/chat-individual.wav',
   CHAT_GROUP: '/assets/sounds/chat-group.wav',
@@ -41,22 +47,25 @@ export function resolveSoundKindFromCategory(
     type.includes('MERCADO') ||
     type.includes('AUCTION') ||
     type.includes('TRADE')
-  )
+  ) {
     return 'MARKET';
+  }
   if (
     type.includes('ACCOUNT') ||
     type.includes('USER') ||
     type.includes('CUENTA') ||
     type.includes('PROFILE')
-  )
+  ) {
     return 'ACCOUNT';
+  }
   if (
     type.includes('SYSTEM') ||
     type.includes('ALERT') ||
     type.includes('TERMS') ||
     type.includes('MODERATION')
-  )
+  ) {
     return 'SYSTEM';
+  }
 
   return null;
 }
@@ -104,9 +113,161 @@ export function playFallbackSynthChime(): void {
 }
 
 /**
+ * Synthesizes subtle, professional notification chimes for Sober mode.
+ * Each kind has a distinct acoustic profile using Web Audio API:
+ * - CHAT_INDIVIDUAL: Soft pure sine blip (523Hz - C5) (80ms).
+ * - CHAT_GROUP: Subtle double-tap tone (659Hz -> 784Hz).
+ * - CHALLENGES: Motivating ascending triad arpeggio (C5 -> E5 -> G5).
+ * - COURSES: Warm marimba-like harmonic chime (F5 -> A5, triangle wave).
+ * - MARKET: Crisp, high-frequency subtle coin ping (987Hz -> 1318Hz).
+ * - ACCOUNT: Gentle falling water-drop tone (587Hz sliding to 440Hz).
+ * - SYSTEM: Neutral, soft harmonic alert (A4 440Hz + C#5 554Hz).
+ */
+export function playSoberChime(ctx: AudioContext, kind: NotificationSoundKind): void {
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => undefined);
+    }
+    const now = ctx.currentTime;
+
+    switch (kind) {
+      case 'CHAT_INDIVIDUAL': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+        break;
+      }
+
+      case 'CHAT_GROUP': {
+        const notes = [
+          { freq: 659.25, time: 0, dur: 0.06 },
+          { freq: 783.99, time: 0.07, dur: 0.07 },
+        ];
+        for (const note of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(note.freq, now + note.time);
+          gain.gain.setValueAtTime(0.15, now + note.time);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + note.time + note.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + note.time);
+          osc.stop(now + note.time + note.dur);
+        }
+        break;
+      }
+
+      case 'CHALLENGES': {
+        const notes = [
+          { freq: 523.25, time: 0, dur: 0.08 },
+          { freq: 659.25, time: 0.06, dur: 0.08 },
+          { freq: 783.99, time: 0.12, dur: 0.12 },
+        ];
+        for (const note of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(note.freq, now + note.time);
+          gain.gain.setValueAtTime(0.15, now + note.time);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + note.time + note.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + note.time);
+          osc.stop(now + note.time + note.dur);
+        }
+        break;
+      }
+
+      case 'COURSES': {
+        const notes = [
+          { freq: 698.46, time: 0, dur: 0.09 },
+          { freq: 880.0, time: 0.08, dur: 0.14 },
+        ];
+        for (const note of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(note.freq, now + note.time);
+          gain.gain.setValueAtTime(0.14, now + note.time);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + note.time + note.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + note.time);
+          osc.stop(now + note.time + note.dur);
+        }
+        break;
+      }
+
+      case 'MARKET': {
+        const notes = [
+          { freq: 987.77, time: 0, dur: 0.05 },
+          { freq: 1318.51, time: 0.05, dur: 0.09 },
+        ];
+        for (const note of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(note.freq, now + note.time);
+          gain.gain.setValueAtTime(0.13, now + note.time);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + note.time + note.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + note.time);
+          osc.stop(now + note.time + note.dur);
+        }
+        break;
+      }
+
+      case 'ACCOUNT': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.exponentialRampToValueAtTime(440.0, now + 0.1);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+        break;
+      }
+
+      case 'SYSTEM': {
+        const freqs = [440.0, 554.37];
+        for (const freq of freqs) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+        break;
+      }
+    }
+  } catch {
+    // Autoplay restriction or audio device failure: catch quietly.
+  }
+}
+
+/**
  * Central engine for playing notification and chat audio effects across microservices.
  *
  * Highlights:
+ * - Appearance-Aware: Plays subtle synthesized tones in Sober mode, custom WAVs in Arcade mode.
  * - Feature Flag controlled: `customNotificationSoundsEnabled` in environment.
  * - Anti-Burst Protection: Cooldown of 400ms prevents sound storm when multiple messages arrive.
  * - Idempotency: Dedupes by message/notification ID to avoid double-play.
@@ -115,6 +276,7 @@ export function playFallbackSynthChime(): void {
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationSoundEngineService {
+  private readonly appearanceService = inject(AppearanceService, { optional: true });
   private readonly customSoundsEnabledState = signal<boolean>(this.loadFeatureFlagInitial());
   private readonly userSoundEnabledState = signal<boolean>(true);
 
@@ -124,7 +286,7 @@ export class NotificationSoundEngineService {
   /** Readonly signal exposing whether user notification sounds are enabled. */
   readonly userSoundEnabled = this.userSoundEnabledState.asReadonly();
 
-  /** Cache of decoded audio buffers for zero-latency Web Audio API playback. */
+  /** Cache of decoded audio buffers for zero-latency Web Audio API playback in Arcade mode. */
   private readonly bufferCache = new Map<NotificationSoundKind, AudioBuffer>();
 
   /** Deduplication ring buffer for processed event/message IDs. */
@@ -145,6 +307,13 @@ export class NotificationSoundEngineService {
   }
 
   /**
+   * Returns true if Sober appearance is active, false for Arcade (default).
+   */
+  isSoberMode(): boolean {
+    return this.appearanceService?.appearance() === 'sober';
+  }
+
+  /**
    * Sets whether user notification sound is enabled globally (HU2/29 CA4).
    */
   setUserSoundEnabled(enabled: boolean): void {
@@ -160,7 +329,8 @@ export class NotificationSoundEngineService {
    */
   playSound(kind: NotificationSoundKind, eventId?: string | null): boolean {
     // 0. User Sound Preference check: if sound is disabled, suppress audio (HU2/29 CA4).
-    if (!this.userSoundEnabledState()) {
+    // The chat chime has its own preference, checked by the chat before it asks for a sound.
+    if (!this.userSoundEnabledState() && !isChatSound(kind)) {
       return false;
     }
 
@@ -186,8 +356,13 @@ export class NotificationSoundEngineService {
       return true;
     }
 
-    // 4. Custom sound playback via Web Audio API or HTMLAudio fallback.
+    // 4. Mode-based sound playback:
+    // SOBER mode -> Plays subtle, professional synthesized chimes per category.
+    // ARCADE mode -> Plays the custom WAV sound effects (Discord/arcade).
     this.lastPlayedTimestamp = now;
+    if (this.isSoberMode()) {
+      return this.playSoberAudio(kind);
+    }
     return this.playCustomAudio(kind);
   }
 
@@ -224,6 +399,20 @@ export class NotificationSoundEngineService {
     const kinds = Object.keys(SOUND_ASSET_PATHS) as NotificationSoundKind[];
     for (const kind of kinds) {
       this.loadBuffer(kind).catch(() => undefined);
+    }
+  }
+
+  private playSoberAudio(kind: NotificationSoundKind): boolean {
+    try {
+      this.stopActiveAudio();
+      const ctx = this.getOrCreateAudioContext();
+      if (!ctx) {
+        return false;
+      }
+      playSoberChime(ctx, kind);
+      return true;
+    } catch {
+      return false;
     }
   }
 

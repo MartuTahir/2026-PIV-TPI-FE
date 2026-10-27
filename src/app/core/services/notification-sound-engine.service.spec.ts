@@ -1,25 +1,47 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import {
   AUDIO_COOLDOWN_MS,
   NotificationSoundEngineService,
+  type NotificationSoundKind,
   playFallbackSynthChime,
+  playSoberChime,
   resolveSoundKindFromCategory,
 } from './notification-sound-engine.service';
 
 interface PrivateSoundEngine {
   playCustomAudio: (kind: string) => boolean;
+  playSoberAudio: (kind: string) => boolean;
   lastPlayedTimestamp: number;
 }
 
 describe('NotificationSoundEngineService', () => {
   let service: NotificationSoundEngineService;
+  let appearanceSignal: ReturnType<typeof signal<'arcade' | 'sober'>>;
 
   beforeEach(() => {
+    appearanceSignal = signal<'arcade' | 'sober'>('arcade');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [NotificationSoundEngineService],
+      providers: [
+        NotificationSoundEngineService,
+        {
+          provide: AppearanceService,
+          useValue: { appearance: appearanceSignal },
+        },
+      ],
     });
     service = TestBed.inject(NotificationSoundEngineService);
     service.resetState();
@@ -87,16 +109,96 @@ describe('NotificationSoundEngineService', () => {
     expect(() => playFallbackSynthChime()).not.toThrow();
   });
 
-  it('suppresses audio when user sound preference is disabled (HU2/29 CA4 / BR-02)', () => {
+  it('suppresses non-chat audio when the global sound preference is disabled', () => {
     service.setUserSoundEnabled(false);
     expect(service.userSoundEnabled()).toBe(false);
 
     const priv = service as unknown as PrivateSoundEngine;
     const playSpy = vi.spyOn(priv, 'playCustomAudio');
 
-    const result = service.playSound('CHAT_INDIVIDUAL', 'msg-user-1');
-    expect(result).toBe(false);
+    expect(service.playSound('CHALLENGES', 'challenge-user-1')).toBe(false);
     expect(playSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chat chime independent from the global sound preference', () => {
+    service.setUserSoundEnabled(false);
+    const priv = service as unknown as PrivateSoundEngine;
+    const playSpy = vi.spyOn(priv, 'playCustomAudio').mockReturnValue(true);
+
+    expect(service.playSound('CHAT_INDIVIDUAL', 'msg-user-1')).toBe(true);
+    expect(playSpy).toHaveBeenCalledWith('CHAT_INDIVIDUAL');
+  });
+
+  describe('Appearance mode sound separation (Arcade vs Sober)', () => {
+    it('detects Arcade mode by default and routes to playCustomAudio', () => {
+      expect(service.isSoberMode()).toBe(false);
+
+      const priv = service as unknown as PrivateSoundEngine;
+      const arcadeSpy = vi.spyOn(priv, 'playCustomAudio').mockReturnValue(true);
+      const soberSpy = vi.spyOn(priv, 'playSoberAudio');
+
+      const played = service.playSound('CHAT_GROUP', 'arcade-evt-1');
+      expect(played).toBe(true);
+      expect(arcadeSpy).toHaveBeenCalledWith('CHAT_GROUP');
+      expect(soberSpy).not.toHaveBeenCalled();
+    });
+
+    it('detects Sober mode and routes to playSoberAudio without playing arcade WAVs', () => {
+      appearanceSignal.set('sober');
+      expect(service.isSoberMode()).toBe(true);
+
+      const priv = service as unknown as PrivateSoundEngine;
+      const arcadeSpy = vi.spyOn(priv, 'playCustomAudio');
+      const soberSpy = vi.spyOn(priv, 'playSoberAudio').mockReturnValue(true);
+
+      const played = service.playSound('CHALLENGES', 'sober-evt-1');
+      expect(played).toBe(true);
+      expect(soberSpy).toHaveBeenCalledWith('CHALLENGES');
+      expect(arcadeSpy).not.toHaveBeenCalled();
+    });
+
+    it('synthesizes subtle chimes for all 7 sound kinds in Sober mode safely', () => {
+      const mockAudioNode = {
+        connect: vi.fn(),
+        setValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      };
+
+      const mockCtx = {
+        state: 'running',
+        currentTime: 0,
+        createOscillator: vi.fn().mockReturnValue({
+          ...mockAudioNode,
+          type: 'sine',
+          frequency: mockAudioNode,
+        }),
+        createGain: vi.fn().mockReturnValue({
+          ...mockAudioNode,
+          gain: mockAudioNode,
+        }),
+        destination: {},
+        resume: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AudioContext;
+
+      const kinds: NotificationSoundKind[] = [
+        'CHAT_INDIVIDUAL',
+        'CHAT_GROUP',
+        'CHALLENGES',
+        'COURSES',
+        'MARKET',
+        'ACCOUNT',
+        'SYSTEM',
+      ];
+
+      for (const kind of kinds) {
+        expect(() => playSoberChime(mockCtx, kind)).not.toThrow();
+      }
+
+      expect(mockCtx.createOscillator).toHaveBeenCalled();
+      expect(mockCtx.createGain).toHaveBeenCalled();
+    });
   });
 
   describe('resolveSoundKindFromCategory', () => {

@@ -1,42 +1,63 @@
-# Roadmap portion of audit #1332
+# Reactive reads and recovery in Roadmap
 
-Issue: https://github.com/2026-P4-FE/2026-PIV-TPI-FE/issues/1332
-Base: develop d9575654a. This change addresses only the three Roadmap findings.
+Scope: the Roadmap portion of 2026-P4-FE/2026-PIV-TPI-FE#1332 and the follow-up
+2026-P4-FE/2026-PIV-TPI-FE#1490. Other teams' findings remain outside this change.
 
-- Badge catalog uses a port resource. The HTTP adapter implements it with
-  HttpGenericService.resource and maps the existing envelope/domain types.
-  Course and role changes cancel obsolete reads; students never request the catalog.
-  Successful writes and retry reload the resource. Writes remain Observables.
-- Inventory uses a port resource backed by httpResource in the HTTP adapter.
-  The course query parameter is reactive; missing course and nonstudent sessions
-  disable the query. HTTP and intercepted ApiError statuses retain safe error copy.
-- Clone destinations reuse CoursesService.getMyCohortsResource without modifying
-  Courses. The resource is created only when the dialog opens, destroyed on close,
-  and reloadable on failure. Archived courses remain excluded, and the existing
-  first-page size of 100 is retained. This is not a claim of complete pagination.
-  Safe diagnostic metadata and session-specific recovery are preserved.
+## Read boundaries
 
-The in-memory ports use rxResource to preserve the mock/demo providers. Production
-HTTP queries use httpResource; existing Observable methods remain for consumers
-outside this audit. No shared/core, Courses, Challenges or backend files change.
+- The badge catalog uses a data-port resource. The HTTP adapter uses
+  HttpGenericService.resource; in-memory adapters use rxResource.
+- Student inventory uses an HTTP-backed port resource. Its course query parameter
+  is reactive; missing courses and nonstudent sessions disable the query.
+- Clone destinations reuse CoursesService.getMyCohortsResource. The query is lazy,
+  excludes archived courses and retains the existing first-page limit of 100.
+  This is not complete destination pagination.
+- Mutations remain Observables. API endpoints and payload contracts are unchanged.
 
-## Validation
+## Recovery and lifetime contract
 
-Regression tests cover stale-read cancellation, route reuse, disabled queries,
-reload and closing/reopening clone destinations. Angular tests are run by the human
-with a 3072 MB Node heap. Results remain pending until their output is received.
-No production build or full-project verification is claimed by this document.
+| Trigger                                     | Catalog                               | Roadmap nodes                                 | Destination courses                         |
+| ------------------------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------------- |
+| Open badge page as nonstudent with a course | Resource loads                        | Store opens                                   | Not created                                 |
+| Course or role changes                      | Resource follows parameters           | Guarded store opening                         | Unchanged                                   |
+| Badge mutation or 404 reconciliation        | Catalog reloads                       | No additional graph read                      | Unchanged                                   |
+| Explicit retry                              | Reload only if failed and not loading | Reopen only on error, with course/role guards | Unchanged                                   |
+| Only node options fail                      | Catalog stays visible                 | Dedicated warning and retry button            | Unchanged                                   |
+| Node retry in flight                        | Catalog stays visible                 | Labelled loading state replaces warning       | Unchanged                                   |
+| Open clone drawer                           | Unchanged                             | Unchanged                                     | Created lazily                              |
+| Retry destination loading                   | Unchanged                             | Unchanged                                     | Existing resource reloads                   |
+| Cancel, X or Escape                         | Unchanged                             | Unchanged                                     | Destroyed and cleared synchronously         |
+| Successful clone without unlinked items     | Unchanged                             | Unchanged                                     | Same synchronous close path                 |
+| Successful clone with unlinked items        | Unchanged                             | Unchanged                                     | Drawer stays open to show results           |
+| Close and reopen before rendering           | Unchanged                             | Unchanged                                     | Old request cancelled; new resource created |
 
-Static checks passed: focused Angular template compilation, TypeScript for all five affected specs, changed-file ESLint, Prettier, token/UI kit checks and UI review (kit 0.12.0, no new findings). Runtime tests and full verify remain pending.
+The drawer binds open as an input and handles openChange explicitly. X and Escape,
+Cancel and successful cloning reach closeClone(), the single cleanup owner.
+No effect must observe an intermediate closed state. Repeated closing sees an
+undefined resource and does not destroy it again.
 
-Human test run: 163 passed, one BDD assertion expected the refresh GET synchronously after the POST. Updated that scenario to synchronize Angular with TestBed.tick() before asserting the resource request; its rerun is pending.
+## Concurrency and safe errors
 
-## PR preparation
+Angular Resource/httpResource and rxResource own request identity and cancellation.
+A changed course cancels obsolete reads; their late success or failure cannot
+replace the current course's state. RoadmapStore separately uses its existing
+reloadSeq and subscription cancellation mechanism.
 
-Updated to origin/develop d1ee3fc98. Preserved its HttpGenericService inventory
-migration and implemented the resource through that service. Only Roadmap files
-and this document are changed. The prior human run had 163 passing tests; the BDD
-rerun passed all three tests after awaiting the reactive refresh. Initial student
-inventory loading and its empty-items state were confirmed visually. These results
-precede this integration, so the focal suites need a rerun on this base. Full verify,
-remote local-verify status and CI build remain pending for the PR.
+Angular retains a previous error during resource reload. Loading has priority in
+the presentation, and retry checks isLoading to avoid repeating an in-flight read.
+The catalog is never reloaded merely to recover failed node options.
+
+Server error text is not shown to the user. Session-specific recovery and safe
+error metadata remain available. The node warning and loading label are translated
+in es/en and use UI-kit components with status/loading semantics.
+
+## Regression coverage
+
+Tests exercise error -> loading -> success, disabled queries, route reuse, late
+responses after course changes and duplicate retries. The node-only recovery test
+clicks the rendered button while the catalog stays visible. Clone tests cover
+Cancel, actual X/Escape, successful cloning and immediate reopening.
+
+Runtime results, commit-specific checks and CI limitations belong in the PR body,
+not this durable contract. DOM regressions do not replace manual keyboard and
+screen-reader review.

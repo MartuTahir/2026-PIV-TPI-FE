@@ -19,11 +19,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
@@ -351,15 +351,10 @@ export class CohortRosterPageComponent {
   readonly isEmpty = this.facade.isEmpty;
   readonly hasActiveSearch = this.facade.hasActiveSearch;
 
+  /** Never the backend `detail` or `title`: the code text, the agreed type text, or the screen's. */
   readonly errorMessage = computed<string>(() => {
     this.i18n.lang();
-    const err = this.error();
-    if (err instanceof ApiError) {
-      return (
-        err.problem.detail || err.problem.title || this.i18n.t('courses.roster.loadErrorFallback')
-      );
-    }
-    return this.i18n.t('courses.roster.loadError');
+    return userErrorMessage(this.error(), this.i18n, this.i18n.t('courses.roster.loadError'));
   });
 
   readonly emptyStateDescription = computed(() => {
@@ -400,13 +395,9 @@ export class CohortRosterPageComponent {
           this.exportService.saveBlob(blob, `padron-${cohortId}.csv`);
         },
         error: (err: unknown) => {
-          if (err instanceof ApiError) {
-            this.exportError.set(
-              err.problem.detail || err.problem.title || this.i18n.t('courses.roster.exportError'),
-            );
-          } else {
-            this.exportError.set(this.i18n.t('courses.roster.exportError'));
-          }
+          this.exportError.set(
+            userErrorMessage(err, this.i18n, this.i18n.t('courses.roster.exportError')),
+          );
         },
       });
   }

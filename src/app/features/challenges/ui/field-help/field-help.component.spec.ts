@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { FieldHelpService, HelpField } from '../../data-access/field-help.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { FieldHelpComponent } from './field-help.component';
 
 describe('FieldHelpComponent', () => {
@@ -32,6 +33,23 @@ describe('FieldHelpComponent', () => {
     await render('retries');
 
     expect(button().getAttribute('aria-label')).toBe('Ayuda sobre: Reintentos permitidos');
+  });
+
+  it('opens to the left unless the screen asks for another side', async () => {
+    await render('coins');
+    const hint = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-help-hint')!;
+    const placement = (): string =>
+      (
+        fixture.debugElement.query(debug => debug.name === 'app-help-hint')
+          .componentInstance as HelpHintComponent
+      ).placement();
+
+    expect(hint()).not.toBeNull();
+    expect(placement()).toBe('left');
+    fixture.componentRef.setInput('placement', 'right');
+    fixture.detectChanges();
+    expect(placement()).toBe('right');
   });
 
   it('uses the shared information icon for every field help button', async () => {
