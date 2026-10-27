@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -24,6 +23,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import {
@@ -44,9 +44,9 @@ const PAGE_SIZE = 10;
   selector: 'app-attendance-student-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     NgTemplateOutlet,
     AnnouncePaginationDirective,
-    GenericButton,
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
@@ -63,25 +63,22 @@ const PAGE_SIZE = 10;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @let loadingHistory = history.isLoading() && !history.value();
+    @let loadingHistory = history.isLoading() && !history.hasValue();
     <p class="tpi-sr-only" role="status">
       {{ loadingHistory ? ('courses.attendance.loading' | t) : '' }}
     </p>
     <section class="attendance" [attr.aria-busy]="history.isLoading()">
-      @if (history.isLoading() && !history.value()) {
+      @if (loadingHistory) {
         <div class="loading">
           <generic-skeleton variant="card" aria-hidden="true" />
         </div>
       } @else if (history.error()) {
-        <generic-empty-state
-          role="alert"
+        <app-error-state
           [title]="'courses.attendance.mine.loadError' | t"
           [description]="'courses.attendance.mine.loadErrorHint' | t"
-        >
-          <generic-button action variant="secondary" size="sm" (click)="history.reload()">
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'common.actions.retry' | t"
+          (retry)="history.reload()"
+        />
       } @else if (history.value(); as data) {
         <ng-template #alertMark>
           <div class="alert-mark">
