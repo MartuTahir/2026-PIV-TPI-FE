@@ -95,7 +95,8 @@ export class TeacherPanelService {
 
   /**
    * Sends a manual pedagogical notice to one student. The idempotency key makes the call safe to
-   * retry: the backend returns the stored notice instead of a duplicate.
+   * retry: the backend returns the stored notice instead of a duplicate. The teacher panel words a
+   * failure in its own toast, so neither the global toast nor the Backoffice banner repeats it.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -111,7 +112,7 @@ export class TeacherPanelService {
     return this.httpService.post<ManualNoticeResult>(
       NOTICES_ENDPOINT,
       { courseId, studentId, reason },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
+      { headers: { 'Idempotency-Key': idempotencyKey }, context: skipErrorToast() },
     );
   }
 }
