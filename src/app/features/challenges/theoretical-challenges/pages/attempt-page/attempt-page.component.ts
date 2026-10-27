@@ -70,6 +70,10 @@ import {
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  AttemptSettlementService,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -84,6 +88,7 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
@@ -182,6 +187,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptRewardComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
@@ -432,6 +438,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
+              @if (reward(); as step) {
+                <app-attempt-reward [step]="step" />
+              }
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
               @if (attempt.items.length > 0) {
                 <div class="detail-actions">
@@ -452,6 +461,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
                 <div #detail class="attempt-detail" tabindex="-1">
+                  @if (reward(); as step) {
+                    <app-attempt-reward [step]="step" />
+                  }
                   <app-attempt-result
                     [result]="attempt"
                     [questions]="view()?.questions ?? []"
@@ -997,6 +1009,17 @@ export class AttemptPageComponent {
 
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
+
+  private readonly settlement = inject(AttemptSettlementService);
+
+  /**
+   * What the delivery changed in the student's account, as the settlement reports it. Null until
+   * the attempt was delivered in this page, and when the challenge has no course to read it from.
+   */
+  readonly reward = signal<AttemptSettlementStep | null>(null);
+
+  /** Course of the challenge, read with its world: the account the settlement reads belongs to it. */
+  private worldCourse: string | null = null;
 
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
@@ -1804,6 +1827,8 @@ export class AttemptPageComponent {
             this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
+          // A real delivery shows what it changed in the account (a test attempt has no account).
+          if (!devData && result.submitted) this.startReward(attemptId);
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -1816,6 +1841,21 @@ export class AttemptPageComponent {
           );
         },
       });
+  }
+
+  /**
+   * Starts the settlement of a delivery: what the attempt changed in the student's account, read
+   * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
+   * @param attemptId the delivered attempt
+   */
+  private startReward(attemptId: string): void {
+    const challengeId = this.view()?.challengeId;
+    const courseId = this.worldCourse;
+    if (!challengeId || !courseId) return;
+    this.settlement
+      .settle(courseId, challengeId, attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe(step => this.reward.set(step));
   }
 
   /**
@@ -1860,6 +1900,7 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.attemptEpoch++;
     this.attemptChanged.next();
+    this.reward.set(null);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -1990,6 +2031,7 @@ export class AttemptPageComponent {
     this.worlds
       .resolve(challengeId)
       .pipe(
+        tap(courseId => (this.worldCourse = courseId)),
         switchMap(courseId => this.pets.load(courseId)),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
