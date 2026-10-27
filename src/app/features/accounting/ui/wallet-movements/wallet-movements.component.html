@@ -71,6 +71,13 @@
           </b>
           <span class="muted">{{ livesUnit() }}</span>
         </span>
+        <span class="tot">
+          <generic-icon name="star" [size]="16" />
+          <b [class.up]="totals().xpNet > 0" [class.down]="totals().xpNet < 0">
+            {{ signed(totals().xpNet) }}
+          </b>
+          <span class="muted">{{ 'accounting.movements.units.xp' | t }}</span>
+        </span>
       </p>
       @if (isFiltered()) {
         <generic-button class="clear" variant="quiet" size="sm" (click)="clearFilters()">
@@ -128,10 +135,15 @@
             <li class="row" [class.open]="openId() === movement.id">
               <div class="line">
                 <span class="ico" [class]="movement.resource" aria-hidden="true">
-                  <generic-item-icon
-                    [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
-                    [size]="22"
-                  />
+                  <!-- The XP has no item sprite: it is the same star the XP card uses. -->
+                  @if (movement.resource === 'xp') {
+                    <generic-icon name="star" [size]="22" />
+                  } @else {
+                    <generic-item-icon
+                      [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
+                      [size]="22"
+                    />
+                  }
                 </span>
                 <div class="main">
                   <p class="name">{{ movement.title }}</p>
@@ -139,7 +151,7 @@
                 </div>
                 <p
                   class="amount"
-                  [class.down]="movement.resource === 'lives' && movement.amount < 0"
+                  [class.down]="movement.resource !== 'coins' && movement.amount < 0"
                   [class.up]="movement.amount > 0"
                 >
                   {{ signed(movement.amount) }}

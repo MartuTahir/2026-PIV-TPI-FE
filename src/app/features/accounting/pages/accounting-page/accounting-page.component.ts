@@ -60,6 +60,8 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { courseSwitcherNames } from './course-switcher-names';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
@@ -90,6 +92,13 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
  * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
+
+/**
+ * XP movements requested in one page: the most Roadmap serves (it clamps a larger size). Its
+ * history takes no time window, so the whole page is read and narrowed to the period here; when
+ * it holds more, `truncatedAt` says the totals are partial, as it does for the two ledgers.
+ */
+const XP_PAGE_SIZE = 200;
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
@@ -170,6 +179,7 @@ export class AccountingPageComponent {
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
   private readonly movementChallenges = inject(MovementChallengeService);
+  private readonly roadmapXp = inject(RoadmapXpApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -420,14 +430,41 @@ export class AccountingPageComponent {
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
   /**
+   * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
+   * once per course and narrowed here. A failure (Roadmap serves the route only since its #349)
+   * leaves the XP out of the list instead of breaking it: the two ledgers are Accounting's.
+   */
+  private readonly xpResource = this.roadmapXp.myXpHistoryResource(() => {
+    const courseId = this.courseId();
+    return courseId ? { courseId, size: XP_PAGE_SIZE } : undefined;
+  });
+
+  /** XP movements of the period: Roadmap cannot narrow them, so the window is applied here. */
+  private readonly xpMovements = computed((): readonly BackendXpMovement[] => {
+    const window = this.movementsWindow();
+    const rows = this.xpResource.value()?.data ?? [];
+    if (!window) {
+      return [];
+    }
+    // A fixed period is open-ended ("from" alone); only a custom range closes it with a "to".
+    const from = Date.parse(window.from);
+    const to = 'to' in window ? Date.parse(window.to) : undefined;
+    return rows.filter(entry => {
+      const at = Date.parse(entry.recordedAt);
+      return !Number.isNaN(at) && at >= from && (to === undefined || at < to);
+    });
+  });
+
+  /**
    * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
-   * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
-   * the name of their kind.
+   * and the XP history keep the attempt id and no name. Its failure answers an empty page, so the
+   * movements keep the name of their kind.
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
     hasChallengeMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
+      this.xpMovements(),
     ),
   );
   private readonly challengeTitles = computed(() =>
@@ -440,6 +477,7 @@ export class AccountingPageComponent {
       this.livesResource.value()?.content ?? [],
       (key, params) => this.label(key, params),
       this.challengeTitles(),
+      this.xpMovements(),
     ),
   );
   /** Movements of the full list: every one, or only the auctions won. */
@@ -452,6 +490,17 @@ export class AccountingPageComponent {
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
   );
+  /** Latest XP movements, for the list inside the XP card. */
+  protected readonly recentXp = computed(() =>
+    this.movements()
+      .filter(movement => movement.resource === 'xp')
+      .slice(0, RECENT_COUNT),
+  );
+  /**
+   * True when Roadmap could not be asked for the detail of the XP, so the card says so instead
+   * of showing an empty list that would read as "you earned no XP".
+   */
+  protected readonly xpDetailUnavailable = computed(() => !!this.xpResource.error());
   private readonly shortDate = computed(
     () =>
       new Intl.DateTimeFormat(this.i18n.locale(), {
@@ -459,22 +508,35 @@ export class AccountingPageComponent {
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
+        // A 24-hour clock in every language: no AM/PM anywhere in the app.
+        hour12: false,
       }),
   );
 
-  /** The count received when either ledger was cut, so the list states how many were shown. */
+  /**
+   * The count received when a ledger or the XP history was cut, so the list states how many were
+   * shown. The XP page says its total in the envelope instead of a `totalElements`.
+   */
   protected readonly truncatedAt = computed(() => {
     const coins = this.coinsResource.value();
     const lives = this.livesResource.value();
+    const xp = this.xpResource.value();
+    const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
       isCut(lives) ? lives!.content.length : 0,
+      xpCut,
     ].filter(len => len > 0);
     return cuts.length > 0 ? Math.max(...cuts) : null;
   });
+  /** The XP is not waited for: it loads beside the ledgers and the list grows when it lands. */
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );
+  /**
+   * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
+   * Roadmap owns the XP and the wallet keeps working without it.
+   */
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );

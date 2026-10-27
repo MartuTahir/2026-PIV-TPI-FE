@@ -13,6 +13,7 @@ import {
 import type {
   MovementResource,
   MovementResourceFilter,
+  WalletMovement,
 } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -68,13 +69,32 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
           }
           <div class="xp-recent">
             <h3 class="xp-recent-title">{{ 'accounting.stats.xpRecentTitle' | t }}</h3>
-            <!-- Roadmap only reports the XP total of the course, not what added up to it. -->
-            <generic-empty-state
-              [title]="'accounting.stats.xpRecentEmptyTitle' | t"
-              [description]="'accounting.stats.xpRecentUnavailable' | t"
-            >
-              <generic-icon icon name="inbox" [size]="28" />
-            </generic-empty-state>
+            @if (recentXp().length > 0) {
+              <ul class="xp-rows">
+                @for (movement of recentXp(); track movement.id) {
+                  <li class="xp-row">
+                    <span class="xp-row-amount" [class.negative]="movement.amount < 0">
+                      {{ signedXp(movement.amount) }}
+                    </span>
+                    <span class="xp-row-title">{{ movement.title }}</span>
+                    <span class="xp-row-when">{{ day(movement.occurredAt) }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <!-- No detail is not "no XP": a failed read of Roadmap says so in its own words. -->
+              <generic-empty-state
+                [title]="'accounting.stats.xpRecentEmptyTitle' | t"
+                [description]="
+                  (xpDetailUnavailable()
+                    ? 'accounting.stats.xpRecentUnavailable'
+                    : 'accounting.stats.xpRecentEmpty'
+                  ) | t
+                "
+              >
+                <generic-icon icon name="inbox" [size]="28" />
+              </generic-empty-state>
+            }
           </div>
         </div>
       </generic-card>
@@ -165,6 +185,10 @@ export class EconomyStatsComponent {
   readonly parts = input<EconomyStatsParts>('all');
   /** Resource the movements are filtered by, so its cell is marked. */
   readonly active = input<MovementResourceFilter>('all');
+  /** Latest XP movements of the course, newest first; only the XP card lists them. */
+  readonly recentXp = input<readonly WalletMovement[]>([]);
+  /** True when Roadmap could not be read: the card says it has no detail, not that there is none. */
+  readonly xpDetailUnavailable = input(false);
 
   /** Emitted with the resource to filter the movements by, or `all` to clear the filter. */
   readonly filter = output<MovementResourceFilter>();
@@ -205,6 +229,21 @@ export class EconomyStatsComponent {
     return (current: number, required: number): string =>
       `${name}: ${this.number().format(current)} / ${this.number().format(required)}`;
   });
+
+  /** Day and month a movement happened on, e.g. `14/10`. The card has no room for the time. */
+  private readonly dayFormat = computed(
+    () => new Intl.DateTimeFormat(this.i18n.locale(), { day: '2-digit', month: '2-digit' }),
+  );
+
+  protected day(occurredAt: Date): string {
+    return this.dayFormat().format(occurredAt);
+  }
+
+  /** XP of a movement with its sign, e.g. `+50 XP` or `−30 XP`; a correction can subtract. */
+  protected signedXp(amount: number): string {
+    const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
+    return `${sign}${this.number().format(Math.abs(amount))} ${this.i18n.t('accounting.stats.xp')}`;
+  }
 
   protected filterLabel(resource: MovementResource): string {
     return this.active() === resource

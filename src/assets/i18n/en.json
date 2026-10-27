@@ -13100,7 +13100,8 @@
       "xpRecentEmptyTitle": "No XP breakdown",
       "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
-      "levelMax": "Level {{ level }} · top level"
+      "levelMax": "Level {{ level }} · top level",
+      "xpRecentEmpty": "You have not earned XP in this course yet."
     },
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
@@ -13213,7 +13214,8 @@
       "resources": {
         "all": "All",
         "coins": "Coins",
-        "lives": "Lives"
+        "lives": "Lives",
+        "xp": "XP"
       },
       "searchLabel": "Movement type",
       "searchPlaceholder": "Purchase, challenge, life…",
@@ -13255,12 +13257,19 @@
         "coinOne": "coin",
         "coinOther": "coins",
         "lifeOne": "life",
-        "lifeOther": "lives"
+        "lifeOther": "lives",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Challenge passed - {{ challenge }}",
+          "DISAPPROVED": "Challenge failed - {{ challenge }}",
+          "RECTIFICATION": "Grade correction - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Other coins movement",
@@ -13279,7 +13288,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
           "LIFE_PURCHASE_CREDIT": "Life bought in Market",
           "LIFE_REVERSAL": "Reversal of a movement"
-        }
+        },
+        "xp": {
+          "APPROVED": "Challenge passed",
+          "DISAPPROVED": "Challenge failed",
+          "RECTIFICATION": "Grade correction",
+          "POST_PASS_REPEAT": "Repeat, no XP"
+        },
+        "otherXp": "Other XP movement"
       }
     },
     "help": {

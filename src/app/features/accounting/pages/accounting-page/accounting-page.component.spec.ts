@@ -26,6 +26,12 @@ import {
   CourseAccountingService,
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
+import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import type {
+  BackendXpHistoryPage,
+  BackendXpMovement,
+  XpHistoryQuery,
+} from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -82,12 +88,50 @@ const auction = (id: string): BackendCoinsMovement => ({
   createdDatetime: '2026-10-07T09:59:00',
 });
 
+/** An XP movement of Roadmap: an approved attempt that granted XP, unless overridden. */
+const xpRow = (id: string, overrides: Partial<BackendXpMovement> = {}): BackendXpMovement => ({
+  idAttempt: id,
+  challengeId: 'ch-1',
+  nodeId: 'n-1',
+  sectionId: 's-1',
+  roadmapId: 'r-1',
+  xp: 50,
+  countedInCourse: true,
+  resultRevision: 1,
+  previousResultRevision: null,
+  postPassRepeat: false,
+  status: 'APPROVED',
+  attemptNumber: 1,
+  score: null,
+  maxScore: null,
+  requiredMinimumsMet: null,
+  recordedAt: '2026-10-07T10:30:00',
+  ...overrides,
+});
+
+/** Page of XP movements, in the envelope Roadmap answers with. */
+const xpPage = (
+  data: BackendXpMovement[],
+  totalItems: number = data.length,
+): BackendXpHistoryPage => ({
+  data,
+  pagination: { page: 0, pageSize: 200, totalItems, totalPages: 1 },
+  success: true,
+  timestamp: '2026-10-27T12:00:00Z',
+});
+
 type CoinsPage = BackendHistoryPage<BackendCoinsMovement>;
 type LivesPage = BackendHistoryPage<BackendLivesMovement>;
 
 interface Options {
   coins?: CoinsPage;
   lives?: LivesPage;
+  /** XP movements Roadmap answers; its page is empty when unset. */
+  xp?: BackendXpMovement[];
+  /** Total the XP page reports, to read as cut when it is above what came. */
+  xpTotal?: number;
+  /** State of the XP history request: a failure must not break the list. */
+  xpState?: State;
   /** State of the enrollments request, the list of courses. */
   enrollments?: State;
   /** State of the picked course request. */
@@ -111,6 +155,8 @@ interface FakeLogger {
 interface Asked {
   coins: () => AccountingHistoryQuery | undefined;
   lives: () => AccountingHistoryQuery | undefined;
+  /** The XP history takes no window: Roadmap cannot narrow it by date. */
+  xp: () => XpHistoryQuery | undefined;
 }
 
 interface Opened {
@@ -151,6 +197,10 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   };
   const coins = stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
   const lives = stubResource(options.lives ?? movementsPage([], 0));
+  const xp = stubResource(
+    options.xpState?.error ? undefined : xpPage(options.xp ?? [], options.xpTotal),
+    options.xpState,
+  );
   const equip = vi.fn<(courseId: string, ids: string[]) => unknown>(
     () => options.equipAnswer ?? of({ equipped: [], unequipped: [], rejected: [] }),
   );
@@ -183,6 +233,17 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
             return lives;
           },
           replaceMyEquipment: equip,
+        },
+      },
+      {
+        provide: RoadmapXpApiService,
+        useValue: {
+          myXpHistoryResource: (
+            query: Asked['xp'],
+          ): HttpResourceRef<BackendXpHistoryPage | undefined> => {
+            asked.xp = query;
+            return xp;
+          },
         },
       },
       { provide: LoggerService, useValue: logger },
@@ -388,6 +449,65 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.querySelector('.notice')).toBeNull();
+    });
+
+    it('warns with the count loaded when the XP history was cut, as Roadmap reports it', async () => {
+      const { host } = await open('/accounting/movements', {
+        xp: Array.from({ length: 30 }, (_, i) => xpRow(`a-${i}`)),
+        xpTotal: 120,
+      });
+
+      expect(host.querySelector('.notice')?.textContent).toContain('30');
+    });
+  });
+
+  describe('XP of Roadmap', () => {
+    const rows = (host: HTMLElement): string[] =>
+      [...host.querySelectorAll('.list .row .name')].map(name =>
+        (name.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('lists the XP beside the coins and the lives, newest first', async () => {
+      const { host } = await open('/accounting/movements', {
+        coins: movementsPage([coin('a')], 1),
+        xp: [xpRow('a-1', { score: 80, maxScore: 100 })],
+      });
+
+      // The XP movement is half an hour newer than the coins one.
+      expect(rows(host)).toEqual(['Desafío aprobado · 80/100', 'Desafío resuelto']);
+    });
+
+    it('asks Roadmap for the XP without a window: its history takes no dates', async () => {
+      const { asked } = await open('/accounting/movements', { xp: [xpRow('a-1')] });
+
+      expect(asked.xp()).toEqual({
+        courseId: COURSES_FIXTURE[0].courseId,
+        size: 200,
+      });
+    });
+
+    it('leaves out the XP that falls outside the period, which Roadmap cannot narrow', async () => {
+      const { host } = await open('/accounting/movements', {
+        xp: [xpRow('old', { recordedAt: '2020-01-01T10:00:00' }), xpRow('new')],
+      });
+
+      expect(rows(host)).toEqual(['Desafío aprobado']);
+    });
+
+    it('keeps the list working when Roadmap fails, and says the XP has no detail', async () => {
+      const { host } = await open('/accounting/movements', {
+        coins: movementsPage([coin('a')], 1),
+        xpState: { error: true },
+      });
+
+      expect(rows(host)).toEqual(['Desafío resuelto']);
+      expect(host.querySelector('generic-empty-state')).toBeNull();
+    });
+
+    it('lists the latest XP inside the XP card of the wallet', async () => {
+      const { host } = await open('/accounting', { xp: [xpRow('a-1'), xpRow('a-2')] });
+
+      expect([...host.querySelectorAll('.xp-row')].length).toBe(2);
     });
   });
 

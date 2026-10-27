@@ -228,7 +228,12 @@
             </a>
           </generic-section-card>
 
-          <app-economy-stats parts="xp" [course]="loaded" />
+          <app-economy-stats
+            parts="xp"
+            [course]="loaded"
+            [recentXp]="recentXp()"
+            [xpDetailUnavailable]="xpDetailUnavailable()"
+          />
         </div>
         <!-- Only the first row fits on many screens: this tells there is more below. -->
         @if (showMoreBelow()) {

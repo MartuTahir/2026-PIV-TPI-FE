@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyStatsComponent } from './economy-stats.component';
@@ -48,14 +49,62 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
 
-  it('shows the latest XP as the kit empty state, with its icon', () => {
-    fixture.componentRef.setInput('parts', 'xp');
-    fixture.detectChanges();
-    const empty = host.querySelector('.xp-recent generic-empty-state');
+  describe('latest XP', () => {
+    const xpMovement = (
+      id: string,
+      amount: number,
+      title: string,
+      occurredAt: Date,
+    ): WalletMovement => ({
+      id,
+      resource: 'xp',
+      amount,
+      title,
+      auction: false,
+      reversal: amount < 0,
+      reversed: false,
+      orderId: null,
+      occurredAt,
+    });
 
-    expect(empty?.querySelector('generic-icon')).not.toBeNull();
-    expect(empty?.textContent).toContain('Sin detalle de XP');
-    expect(empty?.textContent).toContain('Por ahora Roadmap solo informa tu XP total del curso');
+    beforeEach(() => {
+      fixture.componentRef.setInput('parts', 'xp');
+      fixture.detectChanges();
+    });
+
+    it('lists each movement with its signed XP, its name and its day', () => {
+      fixture.componentRef.setInput('recentXp', [
+        xpMovement('xp-1', 50, 'Desafío aprobado · 80/100', new Date(2026, 9, 14, 18, 23)),
+        xpMovement('xp-2', -30, 'Corrección de nota', new Date(2026, 9, 13, 9, 5)),
+      ]);
+      fixture.detectChanges();
+      const rows = [...host.querySelectorAll('.xp-row')];
+
+      expect(host.querySelector('.xp-recent generic-empty-state')).toBeNull();
+      expect(rows.length).toBe(2);
+      expect(rows[0].textContent?.replace(/\s+/g, ' ')).toContain('+50 XP');
+      expect(rows[0].textContent).toContain('Desafío aprobado · 80/100');
+      expect(rows[0].textContent).toContain('14/10');
+      expect(rows[1].textContent?.replace(/\s+/g, ' ')).toContain('−30 XP');
+      // A correction subtracts: the amount is read as a loss.
+      expect(rows[1].querySelector('.xp-row-amount')?.classList).toContain('negative');
+    });
+
+    it('says the student has no XP yet when Roadmap answered an empty history', () => {
+      const empty = host.querySelector('.xp-recent generic-empty-state');
+
+      expect(empty?.querySelector('generic-icon')).not.toBeNull();
+      expect(empty?.textContent).toContain('Sin detalle de XP');
+      expect(empty?.textContent).toContain('Todavía no sumaste XP en este curso');
+    });
+
+    it('says the detail could not be read when Roadmap failed, not that there is none', () => {
+      fixture.componentRef.setInput('xpDetailUnavailable', true);
+      fixture.detectChanges();
+      const empty = host.querySelector('.xp-recent generic-empty-state');
+
+      expect(empty?.textContent).toContain('Por ahora Roadmap solo informa tu XP total del curso');
+    });
   });
 
   describe('help', () => {

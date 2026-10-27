@@ -13100,7 +13100,8 @@
       "xpRecentEmptyTitle": "Sin detalle de XP",
       "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
-      "levelMax": "Nivel {{ level }} · nivel máximo"
+      "levelMax": "Nivel {{ level }} · nivel máximo",
+      "xpRecentEmpty": "Todavía no sumaste XP en este curso."
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
@@ -13213,7 +13214,8 @@
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
-        "lives": "Vidas"
+        "lives": "Vidas",
+        "xp": "XP"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -13255,12 +13257,19 @@
         "coinOne": "moneda",
         "coinOther": "monedas",
         "lifeOne": "vida",
-        "lifeOther": "vidas"
+        "lifeOther": "vidas",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Desafío aprobado - {{ challenge }}",
+          "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
+          "RECTIFICATION": "Corrección de nota - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Otro movimiento de monedas",
@@ -13279,7 +13288,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
           "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
           "LIFE_REVERSAL": "Reversión de un movimiento"
-        }
+        },
+        "xp": {
+          "APPROVED": "Desafío aprobado",
+          "DISAPPROVED": "Desafío desaprobado",
+          "RECTIFICATION": "Corrección de nota",
+          "POST_PASS_REPEAT": "Repetición, sin XP"
+        },
+        "otherXp": "Otro movimiento de XP"
       }
     },
     "help": {
