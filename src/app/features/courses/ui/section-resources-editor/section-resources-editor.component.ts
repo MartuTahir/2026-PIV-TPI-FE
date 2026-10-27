@@ -25,7 +25,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
   CourseContent,
+  MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
+  validateContentFile,
 } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
@@ -125,6 +127,11 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
                 </p>
               }
             </div>
+            @if (validationError()) {
+              <generic-callout tone="danger">
+                <p>{{ validationError() }}</p>
+              </generic-callout>
+            }
             @if (selectedFiles().length > 0) {
               <generic-button variant="primary" [disabled]="uploading()" (click)="submitFile()">
                 {{ 'courses.resourcesEditor.publishFile' | t }}
@@ -362,6 +369,7 @@ export class SectionResourcesEditorComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly isDragging = signal(false);
+  readonly validationError = signal('');
   readonly selectedFiles = signal<File[]>([]);
   readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
@@ -381,7 +389,10 @@ export class SectionResourcesEditorComponent {
 
   setSelectedType(value: string): void {
     const kind = RESOURCE_KINDS.find(candidate => candidate === value);
-    if (kind) this.selectedType.set(kind);
+    if (kind) {
+      this.selectedType.set(kind);
+      this.validationError.set('');
+    }
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -392,6 +403,18 @@ export class SectionResourcesEditorComponent {
   }
 
   selectFiles(files: File[]): void {
+    const [file] = files;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.validationError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedFiles.set([]);
+        return;
+      }
+    }
+    this.validationError.set('');
     this.selectedFiles.set(files.slice(0, 1));
   }
 
@@ -406,6 +429,11 @@ export class SectionResourcesEditorComponent {
   onDragLeave(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
     this.isDragging.set(false);
   }
 
@@ -424,6 +452,14 @@ export class SectionResourcesEditorComponent {
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.validationError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
+    this.validationError.set('');
     this.fileSelected.emit(file);
     this.selectedFiles.set([]);
   }

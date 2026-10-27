@@ -79,6 +79,7 @@ describe('CohortGradesCardsComponent', () => {
 
   it('displays challenge score and badge instead of progress when challengeCount is 1', () => {
     fixture.componentRef.setInput('challengeCount', 1);
+    fixture.componentRef.setInput('singleChallengeFiltered', true);
     fixture.componentRef.setInput('rows', [
       row({
         cells: [{ challengeId: 'c1', score: 85, state: 'passed' }],

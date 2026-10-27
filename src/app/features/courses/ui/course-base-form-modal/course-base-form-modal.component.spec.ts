@@ -58,25 +58,20 @@ describe('CourseBaseFormModalComponent', () => {
     });
   });
 
-  it('disables submit button when required name is empty', () => {
+  it('shows error when required name is empty on submit', () => {
     component.name.set('');
-    expect(component.isSubmitDisabled()).toBe(true);
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.nameError()).toBe('El nombre es obligatorio.');
   });
 
-  it('enables submit button when required name is valid', () => {
-    component.name.set('Programación IV');
-    expect(component.isSubmitDisabled()).toBe(false);
-  });
-
-  it('disables submit button when name exceeds max length or shortName exceeds max length', () => {
+  it('shows error when name exceeds max length or shortName exceeds max length', () => {
     component.name.set('a'.repeat(201));
-    expect(component.isSubmitDisabled()).toBe(true);
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.nameError()).toBeTruthy();
 
     component.name.set('Programación IV');
     component.shortName.set('a'.repeat(51));
-    expect(component.isSubmitDisabled()).toBe(true);
-
-    component.shortName.set('a'.repeat(50));
-    expect(component.isSubmitDisabled()).toBe(false);
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.shortNameError()).toBeTruthy();
   });
 });

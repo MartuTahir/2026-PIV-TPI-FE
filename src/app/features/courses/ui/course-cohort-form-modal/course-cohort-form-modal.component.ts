@@ -1066,7 +1066,7 @@ function cohortYear(startDate: string): number {
             <generic-button
               type="button"
               variant="primary"
-              [disabled]="submitting() || !isCurrentStepValid()"
+              [disabled]="submitting()"
               (click)="nextStep()"
             >
               {{ 'courses.cohortForm.next' | t }}
@@ -1075,11 +1075,7 @@ function cohortYear(startDate: string): number {
             <generic-button
               type="submit"
               variant="primary"
-              [disabled]="
-                submitting() ||
-                !isCurrentStepValid() ||
-                (creationMode() === 'NEW' && courseBases().length === 0)
-              "
+              [disabled]="submitting() || (creationMode() === 'NEW' && courseBases().length === 0)"
             >
               {{
                 (submitting()
@@ -1547,13 +1543,13 @@ export class CourseCohortFormModalComponent {
   })();
 
   // Paso 1: Período y Modalidad
-  readonly startDate = signal(this.todayIso);
-  readonly endDate = signal(addMonthsIso(this.todayIso, DEFAULT_COHORT_LENGTH_MONTHS));
+  readonly startDate = signal('');
+  readonly endDate = signal('');
   /** What the date fields show (dd/mm/yyyy); follows the ISO dates and keeps partial typing. */
   readonly startDateText = linkedSignal(() => formatDisplayDate(this.startDate()));
   readonly endDateText = linkedSignal(() => formatDisplayDate(this.endDate()));
   /** True while the end date is the start + 4 months suggestion, so a new start moves it too. */
-  private endDateSuggested = true;
+  private endDateSuggested = false;
   readonly modality = signal<CohortModality>('VIRTUAL');
   readonly startTime = signal('');
   readonly endTime = signal('');
@@ -2182,17 +2178,6 @@ export class CourseCohortFormModalComponent {
     const end = this.endDate().trim();
     return Boolean(start && start >= this.todayIso && end && start < end);
   }
-
-  readonly isCurrentStepValid = computed(() => {
-    const s = this.currentStep();
-    if (s === 0) return this.isStep0Valid();
-    if (s === 1) return this.isStep1Valid();
-    if (s === 2) {
-      if (this.enrollmentDeadlineError() || this.maxStudentsError()) return false;
-      return true;
-    }
-    return true;
-  });
 
   onStepClick(index: number): void {
     if (index === this.currentStep()) return;

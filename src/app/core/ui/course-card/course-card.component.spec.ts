@@ -41,4 +41,12 @@ describe('CourseCardComponent', () => {
     expect(roadmap).toEqual(['cohort-1']);
     expect(opened).toEqual([]);
   });
+
+  it('opens the course when Enter is pressed on the card', () => {
+    const card = element().querySelector<HTMLElement>('article.card')!;
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(opened).toEqual(['cohort-1']);
+    expect(roadmap).toEqual([]);
+  });
 });

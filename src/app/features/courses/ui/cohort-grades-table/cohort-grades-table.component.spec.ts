@@ -139,6 +139,7 @@ describe('CohortGradesTableComponent', () => {
 
   it('displays challenge title and individual score and status when filtered to a single challenge', () => {
     fixture.componentRef.setInput('columns', [columns[0]]);
+    fixture.componentRef.setInput('singleChallengeFiltered', true);
     fixture.componentRef.setInput('rows', [
       {
         student: { userId: 'u1', fullName: 'Pérez, Ana', studentNumber: '41200', groupIds: [] },

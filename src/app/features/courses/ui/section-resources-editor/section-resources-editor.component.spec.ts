@@ -129,4 +129,18 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Código HTML · READY');
   });
+
+  it('rejects invalid dropped file and displays validation error', () => {
+    const invalidFile = new File(['binary'], 'virus.exe', { type: 'application/x-msdownload' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [invalidFile] },
+    } as unknown as DragEvent;
+    fixture.componentInstance.onDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFiles()).toEqual([]);
+    expect(fixture.componentInstance.validationError()).toBeTruthy();
+  });
 });

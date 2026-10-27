@@ -99,6 +99,17 @@ export class SectionContentUploaderComponent {
   }
 
   selectFiles(files: File[]): void {
+    const [file] = files;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.validationError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedFiles.set([]);
+        return;
+      }
+    }
     this.selectedFiles.set(files.slice(0, 1));
     this.validationError.set('');
   }
@@ -114,6 +125,11 @@ export class SectionContentUploaderComponent {
   onDragLeave(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
     this.isDragging.set(false);
   }
 

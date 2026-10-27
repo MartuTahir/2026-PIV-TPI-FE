@@ -46,7 +46,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
+import {
+  CONTENT_FILE_ACCEPT,
+  MAX_CONTENT_FILE_BYTES,
+  validateContentFile,
+} from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -1235,6 +1239,11 @@ export class EntityEditorDialogComponent implements OnInit {
   onUploadDragLeave(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
     this.isUploadDragging.set(false);
   }
 
@@ -1303,6 +1312,17 @@ export class EntityEditorDialogComponent implements OnInit {
 
   selectUploadFiles(files: File[]): void {
     const selected = files.slice(0, 1);
+    const [file] = selected;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.uploadError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedUploadFiles.set([]);
+        return;
+      }
+    }
     this.selectedUploadFiles.set(selected);
     if (selected[0]) this.adoptTitleFromFile(selected[0]);
     this.uploadError.set('');
@@ -1314,6 +1334,14 @@ export class EntityEditorDialogComponent implements OnInit {
     const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
     if (!file || !cohortId || !service || this.uploadingResource()) return;
+
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.uploadError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
 
     this.uploadingResource.set(true);
     this.uploadError.set('');

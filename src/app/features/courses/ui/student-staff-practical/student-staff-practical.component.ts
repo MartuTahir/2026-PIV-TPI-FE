@@ -115,7 +115,6 @@ export class StudentStaffPracticalComponent {
       : new Intl.DateTimeFormat(this.i18n.locale(), {
           dateStyle: 'short',
           timeStyle: 'short',
-          hour12: false,
           hourCycle: 'h23',
         }).format(date);
   }

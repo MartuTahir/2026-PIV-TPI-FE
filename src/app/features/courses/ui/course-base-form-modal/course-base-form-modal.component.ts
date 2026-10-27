@@ -103,7 +103,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           >
             {{ 'courses.common.cancel' | t }}
           </generic-button>
-          <generic-button type="submit" variant="primary" [disabled]="isSubmitDisabled()">
+          <generic-button type="submit" variant="primary" [disabled]="submitting()">
             {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
           </generic-button>
         </div>
@@ -177,16 +177,6 @@ export class CourseBaseFormModalComponent {
     return name.length <= this.nameMaxLength
       ? ''
       : this.i18n.t('courses.baseForm.errors.nameLength');
-  });
-
-  readonly isSubmitDisabled = computed(() => {
-    if (this.submitting()) return true;
-    const name = this.name().trim();
-    if (!name || name.length > this.nameMaxLength) return true;
-    if (this.shortName().trim().length > this.shortNameMaxLength) return true;
-    if (this.shortDescription().trim().length > this.shortDescriptionMaxLength) return true;
-    if (this.longDescription().trim().length > this.longDescriptionMaxLength) return true;
-    return false;
   });
 
   submit(event: SubmitEvent): void {

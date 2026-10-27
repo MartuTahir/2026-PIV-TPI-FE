@@ -66,9 +66,13 @@ export class CohortGradesTableComponent {
 
   protected readonly singlePage = SINGLE_PAGE;
 
-  protected readonly isSingleChallenge = computed(() => this.columns().length === 1);
+  readonly singleChallengeFiltered = input(false);
+
+  protected readonly isSingleChallenge = computed(
+    () => this.singleChallengeFiltered() && this.columns().length === 1,
+  );
   protected readonly singleColumn = computed<GradebookColumn | null>(() =>
-    this.columns().length === 1 ? this.columns()[0] : null,
+    this.isSingleChallenge() ? this.columns()[0] : null,
   );
 
   /**

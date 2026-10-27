@@ -32,9 +32,15 @@ export interface CourseCardData {
   selector: 'app-course-card',
   imports: [DecimalPipe, GenericButton, GenericCard, GenericIcon, TPipe],
   template: `
-    <!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <generic-card padding="none">
-      <article class="card" (click)="onCardClick($event)">
+      <article
+        class="card"
+        tabindex="0"
+        role="article"
+        [attr.aria-label]="enterLabel() ? enterLabel() + ': ' + course().name : course().name"
+        (click)="onCardClick($event)"
+        (keydown.enter)="onCardEnter($event)"
+      >
         <header class="banner">
           <h3 class="name" [title]="course().name">{{ course().name }}</h3>
         </header>
@@ -265,15 +271,6 @@ export interface CourseCardData {
         transform: translateY(-2px);
         box-shadow: var(--shadow-card);
       }
-
-      .enter-arrow {
-        display: inline-block;
-        transition: transform 0.18s var(--ease-out);
-      }
-
-      :host(:hover) .enter-arrow {
-        transform: translateX(3px);
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -288,12 +285,18 @@ export class CourseCardComponent {
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
-  /** The whole card opens the course, like its "enter" button, except clicks on its own controls. */
+  /** The whole card opens the course when clicked or activated with Enter, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {
     const target = event.target as Element | null;
     if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
       return;
     }
     this.opened.emit(this.course().id);
+  }
+
+  protected onCardEnter(event: Event): void {
+    if (event.target === event.currentTarget) {
+      this.opened.emit(this.course().id);
+    }
   }
 }

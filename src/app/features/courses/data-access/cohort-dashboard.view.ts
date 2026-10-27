@@ -89,7 +89,6 @@ export function formatGeneratedAt(instant: string | undefined, locale: string): 
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
-    hour12: false,
     hourCycle: 'h23',
   }).format(date);
 }

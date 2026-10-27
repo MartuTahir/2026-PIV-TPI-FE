@@ -632,6 +632,20 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.selectedUploadFiles()).toEqual([file]);
   });
 
+  it('rejects invalid dropped file and sets upload error in entity editor', () => {
+    const invalidFile = new File(['binary'], 'virus.exe', { type: 'application/x-msdownload' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [invalidFile] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([]);
+    expect(component.uploadError()).toBeTruthy();
+  });
+
   it('opens the external resource modal for links and videos', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
