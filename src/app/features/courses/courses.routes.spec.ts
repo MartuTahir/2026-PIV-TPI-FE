@@ -414,6 +414,7 @@ describe('COURSES_ROUTES', () => {
       leaveConfirmationGuard,
     ]);
     expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
   });
 
   // Screens whose last crumb is a name only the page has loaded (a section of the course): the page
