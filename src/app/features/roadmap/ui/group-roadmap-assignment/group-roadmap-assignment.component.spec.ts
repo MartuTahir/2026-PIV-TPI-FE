@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericModal } from '@2026-p4-fe/ui';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -131,6 +133,20 @@ describe('GroupRoadmapAssignmentComponent', () => {
     expect(row?.querySelector('generic-input')).toBeTruthy();
     expect(row?.querySelector('.form-actions')).toBeTruthy();
     expect(getComputedStyle(row).display).toBe('grid');
+  });
+
+  it('tells the page when it is closed with the X or Escape, like «Cancelar»', async () => {
+    const { component, fixture } = await setup([allRoadmap]);
+    const finished: boolean[] = [];
+    component.finished.subscribe(done => finished.push(done));
+
+    (
+      fixture.debugElement.query(By.directive(GenericModal)).componentInstance as GenericModal
+    ).close();
+    fixture.detectChanges();
+
+    expect(component.open()).toBe(false);
+    expect(finished).toEqual([false]);
   });
 
   it('cancels without making calls', async () => {
