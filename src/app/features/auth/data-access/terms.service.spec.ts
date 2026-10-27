@@ -180,6 +180,22 @@ describe('TermsService commands with their own error message', () => {
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null, { status: 500, statusText: 'Server Error' });
   });
+
+  it('leaves the profile terms actions to the profile, which explains their failure', () => {
+    service.dismissCancelledTermsNotice('v2').subscribe({ error: () => undefined });
+    service.withdrawPreAcceptance().subscribe({ error: () => undefined });
+    service.revokeTerms().subscribe({ error: () => undefined });
+
+    for (const url of [
+      '/api/users/me/terms/dismiss-cancelled-notice',
+      '/api/users/me/terms/withdraw-pre-acceptance',
+      '/api/users/me/terms/revoke',
+    ]) {
+      const req = http.expectOne(url);
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      req.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+  });
 });
 
 describe('TermsService.rejectTerms', () => {

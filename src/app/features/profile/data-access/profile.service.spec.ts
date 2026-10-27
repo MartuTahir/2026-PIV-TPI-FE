@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
@@ -80,8 +81,13 @@ describe('ProfileService', () => {
 
     expect(httpService.patchEndpoint).toBe('/api/users/me/profile-details');
     expect(httpService.patchBody).toEqual({ city: 'Rosario' });
-    expect(httpService.patchOptions).toBeUndefined();
     expect(city).toBe('Rosario');
+  });
+
+  it('saves the extended profile without the interceptor toast: the card explains a failure', () => {
+    service.updateProfileDetails({ city: 'Rosario' }).subscribe();
+
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('exposes the own-profile notification preference API through profile data access', () => {

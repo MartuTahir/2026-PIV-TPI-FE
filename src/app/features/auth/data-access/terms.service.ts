@@ -138,11 +138,15 @@ export class TermsService {
     );
   }
 
-  /** Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged. */
+  /**
+   * Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged.
+   * The profile explains a failure next to the notice.
+   */
   dismissCancelledTermsNotice(versionCode: string): Observable<void> {
     return this.http.post<void, DismissCancelledTermsNoticeRequest>(
       API.dismissCancelledTermsNotice,
       { versionCode },
+      { context: skipErrorToast() },
     );
   }
 
@@ -158,17 +162,28 @@ export class TermsService {
     );
   }
 
-  /** Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). */
+  /**
+   * Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). The profile tells
+   * the person that the outcome is unknown when it fails.
+   */
   revokeTerms(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.revokeTerms, {});
+    return this.http.post<void, Record<string, never>>(
+      API.revokeTerms,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 
   /**
    * Withdraws an early acceptance of the upcoming SCHEDULED version (DEC-T01).
    * Unlike {@link revokeTerms}, this never ends the session: the ACTIVE
-   * version's own acceptance was never touched by accepting early.
+   * version's own acceptance was never touched by accepting early. The profile explains a failure.
    */
   withdrawPreAcceptance(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.withdrawPreAcceptance, {});
+    return this.http.post<void, Record<string, never>>(
+      API.withdrawPreAcceptance,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 }
