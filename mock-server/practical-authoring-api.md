@@ -20,6 +20,12 @@ Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA 
 
 ## Scenarios
 
+For inline authoring UX previews, open `/challenges/practical/setup/demo-bug-hunting` or
+`/challenges/practical/setup/demo-code-completion`. Both demos are ready immediately, with a
+Java source, statement and editable answer key. Template and statement saves stay in memory and
+reset when the mock restarts. The authoring mock also serves empty chat, notifications and system
+settings for the authenticated shell, plus a Java language catalog.
+
 | Open                                                     | What you see                                                                                                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`). |

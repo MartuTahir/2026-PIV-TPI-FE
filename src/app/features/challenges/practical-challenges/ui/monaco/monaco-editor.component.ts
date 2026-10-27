@@ -406,6 +406,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private tagWidgets: monaco.editor.IOverlayWidget[] = [];
   private menuWidget?: monaco.editor.IContentWidget;
   private menuPosition: monaco.IPosition | null = null;
+  private resizeAutoHeight?: () => void;
 
   private readonly highlightSync = effect(() => {
     this.highlightPattern();
@@ -452,6 +453,17 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private readonly wordWrapSync = effect(() => {
     const wordWrap = this.wordWrap();
     this.editor?.updateOptions({ wordWrap: wordWrap ? 'on' : 'off' });
+  });
+
+  private readonly autoHeightSync = effect(() => {
+    const limits = this.autoHeight();
+    if (!this.editor) return;
+    if (!limits) {
+      this.hostHeight.set(null);
+      this.editor.layout();
+      return;
+    }
+    this.resizeAutoHeight?.();
   });
 
   ngAfterViewInit(): void {
@@ -609,16 +621,17 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * @param editor the editor just created
    */
   private wireAutoHeight(editor: monaco.editor.IStandaloneCodeEditor): void {
-    if (!this.autoHeight()) {
-      this.hostHeight.set(null);
-      return;
-    }
     const fit = (): void => {
       const limits = this.autoHeight();
-      if (!limits) return;
+      if (!limits) {
+        this.hostHeight.set(null);
+        editor.layout();
+        return;
+      }
       this.hostHeight.set(Math.min(Math.max(this.textHeight(editor), limits.min), limits.max));
       editor.layout();
     };
+    this.resizeAutoHeight = fit;
     this.editorDisposables.push(editor.onDidContentSizeChange(fit));
     fit();
   }

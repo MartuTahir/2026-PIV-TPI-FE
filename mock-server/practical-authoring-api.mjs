@@ -25,7 +25,14 @@ import { randomUUID } from 'node:crypto';
 
 const BASE = '/api/practical-challenge';
 const SNAPSHOT_ID = 'mock-base-commit-0001';
-const DEMO_IDS = ['demo-failed', 'demo-mismatch', 'demo-conflict', 'demo-ready'];
+const DEMO_IDS = [
+  'demo-failed',
+  'demo-mismatch',
+  'demo-conflict',
+  'demo-ready',
+  'demo-bug-hunting',
+  'demo-code-completion',
+];
 
 const MAIN_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const UTIL_PATH = 'src/main/java/ar/edu/utn/Util.java';
@@ -62,6 +69,41 @@ const repositoryFiles = scenario => {
 };
 
 export function registerPracticalAuthoringMock(app, { requireSession }) {
+  // Keep the authenticated shell quiet while previewing authoring without other services.
+  for (const endpoint of [
+    '/api/backoffice/system-settings',
+    '/api/notifications/chat/channels',
+    '/api/notifications/chat/conversations',
+  ]) {
+    app.get(endpoint, (req, res) => {
+      if (requireSession(req, res)) res.json([]);
+    });
+  }
+  app.get('/api/notifications/unread-count', (req, res) => {
+    if (requireSession(req, res)) res.json({ count: 0 });
+  });
+  app.get('/api/notifications/chat/unread', (req, res) => {
+    if (requireSession(req, res)) res.json({ total: 0, channels: [] });
+  });
+  app.get('/api/notifications/stream', (req, res) => {
+    if (!requireSession(req, res)) return;
+    res.set('Content-Type', 'text/event-stream').set('Cache-Control', 'no-cache');
+    res.write(': authoring preview\n\n');
+  });
+  app.get(`${BASE}/languages`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    res.json([
+      {
+        code: 'JAVA',
+        name: 'Java',
+        extensions: ['java'],
+        default_file: 'Main.java',
+        applicable_dimensions: [],
+        available_style_checks: [],
+        default_style_checks: [],
+      },
+    ]);
+  });
   const readyAfterMs = Number(process.env.PRACTICAL_AUTHORING_MOCK_READY_MS ?? 4000);
   const failAfterMs = 2000;
   const retryReadyMs = 3000;
@@ -77,10 +119,45 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       createdAt: Date.now(),
       retriedAt: null,
       committed: null,
+      type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       courseCohortId: DEMO_IDS.includes(id) ? 'mock-course-cohort' : null,
       ...extra,
     };
     if (state.scenario === 'demo-ready') state.createdAt -= readyAfterMs;
+    if (id === 'demo-bug-hunting' || id === 'demo-code-completion') {
+      const bugHunting = id === 'demo-bug-hunting';
+      state.type = bugHunting ? 'BUG_HUNTING' : 'CODE_COMPLETION';
+      state.title = bugHunting
+        ? 'Encuentra el bug: suma de enteros'
+        : 'Completa la suma de enteros';
+      state.statement = bugHunting
+        ? 'Identifica la línea que impide calcular correctamente la suma de dos enteros.'
+        : 'Completa el código para devolver la suma de dos enteros.';
+      state.createdAt -= readyAfterMs;
+      state.committed = [
+        {
+          path: MAIN_PATH,
+          content: `package ar.edu.utn;\n\npublic class Main {\n    public static int sum(int a, int b) {\n        return ${bugHunting ? 'a - b' : '/*@blank id=blank-1@*/'};\n    }\n}\n`,
+        },
+        { path: 'README.md', content: state.statement },
+        {
+          path: 'tests/answer-key.yml',
+          content: JSON.stringify({
+            schema_version: 1,
+            type: state.type,
+            source: MAIN_PATH,
+            ...(bugHunting
+              ? { bugs: [{ id: 'bug-1', lines: { from: 5, to: 5 } }] }
+              : {
+                  scoring_mode: 'ALL_OR_NOTHING',
+                  blanks: [
+                    { id: 'blank-1', options: ['a + b', 'a - b', 'a * b'], correct: 'a + b' },
+                  ],
+                }),
+          }),
+        },
+      ];
+    }
     challenges.set(id, state);
     return state;
   };
@@ -104,7 +181,7 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       title: state.title,
       statement: state.statement,
       difficulty: 'BASIC',
-      type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      type: state.type,
       language: 'JAVA',
       repository_url: `https://github.com/mock-org/challenge-${state.id}-template`,
       version_commit_sha: status === 'READY' ? 'mock-version-sha' : null,
