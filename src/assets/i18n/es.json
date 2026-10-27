@@ -13245,6 +13245,11 @@
         "lifeOne": "vida",
         "lifeOther": "vidas"
       },
+      "withChallenge": {
+        "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
+        "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+      },
       "kinds": {
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
