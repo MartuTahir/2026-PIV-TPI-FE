@@ -13,6 +13,7 @@ import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -400,6 +401,19 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('asks before leaving a calibration editor with unsaved edits, not its lists', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+    const at = (path: string): Route | undefined =>
+      calibration?.children?.find(child => child.path === path);
+
+    const packs = at('rubric-packs')?.children ?? [];
+    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
+      leaveConfirmationGuard,
+    ]);
+    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
   });
 
   // Screens whose last crumb is a name only the page has loaded (a section of the course): the page

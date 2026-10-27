@@ -676,6 +676,8 @@ export const COURSES_ROUTES: Routes = [
                   {
                     path: ':versionId',
                     title: titleOf('courses.routes.calibrationPack.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [leaveConfirmationGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
                         m => m.RubricPackEditorPageComponent,

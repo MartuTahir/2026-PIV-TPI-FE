@@ -18073,6 +18073,12 @@
           "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
           "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "body": "Los cambios que no guardaste en esta página se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "groupEdit": {

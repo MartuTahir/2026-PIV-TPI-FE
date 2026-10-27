@@ -18032,6 +18032,12 @@
           "createInvalid": "O servidor rejeitou a rubrica do desafio. Verifique os dados e tente novamente.",
           "createFailed": "Não foi possível criar a rubrica do desafio. Tente de novo em alguns minutos."
         }
+      },
+      "leave": {
+        "title": "Sair sem salvar as alterações?",
+        "body": "As alterações que você não salvou nesta página serão perdidas.",
+        "stay": "Continuar editando",
+        "confirm": "Sair sem salvar"
       }
     },
     "groupEdit": {
