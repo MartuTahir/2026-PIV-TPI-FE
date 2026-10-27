@@ -76,7 +76,6 @@ describe('AdminAuditTableComponent', () => {
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         resourceKey: '',
-        source: 'Backoffice',
         change: '',
         hasChange: false,
       },
@@ -146,12 +145,11 @@ describe('AdminAuditTableComponent', () => {
     // THEN
     const [row] = component.rows();
     expect(row['actor']).toBe(MISSING_VALUE);
-    expect(row['role']).toBe(MISSING_VALUE);
+    expect(row['role']).toBe('');
     expect(row['resource']).toBe(MISSING_VALUE);
-    expect(row['source']).toBe(MISSING_VALUE);
   });
 
-  it('rows_blankRoleAndSource_showsPlaceholders', () => {
+  it('rows_blankRole_isLeftEmptyInsteadOfAPlaceholder', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [{ ...entry, role: '  ', source: '' }]);
 
@@ -160,8 +158,31 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     const [row] = component.rows();
-    expect(row['role']).toBe(MISSING_VALUE);
-    expect(row['source']).toBe(MISSING_VALUE);
+    expect(row['role']).toBe('');
+  });
+
+  it('template_roleNotRecorded_showsNoPlaceholderUnderTheActor', () => {
+    // GIVEN the parameter history records no role: every row used to say "—" under its actor
+    fixture.componentRef.setInput('entries', [{ ...entry, role: null }]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(subLines(fixture)).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(MISSING_VALUE);
+  });
+
+  it('template_entryWithoutChange_neverShowsTheReportingService', () => {
+    // GIVEN every entry comes from the Backoffice: its name tells the ADMIN nothing
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect('source' in component.rows()[0]).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Backoffice');
   });
 
   it('rows_unparseableDate_keepsTheRawValue', () => {
@@ -187,7 +208,7 @@ describe('AdminAuditTableComponent', () => {
     expect(text).toContain('Cambio de parámetro');
     expect(text).not.toContain('PARAMETER_CHANGED');
     expect(titles(fixture)).toEqual(['usr-admin-1', 'PAR-13']);
-    expect(subLines(fixture)).toEqual(['Administrador', 'Backoffice']);
+    expect(subLines(fixture)).toEqual(['Administrador']);
   });
 
   it('template_serviceRoleAndSystemActor_showsServiceAndSystem', () => {
@@ -218,7 +239,7 @@ describe('AdminAuditTableComponent', () => {
       badge.textContent?.trim(),
     );
     expect(badges).toEqual(['PARAMETER_REVERTED', 'PARAMETER_ARCHIVED']);
-    expect(subLines(fixture)).toEqual(['AUDITOR', 'chat-service', 'Administrador', 'quiz-service']);
+    expect(subLines(fixture)).toEqual(['AUDITOR', 'Administrador']);
   });
 
   it('columns_spanish_namesEveryHeader', () => {
@@ -453,7 +474,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
 
-  it('entryWithoutValues_offersItsDetailAndShowsTheSource', () => {
+  it('entryWithoutValues_offersItsDetail', () => {
     // GIVEN an entry of an older backend, without before/after: its trace is still in the detail
     const requested: string[] = [];
     fixture.componentInstance.changeRequested.subscribe(id => requested.push(id));
@@ -467,7 +488,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(button?.textContent?.trim()).toBe('Ver detalle');
     expect(button?.getAttribute('aria-label')).toBe('Ver detalle de PAR-13');
     expect(requested).toEqual(['evt-1']);
-    expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
+    expect(element.querySelector('.cell-sub.change')).toBeNull();
   });
 
   it('actionsColumn_isRightAligned_andContainsTheRowAction', () => {
@@ -514,7 +535,6 @@ describe('AdminAuditTableComponent in English', () => {
     expect(row['action']).toBe('Parameter change');
     expect(row['actor']).toBe('System');
     expect(row['role']).toBe('Service');
-    expect(row['source']).toBe('Backoffice');
   });
 });
 

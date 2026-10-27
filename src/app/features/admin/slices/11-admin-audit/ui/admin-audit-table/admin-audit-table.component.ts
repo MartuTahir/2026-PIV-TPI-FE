@@ -26,7 +26,6 @@ import {
 import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
-  auditSourceLabelKey,
   eventLabelKey,
   eventTone,
   serviceRoleLabelKey,
@@ -81,7 +80,10 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.actor }}</span>
-            <span class="cell-sub">{{ row.role }}</span>
+            <!-- The parameter history records no role: a missing one is left out, not shown as "—". -->
+            @if (row.role) {
+              <span class="cell-sub">{{ row.role }}</span>
+            }
           </div>
         </ng-template>
         <ng-template genericTableCell="action" let-row>
@@ -95,8 +97,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
             }
             @if (row.change) {
               <span class="cell-sub change">{{ row.change }}</span>
-            } @else {
-              <span class="cell-sub">{{ row.source }}</span>
             }
           </div>
         </ng-template>
@@ -187,7 +187,6 @@ export class AdminAuditTableComponent {
       actionCode: entry.eventType,
       resource: this.resourceName(entry, names, naming),
       resourceKey: resourceKeyOf(entry),
-      source: this.named(auditSourceLabelKey(entry.source), entry.source),
       change: this.changeText(entry),
       hasChange: hasChange(entry),
     }));
@@ -217,10 +216,13 @@ export class AdminAuditTableComponent {
     return raw?.trim() ? raw : MISSING_VALUE;
   }
 
-  /** A service call is named here; a person's role (or any other value) by `RoleLabelPipe`. */
+  /**
+   * A service call is named here; a person's role (or any other value) by `RoleLabelPipe`. Empty
+   * when the entry records no role, so the cell shows nothing instead of a placeholder.
+   */
   private roleName(role: string | null | undefined): string {
     if (!role?.trim()) {
-      return MISSING_VALUE;
+      return '';
     }
     const serviceKey = serviceRoleLabelKey(role);
     return serviceKey ? this.i18n.t(serviceKey) : this.roleLabel.transform(role);
