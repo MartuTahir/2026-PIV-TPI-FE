@@ -308,7 +308,7 @@ interface PublishedResource {
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
-  styleUrl: './entity-editor-dialog.component.css',
+  styleUrls: ['./entity-editor-dialog.component.css', './entity-editor-dialog.fields.css'],
 })
 export class EntityEditorDialogComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
