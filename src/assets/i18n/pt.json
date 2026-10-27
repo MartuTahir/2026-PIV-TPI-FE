@@ -22835,6 +22835,8 @@
     },
     "noRoadmapTitle": "Você não tem um roteiro atribuído",
     "noRoadmapDescription": "Ainda não há um roteiro visível para você nesta disciplina.",
+    "loadErrorTitle": "Não conseguimos ler o roteiro da disciplina",
+    "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
     "retiredTitle": "Unidades desativadas em Disciplinas",

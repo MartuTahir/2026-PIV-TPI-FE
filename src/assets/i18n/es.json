@@ -22835,6 +22835,8 @@
     },
     "noRoadmapTitle": "No tenés un roadmap asignado",
     "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
+    "loadErrorTitle": "No pudimos leer el roadmap de la materia",
+    "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",

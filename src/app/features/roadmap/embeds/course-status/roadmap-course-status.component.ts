@@ -17,6 +17,16 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
   standalone: true,
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
+    <!-- The roadmap is read quietly: a page that does not show the failed read itself gets it here. -->
+    @if (reportLoadError() && !store.roadmapId() && store.roadmapStatus() === 'error') {
+      <generic-callout class="load-error" tone="danger" [title]="'courseEditor.loadErrorTitle' | t">
+        <p>{{ 'courseEditor.loadErrorBody' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="store.reload()">
+          {{ 'courseEditor.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
     @let sync = store.sectionSync();
     <!-- The sync runs quietly in the background: only an error is shown. -->
     @if (sync.status === 'error') {
@@ -69,6 +79,12 @@ export class RoadmapCourseStatusComponent {
    * synced with Courses: the sync only mirrors the sections into the primary roadmap.
    */
   readonly roadmapId = input<string | null>(null);
+
+  /**
+   * Whether this embed tells that the primary roadmap could not be read. The course editor turns it
+   * off: each of its tabs that draws the roadmap shows that failure in place, with a retry.
+   */
+  readonly reportLoadError = input(true);
 
   /** Units as Courses pairs them (id and name): the materials are read again when they change. */
   private readonly unitsKey = computed(() =>

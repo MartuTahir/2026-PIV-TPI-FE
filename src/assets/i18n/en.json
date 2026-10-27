@@ -22835,6 +22835,8 @@
     },
     "noRoadmapTitle": "No roadmap assigned",
     "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
+    "loadErrorTitle": "We could not read the subject's roadmap",
+    "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",

@@ -283,8 +283,8 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether a student reads the roadmap: their screens show the group picker or the error in
-   * place, so the read skips the global error toast (T-33.1). Teachers keep the toast.
+   * Whether a student reads the roadmap: the student-only reads (level, progress, avatar) go out
+   * only for them.
    */
   private get studentReading(): boolean {
     // `roles()`, like RoadmapRoleService: it is the session role and the one test sessions provide.
@@ -741,10 +741,10 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    // Quiet for everyone: the screens explain a failed read themselves (empty or error state).
-    const options = { quiet: true };
+    // Every screen that opens the store shows the outcome in place: the group picker, the course
+    // without roadmap (404, expected) or the error with a retry. A toast would repeat it (T-33.1).
     this.reloadRequest = this.port
-      .getRoadmap(courseCohortId, groupId, options)
+      .getRoadmap(courseCohortId, groupId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: r => {
