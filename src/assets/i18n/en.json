@@ -21799,6 +21799,8 @@
       "assignTitle": "Question categories",
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
+      "prevPage": "Previous categories",
+      "nextPage": "More categories",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
       "chosenCount": "{{ n }} of {{ max }}",
       "chosenSuffix": "categories chosen",

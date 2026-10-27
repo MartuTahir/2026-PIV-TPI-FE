@@ -21797,6 +21797,8 @@
       "assignTitle": "Categorias da pergunta",
       "assignFailed": "Não foi possível salvar as categorias",
       "pickerLabel": "Categorias da pergunta",
+      "prevPage": "Categorias anteriores",
+      "nextPage": "Mais categorias",
       "pickerEmpty": "Você ainda não tem categorias. Crie-as pelo botão «Categorias» do banco.",
       "chosenCount": "{{ n }} de {{ max }}",
       "chosenSuffix": "categorias escolhidas",

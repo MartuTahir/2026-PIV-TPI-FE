@@ -62,6 +62,9 @@
 /* The categories are seldom used: under the answer, small and quiet. */
 .editor-categories {
   min-width: 0;
+
+  /* Left of the grading rule, which is the last row of the answer: they share one line. */
+  width: 62%;
   font-size: var(--fs-body-sm, 0.875rem);
   color: var(--text-secondary);
 }
@@ -71,4 +74,22 @@
   font-size: var(--fs-body, 1rem);
   font-weight: 500;
   color: var(--text-secondary);
+}
+
+/*
+ * The grading rule ("Restar si responde mal") is the last row of the answer and the categories
+ * come right after it: when there is a rule, the categories climb to its row, on its left.
+ */
+app-theory-item-form ::ng-deep .item-form-answer:has(.grading-rules) + .editor-categories {
+  margin-top: calc(-1 * (var(--space-6, 1.5rem) + 2.5rem));
+}
+
+@media (width <= 64rem) {
+  .editor-categories {
+    width: 100%;
+  }
+
+  app-theory-item-form ::ng-deep .item-form-answer:has(.grading-rules) + .editor-categories {
+    margin-top: 0;
+  }
 }

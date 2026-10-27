@@ -29,6 +29,9 @@ export const VISIBLE_CHOSEN = 6;
 /** Categories offered at once, so the list never pushes the form out of the window. */
 export const VISIBLE_MATCHES = 4;
 
+/** Few categories (no search): this many are offered per page, with arrows to see the rest. */
+export const OFFERED_PER_PAGE = 4;
+
 /**
  * Lowercase, without accents and with every dash as a hyphen, so «logica» finds «Lógica» and
  * «java -» finds «Java – básico» (names often carry an en dash the keyboard does not type).
@@ -101,6 +104,32 @@ function normalize(text: string): string {
           [value]="visibleValues()"
           (valueChange)="onChange($event)"
         />
+        @if (pageCount() > 1) {
+          <!-- The offered categories do not fit in one row: arrows go through them by pages. -->
+          <span class="picker-pager">
+            <button
+              type="button"
+              class="pager-arrow"
+              [disabled]="pageIndex() === 0"
+              [attr.aria-label]="'theoryBankUi.categories.prevPage' | t"
+              (click)="turnPage(-1)"
+            >
+              ‹
+            </button>
+            <span class="pager-count" aria-live="polite">
+              {{ pageIndex() + 1 }}/{{ pageCount() }}
+            </span>
+            <button
+              type="button"
+              class="pager-arrow"
+              [disabled]="pageIndex() >= pageCount() - 1"
+              [attr.aria-label]="'theoryBankUi.categories.nextPage' | t"
+              (click)="turnPage(1)"
+            >
+              ›
+            </button>
+          </span>
+        }
         <!-- More matches than the suggestions: «+N» lists them all, so nothing is a guess. -->
         @if (moreMatches() > 0) {
           <generic-popover
@@ -194,6 +223,35 @@ function normalize(text: string): string {
         display: block;
         width: fit-content;
         max-width: 100%;
+      }
+
+      .picker-pager {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .pager-arrow {
+        min-width: 1.75rem;
+        height: 1.75rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-md);
+        background: transparent;
+        color: var(--tpi-text);
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .pager-arrow:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .pager-count {
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+        font-variant-numeric: tabular-nums;
       }
 
       /* Looks like one more chip: the trigger of a panel with more categories. */
@@ -333,6 +391,34 @@ export class ItemCategoryPickerComponent {
     return this.suggestions().filter(category => !chosen.has(category.id));
   });
 
+  /** The page of offered categories in sight, when they are few and do not fit in a row. */
+  protected readonly page = signal(0);
+
+  /** How many pages the offered categories take; with a search the «+N» panels do the job. */
+  protected readonly pageCount = computed(() =>
+    this.searchable() ? 1 : Math.max(1, Math.ceil(this.offered().length / OFFERED_PER_PAGE)),
+  );
+
+  /** The page in sight, kept in range when categories are chosen and leave the offer. */
+  protected readonly pageIndex = computed(() => Math.min(this.page(), this.pageCount() - 1));
+
+  /** The offered categories of the page in sight. */
+  private readonly offeredInSight = computed((): readonly ItemCategory[] => {
+    if (this.pageCount() <= 1) {
+      return this.offered();
+    }
+    const from = this.pageIndex() * OFFERED_PER_PAGE;
+    return this.offered().slice(from, from + OFFERED_PER_PAGE);
+  });
+
+  /**
+   * Goes to the next or the previous page of categories.
+   * @param step 1 for the next page, -1 for the previous one
+   */
+  protected turnPage(step: number): void {
+    this.page.set(Math.max(0, Math.min(this.pageCount() - 1, this.pageIndex() + step)));
+  }
+
   /** That nothing matches the search; else nothing (the «+N» lists the matches left out). */
   protected readonly hint = computed(() => {
     this.i18n.lang();
@@ -421,7 +507,7 @@ export class ItemCategoryPickerComponent {
   protected readonly options = computed((): GenericFilterChipOption[] => {
     const full = this.chosen().length >= MAX_CATEGORIES_PER_ITEM;
     const picked = this.visibleChosen();
-    const offered = this.offered();
+    const offered = this.offeredInSight();
     return [
       ...picked.map(category => ({ value: String(category.id), label: category.name })),
       ...offered.map(category => ({
