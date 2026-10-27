@@ -15,6 +15,7 @@ import {
   inject,
   Injector,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +25,7 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -58,6 +60,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -119,10 +122,12 @@ function errorCode(error: unknown): string | undefined {
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
     GenericSpinner,
+    RepositorySelectionPageComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -327,6 +332,22 @@ function errorCode(error: unknown): string | undefined {
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
       />
+    }
+    @if (repositorySection(); as target) {
+      <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
+      <generic-drawer
+        [open]="true"
+        size="xl"
+        [title]="'courses.repositorySelection.title' | t"
+        [closeLabel]="'common.actions.close' | t"
+        (closed)="closeRepositoryPanel()"
+      >
+        <app-repository-selection-page
+          [embedded]="true"
+          [sectionId]="target.id"
+          (finished)="onRepositoryFinished()"
+        />
+      </generic-drawer>
     }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
@@ -1317,12 +1338,27 @@ export class CohortGeneralPageComponent {
 
   /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
   openRepositoryBoard(section: SectionResponse): void {
-    const cohortId = this.cohortId();
-    if (!cohortId) return;
-    void this.router.navigate(
-      ['/courses', cohortId, 'general', 'sections', section.id, 'repository'],
-      { queryParams: { returnUrl: this.router.url } },
-    );
+    if (!this.cohortId()) return;
+    this.repositorySection.set(section);
+  }
+
+  /** Section whose repository panel is open; null when it is closed. */
+  readonly repositorySection = signal<SectionResponse | null>(null);
+  private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
+
+  /** The drawer was asked to close: the panel decides, since it may hold unsaved choices. */
+  closeRepositoryPanel(): void {
+    const panel = this.repositoryPanel();
+    if (panel) panel.requestClose();
+    else this.repositorySection.set(null);
+  }
+
+  /** The panel published, saved or was discarded: close it and show what changed. */
+  onRepositoryFinished(): void {
+    this.repositorySection.set(null);
+    this.sectionsResource.reload();
+    this.roadmapStore.reload();
+    this.roadmapStore.loadMaterials();
   }
 
   toggleSectionVisibility(section: SectionResponse): void {

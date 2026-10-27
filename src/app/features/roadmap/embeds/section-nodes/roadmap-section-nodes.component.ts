@@ -78,9 +78,10 @@ import {
   withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
+import { combinedRuleOf, describeRuleTree, flatRule, isRuleGroup } from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
+  prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
   type PrerequisiteOptions,
 } from '../../domain/prerequisite-options';
@@ -99,6 +100,7 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   EntityEditorDialogComponent,
+  type EditChallengeRequest,
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
@@ -392,9 +394,17 @@ export class RoadmapSectionNodesComponent {
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
    */
   readonly editingRuleOptions = computed<PrerequisiteOptions>(() => {
-    const nodeId = this.editing()?.nodeId;
-    return nodeId
-      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), nodeId)
+    const editing = this.editing();
+    if (editing?.nodeId) {
+      return prerequisiteOptionsOf(this.store.sections(), this.store.connections(), editing.nodeId);
+    }
+    // A node being created has no id yet: it can require the same things, but not its own unit.
+    return editing?.isNew
+      ? prerequisiteOptionsForNewNode(
+          this.store.sections(),
+          this.store.connections(),
+          editing.sectionId,
+        )
       : NO_PREREQUISITE_OPTIONS;
   });
   readonly wizardSectionId = signal<string | null>(null);
@@ -1292,7 +1302,31 @@ export class RoadmapSectionNodesComponent {
   onCreateChallenge(sectionId: string, r: EditorResult): void {
     const e = this.editing();
     if (e?.sectionId !== sectionId) return;
-    this.openChallengeAuthoring({
+    this.openChallengeAuthoring(this.challengeDraftOf(sectionId, e, r));
+  }
+
+  /**
+   * Opens the editor of the challenge chosen on the node, from the dialog. The way back is the one
+   * of creating it: the dialog comes back as the teacher left it, with that challenge on it.
+   */
+  onEditChallenge(sectionId: string, request: EditChallengeRequest): void {
+    const e = this.editing();
+    const challengeId = request.result.challengeId;
+    if (e?.sectionId !== sectionId || !challengeId) return;
+    this.openChallengeAuthoring(
+      this.challengeDraftOf(sectionId, e, request.result, request.challengeTitle),
+      { challengeId, type: request.challengeType },
+    );
+  }
+
+  /** What the dialog holds while the teacher is away at the Motor, to give it back on return. */
+  private challengeDraftOf(
+    sectionId: string,
+    e: Editing,
+    r: EditorResult,
+    challengeTitle?: string,
+  ): NodeDraft {
+    return {
       unitId: sectionId,
       nodeId: e.nodeId,
       courseSectionId: this.courseSectionId(),
@@ -1307,6 +1341,7 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
+        ...(challengeTitle ? { challengeTitle } : {}),
         difficulty: r.difficulty,
         livesPolicy: r.livesPolicy,
         available: r.available,
@@ -1320,7 +1355,7 @@ export class RoadmapSectionNodesComponent {
         ruleIds: r.ruleIds,
         ruleMode: r.ruleMode,
       },
-    });
+    };
   }
 
   /** Leaves the assistant for Motor without converting its draft into a saved node. */
@@ -1350,7 +1385,10 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
-  private openChallengeAuthoring(draft: NodeDraft): void {
+  private openChallengeAuthoring(
+    draft: NodeDraft,
+    edit?: { challengeId: string; type: 'PRACTICAL' | 'THEORETICAL' },
+  ): void {
     if (!this.canAuthorChallenges() || this.challengeAuthoring()) return;
     if (!this.drafts.save(draft)) {
       this.feedback.error(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
@@ -1366,22 +1404,40 @@ export class RoadmapSectionNodesComponent {
       this.feedback.error(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
     };
     // Keep the mounted form until navigation succeeds: a rejected/cancelled navigation loses nothing.
+    // The way back is the same for creating and for editing: the course, the unit and this page.
+    const context = {
+      origin: 'course',
+      ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
+      ...(courseSectionId ? { sectionId: courseSectionId } : {}),
+      nodeUnitId: draft.unitId,
+      returnUrl: this.router.url,
+    };
+    const destination = !edit
+      ? {
+          commands: ['/challenges', 'new'],
+          queryParams: {
+            // E-13: the node name never becomes the challenge title.
+            description: draft.form.description || null,
+            difficulty: draft.form.difficulty ?? null,
+            ...context,
+            ...(draft.nodeId
+              ? {
+                  type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+                }
+              : {}),
+          },
+        }
+      : edit.type === 'PRACTICAL'
+        ? {
+            commands: ['/challenges', 'practical', 'edit', edit.challengeId],
+            queryParams: context,
+          }
+        : {
+            commands: ['/challenges', 'theoretical', 'authoring', edit.challengeId],
+            queryParams: { ...context, edit: 1 },
+          };
     void this.router
-      .navigate(['/challenges', 'new'], {
-        queryParams: {
-          // E-13: the node name never becomes the challenge title.
-          description: draft.form.description || null,
-          difficulty: draft.form.difficulty ?? null,
-          origin: 'course',
-          ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
-          ...(courseSectionId ? { sectionId: courseSectionId } : {}),
-          nodeUnitId: draft.unitId,
-          ...(draft.nodeId
-            ? { type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }
-            : {}),
-          returnUrl: this.router.url,
-        },
-      })
+      .navigate(destination.commands, { queryParams: destination.queryParams })
       .then(navigated => {
         if (!navigated) failed();
       })
@@ -1595,6 +1651,17 @@ export class RoadmapSectionNodesComponent {
         const type =
           challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
         const waiting = this.drafts.peek(unitId);
+        // The confirmation is a toast; the dialog only shows the challenge as chosen. Coming back
+        // from editing the challenge the node already had says it was updated, not created.
+        const edited = waiting?.form.challengeId === challenge.id;
+        this.feedback.ok(
+          this.i18n.t(
+            edited ? 'roadmapNodes.challengeUpdatedOk' : 'roadmapNodes.challengeCreatedOk',
+            {
+              name: challenge.title,
+            },
+          ),
+        );
         if (waiting?.intent === 'challenge') {
           this.drafts.save({
             ...waiting,
@@ -1771,7 +1838,20 @@ export class RoadmapSectionNodesComponent {
     const close = (): void => this.cancelEditing();
     if (e.isNew) {
       if (!r.title.trim()) return;
-      this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close);
+      // A rule only comes when the teacher opened the rules tab; without it the node keeps the
+      // default of unlocking after the previous one. An empty rule means "no prerequisites".
+      if (r.ruleIds === undefined) {
+        this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close);
+      } else {
+        this.store.addActivityAt(
+          e.sectionId,
+          newNodeFromEditor(r),
+          '__end',
+          close,
+          undefined,
+          r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds),
+        );
+      }
     } else if (e.nodeId) {
       const nodeId: string = e.nodeId;
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);

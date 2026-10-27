@@ -14752,7 +14752,7 @@
       "hiddenAria": "Visibility: hidden from students"
     },
     "contentActions": {
-      "add": "+ Add content",
+      "add": "+ Add to the section",
       "resource": "Activity or resource",
       "repository": "GitHub repository",
       "challenge": "Challenge",
@@ -20098,6 +20098,8 @@
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
+      "title": "Full list",
+
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
       "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
@@ -20107,7 +20109,7 @@
         "PRACTICAL": "Practical"
       }
     },
-    "createChallenge": "Create a new challenge",
+    "createChallenge": "Create new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
@@ -20125,6 +20127,7 @@
     "title": "Title",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
+    "titleRequired": "Enter a title to be able to save.",
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
@@ -20217,7 +20220,7 @@
       "rules": "Unlock rules"
     },
     "tabs": {
-      "identity": "Identity",
+      "identity": "Information",
       "availability": "Settings",
       "rules": "Rules",
       "appearance": "Appearance"
@@ -20247,6 +20250,7 @@
     "rulesPicker": {
       "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
       "unitsLabel": "Elements that can be a prerequisite",
+      "newHint": "If you pick nothing here, the node unlocks after the previous node of its unit.",
       "startSelection": "Choose prerequisites",
       "finishSelection": "Finish selection",
       "cancelSelection": "Discard the pick",
@@ -20260,6 +20264,13 @@
     "challengeTabs": {
       "existing": "Existing challenge",
       "new": "New challenge"
+    },
+    "challengeSummary": {
+      "chosen": "Chosen challenge",
+      "type": "Type: {{ value }}",
+      "difficulty": "Difficulty: {{ value }}",
+      "edit": "Edit challenge",
+      "change": "Change"
     },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
@@ -20552,6 +20563,8 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
+    "challengeCreatedOk": "Challenge “{{ name }}” successfully created in the Motor",
+    "challengeUpdatedOk": "Challenge “{{ name }}” successfully updated in the Motor",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
