@@ -15,7 +15,10 @@ import {
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
-import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -145,7 +148,7 @@ describe('GradingPlanTabComponent', () => {
       providers: [
         { provide: GradingPlanService, useValue: service },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
-        { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
       ],
@@ -163,6 +166,22 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
+  });
+
+  it('keeps the plan out of reach and unsavable while the language catalog failed', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    render();
+
+    expect(tab().canSaveChanges()).toBe(false);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-language-catalog-notice generic-callout')).not.toBeNull();
+    expect(host.querySelector('app-plan-nav')).toBeNull();
+    host
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
   });
 
   it('has nothing to save when the stored plan is untouched', () => {

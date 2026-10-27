@@ -49,6 +49,7 @@ import {
   validTeachingDestination,
 } from '../../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { httpStatus, isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
@@ -276,6 +277,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     MarkdownViewerComponent,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
+    LanguageCatalogNoticeComponent,
     TPipe,
   ],
   template: `
@@ -355,9 +357,17 @@ const writeEditorHeight = (key: string, height: number): void => {
               </div>
             </div>
 
+            <app-language-catalog-notice
+              [state]="languageCatalog.state()"
+              [availableCount]="languageCatalog.languages().length"
+              [unavailable]="languageCatalog.unavailable()"
+              (retry)="languageCatalog.reload()"
+            />
             @if (
+              languageCatalog.ready() &&
               languageCatalog.languages().length === 1 &&
-              languageCatalog.languages()[0].code === 'JAVA'
+              languageCatalog.languages()[0].code === 'JAVA' &&
+              !languageCatalog.unavailable().length
             ) {
               <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
             }
@@ -366,9 +376,10 @@ const writeEditorHeight = (key: string, height: number): void => {
               size="sm"
               type="submit"
               [disabled]="
-                teaching.enabled()
+                !languageChoiceValid() ||
+                (teaching.enabled()
                   ? !destination()?.courseId || teaching.loading() || !!teaching.error()
-                  : courseForm.invalid
+                  : courseForm.invalid)
               "
             >
               {{ 'contentPage.prepare' | t }}
@@ -1392,6 +1403,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
     initialValue: this.courseForm.controls.language.value,
   });
+
+  /** The hand-off needs a language the catalog offers now; none is assumed while it loads or fails. */
+  readonly languageChoiceValid = computed(() =>
+    this.languageCatalog.languages().some(language => language.code === this.selectedLanguage()),
+  );
 
   /** Frontend choices the selected language exposes through the backend catalog. */
   readonly frontendKinds = computed(
@@ -2530,6 +2546,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
+    if (!this.languageChoiceValid()) return;
     const choice = this.destination();
     if (
       this.teaching.enabled() &&

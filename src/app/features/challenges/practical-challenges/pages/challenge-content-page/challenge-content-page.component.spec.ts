@@ -24,7 +24,10 @@ import {
   LanguageDescriptor,
   languageDefinition,
 } from '../../data-access/language-registry';
-import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
@@ -565,6 +568,27 @@ describe('ChallengeContentPageComponent', () => {
       ChallengeType.Refactoring,
       'cohort-9',
     );
+  });
+
+  it('does not hand off while the language catalog failed, and retries it from the form', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain('No se pudieron cargar los lenguajes disponibles');
+    expect(nativeText()).not.toContain('único lenguaje soportado');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
   });
 
   it('resets the prepared state when the route changes to another challenge', () => {

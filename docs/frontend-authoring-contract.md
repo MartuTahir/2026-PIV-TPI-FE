@@ -6,10 +6,25 @@ A Java challenge with a JavaScript frontend remains a `JAVA` challenge with an a
 
 ## Catalog and creation
 
-The selector reads `available_frontend_kinds` from `GET /api/practical-challenge/languages`.
-Catalog values are lowercase (`none`, `angular`, `typescript`, `javascript`, `static`). An older
-catalog without that field falls back to `none`; malformed frontend lists do not discard the
-language catalog. The UI does not enable languages that the backend has not advertised.
+Authoring reads one catalog, `GET /api/practical-challenge/technology-catalog` (`catalog_version` 1,
+professors and students), through `LanguageCatalogService`. A technology is a challenge language when
+it carries a `language` and no `framework`; the client never derives the language from the technology
+`id` (`sql-query` is SQL). An available language supplies `display_name`, `extensions`,
+`default_file`, `available_frontend_kinds` and `evaluation` (`applicable_dimensions`,
+`available_style_checks`, `default_style_checks`). An unavailable language keeps its name and
+`availability_reason` and is listed as unavailable; it has no authoring metadata, so it cannot be
+chosen and a published challenge of that language still shows its name.
+
+The selector reads `available_frontend_kinds` of the Java entry. Catalog values are lowercase
+(`none`, `angular`, `typescript`, `javascript`, `static`). A missing or malformed frontend list
+falls back to `none` without discarding the catalog. A malformed envelope, a version other than 1, an
+entry without its metadata or a duplicated language rejects the whole catalog. The UI does not enable
+languages that the backend has not advertised.
+
+While the catalog loads or after it failed there are no languages: nothing falls back to Java. The
+create form, the hand-off form, the rubric editor and the grading plan show the loading state or an
+inline error with a retry, keep what was already on screen, and do not create, hand off or save until the
+catalog answers. Student screens only need the display name and are not blocked.
 
 The current backend creation/detail DTOs use enum values in uppercase. The authoring service maps
 the selected catalog value to `ANGULAR`, `TYPESCRIPT`, `JAVASCRIPT` or `STATIC` when creating a Java

@@ -72,7 +72,6 @@ import {
   planBase,
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
-import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
@@ -94,6 +93,7 @@ import {
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import { GradingPlanTemplateDialogComponent } from '../../ui/grading-plan-template-dialog/grading-plan-template-dialog.component';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -131,6 +131,7 @@ interface SummaryLine {
     GradingPlanAddDialogComponent,
     GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
+    LanguageCatalogNoticeComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
@@ -169,7 +170,13 @@ export class GradingPlanTabComponent {
 
   readonly ready = computed(() => this.state.hasValue());
   readonly loadFailed = computed(() => !!this.state.error());
-  readonly loading = computed(() => !this.ready() && !this.loadFailed());
+  /** Without the language catalog the plan's dimensions are unknown: nothing is assumed or saved. */
+  readonly catalogFailed = computed(() => this.languageCatalog.failed());
+  readonly loading = computed(
+    () =>
+      (!this.ready() && !this.loadFailed()) ||
+      (!this.catalogFailed() && !this.languageCatalog.ready()),
+  );
   private readonly stored = computed<GradingPlanState | undefined>(() =>
     this.state.hasValue() ? this.state.value() : undefined,
   );
@@ -210,21 +217,15 @@ export class GradingPlanTabComponent {
 
   // Language: what it weighs and which style checks it offers.
   private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
-  private readonly isJava = computed(() => this.language().toUpperCase() === 'JAVA');
+  // A language the catalog does not offer weighs correctness only; none borrows another one's checks.
   private readonly applicableDimensions = computed<readonly string[]>(
-    () =>
-      this.descriptor()?.applicableDimensions ??
-      (this.isJava() ? JAVA_LANGUAGE.applicableDimensions : ['correctness']),
+    () => this.descriptor()?.applicableDimensions ?? ['correctness'],
   );
   readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.availableStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.availableStyleChecks : []),
+    () => this.descriptor()?.availableStyleChecks ?? [],
   );
   readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.defaultStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.defaultStyleChecks : []),
+    () => this.descriptor()?.defaultStyleChecks ?? [],
   );
 
   // Problems.
@@ -270,6 +271,7 @@ export class GradingPlanTabComponent {
   readonly canSaveChanges = computed(
     () =>
       this.ready() &&
+      this.languageCatalog.ready() &&
       !this.saving() &&
       this.approving() === null &&
       this.clientIssues().length === 0 &&
@@ -534,6 +536,10 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  reloadLanguageCatalog(): void {
+    this.languageCatalog.reload();
   }
 
   simulate(cases: readonly PlanSimulationCaseInput[]): void {

@@ -11,7 +11,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
-import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
 import {
   LlmGradingPrompt,
   PROMPT_APPROVAL_REQUIRED_CODE,
@@ -229,6 +232,29 @@ describe('RubricAuthoringTabComponent', () => {
 
     expect(host().querySelector('app-rubric-editor')).not.toBeNull();
     expect(fixture.componentInstance.isLoading()).toBe(false);
+  });
+
+  it('shows no editor and a retry when the language catalog failed, instead of assuming Java', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    render();
+
+    expect(host().querySelector('app-rubric-editor')).toBeNull();
+    expect(host().querySelector('app-language-catalog-notice generic-callout')).not.toBeNull();
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+    host()
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
+  });
+
+  it('waits for the language catalog while it loads', () => {
+    fakeLanguageCatalog().state.set('loading');
+    render();
+
+    expect(host().querySelector('app-rubric-editor')).toBeNull();
+    expect(fixture.componentInstance.isLoading()).toBe(true);
   });
 
   describe('library', () => {

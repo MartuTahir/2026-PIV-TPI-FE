@@ -50,6 +50,7 @@ import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
@@ -90,6 +91,7 @@ interface EvaluatorFailure {
     GenericSegmented,
     GenericSpinner,
     GradingPlanTabComponent,
+    LanguageCatalogNoticeComponent,
     HelpHintComponent,
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
@@ -189,6 +191,9 @@ interface EvaluatorFailure {
           [rubricInvalid]="libraryRubricInvalid()"
           (applied)="libraryProfileApplied()"
         />
+      } @else if (languageCatalog.failed()) {
+        <!-- Without the catalog the language's dimensions are unknown: no editor and no assumed Java. -->
+        <app-language-catalog-notice state="error" (retry)="languageCatalog.reload()" />
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
@@ -384,12 +389,17 @@ export class RubricAuthoringTabComponent {
   /** Outcome of the last dry run for the rubric on screen. */
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);
   readonly isReady = computed(
-    () => this.service.document.hasValue() && this.service.catalog.hasValue(),
+    () =>
+      this.service.document.hasValue() &&
+      this.service.catalog.hasValue() &&
+      this.languageCatalog.ready(),
   );
   readonly hasError = computed(
     () => !!this.service.document.error() || !!this.service.catalog.error(),
   );
-  readonly isLoading = computed(() => !this.isReady() && !this.hasError());
+  readonly isLoading = computed(
+    () => !this.isReady() && !this.hasError() && !this.languageCatalog.failed(),
+  );
 
   private readonly editor = viewChild(RubricEditorComponent);
   /** The rubric on screen, which the library panel saves. */

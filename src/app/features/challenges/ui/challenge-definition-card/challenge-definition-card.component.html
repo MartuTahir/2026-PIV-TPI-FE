@@ -111,6 +111,12 @@
           [disabled]="disabled() || readOnly()"
           [required]="true"
         />
+        <app-language-catalog-notice
+          [state]="languageCatalog.state()"
+          [availableCount]="languageOptions().length"
+          [unavailable]="languageCatalog.unavailable()"
+          (retry)="languageCatalog.reload()"
+        />
       </div>
       @if (offersFrontendChoices()) {
         <div class="field practical-only">

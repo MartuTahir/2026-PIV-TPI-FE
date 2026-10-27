@@ -923,6 +923,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.focusFirstInvalidField();
       return;
     }
+    if (this.needsPracticalPreparation() && !this.languageCatalog.ready()) {
+      this.errorMessage.set(this.i18n.t('languageCatalog.notReady'));
+      return;
+    }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;

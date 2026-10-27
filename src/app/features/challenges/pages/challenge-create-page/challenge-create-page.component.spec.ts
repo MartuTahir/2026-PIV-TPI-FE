@@ -17,7 +17,10 @@ import {
   JAVA_LANGUAGE,
   LanguageDescriptor,
 } from '../../practical-challenges/data-access/language-registry';
-import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../practical-challenges/data-access/language-catalog-testing';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -1617,6 +1620,21 @@ describe('ChallengeCreatePageComponent', () => {
       courseCohortId: DESTINATION_COHORT_ID,
       language: 'JAVASCRIPT',
     });
+  });
+
+  it('never assumes Java while the catalog is unavailable and says why nothing was created', () => {
+    fillRequired();
+    expect(component.practicalConfigurationValid()).toBe(true);
+
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+
+    expect(component.languageOptions()).toEqual([]);
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.onSubmit();
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('lenguajes disponibles');
   });
 
   it('sends the selected Java frontend to practical repository provisioning', () => {

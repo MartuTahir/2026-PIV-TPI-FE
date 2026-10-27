@@ -1,6 +1,8 @@
 <section class="plan-tab" [attr.aria-busy]="loading()">
   @if (loading()) {
     <generic-skeleton variant="card" [lines]="6" />
+  } @else if (catalogFailed()) {
+    <app-language-catalog-notice state="error" (retry)="reloadLanguageCatalog()" />
   } @else if (loadFailed()) {
     <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
       <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>

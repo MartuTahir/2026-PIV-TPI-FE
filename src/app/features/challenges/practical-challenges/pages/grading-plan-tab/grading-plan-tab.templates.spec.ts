@@ -15,7 +15,7 @@ import {
   GradingPlanTemplatesService,
 } from '../../data-access/grading-plan-templates.service';
 import { TemplateSaveFailure } from '../../data-access/grading-plan-templates.store';
-import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent professor templates', () => {
@@ -85,7 +85,7 @@ describe('GradingPlanTabComponent professor templates', () => {
           },
         },
         { provide: GradingPlanTemplatesService, useValue: { list: listSpy, ...api } },
-        { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
       ],

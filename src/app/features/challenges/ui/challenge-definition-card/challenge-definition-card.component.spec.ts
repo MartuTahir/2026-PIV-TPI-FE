@@ -3,7 +3,10 @@ import { it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../practical-challenges/data-access/language-catalog-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import {
   JAVA_LANGUAGE,
@@ -160,5 +163,34 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(alerts.length).toBe(2);
     expect(alerts[0].textContent).toContain('Elegí un tipo válido.');
     expect(alerts[1].textContent).toContain('Elegí una dificultad válida.');
+  });
+
+  describe('language catalog state', () => {
+    it('offers no language and a retry when the catalog failed', () => {
+      const catalog = fakeLanguageCatalog();
+      catalog.languages.set([]);
+      catalog.state.set('error');
+      fixture.componentRef.setInput('languageOptions', []);
+      fixture.detectChanges();
+
+      expect(
+        elementOf(fixture).querySelector('app-language-catalog-notice generic-callout'),
+      ).not.toBeNull();
+      elementOf(fixture)
+        .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+        ?.click();
+      expect(catalog.reloads()).toBe(1);
+    });
+
+    it('lists the unavailable languages with their reason next to the enabled ones', () => {
+      fakeLanguageCatalog().unavailable.set([
+        { code: 'CSHARP', name: 'C#', reason: 'No toolchain' },
+      ]);
+      fixture.detectChanges();
+
+      expect(
+        elementOf(fixture).querySelector('app-language-catalog-notice li')?.textContent,
+      ).toContain('C#: no disponible (No toolchain)');
+    });
   });
 });

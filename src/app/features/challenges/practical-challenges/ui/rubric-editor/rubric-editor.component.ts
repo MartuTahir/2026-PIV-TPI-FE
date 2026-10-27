@@ -13,7 +13,7 @@ import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
-import { JAVA_LANGUAGE, LanguageDescriptor } from '../../data-access/language-registry';
+import { LanguageDescriptor } from '../../data-access/language-registry';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import {
   CriteriaCatalog,
@@ -215,22 +215,15 @@ export class RubricEditorComponent {
   /** The plan is folded into its rail: the main panel gets the width back. */
   readonly navCollapsed = signal(false);
 
+  // Without a descriptor only correctness is known; no language borrows another one's dimensions.
   private readonly dimensions = computed(
-    () =>
-      this.languageDescriptor()?.applicableDimensions ??
-      (this.document().language.toUpperCase() === 'JAVA'
-        ? JAVA_LANGUAGE.applicableDimensions
-        : (['correctness'] as const)),
+    () => this.languageDescriptor()?.applicableDimensions ?? (['correctness'] as const),
   );
   readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.languageDescriptor()?.availableStyleChecks ??
-      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.availableStyleChecks : []),
+    () => this.languageDescriptor()?.availableStyleChecks ?? [],
   );
   readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.languageDescriptor()?.defaultStyleChecks ??
-      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.defaultStyleChecks : []),
+    () => this.languageDescriptor()?.defaultStyleChecks ?? [],
   );
   /** Areas the language can weigh. */
   readonly applicable = computed(() =>

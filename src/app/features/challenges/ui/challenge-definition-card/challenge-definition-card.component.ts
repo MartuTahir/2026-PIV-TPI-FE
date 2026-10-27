@@ -21,6 +21,7 @@ import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { ProgrammingLanguage } from '../../practical-challenges/data-access/practical-challenges.models';
+import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -33,6 +34,7 @@ import { ProgrammingLanguage } from '../../practical-challenges/data-access/prac
     ChallengeRichTextFieldComponent,
     TPipe,
     FieldHelpComponent,
+    LanguageCatalogNoticeComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -52,7 +54,7 @@ export class ChallengeDefinitionCardComponent {
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly languageOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
-  private readonly languageCatalog = inject(LanguageCatalogService);
+  protected readonly languageCatalog = inject(LanguageCatalogService);
 
   readonly disabled = input(false);
   readonly isTypeLocked = input(false);
