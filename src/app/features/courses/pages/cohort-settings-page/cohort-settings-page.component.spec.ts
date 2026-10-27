@@ -215,6 +215,7 @@ describe('CohortSettingsPageComponent', () => {
           useValue: {
             createRulesResource: () => ({
               value: () => [],
+              hasValue: () => true,
               isLoading: () => false,
               error: () => null,
               reload: vi.fn(),

@@ -189,6 +189,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
           useValue: {
             createRulesResource: () => ({
               value: () => [],
+              hasValue: () => true,
               isLoading: () => false,
               error: () => null,
               reload: vi.fn(),
@@ -618,6 +619,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
           useValue: {
             createRulesResource: () => ({
               value: () => [],
+              hasValue: () => true,
               isLoading: () => false,
               error: () => null,
               reload: vi.fn(),
