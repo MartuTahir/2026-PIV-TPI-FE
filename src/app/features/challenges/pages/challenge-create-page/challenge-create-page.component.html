@@ -163,6 +163,21 @@
         </generic-button>
       }
     }
+    @if (titleCheckPending()) {
+      <p class="create-blocked" role="status">
+        {{
+          (ownChallengesResource.error()
+            ? 'challengeForm.titleCheck.failed'
+            : 'challengeForm.titleCheck.loading'
+          ) | t
+        }}
+      </p>
+      @if (ownChallengesResource.error()) {
+        <generic-button type="button" variant="ghost" size="sm" (click)="retryTitleCheck()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      }
+    }
     <button
       genericButton
       variant="ghost"
@@ -193,7 +208,7 @@
         class="btn btn-primary"
         type="button"
         data-testid="submit-challenge"
-        [disabled]="submitting() || isTitleDuplicate()"
+        [disabled]="submitting() || titleBlocksCreate()"
         (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{

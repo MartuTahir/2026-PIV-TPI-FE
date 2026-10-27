@@ -1383,6 +1383,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Comprobando que el título no se repita…",
+      "failed": "No pudimos comprobar si el título ya existe."
+    },
     "practical": {
       "title": "Configuración del práctico",
       "preparing": "Preparando contenido…",

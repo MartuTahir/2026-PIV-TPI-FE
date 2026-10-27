@@ -332,6 +332,81 @@ describe('ChallengeCreatePageComponent', () => {
     expect(submitBtn?.disabled).toBe(false);
   });
 
+  describe('title check against the catalog of the teacher', () => {
+    const page = (title: string): ChallengeResponse => ({
+      content: [{ ...mockCreatedChallenge, id: 'other-1', title }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    });
+
+    it('does not create while the catalog is still loading', () => {
+      serviceStub.ownChallenges.value.set(undefined);
+      serviceStub.ownChallenges.isLoading.set(true);
+      component.title.set('Título Nuevo');
+      fixture.detectChanges();
+
+      expect(component.titleCheckPending()).toBe(true);
+      expect(component.basicFieldsValid()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-primary')
+          ?.disabled,
+      ).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('says the check failed and retries it, without creating meanwhile', () => {
+      serviceStub.ownChallenges.value.set(undefined);
+      serviceStub.ownChallenges.error.set(new Error('Catalogue unavailable'));
+      component.title.set('Título Nuevo');
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('No pudimos comprobar si el título ya existe.');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+
+      component.retryTitleCheck();
+      expect(serviceStub.ownChallenges.reload).toHaveBeenCalled();
+    });
+
+    it('blocks a match that arrives when the catalog finishes loading', () => {
+      serviceStub.ownChallenges.value.set(undefined);
+      serviceStub.ownChallenges.isLoading.set(true);
+      component.title.set('Último de la lista');
+      fixture.detectChanges();
+
+      serviceStub.ownChallenges.value.set(page('último de la lista'));
+      serviceStub.ownChallenges.isLoading.set(false);
+      fixture.detectChanges();
+
+      expect(component.titleCheckPending()).toBe(false);
+      expect(component.isTitleDuplicate()).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('continues a challenge already created without waiting for the catalog', () => {
+      const continueCreated = vi
+        .spyOn(
+          component as unknown as { continueCreatedChallenge: () => void },
+          'continueCreatedChallenge',
+        )
+        .mockImplementation(() => undefined);
+      component.createdChallenge.set(mockCreatedChallenge);
+      serviceStub.ownChallenges.value.set(page(mockCreatedChallenge.title));
+      serviceStub.ownChallenges.isLoading.set(true);
+      component.title.set(mockCreatedChallenge.title);
+      fixture.detectChanges();
+
+      component.onSubmit();
+      expect(continueCreated).toHaveBeenCalledTimes(1);
+      expect(serviceStub.callCount).toBe(0);
+    });
+  });
+
   describe('editing an existing challenge', () => {
     function loadChallenge(dueDate: string | null = FUTURE_DATE + 'T23:59:45'): void {
       const challenge = { ...mockCreatedChallenge, dueDate, opensAt: '2099-01-01T10:00:00' };

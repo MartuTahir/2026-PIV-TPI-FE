@@ -284,6 +284,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       hasValue: () => this.openingResource.hasValue?.() ?? false,
       reload: () => this.openingResource.reload(),
     },
+    ownChallenges: {
+      error: () => this.ownChallengesResource.error(),
+      isLoading: () => this.ownChallengesResource.isLoading(),
+      hasValue: () => this.ownChallengesResource.hasValue(),
+      reload: () => this.ownChallengesResource.reload(),
+    },
   });
   readonly isFormInitialized = signal(false);
   readonly loadingFailed = computed(
@@ -597,10 +603,28 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const raw = this.title().trim();
     if (!raw) return false;
     const lower = raw.toLowerCase();
-    const currentId = this.activeChallengeId();
+    const currentId = this.activeChallengeId() ?? this.createdChallenge()?.id;
     const ownChallenges = this.ownChallengesResource.value()?.content ?? [];
     return ownChallenges.some(c => c.id !== currentId && c.title.trim().toLowerCase() === lower);
   });
+
+  /**
+   * A new challenge waits for the whole catalog of the teacher: a list still loading or failed
+   * proves nothing about duplicates. Editing, or continuing one already created, does not wait.
+   */
+  readonly titleCheckPending = computed(
+    () =>
+      !this.isEditing() &&
+      !this.createdChallenge() &&
+      (!this.ownChallengesResource.hasValue() ||
+        this.ownChallengesResource.isLoading() ||
+        !!this.ownChallengesResource.error()),
+  );
+
+  /** Whether the title keeps a new challenge from being created. */
+  readonly titleBlocksCreate = computed(
+    () => !this.createdChallenge() && (this.isTitleDuplicate() || this.titleCheckPending()),
+  );
 
   /** Validation: Title */
   readonly titleError = computed(() => {
@@ -745,7 +769,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Whether the basic information panel holds values the engine accepts. */
   readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
-    if (!t || t.length > 100 || this.isTitleDuplicate()) {
+    if (!t || t.length > 100 || this.titleBlocksCreate()) {
       return false;
     }
     if (this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH) {
@@ -861,6 +885,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   retryOpeningDate(): void {
     this.resourceRetries.retry('opening');
+  }
+
+  retryTitleCheck(): void {
+    this.resourceRetries.retry('ownChallenges');
   }
 
   constructor() {
@@ -1029,9 +1057,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * Submits the creation form to the backend service.
    */
   onSubmit(): void {
-    if (this.submitting() || this.isReadOnly() || this.loadingFailed() || this.isTitleDuplicate())
-      return;
+    if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     const created = this.createdChallenge();
+    if (!created && this.titleBlocksCreate()) return;
     if (created) {
       this.continueCreatedChallenge(created);
       return;
