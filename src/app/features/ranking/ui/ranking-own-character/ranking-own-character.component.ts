@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // Avatar assembly stays owned by the harbor editor; reuse its cache and backend contract here.
 import {
@@ -22,6 +23,7 @@ import {
 
 /** Width of the canvas against its height: the whole body and the pet beside it. */
 const ASPECT = 0.85;
+const IDLE_ANIMATIONS_URL = 'assets/harbor/world/characters/Rig_Medium_General.glb';
 
 /**
  * The student's own 3D character, with its pet, as "My character" draws it, standing on its step
@@ -63,6 +65,7 @@ export class RankingOwnCharacterComponent {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(26, ASPECT, 0.05, 50);
   private build: AvatarBuild | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
   private frame = 0;
   private destroyed = false;
 
@@ -96,14 +99,36 @@ export class RankingOwnCharacterComponent {
       await avatars.load();
       const config = avatars.read();
       if (!config || this.destroyed) return;
-      this.build = await avatars.buildAvatar(config);
+      const build = await avatars.buildAvatar(config);
+      if (this.destroyed) {
+        build.detach();
+        return;
+      }
+      this.build = build;
     } catch {
       return;
     }
     if (this.destroyed || !this.renderer) return;
 
     const { group, groundPet } = this.build;
-    // Keep the avatar's base idle pose facing directly toward the viewer.
+    // As in the harbor, animate the body: the assembler alone leaves the rig in T-pose.
+    try {
+      const animations = await new GLTFLoader().loadAsync(IDLE_ANIMATIONS_URL);
+      if (this.destroyed) return;
+      const idle =
+        THREE.AnimationClip.findByName(animations.animations, 'Idle_A') ?? animations.animations[0];
+      if (idle) {
+        this.mixer = new THREE.AnimationMixer(this.build.body);
+        this.mixer.clipAction(idle).play();
+        // Evaluate the relaxed pose even when reduced motion disables the frame loop.
+        this.mixer.update(0);
+      }
+    } catch {
+      // Animation loading is optional; keep the assembled avatar available offline.
+    }
+    if (this.destroyed || !this.renderer) return;
+    // Update bone transforms before computing the bounds of the posed model.
+    group.updateMatrixWorld(true);
     group.rotation.y = 0;
     this.scene.add(group);
     if (groundPet) this.scene.add(groundPet);
@@ -112,13 +137,14 @@ export class RankingOwnCharacterComponent {
     this.ready.set(true);
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Pet and cosmetic animations run outside Angular: they never change the template.
+    // Body, pet and cosmetic animations run outside Angular.
     this.zone.runOutsideAngular(() => {
       let last = performance.now();
       const loop = (now: number): void => {
         if (!this.renderer || !this.build) return;
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
+        this.mixer?.update(dt);
         this.build.tick(now / 1000, dt);
         this.renderer.render(this.scene, this.camera);
         this.frame = requestAnimationFrame(loop);
@@ -144,6 +170,11 @@ export class RankingOwnCharacterComponent {
   private cleanup(): void {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.mixer.getRoot());
+      this.mixer = null;
+    }
     // The parts are shared with the avatar service caches: release them, never dispose them.
     this.build?.detach();
     this.build = null;
