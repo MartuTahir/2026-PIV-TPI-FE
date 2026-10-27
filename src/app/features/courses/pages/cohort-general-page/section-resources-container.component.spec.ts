@@ -14,7 +14,11 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import {
+  ChallengeAttemptService,
+  type EntryConfirmation,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryItemsService } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -81,6 +85,10 @@ describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
   const attemptOpening = signal(false);
+  const entryConfirmation = signal<EntryConfirmation | null>(null);
+  // Like the service, answering clears the question.
+  const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const cancelEntry = vi.fn(() => entryConfirmation.set(null));
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -97,6 +105,9 @@ describe('SectionResourcesContainerComponent', () => {
             opening: attemptOpening,
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
+            entryConfirmation,
+            confirmEntry,
+            cancelEntry,
           },
         },
       ],
@@ -110,6 +121,9 @@ describe('SectionResourcesContainerComponent', () => {
 
   afterEach(() => {
     attemptOpening.set(false);
+    entryConfirmation.set(null);
+    confirmEntry.mockClear();
+    cancelEntry.mockClear();
     vi.restoreAllMocks();
   });
 
@@ -123,6 +137,69 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.detectChanges();
 
     expect(status()?.textContent).toContain('Abriendo el desafío');
+  });
+
+  describe('entering a challenge with equipped items', () => {
+    const dialog = (): HTMLElement | null =>
+      document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+    function ask(): void {
+      entryConfirmation.set({
+        command: {
+          courseId: 'cohort-1',
+          nodeId: 'n-1',
+          challengeId: 'chal-1',
+          nodeType: 'practical-challenge',
+          livesPolicy: undefined,
+        },
+        items: [
+          { itemInstanceId: 'a', itemName: 'Escudo', itemEffect: 'ABSORB_FAILURE' },
+          { itemInstanceId: 'b', itemName: 'Poción', itemEffect: null },
+          { itemInstanceId: 'c', itemName: 'Poción', itemEffect: null },
+        ],
+      });
+      fixture.detectChanges();
+    }
+
+    function button(label: string): HTMLButtonElement {
+      const found = [...(dialog()?.querySelectorAll('button') ?? [])].find(
+        b => b.textContent?.trim() === label,
+      );
+      if (!found) throw new Error(`no button ${label}`);
+      return found;
+    }
+
+    it('asks only while the attempt service waits for an answer, naming the items', () => {
+      expect(dialog()).toBeNull();
+
+      ask();
+
+      expect(dialog()?.textContent).toContain('¿Entrás con estos ítems?');
+      const items = [...(dialog()?.querySelectorAll('li') ?? [])].map(li =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(items).toEqual(['Escudo', 'Poción ×2']);
+      expect(
+        dialog()?.querySelector('a[href*="/roadmap/student/inventory"]')?.getAttribute('href'),
+      ).toContain('course=cohort-1');
+    });
+
+    it('answers the attempt service with the student choice', () => {
+      ask();
+      button('Entrar con los ítems').click();
+      fixture.detectChanges();
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+
+      ask();
+      button('Ahora no').click();
+      expect(cancelEntry).toHaveBeenCalled();
+    });
+
+    it('drops an unanswered question when the screen goes', () => {
+      ask();
+      fixture.destroy();
+      expect(cancelEntry).toHaveBeenCalled();
+    });
   });
 
   it('loads ready resources for the supplied cohort and section', () => {
@@ -788,6 +865,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        // No equipped items: the attempt opens without the entry question.
+        { provide: ChallengeEntryItemsService, useValue: { forChallenge: () => of([]) } },
         {
           provide: AuthService,
           useValue: {

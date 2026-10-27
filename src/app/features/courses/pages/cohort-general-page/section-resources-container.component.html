@@ -152,3 +152,10 @@
   (confirmed)="confirmRemoveResource()"
   (cancelled)="resourceToRemove.set(null)"
 />
+
+<app-challenge-entry-confirm
+  [items]="entryConfirmation()?.items ?? []"
+  [courseId]="entryConfirmation()?.command?.courseId ?? ''"
+  (confirmed)="confirmEntry()"
+  (cancelled)="cancelEntry()"
+/>

@@ -28,6 +28,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -348,7 +349,14 @@ describe('PlayComponent', () => {
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ChallengeAttemptService,
-          useValue: { opening, open: vi.fn(), isLocked: (): boolean => opening() },
+          useValue: {
+            opening,
+            open: vi.fn(),
+            isLocked: (): boolean => opening(),
+            entryConfirmation: signal(null),
+            confirmEntry: vi.fn(),
+            cancelEntry: vi.fn(),
+          },
         },
         {
           provide: AuthService,
@@ -409,6 +417,8 @@ describe('PlayComponent', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          // No equipped items: the attempt opens without the entry question.
+          { provide: ChallengeEntryItemsService, useValue: { forChallenge: () => of([]) } },
           {
             provide: AuthService,
             useValue: {

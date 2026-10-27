@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
+  DestroyRef,
   Component,
   computed,
   effect,
@@ -46,6 +47,7 @@ import {
   type SectionResource,
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -105,6 +107,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
+    ChallengeEntryConfirmComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',
@@ -142,6 +145,18 @@ export class SectionResourcesContainerComponent {
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
+  /** The challenge being opened would reserve equipped items: the student is asked first. */
+  readonly entryConfirmation = this.attempts.entryConfirmation;
+  /** The student enters with the items the challenge reserves. */
+  confirmEntry(): void {
+    this.attempts.confirmEntry();
+  }
+  /** The student does not enter: no attempt is asked for. */
+  cancelEntry(): void {
+    this.attempts.cancelEntry();
+  }
+  /** A question left open when the screen goes would keep every challenge locked. */
+  private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
   isChallengeLocked(nodeId: string): boolean {
     return this.attempts.isLocked(nodeId);

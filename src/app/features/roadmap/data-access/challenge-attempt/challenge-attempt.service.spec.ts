@@ -5,6 +5,7 @@ import { Location } from '@angular/common';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { Subject, of } from 'rxjs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ import { HttpGenericService } from '../../../../core/http';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { OpenAttemptCommand } from './challenge-attempt.models';
 import { ChallengeAttemptService, GATE_PRECHECK_TIMEOUT_MS } from './challenge-attempt.service';
+import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let service: ChallengeAttemptService;
@@ -26,6 +28,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let toastError: ReturnType<typeof vi.fn>;
   let clearLocalSession: ReturnType<typeof vi.fn>;
   let currentUserSignal: WritableSignal<{ id: string } | null>;
+  let entryItems: ReturnType<typeof vi.fn>;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -43,6 +46,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     toastError = vi.fn();
     clearLocalSession = vi.fn();
     currentUserSignal = signal<{ id: string } | null>({ id: 'stu-1' });
+    entryItems = vi.fn().mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -57,6 +61,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
         { provide: Router, useValue: { navigate } },
         { provide: Location, useValue: { back: locationBack } },
+        { provide: ChallengeEntryItemsService, useValue: { forChallenge: entryItems } },
       ],
     });
 
@@ -98,6 +103,85 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     });
     expect(service.opening()).toBe(false);
     expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  describe('entering with equipped items', () => {
+    const shield: EntryItem = {
+      itemInstanceId: 'inst-1',
+      itemName: 'Escudo',
+      itemEffect: 'ABSORB_FAILURE',
+    };
+
+    it('asks the student first and creates nothing while the question is open', () => {
+      entryItems.mockReturnValue(of([shield]));
+
+      service.open(command);
+
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'practical-challenge');
+      expect(service.entryConfirmation()).toEqual({ command, items: [shield] });
+      expect(service.isLocked('n-1')).toBe(true);
+      httpTesting.expectNone(gateUrl);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the attempt once the student confirms', () => {
+      entryItems.mockReturnValue(of([shield]));
+      service.open(command);
+
+      service.confirmEntry();
+
+      expect(service.entryConfirmation()).toBeNull();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-7', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(navigate).toHaveBeenCalledWith(
+        ['/challenges/practical/attempts', 'att-7'],
+        expect.objectContaining({ replaceUrl: true }),
+      );
+    });
+
+    it('asks for nothing when the student cancels, and a new click asks again', () => {
+      entryItems.mockReturnValue(of([shield]));
+      service.open(theoretical);
+
+      service.cancelEntry();
+
+      expect(service.entryConfirmation()).toBeNull();
+      expect(service.isLocked('n-1')).toBe(false);
+      httpTesting.expectNone(gateUrl);
+      service.open(theoretical);
+      expect(service.entryConfirmation()?.command).toEqual(theoretical);
+    });
+
+    it('ignores a second click while the items are still being read', () => {
+      const reading = new Subject<EntryItem[]>();
+      entryItems.mockReturnValue(reading);
+
+      service.open(command);
+      service.open(command);
+      expect(entryItems).toHaveBeenCalledTimes(1);
+      expect(service.isLocked('n-1')).toBe(true);
+
+      reading.next([]);
+      reading.complete();
+      httpTesting.expectOne(gateUrl);
+    });
+
+    it('needs a session to confirm', () => {
+      entryItems.mockReturnValue(of([shield]));
+      service.open(theoretical);
+      currentUserSignal.set(null);
+
+      service.confirmEntry();
+
+      expect(toastError).toHaveBeenCalled();
+      httpTesting.expectNone(gateUrl);
+    });
   });
 
   it('sends no way back to a unit when the command does not name one', () => {

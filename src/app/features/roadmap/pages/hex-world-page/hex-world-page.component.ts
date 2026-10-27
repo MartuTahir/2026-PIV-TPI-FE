@@ -101,6 +101,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import {
   NodeFeedbackService,
   type AttemptFeedbackSummary,
@@ -241,6 +242,7 @@ function isLookupFailure(err: unknown): boolean {
     UnitNodeListComponent,
     Icon3dComponent,
     UnlockBannerComponent,
+    ChallengeEntryConfirmComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -271,6 +273,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly nodeFeedback = inject(NodeFeedbackService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
+  /** The challenge being opened would reserve equipped items: the student is asked first. */
+  readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
+  /** The student enters with the items the challenge reserves. */
+  confirmEntry(): void {
+    this.challengeAttempts.confirmEntry();
+  }
+  /** The student does not enter: no attempt is asked for. */
+  cancelEntry(): void {
+    this.challengeAttempts.cancelEntry();
+  }
+  /** A question left open when the screen goes would keep every challenge locked. */
+  private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
   /** The tower button waits, except to come back to the attempt this very tower is creating. */
   isChallengeLocked(nodeId: string): boolean {
     return this.challengeAttempts.isLocked(nodeId);

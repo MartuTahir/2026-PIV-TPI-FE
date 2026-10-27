@@ -1,6 +1,6 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
 import type { BagLayout } from './equip-layout';
-import { spareUnits } from './item-use';
+import { spareUnits, unitsForChallenge, type OwnedUnit } from './item-use';
 
 /** One unit of an item, bought at `bought` with `usesLeft` uses. */
 function unit(
@@ -142,5 +142,50 @@ describe('spareUnits', () => {
     };
 
     expect(spareUnits(layout, items).size).toBe(0);
+  });
+});
+
+describe('unitsForChallenge', () => {
+  function owned(
+    id: string,
+    effect: string | null,
+    scope: ItemScope | null,
+    bought: string,
+    status = 'EQUIPPED',
+  ): OwnedUnit {
+    return {
+      itemInstanceId: id,
+      status,
+      itemEffect: effect,
+      applicableChallengeScope: scope,
+      createdDatetime: bought,
+      remainingUses: 1,
+    };
+  }
+
+  const ids = (units: OwnedUnit[]): string[] => units.map(unit => unit.itemInstanceId);
+
+  it('takes the equipped units whose scope applies, one per effect, oldest first', () => {
+    const units = [
+      owned('new-shield', 'ABSORB_FAILURE', 'ALL', TUESDAY),
+      owned('old-shield', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY),
+      owned('theory', 'BOOST_XP', 'THEORETICAL_ONLY', MONDAY),
+      owned('no-exams', 'BOOST_COINS', 'NO_EXAMS', MONDAY),
+      owned('bag', 'BOOST_TIME', 'ALL', MONDAY, 'AVAILABLE'),
+    ];
+
+    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['no-exams', 'old-shield']);
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual([
+      'no-exams',
+      'theory',
+      'new-shield',
+    ]);
+    expect(ids(unitsForChallenge(units, 'PRACTICAL', true))).toEqual(['old-shield']);
+  });
+
+  it('takes every unit with no effect and reads a missing scope as any challenge', () => {
+    const units = [owned('a', null, null, MONDAY), owned('b', null, 'ALL', TUESDAY)];
+
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['a', 'b']);
   });
 });

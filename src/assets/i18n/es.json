@@ -21538,6 +21538,16 @@
     "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
     "challenge_unavailable": "El desafío de este nodo ya no está disponible"
   },
+  "attemptEntry": {
+    "title": "¿Entrás con estos ítems?",
+    "message": "Tenés equipados ítems que sirven en este desafío. Si entrás, quedan reservados para el intento y al terminar se gastan según el resultado.",
+    "listLabel": "Ítems con los que entrás",
+    "count": "×{{ count }}",
+    "note": "El desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
+    "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
+    "confirm": "Entrar con los ítems",
+    "cancel": "Ahora no"
+  },
   "avatarEditor": {
     "toCourses": "Mis cursos",
     "title": "Tu personaje"

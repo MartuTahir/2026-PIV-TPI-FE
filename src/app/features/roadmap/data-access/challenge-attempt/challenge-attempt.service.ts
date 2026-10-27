@@ -29,6 +29,13 @@ import {
   GateReason,
   OpenAttemptCommand,
 } from './challenge-attempt.models';
+import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
+
+/** An attempt waiting for the student to confirm entering with the items it would reserve. */
+export interface EntryConfirmation {
+  command: OpenAttemptCommand;
+  items: EntryItem[];
+}
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
 const STUDENT_GIT_NOT_CONFIGURED = 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED';
@@ -160,10 +167,19 @@ export class ChallengeAttemptService {
   private readonly toast = inject(ToastService);
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly location = inject(Location);
+  private readonly entryItems = inject(ChallengeEntryItemsService);
 
   private readonly _opening = signal(false);
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
+  /** True while the equipped items are read, before the attempt is asked for. */
+  private readonly _checkingEntry = signal(false);
+  private readonly _entryConfirmation = signal<EntryConfirmation | null>(null);
+  /**
+   * The attempt waiting for the student to confirm entering with its items; the screen that
+   * opened it shows the question and answers with {@link confirmEntry} or {@link cancelEntry}.
+   */
+  readonly entryConfirmation = this._entryConfirmation.asReadonly();
   /**
    * True once the student left the preparing screen: the attempt is then announced, not opened.
    * A signal so the controls can tell a request they may re-enter from one they must not repeat.
@@ -211,20 +227,63 @@ export class ChallengeAttemptService {
    * @param nodeId node whose control asks
    */
   isLocked(nodeId: string): boolean {
-    return this._opening() && !this.canReattach(nodeId);
+    return (
+      this._checkingEntry() ||
+      this._entryConfirmation() !== null ||
+      (this._opening() && !this.canReattach(nodeId))
+    );
   }
 
-  /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
+  /**
+   * Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. When the challenge
+   * would reserve equipped items, the student is asked first ({@link entryConfirmation}): the
+   * Motor reserves them on creation and they are spent by the result, so they are never put in
+   * play without a word.
+   */
   open(command: OpenAttemptCommand): void {
     if (this._opening() || this.reattaching) {
       if (this._detached()) this.reattach(command);
       return;
     }
+    if (this._checkingEntry() || this._entryConfirmation()) return;
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
+    this._checkingEntry.set(true);
+    this.entryItems
+      .forChallenge(command.courseId, command.nodeType)
+      .pipe(finalize(() => this._checkingEntry.set(false)))
+      .subscribe(items => {
+        if (items.length === 0) {
+          this.begin(command, studentId);
+        } else {
+          this._entryConfirmation.set({ command, items });
+        }
+      });
+  }
+
+  /** The student agreed to enter with the items: the attempt is asked for now. */
+  confirmEntry(): void {
+    const pending = this._entryConfirmation();
+    if (!pending) return;
+    this._entryConfirmation.set(null);
+    const studentId = this.auth.currentUser()?.id;
+    if (!studentId) {
+      this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
+      return;
+    }
+    this.begin(pending.command, studentId);
+  }
+
+  /** The student did not want to enter with the items: nothing is asked for and nothing reserved. */
+  cancelEntry(): void {
+    this._entryConfirmation.set(null);
+  }
+
+  /** Asks the gate and then the Motor for the attempt (the flow before the entry question). */
+  private begin(command: OpenAttemptCommand, studentId: string): void {
     this._opening.set(true);
     this._detached.set(false);
     this.request = undefined;
