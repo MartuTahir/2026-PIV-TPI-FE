@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { provideFakeLanguageCatalog } from './language-catalog-testing';
+import { fakeLanguageCatalog, provideFakeLanguageCatalog } from './language-catalog-testing';
 import { TechnologyOption } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
@@ -252,5 +252,41 @@ describe('TechnologySelectionStore', () => {
     expect(store.disabledReason(limited)).toBe('');
     store.challengeType.set(undefined);
     expect(store.disabledReason(limited)).toBeNull();
+  });
+  it('invalidates a resolved answer synchronously when the type changes', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java']));
+    await settle();
+    expect(store.resolved()).toBe(true);
+    store.challengeType.set('BUG_FIXING');
+    expect(store.resolved()).toBe(false);
+    expect(store.result()).toBeUndefined();
+    await settle();
+    http.expectOne(URL);
+  });
+
+  it('keeps unknown ids for rejection instead of resolving the known subset', async () => {
+    store.replace(['java', 'unknown']);
+    await settle();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ technologies: ['java', 'unknown'] });
+    request.flush(resolved(['java', 'unknown']));
+    await settle();
+    expect(store.selection()).toEqual(['java', 'unknown']);
+    expect(store.resolved()).toBe(false);
+  });
+
+  it('blocks a previous resolution when the catalog fails or removes availability', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java']));
+    await settle();
+    const catalog = fakeLanguageCatalog();
+    catalog.state.set('error');
+    expect(store.resolved()).toBe(false);
+    catalog.state.set('ready');
+    catalog.options.set([option('java', { available: false, reason: 'No verified template' })]);
+    expect(store.resolved()).toBe(false);
   });
 });

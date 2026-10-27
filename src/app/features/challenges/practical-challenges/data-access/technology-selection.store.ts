@@ -45,11 +45,15 @@ export class TechnologySelectionStore {
   readonly options = this.catalog.options;
 
   /** The pick in catalog order, whatever order it was made in. */
-  readonly selection = computed<readonly string[]>(() =>
-    this.options()
-      .map(option => option.id)
-      .filter(id => this.picked().has(id)),
-  );
+  readonly selection = computed<readonly string[]>(() => {
+    const known = this.options().map(option => option.id);
+    const picked = this.picked();
+    // Never silently turn an unknown saved id into a different, valid composition.
+    return [
+      ...known.filter(id => picked.has(id)),
+      ...[...picked].filter(id => !known.includes(id)).sort(),
+    ];
+  });
 
   /** The execution function the author chose for a standalone JavaScript pick. */
   readonly chosenFunction = this.answer.asReadonly();
@@ -76,18 +80,21 @@ export class TechnologySelectionStore {
         .post<unknown>(COMPOSITION_ENDPOINT, params, {
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
         })
-        .pipe(map(parseSelectionResolution)),
+        .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
   });
 
   /** The backend's answer for the current request; undefined while it is asked or has failed. */
-  readonly result = computed<SelectionResolution | undefined>(() =>
-    this.resolution.hasValue() ? this.resolution.value() : undefined,
-  );
+  readonly result = computed<SelectionResolution | undefined>(() => {
+    const answer = this.resolution.hasValue() ? this.resolution.value() : undefined;
+    return answer && JSON.stringify(answer.request) === JSON.stringify(this.request())
+      ? answer.result
+      : undefined;
+  });
 
   readonly state = computed<SelectionState>(() => {
     if (!this.request()) return 'idle';
     if (this.resolution.error()) return 'error';
-    return this.resolution.hasValue() && !this.resolution.isLoading() ? 'answered' : 'loading';
+    return this.result() && !this.resolution.isLoading() ? 'answered' : 'loading';
   });
 
   /** Whether creation may proceed: the backend resolved exactly the selection on screen. */
@@ -96,6 +103,15 @@ export class TechnologySelectionStore {
     return (
       this.state() === 'answered' &&
       result?.status === 'RESOLVED' &&
+      !!result.language &&
+      result.compositionVersion != null &&
+      result.questions.length === 0 &&
+      this.catalog.ready() &&
+      this.selection().length > 0 &&
+      this.selection().every(id => {
+        const option = this.options().find(entry => entry.id === id);
+        return option != null && this.disabledReason(option) === null;
+      }) &&
       result.selection.join() === this.selection().join()
     );
   });
