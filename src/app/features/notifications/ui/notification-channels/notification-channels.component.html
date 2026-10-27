@@ -158,11 +158,7 @@
         }
       </article>
 
-      <!-- Both chimes live in one card. Each switch still saves on its own. -->
-      <article
-        class="integration-card"
-        [class.is-linked]="isSoundEnabled() || isChatSoundEnabled()"
-      >
+      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
         <div class="integration-main">
           <span class="integration-icon integration-icon-sound" aria-hidden="true">
             <generic-icon name="bell" [size]="24" />
@@ -182,17 +178,6 @@
             "
             [checked]="isSoundEnabled()"
             (checkedChange)="setSoundEnabled($event)"
-          />
-          <generic-switch
-            [label]="'notifications.preferences.chatSound.title' | t"
-            [hint]="
-              (isChatSoundEnabled()
-                ? 'notifications.preferences.chatSound.enabled'
-                : 'notifications.preferences.chatSound.disabled'
-              ) | t
-            "
-            [checked]="isChatSoundEnabled()"
-            (checkedChange)="setChatSoundEnabled($event)"
           />
         </div>
       </article>
@@ -249,12 +234,9 @@
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
-            <span class="prefs-cell" role="cell">
-              <generic-switch
-                [label]="'notifications.channels.webShort' | t"
-                [checked]="isWebCategoryEnabled(category)"
-                (checkedChange)="setWebCategory(category, $event)"
-              />
+            <span class="prefs-cell prefs-always" role="cell">
+              <span class="status-dot is-on" aria-hidden="true"></span>
+              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch

@@ -101,6 +101,7 @@
       "NOTIFICATIONS_SYSTEM_CATEGORY_PROTECTED": "La categoría «Otras» la define el sistema y no se puede desactivar ni eliminar.",
       "NOTIFICATIONS_CATEGORY_CONCURRENTLY_MODIFIED": "Otra persona modificó las categorías mientras editabas. Recargá la página y volvé a aplicar tus cambios.",
       "NOTIFICATIONS_TYPE_MAPPING_NOT_FOUND": "Ese tipo de notificación no tiene una categoría asignada, así que no hay nada para quitar.",
+      "NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY": "El directorio del chat es solo para alumnos y profesores.",
       "NOTIFICATIONS_CHAT_NOT_A_MEMBER": "No sos parte de este chat, así que no podés ver ni enviar mensajes acá. Si creés que es un error, pedile a un docente que te agregue al curso.",
       "NOTIFICATIONS_CHAT_ROOM_CLOSED": "Esta conversación está cerrada y ya no admite mensajes nuevos. Podés seguir leyendo el historial.",
       "NOTIFICATIONS_CHAT_ROOM_ARCHIVED": "Esta conversación está archivada, por lo que no podés enviar mensajes. Podés consultarla en modo lectura.",
