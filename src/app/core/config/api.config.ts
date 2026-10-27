@@ -74,6 +74,7 @@ export const API = {
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
+  adminGlobalGitIntegration: `${API_BASE}/api/backoffice/git-integrations/global-repository`,
   adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
@@ -135,6 +136,8 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/schedule`,
   marketAuctionCancel: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/cancel`,
+  marketAuctionClose: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/close`,
   // TODO(backend): POST /auctions/{id}/open (open a draft now) is not in tpi-market yet.
   marketAuctionOpen: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,

@@ -19,6 +19,9 @@
           [attr.aria-label]="
             (tile.note ? 'chat.notes.viewLabel' : 'chat.notes.createLabel') | t: { name: tile.name }
           "
+          [attr.title]="
+            (tile.note ? 'chat.notes.viewLabel' : 'chat.notes.createLabel') | t: { name: tile.name }
+          "
           [attr.aria-expanded]="selectedAuthorId() === tile.authorId"
           [attr.aria-controls]="selectedAuthorId() === tile.authorId ? detailsId() : null"
           (click)="select(tile)"
@@ -59,6 +62,7 @@
           iconOnly
           data-notes-more
           [attr.aria-label]="'chat.notes.loadMore' | t"
+          [attr.title]="'chat.notes.loadMore' | t"
           [disabled]="loading()"
           (click)="requestMore()"
         >

@@ -72,6 +72,7 @@ function fold(text: string): string {
                 type="button"
                 class="chip-remove"
                 [attr.aria-label]="'chat.peoplePicker.remove' | t: { name: person.name }"
+                [attr.title]="'chat.peoplePicker.remove' | t: { name: person.name }"
                 [disabled]="disabled()"
                 (click)="deselect(person)"
               >

@@ -37,8 +37,19 @@ export interface ExternalContentFormValue {
 }
 
 /** Presentational resource manager for a course section. */
-/** What the form adds: a file, a link, an external video, or an HTML page written apart. */
-type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
+/**
+ * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
+ * page written apart.
+ */
+type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+
+const RESOURCE_KINDS: readonly ResourceKind[] = [
+  'FILE',
+  'LINK',
+  'VIDEO_EXTERNAL',
+  'GITHUB_REPO',
+  'HTML_PAGE',
+];
 
 @Component({
   selector: 'app-section-resources-editor',
@@ -97,6 +108,11 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
             <p class="hint">{{ 'courses.resourcesEditor.htmlHint' | t }}</p>
             <generic-button variant="primary" (click)="htmlPageRequested.emit()">
               {{ 'courses.resourcesEditor.writeHtml' | t }}
+            </generic-button>
+          } @else if (selectedType() === 'GITHUB_REPO') {
+            <p class="hint">{{ 'courses.resourcesEditor.repositoryHint' | t }}</p>
+            <generic-button variant="primary" (click)="repositoryRequested.emit()">
+              {{ 'courses.resourcesEditor.chooseRepository' | t }}
             </generic-button>
           } @else {
             <generic-input
@@ -321,6 +337,8 @@ export class SectionResourcesEditorComponent {
   readonly deleteRequested = output<string>();
   /** «Código HTML»: the page that writes an HTML page for the section takes over. */
   readonly htmlPageRequested = output<void>();
+  /** «Repositorio de GitHub»: the page that chooses what students see of it takes over. */
+  readonly repositoryRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -332,7 +350,7 @@ export class SectionResourcesEditorComponent {
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
+      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
         value,
         label: this.i18n.t(contentTypeLabel(value)),
       })),
@@ -343,8 +361,8 @@ export class SectionResourcesEditorComponent {
   });
 
   setSelectedType(value: string): void {
-    if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL' || value === 'HTML_PAGE')
-      this.selectedType.set(value);
+    const kind = RESOURCE_KINDS.find(candidate => candidate === value);
+    if (kind) this.selectedType.set(kind);
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -380,7 +398,7 @@ export class SectionResourcesEditorComponent {
 
   submitExternal(): void {
     const type = this.selectedType();
-    if (type === 'FILE' || type === 'HTML_PAGE') return;
+    if (type === 'FILE' || type === 'HTML_PAGE' || type === 'GITHUB_REPO') return;
     this.externalSubmitted.emit({
       type,
       title: this.title().trim(),

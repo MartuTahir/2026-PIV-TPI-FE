@@ -25,8 +25,8 @@ describe('CourseCreditPhysicalComponent', () => {
         ':scope > section > generic-section-card',
       ),
     ).toHaveLength(1);
-    expect(text).toContain('Corrector de desafíos prácticos');
-    expect(text).toContain('Moderador');
+    expect(text).toContain('Evaluador Práctico');
+    expect(text).toContain('Clasificador del tutor');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-table')).toHaveLength(
       1,
     );

@@ -105,8 +105,6 @@ interface IdentityFact {
           </div>
           @if (photoError(); as message) {
             <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
-          } @else {
-            <p class="upload-hint">{{ 'profile.photo.hint' | t }}</p>
           }
         </div>
 

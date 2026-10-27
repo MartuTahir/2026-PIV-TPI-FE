@@ -37,7 +37,9 @@ export const AI_DOMAINS = [
   'rag',
   'moderation',
   'generator',
+  'authoring',
   'open_answer_grader',
+  'practical_grader',
   'platform',
   'unattributed',
 ];
@@ -127,22 +129,38 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
   if (scenario === 'empty') {
     state.usage = [];
     state.users = [];
-    for (const provider of state.providers) provider.consumed_before_month_usd = '0.0000';
+    for (const credential of state.credentials) credential.consumed_before_month_usd = '0.0000';
   }
   const today = parseDate(state.today);
   const idempotency = new Map();
-  // Since 4.17.0 the balance is kept per key: one global key per provider, which takes all of the
-  // provider's usage; the funds the dataset declared for the provider are that key's correction.
-  const keys = state.providers.map((provider, index) => ({
-    credential_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-    provider_key: provider.provider_key,
-    display_name: `${provider.display_name} principal`,
-    scope: 'GLOBAL',
-    course_cohort_id: null,
-    movements: provider.last_funds_update
-      ? [{ kind: 'SET', amount_usd: provider.funded_usd, ...provider.last_funds_update }]
+  // The dataset names the key that spent internally, so the credentials endpoint can show per-key
+  // spend. The public provider list still aggregates by provider, as ProviderBalanceList does in
+  // the contract: one row per provider key with the sum of its keys.
+  const keys = state.credentials.map(credential => ({
+    credential_id: credential.credential_id,
+    provider_key: credential.provider_key,
+    display_name: credential.display_name,
+    scope: credential.scope ?? 'GLOBAL',
+    course_cohort_id: credential.course_cohort_id ?? null,
+    consumed_before_month_usd: credential.consumed_before_month_usd ?? '0.0000',
+    movements: credential.last_funds_update
+      ? [
+          {
+            kind: 'SET',
+            amount_usd: credential.funded_usd,
+            ...credential.last_funds_update,
+          },
+        ]
       : [],
   }));
+  const providerKeys = [
+    ...new Set([
+      ...Object.keys(state.provider_display_names ?? {}),
+      ...state.credentials.map(credential => credential.provider_key),
+      ...state.usage.map(row => row.provider_key),
+    ]),
+  ];
+  const providerName = key => state.provider_display_names?.[key] ?? key;
 
   const usageFor = (from, to, includeNonAi) =>
     state.usage.filter(
@@ -186,20 +204,34 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
     };
   };
 
-  const providerConsumed = (provider, includeNonAi) => {
-    const monthRows = state.usage.filter(
-      row => row.provider_key === provider.provider_key && (includeNonAi || !row.non_ai),
+  /** Usage counted against one key: what it spent before this month plus every row that names it. */
+  const credentialConsumed = (key, includeNonAi) =>
+    toUnits(key.consumed_before_month_usd) +
+    sumUnits(
+      state.usage.filter(
+        row => row.credential_id === key.credential_id && (includeNonAi || !row.non_ai),
+      ),
+      row => row.cost_usd,
     );
-    return toUnits(provider.consumed_before_month_usd) + sumUnits(monthRows, row => row.cost_usd);
-  };
 
-  /** Balance of a key: the last correction plus the top-ups after it, minus its usage. */
+  /** Usage recorded without a key (older calls, keys from the environment): it has no balance. */
+  const withoutKeyConsumed = (providerKey, includeNonAi) =>
+    sumUnits(
+      state.usage.filter(
+        row =>
+          row.provider_key === providerKey &&
+          row.credential_id == null &&
+          (includeNonAi || !row.non_ai),
+      ),
+      row => row.cost_usd,
+    );
+
+  /** Balance of a key: the last correction plus the top-ups after it, minus its own usage. */
   const keyItem = (key, includeNonAi) => {
     const lastSet = key.movements.map(movement => movement.kind).lastIndexOf('SET');
     const counted = key.movements.slice(Math.max(lastSet, 0));
     const funded = sumUnits(counted, movement => movement.amount_usd);
-    const provider = state.providers.find(item => item.provider_key === key.provider_key);
-    const consumed = provider ? providerConsumed(provider, includeNonAi) : 0n;
+    const consumed = credentialConsumed(key, includeNonAi);
     const last = key.movements.at(-1) ?? null;
     return {
       credential_id: key.credential_id,
@@ -212,36 +244,38 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       remaining_usd: fromUnits(funded - consumed),
       since: lastSet >= 0 ? key.movements[lastSet].at : null,
       last_movement: last,
-      last_updated_at: last?.at ?? null,
     };
   };
 
-  /** What a provider's single key spent in the period of the filters. */
-  const periodSpent = (providerKey, filters) =>
+  /** What the usage rows that match a filter spent in the period asked for. */
+  const periodSpentWhere = (filters, matches) =>
     fromUnits(
       sumUnits(
-        usageFor(filters.from, filters.to, filters.includeNonAi).filter(
-          row => row.provider_key === providerKey,
-        ),
+        usageFor(filters.from, filters.to, filters.includeNonAi).filter(matches),
         row => row.cost_usd,
       ),
     );
 
-  /** A provider is the sum of its keys. */
-  const providerItem = (provider, includeNonAi) => {
+  /** What one credential spent in the period of the filters. */
+  const periodSpent = (credentialId, filters) =>
+    periodSpentWhere(filters, row => row.credential_id === credentialId);
+
+  /** A provider is the sum of its credentials, plus the usage that has no key. */
+  const providerItem = (providerKey, includeNonAi) => {
     const items = keys
-      .filter(key => key.provider_key === provider.provider_key)
+      .filter(key => key.provider_key === providerKey)
       .map(key => keyItem(key, includeNonAi));
     const funded = sumUnits(items, item => item.funded_usd);
-    const consumed = providerConsumed(provider, includeNonAi);
+    const withoutKey = withoutKeyConsumed(providerKey, includeNonAi);
+    const consumed = sumUnits(items, item => item.consumed_usd) + withoutKey;
     const last = items
       .map(item => item.last_movement)
       .filter(Boolean)
       .sort((a, b) => a.at.localeCompare(b.at))
       .at(-1);
     return {
-      provider_key: provider.provider_key,
-      display_name: provider.display_name,
+      provider_key: providerKey,
+      display_name: providerName(providerKey),
       funded_usd: fromUnits(funded),
       consumed_usd: fromUnits(consumed),
       remaining_usd: fromUnits(funded - consumed),
@@ -249,13 +283,13 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       live_credit: null,
       last_funds_update: last ? { by: last.by, at: last.at } : null,
       keys: items.length,
-      without_key_usd: '0.0000',
+      without_key_usd: fromUnits(withoutKey),
     };
   };
 
   const providersWithUsage = includeNonAi =>
-    state.providers
-      .map(provider => providerItem(provider, includeNonAi))
+    providerKeys
+      .map(providerKey => providerItem(providerKey, includeNonAi))
       .filter(item => toUnits(item.consumed_usd) > 0n);
 
   const coursePool = courseId => {
@@ -321,6 +355,9 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
           funded_usd: fromUnits(sumUnits(providers, item => item.funded_usd)),
           consumed_usd: fromUnits(sumUnits(providers, item => item.consumed_usd)),
           remaining_usd: fromUnits(sumUnits(providers, item => item.remaining_usd)),
+          // No movement on any key: funds were never declared. A declared zero (a SET of 0) still
+          // counts as declared, which is why the count does not look at the funded total.
+          undeclared_providers: providers.filter(item => item.last_funds_update === null).length,
         },
         estimated: true,
       };
@@ -334,8 +371,14 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
         period: period(filters),
         items: providersWithUsage(filters.includeNonAi).map(item => ({
           ...item,
-          period_spent_usd: periodSpent(item.provider_key, filters),
-          period_without_key_usd: '0.0000',
+          period_spent_usd: periodSpentWhere(
+            filters,
+            row => row.provider_key === item.provider_key && row.credential_id != null,
+          ),
+          period_without_key_usd: periodSpentWhere(
+            filters,
+            row => row.provider_key === item.provider_key && row.credential_id == null,
+          ),
         })),
       };
     },
@@ -347,12 +390,20 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       if (!AMOUNT_PATTERN.test(amount)) throw new LlmProblem(422, 'invalid_amount');
       const reason = String(body?.reason ?? '').trim();
       if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
-      const provider = state.providers.find(candidate => candidate.provider_key === providerKey);
-      if (!provider) throw new LlmProblem(404, 'not_found');
+      // The legacy provider-level endpoint sets the balance of the protocol's first credential;
+      // the screens load each key through its own credential endpoint.
+      const key = keys.find(candidate => candidate.provider_key === providerKey);
+      if (!key) throw new LlmProblem(404, 'not_found');
       return once(idempotencyKey, { providerKey, amount, reason }, () => {
-        provider.funded_usd = fromUnits(toUnits(amount));
-        provider.last_funds_update = { by: adminId, at: new Date().toISOString() };
-        return providerItem(provider, false);
+        key.movements = [
+          {
+            kind: 'SET',
+            amount_usd: fromUnits(toUnits(amount)),
+            by: adminId,
+            at: new Date().toISOString(),
+          },
+        ];
+        return providerItem(providerKey, false);
       });
     },
 
@@ -362,8 +413,8 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       return {
         period: period(filters),
         items: keys.map(key => ({
-          ...keyItem(key, false),
-          period_spent_usd: periodSpent(key.provider_key, filters),
+          ...keyItem(key, filters.includeNonAi),
+          period_spent_usd: periodSpent(key.credential_id, filters),
         })),
       };
     },
@@ -535,18 +586,6 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
-    /** PUT /api/llm/admin/consumption/ceiling [not in the contract yet] */
-    setCeiling(body) {
-      const ceiling = String(body?.ceiling_usd ?? '');
-      if (!AMOUNT_PATTERN.test(ceiling) || toUnits(ceiling) <= 0) {
-        throw new LlmProblem(422, 'invalid_amount');
-      }
-      const reason = String(body?.reason ?? '').trim();
-      if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
-      state.ceiling_usd = fromUnits(toUnits(ceiling));
-      return { ceiling_usd: state.ceiling_usd };
-    },
-
     /** PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget [3.7.0, not merged yet] */
     setCourseBudget(courseId, body) {
       const total = String(body?.total_usd ?? '');
@@ -700,10 +739,6 @@ export function registerAiConsumptionMock(app, { requireSession }) {
   app.get(
     `${base}/users`,
     handle(req => api.users(req.query)),
-  );
-  app.put(
-    `${base}/ceiling`,
-    handle(req => api.setCeiling(req.body)),
   );
   app.put(
     '/api/llm/admin/courses/:courseCohortId/ai-budget',

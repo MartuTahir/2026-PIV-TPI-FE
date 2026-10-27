@@ -1,4 +1,4 @@
-<section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
+<section class="card" aria-labelledby="hChallenge">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">✎</span>
     <generic-tooltip [text]="headerTitle() || ('challengeCreate.ui.definition.title' | t)">
@@ -6,15 +6,10 @@
         {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
       </h2>
     </generic-tooltip>
-    <span class="ch-tip" id="tipChallenge" role="tooltip">
-      {{ 'challengeCreate.ui.definition.tooltip' | t }}
-    </span>
-    <span
-      class="rt-plain"
-      [hidden]="!editor.formatHidden()"
-      [attr.title]="'challengeCreate.richText.hiddenFormatTitle' | t"
-    >
+    <app-field-help placement="right" field="challengeCard" />
+    <span class="rt-plain" [hidden]="!editor.formatHidden()">
       {{ 'challengeCreate.richText.hiddenFormat' | t }}
+      <app-field-help placement="right" field="hiddenFormat" />
     </span>
     <generic-segmented
       class="rt-mode"
@@ -42,6 +37,7 @@
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.type' | t }}
         <span class="req">*</span>
+        <app-field-help placement="right" field="type" />
       </div>
       <generic-segmented
         class="type-seg"
@@ -53,59 +49,57 @@
       @if (typeError()) {
         <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
       }
-      <div class="hint" id="typeHint" role="tooltip">
-        {{
-          type() === 'PRACTICAL'
-            ? ('challengeCreate.ui.definition.typePracticalHint' | t)
-            : ('challengeCreate.ui.definition.typeTheoreticalHint' | t)
-        }}
-      </div>
     </div>
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.difficulty' | t }}
         <span class="req">*</span>
+        <app-field-help placement="right" field="difficulty" />
       </div>
-      <generic-segmented
-        class="difficulty-seg"
-        [label]="'challengeCreate.ui.definition.difficulty' | t"
-        [options]="segmentedDifficultyOptions()"
+      <generic-carousel
+        [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
+        [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+        [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
+        [options]="difficultyOptions()"
         [value]="difficulty()"
+        [disabled]="disabled() || readOnly()"
         (valueChange)="onDifficultyChange($event)"
       />
       @if (difficultyError()) {
         <div class="err" role="alert">{{ difficultyError() }}</div>
       }
-      <div class="hint" role="tooltip">
-        {{ 'challengeCreate.ui.definition.difficultyHint' | t }}
-      </div>
     </div>
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
-      <div class="field nochg practical-only">
-        <label class="lbl" for="modality">
-          <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
-          <span class="req">*</span>
-        </label>
-        <generic-select
-          id="modality"
-          class="field-select"
-          [label]="'challengeCreate.ui.definition.modality' | t"
-          [labelHidden]="true"
-          [value]="practicalType()"
-          (valueChange)="practicalType.set($event)"
-          [options]="practicalTypeOptions()"
-          [disabled]="disabled() || readOnly()"
-          [required]="true"
-        />
-        <div class="hint" role="tooltip">
-          {{ 'challengeCreate.ui.definition.modalityHint' | t }}
+      @if (asksModality()) {
+        <div class="field nochg practical-only">
+          <div class="lbl">
+            <label for="modality">
+              <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+              <span class="req">*</span>
+            </label>
+            <app-field-help placement="right" field="modality" />
+          </div>
+          <generic-select
+            id="modality"
+            class="field-select"
+            [label]="'challengeCreate.ui.definition.modality' | t"
+            [labelHidden]="true"
+            [value]="practicalType()"
+            (valueChange)="practicalType.set($event)"
+            [options]="practicalTypeOptions()"
+            [disabled]="disabled() || readOnly()"
+            [required]="true"
+          />
         </div>
-      </div>
+      }
       <div class="field practical-only">
-        <label class="lbl" for="language">
-          <span>{{ 'contentPage.language' | t }}</span>
-          <span class="req">*</span>
-        </label>
+        <div class="lbl">
+          <label for="language">
+            <span>{{ 'contentPage.language' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-help placement="right" field="language" />
+        </div>
         <generic-select
           id="language"
           class="field-select"
@@ -117,16 +111,16 @@
           [disabled]="disabled() || readOnly()"
           [required]="true"
         />
-        <div class="hint" role="tooltip">
-          {{ 'challengeCreate.ui.definition.languageHint' | t }}
-        </div>
       </div>
       @if (offersFrontendChoices()) {
         <div class="field practical-only">
-          <label class="lbl" for="frontendKind">
-            <span>{{ 'practicalFrontend.label' | t }}</span>
-            <span class="req">*</span>
-          </label>
+          <div class="lbl">
+            <label for="frontendKind">
+              <span>{{ 'practicalFrontend.label' | t }}</span>
+              <span class="req">*</span>
+            </label>
+            <app-field-help placement="right" field="frontend" />
+          </div>
           <generic-select
             id="frontendKind"
             class="field-select"
@@ -138,9 +132,6 @@
             [disabled]="disabled() || readOnly()"
             [required]="true"
           />
-          <div class="hint" role="tooltip">
-            {{ 'practicalFrontend.hint' | t }}
-          </div>
         </div>
       }
     }

@@ -6,6 +6,8 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
+import { breakdownRowName } from '../../data-access/breakdown-row-name';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
@@ -69,6 +71,45 @@ export class ResultSummaryComponent {
   readonly experience = input<number | null>(null);
   readonly maxExperience = input<number | null>(null);
   readonly coins = input<number | null>(null);
+  readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
+  readonly bonusLabels = computed(() => {
+    this.i18n.lang();
+    return (this.experienceBreakdown()?.modifiers ?? []).flatMap(modifier => {
+      if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp === 0) {
+        return [
+          this.t('boostNoGain', {
+            multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          }),
+        ];
+      }
+      if (modifier.bonusXp === 0) return [];
+      const delta = this.signedXp(modifier.bonusXp);
+      if (modifier.type === 'AI_ADJUSTMENT') {
+        return [
+          this.t('aiAdjustment', {
+            score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
+            delta,
+          }),
+        ];
+      }
+      if (modifier.type === 'CAP') return [this.t('capAdjustment', { delta })];
+      return [
+        this.t('boostBonus', {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          delta,
+        }),
+      ];
+    });
+  });
+  readonly baseExperienceLabel = computed(() => {
+    this.i18n.lang();
+    const baseRow = this.experienceBreakdown()?.rows.find(row => row.rowId === 'base');
+    return baseRow
+      ? this.t('baseExperience', {
+          value: this.regional.number(baseRow.xpAwarded, '1.0-0'),
+        })
+      : null;
+  });
   /** Only the verdict, the two numbers and the bar, for the summary tab; no reasons, no notes. */
   readonly compact = input(false);
 
@@ -261,10 +302,17 @@ export class ResultSummaryComponent {
   }
 
   private nameOf(row: BreakdownRow): string {
-    return row.label ?? this.i18n.t(`practicalReview.dimension.${row.dimension ?? ''}`);
+    return breakdownRowName(row, dimension =>
+      this.i18n.t(`practicalReview.dimension.${dimension}`),
+    );
   }
 
   private t(key: string, params?: I18nParams): string {
     return this.i18n.t(`${KEY}.${key}`, params);
+  }
+
+  private signedXp(value: number): string {
+    const formatted = this.regional.number(value, '1.0-0');
+    return value > 0 ? `+${formatted}` : formatted;
   }
 }

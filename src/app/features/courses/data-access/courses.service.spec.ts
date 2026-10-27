@@ -211,6 +211,8 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
     expect(httpService.patchBody).toEqual({});
+    // The settings page shows the refusal itself, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the AI choice when activating a cohort', () => {
@@ -231,6 +233,8 @@ describe('CoursesService', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
+    // Both screens that remove a course show the failure themselves, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries available professors', () => {
@@ -375,7 +379,8 @@ describe('CoursesService', () => {
     service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/student-roster');
-    expect(httpService.getOptions).toBeUndefined();
+    // The roster page shows its own callout, so the interceptor skips the global toast.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toBe(blob);
   });
 
@@ -546,6 +551,51 @@ describe('CoursesService', () => {
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
     expect(result?.professorRole).toBe('PROFESSOR');
     expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
+    // The /me summary does not invent flags the backend did not send.
+    expect(result?.aiEnabled).toBeUndefined();
+    expect(result?.authoringEnabled).toBeUndefined();
+  });
+
+  it('keeps the real authorship and AI flags in the /me fallback', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-fallback',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockPage: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-fallback',
+          courseBaseName: 'Sistemas Operativos',
+          status: 'ACTIVE',
+          startDate: '2026-08-01',
+          endDate: '2026-11-30',
+          professorRole: 'PROFESSOR',
+          aiEnabled: false,
+          authoringEnabled: true,
+          calibrationStatus: 'PENDING',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-fallback').subscribe(c => (result = c));
+
+    expect(result?.aiEnabled).toBe(false);
+    expect(result?.authoringEnabled).toBe(true);
+    expect(result?.calibrationStatus).toBe('PENDING');
+  });
+
+  it('sends only the authoring preference when only that preference changes', () => {
+    service.updateCohortConfiguration('cohort-1', { authoringEnabled: true }).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
+    expect(httpService.patchBody).toEqual({ authoringEnabled: true });
   });
 
   it('sends only the changed configuration fields as an object in a PATCH', () => {
@@ -634,6 +684,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-1/approve-exception');
     expect(httpService.postBody).toEqual({ reason: 'Documentación válida' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts the mandatory reason when rejecting an enrollment', () => {
@@ -641,6 +693,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
     expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the invitation roster resource with search and status filter', () => {
@@ -726,6 +780,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts to reactivate an enrollment or roster entry', () => {

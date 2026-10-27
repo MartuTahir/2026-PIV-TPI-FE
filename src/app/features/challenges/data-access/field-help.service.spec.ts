@@ -45,6 +45,17 @@ const REWRITTEN_FIELDS: HelpField[] = [
   'itemsAllowed',
 ];
 
+/** Fields of the create screen that were explained only there: they share the same help now. */
+const CREATE_FIELDS: HelpField[] = [
+  'modality',
+  'language',
+  'frontend',
+  'description',
+  'challengeCard',
+  'rulesCard',
+  'hiddenFormat',
+];
+
 describe('FieldHelpService', () => {
   function setup(initial: AuthoringParameters | null = FAKE_AUTHORING_PARAMETERS): {
     help: FieldHelpService;
@@ -67,6 +78,28 @@ describe('FieldHelpService', () => {
     expect(
       [...BASIC_FIELDS, ...ADVANCED_FIELDS].filter(field => help.text(field).includes('{{')),
     ).toEqual([]);
+  });
+
+  it('keeps explaining when the engine leaves a figure table out', () => {
+    const { help } = setup({
+      ...FAKE_AUTHORING_PARAMETERS,
+      xpByComplexity: undefined,
+      xpByDifficulty: undefined,
+    } as unknown as AuthoringParameters);
+
+    expect(() => help.text('llmAllowed')).not.toThrow();
+    expect(help.text('difficulty')).toContain('—');
+  });
+
+  it('explains the create screen fields with a name and a text of their own', () => {
+    const { help } = setup(null);
+
+    expect(CREATE_FIELDS.filter(field => !help.text(field).trim())).toEqual([]);
+    expect(CREATE_FIELDS.filter(field => help.text(field).startsWith('challengeHelp.'))).toEqual(
+      [],
+    );
+    expect(help.name('modality')).toBe('Modalidad');
+    expect(help.label('rulesCard')).toContain('Reglas');
   });
 
   it('keeps the three-part outline only for the options that still use it', () => {

@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericCard, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
+import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -8,6 +16,7 @@ import { BlockState } from '../../../../core/utils/block-state';
 import { formatGeneratedAt, formatPercent } from '../../data-access/cohort-dashboard.view';
 import { RoadmapCohortProgress } from '../../data-access/cohort-progress.models';
 import { ProgressMetric, toProgressView } from '../../data-access/cohort-progress.view';
+import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
 const KEYS = 'dashboards.course.summary.progress';
@@ -19,14 +28,22 @@ interface StatText {
 }
 
 /**
- * The progress card of the cohort summary: average progress, average XP and the students active in
- * the last seven days, with the numbers Roadmap calculates. Presentational: the page decides when
- * to read and in what state the request is. A number Roadmap hides is explained in words and never
+ * The progress section of the cohort summary: average progress, average XP and the students active
+ * in the last seven days, with the numbers Roadmap calculates. It starts closed, and its summary
+ * line carries the two numbers that matter most. Presentational: the page decides when to read and
+ * in what state the request is. A failed read replaces the section with an error, so it is on
+ * screen and not behind a closed section. A number Roadmap hides is explained in words and never
  * drawn as 0.
  */
 @Component({
   selector: 'app-cohort-progress-summary',
-  imports: [ErrorStateComponent, GenericCard, GenericSkeleton, GenericStat, TPipe],
+  imports: [
+    CohortSummarySectionComponent,
+    ErrorStateComponent,
+    GenericSkeleton,
+    GenericStat,
+    TPipe,
+  ],
   templateUrl: './cohort-progress-summary.component.html',
   styleUrl: './cohort-progress-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,4 +103,20 @@ export class CohortProgressSummaryComponent {
   protected readonly generatedAt = computed<string>(() =>
     formatGeneratedAt(this.progress()?.generatedAt, this.i18n.locale()),
   );
+
+  /** Whether the section is open: it starts closed and opens on its own. */
+  protected readonly open = signal(false);
+
+  /** The line under the title while the section is closed. */
+  protected readonly summary = computed<string>(() => {
+    this.i18n.lang();
+    const numbers = this.stats();
+    if (!numbers) {
+      return this.i18n.t('dashboards.course.summary.sectionLoading');
+    }
+    return this.i18n.t(`${KEYS}.summary`, {
+      progress: numbers.progress.value,
+      active: numbers.active.value,
+    });
+  });
 }

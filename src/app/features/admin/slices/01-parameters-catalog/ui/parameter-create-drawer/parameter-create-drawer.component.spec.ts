@@ -49,7 +49,7 @@ describe('ParameterCreateDrawerComponent', () => {
         key &&
         capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(element.textContent).toContain('Origen y microservicio');
+    expect(element.textContent).toContain('¿Qué querés configurar?');
   });
 
   it('names the validation rules group by its heading and explains it beside it', () => {
@@ -716,7 +716,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('no ofrece ajustes disponibles');
   });
 
   it('distinguishes a catalog not received yet from an intentionally empty catalog', () => {
@@ -724,8 +724,8 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Todavía no se recibió');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Esta área todavía no informó');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
@@ -733,8 +733,12 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilitiesFailed', true);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    const errorCallout = element.querySelector('generic-callout');
+
+    expect(errorCallout?.textContent).toContain('No se pudieron cargar los ajustes disponibles');
+    expect(errorCallout?.textContent).toContain('Podés volver a intentarlo');
+    expect(errorCallout?.textContent).not.toContain('microservicio');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('retries a failed capabilities lookup when requested', () => {
@@ -836,12 +840,78 @@ describe('ParameterCreateDrawerComponent', () => {
     }
   });
 
+  describe('classification of the offered capabilities', () => {
+    const capability = (
+      param_key: string,
+      parameter_type: 'COURSE' | 'SYSTEM',
+      status = 'OFFERED',
+    ): ParameterCapability => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status,
+      drift: false,
+    });
+
+    const offeredKeys = (): string[] =>
+      component
+        .capabilityOptions()
+        .map(option => option.value)
+        .slice(1);
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('capabilities', [
+        capability('t10.course.depth', 'COURSE'),
+        capability('t12.system.timeout', 'SYSTEM'),
+        capability('t12.system.old', 'SYSTEM', 'DEPRECATED'),
+      ]);
+    });
+
+    it('offers only the course capabilities on a course screen', () => {
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.detectChanges();
+
+      expect(offeredKeys()).toEqual(['t10.course.depth']);
+    });
+
+    it('offers only the system capabilities on a system screen', () => {
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.detectChanges();
+
+      expect(offeredKeys()).toEqual(['t12.system.timeout']);
+    });
+
+    it('ignores a capability of the other classification when it is picked', () => {
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t12.system.timeout');
+
+      expect(component.selectedCapability()).toBeUndefined();
+      expect(component.paramKey()).toBe('');
+    });
+
+    it('keeps the locked classification of the screen when a capability is picked', () => {
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t12.system.timeout');
+
+      expect(component.paramKey()).toBe('t12.system.timeout');
+      expect(component.parameterType()).toBe('SYSTEM');
+    });
+  });
+
   it('offers only current capabilities through a searchable selector', () => {
     fixture.componentRef.setInput('capabilities', [
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         readiness: 'READY',
@@ -851,7 +921,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.old_depth',
         name: 'Profundidad anterior',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 2,
         readiness: 'READY',
@@ -873,7 +943,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         validation_rules: { min: 1 },
@@ -916,7 +986,7 @@ describe('ParameterCreateDrawerComponent', () => {
       param_key: 't10.rules.max_depth',
       name: 'Profundidad',
       description: 'Máximo del mapa',
-      parameter_type: 'SYSTEM',
+      parameter_type: 'COURSE',
       value_type: 'INTEGER',
       default_value: 3,
       validation_rules: { min: 1, max: 10 },
@@ -954,7 +1024,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         validation_rules: { min: 1, max: 10 },
@@ -982,7 +1052,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.message.optional',
         name: 'Mensaje',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'STRING',
         default_value: '',
         validation_rules: { allow_blank: true },
@@ -1006,7 +1076,7 @@ describe('ParameterCreateDrawerComponent', () => {
     const capability: ParameterCapability = {
       param_key: 't10.rules.max_depth',
       name: 'Profundidad',
-      parameter_type: 'SYSTEM',
+      parameter_type: 'COURSE',
       value_type: 'INTEGER',
       default_value: 3,
       readiness: 'READY',
@@ -1032,7 +1102,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.flags.enabled',
         name: 'Activado',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'BOOLEAN',
         default_value: true,
         readiness: 'READY',
@@ -1066,15 +1136,20 @@ describe('ParameterCreateDrawerComponent', () => {
     component.onCapabilityChange('t10.unit.characters_limit');
     fixture.detectChanges();
 
+    const plannedCallout = element.querySelector('generic-callout');
+
     expect(component.isCapabilityLocked()).toBe(true);
-    expect(element.textContent).toContain('Capacidad planificada');
+    expect(plannedCallout?.textContent).toContain('Ajuste todavía no disponible');
+    expect(plannedCallout?.textContent).toContain('no se aplicará hasta que el área lo habilite');
+    expect(plannedCallout?.textContent).not.toContain('PLANNED');
+    expect(plannedCallout?.textContent).not.toContain('microservicio');
   });
 
   it('does not describe a missing microservice as a successful empty catalog', () => {
     component.ownerMicroservice.set('');
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Seleccioná un microservicio');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Seleccioná un área');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 });

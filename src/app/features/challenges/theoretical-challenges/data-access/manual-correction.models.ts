@@ -95,6 +95,12 @@ export interface PendingCorrection extends CorrectionAnswer {
    * its suggestion. The instant itself is not sent (HU56).
    */
   readonly handedToAi?: boolean;
+  /**
+   * HU96: once handed to the AI, whether its own suggestion meets the rule the
+   * system settles with. Not a promise: closing settles a whole submission or
+   * none of it, and the service does not say which answers share one (HU56).
+   */
+  readonly suggestionSettleable?: boolean;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */
@@ -105,6 +111,10 @@ export interface PendingByContent {
   readonly pending: number;
   /** HU82: when the closest correction of this content expires (ISO-8601 UTC), or null. */
   readonly nextDueAt: string | null;
+  /** HU96: the closest professor's deadline (ISO-8601 UTC); after it, answers go to the AI. */
+  readonly nextTeacherDueAt?: string | null;
+  /** HU96: the closest last moment to set or change a grade (ISO-8601 UTC): the real cutoff. */
+  readonly nextEditableUntil?: string | null;
 }
 
 /** The grade sent to `POST /corrections/{id}`, always out of 100. */

@@ -50,6 +50,22 @@ const scoreDecimalPlaces = (value: string): number => {
   return Math.max(0, fractionalDigits - exponent);
 };
 
+/** Step of the score slider of a system item; an AI item moves in whole points. */
+export const SCORE_STEP = 0.1;
+export const AI_SCORE_STEP = 1;
+
+/**
+ * Snaps a score to the slider step and drops the floating point noise of the arithmetic
+ * (a 0.1 step lands on 79.80000000000001, which the backend refuses past 12 decimals).
+ * Text that is not a number is returned as typed, so the validation can still name it.
+ */
+export function quantizeScore(value: string | number, step: number): string {
+  const score = Number(value);
+  if (String(value).trim() === '' || !Number.isFinite(score)) return String(value);
+  const decimals = scoreDecimalPlaces(String(step));
+  return String(Number((Math.round(score / step) * step).toFixed(decimals)));
+}
+
 /** Collects hypothetical scores and presents the calculator response without changing the draft. */
 @Component({
   selector: 'app-grading-plan-simulation',
@@ -64,7 +80,8 @@ const scoreDecimalPlaces = (value: string): number => {
     TPipe,
   ],
   templateUrl: './grading-plan-simulation.component.html',
-  styleUrl: './grading-plan-simulation.component.css',
+  // Two sheets so each stays under the per-stylesheet budget.
+  styleUrls: ['./grading-plan-simulation.component.css', './grading-plan-simulation.results.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanSimulationComponent {
@@ -267,7 +284,9 @@ export class GradingPlanSimulationComponent {
     const testCase = this.activeCase();
     if (testCase) {
       this.activeScenario.set('');
-      this.changeScore(testCase.caseId, itemId, score);
+      const source = this.document().items.find(item => item.itemId === itemId)?.source;
+      const step = source === 'NON_DETERMINISTIC' ? AI_SCORE_STEP : SCORE_STEP;
+      this.changeScore(testCase.caseId, itemId, quantizeScore(score, step));
     }
   }
 

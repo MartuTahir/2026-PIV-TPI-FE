@@ -52,8 +52,15 @@
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                (click)="openResource.emit(resource.id)"
+                [attr.aria-label]="
+                  expands(resource)
+                    ? null
+                    : ('roadmapNodes.openFileAria' | t: { title: resource.title })
+                "
+                [attr.aria-expanded]="
+                  expands(resource) ? expandedResources().has(resource.id) : null
+                "
+                (click)="pickResource(resource)"
               >
                 {{ node?.name ?? resource.title }}
               </button>
@@ -77,7 +84,14 @@
               <span class="node-title">{{ node?.name }}</span>
             }
             @if (node) {
-              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
+              <span class="node-type">
+                {{ nodeTypeLabel[node.type] | t }}
+                @if (resource?.kindLabel; as kind) {
+                  · {{ kind }}
+                }
+              </span>
+            } @else if (resource?.kindLabel; as kind) {
+              <span class="node-type node-kind">{{ kind }}</span>
             }
             @if (node && prerequisiteChips().get(node.id); as dependencies) {
               <app-prerequisite-chips
@@ -142,6 +156,13 @@
               </generic-button>
             </span>
           }
+          @if (resource && expands(resource) && expandedResources().has(resource.id)) {
+            <div class="node-detail">
+              <ng-container
+                *ngTemplateOutlet="resourceDetail(); context: { $implicit: resource }"
+              />
+            </div>
+          }
         </li>
       } @empty {
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
@@ -178,6 +199,7 @@
       [initialAllowedRetries]="e.allowedRetries"
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
+      [itemOffers]="itemOffers()"
       [initialUsesAi]="e.usesAi ?? false"
       [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
@@ -192,8 +214,10 @@
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
+      [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
       [initialRuleMode]="e.ruleMode ?? (e.nodeId ? savedModeOf(e.nodeId) : 'AND')"
+      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
@@ -216,6 +240,7 @@
     <app-node-creation-wizard
       [sections]="store.sections()"
       [initialSectionId]="sectionId"
+      [connections]="store.connections()"
       [initialDraft]="wizardDraft()"
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"

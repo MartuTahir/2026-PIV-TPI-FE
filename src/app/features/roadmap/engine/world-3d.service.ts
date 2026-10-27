@@ -440,8 +440,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
-/** Radius of the green ring at the base of an unlocked node. */
-const UNLOCK_NODE_RING_RADIUS = 1.5;
+/** Radius of the magenta ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 2.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -750,7 +750,7 @@ export class World3dService {
   private partyT = 0;
 
   /**
-   * Unlock animation playing now: camera trip to the node, green ring at its base and the sign the
+   * Unlock animation playing now: camera trip to the node, magenta ring at its base and the sign the
    * page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -2841,7 +2841,7 @@ export class World3dService {
 
   /**
    * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
-   * chest or tower, then a green ring pulsing for a couple of seconds while the page shows the
+   * chest or tower, then a magenta ring pulsing for a couple of seconds while the page shows the
    * sign. It only plays for a node that has a place in this world; the page decides when, from the
    * progress diff and the screen context.
    *
@@ -2857,15 +2857,24 @@ export class World3dService {
     const point = this.nodeRingPoint(nodeId);
     if (!point) return false;
     this.cancelUnlockCelebration();
+    const ring = createUnlockRing(point, UNLOCK_NODE_RING_RADIUS);
     this.unlockCelebration = {
       point,
-      ring: null,
+      // Put the marker on the destination before the camera starts moving so the student can
+      // follow where it is headed. Its pulse timer starts only after the camera arrives.
+      ring,
       arrived: false,
       onArrive: callbacks.onArrive,
       onDone: callbacks.onDone,
     };
+    this.scene.add(ring.mesh);
+    // The navigation guide is deliberately drawn at the character's feet, so it would otherwise
+    // look like the unlock pulse is still attached to the character during the camera trip.
+    if (this.guideIndicator) this.guideIndicator.group.visible = false;
     const cam = this.camController;
-    if (this.reducedMotion || cam?.mode !== 'follow') {
+    // Progress can arrive during the short return after a reading closes. That return is no longer
+    // an active reading/dialogue, so the unlock trip may smoothly take over and reveal its node.
+    if (this.reducedMotion || (cam?.mode !== 'follow' && cam?.mode !== 'returning')) {
       this.arriveUnlockCelebration();
       return true;
     }
@@ -2897,7 +2906,7 @@ export class World3dService {
     this.finishUnlockCelebration();
   }
 
-  /** Where the green ring sits: the chest, the tower or the character that holds the node. */
+  /** Where the unlock ring sits: the chest, the tower or the character that holds the node. */
   private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
     const layout = this.layout;
     if (!layout) return null;
@@ -2922,8 +2931,6 @@ export class World3dService {
     const state = this.unlockCelebration;
     if (!state || state.arrived) return;
     state.arrived = true;
-    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
-    this.scene.add(state.ring.mesh);
     const arrive = state.onArrive;
     state.onArrive = (): void => undefined;
     arrive();
@@ -2936,6 +2943,8 @@ export class World3dService {
     this.unlockCelebration = null;
     if (state.ring) disposeUnlockRing(state.ring);
     this.camController?.cancelFocus();
+    // Restore the live guide target; its position and pulse are updated by the normal render loop.
+    if (this.guideIndicator && this.guideTarget) this.guideIndicator.group.visible = true;
     const done = state.onDone;
     state.onArrive = (): void => undefined;
     state.onDone = (): void => undefined;
@@ -3894,7 +3903,7 @@ export class World3dService {
 
       // Character navigation compass / guide indicator
       if (this.guideIndicator) {
-        if (!this.guideTarget || !char) {
+        if (!this.guideTarget || !char || this.unlockCelebration) {
           this.guideIndicator.group.visible = false;
         } else {
           const spot = this.nodeSpot(this.guideTarget.nodeId);
@@ -3946,7 +3955,7 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
 
-      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      // Unlock celebration ring (magenta pulse over a just-unlocked node)
       this.updateUnlockCelebration(dt);
 
       this.renderer?.render(this.scene, cam);

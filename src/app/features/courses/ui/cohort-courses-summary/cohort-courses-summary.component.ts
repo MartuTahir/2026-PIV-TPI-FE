@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericCard, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
+import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { BlockState } from '../../../../core/utils/block-state';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -14,19 +22,28 @@ import {
   toAttendanceView,
   toEnrollmentView,
 } from '../../data-access/cohort-dashboard.view';
+import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
 const KEYS = 'dashboards.course.summary';
 
 /**
- * The enrollment and attendance cards of the cohort summary, with the numbers Courses counts.
- * Presentational: the page decides when to read and what state the request is in, and this only
- * draws it and asks to try again. A count of zero is drawn as 0; whatever Courses could not
- * calculate is explained in words and never drawn as 0.
+ * The enrollment and attendance sections of the cohort summary, with the numbers Courses counts.
+ * Each one is a closed section whose summary line carries its headline numbers; opening it shows
+ * all of them. Presentational: the page decides when to read and what state the request is in, and
+ * this only draws it and asks to try again. A failed read replaces both sections with one error,
+ * so it is on screen and not behind a closed section. A count of zero is drawn as 0; whatever
+ * Courses could not calculate is explained in words and never drawn as 0.
  */
 @Component({
   selector: 'app-cohort-courses-summary',
-  imports: [ErrorStateComponent, GenericCard, GenericSkeleton, GenericStat, TPipe],
+  imports: [
+    CohortSummarySectionComponent,
+    ErrorStateComponent,
+    GenericSkeleton,
+    GenericStat,
+    TPipe,
+  ],
   templateUrl: './cohort-courses-summary.component.html',
   styleUrl: './cohort-courses-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,4 +101,34 @@ export class CohortCoursesSummaryComponent {
   protected count(value: number): string {
     return this.numbers().format(value);
   }
+
+  /** Whether each section is open: both start closed and open on their own. */
+  protected readonly enrollmentOpen = signal(false);
+  protected readonly attendanceOpen = signal(false);
+
+  /** The line under the title while the section is closed: the numbers that matter most. */
+  protected readonly enrollmentSummary = computed<string>(() => {
+    this.i18n.lang();
+    const view = this.enrollment();
+    if (!view) {
+      return this.i18n.t(`${KEYS}.sectionLoading`);
+    }
+    return this.i18n.t(`${KEYS}.enrollment.summary`, {
+      validated: this.count(view.validated),
+      pending: this.count(view.pending),
+      withdrawn: this.count(view.withdrawn),
+    });
+  });
+
+  protected readonly attendanceSummary = computed<string>(() => {
+    this.i18n.lang();
+    const view = this.attendance();
+    if (!view) {
+      return this.i18n.t(`${KEYS}.sectionLoading`);
+    }
+    return this.i18n.t(`${KEYS}.attendance.summary`, {
+      average: this.attendanceAverage().value,
+      classes: this.count(view.classesGiven),
+    });
+  });
 }
