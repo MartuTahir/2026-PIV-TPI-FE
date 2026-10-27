@@ -54,6 +54,20 @@ describe('RegionalFormatService', () => {
     expect(service.time(INSTANT)).toBe('02:30 PM');
   });
 
+  it('shows the time with seconds in the pattern of SYS-03', () => {
+    expect(service.timeWithSeconds('2026-10-20T17:30:05Z')).toBe('14:30:05');
+
+    useSettings({ dateTimeFormat: 'dd/MM/yyyy hh:mm a', numberLocale: 'en-US' });
+
+    expect(service.timeWithSeconds('2026-10-20T17:30:05Z')).toBe('02:30:05 PM');
+  });
+
+  it('reads the day in the zone it is given instead of SYS-02', () => {
+    // Midnight UTC is still the previous day in Córdoba.
+    expect(service.date('2026-10-24T00:00:00Z')).toBe('23/10/2026');
+    expect(service.date('2026-10-24T00:00:00Z', 'UTC')).toBe('24/10/2026');
+  });
+
   it('moves the instant to the SYS-02 zone', () => {
     useSettings({ timeZone: 'UTC' });
 

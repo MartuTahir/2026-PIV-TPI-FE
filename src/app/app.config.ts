@@ -26,6 +26,7 @@ import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
+import { SystemSettingsService } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -51,6 +52,12 @@ export const appConfig: ApplicationConfig = {
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),
+    // Creates the system settings (SYS-01..08) at boot so they are requested as soon as the session
+    // is restored, not at the first date a screen formats. It does not wait for them: until they
+    // arrive every format uses the defaults.
+    provideAppInitializer(() => {
+      inject(SystemSettingsService);
+    }),
     // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and
     // apply their default theme/appearance to <html>) on every route. Without this
     // they're only created as a side effect of <generic-navbar>, which never renders

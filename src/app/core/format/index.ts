@@ -8,6 +8,7 @@ export {
   offsetAt,
   supportedLocale,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 export type { DateInput, NumberInput } from './regional-format';
 export { formatRelativeParts, formatRelativeTime, relativeTimeParts } from './relative-time';

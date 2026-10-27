@@ -10,6 +10,7 @@ import {
   formatAmount,
   formatInstant,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 
 /**
@@ -30,14 +31,19 @@ export class RegionalFormatService {
     return formatInstant(value, dateTimeFormat, numberLocale, timeZone);
   }
 
-  /** Day of an instant with the date part of SYS-03, e.g. `20/10/2026`. */
-  date(value: DateInput): string {
-    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+  /**
+   * Day of an instant with the date part of SYS-03, e.g. `20/10/2026`.
+   *
+   * @param timeZone IANA zone to read the day in instead of SYS-02 (`'UTC'` for a date stored
+   *   as midnight UTC)
+   */
+  date(value: DateInput, timeZone?: string): string {
+    const { dateTimeFormat, numberLocale, timeZone: systemZone } = this.systemSettings.settings();
     return formatInstant(
       value,
       datePartOf(dateTimeFormat),
       numberLocale,
-      timeZone,
+      timeZone ?? systemZone,
       FALLBACK_DATE_PATTERN,
     );
   }
@@ -51,6 +57,18 @@ export class RegionalFormatService {
       numberLocale,
       timeZone,
       FALLBACK_TIME_PATTERN,
+    );
+  }
+
+  /** Time of an instant with seconds, e.g. `14:30:05` (or `02:30:05 PM` if SYS-03 is 12h). */
+  timeWithSeconds(value: DateInput): string {
+    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+    return formatInstant(
+      value,
+      withSeconds(timePartOf(dateTimeFormat)),
+      numberLocale,
+      timeZone,
+      withSeconds(FALLBACK_TIME_PATTERN),
     );
   }
 

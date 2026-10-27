@@ -62,6 +62,14 @@ export function timePartOf(pattern: string): string {
 }
 
 /**
+ * Time part of a SYS-03 pattern with seconds: `HH:mm` → `HH:mm:ss`, `hh:mm a` → `hh:mm:ss a`.
+ * A pattern that already has seconds is returned as it is.
+ */
+export function withSeconds(timePattern: string): string {
+  return timePattern.includes('s') ? timePattern : timePattern.replace(/m+/, '$&:ss');
+}
+
+/**
  * Offset of an IANA time zone at one instant, in the `+HHmm` form Angular's `formatDate`
  * reads. Angular does not understand zone names: given "America/Argentina/Cordoba" it falls
  * back, silently, to the browser zone. Computing the offset per instant keeps daylight

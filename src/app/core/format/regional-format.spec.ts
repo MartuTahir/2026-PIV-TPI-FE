@@ -11,6 +11,7 @@ import {
   offsetAt,
   supportedLocale,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 
 const CORDOBA = 'America/Argentina/Cordoba';
@@ -47,6 +48,17 @@ describe('regional-format', () => {
     it('answers dd/MM/yyyy when no day, month and year are left', () => {
       expect(datePartOf('HH:mm')).toBe(FALLBACK_DATE_PATTERN);
       expect(datePartOf('')).toBe(FALLBACK_DATE_PATTERN);
+    });
+  });
+
+  describe('withSeconds', () => {
+    it('adds the seconds after the minutes of a 24-hour and a 12-hour time', () => {
+      expect(withSeconds('HH:mm')).toBe('HH:mm:ss');
+      expect(withSeconds('hh:mm a')).toBe('hh:mm:ss a');
+    });
+
+    it('keeps a time that already has seconds', () => {
+      expect(withSeconds('HH:mm:ss')).toBe('HH:mm:ss');
     });
   });
 
