@@ -38,10 +38,10 @@ type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
- * Without lost-lives data (`null`) nobody is a candidate: unknown is not a clean record.
+ * Without lost-lives data (`null`) the lives are not held against the row: an absent count means
+ * the source did not send it, not that a life was lost.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
-  // An absent lives count means the source did not send it, not that a life was lost.
   return (
     row.zone === 'p90' &&
     (row.lostLives === null || row.lostLives === 0) &&
