@@ -251,6 +251,7 @@ export const buildAttemptReview = (
     submitted: result.submitted,
     grade:
       result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale, i18n.locale()) : null,
+    manuallyAdjusted: feedback?.manuallyAdjusted === true,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     questions,

@@ -53,6 +53,11 @@ export interface AttemptReviewFeedback {
     teacherFeedback?: string | null;
     aiAssisted?: boolean;
   }[];
+  /**
+   * TODO-WIRE (10.6): whether a professor set the grade by hand. The backend does not confirm this
+   * field on the student's review yet; absent or null reads as not adjusted.
+   */
+  manuallyAdjusted?: boolean | null;
 }
 
 /** What the "Ver mis respuestas" screen shows: the attempt state plus a row per question. */
@@ -62,6 +67,8 @@ export interface AttemptReview {
   submitted: boolean;
   /** The final grade in the scale of the content, or null while there is none. */
   grade: string | null;
+  /** HU10.6: the professor set the grade by hand; the breakdown below stays as it was. */
+  manuallyAdjusted: boolean;
   scale: number;
   correctCount: number;
   questions: ReviewQuestion[];

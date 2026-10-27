@@ -118,6 +118,28 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
       : this.backTree();
   });
 
+  /**
+   * The theoretical delivery of an attempt (10.2): only a professor of the cohort sees it, and the
+   * screen it opens checks the same role again. The practical evidence link does not apply here.
+   */
+  readonly showsTeacherReview = computed(
+    () =>
+      this.canWrite() &&
+      this.snapshot()?.cohort.professorRole === 'PROFESSOR' &&
+      this.snapshot()?.challenge.type === 'THEORETICAL',
+  );
+
+  /** Opens the professor view of one delivered attempt, keeping the course it was opened from. */
+  openTeacherReview(attemptId: string): void {
+    const cohortId = this.context()?.cohortId;
+    void this.rectificationRouter.navigate(
+      ['/challenges/theoretical/teacher/attempts', attemptId],
+      {
+        queryParams: { cohortId },
+      },
+    );
+  }
+
   rectify(): void {
     const challengeId = this.context()?.challengeId;
     if (challengeId)

@@ -7451,7 +7451,8 @@
           "incorrect": "Incorreto",
           "penalized": "Incorreto, com penalidade",
           "pending": "Correção pendente"
-        }
+        },
+        "manuallyAdjusted": "Nota ajustada pelo professor"
       },
       "result": {
         "title": "Resultado",
@@ -21994,7 +21995,8 @@
     "correctOne": "{{ correct }} de {{ total }} pergunta correta",
     "correctMany": "{{ correct }} de {{ total }} perguntas corretas",
     "detail": "Detalhe por pergunta",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "manuallyAdjusted": "Nota ajustada pelo professor"
   },
   "quizList": {
     "gradeScaleRange": "0 a {{ max }}",
@@ -28593,6 +28595,91 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Entrega da tentativa",
+    "back": "Voltar às notas",
+    "loading": "Carregando a entrega...",
+    "loadErrorTitle": "Não foi possível abrir a entrega",
+    "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
+    "retry": "Tentar de novo",
+    "summary": "Resumo da entrega",
+    "student": "Aluno",
+    "studentUnknown": "Aluno sem nome disponível",
+    "status": {
+      "OPEN": "Em andamento",
+      "DEADLINE_PASSED": "Vencido sem entrega",
+      "UNDER_REVIEW": "Em correção",
+      "GRADED": "Avaliado",
+      "NO_ANSWERS": "Sem respostas",
+      "CORRECTION_EXPIRED": "Correção vencida",
+      "CLOSED_BY_ENGINE": "Fechado pelo motor",
+      "LATE_REJECTED": "Entrega tardia rejeitada"
+    },
+    "effectiveGrade": "Nota total efetiva",
+    "manuallyAdjusted": "Nota ajustada pelo professor",
+    "savedTitle": "Alterações salvas",
+    "saved": "A nota foi registrada no histórico de retificações.",
+    "questionsTitle": "Perguntas",
+    "answerHidden": "Esta entrega não mostra a chave das respostas.",
+    "question": "Pergunta {{ number }}",
+    "studentAnswer": "Resposta do aluno",
+    "answerKey": "Chave",
+    "points": "{{ obtained }} de {{ possible }}",
+    "pointsPending": "Sem pontuação de {{ possible }}",
+    "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
+    "feedback": "Devolução ao aluno",
+    "pointsLabel": "Pontuação (máximo {{ max }})",
+    "preview": {
+      "title": "Prévia da nota",
+      "pending": "Alterações não aplicadas",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "passingGained": "Com esta alteração a nota passa a aprovado.",
+      "passingLost": "Com esta alteração a nota passa a reprovado.",
+      "noChanges": "Sem alterações nas pontuações.",
+      "manualTitle": "A nota foi ajustada pelo professor",
+      "manualNote": "Alterar uma pergunta não modifica a nota ajustada. Esta prévia não muda a nota até que você corrija."
+    },
+    "rectify": {
+      "title": "Corrigir a nota"
+    },
+    "totalLabel": "Nota total (de {{ max }})",
+    "reasonLabel": "Motivo da alteração",
+    "reasonHint": "Opcional. Fica no histórico de retificações.",
+    "actions": {
+      "discard": "Descartar",
+      "correct": "Corrigir",
+      "saving": "Salvando..."
+    },
+    "rectifications": {
+      "title": "Histórico de retificações",
+      "loadError": "Não foi possível carregar o histórico",
+      "loadErrorText": "A nota ainda pode ser corrigida. Tente de novo para ver as retificações.",
+      "empty": "Ainda não houve retificações.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "sem motivo indicado",
+      "origin": {
+        "PER_QUESTION": "Pontuação de uma pergunta",
+        "TOTAL_ADJUSTMENT": "Nota total ajustada",
+        "RECALCULATION": "Recalculada",
+        "INTEGRITY": "Por integridade",
+        "OTHER": "Alteração de nota"
+      }
+    },
+    "errors": {
+      "title": "A correção não foi salva",
+      "invalid": "Verifique este dado.",
+      "saveFailed": "Não foi possível salvar as alterações. Verifique os dados e tente de novo.",
+      "pointsRange": "A pontuação tem que estar entre -{{ max }} e {{ max }}.",
+      "totalRange": "A nota total tem que estar entre 0 e {{ max }}.",
+      "noEvaluation": "Não foi possível identificar a avaliação desta entrega. Recarregue a página."
+    },
+    "leave": {
+      "title": "Sair com alterações não aplicadas",
+      "message": "Você tem alterações que não corrigiu. Se sair agora, elas se perdem.",
+      "confirm": "Sair mesmo assim",
+      "cancel": "Continuar editando"
     }
   }
 }

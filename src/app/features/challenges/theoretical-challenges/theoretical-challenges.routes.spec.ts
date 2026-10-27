@@ -28,6 +28,7 @@ const EXPECTED_TITLES: Record<string, string> = {
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/:attemptId/review': 'Mis respuestas',
+  'teacher/attempts/:attemptId': 'Entrega del intento',
   corrections: 'Corrección de preguntas abiertas',
   ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',

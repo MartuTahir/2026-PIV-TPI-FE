@@ -7451,7 +7451,8 @@
           "incorrect": "Incorrect",
           "penalized": "Incorrect, with a penalty",
           "pending": "Pending correction"
-        }
+        },
+        "manuallyAdjusted": "Grade adjusted by the professor"
       },
       "result": {
         "title": "Result",
@@ -21996,7 +21997,8 @@
     "correctOne": "{{ correct }} of {{ total }} question correct",
     "correctMany": "{{ correct }} of {{ total }} questions correct",
     "detail": "Detail by question",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "manuallyAdjusted": "Grade adjusted by the professor"
   },
   "quizList": {
     "gradeScaleRange": "0 to {{ max }}",
@@ -28595,6 +28597,91 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Attempt delivery",
+    "back": "Back to grades",
+    "loading": "Loading the delivery...",
+    "loadErrorTitle": "We could not open the delivery",
+    "loadError": "The theoretical challenges service did not respond. Try again in a while.",
+    "retry": "Retry",
+    "summary": "Delivery summary",
+    "student": "Student",
+    "studentUnknown": "Student without a name available",
+    "status": {
+      "OPEN": "In progress",
+      "DEADLINE_PASSED": "Expired without delivery",
+      "UNDER_REVIEW": "Under review",
+      "GRADED": "Graded",
+      "NO_ANSWERS": "No answers",
+      "CORRECTION_EXPIRED": "Correction expired",
+      "CLOSED_BY_ENGINE": "Closed by the engine",
+      "LATE_REJECTED": "Late delivery rejected"
+    },
+    "effectiveGrade": "Effective total grade",
+    "manuallyAdjusted": "Grade adjusted by the professor",
+    "savedTitle": "Changes saved",
+    "saved": "The grade was recorded in the rectification history.",
+    "questionsTitle": "Questions",
+    "answerHidden": "This delivery does not show the answer key.",
+    "question": "Question {{ number }}",
+    "studentAnswer": "Student answer",
+    "answerKey": "Key",
+    "points": "{{ obtained }} of {{ possible }}",
+    "pointsPending": "No points out of {{ possible }}",
+    "noCorrection": "This question has no correction that can be changed from here.",
+    "feedback": "Feedback to the student",
+    "pointsLabel": "Points (maximum {{ max }})",
+    "preview": {
+      "title": "Grade preview",
+      "pending": "Unapplied changes",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "passingGained": "With this change the grade becomes passing.",
+      "passingLost": "With this change the grade becomes failing.",
+      "noChanges": "No changes to the points.",
+      "manualTitle": "The professor adjusted the grade",
+      "manualNote": "Changing a question does not modify the adjusted grade. This preview does not change the grade until you correct it."
+    },
+    "rectify": {
+      "title": "Correct the grade"
+    },
+    "totalLabel": "Total grade (out of {{ max }})",
+    "reasonLabel": "Reason for the change",
+    "reasonHint": "Optional. It is kept in the rectification history.",
+    "actions": {
+      "discard": "Discard",
+      "correct": "Correct",
+      "saving": "Saving..."
+    },
+    "rectifications": {
+      "title": "Rectification history",
+      "loadError": "We could not load the history",
+      "loadErrorText": "The grade can still be corrected. Try again to see the rectifications.",
+      "empty": "There have been no rectifications yet.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "no reason given",
+      "origin": {
+        "PER_QUESTION": "Question points",
+        "TOTAL_ADJUSTMENT": "Total grade adjusted",
+        "RECALCULATION": "Recalculated",
+        "INTEGRITY": "Integrity",
+        "OTHER": "Grade change"
+      }
+    },
+    "errors": {
+      "title": "The correction was not saved",
+      "invalid": "Check this value.",
+      "saveFailed": "We could not save the changes. Check the data and try again.",
+      "pointsRange": "Points must be between -{{ max }} and {{ max }}.",
+      "totalRange": "The total grade must be between 0 and {{ max }}.",
+      "noEvaluation": "We could not identify the evaluation of this delivery. Reload the page."
+    },
+    "leave": {
+      "title": "Leave with unapplied changes",
+      "message": "You have changes you did not correct. If you leave now they are lost.",
+      "confirm": "Leave anyway",
+      "cancel": "Keep editing"
     }
   }
 }
