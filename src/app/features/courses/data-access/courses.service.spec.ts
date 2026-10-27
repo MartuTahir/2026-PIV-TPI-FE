@@ -305,6 +305,8 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe(
       '/course/course-cohorts/cohort-1/professors?page=0&size=20&sort=professorId,asc',
     );
+    // The assignment drawer shows the failure itself.
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the roster request when the cohort id is not available yet', () => {
