@@ -5,6 +5,7 @@ import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type { StudentCreditSummary } from '../../../shared/ai-credits/data-access/ai-credit.models';
 import type {
   CoursePool,
   CourseCreditScope,
@@ -36,6 +37,24 @@ export class CourseAiCreditsService {
       return q?.subjectId && q.cohortId
         ? {
             url: '/llm/courses/' + encodeURIComponent(q.cohortId) + '/ai-budget/credits',
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /**
+   * The signed-in student's own credits in a course (`GET /me/ai-consumption`). The identity comes
+   * from the session, so no student id is sent, and the answer has no USD.
+   */
+  myCreditsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<StudentCreditSummary | undefined> {
+    return this.http.resource<StudentCreditSummary>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: '/llm/me/ai-consumption',
+            params: { course_cohort_id: id },
             context: this.quiet(),
           }
         : undefined;

@@ -1,0 +1,51 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.balance {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The help sits beside the title, never inside the heading. */
+.title-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.title-help > h2 {
+  margin: 0;
+}
+
+/* What is left to use comes first and alone; what was received and used follows. */
+.main {
+  max-inline-size: 24rem;
+}
+
+.secondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  max-inline-size: 36rem;
+}
+
+.debt {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-weight: 600;
+}
+
+.updated {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

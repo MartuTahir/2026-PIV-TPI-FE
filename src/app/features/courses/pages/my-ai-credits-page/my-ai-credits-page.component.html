@@ -1,0 +1,56 @@
+<section class="page">
+  <app-course-tab-header
+    headingId="my-ai-credits-title"
+    [heading]="'myAiCredits.title' | t"
+    [description]="'myAiCredits.description' | t"
+  />
+  @if (summary.error(); as error) {
+    <app-error-state
+      [title]="'aiCredits.errors.title' | t"
+      [description]="errorMessage(error)"
+      [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+      (retry)="summary.reload()"
+    />
+  } @else if (data(); as mine) {
+    @if (showBalance()) {
+      <section class="balance" aria-labelledby="my-credits-balance">
+        <div class="title-help">
+          <h2 id="my-credits-balance">{{ 'myAiCredits.balanceTitle' | t }}</h2>
+          <app-help-hint [topic]="help.myAiCredits" />
+        </div>
+        <div class="main">
+          <generic-stat
+            [label]="'myAiCredits.available' | t"
+            [value]="credits(mine.balance.available)"
+            [hint]="'myAiCredits.availableHint' | t"
+          />
+        </div>
+        <div class="secondary">
+          <generic-stat
+            [label]="'myAiCredits.allocated' | t"
+            [value]="credits(mine.balance.allocated)"
+          />
+          <generic-stat
+            [label]="'myAiCredits.consumed' | t"
+            [value]="credits(mine.balance.consumed)"
+          />
+        </div>
+      </section>
+    }
+    @if (debt(); as amount) {
+      <p class="debt" role="status">{{ 'myAiCredits.debt' | t: { amount: amount } }}</p>
+    }
+    @if (showAvailability()) {
+      <app-credit-availability [availability]="mine.availability" [showInitialization]="false" />
+    }
+    <p class="updated">
+      {{
+        'myAiCredits.updated'
+          | t: { date: (mine.asOf | date: 'medium' : undefined : i18n.locale()) ?? '' }
+      }}
+    </p>
+  } @else {
+    <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+    <generic-skeleton variant="card" aria-hidden="true" />
+  }
+</section>

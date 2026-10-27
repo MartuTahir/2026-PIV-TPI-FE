@@ -257,11 +257,18 @@ export class CohortProfessorNavComponent {
       path: 'wellbeing',
       icon: 'heart',
     },
+    {
+      id: 'my-ai-credits',
+      label: 'courses.nav.myAiCredits',
+      path: 'my-ai-credits',
+      icon: 'star',
+    },
   ];
 
   readonly navTabs = computed(() => {
     if (this.isStudent()) {
-      return this.studentNavTabs;
+      // The student's AI credits exist only in a course with AI enabled.
+      return this.studentNavTabs.filter(tab => tab.id !== 'my-ai-credits' || this.aiEnabled());
     }
     return this.allNavTabs.filter(
       tab =>

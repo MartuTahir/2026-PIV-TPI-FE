@@ -28,7 +28,8 @@ export type CoursesHelpTopicId =
   | 'studentProgressStaff'
   | 'aiStudentAvailableCredits'
   | 'aiStudentCreditColumns'
-  | 'dashboardSummary';
+  | 'dashboardSummary'
+  | 'myAiCredits';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -266,6 +267,15 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.dashboardSummary.step1',
       'courses.help.dashboardSummary.step2',
       'courses.help.dashboardSummary.step3',
+    ],
+  },
+  myAiCredits: {
+    id: 'myAiCredits',
+    titleKey: 'courses.help.myAiCredits.title',
+    stepKeys: [
+      'courses.help.myAiCredits.step1',
+      'courses.help.myAiCredits.step2',
+      'courses.help.myAiCredits.step3',
     ],
   },
 };

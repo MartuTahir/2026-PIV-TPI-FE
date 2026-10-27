@@ -13798,6 +13798,12 @@
         "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
         "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
       },
+      "myAiCredits": {
+        "title": "Seus créditos de IA",
+        "step1": "Disponíveis: o que você ainda pode usar com a assistência de IA. O que você usou já está descontado.",
+        "step2": "Atribuídos: o total que a equipe docente te deu. Consumidos: o que você já usou.",
+        "step3": "Os créditos não são dinheiro: são o limite de quanto você pode usar a IA neste curso."
+      },
       "dashboardSummary": {
         "title": "Resumo da coorte",
         "step1": "O resumo reúne os números de toda a coorte em quatro blocos: matrículas, presença, progresso e XP semanal.",
@@ -14306,6 +14312,7 @@
       "participants": "Participantes",
       "attendance": "Presenças",
       "wellbeing": "Bem-estar",
+      "myAiCredits": "Meus créditos de IA",
       "grades": "Avaliações",
       "questionBank": "Banco de perguntas",
       "groups": "Grupos",
@@ -27377,6 +27384,17 @@
       "distributable": "Créditos disponíveis para distribuir",
       "unconfigured": "O orçamento da turma ainda não está configurado. As recargas estão indisponíveis."
     }
+  },
+  "myAiCredits": {
+    "title": "Meus créditos de IA",
+    "description": "Quanto você ainda tem para usar a assistência com IA neste curso.",
+    "balanceTitle": "Seu saldo",
+    "available": "Disponíveis",
+    "availableHint": "Créditos que você ainda pode usar.",
+    "allocated": "Atribuídos",
+    "consumed": "Consumidos",
+    "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
+    "updated": "Atualizado: {{ date }}"
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",

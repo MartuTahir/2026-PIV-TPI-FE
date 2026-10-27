@@ -213,4 +213,8 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SUMMARY_ROADMAP}/services/dashboard/DashboardProperties.java (L8-13 minimum sample)`,
     SUMMARY_OWNER,
   ],
+  myAiCredits: [
+    `${AI_CREDITS_CONTRACT} (STUDENT reads GET /me/ai-consumption without USD; available deducts consumed and reserved; credits are a budget, not money)`,
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
+  ],
 };

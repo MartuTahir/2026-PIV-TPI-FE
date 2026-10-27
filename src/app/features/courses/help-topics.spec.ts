@@ -43,6 +43,7 @@ describe('COURSES_HELP_TOPICS', () => {
       'invitationCode',
       'invitations',
       'lockedSections',
+      'myAiCredits',
       'participants',
       'qrAttendance',
       'restrictions',

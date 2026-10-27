@@ -13798,6 +13798,12 @@
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
         "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
       },
+      "myAiCredits": {
+        "title": "Your AI credits",
+        "step1": "Available: what you can still use with AI assistance. What you used is already deducted.",
+        "step2": "Allocated: the total the teaching team gave you. Consumed: what you already used.",
+        "step3": "Credits are not money: they are the limit of how much you can use AI in this course."
+      },
       "dashboardSummary": {
         "title": "Cohort summary",
         "step1": "The summary gathers the numbers of the whole cohort in four blocks: enrollment, attendance, progress and weekly XP.",
@@ -14306,6 +14312,7 @@
       "participants": "Participants",
       "attendance": "Attendance",
       "wellbeing": "Wellbeing",
+      "myAiCredits": "My AI credits",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -27377,6 +27384,17 @@
       "distributable": "Credits available to distribute",
       "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
     }
+  },
+  "myAiCredits": {
+    "title": "My AI credits",
+    "description": "How much you have left to use AI assistance in this course.",
+    "balanceTitle": "Your balance",
+    "available": "Available",
+    "availableHint": "Credits you can still use.",
+    "allocated": "Allocated",
+    "consumed": "Consumed",
+    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
+    "updated": "Updated: {{ date }}"
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",
