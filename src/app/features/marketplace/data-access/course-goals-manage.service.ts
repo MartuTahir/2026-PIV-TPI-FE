@@ -305,12 +305,14 @@ export class CourseGoalsManageService {
   }
 
   /**
-   * Creates a collective goal for a course cohort (as DRAFT or published immediately).
+   * Creates a collective goal for a course cohort (as DRAFT or published immediately). Quiet on
+   * failure: the new-goal form shows the refusal above the form and on its fields.
    */
   create(courseId: string, payload: GoalCreateRequest): Observable<GoalMutationResponse> {
     return this.httpService.post<GoalMutationResponse, GoalCreateRequest>(
       this.goalsBasePath(courseId),
       payload,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
