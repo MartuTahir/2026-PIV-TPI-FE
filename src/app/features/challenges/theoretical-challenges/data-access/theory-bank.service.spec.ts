@@ -233,7 +233,13 @@ describe('TheoryBankService', () => {
     expect(previewOptions.context).not.toBe(putOptions.context);
 
     service.deleteItem(42).subscribe();
-    expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    expect(httpStub.delete).toHaveBeenCalledWith(
+      '/theoretical-challenge/items/42',
+      expect.anything(),
+    );
+    // The bank page and the editor explain a failed deletion with their own message.
+    const deleteOptions = httpStub.delete.mock.calls.at(-1)?.[1] as { context: HttpContext };
+    expect(deleteOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads every page of a filter without the global toast, since the drawer shows it', () => {
