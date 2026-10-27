@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 /**
  * Survey payload type for mutation requests.
@@ -21,9 +21,13 @@ export class SurveysService {
 
   /**
    * Example reactive query using httpResource. Replace '/v1/surveys'
-   * with the real endpoint when it exists.
+   * with the real endpoint when it exists. Quiet on failure: the list page
+   * shows its own error callout with a retry.
    */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/surveys');
+  readonly items = this.httpService.resource<unknown[]>(() => ({
+    url: '/v1/surveys',
+    context: skipErrorToast(),
+  }));
 
   /**
    * Example imperative mutation.
