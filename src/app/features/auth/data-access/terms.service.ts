@@ -96,7 +96,7 @@ export class TermsService {
     }));
   }
 
-  /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13). */
+  /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13); its list shows its error. */
   myHistoryResource(
     page: () => number,
     pageSize: number = PAGE_SIZE.list,
@@ -104,6 +104,7 @@ export class TermsService {
     return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,
       params: { page: page(), size: pageSize },
+      context: skipErrorToast(),
     }));
   }
 
