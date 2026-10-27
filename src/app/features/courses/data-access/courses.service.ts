@@ -313,6 +313,7 @@ export class CoursesService {
     if (status) {
       params.set('status', status);
     }
+    // `quiet` skips the global toast, for a screen that shows the failure itself.
     return this.httpService
       .get<CourseCohortPageResponse>(
         `/course/course-cohorts/me?${params.toString()}`,
