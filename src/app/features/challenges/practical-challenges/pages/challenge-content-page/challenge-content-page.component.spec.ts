@@ -1512,7 +1512,7 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing, refactoring and the inline types for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing and refactoring for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
@@ -1524,7 +1524,11 @@ describe('ChallengeContentPageComponent', () => {
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
 
-    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(typeValues()).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
     expect(component.courseForm.controls.type.value).toBe(
       ChallengeType.AlgorithmsWithAutomaticTests,
     );
@@ -1736,6 +1740,36 @@ describe('ChallengeContentPageComponent', () => {
       { id: 'bug-1', lines: { from: 2, to: 3 } },
     ]);
     expect(files[2].content).toContain('# Suma');
+  });
+
+  it('authors an inline challenge on the main source of its language', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+      language: 'JAVASCRIPT',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/index.js', content: 'a\nb\nc\n' },
+    ];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.inlineSource()).toBe('a\nb\nc\n');
+
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
+      blanks: [],
+    });
+
+    const key = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('src/index.js');
   });
 
   it('adopts the refs of the template at seeding and those of the repository after a save', () => {

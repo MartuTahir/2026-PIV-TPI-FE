@@ -352,15 +352,15 @@ export const isSupportedModality = (value: string | null | undefined): value is 
 
 /**
  * Practical types a professor can create in a language: the workspace ones, then bug hunting and
- * code completion, which are solved in the browser and only offered in Java, the one language
- * practical accepts them in.
+ * code completion, which are solved in the browser and offered in every language that authors
+ * algorithms (all of them but SQL).
  * @param language programming language picked for the challenge
  * @returns the creatable types, algorithms first
  */
 export const creatablePracticalTypes = (language: string): readonly ChallengeType[] =>
-  language === String(ProgrammingLanguage.Java)
-    ? [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion]
-    : creatableTypesFor(language);
+  language === String(ProgrammingLanguage.Sql)
+    ? creatableTypesFor(language)
+    : [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion];
 
 /**
  * Indicates whether a practical type can be created in a language.

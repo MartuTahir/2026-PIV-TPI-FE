@@ -170,8 +170,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .map(language => ({ value: language.code, label: language.name })),
   );
   /**
-   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
-   * hunting, code completion) need Java.
+   * Types offered for the chosen language: bug fixing and refactoring need Java; the inline ones
+   * (bug hunting, code completion) take any language but SQL.
    */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -839,7 +839,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    // A language that does not offer the chosen type (an inline one outside Java, anything but a
+    // A language that does not offer the chosen type (bug fixing outside Java, anything but a
     // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
     // selector does not show.
     effect(() => {

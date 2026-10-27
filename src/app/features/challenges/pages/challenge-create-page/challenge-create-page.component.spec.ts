@@ -550,15 +550,25 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  it('falls back to algorithms when a language without bug fixing or the inline types is chosen', () => {
-    component.practicalType.set(PracticalChallengeType.CodeCompletion);
+  it('keeps the inline types and falls back to algorithms when a language without bug fixing is chosen', () => {
+    component.practicalType.set(PracticalChallengeType.BugFixing);
     component.programmingLanguage.set('JAVASCRIPT');
     fixture.detectChanges();
 
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
+      PracticalChallengeType.CodeCompletion,
     ]);
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  it('keeps an inline type when the language changes to another one that authors algorithms', () => {
+    component.practicalType.set(PracticalChallengeType.CodeCompletion);
+    component.programmingLanguage.set('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(component.practicalType()).toBe(PracticalChallengeType.CodeCompletion);
   });
 
   it('only reveals practical settings for new practical challenges', () => {
@@ -1710,6 +1720,8 @@ describe('ChallengeCreatePageComponent', () => {
     component.programmingLanguage.set('JAVASCRIPT');
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
     ]);
     fillRequired();
     component.onSubmit();
