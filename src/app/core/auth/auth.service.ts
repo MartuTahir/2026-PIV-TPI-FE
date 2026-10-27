@@ -353,8 +353,9 @@ export class AuthService {
     });
   }
 
+  /** The confirmation page explains its failure. */
   confirmSecondaryEmailLink(body: { token: string }): Observable<void> {
-    return this.http.post<void>(API.secondaryEmailConfirm, body);
+    return this.http.post<void>(API.secondaryEmailConfirm, body, { context: skipErrorToast() });
   }
 
   /** The reset screen explains its failure. */
