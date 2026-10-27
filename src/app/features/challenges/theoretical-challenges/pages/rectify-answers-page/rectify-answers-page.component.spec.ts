@@ -29,6 +29,7 @@ import {
   BulkRectifyPartialFailure,
   SettledCorrectionsService,
 } from '../../data-access/settled-corrections.service';
+import { fakeHttpResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RectifyAnswersPageComponent } from './rectify-answers-page.component';
 
 const answer = (overrides: Partial<SettledCorrectionAnswer> = {}): SettledCorrectionAnswer => ({
@@ -83,9 +84,11 @@ const suggestion = (suggestedPoints: number | null): CorrectionSuggestion => ({
 describe('RectifyAnswersPageComponent', () => {
   const routeParams = new Subject<ParamMap>();
   const queryParams = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-1' }));
-  const value = signal<SettledCorrectionAnswer[] | undefined>([]);
-  const loading = signal(false);
-  const error = signal<unknown>(undefined);
+  // Like the real `httpResource`, `value()` throws while `error()` is set.
+  const answers = fakeHttpResource<SettledCorrectionAnswer[] | undefined>([]);
+  const value = answers.value;
+  const loading = answers.isLoading;
+  const error = answers.error;
   const historyValue = signal<CorrectionHistoryEntry[]>([]);
   const historyLoading = signal(false);
   const historyError = signal<unknown>(undefined);
@@ -109,15 +112,10 @@ describe('RectifyAnswersPageComponent', () => {
     error: contentError,
     reload: contentReload,
   };
-  const reload = vi.fn();
+  const reload = answers.reload;
   const historyReload = vi.fn();
   const service = {
-    resource: vi.fn((_id: () => string | undefined) => ({
-      value,
-      isLoading: loading,
-      error,
-      reload,
-    })),
+    resource: vi.fn((_id: () => string | undefined) => answers),
     history: vi.fn(() => ({
       value: historyValue,
       isLoading: historyLoading,
@@ -309,13 +307,13 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('con apelación muestra solo las apelaciones de este contenido y oculta lo demás', () => {
-    const pending = signal<PendingAppeal[]>([
+    const pending = fakeHttpResource<PendingAppeal[]>([
       appeal({ appealId: 'ap-here', contentId: 'content-1' }),
       appeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
     ]);
     TestBed.overrideProvider(AppealQueueService, {
       useValue: {
-        pending: { value: pending, isLoading: signal(false), error: signal(undefined) },
+        pending,
         reload: vi.fn(),
       },
     });
