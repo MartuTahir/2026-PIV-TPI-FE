@@ -98,38 +98,8 @@ describe('ThreadAttachmentsCoordinator', () => {
 
   it('starts with empty signals', () => {
     expect(coordinator.attachmentUrls().size).toBe(0);
-    expect(coordinator.attachmentUrlFailures().size).toBe(0);
     expect(coordinator.attachmentUploads()).toEqual([]);
     expect(coordinator.isUploadingAttachments()).toBe(false);
-  });
-
-  describe('preview urls', () => {
-    it('pre-fetches download URLs for image attachments', () => {
-      coordinator.loadAttachmentPreviewUrls([sampleImageAttachment, sampleFileAttachment]);
-
-      expect(mockCommunityService.getAttachmentDownloadUrl).toHaveBeenCalledTimes(1);
-      expect(mockCommunityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-img-1');
-      expect(coordinator.attachmentUrls().get('att-img-1')).toBe('https://storage.local/att-1');
-      expect(coordinator.attachmentUrlFailures().has('att-img-1')).toBe(false);
-    });
-
-    it('records failure in attachmentUrlFailures when URL query fails', () => {
-      mockCommunityService.getAttachmentDownloadUrl.mockReturnValue(
-        throwError(() => new Error('Download URL forbidden')),
-      );
-
-      coordinator.loadAttachmentPreviewUrls([sampleImageAttachment]);
-
-      expect(coordinator.attachmentUrls().has('att-img-1')).toBe(false);
-      expect(coordinator.attachmentUrlFailures().has('att-img-1')).toBe(true);
-    });
-
-    it('does not re-fetch URLs already cached', () => {
-      coordinator.loadAttachmentPreviewUrls([sampleImageAttachment]);
-      coordinator.loadAttachmentPreviewUrls([sampleImageAttachment]);
-
-      expect(mockCommunityService.getAttachmentDownloadUrl).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('downloads', () => {

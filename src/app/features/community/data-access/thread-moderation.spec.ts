@@ -217,7 +217,7 @@ describe('ThreadModerationCoordinator', () => {
 
   describe('answer inline edit flow', () => {
     it('starts, cancels, and submits answer edit', () => {
-      expect(coordinator.startEditAnswer(sampleAnswer, false)).toBe(true);
+      expect(coordinator.startEditAnswer(sampleAnswer, false, false)).toBe(true);
       expect(coordinator.editingAnswerId()).toBe('ans-1');
       expect(coordinator.editAnswerContent()).toBe('Original Answer');
 
@@ -234,6 +234,47 @@ describe('ThreadModerationCoordinator', () => {
       );
       expect(onSuccess).toHaveBeenCalled();
       expect(coordinator.editingAnswerId()).toBeNull();
+    });
+
+    it('allows transitioning between edits when the current answer edit is pristine (not dirty)', () => {
+      const secondAnswer: ThreadAnswer = {
+        ...sampleAnswer,
+        id: 'ans-2',
+        contentMarkdown: 'Second Answer',
+      };
+
+      // 1. Open answer 1 for editing
+      expect(coordinator.startEditAnswer(sampleAnswer, false, false)).toBe(true);
+      expect(coordinator.editingAnswerId()).toBe('ans-1');
+      expect(coordinator.isAnswerEditDirty(sampleAnswer)).toBe(false);
+
+      // 2. Switching to post edit succeeds because answer 1 was not modified (pristine)
+      const warnSpy = vi.fn();
+      expect(coordinator.startEditPost(samplePost, false, warnSpy)).toBe(true);
+      expect(coordinator.isEditingPost()).toBe(true);
+      expect(coordinator.editingAnswerId()).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      coordinator.cancelEditPost();
+
+      // 3. Open answer 1 again
+      expect(coordinator.startEditAnswer(sampleAnswer, false, false)).toBe(true);
+      expect(coordinator.editingAnswerId()).toBe('ans-1');
+
+      // 4. Switching to answer 2 succeeds because answer 1 was not modified
+      expect(coordinator.startEditAnswer(secondAnswer, false, false, warnSpy)).toBe(true);
+      expect(coordinator.editingAnswerId()).toBe('ans-2');
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      // 5. If answer 2 is modified (dirty), switching to another edit triggers warning and is blocked
+      coordinator.editAnswerContent.set('Dirty answer 2 content');
+      expect(coordinator.isAnswerEditDirty(secondAnswer)).toBe(true);
+
+      expect(coordinator.startEditPost(samplePost, true, warnSpy)).toBe(false);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+
+      expect(coordinator.startEditAnswer(sampleAnswer, false, true, warnSpy)).toBe(false);
+      expect(warnSpy).toHaveBeenCalledTimes(2);
     });
   });
 

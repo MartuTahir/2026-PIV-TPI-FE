@@ -24,9 +24,6 @@ export class ThreadAttachmentsCoordinator {
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
 
-  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
-  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
-
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
 
@@ -45,7 +42,6 @@ export class ThreadAttachmentsCoordinator {
   /** Resets state between threads or navigations. */
   reset(): void {
     this.attachmentUrls.set(new Map());
-    this.attachmentUrlFailures.set(new Set());
     this.attachmentUploads.set([]);
     this.isUploadingAttachments.set(false);
     this.nextAttachmentUploadId = 0;
@@ -58,28 +54,6 @@ export class ThreadAttachmentsCoordinator {
       this.toastService.dismiss(id);
     }
     this.toastIds.clear();
-  }
-
-  /**
-   * Pre-fetches download URLs for image attachments to render inline thumbnails.
-   */
-  loadAttachmentPreviewUrls(attachments: readonly PostAttachment[]): void {
-    for (const att of attachments) {
-      const isImg = att.filename ? attachmentPreviewKind(att.filename) === 'image' : false;
-      if (isImg && !this.attachmentUrls().has(att.id)) {
-        this.communityService
-          .getAttachmentDownloadUrl(att.id)
-          .pipe(this.untilDestroyed())
-          .subscribe({
-            next: res => {
-              this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
-            },
-            error: () => {
-              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
-            },
-          });
-      }
-    }
   }
 
   /**
@@ -113,17 +87,11 @@ export class ThreadAttachmentsCoordinator {
   /**
    * Handles download request from the attachments component.
    */
-  onDownloadAttachment(
-    attachment: PostAttachment,
-    triggerDownload?: (url: string, filename: string) => void,
-  ): void {
+  onDownloadAttachment(attachment: PostAttachment): void {
     const filename = getAttachmentDisplayName(attachment);
     const cachedUrl = this.attachmentUrls().get(attachment.id);
-    const download =
-      triggerDownload ??
-      ((url: string, file: string): void => this.triggerBrowserDownload(url, file));
     if (cachedUrl) {
-      download(cachedUrl, filename);
+      this.triggerBrowserDownload(cachedUrl, filename);
       return;
     }
 
@@ -133,7 +101,7 @@ export class ThreadAttachmentsCoordinator {
       .subscribe({
         next: res => {
           this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
-          download(res.url, filename);
+          this.triggerBrowserDownload(res.url, filename);
         },
         error: () => {
           this.showToast('error', this.i18n.t('community.thread.attachments.downloadError'));

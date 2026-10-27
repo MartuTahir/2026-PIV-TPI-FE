@@ -1180,7 +1180,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const downloadSpy = vi
-      .spyOn(component, 'triggerBrowserDownload')
+      .spyOn(component.attachments, 'triggerBrowserDownload')
       .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);

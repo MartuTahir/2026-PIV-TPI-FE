@@ -153,9 +153,9 @@ export class ThreadModerationCoordinator {
     return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
   }
 
-  startEditPost(post: PostDetail, onUnsavedWarning?: () => void): boolean {
+  startEditPost(post: PostDetail, isAnswerDirty = false, onUnsavedWarning?: () => void): boolean {
     if (this.isEditingPost()) return false;
-    if (this.editingAnswerId()) {
+    if (isAnswerDirty) {
       onUnsavedWarning?.();
       return false;
     }
@@ -216,11 +216,12 @@ export class ThreadModerationCoordinator {
   startEditAnswer(
     answer: ThreadAnswer,
     isPostDirty: boolean,
+    isAnswerDirty = false,
     onUnsavedWarning?: () => void,
   ): boolean {
     if (this.editingAnswerId() === answer.id) return false;
 
-    if (isPostDirty || (this.editingAnswerId() && this.editingAnswerId() !== answer.id)) {
+    if (isPostDirty || (isAnswerDirty && this.editingAnswerId() !== answer.id)) {
       onUnsavedWarning?.();
       return false;
     }

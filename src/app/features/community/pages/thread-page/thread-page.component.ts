@@ -166,8 +166,6 @@ export class ThreadPageComponent implements OnInit {
   /** Signed download URLs already obtained, keyed by attachment id, reused by «Descargar». */
   readonly attachmentUrls = this.attachments.attachmentUrls;
 
-  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
-  readonly attachmentUrlFailures = this.attachments.attachmentUrlFailures;
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = this.attachments.attachmentUploads;
 
@@ -222,8 +220,6 @@ export class ThreadPageComponent implements OnInit {
    */
   readonly agentAnnouncement = this.agent.agentAnnouncement;
 
-  /** Reads left while waiting for the agent, so a note that never arrives stops the polling. */
-  private readonly agentChecksLeft = this.agent.agentChecksLeft;
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
   /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
@@ -591,7 +587,7 @@ export class ThreadPageComponent implements OnInit {
   startEditPost(): void {
     const p = this.post();
     if (!p) return;
-    const started = this.moderation.startEditPost(p, () => {
+    const started = this.moderation.startEditPost(p, this.isAnswerEditDirty(), () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
     });
     if (!started) return;
@@ -651,9 +647,14 @@ export class ThreadPageComponent implements OnInit {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
-    const started = this.moderation.startEditAnswer(answer, this.isPostEditDirty(), () => {
-      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
-    });
+    const started = this.moderation.startEditAnswer(
+      answer,
+      this.isPostEditDirty(),
+      this.isAnswerEditDirty(),
+      () => {
+        this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
+      },
+    );
     if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
@@ -774,7 +775,6 @@ export class ThreadPageComponent implements OnInit {
   confirmDelete(): void {
     this.moderation.confirmDelete(
       _id => {
-        this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
         // Untracked toast: it must outlive the thread, which is left for the forum feed.
         this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
         void this.router.navigate(['/courses', this.cohortId(), 'community'], {
@@ -1387,44 +1387,6 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Resolves a user-facing error message for failed teacher validation operations.
-   */
-  private resolveValidateError(error: unknown): string {
-    return this.reactions.resolveValidateError(error);
-  }
-
-  /**
-   * Resolves a user-facing error message for failed solution acceptance.
-   */
-  private resolveAcceptError(error: unknown): string {
-    return this.reactions.resolveAcceptError(error);
-  }
-
-  /**
-   * Resolves a user-facing error message for failed inline edit operations.
-   */
-  private resolveEditError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = error.slug ?? type.split('/').pop() ?? '';
-      if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
-        return this.i18n.t('community.thread.edit.errors.validationFailed');
-      }
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.edit.error');
-  }
-
-  /**
    * Resolves a user-facing error message for failed delete operations.
    */
   private resolveDeleteError(error: unknown): string {
@@ -1469,38 +1431,10 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
-   * the download endpoint (signed the same way). The detail sends it for everything else.
-   */
-  private loadUploadedAttachmentPreview(attachment: PostAttachment): void {
-    this.attachments.loadUploadedAttachmentPreview(attachment, previewUrl => {
-      this.post.update(post =>
-        post
-          ? {
-              ...post,
-              attachments: post.attachments.map(item =>
-                item.id === attachment.id ? { ...item, previewUrl } : item,
-              ),
-            }
-          : post,
-      );
-    });
-  }
-
-  /**
    * Handles download request from the attachments component.
    */
   onDownloadAttachment(attachment: PostAttachment): void {
-    this.attachments.onDownloadAttachment(attachment, (url, filename) => {
-      this.triggerBrowserDownload(url, filename);
-    });
-  }
-
-  /**
-   * Triggers browser download by dynamically creating and clicking an anchor element.
-   */
-  triggerBrowserDownload(url: string, filename: string): void {
-    this.attachments.triggerBrowserDownload(url, filename);
+    this.attachments.onDownloadAttachment(attachment);
   }
 
   /**
