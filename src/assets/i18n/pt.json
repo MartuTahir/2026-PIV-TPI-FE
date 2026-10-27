@@ -3439,6 +3439,7 @@
       "deleteDialogTitle": "Remover este selo?",
       "deleteDialogMessage": "«{{ name }}» deixará de ser concedida aos alunos. As insígnias que eles já ganharam são mantidas.",
       "deleteConfirm": "Excluir",
+      "perNodeDescription": "Insígnia por nó: é concedida ao concluir o nó escolhido.",
       "description": "Descrição",
       "save": "Salvar alterações",
       "saving": "Salvando…",

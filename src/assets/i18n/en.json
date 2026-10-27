@@ -3439,6 +3439,7 @@
       "deleteDialogTitle": "Delete this badge?",
       "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
       "deleteConfirm": "Delete",
+      "perNodeDescription": "Per-node badge: awarded on completing the chosen node.",
       "description": "Description",
       "save": "Save changes",
       "saving": "Saving…",

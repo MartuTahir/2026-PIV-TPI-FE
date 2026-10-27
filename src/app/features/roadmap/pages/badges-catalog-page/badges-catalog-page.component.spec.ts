@@ -8,7 +8,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
-import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
+import {
+  BadgeCatalog,
+  BadgeCriterion,
+  BadgeType,
+  describeBadge,
+} from '../../data-access/badges/badges.models';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -668,6 +673,25 @@ describe('BadgesCatalogPageComponent', () => {
       expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
         'Editar la insignia Experto en funcines',
       );
+    });
+
+    it('shows a description built from the rule in the active language, not the stored text', async () => {
+      const built = { ...PER_NODE_BADGE, description: describeBadge(PER_NODE_BADGE) };
+      await open([built]);
+
+      const text = harness.routeNativeElement!.textContent ?? '';
+
+      expect(text).toContain('Insignia por nodo: se otorga al completar el nodo elegido.');
+      expect(text).not.toContain(describeBadge(PER_NODE_BADGE));
+    });
+
+    it('opens the edit form blank for a built description, so it is built again on save', async () => {
+      const built = { ...PER_NODE_BADGE, description: describeBadge(PER_NODE_BADGE) };
+      const comp = await open([built]);
+
+      comp.startEdit(built);
+
+      expect(comp.description()).toBe('');
     });
 
     it('opens the form with the name, description and icon of the badge', async () => {

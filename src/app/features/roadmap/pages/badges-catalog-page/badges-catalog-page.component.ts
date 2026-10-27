@@ -49,6 +49,7 @@ import {
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
   isBadgeEditable,
+  isBuiltDescription,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -321,7 +322,9 @@ export class BadgesCatalogPageComponent {
     this.cancelForm();
     this.editing.set(badge);
     this.name.set(badge.name);
-    this.description.set(badge.description ?? '');
+    // A description built from the rule is not the teacher's text: left blank, it is built again
+    // on save, so a teacher reading another language is not handed the stored Spanish to keep.
+    this.description.set(isBuiltDescription(badge) ? '' : (badge.description ?? ''));
     // The backend stores the icon code in upper case; the picker's keys are lower case. A code
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
@@ -509,6 +512,21 @@ export class BadgesCatalogPageComponent {
   protected criterionLabel(c: BadgeCriterion): string {
     this.i18n.lang();
     return this.i18n.t(`badges.criteria.${c}`);
+  }
+
+  /**
+   * Description of a card: the teacher's own text as written, or the one built from the rule in
+   * the active language (the stored one is fixed Spanish).
+   */
+  protected descriptionOf(badge: BadgeCatalog): string {
+    if (!isBuiltDescription(badge)) return badge.description;
+    this.i18n.lang();
+    if (badge.type === 'PER_NODE') return this.i18n.t('badges.catalog.perNodeDescription');
+    if (!badge.criterion) return '';
+    const label = this.criterionLabel(badge.criterion);
+    return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
+      ? `${label}: ${badge.valueCriterion}`
+      : label;
   }
 
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {

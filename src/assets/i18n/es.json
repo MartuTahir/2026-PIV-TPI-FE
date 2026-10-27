@@ -3439,6 +3439,7 @@
       "deleteDialogTitle": "¿Eliminar esta insignia?",
       "deleteDialogMessage": "«{{ name }}» dejará de otorgarse a los alumnos. Las insignias que ya ganaron se conservan.",
       "deleteConfirm": "Eliminar",
+      "perNodeDescription": "Insignia por nodo: se otorga al completar el nodo elegido.",
       "description": "Descripción",
       "save": "Guardar cambios",
       "saving": "Guardando…",

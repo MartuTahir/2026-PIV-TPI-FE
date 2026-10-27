@@ -131,3 +131,15 @@ export function describeBadge(
   }
   return CRITERION_LABEL[dto.criterion];
 }
+
+/**
+ * Whether a badge's description is the one {@link describeBadge} built from its rule (fixed
+ * Spanish, stored by the backend as it is) or none, rather than one a teacher wrote. Such a
+ * description is shown in the active language instead of the stored text.
+ */
+export function isBuiltDescription(
+  badge: Pick<BadgeCatalog, 'type' | 'criterion' | 'valueCriterion' | 'description'>,
+): boolean {
+  const description = badge.description?.trim() ?? '';
+  return description === '' || description === describeBadge(badge);
+}
