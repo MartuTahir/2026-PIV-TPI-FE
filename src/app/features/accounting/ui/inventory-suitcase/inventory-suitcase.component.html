@@ -34,7 +34,7 @@
             {{ row.section.labelKey | t }}
           </generic-badge>
           <small>
-            {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
+            {{ rowHint(row.row) | t: { scope: (row.section.labelKey | t) } }}
           </small>
         </div>
         <div class="slots">

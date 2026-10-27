@@ -114,6 +114,7 @@ describe('WalletInventoryPanelComponent', () => {
           remainingUses: 1,
           instanceIds: ['new', 'old'],
           instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+          instanceRows: { new: 'PRACTICAL', old: 'PRACTICAL' },
         },
       ],
     });

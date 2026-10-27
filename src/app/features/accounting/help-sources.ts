@@ -37,6 +37,9 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (canEquipIn)',
     'defined by Melina Abril (Equipamiento screen), 2026-10-23',
     'step 2 names the items for all challenges "generales", as the rows say: approved by Ismael Ceballos (Accounting), 2026-10-24',
+    'tpi-accounting#395@ad732af4:src/main/java/ar/edu/utn/frc/tup/p4/entity/inventory/EquipmentRow.java (admits: general items only in PRACTICAL or THEORETICAL, NO_EXAMS only in EXERCISES_ONLY)',
+    'tpi-accounting#395@ad732af4:src/main/java/ar/edu/utn/frc/tup/p4/services/impl/inventory/ChallengeItemSelector.java (isApplicable: the row decides the challenges, EXERCISES_ONLY in any one that is not an exam)',
+    'step 2 rewritten for the equipment rows of tpi-accounting#395, as asked by Flor Colombetti (Accounting), 2026-10-26',
   ],
   equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
   itemUse: [

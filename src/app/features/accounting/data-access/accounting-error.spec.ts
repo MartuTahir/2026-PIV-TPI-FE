@@ -224,6 +224,15 @@ describe('equipmentRejectionKey', () => {
     );
   });
 
+  it('has its own message for an item put in a row that does not take it', () => {
+    expect(equipmentRejectionKey([{ code: 'ACCOUNTING_ITEM_ROW_NOT_ALLOWED' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
+    );
+    expect(equipmentRejectionKey([{ reason: 'ROW_NOT_ALLOWED' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
+    );
+  });
+
   it('uses the general message for mixed, unknown or missing codes', () => {
     expect(
       equipmentRejectionKey([

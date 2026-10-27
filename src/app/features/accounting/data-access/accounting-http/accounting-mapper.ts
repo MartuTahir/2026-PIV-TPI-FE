@@ -65,6 +65,12 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
           [instance.itemInstanceId]: instance.createdDatetime,
         };
       }
+      if (instance.equippedRow) {
+        existing.instanceRows = {
+          ...existing.instanceRows,
+          [instance.itemInstanceId]: instance.equippedRow,
+        };
+      }
       continue;
     }
     grouped.set(id, {
@@ -80,6 +86,9 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       instanceIds: [instance.itemInstanceId],
       ...(instance.createdDatetime
         ? { instanceCreated: { [instance.itemInstanceId]: instance.createdDatetime } }
+        : {}),
+      ...(instance.equippedRow
+        ? { instanceRows: { [instance.itemInstanceId]: instance.equippedRow } }
         : {}),
     });
   }

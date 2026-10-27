@@ -2,6 +2,7 @@ import type { AccountingItem, ItemScope } from '../../../accounting/data-access/
 import { backendItemsToAccountingItems } from '../../../accounting/data-access/accounting-http/accounting-mapper';
 import type {
   BackendChallengeScope,
+  BackendEquipSelectionItem,
   BackendEquipSummaryItem,
   BackendItemStatus,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -9,8 +10,10 @@ import {
   canEquipIn,
   fitsBackpack,
   isEquippable,
+  rowsOf,
+  selectionWithRows,
   unitIds,
-  type BagRow,
+  type UnitToPlace,
 } from '../../../accounting/data-access/equip-layout';
 import type { InventoryItemView } from './inventory.models';
 
@@ -19,11 +22,12 @@ import type { InventoryItemView } from './inventory.models';
  * (rows by scope, at most nine units), read from its own code so both screens always agree.
  *
  * The student picks units into a selection and the whole selection is saved at once: Accounting
- * keeps EQUIPPED exactly the instances it is given.
+ * keeps EQUIPPED exactly the instances it is given, each in its row. This screen does not show
+ * rows, so a unit keeps the row Accounting has for it and a new one takes the first free row.
  */
 
-/** Type of challenge the student equips for; `ANY` shows every item. */
-export type EquipmentFilter = 'ANY' | BagRow;
+/** Type of challenge the student equips for, named after its scope; `ANY` shows every item. */
+export type EquipmentFilter = 'ANY' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 /** Instance ids picked to be equipped. Never mutated: a change builds a new set. */
 export type EquipmentSelection = ReadonlySet<string>;
@@ -78,9 +82,9 @@ export function equippedIds(items: readonly InventoryItemView[]): EquipmentSelec
   return new Set(items.filter(item => item.status === 'EQUIPPED').map(item => item.itemInstanceId));
 }
 
-/** True when an item is used in a challenge of this type. */
+/** True when an item is used in a challenge of this type: it can go in the row of that type. */
 export function fitsFilter(stack: AccountingItem, filter: EquipmentFilter): boolean {
-  return filter === 'ANY' || canEquipIn(stack.scope, filter);
+  return filter === 'ANY' || canEquipIn(stack.scope, rowsOf(filter)[0]);
 }
 
 /** Units of an item that are picked. */
@@ -188,9 +192,12 @@ export function sameSelection(a: EquipmentSelection, b: EquipmentSelection): boo
  * units taken out). A save replaces everything that is equipped, so building it from an older
  * read would unequip, without a word, what was equipped from another tab in the meantime.
  *
+ * Each unit is sent with its row: one already equipped keeps the row Accounting has for it, and
+ * one added here takes the first free row it fits (`selectionWithRows`).
+ *
  * `fits` is false when the team that results would not fit the backpack because of units added
- * on this screen (something else was equipped elsewhere meanwhile). A save that only takes units
- * out always fits.
+ * on this screen (something else was equipped elsewhere meanwhile); `items` is then empty. A save
+ * that only takes units out always fits.
  *
  * A unit the student added that Accounting no longer lists as pickable (a challenge reserved it,
  * it was consumed) is not sent: the save would come back with it rejected and a team that
@@ -204,7 +211,7 @@ export function onTopOfEquipped(
   fresh: readonly BackendEquipSummaryItem[],
   shown: EquipmentSelection,
   selection: EquipmentSelection,
-): { ids: string[]; fits: boolean; gone: number } {
+): { items: BackendEquipSelectionItem[]; fits: boolean; gone: number } {
   const removed = new Set([...shown].filter(id => !selection.has(id)));
   const pickableNow = new Set(
     fresh.filter(item => PICKABLE_STATUSES.includes(item.status)).map(item => item.itemInstanceId),
@@ -221,13 +228,24 @@ export function onTopOfEquipped(
   for (const stack of backendItemsToAccountingItems(pickable)) {
     for (const id of unitIds(stack)) scopeById.set(id, stack.scope);
   }
-  const scopes = [...ids].flatMap(id => {
-    const scope = scopeById.get(id);
-    return scope && isEquippable(scope) ? [scope] : [];
-  });
+  const rowById = new Map(fresh.map(item => [item.itemInstanceId, item.equippedRow ?? null]));
+  const units: UnitToPlace[] = [];
+  // A unit whose scope this screen does not know keeps the row Accounting has for it, so a save
+  // never unequips it; without a row there is nowhere to send it.
+  const strays: BackendEquipSelectionItem[] = [];
+  for (const instanceId of ids) {
+    const scope = scopeById.get(instanceId);
+    const row = rowById.get(instanceId) ?? null;
+    if (scope && isEquippable(scope)) {
+      units.push({ instanceId, scope, row });
+    } else if (row) {
+      strays.push({ itemInstanceId: instanceId, row });
+    }
+  }
+  const placed = selectionWithRows(units);
   return {
-    ids: [...ids],
-    fits: added.length === 0 || fitsBackpack(scopes),
+    items: placed ? [...placed, ...strays] : [],
+    fits: placed !== null,
     gone: wanted.length - added.length,
   };
 }
@@ -238,9 +256,9 @@ export function onTopOfEquipped(
  */
 export function withEquipped(
   items: readonly InventoryItemView[],
-  equipped: readonly string[],
+  equipped: readonly BackendEquipSelectionItem[],
 ): InventoryItemView[] {
-  const on = new Set(equipped);
+  const on = new Set(equipped.map(item => item.itemInstanceId));
   return items.map(item => {
     if (!PICKABLE_STATUSES.includes(item.status)) return item;
     const status = on.has(item.itemInstanceId) ? 'EQUIPPED' : 'AVAILABLE';

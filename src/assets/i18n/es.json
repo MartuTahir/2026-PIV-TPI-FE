@@ -13050,7 +13050,7 @@
       },
       "NO_EXAMS": {
         "label": "Accesorios",
-        "description": "Todavía no se usan en ningún desafío"
+        "description": "Sirven en cualquier desafío que no sea un examen"
       },
       "OTHER": {
         "label": "Otro alcance",
@@ -13087,6 +13087,7 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "rowHint": "Ítems de {{ scope }} o generales",
+      "rowHintOnly": "Solo ítems de {{ scope }}",
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
@@ -13102,7 +13103,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -13286,7 +13288,7 @@
       "available": {
         "title": "Ítems disponibles",
         "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
+        "step2": "La fila decide en qué desafíos se usa el ítem: Prácticos en los prácticos, Teóricos en los teóricos y Accesorios en cualquier desafío que no sea un examen. Los generales, que sirven en todos los desafíos, van en Prácticos o en Teóricos.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {

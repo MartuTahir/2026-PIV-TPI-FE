@@ -13050,7 +13050,7 @@
       },
       "NO_EXAMS": {
         "label": "Acessórios",
-        "description": "Ainda não são usados em nenhum desafio"
+        "description": "Servem em qualquer desafio que não seja uma prova"
       },
       "OTHER": {
         "label": "Outro escopo",
@@ -13087,6 +13087,7 @@
       "slotsUsed": "{{ count }} slots ocupados",
       "slotsUsedOne": "1 slot ocupado",
       "rowHint": "Itens de {{ scope }} ou gerais",
+      "rowHintOnly": "Só itens de {{ scope }}",
       "slotWith": "{{ item }} em {{ scope }}",
       "remove": "Remover",
       "equip": "Equipar",
@@ -13102,7 +13103,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Alguns itens não puderam ser equipados porque estão reservados para um desafio ou já foram usados.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Alguns itens não são seus e não foram equipados.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Alguns itens ainda não podem ser equipados porque sua compra não foi confirmada."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Alguns itens ainda não podem ser equipados porque sua compra não foi confirmada.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Alguns itens não foram equipados porque essa linha não os aceita. Tente colocá-los em outra linha."
       },
       "filters": {
         "title": "Itens disponíveis",
@@ -13286,7 +13288,7 @@
       "available": {
         "title": "Itens disponíveis",
         "step1": "A cor da borda indica o tipo de desafio do item: vermelho para práticos, azul para teóricos e amarelo para acessórios ou todos os desafios.",
-        "step2": "Cada item vai na linha do seu tipo. Os gerais, que servem em todos os desafios, entram em qualquer linha.",
+        "step2": "A linha decide em quais desafios o item é usado: Práticos nos práticos, Teóricos nos teóricos e Acessórios em qualquer desafio que não seja uma prova. Os gerais, que servem em todos os desafios, vão em Práticos ou em Teóricos.",
         "step3": "Usos são as vezes que um item pode ser gasto. Quando acabam, ele desaparece do seu inventário."
       },
       "equip": {

@@ -5,14 +5,16 @@ import { vi } from 'vitest';
 import { GenericPagination, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
+import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
+import { unitIds, type BagRow } from '../../data-access/equip-layout';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
-  let selection: ReturnType<typeof vi.fn<(ids: string[]) => void>>;
+  let selection: ReturnType<typeof vi.fn<(items: BackendEquipSelectionItem[]) => void>>;
   const [course] = COURSES_FIXTURE;
 
   const show = (value: CourseAccounting): void => {
@@ -83,6 +85,11 @@ describe('EconomyInventoryComponent', () => {
     quantity: 1,
     ...extra,
   });
+  /** An item as Accounting reports it EQUIPPED: every unit in `row`. */
+  const equippedIn = (equipped: AccountingItem, row: BagRow): AccountingItem => ({
+    ...equipped,
+    instanceRows: Object.fromEntries(unitIds(equipped).map(id => [id, row])),
+  });
 
   beforeEach(async () => {
     localStorage.clear();
@@ -92,7 +99,7 @@ describe('EconomyInventoryComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
     host = fixture.nativeElement as HTMLElement;
-    selection = vi.fn<(ids: string[]) => void>();
+    selection = vi.fn<(items: BackendEquipSelectionItem[]) => void>();
     fixture.componentInstance.selectionChange.subscribe(selection);
     show(course);
   });
@@ -139,7 +146,12 @@ describe('EconomyInventoryComponent', () => {
     show({
       ...course,
       reservedItems: [],
-      equippedItems: [item('shield', { name: 'Escudo', quantity: 1, instanceIds: ['only'] })],
+      equippedItems: [
+        equippedIn(
+          item('shield', { name: 'Escudo', quantity: 1, instanceIds: ['only'] }),
+          'PRACTICAL',
+        ),
+      ],
     });
 
     expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
@@ -147,6 +159,9 @@ describe('EconomyInventoryComponent', () => {
 
   it('says each row takes the items of its kind and the ones for any challenge', () => {
     expect(rows()[0].textContent).toContain('Ítems de Prácticos o generales');
+    expect(rows()[1].textContent).toContain('Ítems de Teóricos o generales');
+    expect(rows()[2].textContent).toContain('Solo ítems de Accesorios');
+    expect(rows()[2].textContent).not.toContain('generales');
   });
 
   it('has three rows of three slots: Prácticos, Teóricos and Accesorios', () => {
@@ -181,9 +196,11 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(1)')).toContain('Caja de herramientas');
     expect(poolTile('Caja de herramientas')?.textContent).not.toContain('×');
     expect(selection).toHaveBeenCalledTimes(1);
-    const [ids] = selection.mock.calls[0];
-    expect(ids.length).toBe(4);
-    expect(ids.filter(id => id.startsWith('ang-11#')).length).toBe(1);
+    const [items] = selection.mock.calls[0];
+    expect(items.length).toBe(4);
+    expect(items.filter(item => item.itemInstanceId.startsWith('ang-11#'))).toEqual([
+      { itemInstanceId: 'ang-11#0', row: 'PRACTICAL' },
+    ]);
   });
 
   it('places the picked item in the free slot the student presses', () => {
@@ -307,14 +324,17 @@ describe('EconomyInventoryComponent', () => {
       ...course,
       unlockedItems: [],
       equippedItems: [
-        item('shields', {
-          name: 'Escudo',
-          effect: 'ABSORB_FAILURE',
-          quantity: 2,
-          remainingUses: 1,
-          instanceIds: ['new', 'old'],
-          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
-        }),
+        equippedIn(
+          item('shields', {
+            name: 'Escudo',
+            effect: 'ABSORB_FAILURE',
+            quantity: 2,
+            remainingUses: 1,
+            instanceIds: ['new', 'old'],
+            instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+          }),
+          'PRACTICAL',
+        ),
       ],
     });
     const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
@@ -350,7 +370,7 @@ describe('EconomyInventoryComponent', () => {
 
     expect(titles('.compartment:nth-child(1)')).toEqual(['Medalla de oratoria']);
     expect(selection).toHaveBeenCalledTimes(2);
-    expect(selection.mock.calls[1][0]).toEqual(['ang-5#0']);
+    expect(selection.mock.calls[1][0]).toEqual([{ itemInstanceId: 'ang-5#0', row: 'PRACTICAL' }]);
   });
 
   it('tells the uses left of a multi-use item in its detail, not on its tile', () => {
@@ -391,7 +411,11 @@ describe('EconomyInventoryComponent', () => {
       scope: 'PRACTICAL_ONLY',
       quantity: n,
     });
-    show({ ...course, equippedItems: [units('full', 3)], unlockedItems: [units('more', 1)] });
+    show({
+      ...course,
+      equippedItems: [equippedIn(units('full', 3), 'PRACTICAL')],
+      unlockedItems: [units('more', 1)],
+    });
 
     click(poolTile('Práctico more'));
 
@@ -624,7 +648,9 @@ describe('EconomyInventoryComponent', () => {
   it('can keep only the items that fit a free slot of the backpack now', () => {
     show({
       ...course,
-      equippedItems: [item('full', { scope: 'PRACTICAL_ONLY', quantity: 3 })],
+      equippedItems: [
+        equippedIn(item('full', { scope: 'PRACTICAL_ONLY', quantity: 3 }), 'PRACTICAL'),
+      ],
       unlockedItems: [
         item('Práctico', { scope: 'PRACTICAL_ONLY' }),
         item('Teórico', { scope: 'THEORETICAL_ONLY' }),
@@ -684,16 +710,38 @@ describe('EconomyInventoryComponent', () => {
     );
   });
 
-  it('keeps a general item in the row the student moved it to after a reload', () => {
+  it('never offers the third row to a general item', () => {
     click(
       host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
     );
     press('Quitar');
     click(poolTile('Pergamino de pistas'));
-    click(rows()[2].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
 
-    show({ ...course, equippedItems: [...course.equippedItems] });
+    expect(rows()[2].querySelector('generic-item-slot button.tpi-ready')).toBeNull();
+    expect(rows()[1].querySelector('generic-item-slot button.tpi-ready')).not.toBeNull();
+  });
 
-    expect(titles('.compartment:nth-child(3)')).toEqual(['Pergamino de pistas']);
+  it('sends the new row of a general item moved to Teóricos and draws it where Accounting says', () => {
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+    );
+    press('Quitar');
+    click(poolTile('Pergamino de pistas'));
+    click(rows()[1].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
+
+    const [sent] = selection.mock.calls[selection.mock.calls.length - 1];
+    const moved = sent.find(unit => unit.itemInstanceId.startsWith('ang-1#'));
+    expect(moved?.row).toBe('THEORETICAL');
+
+    // The row lives in Accounting: the next read draws what it answered, nothing kept here.
+    show({
+      ...course,
+      equippedItems: course.equippedItems.map(equipped =>
+        equipped.id === 'ang-1' ? equippedIn(equipped, 'THEORETICAL') : equipped,
+      ),
+    });
+
+    expect(titles('.compartment:nth-child(2)')).toContain('Pergamino de pistas');
+    expect(titles('.compartment:nth-child(1)')).not.toContain('Pergamino de pistas');
   });
 });

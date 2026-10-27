@@ -13050,7 +13050,7 @@
       },
       "NO_EXAMS": {
         "label": "Accessories",
-        "description": "Not used in any challenge yet"
+        "description": "Work in any challenge that is not an exam"
       },
       "OTHER": {
         "label": "Other scope",
@@ -13087,6 +13087,7 @@
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "rowHint": "{{ scope }} items or general items",
+      "rowHintOnly": "{{ scope }} items only",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
@@ -13102,7 +13103,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row."
       },
       "filters": {
         "title": "Available items",
@@ -13286,7 +13288,7 @@
       "available": {
         "title": "Available items",
         "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
+        "step2": "The row decides which challenges use the item: Practical in practical challenges, Theoretical in theoretical ones and Accessories in any challenge that is not an exam. General items, which work in every challenge, go in Practical or Theoretical.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {

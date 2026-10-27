@@ -222,23 +222,24 @@ describe('InventoryHudComponent', () => {
       expect(emitted).toEqual([[]]);
     });
 
-    it('does not let the team go past nine units, and says so', () => {
+    it('does not let the team go past what fits the backpack, and says so', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
-      expect(text(fixture)).toContain('Tu equipo · 9');
+      // General units fit only in Prácticos and Teóricos: six, never the third row.
+      expect(text(fixture)).toContain('Tu equipo · 6');
       expect(text(fixture)).toContain('Tu equipo está lleno');
-      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
+      expect(equipButton(fixture).textContent).toContain('Equipar (6)');
     });
 
     it('lets a unit in again once another one is taken out', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
       press(fixture, teamTiles(fixture)[0]);
-      expect(text(fixture)).toContain('Tu equipo · 8');
+      expect(text(fixture)).toContain('Tu equipo · 5');
       expect(text(fixture)).not.toContain('Tu equipo está lleno');
     });
 
-    it('counts the equipped units that are not listed against the nine', () => {
+    it('counts the equipped units that are not listed against the room left', () => {
       const items = generalItems(9);
       // Three practical units already equipped; with the type narrowed to theory they are hidden.
       const practical = ['a', 'b', 'c'].map(id => ({
@@ -252,10 +253,10 @@ describe('InventoryHudComponent', () => {
       const fixture = render(view({ items: [...practical, ...items] }));
       boardOf(fixture).filter.set('THEORETICAL_ONLY');
       fixture.detectChanges();
-      // Six general units fit beside the three practical ones, the seventh does not.
+      // Three general units fit beside the three practical ones (in Teóricos), the fourth does not.
       for (const tile of tiles(fixture)) press(fixture, tile);
-      // The team lists the three practical ones too, so it reads nine and full.
-      expect(text(fixture)).toContain('Tu equipo · 9');
+      // The team lists the three practical ones too, so it reads six and full.
+      expect(text(fixture)).toContain('Tu equipo · 6');
       expect(text(fixture)).toContain('Tu equipo está lleno');
     });
 
@@ -278,7 +279,7 @@ describe('InventoryHudComponent', () => {
       expect(emitted).toEqual([[]]);
     });
 
-    it('does not count an equipped unit that the backpack cannot list against the nine', () => {
+    it('does not count an equipped unit that the backpack cannot list against the room left', () => {
       const stray = {
         ...generalItems(1)[0],
         itemInstanceId: 'stray-1',
@@ -290,8 +291,8 @@ describe('InventoryHudComponent', () => {
       const fixture = render(view({ items: [stray, ...generalItems(9)] }));
       for (const tile of tiles(fixture)) press(fixture, tile);
       // The team lists the stray one too, but the button and the limit count the backpack only.
-      expect(text(fixture)).toContain('Tu equipo · 10');
-      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
+      expect(text(fixture)).toContain('Tu equipo · 7');
+      expect(equipButton(fixture).textContent).toContain('Equipar (6)');
     });
 
     it('ignores presses and the button while the data is out of date', () => {
