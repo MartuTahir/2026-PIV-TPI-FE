@@ -368,7 +368,8 @@ export class CohortLayoutPageComponent {
           profs.map(p => ({
             id: p.id,
             fullName: p.name,
-            role: p.role === 'student' ? 'student' : 'teacher',
+            // The users service sends the role in capitals (STUDENT, PROFESSOR...).
+            role: p.role?.toUpperCase() === 'STUDENT' ? 'student' : 'teacher',
           })),
         );
       },
