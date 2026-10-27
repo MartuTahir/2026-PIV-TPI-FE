@@ -1624,19 +1624,25 @@ export class EntityEditorDialogComponent implements OnInit {
     return [...new Set(offers.flatMap(offer => this.itemEffectOf(offer) ?? []))];
   });
 
-  /** Drives the bulk checkbox: "select none" while every visible item is on, "select all" otherwise. */
+  /**
+   * State of the "select all" checkbox: ticked only while every visible item is, so ticking or
+   * unticking the last item by hand moves it too.
+   */
   readonly allItemEffectsSelected = computed(() => {
     const selected = this.itemEffects();
     return this.visibleItemEffects().every(effect => selected.includes(effect));
   });
 
-  selectAllItemEffects(): void {
+  /**
+   * Ticking "select all" adds every visible effect; unticking it clears the whole list, so no
+   * effect hidden from the current catalog stays allowed.
+   */
+  setAllItemEffects(checked: boolean): void {
+    if (!checked) {
+      this.itemEffects.set([]);
+      return;
+    }
     this.itemEffects.update(current => [...new Set([...current, ...this.visibleItemEffects()])]);
-  }
-
-  /** Clears the whole list, so no effect hidden from the current catalog stays allowed. */
-  clearItemEffects(): void {
-    this.itemEffects.set([]);
   }
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */

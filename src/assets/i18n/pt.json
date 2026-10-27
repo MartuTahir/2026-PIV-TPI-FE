@@ -20114,7 +20114,6 @@
     "allowedItems": "Itens permitidos no desafio",
     "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "allowedItemsSelectAll": "Selecionar todos",
-    "allowedItemsSelectNone": "Não selecionar nenhum",
     "itemLifeNotAllowed": "Consumível fora da tentativa: não é habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",

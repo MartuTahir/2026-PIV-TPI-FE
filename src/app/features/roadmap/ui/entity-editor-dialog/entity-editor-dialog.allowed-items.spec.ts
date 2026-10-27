@@ -8,7 +8,6 @@ import { itemOffer } from '../../testing/item-offer.fixtures';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 
 const SELECT_ALL = es.entityEditor.allowedItemsSelectAll;
-const SELECT_NONE = es.entityEditor.allowedItemsSelectNone;
 
 /** A shield and an XP boost the challenge can restrict, plus a life the editor never lists. */
 const COURSE_OFFERS: readonly CourseCatalogManageOffer[] = [
@@ -50,20 +49,22 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
     return result;
   }
 
-  /** Text of the bulk checkbox above the item list; empty when none is rendered. */
-  function bulkLabels(): string[] {
+  /** Checkboxes rendered above the item list. */
+  function bulkBoxes(): HTMLElement[] {
     const bulk = (fixture.nativeElement as HTMLElement).querySelector('.item-offers-bulk');
-    return Array.from(bulk?.querySelectorAll('generic-checkbox') ?? []).map(
-      box => box.textContent?.trim() ?? '',
-    );
+    return Array.from(bulk?.querySelectorAll<HTMLElement>('generic-checkbox') ?? []);
   }
 
-  /** Checks the bulk checkbox the way the teacher does, through its native input. */
-  function clickBulk(): void {
-    const bulk = (fixture.nativeElement as HTMLElement).querySelector('.item-offers-bulk');
-    const input = bulk?.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    if (!input) throw new Error('The bulk checkbox is not rendered');
-    input.click();
+  /** Native input of the "select all" checkbox. */
+  function selectAllInput(): HTMLInputElement {
+    const input = bulkBoxes()[0]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!input) throw new Error('The "select all" checkbox is not rendered');
+    return input;
+  }
+
+  /** Ticks or unticks "select all" the way the teacher does, through its native input. */
+  function clickSelectAll(): void {
+    selectAllInput().click();
     fixture.detectChanges();
   }
 
@@ -130,59 +131,69 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
     });
   });
 
-  describe('bulk checkbox', () => {
-    it('shows only "select none" while every item is ticked', async () => {
+  describe('"select all" checkbox', () => {
+    it('is a single checkbox that always reads "select all"', async () => {
       await openChallenge();
 
-      expect(bulkLabels()).toEqual([SELECT_NONE]);
+      expect(bulkBoxes().map(box => box.textContent?.trim())).toEqual([SELECT_ALL]);
+
+      clickSelectAll();
+
+      expect(bulkBoxes().map(box => box.textContent?.trim())).toEqual([SELECT_ALL]);
     });
 
-    it('shows only "select all" when no item is ticked', async () => {
+    it('starts ticked on a new challenge, where every item is', async () => {
+      await openChallenge();
+
+      expect(selectAllInput().checked).toBe(true);
+    });
+
+    it('is unticked when no item is ticked', async () => {
       await openChallenge({ initialItemEffects: [] });
 
-      expect(bulkLabels()).toEqual([SELECT_ALL]);
+      expect(selectAllInput().checked).toBe(false);
     });
 
-    it('shows "select all" when only some items are ticked', async () => {
+    it('is unticked when only some items are ticked', async () => {
       await openChallenge({ initialItemEffects: ['XP_MULTIPLIER'] });
 
-      expect(bulkLabels()).toEqual([SELECT_ALL]);
+      expect(selectAllInput().checked).toBe(false);
     });
 
-    it('unticks every item with "select none" and then offers "select all"', async () => {
+    it('unticks every item when the teacher unticks it', async () => {
       await openChallenge();
 
-      clickBulk();
+      clickSelectAll();
 
       expect(checkedItems()).toBe(0);
-      expect(bulkLabels()).toEqual([SELECT_ALL]);
+      expect(selectAllInput().checked).toBe(false);
       expect(saved().allowedItemEffects).toEqual([]);
     });
 
-    it('ticks every item with "select all" and then offers "select none"', async () => {
+    it('ticks every item when the teacher ticks it with only some ticked', async () => {
       await openChallenge({ initialItemEffects: ['COIN_MULTIPLIER'] });
 
-      clickBulk();
+      clickSelectAll();
 
       expect(checkedItems()).toBe(ITEM_EFFECTS.length);
-      expect(bulkLabels()).toEqual([SELECT_NONE]);
+      expect(selectAllInput().checked).toBe(true);
       expect([...(saved().allowedItemEffects ?? [])].sort()).toEqual([...ITEM_EFFECTS].sort());
     });
 
-    it('switches to "select all" as soon as the teacher unticks one item', async () => {
+    it('unticks itself as soon as the teacher unticks one item', async () => {
       await openChallenge({ itemOffers: COURSE_OFFERS });
 
       clickItem('Escudo de bronce');
 
-      expect(bulkLabels()).toEqual([SELECT_ALL]);
+      expect(selectAllInput().checked).toBe(false);
     });
 
-    it('switches to "select none" once the teacher ticks the last item by hand', async () => {
+    it('ticks itself once the teacher ticks the last item by hand', async () => {
       await openChallenge({ itemOffers: COURSE_OFFERS, initialItemEffects: ['XP_MULTIPLIER'] });
 
       clickItem('Escudo de bronce');
 
-      expect(bulkLabels()).toEqual([SELECT_NONE]);
+      expect(selectAllInput().checked).toBe(true);
     });
   });
 
@@ -208,7 +219,7 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
     it('selects all without dropping an effect already allowed outside the offers', async () => {
       await openChallenge({ itemOffers: COURSE_OFFERS, initialItemEffects: ['COIN_MULTIPLIER'] });
 
-      component.selectAllItemEffects();
+      component.setAllItemEffects(true);
 
       expect([...component.itemEffects()].sort()).toEqual([...ITEM_EFFECTS].sort());
     });
@@ -216,7 +227,7 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
     it('clears even the effects that no offer on screen shows', async () => {
       await openChallenge({ itemOffers: COURSE_OFFERS });
 
-      component.clearItemEffects();
+      component.setAllItemEffects(false);
 
       expect(component.itemEffects()).toEqual([]);
       expect(saved().allowedItemEffects).toEqual([]);
