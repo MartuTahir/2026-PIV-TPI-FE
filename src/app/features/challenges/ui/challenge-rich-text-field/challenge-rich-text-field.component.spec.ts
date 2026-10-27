@@ -127,9 +127,9 @@ describe('ChallengeRichTextFieldComponent', () => {
     expect(host.querySelector('.rt-title .tpi-err, #challenge-title-error')?.textContent).toContain(
       'Escribí un título',
     );
-    expect(host.querySelector('#challenge-editor-errors')?.textContent).toContain(
-      'demasiado larga',
-    );
+    // The box's own error is the only one: no second alert repeats it.
+    expect(box.closest('generic-textarea')?.textContent).toContain('demasiado larga');
+    expect(host.querySelector('#challenge-editor-errors')).toBeNull();
     expect(box.getAttribute('aria-invalid')).toBe('true');
   });
 

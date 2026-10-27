@@ -117,9 +117,10 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.detectChanges();
 
     const root = elementOf(fixture);
-    expect(root.querySelector('#challenge-editor-errors')?.getAttribute('role')).toBe('alert');
     expect(root.textContent).toContain('Completá el título.');
+    // Shown by the description box itself, with no second alert repeating it.
     expect(root.textContent).toContain('La descripción es demasiado larga.');
+    expect(root.querySelector('#challenge-editor-errors')).toBeNull();
   });
 
   it('picks the difficulty with the carousel, from its arrows and from the keyboard', () => {
