@@ -203,6 +203,15 @@ describe('course calibration services (wire contract)', () => {
     next.flush({});
   });
 
+  it('adds a case without the global toast: the case page explains a failed save', () => {
+    TestBed.inject(CourseGoldenSetsService).addCase(COURSE, 'g1', CASE).subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/golden-sets/g1/cases');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.headers.has('Idempotency-Key')).toBe(true);
+    request.flush({});
+  });
+
   it('sends a case untouched: challengeContext in camelCase and the scores keyed by dimension', () => {
     TestBed.inject(CourseGoldenSetsService).updateCase(COURSE, 'g1', 'case-1', CASE).subscribe();
 
