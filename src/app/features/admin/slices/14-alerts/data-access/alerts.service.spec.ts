@@ -124,8 +124,8 @@ describe('AlertsService', () => {
     it('configures resource URL without filters', () => {
       service.alertsResource();
       expect(httpStub.capturedResourceFns.length).toBe(1);
-      const urlFn = httpStub.capturedResourceFns[0];
-      expect(urlFn()).toBe(ALERTS_ENDPOINT);
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.url).toBe(ALERTS_ENDPOINT);
     });
 
     it('configures resource URL with status and courseId filters', () => {
@@ -133,8 +133,14 @@ describe('AlertsService', () => {
       const courseSig = signal<string | null>('CURS-2W2');
       service.alertsResource(statusSig, courseSig);
       expect(httpStub.capturedResourceFns.length).toBe(1);
-      const urlFn = httpStub.capturedResourceFns[0];
-      expect(urlFn()).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.url).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
+    });
+
+    it('reads the open alerts of the Backoffice counters without a global toast', () => {
+      service.alertsResource(signal<AlertStatus | null>('ACTIVE'));
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import {
   INGESTION_EVENTS_LIMIT,
@@ -20,11 +20,16 @@ import {
 export class IngestionMonitorService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query for the per-source counters and freshness. */
+  /**
+   * Reactive query for the per-source counters and freshness. Read in the background by the
+   * Backoffice counters and the overview, and by the monitor, which show a failure themselves:
+   * it raises no global toast.
+   */
   freshnessResource(): HttpResourceRef<SourceIngestionStats[] | undefined> {
-    return this.httpService.resource<SourceIngestionStats[]>(
-      () => '/backoffice/reports/health/freshness',
-    );
+    return this.httpService.resource<SourceIngestionStats[]>(() => ({
+      url: '/backoffice/reports/health/freshness',
+      context: skipErrorToast(),
+    }));
   }
 
   /**
