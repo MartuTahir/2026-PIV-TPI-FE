@@ -8,6 +8,16 @@
     </div>
   </header>
 
+  <div class="roadmaps-actions">
+    <a
+      genericButton
+      variant="secondary"
+      [routerLink]="['/roadmap/teacher/course', courseId(), 'roadmaps', 'setup']"
+    >
+      {{ 'roadmapSetup.open' | t }}
+    </a>
+  </div>
+
   @if (readOnly()) {
     <generic-callout class="read-only" tone="warning" [title]="'courseRoadmaps.readOnly.title' | t">
       <p>{{ 'courseRoadmaps.readOnly.body' | t }}</p>

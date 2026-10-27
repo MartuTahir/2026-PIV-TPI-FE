@@ -19,6 +19,17 @@
   min-width: min(100%, 42rem);
 }
 
+.roadmaps-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (width <= 40rem) {
+  .roadmaps-actions {
+    justify-content: flex-start;
+  }
+}
+
 .roadmaps-title {
   margin: 0;
   font-size: var(--fs-h2);
