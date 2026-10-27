@@ -32,16 +32,16 @@ import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryLabel, timeZoneLabel } from '../../data-access/profile-details.options';
+import { OtherProfileDetails } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
+import {
+  ProfileActivityViewComponent,
+  hasAccessActivity,
+} from '../../ui/profile-activity-view/profile-activity-view.component';
+import { ProfileDetailsViewComponent } from '../../ui/profile-details-view/profile-details-view.component';
 
 interface IdentityFact {
   readonly labelKey: string;
-  readonly value: string;
-}
-
-interface DetailRow {
-  readonly label: string;
   readonly value: string;
 }
 
@@ -70,7 +70,12 @@ function publicProfileFromMini(mini: MiniProfile): PublicProfile {
  * viewer; `unavailable` is a request that got no answer (offline, server down), worth retrying.
  */
 type ProfileState =
-  | { readonly status: 'ready'; readonly profile: PublicProfile; readonly partial: boolean }
+  | {
+      readonly status: 'ready';
+      readonly profile: PublicProfile;
+      readonly details: OtherProfileDetails | null;
+      readonly partial: boolean;
+    }
   | { readonly status: 'missing' }
   | { readonly status: 'unavailable' };
 
@@ -78,14 +83,6 @@ type ProfileState =
 function isUnavailable(error: unknown): boolean {
   const status = httpStatusOf(error);
   return status === 0 || (status !== null && status >= 500);
-}
-
-function formatDateTime(value: string | null | undefined, locale: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 @Component({
@@ -102,6 +99,8 @@ function formatDateTime(value: string | null | undefined, locale: string): strin
     GenericPageLoading,
     GenericTitle,
     TPipe,
+    ProfileActivityViewComponent,
+    ProfileDetailsViewComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-profile-page.component.html',
@@ -157,6 +156,10 @@ export class PublicProfilePageComponent {
         const publicReq = this.viewerIsStudent()
           ? of(null)
           : this.profileService.getPublicProfile(ref, { quiet: true }).pipe(orElse(null));
+        // What this role may see of the optional profile; the backend decides, the page draws it.
+        const detailsReq = this.viewerIsStudent()
+          ? of(null)
+          : this.profileService.getOtherProfileDetails(ref, { quiet: true }).pipe(orElse(null));
         const miniReq = this.miniProfiles.get(ref).pipe(orElse(null));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()
@@ -170,16 +173,23 @@ export class PublicProfilePageComponent {
               )
             : of([]);
 
-        return forkJoin({ publicProfile: publicReq, mini: miniReq, adminUsers: adminReq }).pipe(
-          map(({ publicProfile, mini, adminUsers }): ProfileState => {
+        return forkJoin({
+          publicProfile: publicReq,
+          mini: miniReq,
+          details: detailsReq,
+          adminUsers: adminReq,
+        }).pipe(
+          map(({ publicProfile, mini, details, adminUsers }): ProfileState => {
             const base = publicProfile ?? (mini ? publicProfileFromMini(mini) : null);
             if (!base) return { status: unreachable ? 'unavailable' : 'missing' };
             const adminUser = adminUsers.find(u => u.publicRef === ref || u.id === ref);
             return {
               status: 'ready',
               partial: unreachable,
+              details,
               profile: {
                 ...base,
+                email: base.email ?? details?.email ?? null,
                 bannerUrl: mini?.bannerUrl ?? null,
                 description: base.description ?? mini?.description ?? null,
                 role: base.role ?? adminUser?.role,
@@ -202,6 +212,17 @@ export class PublicProfilePageComponent {
     const state = this.state();
     if (state === undefined) return undefined;
     return state.status === 'ready' ? state.profile : null;
+  });
+
+  /** The optional profile data this role may see, as the backend scoped it; `null` when there is none. */
+  protected readonly details = computed(() => {
+    const state = this.state();
+    return state?.status === 'ready' ? state.details : null;
+  });
+
+  protected readonly hasActivity = computed(() => {
+    const details = this.details();
+    return details !== null && hasAccessActivity(details);
   });
 
   /** Part of the profile could not be read (no answer): the page shows the rest and says so. */
@@ -237,37 +258,6 @@ export class PublicProfilePageComponent {
     }
     return facts;
   });
-
-  protected readonly detailsRows = computed<DetailRow[]>(() => {
-    const p = this.profile();
-    if (!p) return [];
-    // Labels and values go through i18n together, so a row never mixes two languages.
-    const t = (key: string): string => this.i18n.t(key);
-    const notSet = t('profile.details.notSet');
-    const textOrNotSet = (value: string | null | undefined): string =>
-      value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
-    // Named in the language of the page each time, so a language switch reaches it too.
-    const country = p.country ? countryLabel(p.country, this.i18n.locale()) : notSet;
-    return [
-      { label: t('profile.details.country'), value: country },
-      { label: t('profile.details.city'), value: textOrNotSet(p.city) },
-      {
-        label: t('profile.details.timeZone'),
-        value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : notSet,
-      },
-      {
-        label: t('profile.details.emailVisibleToCourse'),
-        value: t(p.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no'),
-      },
-    ];
-  });
-
-  protected readonly firstAccess = computed(() =>
-    formatDateTime(this.profile()?.firstAccessAt, this.i18n.locale()),
-  );
-  protected readonly lastAccess = computed(() =>
-    formatDateTime(this.profile()?.lastAccessAt, this.i18n.locale()),
-  );
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
