@@ -96,6 +96,7 @@
               [label]="'courses.participants.group' | t"
               [options]="groupFilterOptions()"
               [value]="groupFilter()"
+              [error]="groupsLoadError()"
               (valueChange)="selectGroup($event)"
             />
             <generic-select
