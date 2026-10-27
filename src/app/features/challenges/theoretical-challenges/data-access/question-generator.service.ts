@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   DraftApproval,
@@ -109,6 +109,8 @@ export const generatorCohortsOf = (page: MyCohortPage | undefined): GeneratorCoh
  * Access to the question generator of llm-service (Tema 07). The professor
  * calls it directly through the gateway; llm-service checks that they teach the
  * cohort. Tema 04 only consumes these endpoints and never stores the answers.
+ * The generator page shows a failure of each read in place (and polls the followed
+ * request), so the reads raise no global toast.
  */
 @Injectable({ providedIn: 'root' })
 export class QuestionGeneratorService {
@@ -122,6 +124,7 @@ export class QuestionGeneratorService {
     return this.httpService.resource<MyCohortPage>(() => ({
       url: MY_COHORTS_PATH,
       params: { page: 0, size: MY_COHORTS_PAGE_SIZE },
+      context: skipErrorToast(),
     }));
   }
 
@@ -135,7 +138,7 @@ export class QuestionGeneratorService {
   ): HttpResourceRef<GenerationMaterialList | undefined> {
     return this.httpService.resource<GenerationMaterialList>(() => {
       const id = cohortId();
-      return id ? generationMaterialPath(id) : undefined;
+      return id ? { url: generationMaterialPath(id), context: skipErrorToast() } : undefined;
     });
   }
 
@@ -149,7 +152,7 @@ export class QuestionGeneratorService {
   ): HttpResourceRef<GenerationRequestList | undefined> {
     return this.httpService.resource<GenerationRequestList>(() => {
       const id = cohortId();
-      return id ? generationRequestsPath(id) : undefined;
+      return id ? { url: generationRequestsPath(id), context: skipErrorToast() } : undefined;
     });
   }
 
@@ -166,7 +169,9 @@ export class QuestionGeneratorService {
     return this.httpService.resource<GenerationRequest>(() => {
       const cohort = cohortId();
       const request = requestId();
-      return cohort && request ? generationRequestPath(cohort, request) : undefined;
+      return cohort && request
+        ? { url: generationRequestPath(cohort, request), context: skipErrorToast() }
+        : undefined;
     });
   }
 
