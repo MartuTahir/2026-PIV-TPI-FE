@@ -922,9 +922,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a creation failure that arrives while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
-      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(fixture.componentInstance.activeTab()).toBe('preview');
       expect(
         host()
           .querySelector<HTMLElement>('.provisioning-banners')
@@ -942,7 +942,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a missing challenge when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -954,7 +954,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces denied access when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);

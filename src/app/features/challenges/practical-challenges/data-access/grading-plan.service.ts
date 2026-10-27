@@ -39,6 +39,10 @@ export const gradingPlanEndpoint = (challengeId: string): string =>
 export const gradingPlanSimulationEndpoint = (challengeId: string): string =>
   `${gradingPlanEndpoint(challengeId)}/simulations`;
 
+/** @returns the prompts the AI items of an unsaved plan draft would send, without saving it */
+export const gradingPlanPromptPreviewEndpoint = (challengeId: string): string =>
+  `${gradingPlanEndpoint(challengeId)}/prompt-previews`;
+
 /** @returns the prompts the AI items of a plan version would send */
 export const planPromptsEndpoint = (challengeId: string, planVersionId: string): string =>
   `${gradingPlanEndpoint(challengeId)}/versions/${encodeURIComponent(planVersionId)}/prompts`;
@@ -117,6 +121,29 @@ function promptEntryOf(raw: unknown): PlanPromptEntry | null {
   };
 }
 
+/** Status of a prompt that only exists as a preview of the draft: nothing to approve yet. */
+export const DRAFT_PROMPT_STATUS = 'DRAFT';
+
+/** Reads one preview of the draft; the answer goes through the case converter, so keys are camelCase. */
+function draftEntryOf(raw: unknown): PlanPromptEntry | null {
+  if (!isRecord(raw)) return null;
+  return {
+    planVersionId: '',
+    itemId: text(raw['itemId']),
+    prompt: {
+      rubricVersionId: '',
+      promptTemplateVersion: '',
+      previewSha256: '',
+      systemInstructions: text(raw['systemInstructions']),
+      inputJson: text(raw['inputJson']),
+      outputSchemaJson: text(raw['outputSchemaJson']),
+      approvalStatus: DRAFT_PROMPT_STATUS,
+      approvedBy: null,
+      approvedAt: null,
+    },
+  };
+}
+
 /**
  * Hybrid grading plan of a practical challenge: one document with system-checked and AI-graded
  * items, saved as a candidate version that the backend activates once no AI item waits for a
@@ -191,6 +218,22 @@ export class GradingPlanService {
     return this.http
       .post<GradingPlanSimulationResponse>(path, body, { context: silent() })
       .pipe(this.failWith(`POST ${path}`));
+  }
+
+  /** Prompts the AI items of the unsaved draft would send; nothing is saved or approved. */
+  previewPrompts(
+    challengeId: string,
+    document: GradingPlanDocument,
+  ): Observable<readonly PlanPromptEntry[]> {
+    const path = gradingPlanPromptPreviewEndpoint(challengeId);
+    return this.http.post<unknown>(path, { document }, { context: silent() }).pipe(
+      this.failWith(`POST ${path}`),
+      map(raw =>
+        (Array.isArray(raw) ? raw : [])
+          .map(draftEntryOf)
+          .filter((entry): entry is PlanPromptEntry => entry !== null),
+      ),
+    );
   }
 
   /** Prompts of the AI items of a version, with their JSON untouched by the case converter. */

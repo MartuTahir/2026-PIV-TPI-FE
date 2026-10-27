@@ -1,6 +1,18 @@
-<app-page [title]="pageTitle()" [subtitle]="context()" [backLink]="backLink()">
-  <app-help-hint actions [topic]="helpTopic" />
+<!-- In a drawer the panel brings its own title and chrome; as a route it is a whole page. -->
+@if (embedded()) {
+  <div class="embedded-head">
+    <p class="embedded-context">{{ context() }}</p>
+    <app-help-hint [topic]="helpTopic" />
+  </div>
+  <ng-container [ngTemplateOutlet]="body" />
+} @else {
+  <app-page [title]="pageTitle()" [subtitle]="context()" [backLink]="backLink()">
+    <app-help-hint actions [topic]="helpTopic" />
+    <ng-container [ngTemplateOutlet]="body" />
+  </app-page>
+}
 
+<ng-template #body>
   <div class="page">
     @if (resource.isLoading() || loadingEdited()) {
       <generic-page-loading
@@ -280,7 +292,7 @@
       }
     }
   </div>
-</app-page>
+</ng-template>
 
 <generic-confirm-modal
   [open]="leaveConfirmationOpen()"

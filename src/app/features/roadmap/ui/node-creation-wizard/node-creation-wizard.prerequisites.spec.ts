@@ -152,7 +152,7 @@ describe('NodeCreationWizardComponent («Prerrequisitos» step)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.prerequisiteSummary()).toBe(
-      'Punteros y (Memoria o Intro) · ≥ 50 XP',
+      'Punteros y (Memoria o Intro · ≥ 50 XP)',
     );
     expect(text(fixture)).toContain('2 elementos agregados a «Subgrupo 1».');
     expect(emitted(fixture)?.rule).toEqual({

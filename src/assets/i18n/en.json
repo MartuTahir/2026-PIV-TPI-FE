@@ -101,6 +101,7 @@
       "NOTIFICATIONS_SYSTEM_CATEGORY_PROTECTED": "The \"Other\" category is defined by the system and can't be disabled or deleted.",
       "NOTIFICATIONS_CATEGORY_CONCURRENTLY_MODIFIED": "Someone else changed the categories while you were editing. Reload the page and apply your changes again.",
       "NOTIFICATIONS_TYPE_MAPPING_NOT_FOUND": "That notification type has no category assigned, so there is nothing to remove.",
+      "NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY": "The chat directory is only for students and professors.",
       "NOTIFICATIONS_CHAT_NOT_A_MEMBER": "You're not a member of this chat, so you can't view or send messages here. If you think this is a mistake, ask a teacher to add you to the course.",
       "NOTIFICATIONS_CHAT_ROOM_CLOSED": "This conversation is closed and no longer accepts new messages. You can still read the history.",
       "NOTIFICATIONS_CHAT_ROOM_ARCHIVED": "This conversation is archived, so you can't send messages. You can view it in read-only mode.",
@@ -536,6 +537,7 @@
         "VALIDATION_DUPLICATE": "A value is repeated.",
         "USERS_PASSWORD_TOO_COMMON": "The password is too common: choose one that is harder to guess.",
         "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
+        "USERS_PASSWORD_SAME_AS_CURRENT": "The new password must be different from the current one.",
         "USERS_CONTAINS_HTML": "The text cannot include HTML code."
       }
     }
@@ -1100,9 +1102,18 @@
           "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
           "reasonLabel": "Reason for the grade",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
+          "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
           "adjustAction": "Adjust grade",
           "adjustTitle": "Adjust the grade",
           "confirm": "Confirm grade",
+          "minimums": {
+            "failedNotice": "This attempt did not meet the required minimums of the grading plan. If you only change the grade, the student will still fail.",
+            "waiveLabel": "Pass even though it does not meet the required minimums",
+            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and the reason.",
+            "confirmTitle": "Pass without meeting the minimums?",
+            "confirmMessage": "Check the grade and the reason. A later adjustment without this option applies the minimums again.",
+            "confirmAction": "Pass anyway"
+          },
           "errors": {
             "quality": {
               "required": "Enter the solution grade.",
@@ -3638,7 +3649,7 @@
       "light": "Light",
       "style": "Style",
       "arcade": "Arcade",
-      "fabio": "Fabio"
+      "fabio": "Sober"
     },
     "login": {
       "title": "Sign in to TPI 2026",
@@ -3720,6 +3731,18 @@
       "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
       "expires": "The link expires on {{ date }}.",
+      "emailLabel": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "invalidPhoto": "We could not use that image. Try another one in JPG, PNG or WebP format.",
       "email": "Invited email:",
       "firstNames": "First name",
       "lastNames": "Last name",
@@ -3883,6 +3906,7 @@
       "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm new password",
       "passwordMismatch": "Passwords do not match.",
+      "passwordSameAsCurrent": "The new password must be different from the current one.",
       "updating": "Changing password…",
       "submit": "Change password and sign out",
       "errorTitle": "We couldn't change the password",
@@ -4268,10 +4292,24 @@
       "remove": "Remove photo",
       "updated": "Your photo was updated.",
       "removed": "Your photo was removed.",
+      "adjust": {
+        "title": "Adjust photo",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Profile photo preview",
+        "cancel": "Cancel",
+        "apply": "Save photo",
+        "applying": "Saving…"
+      },
       "errors": {
         "type": "Choose a JPG, PNG or WebP image.",
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
+        "exportFailed": "We couldn't process the photo crop in your browser. Try another image or adjust the zoom.",
         "unavailable": "We could not save the photo right now. Try again later.",
         "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
         "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
@@ -5052,8 +5090,11 @@
       "notAvailable": "Not available",
       "maxLivesBlocked": "Max lives reached",
       "maxLivesReached": "You already have the maximum lives for this course",
-      "partialLivesNoticeOne": "You will only receive 1 life",
-      "partialLivesNoticeMany": "You will only receive {{ count }} lives",
+      "livesExceedBlocked": "Exceeds max lives",
+      "livesRoomNoticeOne": "You are only 1 life away from the maximum",
+      "livesRoomNoticeMany": "You are only {{ count }} lives away from the maximum",
+      "livesExceedDetailOne": "This offer gives more lives than you are away from the course maximum (1 left), so you cannot buy it.",
+      "livesExceedDetailMany": "This offer gives more lives than you are away from the course maximum ({{ count }} left), so you cannot buy it.",
       "pause": "Pause",
       "activate": "Activate",
       "pausing": "Pausing…",
@@ -6351,7 +6392,8 @@
         "filters": "Filters",
         "filtersActive": "Filters ({{ count }} active)",
         "filtersDone": "Done",
-        "results": "Results"
+        "results": "Results",
+        "chests": "Chests"
       },
       "store": {
         "typeLabel": "Type",
@@ -6711,6 +6753,180 @@
         "hourUnit": "h",
         "minuteUnit": "min"
       }
+    },
+    "chests": {
+      "errors": {
+        "limitReached": "You have reached the purchase limit for this chest in this period.",
+        "versionConflict": "The chest was modified by another user. Reload the page to view the changes.",
+        "stateConflict": "The current status of the chest does not allow this action.",
+        "notFound": "The chest does not exist or is no longer available.",
+        "insufficientFunds": "You do not have enough coins to purchase this chest."
+      },
+      "rarity": {
+        "common": "Common",
+        "rare": "Rare",
+        "epic": "Epic",
+        "legendary": "Legendary",
+        "COMMON": "Common",
+        "RARE": "Rare",
+        "EPIC": "Epic",
+        "LEGENDARY": "Legendary"
+      },
+      "manage": {
+        "title": "Chests",
+        "create": "New chest",
+        "createTitle": "Create chest",
+        "createSubtitle": "Configure a chest with prizes from the catalog and their probabilities.",
+        "editTitle": "Edit chest",
+        "editSubtitle": "Modify the chest configuration.",
+        "backToSection": "Back to chests",
+        "createFailedTitle": "Could not create chest",
+        "editFailedTitle": "Could not update chest",
+        "loadFailedTitle": "Could not load chests",
+        "readOnlyTitle": "Read-only mode",
+        "readOnlyCreate": "You do not have permission to create chests in this course.",
+        "readOnlyEdit": "You do not have permission to edit this chest.",
+        "detail": {
+          "titleFallback": "Chest detail",
+          "summaryTitle": "Summary",
+          "prizesTitle": "Chest prizes",
+          "weightsTitle": "Rarity weights",
+          "limitTitle": "Purchase limit",
+          "unlimited": "No limit",
+          "limitText": "Up to {{ max }} per student ({{ period }})",
+          "showProbabilitiesOn": "Probabilities visible to students",
+          "showProbabilitiesOff": "Probabilities hidden from students",
+          "statusTitle": "Status",
+          "actionsTitle": "Actions",
+          "publishAction": "Publish chest",
+          "deactivateAction": "Deactivate chest",
+          "deleteAction": "Discard chest",
+          "editAction": "Edit chest",
+          "publishConfirmTitle": "Publish chest?",
+          "publishConfirmMessage": "The chest will be available for students to purchase in the market.",
+          "deactivateConfirmTitle": "Deactivate chest?",
+          "deactivateConfirmMessage": "Students will no longer be able to purchase this chest. You can reactivate it later.",
+          "deleteConfirmTitle": "Discard chest?",
+          "deleteConfirmMessage": "This action cannot be undone. The chest draft will be permanently deleted.",
+          "confirmPublish": "Publish",
+          "confirmDeactivate": "Deactivate",
+          "confirmDelete": "Discard",
+          "cancel": "Cancel",
+          "publishedSuccess": "Chest published successfully.",
+          "deactivatedSuccess": "Chest deactivated successfully.",
+          "deletedSuccess": "Chest discarded successfully.",
+          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published."
+        },
+        "status": {
+          "DRAFT": "Draft",
+          "PUBLISHED": "Published",
+          "DEACTIVATED": "Deactivated"
+        },
+        "period": {
+          "DAY": "per day",
+          "WEEK": "per week",
+          "COHORT": "per cohort"
+        },
+        "form": {
+          "nameLabel": "Chest name",
+          "namePlaceholder": "e.g. Fortune Chest",
+          "descriptionLabel": "Description",
+          "descriptionPlaceholder": "Briefly explain what this chest offers...",
+          "priceLabel": "Price in coins",
+          "showProbabilitiesLabel": "Show probabilities to students",
+          "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
+          "weightsSectionTitle": "Rarity weights",
+          "weightsSectionDescription": "Distribute weights for each rarity category (default 60/25/12/3).",
+          "weightCommon": "Common",
+          "weightRare": "Rare",
+          "weightEpic": "Epic",
+          "weightLegendary": "Legendary",
+          "limitSectionTitle": "Purchase limit",
+          "limitEnable": "Set purchase limit per student",
+          "limitMaxLabel": "Maximum amount",
+          "limitMaxError": "Enter a whole number greater than zero.",
+          "limitPeriodLabel": "Period",
+          "prizesSectionTitle": "Available prizes",
+          "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
+          "addPrize": "Add prize",
+          "selectOfferPlaceholder": "Select offer...",
+          "noOffersAvailable": "No equipment or life offers available in this course.",
+          "prizeOffer": "Offer",
+          "offerOption": "{{ name }} ({{ price }} coins)",
+          "prizeRarity": "Rarity",
+          "prizeSuggestedRarity": "Suggested: {{ rarity }}",
+          "prizeProbability": "Probability",
+          "removePrize": "Remove prize",
+          "saveDraft": "Save draft",
+          "saveChanges": "Save changes",
+          "publishNow": "Save and publish",
+          "warningsTitle": "Configuration warnings",
+          "conflictTitle": "Version conflict",
+          "conflictMessage": "The chest was modified by another user.",
+          "reload": "Reload",
+          "cancel": "Cancel",
+          "saveSuccess": "Chest saved successfully.",
+          "noPrizesError": "The chest needs at least one prize."
+        },
+        "list": {
+          "searchPlaceholder": "Search by name...",
+          "searchLabel": "Search chests",
+          "statusLabel": "Status",
+          "statusAll": "All",
+          "emptyTitle": "No chests created",
+          "emptyDescription": "Create chests so students can obtain prizes with their coins.",
+          "createFirst": "Create first chest",
+          "filteredEmptyTitle": "No chests found",
+          "filteredEmptyDescription": "Try changing the filters or search.",
+          "loading": "Loading chests...",
+          "count": "{{ count }} chests",
+          "prizesCount": "{{ count }} prizes",
+          "viewToggleGroup": "Chests view",
+          "viewToggleCards": "Cards",
+          "viewToggleList": "List",
+          "viewToggleCardsTitle": "View as cards",
+          "viewToggleListTitle": "View as list"
+        },
+        "warnings": {
+          "PRIZE_WORTH_MORE_THAN_CHEST": "The prize is worth more than the chest.",
+          "AVERAGE_RETURN_ABOVE_PRICE": "On average the chest returns more than it costs.",
+          "LIFE_PRIZE_AT_CAP": "A student with maximum lives will lose this prize.",
+          "EMPTY_RARITY_WITH_WEIGHT": "Rarity {{ rarity }} has weight but no prizes: it will not participate in the draw.",
+          "PRIZE_CANNOT_BE_DRAWN": "This prize is in rarity {{ rarity }}, which has weight 0: it will never be drawn.",
+          "OFFER_SOLD_OUT": "The offer is sold out: the chest will still deliver it without deducting stock."
+        }
+      },
+      "student": {
+        "title": "Reward chests",
+        "subtitle": "Open course chests to obtain exclusive items and rewards",
+        "noun": "chests",
+        "pick": "Choose",
+        "pickAria": "Choose chest {{ name }}",
+        "back": "Back to chests",
+        "openFor": "Open for {{ price }} coins",
+        "openAnother": "Open another for {{ price }} coins",
+        "opening": "Opening chest...",
+        "prizesTitle": "What you can get",
+        "probabilitiesHidden": "Probabilities hidden by professor",
+        "probabilitiesHiddenHint": "The professor configured this chest not to display exact odds.",
+        "chance": "Chance: {{ probability }}",
+        "remainingInPeriod": "Remaining this period: {{ remaining }} of {{ max }}",
+        "remainingSimple": "Remaining: {{ remaining }}",
+        "unlimited": "Unlimited purchases",
+        "insufficientBalance": "Insufficient coins (price: {{ price }}, available: {{ balance }})",
+        "limitReached": "You reached the allowed purchase limit for this period.",
+        "spinning": "Drawing reward...",
+        "youWon": "You won: {{ name }}!",
+        "emptyTitle": "No chests available",
+        "emptyDescription": "The professor has not published any chests for this course yet.",
+        "errorTitle": "Error loading chests",
+        "orderFailed": "The opening could not be completed. Your coins have been refunded.",
+        "orderCancelled": "The order was cancelled. No coins were debited.",
+        "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
+        "confirmedTitle": "Purchase confirmed!",
+        "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
+        "retryLoadPrize": "Retry loading prize"
+      }
     }
   },
   "chat": {
@@ -7036,6 +7252,18 @@
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name."
+    },
+    "firstMessage": {
+      "title": "Write to {{ name }}",
+      "hint": "It reaches them as a request. Once they accept it, you can keep talking.",
+      "label": "First message",
+      "placeholder": "Hi, can I ask you something?",
+      "errorTitle": "Could not send",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "errors": {
+        "generic": "We could not send the request. Try again in a while."
+      }
     },
     "difusion": {
       "sent": "You sent the message to {{ count }} people",
@@ -9195,7 +9423,6 @@
         "list": "We could not load the allowlist.",
         "requests": "We could not load the requests."
       },
-      "serviceHint": "Check that the service is up.",
       "remove": "Remove",
       "removeAria": "Remove {{ email }}",
       "noMatchEnabled": {
@@ -10362,34 +10589,34 @@
         },
         "create": {
           "button": "Create parameter",
-          "title": "New dynamic parameter",
-          "subtitle": "Registers a new definition in the global catalog",
+          "title": "New parameter",
+          "subtitle": "Choose a setting and the value it will start with.",
           "errorTitle": "Could not create parameter",
           "forbidden": "You do not have permissions to create parameter definitions.",
           "conflict": "A parameter definition with this key already exists.",
           "successToast": "Parameter {{ key }} was created successfully.",
-          "keyLabel": "Unique key",
-          "keyHint": "Alphanumeric identifier (e.g. t10.unit.characters_limit)",
+          "keyLabel": "Unique code",
+          "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
-          "nameLabel": "Descriptive name",
+          "nameLabel": "Name",
           "nameHint": "Human-readable name for the panel",
           "namePlaceholder": "e.g. Character limit per unit",
-          "descriptionLabel": "Functional description",
+          "descriptionLabel": "What does this do?",
           "descriptionHint": "Explains the purpose of this parameter",
           "descriptionPlaceholder": "Explains the parameter purpose and its impact...",
-          "defaultValueLabel": "Default factory value",
+          "defaultValueLabel": "Initial value",
           "defaultValueHint": "Initial factory value for the parameter",
           "defaultValuePlaceholder": "e.g. 250",
           "placeholderString": "Text",
           "placeholderBoolean": "true / false",
           "serviceLabel": "Platform area",
-          "serviceHint": "Part of the system that will use this value, for example Courses or Bank.",
+          "serviceHint": "Choose the area that will use this setting.",
           "paramTypeLabel": "Classification",
           "paramTypeHint": "Course if overridable per cohort, System if global",
-          "valueTypeLabel": "Data type",
+          "valueTypeLabel": "Value type",
           "valueTypeHint": "Type of value allowed by the rule",
-          "rulesTitle": "Validation constraints (optional)",
-          "noRulesHint": "This data type does not require additional constraints.",
+          "rulesTitle": "Limits (optional)",
+          "noRulesHint": "This value does not need limits.",
           "jsonRulesLabel": "JSON validation structure",
           "jsonRulesHint": "Declarative schema with expected keys or constraints",
           "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
@@ -10402,7 +10629,7 @@
           "cancel": "Cancel",
           "services": {
             "t01": "Users and Authentication",
-            "t02": "Courses and Cohorts",
+            "t02": "Courses and Subjects",
             "t03": "Code Challenges",
             "t05": "Practicals",
             "t07": "AI Evaluation and Feedback",
@@ -10462,20 +10689,21 @@
           "minItemsPlaceholder": "E.g. 1",
           "maxItemsLabel": "Maximum number of items",
           "maxItemsPlaceholder": "E.g. 10",
-          "capabilitySelectLabel": "Available setting",
+          "capabilitySelectLabel": "Setting",
           "sourceStepTitle": "What do you want to configure?",
-          "manualDetailsTitle": "Parameter definition",
-          "catalogDetailsTitle": "Details for the available setting",
-          "catalogDetailsHint": "The area provided the data and validation rules for this setting.",
-          "initialValueTitle": "Initial value",
-          "capabilitySelectHint": "Choose a setting this area already knows how to use. If it isn't listed, you can create your own setting, but the system won't apply it until the area supports it.",
-          "capabilitySearchPlaceholder": "Search by name, key or description",
+          "catalogDetailsTitle": "Setting details",
+          "catalogDetailsHint": "These details are already set. You can choose the initial value in the next step.",
+          "selectedSettingTitle": "What does this do?",
+          "declaredLimitsTitle": "Limits for this value",
+          "declaredLimitsHint": "These limits are already set. You can choose the initial value, but you cannot change the limits here.",
+          "capabilitySelectHint": "Choose a setting from the list. If you cannot find it, you can create your own. The new setting will work when the chosen area supports it.",
+          "capabilitySearchPlaceholder": "Find a setting",
           "capabilitySearchEmpty": "No settings match your search",
-          "freeEntryOption": "Create your own setting (not connected yet)",
+          "freeEntryOption": "Create your own setting",
           "plannedSuffix": "Not available yet",
-          "catalogNotReceived": "This area hasn't listed the settings it supports yet. You can create your own setting in the meantime.",
-          "catalogNoDescription": "No description declared",
-          "catalogNoRules": "No declared constraints",
+          "catalogNotReceived": "There are no settings from this area in the list yet. You can create your own.",
+          "catalogNoDescription": "There is no explanation for this setting yet.",
+          "catalogNoRules": "No limits",
           "catalogRequiredKeys": "Required keys",
           "catalogMinProperties": "Minimum properties",
           "catalogMaxProperties": "Maximum properties",
@@ -10496,10 +10724,10 @@
           "rejectedReason": "This definition could not be loaded. You can register it manually.",
           "plannedCalloutTitle": "Setting not available yet",
           "plannedCalloutMessage": "This setting is not available in the area yet. You can register the parameter, but it won't be applied until the area enables it.",
-          "detailsStepTitle": "Parameter definition",
+          "detailsStepTitle": "Setting details",
           "initialValueStepTitle": "Initial value",
-          "catalogInitialValueHint": "Review or adjust the suggested initial value before creating the parameter.",
-          "manualInitialValueHint": "Enter the initial value with which this parameter will start operating.",
+          "catalogInitialValueHint": "Choose the value this setting will start with.",
+          "manualInitialValueHint": "Choose the value this setting will start with.",
           "defaultValueBooleanLabel": "Enable by default (check to activate)",
           "defaultValueBooleanHint": "Defines whether the parameter starts enabled or disabled in the system.",
           "defaultValueIntegerHint": "Enter a whole number without decimals.",
@@ -10509,8 +10737,8 @@
           "defaultValueObjectHint": "Configuration structure in key-value format (JSON).",
           "next": "Next",
           "previous": "Previous",
-          "lockedCourseHint": "Locked as Course for this module (configurable per cohort).",
-          "lockedSystemHint": "Locked as System for this screen (global platform setting)."
+          "lockedCourseHint": "You can change this setting for each course.",
+          "lockedSystemHint": "This setting applies to the whole platform."
         },
         "help": {
           "catalog": {
@@ -12286,6 +12514,7 @@
     "highlightsTitle": "Keep in mind",
     "next": "Next",
     "continue": "Continue",
+    "back": "Back",
     "providersUnavailable": "Providers are unavailable right now. You can still enter.",
     "finishAndEnter": "Finish and enter",
     "stepper": {
@@ -13274,6 +13503,11 @@
         "lifeOne": "life",
         "lifeOther": "lives"
       },
+      "withChallenge": {
+        "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
+        "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
+        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}"
+      },
       "kinds": {
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
@@ -13842,7 +14076,7 @@
         "title": "Student credit columns",
         "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
-        "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
+        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
       },
       "dashboardSummary": {
         "title": "Cohort summary",
@@ -14796,7 +15030,7 @@
       "hiddenAria": "Visibility: hidden from students"
     },
     "contentActions": {
-      "add": "+ Add content",
+      "add": "+ Add to the section",
       "resource": "Activity or resource",
       "repository": "GitHub repository",
       "challenge": "Challenge",
@@ -15605,7 +15839,8 @@
         "forbidden": "You don't have permission to manage groups in this course.",
         "notFound": "The course, group or student is no longer available.",
         "conflict": "There's already an active group with that name.",
-        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again."
+        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again.",
+        "hasMembers": "This group has {{ n }} student(s) assigned. Move them to another group before deleting it."
       },
       "singleGroupBadge": "Viewing group",
       "edit": "Edit group",
@@ -18402,9 +18637,15 @@
     "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
   },
   "writeError": {
-    "http": "{{ action }} failed (HTTP {{ status }}).",
-    "type": " Type: {{ type }}.",
-    "retryAfter": " Retry-After: {{ value }}.",
+    "connection": "{{ action }}. Check your connection and try again.",
+    "invalid": "{{ action }}: the server rejected the data. Check what you entered and try again.",
+    "forbidden": "{{ action }}: you are not allowed to do this. If you think this is a mistake, tell your teacher.",
+    "notFound": "{{ action }}: what you wanted to change no longer exists. Reload the page.",
+    "conflict": "{{ action }}: something else changed at the same time. Reload the page and try again.",
+    "server": "{{ action }}: the server had a problem. Try again in a few minutes.",
+    "generic": "{{ action }}. Try again in a few minutes.",
+    "rateLimited": "{{ action }}: too many attempts in a row. Wait a moment and try again.",
+    "rateLimitedFor": "{{ action }}: too many attempts in a row. Wait {{ seconds }} seconds and try again.",
     "emptyBody": "Could not {{ action }}: the server responded without the expected content.",
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   },
@@ -18730,6 +18971,7 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "editStatement": "Edit statement",
     "statementPreviewLabel": "Statement preview",
     "statementPreviewTitle": "Preview",
     "statementPreviewEmpty": "Write the statement to see the preview.",
@@ -18841,7 +19083,7 @@
       "cannot": "Could not {{ action }}",
       "ensureForbidden": "The challenge does not exist, you are not its creator or it is not a practical challenge.",
       "ensureUnavailable": "The challenge service is not available right now. Try again in a few minutes.",
-      "http": "Could not {{ action }} (HTTP {{ status }}).",
+      "http": "Could not {{ action }}. Try again in a few minutes.",
       "connection": "Could not {{ action }}. Check your connection and try again.",
       "wouldBeIncomplete": "Could not {{ action }}: the content would be incomplete. Check what is missing.",
       "incomplete": "Could not {{ action }}: the challenge is not complete yet. {{ missing }}",
@@ -20142,6 +20384,7 @@
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
+      "title": "Full list",
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
       "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
@@ -20151,7 +20394,7 @@
         "PRACTICAL": "Practical"
       }
     },
-    "createChallenge": "Create a new challenge",
+    "createChallenge": "Create new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
@@ -20159,6 +20402,25 @@
     "difficultyXp": "Awards {{ xp }} XP.",
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
+    "allowedItemsSelectAll": "Select all",
+    "itemList": {
+      "search": "Search by name",
+      "searchPlaceholder": "Item name…",
+      "type": "Item type",
+      "emptyFilter": "No item matches the search or the filter.",
+      "columns": {
+        "icon": "Item",
+        "name": "Name",
+        "type": "Type",
+        "effect": "Effect"
+      },
+      "types": {
+        "ALL": "All",
+        "SHIELD": "Shield",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coin boost"
+      }
+    },
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",
@@ -20169,6 +20431,7 @@
     "title": "Title",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
+    "titleRequired": "Enter a title to be able to save.",
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
@@ -20261,7 +20524,7 @@
       "rules": "Unlock rules"
     },
     "tabs": {
-      "identity": "Identity",
+      "identity": "Information",
       "availability": "Settings",
       "rules": "Rules",
       "appearance": "Appearance"
@@ -20291,6 +20554,7 @@
     "rulesPicker": {
       "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
       "unitsLabel": "Elements that can be a prerequisite",
+      "newHint": "If you pick nothing here, the node unlocks after the previous node of its unit.",
       "startSelection": "Choose prerequisites",
       "finishSelection": "Finish selection",
       "cancelSelection": "Discard the pick",
@@ -20304,6 +20568,13 @@
     "challengeTabs": {
       "existing": "Existing challenge",
       "new": "New challenge"
+    },
+    "challengeSummary": {
+      "chosen": "Chosen challenge",
+      "type": "Type: {{ value }}",
+      "difficulty": "Difficulty: {{ value }}",
+      "edit": "Edit challenge",
+      "change": "Change"
     },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
@@ -20596,6 +20867,8 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
+    "challengeCreatedOk": "Challenge “{{ name }}” successfully created in the Motor",
+    "challengeUpdatedOk": "Challenge “{{ name }}” successfully updated in the Motor",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
@@ -20605,19 +20878,20 @@
     "notInRoadmap": "This section is not a roadmap unit yet: it is added on its own when the roadmap syncs.",
     "openFileAria": "Open {{ title }}",
     "newTab": "in a new tab",
-    "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
+    "dragHint": "Drag a node to change its order in the unit, or use its arrows (or Alt + ↑ / Alt + ↓ from the node).",
+    "moveUpAria": "Move {{ name }} up",
+    "moveDownAria": "Move {{ name }} down",
+    "editNode": "Edit node",
+    "actionsAria": "Actions of the node {{ name }}",
+    "actionsResourceAria": "Actions of the material {{ name }}",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
-    "moveMenuAria": "Move the node {{ name }}",
     "studentStatus": {
       "resolved": "Resolved",
       "blocked": "Blocked"
@@ -22578,6 +22852,8 @@
         "approvedBy": "by {{ by }}",
         "approve": "Approve prompt",
         "approving": "Approving…",
+        "draft": "Draft",
+        "draftNote": "This is the prompt with what you wrote. Read-only: to change it, edit the criterion name or description. Saving approves the plan with this prompt.",
         "approvedToast": "Prompt approved",
         "approveError": "The prompt could not be approved. Try again.",
         "loadFailed": "The prompt could not be loaded for review."
@@ -23175,6 +23451,7 @@
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "exitCourse": "Back to course",
+    "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to challenges",
     "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
@@ -23490,6 +23767,21 @@
     "correctOption": "Correct",
     "wrongOption": "Wrong {{ n }}",
     "bugsTitle": "Bugs",
+    "bugCount": "{{ count }} bugs",
+    "bugNumber": "Bug {{ n }}",
+    "lines": "Lines {{ lines }}",
+    "responseAndScoring": "Response and grading",
+    "fullscreen": "Expand editor",
+    "exitFullscreen": "Exit full screen",
+    "configurationStatus": "Configuration status",
+    "configured": "Configured",
+    "needsReview": "Needs review",
+    "statementComplete": "Statement complete",
+    "statementMissing": "Statement is incomplete",
+    "codeLoaded": "Code loaded",
+    "codeMissing": "Code is missing",
+    "reviewWarnings": "Review these warnings before saving",
+    "reviewBeforeSave": "Fix the issues listed before finishing the configuration.",
     "noBugs": "No bug is marked yet.",
     "bugLines": "Bug {{ n }} (lines {{ lines }})",
     "remove": "Remove",
@@ -26523,7 +26815,8 @@
     "survey": "Answer survey",
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
-    "notificationTriggers": "Notification triggers"
+    "notificationTriggers": "Notification triggers",
+    "chest": "Chest"
   },
   "surveys": {
     "header": {
@@ -27095,22 +27388,22 @@
       "title": "AI assistance availability",
       "status": {
         "NOT_ENFORCED": "No credit limit",
-        "INITIALIZATION_REQUIRED": "Account not initialized",
-        "PENDING_COURSE_POOL": "Awaiting course budget",
-        "INSUFFICIENT_BUDGET": "Insufficient balance",
+        "INITIALIZATION_REQUIRED": "Activates on first use",
+        "PENDING_COURSE_POOL": "Blocked: the course budget is short",
+        "INSUFFICIENT_BUDGET": "Blocked: no credits left",
         "CHECK_ON_REQUEST": "Checked on each request"
       },
       "explanation": {
         "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
-        "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
-        "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
-        "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
+        "INITIALIZATION_REQUIRED": "The credit account opens on its own the first time AI is used in the course.",
+        "PENDING_COURSE_POOL": "The course pool is not enough to open the credit account. The course needs more budget.",
+        "INSUFFICIENT_BUDGET": "The available credits are not enough for new AI use. More credits need to be added.",
         "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
       },
       "initialization": {
-        "UNINITIALIZED": "Account awaiting initialization.",
-        "PENDING_POOL": "Initialization awaiting course budget.",
-        "READY": "Account initialized."
+        "UNINITIALIZED": "The credit account is not open yet.",
+        "PENDING_POOL": "The credit account is waiting for course budget to open.",
+        "READY": "Credit account open."
       }
     },
     "debt": {
@@ -27273,10 +27566,12 @@
       "creditsTitle": "Credits per student",
       "allocated": "Allocated",
       "available": "Available",
-      "noRecords": "No AI records",
+      "noRecords": "No credit account",
       "noRecordsValue": "—",
       "noStudents": "No students to show",
-      "uninitialized": "Account not initialized",
+      "status": {
+        "overspent": "Spent more than allocated"
+      },
       "noUsage": "No AI use in the period"
     },
     "reservation": {

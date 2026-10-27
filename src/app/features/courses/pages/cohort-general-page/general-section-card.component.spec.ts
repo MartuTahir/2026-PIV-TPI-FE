@@ -673,15 +673,17 @@ describe('GeneralSectionCardComponent', () => {
       expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
     });
 
-    it('offers resource, challenge, and subsection in roadmapOnly mode', () => {
+    it('offers the same content as the primary roadmap in roadmapOnly mode', () => {
       const items = fixture.componentInstance.contentActionItems(true);
       expect(items.map(item => item.id)).toEqual([
         'add-resource',
+        'add-repository',
         'add-challenge',
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
         'Actividad o recurso',
+        'Repositorio de GitHub',
         'Desafío',
         'Subsección',
       ]);

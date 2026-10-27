@@ -214,10 +214,14 @@
   white-space: nowrap;
 }
 
+/* A challenge title can be long (and wider with OpenDyslexic): the name wraps instead of being cut. */
 .name {
+  overflow: visible;
   color: var(--text-primary);
   font-size: var(--fs-ui);
   font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .meta {

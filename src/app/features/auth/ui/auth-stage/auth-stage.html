@@ -4,15 +4,12 @@
   <div class="wrap">
     <div
       class="rig"
-      [class.plain]="!showMascot()"
-      [class.spin]="showMascot() && controller.spinning()"
+      [class.spin]="controller.spinning()"
       (focusin)="onFocusIn($event)"
       (focusout)="onFocusOut($event)"
       (input)="onInput($event)"
     >
-      @if (showMascot()) {
       <app-mascot [mood]="mood()" [hanging]="controller.spinning()" />
-      }
       <section class="card" #card>
         <router-outlet />
       </section>

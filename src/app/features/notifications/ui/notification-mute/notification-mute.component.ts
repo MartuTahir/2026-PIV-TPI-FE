@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericIconButton } from '@2026-p4-fe/ui';
 
@@ -82,14 +82,12 @@ export class NotificationMuteComponent {
   /** Category code of the notice or of the preference row. */
   readonly category = input<string | null>(null);
 
-  protected muted(): boolean {
-    return this.mute.isMuted(this.category());
-  }
+  readonly muted = computed(() => this.mute.isMuted(this.category()));
 
-  protected label(): string {
+  readonly label = computed(() => {
     const key = this.muted() ? 'notifications.mute.unmute' : 'notifications.mute.mute';
     return this.i18n.t(key);
-  }
+  });
 
   protected toggle(event: Event): void {
     event.stopPropagation();
