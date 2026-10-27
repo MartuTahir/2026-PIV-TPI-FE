@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import { ItemCategory, ItemCategorySummary } from './item-category.models';
 import { ITEMS_PATH, THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
@@ -17,9 +18,14 @@ export const ITEM_CATEGORIES_PATH = `${THEORETICAL_CHALLENGE_API_PATH}/item-cate
 export class ItemCategoryService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** The professor's categories by name, with their number of questions. */
+  /**
+   * The professor's categories by name, with their number of questions. The bank's category
+   * manager shows a failed read in place, and the pickers that read it are secondary, so it
+   * raises no global toast.
+   */
   readonly categories = this.httpService.resource<ItemCategory[]>(() => ({
     url: ITEM_CATEGORIES_PATH,
+    context: skipErrorToast(),
   }));
 
   /**
@@ -28,8 +34,9 @@ export class ItemCategoryService {
    * @returns the new category, without questions
    */
   create(name: string): Observable<ItemCategory> {
+    // A refused name is shown on the name field.
     return this.httpService
-      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name })
+      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name }, { context: inlineErrors() })
       .pipe(tap(() => this.reload()));
   }
 
@@ -40,8 +47,9 @@ export class ItemCategoryService {
    * @returns the renamed category with its number of questions
    */
   rename(id: number, name: string): Observable<ItemCategory> {
+    // A refused name is shown on the name field.
     return this.httpService
-      .put<ItemCategory>(`${ITEM_CATEGORIES_PATH}/${id}`, { name })
+      .put<ItemCategory>(`${ITEM_CATEGORIES_PATH}/${id}`, { name }, { context: inlineErrors() })
       .pipe(tap(() => this.reload()));
   }
 
@@ -64,8 +72,13 @@ export class ItemCategoryService {
    * @returns the categories the question ended up in, by name
    */
   assign(itemId: number, categoryIds: readonly number[]): Observable<ItemCategorySummary[]> {
+    // The bank's categories drawer and the question editor explain a failure in place.
     return this.httpService
-      .put<ItemCategorySummary[]>(`${ITEMS_PATH}/${itemId}/categories`, { categoryIds })
+      .put<ItemCategorySummary[]>(
+        `${ITEMS_PATH}/${itemId}/categories`,
+        { categoryIds },
+        { context: inlineErrors() },
+      )
       .pipe(tap(() => this.reload()));
   }
 

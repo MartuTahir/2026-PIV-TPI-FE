@@ -325,13 +325,16 @@ export class TheoryBankService {
   }
 
   /**
-   * Logically deletes a question from the bank.
+   * Logically deletes a question from the bank. The bank page and the editor each explain a
+   * failure with their own message, so the global toast would only repeat it.
    * @param itemId the ID of the item to delete
    * @returns observable that completes upon deletion
    */
   deleteItem(itemId: number): Observable<void> {
     return this.httpService
-      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`)
+      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
+        context: inlineErrors(),
+      })
       .pipe(tap(() => this.reload()));
   }
 }
