@@ -47,7 +47,13 @@ type AssignmentMode = 'share' | 'new' | 'clone';
   ],
   styleUrl: './group-roadmap-assignment.component.css',
   template: `
-    <generic-modal [(open)]="open" [title]="'courseRoadmaps.groupAssignment.title' | t" size="md">
+    <generic-modal
+      [open]="open()"
+      [dismissable]="!busy()"
+      [title]="'courseRoadmaps.groupAssignment.title' | t"
+      size="md"
+      (openChange)="onOpenChange($event)"
+    >
       @if (roadmaps.hasValue()) {
         <p>{{ 'courseRoadmaps.groupAssignment.description' | t: { group: group().name } }}</p>
         <generic-radio-group
@@ -178,6 +184,14 @@ export class GroupRoadmapAssignmentComponent {
       this.open.set(false);
       this.finished.emit(false);
     }
+  }
+
+  /**
+   * X, Escape and the backdrop close it like «Cancelar»: the page is told, so it unmounts the modal
+   * and opens it again for the next group created. While a save is in flight it cannot be closed.
+   */
+  onOpenChange(open: boolean): void {
+    if (!open) this.cancel();
   }
 
   async save(): Promise<void> {
