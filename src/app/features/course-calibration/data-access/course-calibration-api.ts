@@ -191,7 +191,10 @@ export class CourseRubricsService {
     );
   }
 
-  /** Saves the draft; `revision` is the optimistic lock (409 when another device saved first). */
+  /**
+   * Saves the draft; `revision` is the optimistic lock (409 when another device saved first). The
+   * rubric editor explains a failed save or publish on the page.
+   */
   save(
     courseId: string,
     versionId: string,
@@ -202,7 +205,7 @@ export class CourseRubricsService {
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}`,
       draft,
       {
-        ...WIRE,
+        ...QUIET_WIRE,
         headers: new HttpHeaders({
           'If-Match': String(revision),
           'Idempotency-Key': crypto.randomUUID(),
@@ -215,7 +218,7 @@ export class CourseRubricsService {
     return this.http.post<void>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
