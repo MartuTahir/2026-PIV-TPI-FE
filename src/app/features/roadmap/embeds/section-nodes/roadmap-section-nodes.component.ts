@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -27,10 +27,8 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericDropdown,
   GenericIcon,
   type GenericIconName,
-  type GenericMenuItem,
   GenericModal,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -239,7 +237,6 @@ export type ResourceTarget = 'file' | 'html';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
-    GenericDropdown,
     GenericIcon,
     GenericModal,
     GenericTitle,
@@ -656,7 +653,7 @@ export class RoadmapSectionNodesComponent {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     if (!this.canWrite() || !this.unit()) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('.move-menu, [role="menu"]')) return;
+    if (target?.closest('[role="menu"]')) return;
     const activeRow = this.rowOf(this.document.activeElement);
     // Reordering can leave focus on <body> for a frame, including after the request has already
     // completed. Keep using the last focused node during that gap instead of requiring a request
@@ -682,43 +679,6 @@ export class RoadmapSectionNodesComponent {
           );
     this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
   }
-
-  /**
-   * Single-pointer alternative to dragging (WCAG 2.5.7): the «Subir» / «Bajar» entries of a node's
-   * actions menu. The focus goes back to the menu trigger of the row once it is redrawn.
-   */
-  onMoveMenuPick(item: GenericMenuItem, row: NodeRow): void {
-    if (item.id !== 'up' && item.id !== 'down') return;
-    const key = this.rowKey(row);
-    this.moveRow(row, item.id, () =>
-      this.host.nativeElement.querySelector<HTMLElement>(
-        `li[data-row-key="${CSS.escape(key)}"] .move-menu button`,
-      ),
-    );
-  }
-
-  /** «Subir» and «Bajar» of each node row, disabled at the ends of the unit and while moving. */
-  readonly moveMenus = computed(() => {
-    this.i18n.lang();
-    const nodes = this.nodeRows();
-    const dropping = this.isDropping();
-    const menus = new Map<string, GenericMenuItem[]>();
-    nodes.forEach((row, index) => {
-      menus.set(this.rowKey(row), [
-        {
-          id: 'up',
-          label: this.i18n.t('common.actions.moveUp'),
-          disabled: dropping || index === 0,
-        },
-        {
-          id: 'down',
-          label: this.i18n.t('common.actions.moveDown'),
-          disabled: dropping || index === nodes.length - 1,
-        },
-      ]);
-    });
-    return menus;
-  });
 
   /**
    * Moves a node one place among the nodes of the unit, announces its new position and, once the

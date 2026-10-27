@@ -35,12 +35,6 @@ describe('CourseCardComponent', () => {
     expect(roadmap).toEqual([]);
   });
 
-  it('keeps the enter button opening the course, once per click', () => {
-    element().querySelector<HTMLElement>('generic-button.enter')!.click();
-
-    expect(opened).toEqual(['cohort-1']);
-  });
-
   it('keeps the Adventure Mode button opening the roadmap without opening the course', () => {
     element().querySelector<HTMLElement>('generic-button.roadmap')!.click();
 

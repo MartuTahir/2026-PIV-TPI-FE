@@ -111,18 +111,6 @@
           </div>
           @if (canWrite()) {
             <span class="node-actions">
-              @if (node) {
-                <!-- Single-pointer alternative to dragging (WCAG 2.5.7) without a button per
-                     direction on every row: the moves live in the node's actions menu. -->
-                <generic-dropdown
-                  class="move-menu"
-                  iconOnly
-                  align="right"
-                  [label]="'roadmapNodes.moveMenuAria' | t: { name: titleOf(row) }"
-                  [items]="moveMenus().get(rowKey(row)) ?? []"
-                  (itemSelect)="onMoveMenuPick($event, row)"
-                />
-              }
               @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"

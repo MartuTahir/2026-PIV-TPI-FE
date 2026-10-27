@@ -102,18 +102,6 @@ export interface CourseCardData {
               <generic-icon name="star" [size]="14" />
               {{ 'courses.card.roadmap' | t }}
             </generic-button>
-            <generic-button
-              class="enter"
-              variant="primary"
-              size="sm"
-              type="button"
-              [block]="true"
-              [ariaLabel]="enterLabel() + ': ' + course().name"
-              (click)="opened.emit(course().id)"
-            >
-              {{ enterLabel() }}
-              <span class="enter-arrow" aria-hidden="true">›</span>
-            </generic-button>
             @if (chat()) {
               <generic-button
                 variant="secondary"
@@ -253,10 +241,6 @@ export interface CourseCardData {
 
     .roadmap {
       flex: 0 1 auto;
-    }
-
-    .enter {
-      flex: 1 1 9rem;
     }
 
     .sr-only {

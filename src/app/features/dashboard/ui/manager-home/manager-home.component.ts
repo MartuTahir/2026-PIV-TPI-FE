@@ -178,18 +178,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
                     [currentUser]="currentUser()"
                     view="summary"
                     (viewCohort)="openCourse($event.id)"
-                  >
-                    <div dashboard-actions class="summary-actions">
-                      <a
-                        genericButton
-                        variant="primary"
-                        size="sm"
-                        [routerLink]="['/courses', course.id, 'general']"
-                      >
-                        {{ 'homeSummary.openCourse' | t }}
-                      </a>
-                    </div>
-                  </app-cohort-card>
+                  />
                 }
               </div>
             }
