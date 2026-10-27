@@ -144,7 +144,8 @@ export function buildLayout(equipped: readonly AccountingItem[]): BagLayout {
   for (const item of equipped) {
     for (const id of unitIds(item)) {
       const row = item.instanceRows?.[id];
-      if (!row) continue;
+      // A row the screen does not know (it also arrives in the answer of the save) has no slots.
+      if (!row || !BAG_ROWS.includes(row)) continue;
       const free = layout[row].indexOf(null);
       if (free >= 0) {
         layout[row][free] = id;
@@ -250,8 +251,10 @@ export interface UnitToPlace {
  * that already has a row its scope admits keeps it, even beyond the slots of that row: the save
  * must not move what the student did not touch, and taking units out must always go through. A
  * unit without one (added here) takes the first free slot of its rows, Prácticos before Teóricos
- * for a general item, after the units that keep theirs. Returns `null` when some unit without a
- * row finds no free slot.
+ * for a general item, after the units that keep theirs. Units with a single row are placed before
+ * the general ones, which take what is left, like `fitsBackpack` counts them: otherwise a general
+ * item could take the last slot of a row a scoped item needs. Returns `null` when some unit
+ * without a row finds no free slot.
  */
 export function selectionWithRows(
   units: readonly UnitToPlace[],
@@ -272,12 +275,21 @@ export function selectionWithRows(
       pending.push(unit);
     }
   }
-  const placed: BackendEquipSelectionItem[] = [];
-  for (const unit of pending) {
+  const rowOf = new Map<string, BagRow>();
+  const scopedFirst = [
+    ...pending.filter(unit => rowsOf(unit.scope).length === 1),
+    ...pending.filter(unit => rowsOf(unit.scope).length !== 1),
+  ];
+  for (const unit of scopedFirst) {
     const slot = firstFreeSlot(layout, unit.scope);
     if (!slot) return null;
     layout[slot.row][slot.index] = unit.instanceId;
-    placed.push({ itemInstanceId: unit.instanceId, row: slot.row });
+    rowOf.set(unit.instanceId, slot.row);
   }
+  const placed = pending.map(unit => ({
+    itemInstanceId: unit.instanceId,
+    // Every pending unit got a slot above, or the function already answered null.
+    row: rowOf.get(unit.instanceId)!,
+  }));
   return [...kept, ...placed];
 }

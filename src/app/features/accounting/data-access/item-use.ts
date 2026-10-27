@@ -43,6 +43,9 @@ function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
       return content === 'THEORETICAL';
     case 'EXERCISES_ONLY':
       return !exam;
+    default:
+      // The row comes from the wire: one this screen does not know takes part in nothing.
+      return false;
   }
 }
 

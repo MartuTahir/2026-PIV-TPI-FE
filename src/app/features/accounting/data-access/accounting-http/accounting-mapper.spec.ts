@@ -85,6 +85,19 @@ describe('backendItemsToAccountingItems', () => {
     expect(item.instanceRows).toEqual({ 'i-1': 'PRACTICAL', 'i-2': 'THEORETICAL' });
   });
 
+  it('drops a row outside the closed set, so an older or newer Accounting cannot break the backpack', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { status: 'EQUIPPED', equippedRow: 'PRACTICAL' }),
+      instance('i-2', {
+        status: 'EQUIPPED',
+        equippedRow: 'ACCESSORY' as BackendInventoryItem['equippedRow'],
+      }),
+    ]);
+
+    expect(item.quantity).toBe(2);
+    expect(item.instanceRows).toEqual({ 'i-1': 'PRACTICAL' });
+  });
+
   it('gives no rows to units that are not equipped', () => {
     const [item] = backendItemsToAccountingItems([instance('i-1'), instance('i-2')]);
 

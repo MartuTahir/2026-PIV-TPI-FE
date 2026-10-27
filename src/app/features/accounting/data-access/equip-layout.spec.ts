@@ -208,6 +208,16 @@ describe('equip layout', () => {
     expect(firstFreeSlot(full, 'NO_EXAMS')).toEqual({ row: 'EXERCISES_ONLY', index: 0 });
   });
 
+  it('leaves out a unit whose row the screen does not know instead of breaking', () => {
+    const odd = item('a', 'ALL', ['a1', 'a2'], ['PRACTICAL']);
+    const withUnknown = {
+      ...odd,
+      instanceRows: { ...odd.instanceRows, a2: 'ACCESSORY' as BagRow },
+    };
+
+    expect(layoutIds(buildLayout([withUnknown]))).toEqual(['a1']);
+  });
+
   describe('selectionWithRows', () => {
     it('keeps the row a unit already has and puts a new general one in Prácticos first', () => {
       expect(
@@ -247,6 +257,24 @@ describe('equip layout', () => {
         'PRACTICAL',
         'PRACTICAL',
         'THEORETICAL',
+      ]);
+    });
+
+    it('places scoped units before general ones, so whatever fitsBackpack accepts also gets rows', () => {
+      const units = [
+        { instanceId: 'g1', scope: 'ALL' as const },
+        ...['p1', 'p2', 'p3'].map(instanceId => ({
+          instanceId,
+          scope: 'PRACTICAL_ONLY' as const,
+        })),
+      ];
+
+      expect(fitsBackpack(units.map(unit => unit.scope))).toBe(true);
+      expect(selectionWithRows(units)).toEqual([
+        { itemInstanceId: 'g1', row: 'THEORETICAL' },
+        { itemInstanceId: 'p1', row: 'PRACTICAL' },
+        { itemInstanceId: 'p2', row: 'PRACTICAL' },
+        { itemInstanceId: 'p3', row: 'PRACTICAL' },
       ]);
     });
 
