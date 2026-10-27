@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { ProblemDetails } from '../../../core/models/problem-details.model';
 import { InvitationAvatarUploadResponse, InvitationPeek } from './invitation.models';
@@ -59,6 +60,14 @@ describe('InvitationService (users-service wire contract)', () => {
       courseCohortId: 'cohort-1',
       nextStep: 'REGISTER',
     });
+  });
+
+  it('leaves a failed peek to the page, which explains it inline', () => {
+    service.peek('invite-1').subscribe({ error: () => undefined });
+
+    const req = http.expectOne('/api/users/public/invitations/peek');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null, { status: 500, statusText: 'Server Error' });
   });
 
   it('accepts older peek responses without course_cohort_id', () => {
