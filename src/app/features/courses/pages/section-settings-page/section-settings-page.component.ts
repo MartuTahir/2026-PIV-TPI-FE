@@ -412,8 +412,10 @@ export class SectionSettingsPageComponent {
   readonly sectionListResource = this.restrictionService.listSections(() =>
     this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
   );
-  readonly groupListResource = this.cohortGroupsService.listGroups(() =>
-    this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
+  // The restriction editor shows "No se pudieron cargar los grupos": no global toast.
+  readonly groupListResource = this.cohortGroupsService.listGroups(
+    () => (this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined),
+    { quiet: true },
   );
   readonly availableCohortGroups = computed(() => valueOr(this.groupListResource, undefined) ?? []);
   readonly groupListError = computed(() => {
