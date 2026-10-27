@@ -71,7 +71,7 @@ export interface CourseGradeMatrixRow {
   cells: CourseGradeMatrixCell[];
 }
 
-/** `GET /engine-challenge/courses/{courseId}/grades/matrix` response. */
+/** `POST /engine-challenge/courses/{courseId}/grades/matrix` response (scope in the body). */
 export interface CourseGradeMatrix {
   courseId: string;
   calculatedAt: string | null;
