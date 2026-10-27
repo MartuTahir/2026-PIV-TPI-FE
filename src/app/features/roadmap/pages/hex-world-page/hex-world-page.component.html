@@ -1,8 +1,22 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <a genericButton action variant="primary" size="sm" routerLink="/courses">
-      {{ 'hexWorld.backToClasses' | t }}
-    </a>
+    @if (missingCourseId(); as courseId) {
+      <!-- The unit is not in this course's roadmap: back to its archipelago to pick one. -->
+      <a
+        genericButton
+        action
+        variant="primary"
+        size="sm"
+        [routerLink]="['/roadmap/play', courseId]"
+        [queryParams]="unitQuery()"
+      >
+        {{ 'hexWorld.backToArchipelago' | t }}
+      </a>
+    } @else {
+      <a genericButton action variant="primary" size="sm" routerLink="/courses">
+        {{ 'hexWorld.backToClasses' | t }}
+      </a>
+    }
   </generic-empty-state>
 } @else if (lookupFailed()) {
   <app-error-state

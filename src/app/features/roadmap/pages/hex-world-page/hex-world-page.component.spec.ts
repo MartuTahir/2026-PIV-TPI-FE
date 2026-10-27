@@ -423,7 +423,7 @@ describe('PlayComponent', () => {
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -926,7 +926,7 @@ describe('PlayComponent', () => {
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
   });
 
-  it('resolves section by numeric index if the id is not an exact id', async () => {
+  it('says «not found» for an id that is no unit, instead of picking one by its number', async () => {
     const mockWorld3d = {
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -979,9 +979,9 @@ describe('PlayComponent', () => {
     await settle();
 
     const comp = fixture.componentInstance;
-    expect(comp.missing()).toBe(false);
-    expect(comp.title()).toMatch(/control/i);
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(comp.missing()).toBe(true);
+    expect(comp.activeUnitId()).toBe('');
+    expect(mockWorld3d.init).not.toHaveBeenCalled();
   });
 
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
@@ -1084,7 +1084,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -1142,7 +1142,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -1205,7 +1205,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -2680,7 +2680,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -2733,7 +2733,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -2780,7 +2780,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -3583,6 +3583,17 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
     expect(retryWorld).toHaveBeenCalledTimes(1);
     expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('says «not found» instead of opening another unit, with the way back to the archipelago', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u9-not-in-the-roadmap', () => undefined);
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.activeUnitId()).toBe('');
+    expect(root.textContent).toContain('Mundo no encontrado');
+    const way = root.querySelector('generic-empty-state a');
+    expect(way?.textContent).toContain('Volver al archipiélago');
+    expect(way?.getAttribute('href')).toContain(`/roadmap/play/${COURSE_SEED_ID}`);
   });
 
   it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {
