@@ -13983,6 +13983,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Descrição completa: {{ name }}",
       "currentCohort": "Você está aqui",
       "inProgress": "Em andamento",
       "active": "Ativo",
@@ -19649,6 +19650,20 @@
       "QUIZ": "Questionário"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Visto",
+    "redo": "Refazer",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/10 · {{ count }} tentativas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/10 · 1 tentativa",
+    "redoWithGrade": "Refazer · {{ score }}/10",
+    "redoWithRetries": "Refazer · {{ count }} tentativas",
+    "redoWithOneRetry": "Refazer · 1 tentativa",
+    "passed": "Aprovado",
+    "passedWithGrade": "Aprovado · {{ score }}/10",
+    "toGrade": "Para corrigir",
+    "pendingReading": "Pendente de leitura",
+    "read": "Lido"
+  },
   "nodeDetail": {
     "read": "Lido",
     "pending": "Pendente",
@@ -19671,11 +19686,13 @@
     "closeViewer": "Fechar material",
     "videoUnsupported": "Seu navegador não pode reproduzir este vídeo. Abra-o em uma nova guia.",
     "pdfLoading": "Carregando o PDF",
+    "viewLoading": "Carregando o material",
     "pdfFailed": "Não foi possível mostrar o PDF aqui. Abra-o em uma nova guia.",
     "download": "Baixar material",
     "downloadNamed": "Baixar material: {{ title }}",
     "htmlLoading": "Carregando a página…",
-    "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes."
+    "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes.",
+    "viewFailed": "Não foi possível exibir o material. Tente novamente em alguns instantes."
   },
   "inventoryLink": {
     "label": "Inventário"

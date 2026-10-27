@@ -20,9 +20,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { NodeCountedAttempt } from '../../data-access/challenge-attempt/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
+import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
 
@@ -50,7 +53,7 @@ function formatUnlockDate(availableAt: string, locale: string): { date: string; 
   return { date: availableAt, time: '' };
 }
 
-type StatusTone = 'success' | 'neutral' | 'gold';
+type StatusTone = 'success' | 'neutral' | 'gold' | 'danger';
 
 /** Where a row sits in the list: to do now, blocked, or already done (read or passed). */
 type RowGroup = 'open' | 'locked' | 'done';
@@ -232,7 +235,7 @@ function missingIdsOf(missing: MissingRule): string[] {
                       {{ row.title }}
                     }
                   </h4>
-                  <generic-badge [tone]="row.statusTone" size="sm">
+                  <generic-badge [tone]="row.statusTone" size="sm" class="node-status-badge">
                     <generic-icon [name]="row.statusIcon" [size]="12" />
                     {{ row.statusLabel }}
                   </generic-badge>
@@ -305,9 +308,11 @@ function missingIdsOf(missing: MissingRule): string[] {
 })
 export class UnitNodeListComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly visits = inject(VisitService);
   readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
   readonly sectionId = input.required<string>();
+  readonly countedAttempts = input<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
   /**
@@ -596,21 +601,28 @@ export class UnitNodeListComponent {
     return explained ? { explained, missing: node.missing } : undefined;
   }
 
-  /** Written status of a visible node: content is read/pending, the rest available/done/failed. */
+  /** Written status of a visible node: unified student badge or available. */
   private statusOf(node: UnitNodeEntry): {
     label: string;
     tone: StatusTone;
     icon: GenericIconName;
   } {
-    if (node.type === 'theory') {
-      return isDone(node)
-        ? { label: this.i18n.t('unitNodeList.read'), tone: 'success', icon: 'check' }
-        : { label: this.i18n.t('unitNodeList.pending'), tone: 'neutral', icon: 'clock' };
+    const isVisited = this.visits.isChallengeOpened(this.courseCohortId(), node.id);
+    const counted = this.countedAttempts().get(node.id);
+    const badge = resolveStudentNodeStatus({
+      nodeType: node.type,
+      isRead: isDone(node),
+      progressStatus: node.status,
+      countedAttempt: counted,
+      isVisited,
+    });
+    if (badge) {
+      return {
+        label: this.i18n.t(badge.labelKey, badge.labelParams),
+        tone: badge.tone,
+        icon: badge.icon,
+      };
     }
-    if (node.status === 'completed')
-      return { label: this.i18n.t('unitNodeList.completed'), tone: 'success', icon: 'check' };
-    if (node.status === 'failed')
-      return { label: this.i18n.t('unitNodeList.failed'), tone: 'gold', icon: 'alert' };
     return { label: this.i18n.t('unitNodeList.available'), tone: 'neutral', icon: 'arrow-right' };
   }
 }

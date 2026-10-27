@@ -13983,6 +13983,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Full description: {{ name }}",
       "currentCohort": "You are here",
       "inProgress": "In progress",
       "active": "Active",
@@ -19649,6 +19650,20 @@
       "QUIZ": "Quiz"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Viewed",
+    "redo": "Redo",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} retries",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 retry",
+    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithRetries": "Redo · {{ count }} retries",
+    "redoWithOneRetry": "Redo · 1 retry",
+    "passed": "Passed",
+    "passedWithGrade": "Passed · {{ score }}/10",
+    "toGrade": "To be graded",
+    "pendingReading": "Pending reading",
+    "read": "Read"
+  },
   "nodeDetail": {
     "read": "Read",
     "pending": "Pending",
@@ -19671,11 +19686,13 @@
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
     "pdfLoading": "Loading the PDF",
+    "viewLoading": "Loading the material",
     "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
-    "htmlFailed": "We could not show the page. Try again in a moment."
+    "htmlFailed": "We could not show the page. Try again in a moment.",
+    "viewFailed": "We could not show the material. Try again in a moment."
   },
   "inventoryLink": {
     "label": "Inventory"
