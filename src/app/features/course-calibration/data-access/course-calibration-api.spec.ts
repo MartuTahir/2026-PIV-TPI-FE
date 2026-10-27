@@ -235,6 +235,23 @@ describe('course calibration services (wire contract)', () => {
     }
   });
 
+  it('reads and writes the corrections flow without the global toast: the run page explains it', () => {
+    const service = TestBed.inject(CourseGoldenSetsService);
+    service.detail(COURSE, 'g1').subscribe();
+    service.updateCase(COURSE, 'g2', 'case-1', CASE).subscribe();
+    service.publish(COURSE, 'g2').subscribe();
+
+    for (const url of [
+      '/api/llm/courses/c1/golden-sets/g1',
+      '/api/llm/courses/c1/golden-sets/g2/cases/case-1',
+      '/api/llm/courses/c1/golden-sets/g2/publish',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null);
+    }
+  });
+
   it('starts a calibration with a fresh key per action and activates with the preview token', () => {
     const service = TestBed.inject(CourseCalibrationRunsService);
     service.start(COURSE, 'r1', 'g1').subscribe();
