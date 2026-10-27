@@ -51,8 +51,8 @@ export class SubmissionTrackingService {
   }
 
   /**
-   * The page explains a load failure in its own callout, so the challenge, cohort and attempts
-   * reads stay out of the global toast.
+   * The page explains a load failure in its own callout (a failed roster in its own warning), so
+   * every read stays out of the global toast.
    */
   load(context: TrackingContext): Observable<TrackingSnapshot> {
     const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
@@ -64,8 +64,13 @@ export class SubmissionTrackingService {
       roster: paginateAll<RosterStudent>(
         this.http,
         COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(context.cohortId)),
+        skipErrorToast(),
       ).pipe(catchError(() => of(null))),
-      students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
+      students: paginateAll<EnrollmentResponse>(
+        this.http,
+        cohortPath + '/enrollments',
+        skipErrorToast(),
+      ).pipe(
         switchMap(enrollments =>
           this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
             map(attempts => ({ enrollments, attempts })),
