@@ -190,12 +190,16 @@ export class ChatPanelPageComponent {
   /** Why the last first message could not be sent; null when nothing failed. */
   readonly firstMessageError = signal<string | null>(null);
 
-  /** Everyone the caller can reach, once each, for the "+" directory. */
+  /**
+   * People the "+" directory lists, once each and never the caller. Typing searches every student and
+   * professor of the platform; with nothing typed it suggests the people of the caller's courses.
+   */
   readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
     const self = this.auth.currentUser()?.id ?? null;
     const seen = new Set<string>();
     const people: PanelDirectoryPerson[] = [];
-    for (const person of this.directoryPeople()) {
+    const source = this.isSearching() ? this.searchResults() : this.directoryPeople();
+    for (const person of source) {
       if (!person.userId || person.userId === self || seen.has(person.userId)) continue;
       seen.add(person.userId);
       people.push(person);

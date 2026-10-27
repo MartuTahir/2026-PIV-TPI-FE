@@ -7078,7 +7078,8 @@
       "write": "Escribir",
       "createGroup": "Crear grupo",
       "sent": "Le enviaste una solicitud a {{ name }}",
-      "empty": "No hay participantes con ese nombre."
+      "empty": "No hay participantes con ese nombre.",
+      "searching": "Buscando personas…"
     },
     "firstMessage": {
       "title": "Escribile a {{ name }}",

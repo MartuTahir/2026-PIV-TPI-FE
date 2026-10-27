@@ -45,6 +45,7 @@ import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
+import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelPageComponent } from './chat-panel-page.component';
 
@@ -824,6 +825,32 @@ describe('ChatPanelPageComponent', () => {
 
       expect(element.querySelector('app-chat-compose-list')).not.toBeNull();
       expect(element.querySelector('app-chat-panel-list')).toBeNull();
+    });
+
+    it('searches the whole platform for the people to invite once something is typed', async () => {
+      await openGroupTab();
+      element.querySelector<HTMLButtonElement>('button.panel-new-group-button')?.click();
+      directorySearch.results.set([ANA]);
+
+      state.setQuery('ana');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const rows = Array.from(element.querySelectorAll('app-chat-compose-list .compose-row'));
+      expect(rows.map(row => row.textContent)).toEqual([expect.stringContaining('Ana Pérez')]);
+    });
+
+    it('tells the people list that the search is still waiting for its answer', async () => {
+      await openGroupTab();
+      element.querySelector<HTMLButtonElement>('button.panel-new-group-button')?.click();
+      directorySearch.loading.set(true);
+
+      state.setQuery('ana');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const list = fixture.debugElement.query(By.directive(ChatComposeListComponent));
+      expect((list.componentInstance as ChatComposeListComponent).loading()).toBe(true);
     });
 
     it('offers the students and professors of the courses, never the caller', async () => {

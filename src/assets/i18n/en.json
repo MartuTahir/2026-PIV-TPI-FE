@@ -7078,7 +7078,8 @@
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
-      "empty": "No participants match that name."
+      "empty": "No participants match that name.",
+      "searching": "Searching people…"
     },
     "firstMessage": {
       "title": "Write to {{ name }}",

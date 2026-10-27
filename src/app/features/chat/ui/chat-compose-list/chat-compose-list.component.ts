@@ -11,17 +11,11 @@ import { TPipe } from '../../../../core/i18n';
 import { FRIEND_GROUP_TITLE_MAX_LENGTH } from '../../data-access/chat.models';
 import type { PanelDirectoryPerson } from '../../data-access/chat-panel.models';
 
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
 /**
- * People the "+" of the chat opens: everyone the caller can reach, filtered by the panel search.
- * One person gets a 1:1 request. Marking at least one turns on "Crear grupo", which asks for a name.
+ * People the "+" of the chat opens. The container decides who is listed: the people of the caller's
+ * courses, or whoever on the platform matches what was typed. This list shows them as given and
+ * never filters them again. One person gets a 1:1 request. Marking at least one turns on
+ * "Crear grupo", which asks for a name; the marks survive a change of the listed people.
  */
 @Component({
   selector: 'app-chat-compose-list',
@@ -75,11 +69,13 @@ function fold(text: string): string {
         </generic-callout>
       }
 
-      @if (visible().length === 0) {
-        <p class="compose-empty">{{ 'chat.compose.empty' | t }}</p>
+      @if (people().length === 0) {
+        <p class="compose-empty" [attr.role]="loading() ? 'status' : null">
+          {{ (loading() ? 'chat.compose.searching' : 'chat.compose.empty') | t }}
+        </p>
       } @else {
         <ul class="compose-list">
-          @for (person of visible(); track person.userId) {
+          @for (person of people(); track person.userId) {
             <li class="compose-row">
               <generic-checkbox
                 [label]="person.name"
@@ -167,8 +163,8 @@ function fold(text: string): string {
 })
 export class ChatComposeListComponent {
   readonly people = input.required<readonly PanelDirectoryPerson[]>();
-  /** Text of the search at the top of the chat. */
-  readonly query = input('');
+  /** The search that fills the list is still waiting for its answer. */
+  readonly loading = input(false);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
 
@@ -181,15 +177,6 @@ export class ChatComposeListComponent {
   private readonly selected = signal<ReadonlySet<string>>(new Set());
 
   protected readonly selectedCount = computed(() => this.selected().size);
-
-  protected readonly visible = computed(() => {
-    const query = fold(this.query());
-    const people = this.people();
-    if (!query) return people;
-    return people.filter(person =>
-      fold(`${person.name} ${person.courseTag ?? ''}`).includes(query),
-    );
-  });
 
   protected isSelected(person: PanelDirectoryPerson): boolean {
     return this.selected().has(person.userId);
