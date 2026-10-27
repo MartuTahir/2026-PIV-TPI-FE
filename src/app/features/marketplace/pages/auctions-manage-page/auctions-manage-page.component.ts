@@ -337,6 +337,10 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
       >
         <div class="schedule-body">
           <p>{{ 'marketplace.professor.auctions.modals.scheduleBody' | t }}</p>
+          @if (scheduleFailure(); as failure) {
+            <!-- The dialog stays open with the chosen date: the failure is told here, not in a toast. -->
+            <generic-callout tone="danger" density="compact">{{ failure }}</generic-callout>
+          }
           <generic-date-time-field
             [required]="true"
             [label]="'marketplace.professor.auctions.modals.scheduleLabel' | t"
@@ -550,6 +554,8 @@ export class AuctionsManagePageComponent {
   /** Opening typed in the schedule dialog (`yyyy-MM-ddTHH:mm`). */
   readonly scheduleAt = signal('');
   private readonly scheduleTried = signal(false);
+  /** Why the last schedule attempt failed; the dialog stays open with the chosen date. */
+  readonly scheduleFailure = signal<string | null>(null);
 
   readonly scheduleError = computed(() => {
     this.i18n.lang();
@@ -605,6 +611,7 @@ export class AuctionsManagePageComponent {
       case 'schedule':
         this.scheduleAt.set('');
         this.scheduleTried.set(false);
+        this.scheduleFailure.set(null);
         this.scheduleOpen.set(true);
         break;
       case 'cancel':
@@ -652,6 +659,7 @@ export class AuctionsManagePageComponent {
     const at = this.scheduleAt();
     if (!at) return;
     const start = toAuctionStart(at);
+    this.scheduleFailure.set(null);
     this.run(
       (course, auction) =>
         this.versioned(course, auction, version =>
@@ -662,6 +670,7 @@ export class AuctionsManagePageComponent {
           date: formatAuctionDateTime(start),
         }),
       () => this.scheduleOpen.set(false),
+      message => this.scheduleFailure.set(message),
     );
   }
 
@@ -674,11 +683,16 @@ export class AuctionsManagePageComponent {
     return this.service.versionOf(course, auction.id, auction.version).pipe(switchMap(command));
   }
 
-  /** Sends one command for the target auction, then says what happened and reads every list again. */
+  /**
+   * Sends one command for the target auction, then says what happened and reads every list again.
+   * `done` runs after a success; a failure goes to `failed` when given (a dialog that keeps what was
+   * typed), otherwise `done` runs too and the failure is a toast.
+   */
   private run(
     command: (course: string, auction: AuctionCardView) => Observable<AuctionResponse>,
     success: () => string,
     done: () => void = () => undefined,
+    failed?: (message: string) => void,
   ): void {
     const auction = this.target();
     if (!auction || this.readOnly() || this.busyId() !== null) return;
@@ -693,14 +707,17 @@ export class AuctionsManagePageComponent {
       },
       error: (error: unknown) => {
         this.busyId.set(null);
-        done();
-        this.toast.error(
-          marketErrorMessage(
-            this.i18n,
-            error,
-            this.i18n.t('marketplace.professor.auctions.toasts.error'),
-          ),
+        const message = marketErrorMessage(
+          this.i18n,
+          error,
+          this.i18n.t('marketplace.professor.auctions.toasts.error'),
         );
+        if (failed) {
+          failed(message);
+          return;
+        }
+        done();
+        this.toast.error(message);
       },
     });
   }
