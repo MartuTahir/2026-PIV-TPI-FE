@@ -19,7 +19,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
-import { catchError, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, of, shareReplay, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -90,10 +90,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import {
-  ChallengeProvisioningPoller,
-  isChallengeProvisioningConflict,
-} from '../../data-access/challenge-provisioning.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import {
@@ -174,6 +171,7 @@ import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.st
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -1479,6 +1477,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotSnapshotRequestKey: string | null = null;
   private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
+  /**
+   * One read of each course, shared by the breadcrumb, the calibration permission and the rubric
+   * gate. Every one of them absorbs a failure (generic crumb, read-only gates), so it is not
+   * toasted. A failed read is forgotten, so a later read tries again.
+   */
+  private readonly cohortReads = new Map<string, Observable<CourseCohortDetail>>();
+  private readCohort(id: string): Observable<CourseCohortDetail> {
+    const cached = this.cohortReads.get(id);
+    if (cached) return cached;
+    const read = this.courses.getCohortById(id, { quiet: true }).pipe(
+      catchError((failure: unknown) => {
+        this.cohortReads.delete(id);
+        return throwError(() => failure);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.cohortReads.set(id, read);
+    return read;
+  }
+
   /** The course whose permission the calibration tab needs, once the tab has been opened. */
   private readonly calibrationPermissionCourse = computed(() =>
     this.calibrationVisited() || this.copilotOpen()
@@ -1505,7 +1523,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** The course itself, for the teacher's role in it and whether it is archived. */
   private readonly calibrationCohort = rxResource({
     params: () => this.calibrationPermissionCourse(),
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
   /**
    * Whether the teacher may change the calibration, by the same rule as the course's own
@@ -1626,7 +1644,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.rubricVisited() || this.activeTab() === 'rubric'
         ? (this.calibrationCourseId() ?? undefined)
         : undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
 
   /**
@@ -1748,7 +1766,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private previousProvisioningStatus: ChallengeProvisioningStatus | null | undefined;
   private readonly seededFor = signal<string | undefined>(undefined);
   private redirectedChallengeId: string | undefined;
-  private reportedFilesError: unknown;
 
   /** Whether the challenge is a bug-fixing one, whose tests also run against the original code. */
   readonly isBugFixing = computed(
@@ -2200,7 +2217,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** The challenge's course, read for its name and the way back shown in the top bar. */
   private readonly crumbCourse = rxResource({
     params: () => this.calibrationCourseId() ?? undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
 
   constructor() {
@@ -2390,23 +2407,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           )
         : this.runUnguarded(() => this.router.navigate(['/challenges/practical/setup', id]));
       void navigation.catch(() => undefined);
-    });
-    // The template read skips the global error toast (a missing challenge is redirected above),
-    // so every other failure is surfaced here; the error state below offers the retry. A
-    // repository still being created is not a failure: an inline challenge refuses its read
-    // until then, and the setup page it is redirected to waits for it.
-    effect(() => {
-      const error = this.filesResource.error();
-      if (
-        !error ||
-        error === this.reportedFilesError ||
-        httpStatus(error) === 404 ||
-        isChallengeProvisioningConflict(error)
-      ) {
-        return;
-      }
-      this.reportedFilesError = error;
-      untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
     });
     effect(onCleanup => {
       // A new save restarts the deadline; repeated reads of an old run do not.
@@ -3453,14 +3453,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (filesSaved) {
       this.toast.warning(this.i18n.t('practicalAuthoringV2.savedFilesRubricPending'));
     } else {
-      this.toast.error(this.saveMessage());
+      this.reportFilesNotSaved();
     }
   }
 
-  /** The rubric reports its own failure, so only a file failure needs a toast of its own. */
+  /** The rubric reports its own failure, so only a file failure needs a message of its own. */
   private reportCombinedSave(filesSaved: boolean, rubricSaved: boolean): void {
     if (filesSaved && rubricSaved) this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
-    else if (!filesSaved && rubricSaved) this.toast.error(this.saveMessage());
+    else if (!filesSaved && rubricSaved) this.reportFilesNotSaved();
+  }
+
+  /**
+   * A failed file save is already explained by the danger callout next to the editor; only a
+   * refusal with no callout (the repository is still being created) needs the toast.
+   */
+  private reportFilesNotSaved(): void {
+    if (!this.saveError()) this.toast.error(this.saveMessage());
   }
 
   /**

@@ -323,22 +323,27 @@ export class ChallengeAuthoringService {
   /**
    * Runs the hidden tests against the original code of the selected bug-fixing challenge again,
    * whatever the state of the last run. Saving the template already requests one by itself; this
-   * is the way out of a run that failed or stayed pending.
+   * is the way out of a run that failed or stayed pending. Not toasted: the page explains the
+   * failure in its own words.
    * @returns the new run, still pending
    */
   retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
     const id = this.challengeId();
     if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
-    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {}).pipe(
-      tap(() => this.bugFixBaseline.reload()),
-    );
+    return this.writeJson<BugFixBaseline>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/runs`,
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(tap(() => this.bugFixBaseline.reload()));
   }
 
   /**
    * Runs the tests against the editor files without saving them. With `draft` (the default) the
    * files are the complete authoring snapshot (sources, visible tests, private tests and
    * `tests/grading.yml`) and nothing is read from the saved tests; with `saved` they are the
-   * sources only and the saved private tests run. It never changes the saved validation.
+   * sources only and the saved private tests run. It never changes the saved validation. Not
+   * toasted: the page explains the failure in its own words.
    * @param files the files of the snapshot
    * @param testSource where the executed tests come from
    * @returns the preview, still pending
@@ -352,10 +357,12 @@ export class ChallengeAuthoringService {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     this.bugFixPreviewId.set(undefined);
-    return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
-      files,
-      testSource,
-    }).pipe(
+    return this.writeJson<BugFixPreview>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/previews`,
+      { files, testSource },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
         this.bugFixPreview.reload();
@@ -487,7 +494,9 @@ export class ChallengeAuthoringService {
   }
 
   /**
-   * Asks the backend to retry the repository creation of a FAILED challenge.
+   * Asks the backend to retry the repository creation of a FAILED challenge. Not toasted: the
+   * provisioning banner says when the retry failed, and its 409 `challenge-not-failed` only means
+   * the repository already moved on.
    * @param challengeId challenge identifier
    * @returns the provisioning status after the retry was accepted
    */
@@ -496,6 +505,7 @@ export class ChallengeAuthoringService {
       'POST',
       provisioningRetryEndpoint(challengeId),
       {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -555,7 +565,8 @@ export class ChallengeAuthoringService {
   /**
    * Commits the professor content of the selected challenge and removes the
    * given paths. Removing the only required piece is rejected by the backend
-   * with a `400`.
+   * with a `400`. Not toasted (the save and the reads of its validation): every
+   * caller shows the failure of the save itself.
    * @param files current content of every authoring file
    * @param deletedPaths repository relative paths to remove
    * @param message optional commit message
@@ -576,21 +587,34 @@ export class ChallengeAuthoringService {
       expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
     };
     const path = templateSyncEndpoint(id, message);
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+    const quiet = (): RequestOptions => ({
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
+      'POST',
+      path,
+      body,
+      quiet(),
+    ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
         return timer(0, 4000).pipe(
           exhaustMap(() =>
-            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+            this.httpService.get<BugFixPreview>(
+              bugFixPreviewEndpoint(id, result.validationId),
+              quiet(),
+            ),
           ),
           filter(validation => validation.status !== 'PENDING'),
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>('POST', path, {
-              ...body,
-              operationId: result.operationId,
-            }),
+            this.writeJson<WorkspaceSyncResult>(
+              'POST',
+              path,
+              { ...body, operationId: result.operationId },
+              quiet(),
+            ),
           ),
           catchError((failure: unknown) => {
             if (failure instanceof TimeoutError) {

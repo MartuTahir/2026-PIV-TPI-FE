@@ -317,7 +317,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ),
   };
   const coursesApi = {
-    getCohortById: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+    getCohortById: vi.fn(
+      (_cohortId: string, _options?: { context?: HttpContext }): Observable<unknown> =>
+        of(undefined),
+    ),
   };
   const calibrationRuns = { activeResource: vi.fn(() => resource()) };
   const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
@@ -947,14 +950,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
-  it('renders a fetch error with a retry action', () => {
+  it('renders a fetch error with a retry action, in the callout alone', () => {
     api.templateFiles.error = (): unknown => new Error('unavailable');
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
+    TestBed.tick();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'No se pudieron cargar los archivos',
     );
+    expect(toast.error).not.toHaveBeenCalled();
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('generic-callout button')
       ?.click();
@@ -3401,8 +3406,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(true);
         expect(toast.success).not.toHaveBeenCalled();
-        expect(toast.error).toHaveBeenCalledTimes(1);
-        expect(toast.error).toHaveBeenCalledWith('No se pudieron guardar los cambios');
+        // The danger callout next to the editor is the one message: no toast repeats it.
+        expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
+        expect(toast.error).not.toHaveBeenCalled();
       });
 
       it('keeps the rubric dirty and the files saved when the rubric save fails', () => {
@@ -3962,6 +3968,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
       coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
       expect(openCalibration().canWrite()).toBe(false);
     });
+  });
+
+  it('reads the course once, without a toast, for the breadcrumb and the calibration', () => {
+    memberships.getMembership.mockReturnValue(
+      of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+    );
+    coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.calibrationCanWrite()).toBe(true);
+    expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
+    const options = coursesApi.getCohortById.mock.calls[0]?.[1];
+    expect(options).toEqual({ quiet: true });
   });
 
   it('keeps the calibration panel mounted when the teacher switches tabs', () => {
@@ -5301,7 +5326,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
-      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, expect.anything());
       expect(page.copilotGateReason()).toBeNull();
       expect(page.copilotEnabled()).toBe(true);
     });

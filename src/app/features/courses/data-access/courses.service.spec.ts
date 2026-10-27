@@ -588,6 +588,27 @@ describe('CoursesService', () => {
     expect(result?.authoringEnabled).toBeUndefined();
   });
 
+  it('keeps the cohort read and its /me fallback quiet when asked', () => {
+    const contexts: (boolean | undefined)[] = [];
+    const get = httpService.get.bind(httpService);
+    httpService.get = <T>(endpoint: string, options?: RequestOptions): Observable<T> => {
+      contexts.push(options?.context?.get(SKIP_ERROR_TOAST));
+      return get<T>(endpoint, options);
+    };
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-quiet',
+      throwError(() => new Error('404 Not Found')),
+    );
+    httpService.getResponses.set(
+      '/course/course-cohorts/me?size=100',
+      of({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
+    );
+
+    service.getCohortById('cohort-quiet', { quiet: true }).subscribe({ error: () => undefined });
+
+    expect(contexts).toEqual([true, true]);
+  });
+
   it('keeps the real authorship and AI flags in the /me fallback', () => {
     httpService.getResponses.set(
       '/course/course-cohorts/cohort-fallback',
