@@ -217,7 +217,7 @@ const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
  * A quiz opened to be edited: loading its questions, ready to edit, or failed to load. `idle` is the
  * composer creating a quiz. Attempts do not close it: saving creates a new version.
  */
-type EditLoad = 'idle' | 'loading' | 'ready' | 'failed';
+type EditLoad = 'idle' | 'loading' | 'ready' | 'forbidden' | 'failed';
 
 /** The attempts of the quiz being edited, which keep their version when it is saved. */
 interface EditAttempts {
@@ -333,7 +333,7 @@ export class ComposeQuizPageComponent {
    */
   readonly edit = input<string | undefined>();
   readonly isEditing = computed(() => this.edit() === '1');
-  /** Where the quiz being edited is: asked for, ready, or failed to load. */
+  /** Where the quiz being edited is: asked for, ready, refused by the Motor, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
   /**
    * The attempts of the quiz being edited, shown above the composer: they keep the version they
@@ -866,8 +866,13 @@ export class ComposeQuizPageComponent {
         this.randomOrder.set(seed.randomOrder);
         this.editLoad.set('ready');
       },
-      error: (error: unknown) =>
-        this.editLoad.set(challengeErrorStatus(error) === 404 ? 'ready' : 'failed'),
+      error: (error: unknown) => {
+        const status = challengeErrorStatus(error);
+        // 404 is a challenge without a quiz yet: the composer opens empty and ready to compose.
+        // 403 refuses the read (the quiz belongs to someone else): the generic load error sent the
+        // teacher to retry a call that can never succeed, so it earns its own state and copy.
+        this.editLoad.set(status === 404 ? 'ready' : status === 403 ? 'forbidden' : 'failed');
+      },
     });
   }
 
@@ -880,6 +885,12 @@ export class ComposeQuizPageComponent {
   leaveEdit(): void {
     const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
     void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
+  }
+
+  /** Opens the read-only page of the challenge whose quiz the composer was refused. */
+  viewChallenge(): void {
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) void this.router.navigate(['/challenges', challengeId, 'view']);
   }
 
   // ── Bank ────────────────────────────────────────────────────────────

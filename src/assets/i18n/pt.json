@@ -4792,6 +4792,9 @@
       "attemptsTitle": "Este questionário já tem tentativas",
       "attempts": "Em andamento: {{ open }} · Entregues: {{ submitted }}. Mantêm a versão e a nota; as próximas tentativas recebem a que você salvar.",
       "failedTitle": "Não foi possível carregar o questionário",
+      "forbiddenTitle": "Você não pode editar este desafio",
+      "forbidden": "Somente o autor ou um administrador podem modificá-lo. Você pode visualizá-lo ou voltar ao catálogo.",
+      "forbiddenView": "Ver desafio",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
       "backToCatalog": "Voltar aos desafios"

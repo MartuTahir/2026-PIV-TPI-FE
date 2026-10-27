@@ -4792,6 +4792,9 @@
       "attemptsTitle": "This quiz already has attempts",
       "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
       "failedTitle": "We could not load the quiz",
+      "forbiddenTitle": "You cannot edit this challenge",
+      "forbidden": "Only its author or an administrator can modify it. You can view it or go back to the catalog.",
+      "forbiddenView": "View challenge",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
       "backToCatalog": "Back to the challenges"

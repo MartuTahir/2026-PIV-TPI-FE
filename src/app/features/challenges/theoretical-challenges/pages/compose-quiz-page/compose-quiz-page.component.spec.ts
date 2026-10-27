@@ -1963,6 +1963,16 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.selected()).toEqual([]);
     });
 
+    it('refuses to edit a quiz the teacher may not touch instead of offering a retry', async () => {
+      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('forbidden');
+      expect(element.textContent).toContain('No podés editar este desafío');
+      expect(element.querySelector('.workspace')).toBeNull();
+    });
+
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
       loadForEdit.mockReturnValue(loaded());
       route.snapshot = {
