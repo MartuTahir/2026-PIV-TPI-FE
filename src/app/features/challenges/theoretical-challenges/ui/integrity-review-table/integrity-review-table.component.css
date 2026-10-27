@@ -1,0 +1,20 @@
+:host,
+generic-card,
+generic-table {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.student-name {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

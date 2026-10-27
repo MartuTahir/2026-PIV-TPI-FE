@@ -26748,7 +26748,23 @@
       "DISMISSED": "Descartada",
       "CONFIRMED": "Confirmada"
     },
-    "contactHint": "A mensagem fica registrada no primeiro alerta aberto desta questão."
+    "contactHint": "A mensagem fica registrada no primeiro alerta aberto desta questão.",
+    "view": {
+      "label": "Visualização da fila de integridade",
+      "cards": "Cartões",
+      "cardsTitle": "Ver as tentativas como cartões",
+      "list": "Lista",
+      "listTitle": "Ver as tentativas em uma tabela"
+    },
+    "table": {
+      "challenge": "Desafio",
+      "attempt": "Tentativa",
+      "student": "Aluno",
+      "alerts": "Alertas abertos",
+      "questions": "Questões sinalizadas",
+      "submittedAt": "Entregue",
+      "action": "Ação"
+    }
   },
   "npcDialogue": {
     "talkWith": "Conversa com {{ name }}",

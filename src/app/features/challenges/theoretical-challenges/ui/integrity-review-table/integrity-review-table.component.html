@@ -1,0 +1,36 @@
+<generic-card padding="none">
+  <generic-table
+    rowKey="evaluationId"
+    [caption]="caption()"
+    [columns]="columns()"
+    [rows]="rows()"
+    [searchable]="false"
+    [pageSize]="rowsPerScreen"
+    [emptyMessage]="'integrity.emptyTitle' | t"
+  >
+    <ng-template genericTableCell="student" let-row>
+      @if (row['student']) {
+        <span class="student-name">{{ row['student'] }}</span>
+      } @else {
+        <span class="muted">{{ 'integrity.studentUnavailable' | t }}</span>
+      }
+    </ng-template>
+    <ng-template genericTableCell="openAlerts" let-row>
+      <generic-badge tone="gold" appearance="soft" size="sm">{{ row['openAlerts'] }}</generic-badge>
+    </ng-template>
+    <ng-template genericTableCell="submittedAt" let-row>
+      <time class="nowrap" [attr.datetime]="row['submittedAt']">{{ row['submittedLabel'] }}</time>
+    </ng-template>
+    <ng-template genericTableCell="action" let-row>
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        [routerLink]="[row['evaluationId']]"
+        [attr.aria-label]="row['reviewLabel']"
+      >
+        {{ 'integrity.viewDetail' | t }}
+      </a>
+    </ng-template>
+  </generic-table>
+</generic-card>

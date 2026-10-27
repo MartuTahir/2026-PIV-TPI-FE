@@ -26764,7 +26764,23 @@
       "DISMISSED": "Descartada",
       "CONFIRMED": "Confirmada"
     },
-    "contactHint": "El mensaje queda registrado en la primera alerta abierta de esta pregunta."
+    "contactHint": "El mensaje queda registrado en la primera alerta abierta de esta pregunta.",
+    "view": {
+      "label": "Vista de la cola de integridad",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver los intentos como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver los intentos en una tabla"
+    },
+    "table": {
+      "challenge": "Desafío",
+      "attempt": "Intento",
+      "student": "Alumno",
+      "alerts": "Alertas abiertas",
+      "questions": "Preguntas señaladas",
+      "submittedAt": "Entregado",
+      "action": "Acción"
+    }
   },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",

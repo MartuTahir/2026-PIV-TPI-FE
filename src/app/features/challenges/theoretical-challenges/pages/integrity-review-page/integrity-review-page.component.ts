@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
@@ -11,10 +11,29 @@ import {
   type GenericSelectOption,
   GenericSpinner,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import {
+  IntegrityReviewRow,
+  IntegrityReviewTableComponent,
+} from '../../ui/integrity-review-table/integrity-review-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { windowFitHeight } from '../../ui/window-fit';
+
+/** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
+export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';
+
+/** The view saved last; cards by default, since each attempt reads as a unit to open. */
+const savedViewMode = (): ViewMode => {
+  try {
+    return localStorage.getItem(INTEGRITY_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+};
 
 @Component({
   selector: 'app-integrity-review-page',
@@ -30,23 +49,38 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericSelect,
     GenericSpinner,
     GenericTitle,
+    GenericViewToggle,
+    IntegrityReviewTableComponent,
     TheoryNavComponent,
     TPipe,
   ],
+  host: { 'data-fit-viewport': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="review-page">
+    <section class="review-page" [style.height.px]="frameHeight()">
       <app-theory-nav />
       <header>
         <generic-title [level]="2">{{ 'integrity.title' | t }}</generic-title>
         <p>{{ 'integrity.subtitle' | t }}</p>
       </header>
-      <div class="filter">
+      <div class="toolbar">
         <generic-select
+          class="filter"
           [label]="'integrity.challengeFilter' | t"
           [options]="challengeOptions()"
           [value]="service.challengeId()"
           (valueChange)="setChallenge($event)"
+        />
+        <generic-view-toggle
+          class="view-toggle"
+          size="control"
+          [mode]="viewMode()"
+          (modeChange)="setViewMode($event)"
+          [groupLabel]="'integrity.view.label' | t"
+          [cardsLabel]="'integrity.view.cards' | t"
+          [cardsTitle]="'integrity.view.cardsTitle' | t"
+          [listLabel]="'integrity.view.list' | t"
+          [listTitle]="'integrity.view.listTitle' | t"
         />
       </div>
       @if (service.list.isLoading() && !service.list.value()) {
@@ -66,94 +100,148 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           [description]="'integrity.emptyDescription' | t"
         />
       } @else {
-        <ul
-          class="reviews"
-          aria-label="{{ 'integrity.listLabel' | t }}"
-          aria-busy="{{ service.list.isLoading() }}"
-        >
-          @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
-            <li>
-              <generic-card padding="md">
-                <article class="review">
-                  <div class="review-head">
-                    <h3>{{ challengeTitle(item.challengeId) }}</h3>
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ item.attemptLabel }}
-                    </generic-badge>
-                  </div>
-                  <p class="student">
-                    <span class="student-label">{{ 'integrity.studentNameLabel' | t }}</span>
-                    @if (studentName(item.studentName); as name) {
-                      <span class="student-name">{{ name }}</span>
-                    } @else {
-                      <span class="student-missing">{{ 'integrity.studentUnavailable' | t }}</span>
-                    }
-                  </p>
-                  <div class="review-counts">
-                    <generic-badge tone="gold" appearance="soft" size="sm">
-                      {{ countLabel('integrity.openAlerts', item.openFlags) }}
-                    </generic-badge>
-                    <span>
-                      {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
-                    </span>
-                  </div>
-                  <footer class="review-foot">
-                    <time [attr.datetime]="item.submittedAt">
-                      {{ formatDate(item.submittedAt) }}
-                    </time>
-                    <a
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="[item.evaluationId]"
-                      [attr.aria-label]="
-                        'integrityResolution.actionOn'
-                          | t
-                            : {
-                                action: ('integrity.viewDetail' | t),
-                                subject:
-                                  studentName(item.studentName) ?? formatDate(item.submittedAt),
-                              }
-                      "
-                    >
-                      {{ 'integrity.viewDetail' | t }}
-                    </a>
-                  </footer>
-                </article>
-              </generic-card>
-            </li>
+        <div class="results">
+          <div class="results-scroll" [attr.aria-busy]="service.list.isLoading()">
+            @if (viewMode() === 'list') {
+              <app-integrity-review-table [caption]="'integrity.listLabel' | t" [items]="rows()" />
+            } @else {
+              <ul class="reviews" aria-label="{{ 'integrity.listLabel' | t }}">
+                @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
+                  <li>
+                    <generic-card padding="md">
+                      <article class="review">
+                        <div class="review-head">
+                          <h3>{{ challengeTitle(item.challengeId) }}</h3>
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ item.attemptLabel }}
+                          </generic-badge>
+                        </div>
+                        <p class="student">
+                          <span class="student-label">{{ 'integrity.studentNameLabel' | t }}</span>
+                          @if (studentName(item.studentName); as name) {
+                            <span class="student-name">{{ name }}</span>
+                          } @else {
+                            <span class="student-missing">
+                              {{ 'integrity.studentUnavailable' | t }}
+                            </span>
+                          }
+                        </p>
+                        <div class="review-counts">
+                          <generic-badge tone="gold" appearance="soft" size="sm">
+                            {{ countLabel('integrity.openAlerts', item.openFlags) }}
+                          </generic-badge>
+                          <span>
+                            {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
+                          </span>
+                        </div>
+                        <footer class="review-foot">
+                          <time [attr.datetime]="item.submittedAt">
+                            {{ formatDate(item.submittedAt) }}
+                          </time>
+                          <a
+                            genericButton
+                            variant="secondary"
+                            size="sm"
+                            [routerLink]="[item.evaluationId]"
+                            [attr.aria-label]="
+                              'integrityResolution.actionOn'
+                                | t
+                                  : {
+                                      action: ('integrity.viewDetail' | t),
+                                      subject:
+                                        studentName(item.studentName) ??
+                                        formatDate(item.submittedAt),
+                                    }
+                            "
+                          >
+                            {{ 'integrity.viewDetail' | t }}
+                          </a>
+                        </footer>
+                      </article>
+                    </generic-card>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          @if (service.list.value(); as result) {
+            <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
+              <generic-pagination
+                [page]="service.page()"
+                (pageChange)="service.page.set($event)"
+                [pageSize]="service.size()"
+                [pageSizeOptions]="[]"
+                [total]="result.total"
+                [noun]="'integrity.attemptsNoun' | t"
+                [navLabel]="'integrity.pagination' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </nav>
           }
-        </ul>
-        @if (service.list.value(); as result) {
-          <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
-            <generic-pagination
-              [page]="service.page()"
-              (pageChange)="service.page.set($event)"
-              [pageSize]="service.size()"
-              [pageSizeOptions]="[]"
-              [total]="result.total"
-              [noun]="'integrity.attemptsNoun' | t"
-              [navLabel]="'integrity.pagination' | t"
-              [previousLabel]="'common.pagination.previous' | t"
-              [nextLabel]="'common.pagination.next' | t"
-              [pageLabel]="'common.pagination.page' | t"
-              [showingLabel]="'common.pagination.showing' | t"
-              [ofLabel]="'common.pagination.of' | t"
-              [pageSizeLabel]="'common.pagination.pageSize' | t"
-            />
-          </nav>
-        }
+        </div>
       }
     </section>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
+      /* Fixed to what the window leaves: tabs, title and filters on top, the results fill the rest. */
       .review-page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(0, 1fr);
         gap: var(--space-4);
+        min-height: 24rem;
+        /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
+        overflow-y: auto;
+      }
+      header p {
+        margin: 0;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--space-3) var(--space-4);
       }
       .filter {
-        max-width: 32rem;
+        flex: 0 1 32rem;
+        min-width: 0;
+      }
+      .view-toggle {
+        flex: 0 0 auto;
+        margin-left: auto;
+      }
+      /* The attempts scroll on top and the pager stays pinned to the bottom, whatever the page holds. */
+      .results {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        min-height: 0;
+      }
+      .results-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .pagination {
+        flex: none;
+        margin-top: auto;
+        padding-block: var(--space-2);
+        border-top: 1px solid var(--tpi-border);
+      }
+      .pagination > generic-pagination {
+        display: block;
+        width: 100%;
+        min-width: 0;
       }
       .reviews {
         display: grid;
@@ -216,6 +304,46 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   private readonly i18n = inject(I18nPort);
+  /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
+  protected readonly frameHeight = windowFitHeight();
+  /** Cards or table; the choice is remembered for the next visit. */
+  protected readonly viewMode = signal<ViewMode>(savedViewMode());
+
+  /** The attempts of the page as table rows, with their texts worked out. */
+  protected readonly rows = computed((): readonly IntegrityReviewRow[] => {
+    this.i18n.lang();
+    return (this.service.list.value()?.items ?? []).map(item => {
+      const student = this.studentName(item.studentName);
+      const submittedLabel = this.formatDate(item.submittedAt);
+      return {
+        evaluationId: item.evaluationId,
+        challenge: this.challengeTitle(item.challengeId),
+        attempt: item.attemptLabel,
+        student,
+        openAlerts: this.countLabel('integrity.openAlerts', item.openFlags),
+        flaggedQuestions: this.countLabel('integrity.flaggedQuestions', item.flaggedQuestions),
+        submittedAt: item.submittedAt,
+        submittedLabel,
+        reviewLabel: this.i18n.t('integrityResolution.actionOn', {
+          action: this.i18n.t('integrity.viewDetail'),
+          subject: student ?? submittedLabel,
+        }),
+      };
+    });
+  });
+
+  /**
+   * Shows the cards or the table, and remembers the choice.
+   * @param mode the chosen view
+   */
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(INTEGRITY_VIEW_KEY, mode);
+    } catch {
+      // The preference is a convenience: without storage the default view is used.
+    }
+  }
   protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
     ...[...this.service.challengeTitles()]

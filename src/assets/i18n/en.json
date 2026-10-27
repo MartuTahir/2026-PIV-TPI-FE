@@ -26764,7 +26764,23 @@
       "DISMISSED": "Dismissed",
       "CONFIRMED": "Confirmed"
     },
-    "contactHint": "The message is recorded on the first open alert of this question."
+    "contactHint": "The message is recorded on the first open alert of this question.",
+    "view": {
+      "label": "Integrity queue view",
+      "cards": "Cards",
+      "cardsTitle": "Show the attempts as cards",
+      "list": "List",
+      "listTitle": "Show the attempts in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "attempt": "Attempt",
+      "student": "Student",
+      "alerts": "Open alerts",
+      "questions": "Flagged questions",
+      "submittedAt": "Submitted",
+      "action": "Action"
+    }
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
