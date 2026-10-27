@@ -66,6 +66,10 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
   itemUse: {
     id: 'itemUse',
     titleKey: 'accounting.help.itemUse.title',
-    stepKeys: ['accounting.help.itemUse.step1', 'accounting.help.itemUse.step2'],
+    stepKeys: [
+      'accounting.help.itemUse.step1',
+      'accounting.help.itemUse.step2',
+      'accounting.help.itemUse.step3',
+    ],
   },
 };

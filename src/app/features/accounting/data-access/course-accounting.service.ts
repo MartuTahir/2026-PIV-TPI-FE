@@ -1,9 +1,10 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, Signal, computed, inject } from '@angular/core';
+import { Injectable, Signal, computed, effect, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
-import { toCourseAccounting } from './accounting-http/accounting-mapper';
+import { toCourseAccounting, unknownScopes } from './accounting-http/accounting-mapper';
 import type { BackendItemStatus } from './accounting-http/backend-accounting.dto';
 import { CourseAccounting, CourseRef } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
@@ -70,6 +71,7 @@ export class CourseAccountingService {
   private readonly roadmap = inject(RoadmapProgressApiService);
   private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
   private readonly auth = inject(AuthService);
+  private readonly logger = inject(LoggerService);
 
   /** Signed-in student; `undefined` while nobody is, which skips every request. */
   private readonly studentId = computed(() => this.auth.currentUser()?.id);
@@ -102,6 +104,18 @@ export class CourseAccountingService {
     const account = this.api.myAccountResource(() => ref()?.courseId);
     const items = this.api.myItemsResource(() => ref()?.courseId);
     const xp = this.roadmap.courseXpResource(() => (this.isStudent() ? ref() : undefined));
+
+    // Accounting stores the scope as a closed set, so a value outside it is a contract change:
+    // the mapper leaves those items out and this reports which scopes, never who owns them.
+    effect(() => {
+      const inventory = valueOf(items);
+      const scopes = inventory ? unknownScopes(inventory.items) : [];
+      if (scopes.length > 0) {
+        this.logger.warn('Accounting sent item scopes this screen does not know; items left out', {
+          scopes,
+        });
+      }
+    });
 
     const value = computed((): CourseAccounting | undefined => {
       const current = course();

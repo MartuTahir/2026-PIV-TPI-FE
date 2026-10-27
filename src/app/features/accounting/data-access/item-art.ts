@@ -34,14 +34,13 @@ export function itemArt(itemType: string | undefined, maxCharges?: number): Item
   return { kind, tier: kind === 'shield' ? (maxCharges ?? 1) : 1 };
 }
 
-/** Colour marker of an item tile, by scope; accessories (`NO_EXAMS`) share the gold of the general
- * items so the backpack shows one colour for both, and the unknown scope takes it too. */
+/** Colour marker of an item tile, by scope; exercises-only items (`NO_EXAMS`) share the gold
+ * of the general items so the backpack shows one colour for both. */
 const TILE_SCOPES: Readonly<Record<ItemScope, TileScope>> = {
   ALL: 'general',
   PRACTICAL_ONLY: 'practice',
   THEORETICAL_ONLY: 'theory',
   NO_EXAMS: 'general',
-  OTHER: 'general',
 };
 
 /**
