@@ -70,6 +70,31 @@ describe('InvitationService (users-service wire contract)', () => {
     req.flush(null, { status: 500, statusText: 'Server Error' });
   });
 
+  it('leaves a failed registration or photo request to the page, which explains it inline', () => {
+    service
+      .requestAvatarUpload('invite-1', 'image/png', 1024)
+      .subscribe({ error: () => undefined });
+    service
+      .register({
+        token: 'invite-1',
+        firstNames: 'Ana',
+        lastNames: 'Pérez',
+        legajo: '12345',
+        password: 'Secret123!',
+        termsVersion: 'v1',
+      })
+      .subscribe({ error: () => undefined });
+
+    for (const url of [
+      '/api/users/public/invitations/avatar-upload',
+      '/api/users/public/invitations/register',
+    ]) {
+      const req = http.expectOne(url);
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      req.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+  });
+
   it('accepts older peek responses without course_cohort_id', () => {
     let peek: InvitationPeek | undefined;
     service.peek('invite-1').subscribe(value => (peek = value));

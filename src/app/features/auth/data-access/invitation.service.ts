@@ -52,6 +52,7 @@ export class InvitationService {
     return this.http.post<InvitationAvatarUploadResponse, InvitationAvatarUploadRequest>(
       API.invitationAvatarUpload,
       body,
+      { context: inlineErrors() },
     );
   }
 
@@ -90,6 +91,7 @@ export class InvitationService {
     return this.http.post<InvitationRegisterResponse, InvitationRegisterRequest>(
       API.invitationRegister,
       body,
+      { context: inlineErrors() },
     );
   }
 
