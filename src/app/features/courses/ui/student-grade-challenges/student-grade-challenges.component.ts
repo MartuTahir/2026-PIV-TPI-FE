@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericDrawer, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
+import { GRADE_SCALE_MAX } from '../../data-access/cohort-grades.models';
+import { formatGradeScore } from '../../data-access/cohort-grades.view';
 
 import {
   GradeChallengeProgress,
@@ -33,6 +36,8 @@ type ChallengeList = 'graded' | 'ungraded';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentGradeChallengesComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Challenges of the grade, in the order Motor sent them. */
   readonly challenges = input.required<readonly GradeChallengeProgress[]>();
 
@@ -54,6 +59,17 @@ export class StudentGradeChallengesComponent {
 
   protected close(): void {
     this.isOpen.set(false);
+  }
+
+  /** The counted score as the gradebook shows it ("72,5 / 100"), or a dash without one. */
+  protected scoreLabel(score: number | null): string {
+    const formatted = formatGradeScore(score, this.i18n.locale());
+    return formatted === null
+      ? '—'
+      : this.i18n.t('courses.grades.breakdown.scoreOutOf', {
+          score: formatted,
+          max: GRADE_SCALE_MAX,
+        });
   }
 
   protected notDelivered(challenge: GradeChallengeProgress): boolean {
