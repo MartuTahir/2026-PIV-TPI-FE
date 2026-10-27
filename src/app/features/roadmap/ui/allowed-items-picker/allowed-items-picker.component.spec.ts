@@ -296,6 +296,89 @@ describe('AllowedItemsPickerComponent', () => {
     });
   });
 
+  describe('keyboard', () => {
+    function press(key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      (document.activeElement ?? host()).dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function focused(): string {
+      return document.activeElement?.querySelector('.item-name')?.textContent?.trim() ?? '';
+    }
+
+    function focusRow(name: string): void {
+      option(name).focus();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      render({ offers: COURSE_OFFERS });
+      // Real focus needs the list in the document.
+      document.body.appendChild(host());
+    });
+
+    afterEach(() => host().remove());
+
+    it('makes the list a single tab stop on its first row', () => {
+      expect(options().map(o => o.tabIndex)).toEqual([0, -1, -1, -1]);
+    });
+
+    it('moves to the next and the previous row with the arrows', () => {
+      focusRow('Escudo de bronce');
+
+      press('ArrowDown');
+      expect(focused()).toBe('Escudo de plata');
+
+      press('ArrowUp');
+      expect(focused()).toBe('Escudo de bronce');
+    });
+
+    it('stays on the first and the last row instead of wrapping', () => {
+      focusRow('Escudo de bronce');
+      press('ArrowUp');
+      expect(focused()).toBe('Escudo de bronce');
+
+      focusRow('Bolsa de monedas');
+      press('ArrowDown');
+      expect(focused()).toBe('Bolsa de monedas');
+    });
+
+    it('jumps to the ends with Home and End', () => {
+      focusRow('Poción de XP');
+
+      press('End');
+      expect(focused()).toBe('Bolsa de monedas');
+
+      press('Home');
+      expect(focused()).toBe('Escudo de bronce');
+    });
+
+    it('keeps the tab stop on the row the teacher focused last', () => {
+      focusRow('Poción de XP');
+
+      expect(option('Poción de XP').tabIndex).toBe(0);
+      expect(option('Escudo de bronce').tabIndex).toBe(-1);
+    });
+
+    it('gives the tab stop back to the first row when the focused one is filtered out', () => {
+      focusRow('Poción de XP');
+
+      filterBy('SHIELD');
+
+      expect(option('Escudo de bronce').tabIndex).toBe(0);
+    });
+
+    it('stops the page from scrolling on the keys it handles, and only on those', () => {
+      focusRow('Escudo de bronce');
+
+      expect(press('ArrowDown').defaultPrevented).toBe(true);
+      expect(press('a').defaultPrevented).toBe(false);
+      expect(focused()).toBe('Escudo de plata');
+    });
+  });
+
   describe('"select all"', () => {
     it('always reads "select all"', () => {
       render({ offers: COURSE_OFFERS, selected: [...ITEM_EFFECTS] });
