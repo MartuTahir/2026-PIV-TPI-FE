@@ -50,6 +50,8 @@ export class InventoryItemPopupComponent {
   readonly free = input(0);
   /** The item's kind of challenge, shown as its badge. */
   readonly section = input.required<ItemScopeSection>();
+  /** Key of the line that says where the scope's items work; none when omitted. */
+  readonly scopeDescriptionKey = input<string | null>(null);
   readonly description = input<string | null>(null);
   readonly uses = input<ItemUses | null>(null);
   /** Why a unit of the list has no slot to go to now; `null` when it has one. */

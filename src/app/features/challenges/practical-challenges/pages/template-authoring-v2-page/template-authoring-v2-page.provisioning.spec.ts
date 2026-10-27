@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   AUTHORING_DRAFT_VERSION,
@@ -128,6 +129,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     proposal: resource(),
     pendingProposal,
     operation: resource(),
+    snapshot: resource(),
     selectProposal: vi.fn(),
     clearProposal: vi.fn(),
     reloadProposal: vi.fn(),
@@ -137,6 +139,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     selectOperation: vi.fn(),
     clearOperation: vi.fn(),
     reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
     createOperation: vi.fn(),
     decideProposal: vi.fn(),
   };
@@ -167,10 +172,6 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   const saveButton = (): HTMLButtonElement =>
     host().querySelector<HTMLButtonElement>('.challenge-actions .save-button')!;
   const saveControl = (): HTMLButtonElement => saveButton();
-  const saveTooltip = (): HTMLElement | null => {
-    const id = saveControl().getAttribute('aria-describedby');
-    return id ? document.getElementById(id) : null;
-  };
   const saveDisabled = (): boolean =>
     saveControl().disabled || saveControl().getAttribute('aria-disabled') === 'true';
 
@@ -309,9 +310,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(saveDisabled()).toBe(true);
+    expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
     fixture.detectChanges();
-    expect(saveTooltip()?.textContent).toContain('verificando');
+    expect(tooltipOf(saveControl())?.textContent).toContain('verificando');
   });
 
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
@@ -328,7 +330,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
     fixture.detectChanges();
-    const tooltip = saveTooltip();
+    const tooltip = tooltipOf(saveControl());
     expect(tooltip).not.toBeNull();
     expect(tooltip?.textContent).toContain('cuando termine de crearse');
     expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -920,9 +922,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a creation failure that arrives while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
-      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(fixture.componentInstance.activeTab()).toBe('preview');
       expect(
         host()
           .querySelector<HTMLElement>('.provisioning-banners')
@@ -940,7 +942,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a missing challenge when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -952,7 +954,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces denied access when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -1000,7 +1002,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      let tooltip = saveTooltip();
+      let tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1008,7 +1010,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      tooltip = saveTooltip();
+      tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1021,7 +1023,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      const tooltip = saveTooltip();
+      const tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);

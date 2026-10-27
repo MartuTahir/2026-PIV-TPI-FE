@@ -114,7 +114,7 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.textContent).not.toContain('Orden');
     expect(compiled.textContent).not.toContain('Actividades activas');
     expect(compiled.textContent).not.toContain('Visibilidad');
-    expect(compiled.textContent).toContain('Añadir contenido');
+    expect(compiled.textContent).toContain('Añadir a la sección');
   });
 
   it('shows the visibility badge to the teaching staff', () => {

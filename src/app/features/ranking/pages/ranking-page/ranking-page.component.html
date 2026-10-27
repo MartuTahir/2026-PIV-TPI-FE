@@ -410,7 +410,7 @@
                       <span class="podium-character">
                         @if (step.lead; as lead) {
                           @if (lead.isMe) {
-                            <app-ranking-own-character [height]="step.tier === 'gold' ? 150 : 128">
+                            <app-ranking-own-character [height]="step.tier === 'gold' ? 280 : 240">
                               <generic-avatar size="xl" [src]="photoOf(lead)" [name]="lead.label" />
                             </app-ranking-own-character>
                           } @else {

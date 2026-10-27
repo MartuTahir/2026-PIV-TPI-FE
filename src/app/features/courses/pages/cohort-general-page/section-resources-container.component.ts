@@ -12,8 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -44,6 +46,10 @@ import {
   type SectionResource,
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import {
+  NodeFeedbackService,
+  type NodeCountedAttempt,
+} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
@@ -51,6 +57,11 @@ import {
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
+import {
+  resolveStudentNodeStatus,
+  type StudentNodeBadge,
+} from '../../../roadmap/domain/node-student-status';
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
@@ -84,6 +95,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -124,6 +136,8 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
+  private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
@@ -132,6 +146,8 @@ export class SectionResourcesContainerComponent {
   }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+
+  readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
   /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
@@ -181,6 +197,49 @@ export class SectionResourcesContainerComponent {
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
+  }
+
+  private readonly unblockedChallengeNodes = computed(() =>
+    this.challengeNodes().filter(
+      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
+    ),
+  );
+
+  private readonly loadCountedAttemptsEffect = effect(() => {
+    const service = this.nodeFeedback;
+    const courseId = this.courseCohortId();
+    const nodes = this.unblockedChallengeNodes();
+    if (!service || !courseId || nodes.length === 0) return;
+    untracked(() => {
+      forkJoin(
+        nodes.map(node =>
+          service.countedAttempt(courseId, node.id, node.challengeId!, { quiet: true }).pipe(
+            map(attempt => [node.id, attempt] as const),
+            catchError(() => of([node.id, null] as const)),
+          ),
+        ),
+      ).subscribe(entries => {
+        const map = new Map<string, NodeCountedAttempt>();
+        for (const [id, attempt] of entries) {
+          if (attempt) map.set(id, attempt);
+        }
+        this.countedAttempts.set(map);
+      });
+    });
+  });
+
+  challengeBadge(node: Activity): StudentNodeBadge | null {
+    const isLocked = this.studentNodeState(node) === 'blocked';
+    if (isLocked) return null;
+    const counted = this.countedAttempts().get(node.id);
+    const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
+    const progress = this.progressNodesById().get(node.id);
+    return resolveStudentNodeStatus({
+      nodeType: node.type ?? '',
+      progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
+      countedAttempt: counted,
+      isVisited,
+    });
   }
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
@@ -369,6 +428,7 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    this.visits?.openChallenge(this.courseCohortId(), node.id);
     this.attempts.open({
       courseId: this.courseCohortId(),
       nodeId: node.id,

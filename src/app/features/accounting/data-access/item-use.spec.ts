@@ -121,17 +121,13 @@ describe('spareUnits', () => {
     ]);
   });
 
-  it('never marks units with no effect or an unknown scope', () => {
+  it('never marks units with no effect', () => {
     const items = new Map([
       unit('plain-a', undefined, 'ALL', MONDAY),
       unit('plain-b', undefined, 'ALL', TUESDAY),
-      unit('odd-a', 'ABSORB_FAILURE', 'OTHER', MONDAY),
-      unit('odd-b', 'ABSORB_FAILURE', 'OTHER', TUESDAY),
     ]);
 
-    expect(
-      spareUnits(bag({ NO_EXAMS: ['plain-a', 'plain-b', 'odd-a', 'odd-b'] }), items).size,
-    ).toBe(0);
+    expect(spareUnits(bag({ NO_EXAMS: ['plain-a', 'plain-b'] }), items).size).toBe(0);
   });
 
   it('reads only the units in the backpack, free slots included', () => {

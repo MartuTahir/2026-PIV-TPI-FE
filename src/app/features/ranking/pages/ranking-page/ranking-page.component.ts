@@ -77,6 +77,7 @@ import type {
 import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
+  censorRow,
   inRiskRegularity,
   isCandidatePromotion,
   positionGap,
@@ -1051,7 +1052,7 @@ export class RankingPageComponent {
               ('pseudonym' in r
                 ? r.pseudonym
                 : (anonymousAlias(courseId, (index % 512) + 1, lang) ?? ''));
-            return this.toLine({ ...r, pseudonym }, pseudonym, false);
+            return this.toLine(censorRow(r, pseudonym), pseudonym, false);
           });
     return this.inViewOrder(this.withZones(all));
   });

@@ -94,49 +94,34 @@
         </section>
       </generic-card>
 
-      @if (!p.email) {
-        <p class="hint">{{ 'profile.publicProfile.hint' | t }}</p>
-      } @else {
-        @if (adminDataFailed()) {
-          <p class="hint" role="status">{{ 'profile.publicProfile.adminDataFailed' | t }}</p>
-        }
-        <div class="admin-fields">
+      @if (adminDataFailed()) {
+        <p class="hint" role="status">{{ 'profile.publicProfile.adminDataFailed' | t }}</p>
+      }
+      @if (details(); as extended) {
+        <div class="extended-fields">
           <generic-card padding="md" class="profile-card">
             <header class="card-header">
               <generic-title [level]="3">{{ 'profile.details.title' | t }}</generic-title>
               <p class="card-subtitle">{{ 'profile.publicProfile.detailsSubtitle' | t }}</p>
             </header>
-
-            <dl class="details-grid">
-              @for (row of detailsRows(); track row.label) {
-                <div class="detail-item">
-                  <dt>{{ row.label }}</dt>
-                  <dd>{{ row.value }}</dd>
-                </div>
-              }
-            </dl>
+            <app-profile-details-view
+              [details]="extended"
+              emailVisibleLabel="profile.details.emailVisibleToCourse"
+            />
           </generic-card>
 
-          <generic-card padding="md" class="profile-card">
-            <header class="card-header">
-              <generic-title [level]="3">{{ 'profile.activity.title' | t }}</generic-title>
-              <p class="card-subtitle">{{ 'profile.publicProfile.activitySubtitle' | t }}</p>
-            </header>
-
-            <dl class="details-grid">
-              <div class="detail-item">
-                <dt>{{ 'profile.activity.last' | t }}</dt>
-                <dd class="tpi-num">
-                  {{ lastAccess() ?? ('profile.publicProfile.noActivity' | t) }}
-                </dd>
-              </div>
-              <div class="detail-item">
-                <dt>{{ 'profile.activity.first' | t }}</dt>
-                <dd class="tpi-num">{{ firstAccess() ?? 'Sin actividad registrada' }}</dd>
-              </div>
-            </dl>
-          </generic-card>
+          @if (hasActivity()) {
+            <generic-card padding="md" class="profile-card">
+              <header class="card-header">
+                <generic-title [level]="3">{{ 'profile.activity.title' | t }}</generic-title>
+                <p class="card-subtitle">{{ 'profile.publicProfile.activitySubtitle' | t }}</p>
+              </header>
+              <app-profile-activity-view [details]="extended" />
+            </generic-card>
+          }
         </div>
+      } @else {
+        <p class="hint">{{ 'profile.publicProfile.hint' | t }}</p>
       }
     </div>
   } @else if (state()?.status === 'unavailable') {

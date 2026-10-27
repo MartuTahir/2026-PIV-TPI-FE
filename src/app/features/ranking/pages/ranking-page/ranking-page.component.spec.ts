@@ -619,7 +619,7 @@ describe('RankingPageComponent', () => {
   });
 
   describe('staff tools: export and clear filters', () => {
-    // 30 enrolled activates the zones, so the first three of these four rows are P90.
+    // 30 enrolled, so the zones are on: one candidate, one regular, two at risk.
     const zoned = (): StaffRankingView => ({
       role: 'TEACHER',
       rows: [
@@ -801,7 +801,7 @@ describe('RankingPageComponent', () => {
       expect(el.querySelector('.ranking-toolbar generic-segmented')).toBeNull();
     });
 
-    it('clears the filters from the bar, enabled only once something is filtered', async () => {
+    it('clears the filters from the bar, enabled only once something is filtered', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
@@ -815,8 +815,6 @@ describe('RankingPageComponent', () => {
         ],
       }).createComponent(RankingPageComponent);
       fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
       const clear = (): HTMLButtonElement =>
         el.querySelector<HTMLButtonElement>('.ranking-toolbar .clear-filters button')!;
@@ -826,6 +824,8 @@ describe('RankingPageComponent', () => {
       const page = fixture.componentInstance as unknown as { onStandingChange(v: string): void };
       page.onStandingChange('promo');
       fixture.detectChanges();
+      // The promotion filter lists the whole P90 zone (places 1 to 3 of 30), not only the two
+      // official candidates: the third row is regular because of its pending mandatory items.
       expect(bodyRows()).toBe(3);
       expect(clear().disabled).toBe(false);
 

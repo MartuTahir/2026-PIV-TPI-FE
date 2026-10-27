@@ -73,10 +73,18 @@ export interface PracticalAuthoringProposal {
   readonly decidedAt: string | null;
 }
 
+/** One file of the complete editor draft sent to generate a proposal. */
+export interface PracticalAuthoringDraftFile {
+  readonly path: string;
+  readonly content: string;
+}
+
 /** Body of `POST /authoring/operations`. */
 export interface PracticalAuthoringStartRequest {
   readonly instruction: string;
   readonly baseRevision: string;
+  /** Complete editor draft; omitted keeps the legacy saved-template snapshot. */
+  readonly draftFiles?: readonly PracticalAuthoringDraftFile[];
 }
 
 /** Professor decision supported by the proposal decision endpoint. */

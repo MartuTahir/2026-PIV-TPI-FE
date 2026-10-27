@@ -11,7 +11,11 @@ import {
   WhitelistRequest,
   WhitelistRequestsSummary,
 } from '../../admin/data-access/admin-users.model';
-import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
+import {
+  OtherProfileDetails,
+  ProfileDetails,
+  UpdateProfileDetailsRequest,
+} from './profile-details.models';
 import {
   NotificationPreferenceKey,
   NotificationPreferencesResponse,
@@ -112,6 +116,21 @@ export class ProfileService {
    */
   getPublicProfile(id: string, options: { quiet?: boolean } = {}): Observable<PublicProfile> {
     return this.httpService.get<PublicProfile>(API.profile(id), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
+  }
+
+  /**
+   * The extended profile of another account, scoped to the caller's role by the backend.
+   * Read only: nothing here edits another account.
+   *
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  getOtherProfileDetails(
+    id: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<OtherProfileDetails> {
+    return this.httpService.get<OtherProfileDetails>(API.otherProfileDetails(id), {
       context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
     });
   }

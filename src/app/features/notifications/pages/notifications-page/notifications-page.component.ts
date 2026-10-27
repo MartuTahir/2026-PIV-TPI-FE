@@ -32,9 +32,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
@@ -110,11 +109,10 @@ const TABS_ID_PREFIX = 'notifications';
   templateUrl: './notifications-page.component.html',
   styleUrl: './notifications-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [UserLookupService],
 })
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
-  private readonly names = inject(UserLookupService);
+  private readonly names = inject(ChatPeopleNamesService);
   private readonly notices = inject(ChatNoticeDetails);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
@@ -296,8 +294,7 @@ export class NotificationsPageComponent {
     const authorId = chatNotificationAuthorId(item.title);
     const fromRoster = this.notices.nameFor(authorId);
     if (fromRoster) return fromRoster;
-    const person = authorId ? this.names.users().get(authorId) : undefined;
-    return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    return this.names.nameOf(authorId);
   }
 
   cardDetail(item: UserNotification): string {

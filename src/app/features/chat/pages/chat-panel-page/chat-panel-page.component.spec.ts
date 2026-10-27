@@ -293,6 +293,26 @@ describe('ChatPanelPageComponent', () => {
     expect(data.load).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the dropdown back on screen when the full-screen chat closes, so it can open again', () => {
+    // The popover keeps one overlay pane for all its openings: a class left on it hides every later one.
+    const host = document.createElement('div');
+    host.className = 'chat-panel-host';
+    const pane = document.createElement('div');
+    pane.className = 'cdk-overlay-pane';
+    pane.appendChild(host);
+    document.body.appendChild(pane);
+    try {
+      fixture.componentInstance.setExpanded(true);
+      expect(pane.classList.contains('chat-dropdown-hidden')).toBe(true);
+
+      fixture.componentInstance.setExpanded(false);
+
+      expect(pane.classList.contains('chat-dropdown-hidden')).toBe(false);
+    } finally {
+      pane.remove();
+    }
+  });
+
   it('does not load the data while the panel stays closed', async () => {
     fixture.detectChanges();
     await fixture.whenStable();

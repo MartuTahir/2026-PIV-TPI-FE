@@ -36,6 +36,7 @@ export const API = {
   registerGestor: `${API_BASE}/api/users/public/registration/gestor`,
   staffInvitationPeek: `${API_BASE}/api/users/public/staff-invitations/peek`,
   staffInvitationRegister: `${API_BASE}/api/users/public/staff-invitations/register`,
+  staffInvitationAvatarUpload: `${API_BASE}/api/users/public/staff-invitations/avatar-upload`,
   staffInvitationVerifyOtp: `${API_BASE}/api/users/public/staff-invitations/verify-otp`,
   staffInvitationResendOtp: `${API_BASE}/api/users/public/staff-invitations/resend-otp`,
   notificationPreferences: `${API_BASE}/api/users/me/notification-preferences`,
@@ -96,6 +97,9 @@ export const API = {
   banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
+  /** Extended profile of another account (read only, scoped by the caller's role). */
+  otherProfileDetails: (id: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/details`,
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,

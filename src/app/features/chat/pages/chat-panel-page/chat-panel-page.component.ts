@@ -659,6 +659,9 @@ export class ChatPanelPageComponent {
       this.hideDropdown();
       return;
     }
+    // The popover reuses one overlay pane for every opening, so the class that hid it has to go
+    // now, or the dropdown would stay invisible the next time the chat button opens it.
+    this.showDropdown();
     this.state.close();
   }
 
@@ -666,6 +669,12 @@ export class ChatPanelPageComponent {
   private hideDropdown(): void {
     const host = this.document.querySelector('.chat-panel-host');
     host?.closest('.cdk-overlay-pane')?.classList.add('chat-dropdown-hidden');
+  }
+
+  /** Puts the dropdown back on screen after `hideDropdown`. */
+  private showDropdown(): void {
+    const host = this.document.querySelector('.chat-panel-host');
+    host?.closest('.cdk-overlay-pane')?.classList.remove('chat-dropdown-hidden');
   }
 
   /** Escape closes the full screen and the dropdown that opened it. */
