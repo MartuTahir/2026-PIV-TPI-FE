@@ -15,6 +15,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
@@ -182,6 +186,10 @@ describe('PracticalReviewPageComponent', () => {
             'core.helpHint',
             'practicalReview.gradingFeedback',
             'practicalReview.refactoring',
+            'practicalReview.teacher',
+            'navbar.items',
+            'courses.routes.grades',
+            'myAttempts',
           ),
         ),
         provideRouter([]),
@@ -2777,6 +2785,105 @@ describe('PracticalReviewPageComponent', () => {
       });
       expect(fixture.componentInstance.feedbackBusy()).toBe(false);
       await answerReload();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    let boundParentFactory: (() => ParentCrumb) | undefined;
+
+    beforeEach(() => {
+      boundParentFactory = undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        boundParentFactory = factory;
+      });
+    });
+
+    it('provides course hierarchy with student breakdown crumb without catalog reference', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', studentId: 'student-1' },
+        { reviewMode: 'teacher' },
+      );
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName([{ userId: 'student-1', fullName: 'Ana Gómez' }]);
+
+      http
+        .match(req => req.url.includes('/course-cohorts/cohort-1'))
+        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('provides course hierarchy with tracking crumb without catalog reference', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+
+      http
+        .match(req => req.url.includes('/course-cohorts/cohort-1'))
+        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Seguimiento', path: '/challenges/c1/tracking?cohortId=cohort-1' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('"/challenges"');
+    });
+
+    it('provides course hierarchy with student my-attempts crumb for student from course', async () => {
+      await open({ courseId: 'cohort-1' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: 'cohort-1' }));
+      await answerList();
+
+      http
+        .match(req => req.url.includes('/course-cohorts/cohort-1'))
+        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+      ]);
+    });
+
+    it('returns null for student without course to keep default my-attempts route crumb', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await answerList();
+
+      expect(boundParentFactory).toBeDefined();
+      expect(boundParentFactory?.()).toBeNull();
+    });
+
+    it('provides Cursos crumb as fallback when no cohort is known, never referencing catalog', async () => {
+      await open({}, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await answerTeacherReads();
+      await answerSummary();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });
