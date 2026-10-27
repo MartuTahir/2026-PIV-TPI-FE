@@ -218,6 +218,8 @@ describe('ChallengeAuthoringService', () => {
 
       expect(status.status).toBe('PROVISIONING');
       expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/provisioning/retry');
+      // The banner says when the retry failed; a 409 only means it already moved on.
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('remembers the provisioning state announced by the create response', async () => {
@@ -279,6 +281,7 @@ describe('ChallengeAuthoringService', () => {
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/runs',
       );
       expect(lastPost?.body).toEqual({});
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(result.status).toBe('PENDING');
     });
 
@@ -294,6 +297,7 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
       );
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(lastPost?.body).toEqual({
         files: [{ path: 'Main.java', content: 'class Main {}' }],
         testSource: 'draft',
@@ -748,6 +752,7 @@ describe('ChallengeAuthoringService', () => {
       );
 
       expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/template/sync');
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(lastPost?.body).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],
@@ -845,6 +850,7 @@ describe('ChallengeAuthoringService', () => {
         expect((post.mock.calls[0][1] as { commitMessage?: string }).commitMessage).toBe(
           'Fix the starter',
         );
+        expect(get.mock.calls[0][1]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
         get.mockReturnValue(of({ status: 'READY' }));
         await vi.advanceTimersByTimeAsync(4000);
@@ -854,6 +860,7 @@ describe('ChallengeAuthoringService', () => {
           operationId: 'save-1',
           commitMessage: 'Fix the starter',
         });
+        expect(post.mock.calls[1][2]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       } finally {
         vi.restoreAllMocks();
         vi.useRealTimers();
