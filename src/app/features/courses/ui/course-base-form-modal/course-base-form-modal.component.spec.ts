@@ -19,6 +19,37 @@ describe('CourseBaseFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('closes right away when nothing was entered', () => {
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+
+    component.requestClose();
+
+    expect(cancelled).toBe(1);
+    expect(component.discardConfirmOpen()).toBe(false);
+  });
+
+  it('asks before discarding what was entered, and keeps it when the person goes back', () => {
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+    const input = (fixture.nativeElement as HTMLElement).querySelector('form input')!;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+
+    component.requestClose();
+    fixture.detectChanges();
+
+    expect(cancelled).toBe(0);
+    expect(component.discardConfirmOpen()).toBe(true);
+    expect(document.body.textContent).toContain('¿Descartar lo que cargaste?');
+
+    component.discardConfirmOpen.set(false);
+    expect(cancelled).toBe(0);
+
+    component.requestClose();
+    component.confirmDiscard();
+    expect(cancelled).toBe(1);
+  });
+
   it('does not submit an empty name', () => {
     let emitted = false;
     component.submitted.subscribe(() => (emitted = true));

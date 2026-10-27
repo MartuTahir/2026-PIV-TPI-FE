@@ -14189,7 +14189,14 @@
       "home": "Home",
       "breadcrumb": "Breadcrumb",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "discardTitle": "Discard what you entered?",
+      "discardBody": "If you close now, what you wrote in this form is lost.",
+      "discardConfirm": "Discard",
+      "keepEditing": "Keep editing",
+      "leaveTitle": "Leave without saving?",
+      "leaveBody": "What you entered on this page is not saved yet and will be lost.",
+      "leaveConfirm": "Leave without saving"
     },
     "status": {
       "ACTIVE": "Active",

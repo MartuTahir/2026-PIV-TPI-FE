@@ -14189,7 +14189,14 @@
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
-      "no": "No"
+      "no": "No",
+      "discardTitle": "¿Descartar lo que cargaste?",
+      "discardBody": "Si cerrás ahora, se pierde lo que escribiste en este formulario.",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Seguir editando",
+      "leaveTitle": "¿Salir sin guardar?",
+      "leaveBody": "Lo que cargaste en esta página todavía no se guardó y se va a perder.",
+      "leaveConfirm": "Salir sin guardar"
     },
     "status": {
       "ACTIVE": "Activo",

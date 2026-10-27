@@ -14149,7 +14149,14 @@
       "home": "Página inicial",
       "breadcrumb": "Trilha de navegação",
       "yes": "Sim",
-      "no": "Não"
+      "no": "Não",
+      "discardTitle": "Descartar o que você preencheu?",
+      "discardBody": "Se você fechar agora, o que escreveu neste formulário será perdido.",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Continuar editando",
+      "leaveTitle": "Sair sem salvar?",
+      "leaveBody": "O que você preencheu nesta página ainda não foi salvo e será perdido.",
+      "leaveConfirm": "Sair sem salvar"
     },
     "status": {
       "ACTIVE": "Ativo",
