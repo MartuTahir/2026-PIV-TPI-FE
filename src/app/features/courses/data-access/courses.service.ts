@@ -745,9 +745,15 @@ export class CoursesService {
   getInvitationSummaryResource(
     cohortId: () => string | null | undefined,
   ): HttpResourceRef<InvitationSummary | undefined> {
+    // The invitations panel shows its own notice when the summary fails.
     return this.httpService.resource<InvitationSummary>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary` : '';
+      return id
+        ? {
+            url: `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary`,
+            ...inlineErrorOptions(),
+          }
+        : undefined;
     });
   }
 

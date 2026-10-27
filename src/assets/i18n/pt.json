@@ -13151,6 +13151,7 @@
       "refresh": "Atualizar status",
       "summary": {
         "label": "Resumo do convite",
+        "loadFailed": "Não foi possível carregar o resumo de convites.",
         "stats": {
           "total": "pessoas",
           "enrolled": "matriculado",

@@ -1,7 +1,7 @@
 import { By } from '@angular/platform-browser';
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, Signal, signal, WritableSignal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,20 @@ import {
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortInvitationsPageComponent } from './cohort-invitations-page.component';
 
+/** Like Angular's httpResource, `value()` throws while `error()` is set. */
+function throwingValue<T>(
+  value: WritableSignal<T>,
+  error: WritableSignal<unknown>,
+): { value: Signal<T>; hasValue: () => boolean } {
+  return {
+    value: computed(() => {
+      if (error()) throw new Error('Resource is currently in an error state');
+      return value();
+    }),
+    hasValue: (): boolean => !error() && value() !== undefined,
+  };
+}
+
 class CoursesServiceStub {
   readonly rosterValue: WritableSignal<InvitationRosterPageResponse | undefined> =
     signal(undefined);
@@ -30,6 +44,7 @@ class CoursesServiceStub {
   readonly summaryError = signal<unknown>(undefined);
 
   reloadCalls = 0;
+  summaryReloadCalls = 0;
   sendCalls = 0;
   sendResult: Observable<SendInvitationsResponse> = of({ invited: 3 });
   resendCalls: string[][] = [];
@@ -54,7 +69,7 @@ class CoursesServiceStub {
   ): HttpResourceRef<InvitationRosterPageResponse | undefined> {
     this.requestFns = { cohortId, search, page, size, status };
     return {
-      value: this.rosterValue,
+      ...throwingValue(this.rosterValue, this.rosterError),
       isLoading: this.rosterLoading,
       error: this.rosterError,
       reload: () => {
@@ -66,10 +81,13 @@ class CoursesServiceStub {
 
   getInvitationSummaryResource(): HttpResourceRef<InvitationSummary | undefined> {
     return {
-      value: this.summaryValue,
+      ...throwingValue(this.summaryValue, this.summaryError),
       isLoading: this.summaryLoading,
       error: this.summaryError,
-      reload: () => true,
+      reload: () => {
+        this.summaryReloadCalls += 1;
+        return true;
+      },
     } as unknown as HttpResourceRef<InvitationSummary | undefined>;
   }
 
@@ -470,6 +488,21 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('No encontramos lo que buscabas.');
     buttonByText(host, 'Reintentar')?.click();
     expect(service.reloadCalls).toBeGreaterThan(0);
+  });
+
+  it('keeps the roster and flags only the summary when the summary fails', () => {
+    const { fixture, host } = setup();
+    service.rosterValue.set(roster());
+    service.summaryError.set(new Error('GET /invitations/summary failed'));
+    fixture.detectChanges();
+
+    expect(host.querySelector('.summary-line')).toBeNull();
+    const notice = host.querySelector('generic-callout[tone="danger"]');
+    expect(notice?.textContent).toContain('No se pudo cargar el resumen de invitaciones.');
+    expect(host.textContent).toContain('Ana Pérez');
+
+    buttonByText(host, 'Reintentar')?.click();
+    expect(service.summaryReloadCalls).toBe(1);
   });
 
   it('reports a failed bulk send without crashing', () => {

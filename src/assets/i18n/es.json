@@ -13190,6 +13190,7 @@
       "refresh": "Actualizar estados",
       "summary": {
         "label": "Resumen de invitaciones",
+        "loadFailed": "No se pudo cargar el resumen de invitaciones.",
         "stats": {
           "total": "personas",
           "enrolled": "matriculadas",

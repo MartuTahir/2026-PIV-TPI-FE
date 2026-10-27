@@ -797,6 +797,8 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe(
       '/course/course-cohorts/cohort-101/invitations/summary',
     );
+    // The invitations panel shows its own notice when the summary fails.
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts the resend invitation ids for the interceptor to convert', () => {
