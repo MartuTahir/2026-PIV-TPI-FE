@@ -117,11 +117,11 @@ export class AuthService {
 
   /**
    * Completes the second login step and loads the claims represented by the
-   * HttpOnly session cookies.
+   * HttpOnly session cookies. The code screen explains its failure.
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
     return this.http
-      .post<SessionResponse>(API.verify2fa, body)
+      .post<SessionResponse>(API.verify2fa, body, { context: skipErrorToast() })
       .pipe(switchMap(session => this.adoptSession(session)));
   }
 
@@ -341,8 +341,11 @@ export class AuthService {
     return this.http.post<SecondaryResetResponse>(API.passwordResetSecondary, body);
   }
 
+  /** Sends the live login code to another mailbox; the code screen explains its failure. */
   sendAlternateCode(body: AlternateCodeRequest): Observable<AlternateCodeResponse> {
-    return this.http.post<AlternateCodeResponse>(API.alternateCode, body);
+    return this.http.post<AlternateCodeResponse>(API.alternateCode, body, {
+      context: skipErrorToast(),
+    });
   }
 
   confirmSecondaryEmailLink(body: { token: string }): Observable<void> {
