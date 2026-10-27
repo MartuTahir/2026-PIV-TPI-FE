@@ -234,3 +234,16 @@ export function editHasChanges(edit: GradingFeedbackEdit): boolean {
     (edit.removedComments?.length ?? 0) > 0
   );
 }
+
+/**
+ * The summary the backend writes by itself when a grading plan is published
+ * (`GradingPlanPublicationService`): it says to read the breakdown, which is what the table
+ * already is, so it is never worth showing. A summary the evaluator wrote is not this text.
+ */
+const FIXED_PLAN_SUMMARY =
+  'Automatic evaluation completed. Consult the original criterion breakdown and required minima.';
+
+/** @returns whether the text is the fixed summary of a plan publication, which says nothing */
+export function isFixedPlanSummary(text: string | null | undefined): boolean {
+  return (text ?? '').trim() === FIXED_PLAN_SUMMARY;
+}

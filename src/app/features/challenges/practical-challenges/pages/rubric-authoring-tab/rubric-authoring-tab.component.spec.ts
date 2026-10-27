@@ -10,6 +10,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
+import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   LlmGradingPrompt,
@@ -28,6 +29,7 @@ import {
   RubricAuthoringService,
   RubricWriteError,
 } from '../../data-access/rubric-authoring.service';
+import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
   TEST_DOCUMENT_WITH_CRITERIA,
@@ -36,6 +38,7 @@ import {
 } from '../../data-access/rubric-document-testing';
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
+import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
@@ -115,6 +118,15 @@ describe('RubricAuthoringTabComponent', () => {
     refreshDocument: ReturnType<typeof vi.fn>;
   };
   let evaluatorResource: FakeResource;
+  let library: {
+    profiles: FakeResource;
+    current: FakeResource;
+    select: ReturnType<typeof vi.fn>;
+    reload: ReturnType<typeof vi.fn>;
+    save: ReturnType<typeof vi.fn>;
+    retire: ReturnType<typeof vi.fn>;
+    apply: ReturnType<typeof vi.fn>;
+  };
   let llm: {
     templateResource: ReturnType<typeof vi.fn>;
     rubric: ReturnType<typeof vi.fn>;
@@ -167,10 +179,20 @@ describe('RubricAuthoringTabComponent', () => {
       save: vi.fn(() => of(storedLlmRubric)),
       selectEvaluator: vi.fn(() => of({ challengeId: 'challenge-1', evaluator: 'LLM' })),
     };
+    library = {
+      profiles: resource([]),
+      current: resource(),
+      select: vi.fn(),
+      reload: vi.fn(),
+      save: vi.fn(),
+      retire: vi.fn(),
+      apply: vi.fn(() => of({ libraryName: 'Algorithms' })),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideFakeLanguageCatalog(),
         { provide: RubricAuthoringService, useValue: api },
+        { provide: RubricLibraryService, useValue: library },
         { provide: LlmGradingRubricService, useValue: llm },
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
@@ -207,6 +229,111 @@ describe('RubricAuthoringTabComponent', () => {
 
     expect(host().querySelector('app-rubric-editor')).not.toBeNull();
     expect(fixture.componentInstance.isLoading()).toBe(false);
+  });
+
+  describe('library', () => {
+    const panel = (): RubricLibraryPanelComponent =>
+      fixture.debugElement.query(By.directive(RubricLibraryPanelComponent))
+        .componentInstance as RubricLibraryPanelComponent;
+
+    it('shows the library panel after the editor and selects the challenge', () => {
+      render();
+
+      const element = host().querySelector('app-rubric-library-panel');
+      expect(element).not.toBeNull();
+      expect(element?.previousElementSibling?.tagName.toLowerCase()).toBe('app-rubric-editor');
+      expect(library.select).toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('hands the panel the language, the rubric on screen and the clean state', () => {
+      render();
+      settle();
+
+      expect(panel().challengeId()).toBe('challenge-1');
+      expect(panel().language()).toBe(TEST_DOCUMENT_WITH_CRITERIA.language);
+      expect(panel().candidate()).toEqual(editor().builtDocument());
+      expect(panel().dirty()).toBe(false);
+      expect(panel().rubricInvalid()).toBe(false);
+    });
+
+    it('tells the panel about unsaved edits, and follows the rubric on screen', () => {
+      render();
+      settle();
+
+      editor().changeArea('correctness', 30);
+      settle();
+
+      expect(panel().dirty()).toBe(true);
+      expect(panel().candidate()).toEqual(editor().builtDocument());
+      expect(panel().candidate()?.base.weights.correctness).toBeLessThan(60);
+    });
+
+    it('tells the panel when the dry run rejects the draft', () => {
+      api.validate.mockReturnValue(
+        throwError(
+          () =>
+            new RubricWriteError(422, 'invalid', undefined, [
+              { field: 'criteria.items[0].params.max_statements', code: 'RUBRIC_OUT_OF_RANGE' },
+            ]),
+        ),
+      );
+      render();
+
+      settle();
+
+      expect(panel().rubricInvalid()).toBe(true);
+    });
+
+    it('does not read the document again over edits made after applying a profile', () => {
+      render();
+      settle();
+      editor().changeArea('correctness', 30);
+      settle();
+      api.refreshDocument.mockClear();
+
+      panel().applied.emit();
+
+      expect(api.refreshDocument).not.toHaveBeenCalled();
+    });
+
+    it('reads the rubric in force again after publishing a document', () => {
+      render();
+      settle();
+      editor().changeArea('correctness', 30);
+      settle();
+      library.current.reload.mockClear();
+
+      fixture.componentInstance.saveChanges();
+
+      expect(library.current.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the document again when a library profile was applied', () => {
+      render();
+      api.refreshDocument.mockClear();
+
+      panel().applied.emit();
+
+      expect(api.refreshDocument).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to a reload when the document cannot be read after applying', () => {
+      api.refreshDocument.mockReturnValue(throwError(() => new Error('boom')));
+      render();
+
+      fixture.componentInstance.libraryProfileApplied();
+
+      expect(api.document.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not offer the library while the hybrid plan or the LLM editor is shown', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      llm.evaluator.mockReturnValue(evaluatorResource);
+
+      render(true);
+
+      expect(host().querySelector('app-rubric-library-panel')).toBeNull();
+    });
   });
 
   it('renders the loading state while the reads are pending', () => {
@@ -1171,6 +1298,7 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
         { provide: RubricAuthoringService, useValue: legacy },
         { provide: LlmGradingRubricService, useValue: llm },
         { provide: GradingPlanService, useValue: planApi },
+        { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
         provideSpanishI18n(),
         provideFakeLanguageCatalog(),

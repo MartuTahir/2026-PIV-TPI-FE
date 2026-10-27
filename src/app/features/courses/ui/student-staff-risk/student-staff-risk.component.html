@@ -1,8 +1,9 @@
-<generic-card padding="md">
-  <section class="card-body" aria-labelledby="staff-risk-heading">
-    <generic-title id="staff-risk-heading" [level]="2">
-      {{ 'dashboard.studentProgress.staff.risk.title' | t }}
-    </generic-title>
+<generic-disclosure
+  [title]="'dashboard.studentProgress.staff.risk.title' | t"
+  icon="alert"
+  [summary]="summary()"
+>
+  <div class="card-body">
     @switch (state()) {
       @case ('loading') {
         <generic-skeleton variant="text" [lines]="3" />
@@ -59,5 +60,5 @@
         }
       }
     }
-  </section>
-</generic-card>
+  </div>
+</generic-disclosure>

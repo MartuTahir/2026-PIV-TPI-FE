@@ -17,20 +17,32 @@ export const MAX_RULE_DEPTH = 1 + MAX_RULE_NESTING;
 
 /** What is wrong with a rule tree; `path` points to the group (indexes of `operands` from the root). */
 export interface RuleIssue {
+  /**
+   * `empty-group`: a group below the root has no operands; `duplicate-element`: one group names
+   * the same element twice; `too-deep`: the group is nested beyond {@link MAX_RULE_NESTING};
+   * `invalid-min-xp`: the group's minimum XP is not a whole number of zero or more.
+   */
   code: 'empty-group' | 'duplicate-element' | 'too-deep' | 'invalid-min-xp';
+  /** Indexes into `operands` from the root down to the group; empty for the root itself. */
   path: number[];
   /** The repeated node, only for `duplicate-element`. */
   elementId?: string;
 }
 
+/** Whether the operand is a group (it has `operands`) rather than a leaf; narrows the type. */
 export function isRuleGroup(node: RuleNode): node is RuleGroup {
   return 'operands' in node;
 }
 
+/** A leaf that requires the node or unit with this id. */
 export function ruleLeaf(elementId: string): RuleLeaf {
   return { elementId };
 }
 
+/**
+ * A group as the backend reads it. `minXp` is only set when given, so a group without a minimum
+ * has no `minXp` key at all (an explicit `0` is kept: it is a minimum, not its absence).
+ */
 export function ruleGroup(op: PrerequisiteMode, operands: RuleNode[], minXp?: number): RuleGroup {
   return minXp === undefined ? { op, operands } : { op, operands, minXp };
 }
@@ -86,7 +98,10 @@ export function asFlatRule(
   return { mode: rule.op, prerequisiteIds: ruleLeaves(rule) };
 }
 
-/** Every node the rule requires, once each, in the order they appear. */
+/**
+ * Every element (node, or unit for a unit rule) the rule requires, once each, in the order they
+ * appear depth first. Empty for a group without leaves.
+ */
 export function ruleLeaves(rule: RuleNode): string[] {
   const found = new Set<string>();
   const visit = (node: RuleNode): void => {
@@ -106,11 +121,13 @@ export function ruleDepth(rule: RuleNode): number {
 /**
  * Problems the backend would reject (400): an empty group inside the root, the same node twice in
  * one group, more nesting than the editor allows or a minimum XP that is not a whole number of
- * zero or more. An empty root is fine: it clears the rules.
+ * zero or more. An empty root is fine: it clears the rules. Duplicates are checked per group, so
+ * the same node in two different groups is not an issue. Returns an empty list for a valid rule.
  */
 export function validateRule(rule: RuleGroup): RuleIssue[] {
   const issues: RuleIssue[] = [];
   const visit = (group: RuleGroup, path: number[]): void => {
+    // `path.length` is how many groups sit above this one: 0 for the root.
     if (path.length > MAX_RULE_NESTING) issues.push({ code: 'too-deep', path });
     if (group.minXp !== undefined && !isValidMinXp(group.minXp)) {
       issues.push({ code: 'invalid-min-xp', path });
@@ -131,7 +148,11 @@ export function validateRule(rule: RuleGroup): RuleIssue[] {
   return issues;
 }
 
-/** The rule once a node is gone: its leaf goes away and so does any group left empty. */
+/**
+ * The rule once a node is gone: its leaf goes away and so does any group left empty. The root is
+ * kept even when it ends up empty (that clears the rules), and every group keeps its `minXp`.
+ * Nested groups that were already empty are dropped too, even when the rule never named the id.
+ */
 export function withoutElement(rule: RuleGroup, elementId: string): RuleGroup {
   const operands: RuleNode[] = [];
   for (const operand of rule.operands) {
@@ -145,7 +166,10 @@ export function withoutElement(rule: RuleGroup, elementId: string): RuleGroup {
   return ruleGroup(rule.op, operands, rule.minXp);
 }
 
-/** The rule with every `fromId` leaf pointing to `toId` instead (a node slotted in between). */
+/**
+ * The rule with every `fromId` leaf pointing to `toId` instead (a node slotted in between). A group
+ * that already names `toId` ends up with it twice, which {@link validateRule} reports.
+ */
 export function replaceElement(rule: RuleGroup, fromId: string, toId: string): RuleGroup {
   return ruleGroup(
     rule.op,
@@ -165,7 +189,8 @@ export type RuleWords = Record<PrerequisiteMode, string>;
  * The rule in words, e.g. `A y (B o C)`: operands joined by the word of their group, a group
  * inside another one in parentheses. `labelOf` gives the name of a node. A group that asks for XP
  * adds it after its operands (`B o C, al menos 100 XP`) through `xpOf`: the minimum is one more
- * condition of the group, besides the operands.
+ * condition of the group, besides the operands. A nested group with a single operand and no
+ * minimum needs no parentheses; a group without operands reads as its minimum alone, or as ''.
  */
 export function formatRule(
   rule: RuleNode,

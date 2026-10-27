@@ -15,7 +15,8 @@ import { TopbarComponent } from './topbar.component';
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
   const unreadTotal = signal(0);
-  const polling = { total: unreadTotal, start: vi.fn(), stop: vi.fn() };
+  const sessionOpen = signal(true);
+  const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const trigger = (): HTMLButtonElement => host().querySelector<HTMLButtonElement>('.me-chip')!;
@@ -23,6 +24,7 @@ describe('TopbarComponent', () => {
 
   beforeEach(() => {
     unreadTotal.set(0);
+    sessionOpen.set(true);
     polling.start.mockClear();
     polling.stop.mockClear();
     TestBed.configureTestingModule({
@@ -155,6 +157,23 @@ describe('TopbarComponent', () => {
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();
+    });
+
+    it('does not start the unread polling while a gate keeps the chat closed', () => {
+      sessionOpen.set(false);
+      polling.start.mockClear();
+      polling.stop.mockClear();
+
+      const gated = TestBed.createComponent(TopbarComponent);
+      gated.componentRef.setInput('user', {
+        firstName: 'Fabio',
+        lastName: 'Bruschetti',
+        role: 'PROFESSOR',
+      });
+      gated.detectChanges();
+
+      expect(polling.start).not.toHaveBeenCalled();
+      expect(polling.stop).toHaveBeenCalled();
     });
 
     it('stops the unread polling when the signed-in role has no chat', () => {

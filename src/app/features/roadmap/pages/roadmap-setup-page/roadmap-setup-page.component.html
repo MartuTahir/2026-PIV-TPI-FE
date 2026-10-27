@@ -1,11 +1,18 @@
 <main class="setup" aria-labelledby="setup-title">
-  <header>
-    <h1 id="setup-title">{{ 'roadmapSetup.title' | t }}</h1>
-    <p>{{ 'roadmapSetup.lead' | t }}</p>
+  <header class="setup-head">
+    <div class="setup-heading">
+      <h1 id="setup-title">{{ 'roadmapSetup.title' | t }}</h1>
+      <p>{{ 'roadmapSetup.lead' | t }}</p>
+    </div>
+    <a
+      class="setup-back"
+      genericButton
+      variant="secondary"
+      [routerLink]="['/roadmap/teacher/course', id(), 'roadmaps']"
+    >
+      {{ 'roadmapSetup.back' | t }}
+    </a>
   </header>
-  <a genericButton variant="secondary" [routerLink]="['/roadmap/teacher/course', id(), 'roadmaps']">
-    {{ 'roadmapSetup.back' | t }}
-  </a>
   @if (loadFailed()) {
     <app-error-state
       [title]="'roadmapSetup.loadErrorTitle' | t"

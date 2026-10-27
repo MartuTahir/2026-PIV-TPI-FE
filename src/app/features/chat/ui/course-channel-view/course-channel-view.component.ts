@@ -12,12 +12,14 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
@@ -28,13 +30,21 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
-import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
+import {
+  lastSeenOwnId,
+  lastSeenOwnIdFromReads,
+  noteRead,
+  noteTyping,
+  othersTyping,
+} from '../../data-access/chat-receipt';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
   AgentNotice,
   CHAT_MESSAGE_MAX_LENGTH,
+  ChannelMessageKind,
   CourseChannelStatus,
+  SeenReadState,
 } from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
@@ -58,8 +68,33 @@ import {
 import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
 import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import {
+  ChatAudioRecorderComponent,
+  ChatRecordedAudio,
+} from '../chat-audio-recorder/chat-audio-recorder.component';
+import {
+  ChatPollComposerComponent,
+  ChatPollDraft,
+} from '../chat-poll-composer/chat-poll-composer.component';
 import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
+
+/** One pinned message, as the "Anclados" list shows it. */
+export interface ChannelPinnedView {
+  readonly id: string;
+  /** Name of the author; null when the roster does not know them. */
+  readonly authorName: string | null;
+  readonly text: string;
+  /** What the pinned line holds: text, a poll or a voice note. */
+  readonly kind: ChannelMessageKind;
+}
+
+/** A vote of the viewer in the poll of a line. */
+export interface ChannelPollVote {
+  readonly messageId: string;
+  readonly pollId: string;
+  readonly optionIds: readonly string[];
+}
 
 /** What the composer hands up on submit: the text and the people it mentions (HU3/16). */
 export interface CourseChannelDraft {
@@ -89,6 +124,7 @@ let nextMentionListId = 0;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
@@ -100,6 +136,8 @@ let nextMentionListId = 0;
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
+    ChatAudioRecorderComponent,
+    ChatPollComposerComponent,
     MentionSuggestionsComponent,
     PresenceOnlineCountComponent,
     TPipe,
@@ -108,7 +146,7 @@ let nextMentionListId = 0;
     <section class="channel">
       <header class="channel__header">
         <div class="channel__heading">
-          <h2 class="channel__title" [class.tpi-sr-only]="compact">{{ channelName() }}</h2>
+          <h2 class="channel__title">{{ channelName() }}</h2>
           @if (peerTyping()) {
             <span class="channel__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
           }
@@ -141,6 +179,59 @@ let nextMentionListId = 0;
         />
       </header>
 
+      @if (pinned().length > 0) {
+        <ul class="channel__pins" [attr.aria-label]="'chat.pins.title' | t">
+          @for (pin of pinned(); track pin.id) {
+            <li class="channel__pin">
+              <button
+                genericButton
+                variant="quiet"
+                type="button"
+                class="channel__pin-note"
+                [attr.title]="'chat.pins.goTo' | t"
+                (click)="goToPinned(pin.id)"
+              >
+                <span class="channel__pin-head">
+                  <svg
+                    class="channel__pin-clip"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    aria-hidden="true"
+                  >
+                    <path d="M16 6.5v8a4 4 0 0 1-8 0V7a2.5 2.5 0 0 1 5 0v7a1 1 0 0 1-2 0V8" />
+                  </svg>
+                  <span class="channel__pin-badge">{{ 'chat.pins.badge' | t }}</span>
+                  @if (pin.authorName) {
+                    <span class="channel__pin-author">{{ pin.authorName }}</span>
+                  }
+                </span>
+                <span class="channel__pin-text">{{ pin.text }}</span>
+              </button>
+              <button
+                genericIconButton
+                type="button"
+                class="channel__pin-remove"
+                [disabled]="pinBusy()"
+                [attr.aria-label]="'chat.pins.unpin' | t"
+                [attr.title]="'chat.pins.unpin' | t"
+                (click)="pinToggle.emit({ messageId: pin.id, pin: false })"
+              >
+                <generic-icon name="close" [size]="12" />
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (pinError(); as message) {
+        <generic-callout tone="warning" [title]="'chat.pins.errorTitle' | t">
+          <p>{{ message }}</p>
+        </generic-callout>
+      }
+
       @if (isLoading()) {
         <generic-spinner [label]="'chat.courseChannel.loading' | t" />
       } @else if (loadError(); as message) {
@@ -163,8 +254,13 @@ let nextMentionListId = 0;
                 [attr.data-message-id]="message.id"
                 [message]="message"
                 [seen]="message.id === seenId()"
+                [pinnable]="!readOnly()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
+                (pinToggle)="pinToggle.emit({ messageId: message.id, pin: $event })"
+                (vote)="emitVote(message, $event)"
+                (closePoll)="emitClosePoll(message)"
+                (loadAudio)="emitLoadAudio(message)"
               />
             }
           }
@@ -212,12 +308,34 @@ let nextMentionListId = 0;
         <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
+        @if (!readOnly()) {
+          @switch (tool()) {
+            @case ('poll') {
+              <app-chat-poll-composer
+                [busy]="pollBusy()"
+                [error]="pollError()"
+                (create)="createPoll.emit($event)"
+                (cancelled)="closeTool()"
+              />
+            }
+            @case ('audio') {
+              <app-chat-audio-recorder
+                [busy]="audioBusy()"
+                [error]="audioError()"
+                (recorded)="sendAudio.emit($event)"
+                (closed)="closeTool()"
+              />
+            }
+          }
+        }
+
         <form
           #composer
           #emojiGuard="appChatEmojiComposer"
           appChatEmojiComposer
           class="channel__composer"
           (submit)="$event.preventDefault(); submit()"
+          (focusout)="typingChange.emit(false)"
           (keydown)="onComposerKeydown($event)"
           (keyup)="trackCaret($event)"
           (mouseup)="trackCaret($event)"
@@ -245,7 +363,7 @@ let nextMentionListId = 0;
             [disabled]="readOnly() || sending()"
             [maxlength]="messageMaxLength"
             [value]="draft()"
-            (valueChange)="draft.set($event)"
+            (valueChange)="onDraftChange($event)"
           />
           <p class="channel__sr-only" role="status">
             @if (emojiGuard.removed()) {
@@ -257,9 +375,55 @@ let nextMentionListId = 0;
               [disabled]="readOnly() || sending()"
               (emojiSelected)="emojiGuard.insert($event)"
             />
-            <generic-button type="submit" [disabled]="!canSend()">
-              {{ 'chat.courseChannel.send' | t }}
-            </generic-button>
+            <button
+              genericIconButton
+              class="channel__control"
+              type="button"
+              [disabled]="readOnly()"
+              [attr.aria-label]="'chat.poll.open' | t"
+              [attr.title]="'chat.poll.tooltip' | t"
+              [attr.aria-pressed]="tool() === 'poll'"
+              (click)="toggleTool('poll')"
+            >
+              <generic-icon name="survey" [size]="18" />
+            </button>
+            <button
+              genericIconButton
+              class="channel__control"
+              type="button"
+              [disabled]="readOnly()"
+              [attr.aria-label]="'chat.audio.open' | t"
+              [attr.title]="'chat.audio.tooltip' | t"
+              [attr.aria-pressed]="tool() === 'audio'"
+              (click)="toggleTool('audio')"
+            >
+              <svg
+                class="channel__mic"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                aria-hidden="true"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0" />
+                <path d="M12 17v3" />
+                <path d="M8 21h8" />
+              </svg>
+            </button>
+            <button
+              genericButton
+              iconOnly
+              class="channel__control channel__send"
+              type="submit"
+              [disabled]="!canSend()"
+              [attr.aria-label]="'chat.courseChannel.send' | t"
+              [attr.title]="'chat.courseChannel.send' | t"
+            >
+              <generic-icon name="arrow-right" [size]="18" />
+            </button>
           </div>
           @if (emojiGuard.removed()) {
             <p class="channel__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
@@ -325,6 +489,110 @@ let nextMentionListId = 0;
       margin: 0;
     }
 
+    .channel__pins {
+      display: grid;
+      gap: 0.25rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .channel__pin {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.25rem;
+      min-width: 0;
+      padding-inline-end: 0.25rem;
+      border-inline-start: 3px solid var(--tpi-warning);
+      border-radius: var(--radius-control, 0.5rem);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+    }
+
+    .channel__pin-note {
+      display: grid;
+      flex: 1 1 0;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: stretch;
+      gap: 0.15rem;
+      min-width: 0;
+      padding: 0.4rem 0.5rem;
+      border: 0;
+      border-radius: inherit;
+      background: transparent;
+      color: var(--text-primary, var(--tpi-text));
+      font: inherit;
+      font-size: var(--fs-small);
+      line-height: 1.3;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .channel__pin-note:hover {
+      background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
+    }
+
+    .channel__pin-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      width: 100%;
+      min-width: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+    }
+
+    .channel__pin-badge {
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .channel__pin-clip {
+      flex: none;
+      transform: rotate(-40deg);
+      color: var(--tpi-text-secondary);
+    }
+
+    .channel__pin-text {
+      display: -webkit-box;
+      min-width: 0;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+
+    .channel__pin-author {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .channel__pin-author::before {
+      content: '· ';
+    }
+
+    .channel__pin-remove {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-block-start: 0.25rem;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--tpi-text-secondary);
+      cursor: pointer;
+    }
+
+    .channel__pin-remove:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
     .channel__feed {
       display: grid;
       flex: 1 1 auto;
@@ -364,6 +632,73 @@ let nextMentionListId = 0;
       align-items: center;
     }
 
+    /* In the floating chat the text field takes the whole width and the buttons go below it. */
+    :host-context(.panel-conversation) .channel__composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host-context(.panel-conversation) .channel__actions {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+
+    /* Every control is as tall as the text field (38px, the kit's default button), none is smaller. */
+    .channel__actions button.channel__control {
+      width: 2.375rem;
+      height: 2.375rem;
+      padding: 0;
+    }
+
+    /* Send: the platform's light blue, rounded like its neighbours, dimmed while there is nothing to send. */
+    .channel__actions button.channel__send {
+      border: var(--border-width, 1px) solid transparent;
+      border-radius: var(--radius-control, 0.5rem);
+      background: var(--accent-primary);
+      color: var(--on-accent-primary, #03131f);
+      transition:
+        background-color 0.15s ease,
+        box-shadow 0.15s ease,
+        filter 0.15s ease,
+        transform 0.15s ease;
+    }
+
+    .channel__actions button.channel__send:hover:not(:disabled) {
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .channel__actions button.channel__send:active:not(:disabled) {
+      box-shadow: none;
+      filter: brightness(0.94);
+      transform: none;
+    }
+
+    .channel__actions button.channel__send:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    .channel__actions button.channel__send:disabled {
+      border-color: var(--border-subtle);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      box-shadow: none;
+      color: var(--text-muted);
+      cursor: not-allowed;
+      filter: none;
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .channel__actions button.channel__send {
+        transition: none;
+      }
+
+      .channel__actions button.channel__send:hover:not(:disabled) {
+        transform: none;
+      }
+    }
+
     /* The sentence is also read through the live region, so the visible copy stays silent. */
     .channel__notice {
       grid-column: 1 / -1;
@@ -396,15 +731,19 @@ let nextMentionListId = 0;
     }
 
     :host(.conversation-compact) .channel__title {
+      font-size: var(--fs-body);
+      line-height: 1.3;
+    }
+
+    /* The dropdown header already names the room, next to the close control. */
+    :host-context(.panel-conversation) .channel__title {
       position: absolute;
       width: 1px;
       height: 1px;
       margin: -1px;
-      padding: 0;
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
-      border: 0;
     }
 
     :host(.conversation-compact) .channel__feed {
@@ -459,6 +798,68 @@ export class CourseChannelViewComponent {
   /** The viewer closed the notice about the agent. */
   readonly agentNoticeDismiss = output<void>();
 
+  /** Pinned messages of the channel, for the "Anclados" list. */
+  readonly pinned = input<readonly ChannelPinnedView[]>([]);
+  /** True while a pin change is in flight. */
+  readonly pinBusy = input(false);
+  /** Why the last pin change failed (the fourth pin, a message that is gone). */
+  readonly pinError = input<string | null>(null);
+  /** True while a poll is being created; the form closes once it ends without an error. */
+  readonly pollBusy = input(false);
+  readonly pollError = input<string | null>(null);
+  /** True while a voice note is being sent; the recorder closes once it ends without an error. */
+  readonly audioBusy = input(false);
+  readonly audioError = input<string | null>(null);
+
+  /** The person pinned or unpinned a message. */
+  readonly pinToggle = output<{ readonly messageId: string; readonly pin: boolean }>();
+  /** A pinned message that is not in the feed: the container loads the lines around it. */
+  readonly openMessage = output<string>();
+  readonly createPoll = output<ChatPollDraft>();
+  readonly vote = output<ChannelPollVote>();
+  readonly closePoll = output<string>();
+  readonly sendAudio = output<ChatRecordedAudio>();
+  /** The person wants to hear a voice note: the container downloads it by attachment id. */
+  readonly loadAudio = output<string>();
+
+  /** Tool open above the composer. */
+  readonly tool = signal<'none' | 'poll' | 'audio'>('none');
+  /** Whether the "Anclados" list is unfolded. */
+  toggleTool(tool: 'poll' | 'audio'): void {
+    this.tool.update(current => (current === tool ? 'none' : tool));
+  }
+
+  closeTool(): void {
+    this.tool.set('none');
+    this.focusComposer();
+  }
+
+  /** Brings a pinned message into view, or asks for the lines around it when it is not loaded. */
+  goToPinned(messageId: string): void {
+    const target = this.feed()?.nativeElement.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (!target) {
+      this.openMessage.emit(messageId);
+      return;
+    }
+    target.scrollIntoView?.({ block: 'center' });
+    target.querySelector<HTMLElement>('.message')?.focus({ preventScroll: true });
+  }
+
+  emitVote(message: CourseChannelMessage, optionIds: readonly string[]): void {
+    if (message.poll)
+      this.vote.emit({ messageId: message.id, pollId: message.poll.pollId, optionIds });
+  }
+
+  emitClosePoll(message: CourseChannelMessage): void {
+    if (message.poll) this.closePoll.emit(message.poll.pollId);
+  }
+
+  emitLoadAudio(message: CourseChannelMessage): void {
+    if (message.audio) this.loadAudio.emit(message.audio.attachmentId);
+  }
+
   private readonly i18n = inject(I18nPort);
 
   /**
@@ -505,8 +906,23 @@ export class CourseChannelViewComponent {
   /** Last highlighted message brought into view, so it is not scrolled to again. */
   private revealedId: string | null = null;
 
+  /**
+   * When each member last read the channel, from the server. Null until it answers: the local notes decide "visto" meanwhile.
+   */
+  readonly readState = input<SeenReadState | null>(null);
+  /** Other members writing right now, as the server announced them. */
+  readonly typingUserIds = input<readonly string[]>([]);
+  /** Whether the viewer is writing: true on each keystroke with text, false when it stops. */
+  readonly typingChange = output<boolean>();
+
   readonly draft = signal('');
   private readonly receiptTick = signal(0);
+
+  /** Keeps the draft and tells the others whether there is something being written. */
+  onDraftChange(value: string): void {
+    this.draft.set(value);
+    this.typingChange.emit(value.trim().length > 0);
+  }
 
   /** `id` of the suggestion list, unique per view. */
   readonly mentionListId = `channel-mentions-${nextMentionListId++}`;
@@ -555,9 +971,8 @@ export class CourseChannelViewComponent {
   readonly peerTyping = computed(() => {
     this.receiptTick();
     const channelId = this.channelId();
-    return channelId
-      ? othersTyping(channelId, this.selfId()) || this.agentThinking()
-      : this.agentThinking();
+    if (this.typingUserIds().length > 0 || this.agentThinking()) return true;
+    return channelId ? othersTyping(channelId, this.selfId()) : false;
   });
 
   /** Newest message of mine that everyone already saw. A later one stays unmarked. */
@@ -565,7 +980,10 @@ export class CourseChannelViewComponent {
     this.receiptTick();
     const channelId = this.channelId();
     if (!channelId) return null;
-    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
+    const reads = this.readState();
+    return reads
+      ? lastSeenOwnIdFromReads(reads, this.selfId(), this.memberIds(), this.messages())
+      : lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
   });
 
   constructor() {
@@ -652,6 +1070,23 @@ export class CourseChannelViewComponent {
       );
     });
 
+    // A poll or a voice note that went out closes its tool; a failure keeps it open with the error.
+    let pollWasBusy = false;
+    effect(() => {
+      const busy = this.pollBusy();
+      const failed = this.pollError() !== null;
+      if (pollWasBusy && !busy && !failed && untracked(this.tool) === 'poll') this.tool.set('none');
+      pollWasBusy = busy;
+    });
+    let audioWasBusy = false;
+    effect(() => {
+      const busy = this.audioBusy();
+      const failed = this.audioError() !== null;
+      if (audioWasBusy && !busy && !failed && untracked(this.tool) === 'audio')
+        this.tool.set('none');
+      audioWasBusy = busy;
+    });
+
     // Move focus to the composer once, when the channel is ready to be written to.
     effect(() => {
       const host = this.composer();
@@ -711,6 +1146,7 @@ export class CourseChannelViewComponent {
       return;
     }
     this.send.emit({ text, mentions: mentionedUserIds(text, this.picked()) });
+    this.typingChange.emit(false);
     this.draft.set('');
     this.picked.set(new Map());
     this.caret.set(null);

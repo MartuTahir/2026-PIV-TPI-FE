@@ -11,4 +11,18 @@ export const NOTIFICATIONS_ROUTES: Routes = [
     title: () => inject(I18nPort).t('notifications.title'),
     component: NotificationsPageComponent,
   },
+  {
+    path: 'discord/callback',
+    loadComponent: () =>
+      import('./pages/discord-user-callback-page/discord-user-callback-page.component').then(
+        m => m.DiscordUserCallbackPageComponent,
+      ),
+  },
+  {
+    path: 'discord/bot-callback',
+    loadComponent: () =>
+      import('./pages/discord-bot-callback-page/discord-bot-callback-page.component').then(
+        m => m.DiscordBotCallbackPageComponent,
+      ),
+  },
 ];

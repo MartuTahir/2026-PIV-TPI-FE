@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { spanishI18n } from '../i18n/i18n-testing';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from './http-context-tokens';
 import { ApiError, ProblemDetails, problemSlug } from '../models/problem-details.model';
 import { errorCode, errorCodeMessage, errorStatus, userErrorMessage } from './user-error-message';
 
@@ -31,6 +31,23 @@ const UNTYPED: ProblemDetails = {
 
 describe('userErrorMessage', () => {
   const i18n = spanishI18n();
+  it('preserves the specific credit budget conflict instead of a generic load error', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'budget_exceeded', detail: 'PRIVATE' },
+    });
+    expect(userErrorMessage(error, i18n)).toBe(i18n.t('errors.byCode.budget_exceeded'));
+    expect(userErrorMessage(error, i18n)).not.toContain('PRIVATE');
+  });
+  it('uses the central status text when the screen supplies no fallback', () => {
+    for (const status of [403, 409, 422, 503]) {
+      const error = new HttpErrorResponse({ status, error: { detail: 'PRIVATE' } });
+      expect(userErrorMessage(error, i18n)).toBe(
+        i18n.t(`errors.byStatus.${status >= 500 ? '5xx' : status}`),
+      );
+      expect(userErrorMessage(error, i18n)).not.toContain('PRIVATE');
+    }
+  });
 
   it('translates the backend code with its params, never the backend detail', () => {
     const error = new HttpErrorResponse({
@@ -65,6 +82,17 @@ describe('userErrorMessage', () => {
 
   it('shows the agreed text of a known error type', () => {
     const message = userErrorMessage(interceptedProblem(FORBIDDEN), i18n, 'fallback');
+
+    expect(message).toBe('No tenés permisos para realizar esta acción.');
+    expect(message).not.toContain('7aa28d82');
+  });
+
+  it('shows the agreed text of a known error type even when arriving as an HttpErrorResponse problem+json', () => {
+    const rawProblem = new HttpErrorResponse({
+      status: 403,
+      error: FORBIDDEN,
+    });
+    const message = userErrorMessage(rawProblem, i18n, 'fallback');
 
     expect(message).toBe('No tenés permisos para realizar esta acción.');
     expect(message).not.toContain('7aa28d82');

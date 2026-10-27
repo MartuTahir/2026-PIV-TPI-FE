@@ -140,7 +140,12 @@ export class ParameterCreateDrawerComponent {
     if (key === MANUAL_CAPABILITY) {
       return undefined;
     }
-    return this.capabilities().find(c => c.param_key === key && c.status === 'OFFERED');
+    return this.capabilities().find(
+      capability =>
+        capability.param_key === key &&
+        capability.status === 'OFFERED' &&
+        capability.parameter_type === this.defaultClassification(),
+    );
   });
 
   readonly isManualMode = computed(() => this.selectedCapabilityKey() === MANUAL_CAPABILITY);
@@ -156,7 +161,10 @@ export class ParameterCreateDrawerComponent {
         label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
       },
     ];
-    for (const cap of caps.filter(candidate => candidate.status === 'OFFERED')) {
+    for (const cap of caps.filter(
+      candidate =>
+        candidate.status === 'OFFERED' && candidate.parameter_type === this.defaultClassification(),
+    )) {
       options.push({
         value: cap.param_key,
         label: cap.name,
@@ -185,7 +193,10 @@ export class ParameterCreateDrawerComponent {
       return;
     }
     const capability = this.capabilities().find(
-      candidate => candidate.param_key === key && candidate.status === 'OFFERED',
+      candidate =>
+        candidate.param_key === key &&
+        candidate.status === 'OFFERED' &&
+        candidate.parameter_type === this.defaultClassification(),
     );
     if (!capability) return;
     this.selectedCapabilityKey.set(key);
@@ -196,7 +207,9 @@ export class ParameterCreateDrawerComponent {
     this.paramKey.set(capability.param_key);
     this.name.set(capability.name);
     this.description.set(capability.description ?? '');
-    this.parameterType.set(capability.parameter_type);
+    if (!this.lockClassification()) {
+      this.parameterType.set(capability.parameter_type);
+    }
     this.valueType.set(capability.value_type);
 
     this.minVal.set('');

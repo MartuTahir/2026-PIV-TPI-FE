@@ -4,8 +4,14 @@ import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
 
+import { canViewCohortDashboard } from './cohort-dashboard-access';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
+import {
+  CohortRole,
+  CourseCohortResponse,
+  isCohortAuthoringAvailable,
+  MembershipRole,
+} from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
 import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.utils';
@@ -57,6 +63,23 @@ export class CohortContextFacade {
   /** Whether the cohort is archived, which leaves it read-only for everyone (US-06, CA6). */
   readonly isArchived = computed<boolean>(() => this.cohort()?.status === 'ARCHIVED');
 
+  /** Persisted authoring preference; an omitted or unknown value means disabled. */
+  readonly authoringEnabled = computed<boolean>(() => this.cohort()?.authoringEnabled === true);
+
+  /**
+   * Whether the cohort can actually use practical authoring. The backend authorizes it only
+   * when AI and the authoring preference are both explicitly true. The gate also fails closed
+   * while the context is loading, after a load error, or before the cohort is loaded, so a
+   * previous cohort's flags never authorize the next one.
+   */
+  readonly authoringAvailable = computed<boolean>(
+    () =>
+      !this.isLoading() &&
+      !this.error() &&
+      this.cohort() !== null &&
+      isCohortAuthoringAvailable(this.cohort()),
+  );
+
   /**
    * Whether the authenticated user is an enrolled student in this cohort.
    */
@@ -77,6 +100,16 @@ export class CohortContextFacade {
 
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
+
+  /**
+   * Whether the user can read the summary tab of the loaded cohort. The membership only counts
+   * when it is the one of that cohort, so the one of the cohort left behind never opens the tab.
+   */
+  readonly canViewDashboard = computed<boolean>(() => {
+    const membership = this.membership();
+    const current = membership?.courseCohortId === this.cohort()?.id ? membership : null;
+    return canViewCohortDashboard(current, this.authService.currentUser()?.role);
+  });
 
   /** i18n key of the descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {
@@ -172,6 +205,9 @@ export class CohortContextFacade {
             aiEnabled: updated.aiEnabled,
             calibrationStatus: updated.calibrationStatus,
             aiRequestedAt: updated.aiRequestedAt,
+            ...(updated.authoringEnabled !== undefined
+              ? { authoringEnabled: updated.authoringEnabled }
+              : {}),
           }
         : current,
     );

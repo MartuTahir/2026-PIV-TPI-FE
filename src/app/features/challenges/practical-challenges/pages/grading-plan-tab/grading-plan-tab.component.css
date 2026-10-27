@@ -15,11 +15,25 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
+.plan-layout-testing {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.plan-layout-testing.plan-layout-rail {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
 .plan-main {
   display: grid;
   gap: var(--space-3, 0.75rem);
   min-width: 0;
   padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
+}
+
+generic-tabs.view-tabs {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
 }
 
 .side-top,
@@ -33,6 +47,11 @@
 .approve {
   display: grid;
   gap: var(--space-2, 0.5rem);
+  margin-inline: 0.75rem;
+}
+
+.approve generic-input {
+  width: 100%;
 }
 
 .approve h3 {
@@ -44,6 +63,25 @@
   text-transform: uppercase;
 }
 
+.approve-readonly p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.side-bottom > generic-button {
+  align-self: center;
+}
+
+.approve-readonly strong {
+  color: var(--tpi-text);
+  font-variant-numeric: tabular-nums;
+}
+
 .plan-heading {
   display: flex;
   flex-wrap: wrap;
@@ -53,7 +91,7 @@
 
 .plan-heading h2 {
   margin: 0;
-  font-size: var(--fs-h3);
+  font-size: var(--fs-h2);
   line-height: 1.2;
 }
 
@@ -68,9 +106,37 @@
 /* The starting point sits in the heading row, right-aligned next to the title. */
 .preset {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2, 0.5rem);
   margin-left: auto;
+}
+
+.template-note,
+.template-reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.template-list {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+}
+
+.template-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .conflict-actions {
@@ -111,6 +177,10 @@
 @media (width <= 62.5rem) {
   .plan-layout,
   .plan-layout-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-layout-testing.plan-layout-rail {
     grid-template-columns: minmax(0, 1fr);
   }
 }

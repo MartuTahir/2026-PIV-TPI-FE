@@ -116,6 +116,7 @@ function writeViewPref(view: ViewMode): void {
     <section
       class="auctions-page"
       [appFitToWindow]="fitContent()"
+      fitFill
       [attr.aria-label]="'marketplace.studentAuctions.title' | t"
     >
       <div class="page-head">
@@ -186,7 +187,11 @@ function writeViewPref(view: ViewMode): void {
             (valueChange)="setMode($event)"
           />
 
-          <generic-callout tone="info" [title]="'marketplace.studentAuctions.reservedTitle' | t">
+          <generic-callout
+            tone="info"
+            density="compact"
+            [title]="'marketplace.studentAuctions.reservedTitle' | t"
+          >
             {{ 'marketplace.studentAuctions.reservedNote' | t }}
           </generic-callout>
 

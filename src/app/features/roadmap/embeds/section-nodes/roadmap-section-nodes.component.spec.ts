@@ -1,5 +1,6 @@
 import { Location } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -1084,7 +1085,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
-    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+    // Order no longer limits eligibility: every other unit is offered, never the owner itself.
+    const offered = component
+      .unitCandidates(second.id)
+      .filter(c => !c.blocked)
+      .map(c => c.id);
+    expect(offered).toContain(first.id);
+    expect(offered).not.toContain(second.id);
 
     component.openUnitRules();
     fixture.detectChanges();
@@ -1613,7 +1620,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(fixture.componentInstance.detailsOf(fileRow!)).toContain('Archivo · 240 KB');
       expect(linkRow).toBeDefined();
       expect(fixture.componentInstance.detailsOf(linkRow!)).toContain('Lectura sin configurar');
-      expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
+      const linkAnchor = rowOf(fixture, LINK.title).querySelector<HTMLAnchorElement>(
+        'a.node-title-link',
+      );
+      expect(linkAnchor?.getAttribute('href')).toBe(LINK.url);
+      // The anchor opens in a new tab and drops the opener, with the note that says so.
+      expect(linkAnchor?.getAttribute('target')).toBe('_blank');
+      expect(linkAnchor?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(linkAnchor?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
       expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
     });
 
@@ -1708,6 +1722,42 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(created?.type).toBe('theory');
       expect(created?.name).toBe(LINK.title);
       expect(component.rulesNodeId()).toBe(created?.id);
+    });
+
+    it('opens what the page draws under an expandable resource from its title', () => {
+      @Component({
+        template: `
+          <ng-template #detail let-resource>
+            <p class="detail-probe">{{ resource.title }}</p>
+          </ng-template>
+        `,
+      })
+      class DetailProbe {
+        readonly detail = viewChild.required<TemplateRef<{ $implicit: SectionResource }>>('detail');
+      }
+      const probe = TestBed.createComponent(DetailProbe);
+      probe.detectChanges();
+      const REPOSITORY: SectionResource = { ...FILE, id: 'content-repo-1', expandable: true };
+      const { fixture } = mountWith([REPOSITORY]);
+      fixture.componentRef.setInput('resourceDetail', probe.componentInstance.detail());
+      fixture.detectChanges();
+      let opened = '';
+      fixture.componentInstance.openResource.subscribe(id => (opened = id));
+      const title = rowOf(fixture, FILE.title).querySelector<HTMLElement>('.node-title-link');
+      expect(title?.getAttribute('aria-expanded')).toBe('false');
+
+      title?.click();
+      fixture.detectChanges();
+
+      expect(opened).toBe('');
+      expect(title?.getAttribute('aria-expanded')).toBe('true');
+      expect(rowOf(fixture, FILE.title).querySelector('.node-detail')?.textContent).toContain(
+        FILE.title,
+      );
+
+      title?.click();
+      fixture.detectChanges();
+      expect(rowOf(fixture, FILE.title).querySelector('.node-detail')).toBeNull();
     });
 
     it('asks the page to open a file through Courses', () => {

@@ -20,13 +20,15 @@ import {
   GenericCallout,
   GenericDateTimeField,
   GenericDrawer,
-  GenericInput,
-  GenericSelect,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  SearchableSelectComponent,
+  type SearchableSelectOption,
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
 
 /** Longest reason the backend accepts for an assignment. */
@@ -39,6 +41,10 @@ export type AssignField = 'student' | 'expiresAt' | 'reason';
 export interface StudentOption {
   readonly value: string;
   readonly label: string;
+  /** Student number (legajo); the picker shows it under the name. */
+  readonly studentNumber?: string | null;
+  /** Institutional email, shown under the name when there is no student number. */
+  readonly email?: string | null;
 }
 
 const ERROR_PREFIX = 'community.moderators.assign.errors.';
@@ -55,10 +61,9 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
     GenericCallout,
     GenericDateTimeField,
     GenericDrawer,
-    GenericInput,
-    GenericSelect,
     GenericTextarea,
     OverlayFocusDirective,
+    SearchableSelectComponent,
     TPipe,
   ],
   template: `
@@ -78,24 +83,18 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
           <generic-callout tone="danger" [live]="true">{{ actionMessage() }}</generic-callout>
         }
 
-        <generic-input
-          [label]="'community.moderators.assign.searchLabel' | t"
-          [hint]="'community.moderators.assign.searchHint' | t"
-          [placeholder]="'community.moderators.assign.searchPlaceholder' | t"
-          [disabled]="saving()"
-          [value]="search()"
-          (valueChange)="onSearch($event)"
-        />
-
-        <generic-select
+        <!-- One field to find and pick: the host narrows the options on the server, so the
+             picker must not filter them again. -->
+        <app-searchable-select
           [label]="'community.moderators.assign.studentLabel' | t"
-          [hint]="'community.moderators.assign.studentHint' | t"
           [placeholder]="'community.moderators.assign.studentPlaceholder' | t"
           [required]="true"
+          [filterLocally]="false"
           [disabled]="saving()"
-          [options]="pickerOptions()"
+          [options]="pickerItems()"
           [error]="errorText('student')"
           [value]="student()"
+          (queryChange)="onQuery($event)"
           (valueChange)="onStudent($event)"
         />
 
@@ -179,7 +178,6 @@ export class ModeratorAssignDrawerComponent {
 
   protected readonly maxReasonLength = MAX_ASSIGN_REASON_LENGTH;
   protected readonly student = signal('');
-  protected readonly search = signal('');
 
   /** The chosen student, kept apart because a new search can drop it from `studentOptions`. */
   private readonly chosen = signal<StudentOption | null>(null);
@@ -189,6 +187,21 @@ export class ModeratorAssignDrawerComponent {
     const options = this.studentOptions();
     const chosen = this.chosen();
     return chosen && !options.some(o => o.value === chosen.value) ? [chosen, ...options] : options;
+  });
+
+  /** The picker's entries: the name, and under it the student number or else the email. */
+  protected readonly pickerItems = computed<SearchableSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.pickerOptions().map(option => {
+      const description = option.studentNumber
+        ? this.i18n.t('community.moderators.assign.studentNumber', { number: option.studentNumber })
+        : option.email;
+      return {
+        value: option.value,
+        label: option.label,
+        ...(description ? { description } : {}),
+      };
+    });
   });
   protected readonly reason = signal('');
   protected readonly expiresAt = signal('');
@@ -258,8 +271,7 @@ export class ModeratorAssignDrawerComponent {
     this.touch('student');
   }
 
-  protected onSearch(term: string): void {
-    this.search.set(term);
+  protected onQuery(term: string): void {
     this.studentSearch.emit(term);
   }
 
@@ -303,7 +315,6 @@ export class ModeratorAssignDrawerComponent {
     this.attempted.set(false);
     this.student.set('');
     this.chosen.set(null);
-    this.search.set('');
     this.studentSearch.emit('');
     this.reason.set('');
     this.expiresAt.set('');

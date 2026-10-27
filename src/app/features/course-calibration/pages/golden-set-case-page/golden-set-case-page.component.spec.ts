@@ -13,6 +13,8 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { GoldenSetCase, GoldenSetDetail } from '../../data-access/calibration.models';
+import { CourseRubricPacksService } from '../../data-access/catalogs-api';
+import { RubricPack } from '../../data-access/catalogs.models';
 import { CourseGoldenSetsService } from '../../data-access/course-calibration-api';
 import { GoldenSetCasePageComponent } from './golden-set-case-page.component';
 import { llmProblem } from '../../data-access/calibration-error.testing';
@@ -41,15 +43,45 @@ function version(
   return { id: 'gs1', family_id: 'f1', name: 'Casos', version: 1, state, cases };
 }
 
+/** A pack with an institutional key, a free one and a free one without a label. */
+const PACK_KEYS = ['AUTONOMY', 'TESTING', 'NAMING'];
+const PACK: RubricPack = {
+  id: 'pack-1',
+  family_id: 'pf1',
+  version: 1,
+  name: 'Pack de testing',
+  state: 'DRAFT',
+  revision: 1,
+  dimensions: PACK_KEYS.map(key => ({
+    key,
+    label: key === 'TESTING' ? 'Pruebas' : '',
+    criterion: '',
+    anchors: { low: null, medium: null, high: null },
+    weight: null,
+  })),
+};
+
+/** A Golden Set derived for `PACK`: its cases were cloned with the five institutional scores. */
+function derived(cases: GoldenSetCase[] = [STORED]): GoldenSetDetail {
+  return {
+    ...version('DRAFT', cases),
+    prepared_for_rubric_version_id: PACK.id,
+    prepared_dimension_keys: PACK_KEYS,
+  };
+}
+
 describe('GoldenSetCasePageComponent', () => {
   let fixture: ComponentFixture<GoldenSetCasePageComponent>;
   let page: GoldenSetCasePageComponent;
   let resource: FakeResource<GoldenSetDetail | undefined>;
   let goldenSets: { addCase: ReturnType<typeof vi.fn>; updateCase: ReturnType<typeof vi.fn> };
   let navigate: ReturnType<typeof vi.fn>;
+  /** What the page asks the pack resource for, read like the resource would. */
+  let packRequest: () => unknown;
 
   function render(caseId: string, detail: GoldenSetDetail = version('DRAFT')): HTMLElement {
     resource = fakeResource<GoldenSetDetail | undefined>(detail);
+    const pack = fakeResource<RubricPack | undefined>(PACK);
     goldenSets = {
       addCase: vi.fn(() => of({ id: 'case-new', order: 1 })),
       updateCase: vi.fn(() => of({ id: 'case-1', order: 0 })),
@@ -64,6 +96,15 @@ describe('GoldenSetCasePageComponent', () => {
           useValue: {
             ...goldenSets,
             detailResource: (): FakeResource<GoldenSetDetail | undefined> => resource,
+          },
+        },
+        {
+          provide: CourseRubricPacksService,
+          useValue: {
+            packResource: (ids: () => unknown): FakeResource<RubricPack | undefined> => {
+              packRequest = ids;
+              return pack;
+            },
           },
         },
         {
@@ -158,7 +199,7 @@ describe('GoldenSetCasePageComponent', () => {
 
     page.setContent(0, 'Mi código no termina nunca');
     for (const [key, value] of Object.entries(SCORES)) {
-      page.setScore(key as keyof typeof SCORES, String(value));
+      page.setScore(key, String(value));
     }
     page.save();
 
@@ -184,7 +225,7 @@ describe('GoldenSetCasePageComponent', () => {
     );
     page.setContent(0, 'Mi código no termina nunca');
     for (const [key, value] of Object.entries(SCORES)) {
-      page.setScore(key as keyof typeof SCORES, String(value));
+      page.setScore(key, String(value));
     }
 
     page.save();
@@ -262,6 +303,93 @@ describe('GoldenSetCasePageComponent', () => {
 
     expect(page.editable()).toBe(false);
     expect(goldenSets.updateCase).not.toHaveBeenCalled();
+  });
+
+  it('a Golden Set derived for a pack is scored on the pack keys, with the pack labels', () => {
+    const host = render('case-1', derived());
+
+    expect(page.dimensions()).toEqual(PACK_KEYS);
+    expect(packRequest()).toEqual({ courseId: 'c1', versionId: 'pack-1' });
+    expect(PACK_KEYS.map(key => page.dimensionLabel(key))).toEqual([
+      'courses.calibration.rubricEditor.dimensions.AUTONOMY',
+      'Pruebas',
+      'NAMING',
+    ]);
+    expect(host.querySelectorAll('fieldset.score legend').length).toBe(3);
+    expect(host.textContent).toContain('Pruebas');
+    expect(host.textContent).not.toContain('courses.calibration.rubricEditor.dimensions.CLARITY');
+    expect(page.scoreOf('AUTONOMY')).toBe('80');
+  });
+
+  it('saving a derived case sends the pack keys and keeps the scores it does not show', () => {
+    render('case-1', derived());
+
+    page.setScore('TESTING', '70');
+    page.setScore('NAMING', '55');
+    page.setNote('TESTING', 'Escribió un caso de prueba');
+    page.save();
+
+    expect(goldenSets.updateCase).toHaveBeenCalledWith(
+      'c1',
+      'gs1',
+      'case-1',
+      expect.objectContaining({
+        reference_scores: { ...SCORES, TESTING: 70, NAMING: 55 },
+        score_justifications: {
+          AUTONOMY: 'Pidió pistas, no la solución',
+          TESTING: 'Escribió un caso de prueba',
+        },
+      }),
+    );
+  });
+
+  it('a derived case needs a score for every pack key, not for the hidden dimensions', () => {
+    render('case-1', derived([{ ...STORED, reference_scores: { AUTONOMY: 80 } }]));
+
+    page.save();
+
+    expect(goldenSets.updateCase).not.toHaveBeenCalled();
+    expect(page.errorOf('score.TESTING')).toBe('courses.calibration.caseEditor.errors.score');
+    expect(page.errorOf('score.NAMING')).toBe('courses.calibration.caseEditor.errors.score');
+    expect(page.errorOf('score.AUTONOMY')).toBe('');
+    expect(page.errorOf('score.CLARITY')).toBe('');
+  });
+
+  it('a pack score the server rejects is shown on its field', () => {
+    render('case-1', derived());
+    page.setScore('TESTING', '70');
+    page.setScore('NAMING', '55');
+    goldenSets.updateCase.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { field: 'TESTING' } })),
+    );
+
+    page.save();
+
+    expect(page.errorOf('score.TESTING')).toBe('courses.calibration.caseEditor.errors.score');
+    expect(page.saveError()).toBe(false);
+  });
+
+  it('a Golden Set without prepared keys keeps the five dimensions and reads no pack', () => {
+    render('case-1', { ...version('DRAFT'), prepared_dimension_keys: [] });
+
+    expect(page.dimensions()).toEqual([
+      'AUTONOMY',
+      'CLARITY',
+      'PROGRESSION',
+      'COMPLIANCE',
+      'EFFICIENCY',
+    ]);
+    expect(packRequest()).toBeUndefined();
+    expect(page.dimensionLabel('CLARITY')).toBe(
+      'courses.calibration.rubricEditor.dimensions.CLARITY',
+    );
+    page.save();
+    expect(goldenSets.updateCase).toHaveBeenCalledWith(
+      'c1',
+      'gs1',
+      'case-1',
+      expect.objectContaining({ reference_scores: SCORES }),
+    );
   });
 
   it('an unknown case says so', () => {

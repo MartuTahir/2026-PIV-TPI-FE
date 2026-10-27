@@ -29,6 +29,8 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   authorUserId: 'u1',
   postType: 'QUESTION',
   isLocked: false,
+  images: [],
+  files: [],
   ...overrides,
 });
 
