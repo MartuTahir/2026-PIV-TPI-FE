@@ -54,28 +54,20 @@
       </generic-callout>
     }
 
-    <generic-segmented
-      [options]="filterOptions()"
-      [value]="filter()"
-      [label]="'courses.calibration.history.filterLabel' | t"
-      (valueChange)="setFilter($event)"
-    />
-    <p class="hint">
-      {{
-        'courses.calibration.history.filterHint'
-          | t: { page: page() + 1, pages: pageCount(), total: total() }
-      }}
-    </p>
+    <!-- The backend does not filter by state: the filter only shows while every run is here. -->
+    @if (filterable()) {
+      <generic-segmented
+        [options]="filterOptions()"
+        [value]="filter()"
+        [label]="'courses.calibration.history.filterLabel' | t"
+        (valueChange)="setFilter($event)"
+      />
+    }
 
     @if (rows().length === 0) {
       <generic-empty-state
         [title]="'courses.calibration.history.noMatchTitle' | t"
-        [description]="
-          (pageCount() > 1
-            ? 'courses.calibration.history.noMatchOtherPages'
-            : 'courses.calibration.history.noMatchBody'
-          ) | t: { pages: pageCount() }
-        "
+        [description]="'courses.calibration.history.noMatchBody' | t"
       />
     } @else {
       <generic-table
