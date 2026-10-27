@@ -10,6 +10,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import {
+  FakeHttpResource,
+  fakeHttpResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
@@ -42,10 +46,11 @@ describe('CohortLayoutPageComponent', () => {
     }),
   };
 
-  const accountingStub = {
-    userAccounting: {
-      value: signal({ userId: 'prof-1', courses: [] }),
-    },
+  let accountingStub: {
+    userAccounting: FakeHttpResource<{
+      userId: string;
+      courses: { courseId: string; lives: number; maxLives: number; coins: number }[];
+    }>;
   };
 
   const can = vi.fn((_capability: string): boolean => true);
@@ -53,6 +58,7 @@ describe('CohortLayoutPageComponent', () => {
   beforeEach(async () => {
     can.mockReset();
     can.mockReturnValue(true);
+    accountingStub = { userAccounting: fakeHttpResource({ userId: 'prof-1', courses: [] }) };
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
       providers: [
@@ -256,6 +262,45 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastExtras?.queryParams).toEqual({ roadmap: 'r-practice' });
   });
 
+  it('keeps the student header without stats when the course balances fail to load', () => {
+    accountingStub.userAccounting.error.set(new Error('GET /enrollments/me failed'));
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.studentStats()).toBeNull();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-professor-header')).toBeTruthy();
+  });
+
+  it('opens the assignment drawer and says the assigned professors did not load', () => {
+    const coursesService = TestBed.inject(CoursesService);
+    const roster = fakeHttpResource(undefined);
+    roster.error.set(new Error('GET /professors failed'));
+    vi.spyOn(coursesService, 'listCourseCohortProfessors').mockReturnValue(
+      roster as unknown as ReturnType<CoursesService['listCourseCohortProfessors']>,
+    );
+    vi.spyOn(coursesService, 'getProfessors').mockReturnValue(of([]));
+    fixture = TestBed.createComponent(CohortLayoutPageComponent);
+    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+    fixture.detectChanges();
+
+    fixture.componentInstance.openAssignModal();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.assignedIds()).toEqual([]);
+    expect(roster.reload).toHaveBeenCalled();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-professor-assignment-modal')?.textContent).toContain(
+      'No se pudo cargar quiénes ya son profesores del curso',
+    );
+  });
+
   describe('assignProfessor', () => {
     let coursesService: CoursesService;
 
@@ -347,9 +392,9 @@ describe('CohortLayoutPageComponent', () => {
         ),
       );
 
-      const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
-
       fixture.componentInstance.openAssignModal();
+      // Opening may retry a roster that failed to load; only the assignment result counts here.
+      const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
       fixture.componentInstance.assignProfessor({
         professorIds: ['prof-1'],
         rol: 'PROFESSOR',

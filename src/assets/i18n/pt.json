@@ -14574,6 +14574,7 @@
       "loadNotFound": "Não encontramos este curso. Pode ter sido desativado ou o link pode estar incorreto.",
       "regenerateError": "O código de convite não pôde ser regenerado.",
       "professorsLoadError": "Não foi possível obter a lista de professores. Verifique se o serviço do usuário está ativo.",
+      "assignedLoadError": "Não foi possível carregar quem já é professor do curso, então eles não aparecem marcados como atribuídos. Feche e abra o painel de novo para tentar outra vez.",
       "assignErrors": {
         "conflict": "O usuário já está atribuído como professor deste curso.",
         "notFound": "O curso não existe ou não está ativo.",

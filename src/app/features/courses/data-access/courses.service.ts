@@ -554,6 +554,7 @@ export class CoursesService {
   /**
    * Declarative query resource listing the professors already assigned to a
    * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * The assignment drawer shows its failure, so the global toast is skipped.
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    */
   listCourseCohortProfessors(
@@ -564,7 +565,10 @@ export class CoursesService {
       if (!id) {
         return undefined;
       }
-      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+      return {
+        url: `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 

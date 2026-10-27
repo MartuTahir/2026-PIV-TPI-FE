@@ -14614,6 +14614,7 @@
       "loadNotFound": "We couldn't find this course. It may have been removed or the link may be wrong.",
       "regenerateError": "Couldn't regenerate the invitation code.",
       "professorsLoadError": "Couldn't get the list of professors. Check that the users service is running.",
+      "assignedLoadError": "Couldn't load who is already a professor of the course, so they are not marked as assigned. Close and reopen the panel to try again.",
       "assignErrors": {
         "conflict": "The user is already assigned as a professor of this course.",
         "notFound": "The course doesn't exist or isn't active.",

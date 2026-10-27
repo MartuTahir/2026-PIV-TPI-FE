@@ -16,6 +16,7 @@ import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -135,7 +136,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
             [assignedIds]="assignedIds()"
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
-            [requestError]="assignmentError()"
+            [requestError]="assignmentNotice()"
             (cancelled)="closeAssignModal()"
             (submitted)="assignProfessor($event)"
           />
@@ -257,7 +258,7 @@ export class CohortLayoutPageComponent {
   );
 
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
+    toCourseCohortProfessorsPaginatedResponse(valueOr(this.rosterResource, undefined)).data.map(
       professor => professor.professorId,
     ),
   );
@@ -268,13 +269,22 @@ export class CohortLayoutPageComponent {
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
 
+  /** What the drawer reports: a failed assignment, or the assigned professors that did not load. */
+  readonly assignmentNotice = computed(
+    () =>
+      this.assignmentError() ||
+      (this.rosterResource.error() ? this.i18n.t('courses.layout.assignedLoadError') : ''),
+  );
+
   readonly currentUser = computed(() => this.auth.currentUser());
 
   readonly studentStats = computed(() => {
     if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    const balance = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === id,
+    );
     if (!balance) {
       return null;
     }
@@ -361,6 +371,9 @@ export class CohortLayoutPageComponent {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
     this.selectedCandidateIds.set([]);
+    if (this.rosterResource.error()) {
+      this.rosterResource.reload();
+    }
     this.coursesService.getProfessors().subscribe({
       next: profs => {
         this.candidates.set(

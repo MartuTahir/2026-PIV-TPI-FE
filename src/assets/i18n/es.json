@@ -14614,6 +14614,7 @@
       "loadNotFound": "No encontramos este curso. Puede que se haya dado de baja o que el enlace sea incorrecto.",
       "regenerateError": "No se pudo regenerar el código de invitación.",
       "professorsLoadError": "No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.",
+      "assignedLoadError": "No se pudo cargar quiénes ya son profesores del curso, así que no aparecen marcados como asignados. Cerrá y volvé a abrir el panel para reintentar.",
       "assignErrors": {
         "conflict": "El usuario ya está asignado como profesor de este curso.",
         "notFound": "El curso no existe o no está activo.",
