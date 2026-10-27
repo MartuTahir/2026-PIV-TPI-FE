@@ -9,6 +9,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -533,6 +537,25 @@ describe('SubmissionTrackingPageComponent', () => {
       pending.complete();
       await settle(fixture);
       expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy with grades crumb when cohortId is present in query', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });
