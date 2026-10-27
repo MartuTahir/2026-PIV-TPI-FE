@@ -47,6 +47,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
@@ -1083,6 +1084,7 @@ export class AttemptPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1287,13 +1289,14 @@ export class AttemptPageComponent {
   /** Status badge text. */
   readonly saveLabel = computed(() => {
     this.i18n.lang();
+    const savedAt = this.savedAt();
     switch (this.saveState()) {
       case 'pending':
       case 'saving':
         return this.i18n.t('theoretical.attempt.save.saving');
       case 'saved':
         return this.i18n.t('theoretical.attempt.save.saved', {
-          time: new Date(this.savedAt() ?? '').toLocaleTimeString(this.i18n.lang()),
+          time: savedAt ? this.regionalFormat.timeWithSeconds(savedAt) : '',
         });
       case 'error':
         return this.i18n.t('theoretical.attempt.save.failed');

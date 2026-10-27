@@ -220,12 +220,16 @@
           <div class="dates-cell">
             <span class="date-line">
               <span class="date-label">{{ 'studentAttempts.dates.opened' | t }}:</span>
-              <time [attr.datetime]="item.startedAt || null">{{ formatDate(item.startedAt) }}</time>
+              <time [attr.datetime]="item.startedAt || null">
+                {{ dateTimeLabel(item.startedAt) }}
+              </time>
             </span>
             @if (item.submittedAt) {
               <span class="date-line">
                 <span class="date-label">{{ 'studentAttempts.dates.submitted' | t }}:</span>
-                <time [attr.datetime]="item.submittedAt">{{ formatDate(item.submittedAt) }}</time>
+                <time [attr.datetime]="item.submittedAt">
+                  {{ dateTimeLabel(item.submittedAt) }}
+                </time>
               </span>
             }
           </div>

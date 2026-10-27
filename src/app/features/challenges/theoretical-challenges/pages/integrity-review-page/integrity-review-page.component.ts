@@ -11,6 +11,7 @@ import {
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
@@ -89,7 +90,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                   </p>
                   <footer class="review-foot">
                     <time [attr.datetime]="item.submittedAt">
-                      {{ formatDate(item.submittedAt) }}
+                      {{ dateTimeLabel(item.submittedAt) }}
                     </time>
                     <a class="detail-link" [routerLink]="[item.evaluationId]">
                       {{ 'integrity.viewDetail' | t }}
@@ -177,6 +178,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
@@ -197,8 +199,8 @@ export class IntegrityReviewPageComponent {
   protected countLabel(key: string, count: number): string {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
-  protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+  protected dateTimeLabel(value: string): string {
+    return this.regionalFormat.dateTime(value);
   }
   protected studentDisplayName(value: string | null): string {
     const name = value?.trim();

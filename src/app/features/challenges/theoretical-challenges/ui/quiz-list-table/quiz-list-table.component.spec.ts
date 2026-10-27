@@ -8,6 +8,7 @@ import { ContentSummary } from '../../data-access/content-catalog.models';
 import { QuizListTableComponent, toQuizRows } from './quiz-list-table.component';
 
 const i18n = spanishI18n();
+const formatter = { dateTime: (value: string): string => `formatted:${value}` };
 
 describe('QuizListTableComponent', () => {
   beforeEach(() => {
@@ -25,28 +26,32 @@ describe('QuizListTableComponent', () => {
 
   describe('toQuizRows (HU71)', () => {
     it('shows the total and the scale of a content on 10', () => {
-      const [row] = toQuizRows(i18n, [summary({ gradeScale: 10 })]);
+      const [row] = toQuizRows(i18n, [summary({ gradeScale: 10 })], formatter);
 
       expect(row.totalPoints).toBe('10,00');
       expect(row.gradeScale).toBe('0 a 10');
     });
 
     it('shows the total and the scale of a content on 100', () => {
-      const [row] = toQuizRows(i18n, [summary({ gradeScale: 100 })]);
+      const [row] = toQuizRows(i18n, [summary({ gradeScale: 100 })], formatter);
 
       expect(row.totalPoints).toBe('100,00');
       expect(row.gradeScale).toBe('0 a 100');
     });
 
     it('reads a content without a scale as one on 100 (CA3)', () => {
-      const [row] = toQuizRows(i18n, [summary()]);
+      const [row] = toQuizRows(i18n, [summary()], formatter);
 
       expect(row.totalPoints).toBe('100,00');
       expect(row.gradeScale).toBe('0 a 100');
     });
 
     it('keeps the content id and the rest of the columns', () => {
-      const [row] = toQuizRows(i18n, [summary({ correction: 'DEFERRED', itemCount: 7 })]);
+      const [row] = toQuizRows(
+        i18n,
+        [summary({ correction: 'DEFERRED', itemCount: 7 })],
+        formatter,
+      );
 
       expect(row.contentId).toBe('content-1');
       expect(row.correction).toBe('Diferida');
@@ -56,16 +61,20 @@ describe('QuizListTableComponent', () => {
 
   describe('mode column (H7)', () => {
     it('shows Arcade for an arcade content and Clásico for a classic one', () => {
-      const rows = toQuizRows(i18n, [
-        summary({ contentId: 'a', presentationMode: 'ARCADE' }),
-        summary({ contentId: 'c', presentationMode: 'CLASSIC' }),
-      ]);
+      const rows = toQuizRows(
+        i18n,
+        [
+          summary({ contentId: 'a', presentationMode: 'ARCADE' }),
+          summary({ contentId: 'c', presentationMode: 'CLASSIC' }),
+        ],
+        formatter,
+      );
 
       expect(rows.map(row => row.mode)).toEqual(['Arcade', 'Clásico']);
     });
 
     it('reads a content without a mode as classic', () => {
-      const [row] = toQuizRows(i18n, [summary()]);
+      const [row] = toQuizRows(i18n, [summary()], formatter);
 
       expect(row.mode).toBe('Clásico');
     });

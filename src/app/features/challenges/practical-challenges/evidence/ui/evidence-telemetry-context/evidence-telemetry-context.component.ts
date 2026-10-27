@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
@@ -18,6 +19,7 @@ import { evidenceEventText, evidenceText, evidenceValueText } from '../../eviden
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTelemetryContextComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly data = input.required<EvidenceTelemetry>();
   readonly referenceSelected = output<string>();
@@ -86,17 +88,13 @@ export class EvidenceTelemetryContextComponent {
   }
 
   number(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(value);
+    return this.regionalFormat.number(value);
   }
 
   time(value: string | null): string {
     const parsed = value === null ? Number.NaN : Date.parse(value);
     return Number.isFinite(parsed)
-      ? new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-          timeZone: 'UTC',
-        }).format(parsed) + ' UTC'
+      ? this.regionalFormat.dateTime(value ?? '')
       : evidenceText(this.i18n, 'evidencePanel.telemetry.unknownTime');
   }
 

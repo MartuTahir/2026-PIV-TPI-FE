@@ -17,6 +17,7 @@ import {
 
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   StatementTextPipe,
@@ -348,6 +349,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeWalkwayComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** How a true or false is worded on the signs, in the active language. */
@@ -661,7 +663,7 @@ export class ArcadeWalkwayComponent {
   readonly speedFactor = computed(() => SPEED_STEPS[this.speedStep()]);
 
   /** The speed on the button, with a decimal comma, such as `×1,25`. */
-  readonly speedLabel = computed(() => `×${this.speedFactor().toLocaleString(this.i18n.locale())}`);
+  readonly speedLabel = computed(() => `×${this.regionalFormat.number(this.speedFactor())}`);
 
   /** Frame time of the jog, for the template: the legs keep up with the speed. */
   readonly jogFrameSeconds = computed(() => JOG_FRAME_SECONDS / this.speedFactor());

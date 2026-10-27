@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -189,6 +190,7 @@ export class ChallengePreviewPageComponent {
 
   private readonly challenges = inject(ChallengesService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -231,14 +233,7 @@ export class ChallengePreviewPageComponent {
   private dateTime(value: string): string {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: this.i18n.lang() === 'en',
-    }).format(date);
+    return this.regionalFormat.dateTime(value);
   }
 
   protected facts(p: ChallengePreview): { label: string; value: string | number }[] {

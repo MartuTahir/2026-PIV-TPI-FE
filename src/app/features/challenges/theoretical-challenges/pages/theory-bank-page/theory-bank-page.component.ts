@@ -43,6 +43,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -735,6 +736,7 @@ export class TheoryBankPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
@@ -1018,7 +1020,7 @@ export class TheoryBankPageComponent implements OnInit {
       { label: label('versionHeader'), value: formatVersion(this.i18n, item) },
       { label: label('usage'), value: formatUsage(this.i18n, item.usedInContents) },
       { label: label('categories'), value: formatCategories(this.i18n, item) },
-      { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.i18n.locale()) },
+      { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.regionalFormat) },
     ];
   });
 

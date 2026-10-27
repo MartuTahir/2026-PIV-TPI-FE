@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { GenericTimeChart } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -86,9 +87,9 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
   it('formats the range locally and round-trips local calendar input as a UTC instant', () => {
     create(false);
     const component = fixture.componentInstance;
-    const format = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+    const format = TestBed.inject(RegionalFormatService);
     expect(component.rangeLabel()).toBe(
-      format.formatRange(new Date('2026-10-01T10:00:00Z'), new Date('2026-10-01T12:00:00Z')),
+      `${format.dateTime('2026-10-01T10:00:00Z')} – ${format.dateTime('2026-10-01T12:00:00Z')}`,
     );
     component.setCalendar('from', '2026-10-01T09:15');
     expect(component.draftFrom()).toBe(new Date(2026, 9, 1, 9, 15).toISOString());

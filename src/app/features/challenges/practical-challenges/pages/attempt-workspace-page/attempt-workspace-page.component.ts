@@ -8,8 +8,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
-
 import {
   GenericButton,
   GenericCallout,
@@ -63,6 +61,7 @@ import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -96,7 +95,6 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
   selector: 'app-attempt-workspace-page',
   imports: [
     OverlayFocusDirective,
-    DatePipe,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -249,8 +247,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                         'attemptWorkspace.lastSaved'
                           | t
                             : {
-                                time:
-                                  (savedAt | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '',
+                                time: regionalFormat.timeWithSeconds(savedAt),
                               }
                       }}
                     </p>
@@ -424,6 +421,7 @@ export class AttemptWorkspacePageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly draftStorage = inject(DRAFT_STORAGE);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly regionalFormat = inject(RegionalFormatService);
   /** Broadcasts a roadmap progress refresh when the delivery freezes or its evaluation passes. */
   private readonly syncChannel = inject(SyncChannelService);
   protected readonly i18n = inject(I18nPort);

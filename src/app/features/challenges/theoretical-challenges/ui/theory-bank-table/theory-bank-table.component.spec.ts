@@ -29,6 +29,7 @@ const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => 
 });
 
 const i18n = spanishI18n();
+const formatter = { dateTime: (value: string): string => `formatted:${value}` };
 
 describe('TheoryBankTableComponent', () => {
   beforeEach(() => {
@@ -36,7 +37,7 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('turns each question into a row with a readable type and version', () => {
-    const [row] = toBankRows(i18n, [item()]);
+    const [row] = toBankRows(i18n, [item()], formatter);
 
     expect(row['itemId']).toBe(7);
     expect(row['statement']).toBe('¿Capital de Francia?');
@@ -45,15 +46,17 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('lists the text of a statement without the code that closes it', () => {
-    const [row] = toBankRows(i18n, [
-      item({ statement: '¿Qué imprime?\n\n```java\nprint(1);\n```' }),
-    ]);
+    const [row] = toBankRows(
+      i18n,
+      [item({ statement: '¿Qué imprime?\n\n```java\nprint(1);\n```' })],
+      formatter,
+    );
 
     expect(row['statement']).toBe('¿Qué imprime?');
   });
 
   it('never shows the correction key or the payload in the listing', () => {
-    const [row] = toBankRows(i18n, [item()]);
+    const [row] = toBankRows(i18n, [item()], formatter);
 
     expect(Object.keys(row)).toEqual([
       'itemId',
@@ -67,7 +70,11 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('shows in how many quizzes each question was copied (HU50)', () => {
-    const [used, unused] = toBankRows(i18n, [item(), item({ itemId: 8, usedInContents: 0 })]);
+    const [used, unused] = toBankRows(
+      i18n,
+      [item(), item({ itemId: 8, usedInContents: 0 })],
+      formatter,
+    );
 
     expect(used['usage']).toBe('Usada en 2 cuestionarios');
     expect(unused['usage']).toBe('Sin usar');
@@ -79,8 +86,10 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('keeps an unparseable date as it came instead of showing "Invalid Date"', () => {
-    expect(formatBankDate('not-a-date')).toBe('not-a-date');
-    expect(formatBankDate('2026-09-24T15:30:00Z')).not.toBe('Invalid Date');
+    expect(formatBankDate('not-a-date', formatter)).toBe('not-a-date');
+    expect(formatBankDate('2026-09-24T15:30:00Z', formatter)).toBe(
+      'formatted:2026-09-24T15:30:00Z',
+    );
   });
 
   it('renders one row per question', () => {

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceGap } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
@@ -36,6 +37,7 @@ import { formatEvidenceTimestamp } from '../../evidence-timestamps';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceGapBlockComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** The gap to present. */
@@ -80,6 +82,6 @@ export class EvidenceGapBlockComponent {
    * @returns the formatted instant, or `?`
    */
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 }

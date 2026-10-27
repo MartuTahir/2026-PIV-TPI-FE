@@ -19,6 +19,7 @@ import {
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { httpStatusOf } from '../../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -96,7 +97,9 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
           </generic-title>
           <p>
             {{ challengeTitle(attempt.challengeId) }} ·
-            <time [attr.datetime]="attempt.submittedAt">{{ formatDate(attempt.submittedAt) }}</time>
+            <time [attr.datetime]="attempt.submittedAt">
+              {{ dateTimeLabel(attempt.submittedAt) }}
+            </time>
           </p>
           <p class="student-name">
             <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
@@ -173,7 +176,7 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
                     <p class="playback snapshots-purged" role="status">
                       {{
                         'integrity.player.purged'
-                          | t: { date: formatDate(attempt.snapshotsPurgedAt) }
+                          | t: { date: dateTimeLabel(attempt.snapshotsPurgedAt) }
                       }}
                     </p>
                   }
@@ -238,6 +241,7 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
 })
 export class IntegrityReviewDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly evaluationId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
@@ -361,19 +365,15 @@ export class IntegrityReviewDetailPageComponent {
   private setContactState(flagId: string, state: FlagContactState): void {
     this.contactStates.update(states => ({ ...states, [flagId]: state }));
   }
-  protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+  protected dateTimeLabel(value: string): string {
+    return this.regionalFormat.dateTime(value);
   }
   protected studentDisplayName(value: string | null): string {
     const name = value?.trim();
     return name && name.length > 0 ? name : this.i18n.t('integrity.studentUnavailable');
   }
   protected formatTime(value: string): string {
-    return new Date(value).toLocaleTimeString(this.i18n.locale(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return this.regionalFormat.timeWithSeconds(value);
   }
   protected challengeTitle(challengeId: string | null): string {
     return (

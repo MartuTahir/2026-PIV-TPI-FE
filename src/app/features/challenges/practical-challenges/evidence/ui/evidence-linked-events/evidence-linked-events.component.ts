@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { evidenceEventText } from '../../evidence-catalog';
 import { TimelineItem } from '../../evidence-panel.models';
@@ -91,6 +92,7 @@ import { formatEvidenceTimestamp } from '../../evidence-timestamps';
   `,
 })
 export class EvidenceLinkedEventsComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly eventIds = input.required<readonly string[]>();
   readonly metadata = input<readonly TimelineItem[]>([]);
@@ -105,7 +107,7 @@ export class EvidenceLinkedEventsComponent {
           ? evidenceEventText(this.i18n, event.type)
           : this.i18n.t('evidencePanel.linkedEvents.unavailable'),
         timestamp: event?.serverTs ?? null,
-        time: event ? formatEvidenceTimestamp(event.serverTs, this.i18n.locale()) : '',
+        time: event ? formatEvidenceTimestamp(event.serverTs, this.regionalFormat) : '',
         subject: event?.preview?.subject ?? null,
       };
     });

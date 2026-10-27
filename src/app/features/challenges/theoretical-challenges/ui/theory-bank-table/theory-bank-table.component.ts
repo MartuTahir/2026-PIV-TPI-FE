@@ -20,6 +20,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import {
@@ -38,23 +39,20 @@ const ROWS_PER_SCREEN = 50;
 const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
- * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
+ * Formats an ISO instant with the active system date-time settings.
  * @param iso the instant sent by the backend, always UTC
- * @param locale the locale of the active language
+ * @param formatter regional formatter backed by SYS-02..04
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
+export const formatBankDate = (
+  iso: string,
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
+): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatter.dateTime(iso);
 };
 
 /**
@@ -136,6 +134,7 @@ export const typeTone = (type: TheoryItemType): Tone => {
 export const toBankRows = (
   i18n: I18nPort,
   items: readonly TheoryItemSummary[],
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
 ): GenericTableRow[] =>
   items.map(item => ({
     itemId: item.itemId,
@@ -144,7 +143,7 @@ export const toBankRows = (
     version: formatVersion(i18n, item),
     categories: formatCategories(i18n, item),
     usage: formatUsage(i18n, item.usedInContents),
-    createdAt: formatBankDate(item.createdAt, i18n.locale()),
+    createdAt: formatBankDate(item.createdAt, formatter),
   }));
 
 /** One action chosen on the row of a question. */
@@ -238,6 +237,7 @@ export interface BankRowAction {
 })
 export class TheoryBankTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
@@ -308,7 +308,7 @@ export class TheoryBankTableComponent {
   /** Questions flattened into table rows. */
   readonly rows = computed(() => {
     this.i18n.lang();
-    return toBankRows(this.i18n, this.items());
+    return toBankRows(this.i18n, this.items(), this.regionalFormat);
   });
 
   /**

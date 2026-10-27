@@ -47,7 +47,7 @@
           <span class="created">
             {{ 'teacherCatalog.createdAt' | t }}
             <time [attr.datetime]="challenge().createdAt">
-              {{ formatDate(challenge().createdAt) }}
+              {{ dateTimeLabel(challenge().createdAt) }}
             </time>
           </span>
         </div>

@@ -73,6 +73,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { errorStatus } from '../../../../../core/http/user-error-message';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU121: the longest feedback the service keeps. */
@@ -1119,6 +1120,7 @@ interface GroupDeadline {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualCorrectionPageComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /**
@@ -1472,12 +1474,7 @@ export class ManualCorrectionPageComponent {
     return {
       dueAt,
       timeLeft: formatTimeLeft(this.i18n, dueAt, new Date(this.now())),
-      when: new Date(dueAt).toLocaleString(this.i18n.locale(), {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      when: this.regionalFormat.dateTime(dueAt),
     };
   }
 
@@ -1515,7 +1512,7 @@ export class ManualCorrectionPageComponent {
     if (Number.isNaN(date.getTime())) {
       return null;
     }
-    return date.toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
+    return this.regionalFormat.date(value);
   }
 
   /** HU82: the last grade arrived after the correction deadline. */
@@ -1907,13 +1904,7 @@ export class ManualCorrectionPageComponent {
     if (isNaN(date.getTime())) {
       return dateStr;
     }
-    return date.toLocaleString(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return this.regionalFormat.dateTime(dateStr);
   }
 
   private setError(correctionId: string, message: string | null): void {
