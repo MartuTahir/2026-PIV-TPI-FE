@@ -22,6 +22,7 @@ import {
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -150,9 +151,14 @@ export class AdminAuditPageComponent {
     () => this.appliedFilters() === null || this.auditResource.isLoading(),
   );
 
-  readonly entries = computed(() => this.auditResource.value()?.items ?? []);
-  readonly total = computed(() => this.auditResource.value()?.total ?? null);
-  readonly nextOffset = computed(() => this.auditResource.value()?.nextOffset ?? null);
+  /**
+   * The page on screen. value() throws while the read is in error, and the always-mounted drawer
+   * and the name lookup read these: they hold nothing then, and the error branch shows the failure.
+   */
+  private readonly page = computed(() => valueOr(this.auditResource, undefined));
+  readonly entries = computed(() => this.page()?.items ?? []);
+  readonly total = computed(() => this.page()?.total ?? null);
+  readonly nextOffset = computed(() => this.page()?.nextOffset ?? null);
 
   /** Full name of each account the page has read, by account id: the screen never shows the id. */
   readonly personNames = computed<ReadonlyMap<string, string>>(
