@@ -11,6 +11,7 @@ import {
 } from '../../../courses/data-access/content-preview';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
+import type { StorageFileInfo } from '../../domain/material-access';
 import { MaterialAccessComponent } from './material-access.component';
 
 const NOW = Date.parse('2026-06-01T12:00:00Z');
@@ -39,16 +40,15 @@ const PUBLISHED: NodeMaterial = {
 
 function setup(
   material: NodeMaterial | undefined,
-  content: CourseContent | undefined = BASE_CONTENT,
+  content: CourseContent | null = BASE_CONTENT,
+  storage: StorageFileInfo = { contentType: null, fileName: null },
 ): { fixture: ComponentFixture<MaterialAccessComponent>; root: HTMLElement } {
   contents.set(content ? [content] : []);
   const fixture = TestBed.createComponent(MaterialAccessComponent);
   fixture.componentRef.setInput('material', material);
   fixture.componentRef.setInput('courseCohortId', 'cohort-1');
   fixture.componentRef.setInput('now', () => NOW);
-  fixture.componentRef.setInput('probe', () =>
-    Promise.resolve({ contentType: null, fileName: null }),
-  );
+  fixture.componentRef.setInput('probe', () => Promise.resolve(storage));
   fixture.detectChanges();
   return { fixture, root: fixture.nativeElement as HTMLElement };
 }
@@ -157,7 +157,7 @@ describe('MaterialAccessComponent', () => {
 
   it('falls back to the URL extension when Courses metadata is unavailable', async () => {
     const material = { ...PUBLISHED, accessUrl: `${location.origin}/_s3/material.html?sig=1` };
-    const { fixture, root } = setup(material, undefined);
+    const { fixture, root } = setup(material, null);
     fixture.componentRef.setInput('loadHtml', () => Promise.resolve('<p>Fallback</p>'));
     await settle(fixture);
     expect(viewButton(root)).not.toBeNull();
@@ -169,10 +169,10 @@ describe('MaterialAccessComponent', () => {
   });
 
   it('asks the storage what a file is when Courses does not list it', async () => {
-    const { fixture, root } = setup(PUBLISHED, undefined);
-    fixture.componentRef.setInput('probe', () =>
-      Promise.resolve({ contentType: 'application/pdf', fileName: null }),
-    );
+    const { fixture, root } = setup(PUBLISHED, null, {
+      contentType: 'application/pdf',
+      fileName: null,
+    });
     await settle(fixture);
     expect(viewButton(root)).not.toBeNull();
     expect(root.querySelector('a[download]')).toBeNull();
