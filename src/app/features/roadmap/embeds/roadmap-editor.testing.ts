@@ -26,7 +26,7 @@ export function provideRoadmapEditorTesting(): Provider[] {
     {
       provide: ChallengesService,
       useValue: {
-        getChallengeVersions: () => of([]),
+        getChallengePreview: () => of({ retries: null }),
         getOwnChallenges: () => of({ content: [] }),
       },
     },

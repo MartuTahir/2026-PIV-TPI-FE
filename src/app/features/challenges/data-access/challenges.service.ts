@@ -218,6 +218,19 @@ export class ChallengesService {
   }
 
   /**
+   * Read-only preview for teaching staff (issue #302): statement, current version, retries and
+   * difficulty of any challenge, without the ownership the version history demands. It never
+   * opens an attempt, so a node that links a foreign challenge resolves its data without a 403.
+   *
+   * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast for a lookup
+   *   whose failure the caller already absorbs.
+   */
+  getChallengePreview(id: string, options?: RequestOptions): Observable<ChallengePreview> {
+    return this.httpService.get<ChallengePreview>(`${this.endpoint}/${id}/preview`, options);
+  }
+
+  /**
    * Retrieves the versions history of a challenge.
    *
    * @param id The challenge UUID.

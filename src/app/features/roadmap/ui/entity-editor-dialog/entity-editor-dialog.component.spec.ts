@@ -1092,6 +1092,43 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.challengeId()).toBe('11111111-1111-1111-1111-111111111111');
   });
 
+  it('names the node with the challenge picked from the list when it has no name of its own', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.title.set('');
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+
+    expect(component.title()).toBe('Quiz de memoria');
+    // The proposal is not a lock: the teacher keeps editing the name of the node.
+    component.title.set('Nombre propio');
+    expect(component.title()).toBe('Nombre propio');
+  });
+
+  it('keeps the name the teacher wrote when a challenge is picked', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.title.set('Nombre que escribió el profe');
+
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+
+    expect(component.title()).toBe('Nombre que escribió el profe');
+  });
+
+  it('names a node without one when it opens with its challenge already linked', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', '');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '22222222-2222-2222-2222-222222222222');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Quiz de memoria');
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Quiz de memoria');
+  });
+
   it('starts with the challenge difficulty, then allows editing it in configuration', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
     component.activeTab.set('availability');
