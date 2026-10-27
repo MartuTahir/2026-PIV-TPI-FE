@@ -20133,6 +20133,11 @@
       "boss": "Final exam",
       "milestone": "Milestone"
     },
+    "difficulty": {
+      "easy": "Basic",
+      "medium": "Medium",
+      "hard": "Advanced"
+    },
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
@@ -20318,7 +20323,10 @@
     "difficulty": {
       "BASIC": "Basic",
       "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Advanced",
+      "easy": "Basic",
+      "medium": "Intermediate",
+      "hard": "Advanced"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
     "sectionQuestion": "Where does the node go?",
@@ -20787,7 +20795,10 @@
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Advanced",
+      "easy": "Basic",
+      "medium": "Medium",
+      "hard": "Advanced"
     },
     "materialSourceHtml": "HTML code",
     "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",

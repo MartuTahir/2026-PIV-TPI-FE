@@ -20131,6 +20131,11 @@
       "boss": "Exame final",
       "milestone": "Marco"
     },
+    "difficulty": {
+      "easy": "Básica",
+      "medium": "Média",
+      "hard": "Avançada"
+    },
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
       "RECOVERY": "Recuperação de vida",
@@ -20316,7 +20321,10 @@
     "difficulty": {
       "BASIC": "Essencial",
       "MEDIUM": "Intermediário",
-      "ADVANCED": "Avançado"
+      "ADVANCED": "Avançado",
+      "easy": "Essencial",
+      "medium": "Intermediário",
+      "hard": "Avançado"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
     "sectionQuestion": "Onde vai o nó?",
@@ -20771,10 +20779,15 @@
     "timeLimit": "Limite de tempo (minutos)",
     "timeLimitHint": "Vazio = sem limite de tempo.",
     "countInvalid": "Digite um número inteiro de 0 ou mais.",
+    "retriesMax": "O limite de tentativas do curso é {{ max }}.",
+    "examTimeRequired": "Um exame precisa de um limite de tempo maior que 0.",
     "difficulties": {
       "BASIC": "Básico",
       "MEDIUM": "Médio",
-      "ADVANCED": "Avançado"
+      "ADVANCED": "Avançado",
+      "easy": "Básico",
+      "medium": "Médio",
+      "hard": "Avançado"
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Você escreve ou cola uma página web com prévia e, ao salvá-la, ela fica vinculada a esta leitura.",
