@@ -182,23 +182,28 @@ describe('MascotComponent', () => {
     expect(host.querySelector('svg')?.hasAttribute('data-inline')).toBe(true);
   });
 
-  it('stops following the pointer and resets inline transforms while switched off or thinking', () => {
+  it('keeps following the pointer while thinking', () => {
+    create();
+    fixture.componentRef.setInput('mood', 'thinking');
+    fixture.detectChanges();
+
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
+    vi.advanceTimersByTime(2000);
+
+    expect(offsetX(pupils())).toBeCloseTo(7, 1);
+  });
+
+  it('stops following the pointer and resets inline transforms while switched off', () => {
     create();
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
     vi.advanceTimersByTime(2000);
     expect(offsetX(pupils())).toBeCloseTo(7, 1);
 
-    fixture.componentRef.setInput('mood', 'thinking');
+    fixture.componentRef.setInput('mood', 'offline');
     fixture.detectChanges();
     expect(pupils().style.transform).toBe('');
     expect(head().style.transform).toBe('');
 
-    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
-    vi.advanceTimersByTime(2000);
-    expect(pupils().style.transform).toBe('');
-
-    fixture.componentRef.setInput('mood', 'offline');
-    fixture.detectChanges();
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
     vi.advanceTimersByTime(2000);
 

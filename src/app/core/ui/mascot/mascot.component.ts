@@ -65,7 +65,7 @@ export class MascotComponent {
     inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.frame));
     effect(() => {
       const mood = this.mood();
-      if (mood === 'offline' || mood === 'thinking') {
+      if (mood === 'offline') {
         this.resetGaze();
       }
     });
@@ -105,11 +105,10 @@ export class MascotComponent {
   }
 
   private aimAt(x: number, y: number): void {
-    // Switched off (`offline`) or looking up in `thinking`: it stops following the pointer.
+    // Switched off (`offline`): it keeps its eyes closed and stops following the pointer.
     if (
       this.reducedMotion?.matches ||
       this.mood() === 'offline' ||
-      this.mood() === 'thinking' ||
       !Number.isFinite(x) ||
       !Number.isFinite(y)
     ) {
