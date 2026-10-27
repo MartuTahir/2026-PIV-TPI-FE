@@ -48,13 +48,15 @@ Resolved after the merge of the redesign (`fix/roadmap-learning-map-findings`); 
 
 The stricter policy only adds refusals: a mandatory node of a unit can no longer require something that opens after that unit, and a course already saved with such a deadlock shows that rule as invalid (`cycle`) in the editor and the picker.
 
-Still open (the first two are pinned by an `it.todo` next to the code they concern):
+Resolved in a second pass (`fix/roadmap-learning-map-followups`):
 
-| Area                | Finding                                                                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Requirement summary | A draft with an empty group just created reads with a dangling connector («A y »); a group minimum and a root minimum read the same |
-| Course editor tabs  | Under the guide, the hidden outlet panel claims the nodes tab even when it holds the learning map                                   |
-| Graph editor page   | The page is still one large component; the split into unit, relation and popover components is left for its own PR                  |
+| Area                | What changed                                                                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Requirement summary | An empty group reads as nothing, so it leaves no dangling «y» / «o»; a group minimum goes inside its parentheses (`A y (B o C · 100 XP)`), so it never reads like the root minimum (`A y (B o C) · 100 XP`)                                        |
+| Course editor tabs  | Under the guide, the hidden outlet panel keeps the routed tab's id and label (`routedTab`), so the learning map panel no longer claims the nodes tab                                                                                               |
+| Graph editor page   | The inspector is split into presentational components under `ui/`: `node-inspector`, `requirement-popover`, `relation-inspector`, `pending-relation-inspector` and `node-connections`; the page stays the container (store, drafts, policy, focus) |
+
+No `it.todo` is left in the roadmap specs.
 
 - Save: `NodeWizardResult.rule` (built with `draftToRule`) goes to `RoadmapStore.addActivityAt(..., rule)`. The store saves it right after the create, in the same chain, instead of the default «requires the previous node»: a tree (groups or minimum XP) through `updateRuleTree`, a flat rule through `updateRules`, an empty rule sends nothing. The node that follows is re-chained as before. If the rule request fails, the node stays and the existing «node added without its rules» message is shown.
 

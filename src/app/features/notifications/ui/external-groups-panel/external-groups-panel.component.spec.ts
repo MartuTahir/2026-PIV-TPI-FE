@@ -337,12 +337,15 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(open).toHaveBeenCalled();
     expect(component.discordReturnOpen()).toBe(true);
 
-    component.confirmDiscordReturn('https://app.example/cb?state=s1&guild_id=123456789012345678');
+    component.confirmDiscordReturn(
+      'https://app.example/cb?state=s1&code=c1&guild_id=123456789012345678',
+    );
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(confirmDiscordInviteSpy).toHaveBeenCalledWith('course-1', {
       state: 's1',
+      code: 'c1',
       guild_id: '123456789012345678',
     });
     expect(component.discordReturnOpen()).toBe(false);

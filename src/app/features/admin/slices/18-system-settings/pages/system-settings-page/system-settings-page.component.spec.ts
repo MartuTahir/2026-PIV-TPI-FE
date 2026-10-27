@@ -17,6 +17,7 @@ import {
   SystemSettingsStub,
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -547,6 +548,66 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
     // The confirmation left with the focused button: focus lands on the status line, not <body>.
     expect(document.activeElement).toBe(element.querySelector('.actions-note'));
+  });
+
+  it('switches the platform language when the default language select changes', async () => {
+    const i18n = TestBed.inject(I18nPort);
+
+    choose(selects()[0], 'en');
+    await settle();
+    await vi.waitFor(() => expect(i18n.lang()).toBe('en'));
+
+    choose(selects()[0], 'es');
+    await settle();
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+  });
+
+  it('finishes rapid language changes in selection order without saving SYS-01', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const original = i18n.setLang.bind(i18n);
+    let finishEnglish!: () => void;
+    const pending = new Promise<void>(resolve => (finishEnglish = resolve));
+    const change = vi.spyOn(i18n, 'setLang').mockImplementation(async language => {
+      if (language === 'en') await pending;
+      await original(language);
+    });
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+    choose(selects()[0], 'es');
+    await settle();
+    expect(change.mock.calls).toEqual([['en']]);
+
+    finishEnglish();
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+    expect(i18n.lang()).toBe('es');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('reports a dictionary failure and allows the next language change', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const change = vi.spyOn(i18n, 'setLang').mockRejectedValueOnce(new Error('dictionary offline'));
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+
+    expect(i18n.lang()).toBe('es');
+    expect(selects()[0].value).toBe('en');
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo cambiar el idioma de esta sesión. Elegí el idioma de nuevo para reintentar.',
+      ),
+    );
+    expect(update).not.toHaveBeenCalled();
+
+    choose(selects()[0], 'es');
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
+    expect(i18n.lang()).toBe('es');
   });
 
   it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
@@ -1235,6 +1296,7 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Parámetros globales',
         'Ayuda: Organización',
         'Ayuda: Vincular GitHub',
         'Ayuda: Vinculación de repositorios',
@@ -1353,7 +1415,7 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   it('maps the ApiError the interceptor throws the same way as the HttpErrorResponse', () => {
-    const apiError = (status: number) => new ApiError({ status } as ProblemDetails, null);
+    const apiError = (status: number): ApiError => new ApiError({ status } as ProblemDetails, null);
 
     expect(saveErrorKey(apiError(400))).toBe('admin.settings.errors.rejected');
     expect(saveErrorKey(apiError(403))).toBe('admin.settings.errors.forbidden');

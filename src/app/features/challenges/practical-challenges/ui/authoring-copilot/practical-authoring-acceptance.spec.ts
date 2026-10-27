@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
+import { sha256Hex } from '../../data-access/sha256-hex';
 
 import {
   AcceptDecisionExpectation,
@@ -601,6 +601,116 @@ describe('repeated acceptance against a saved-only proposal', () => {
         [],
       ),
     ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: 'src/New.java' }] });
+  });
+});
+
+describe('three-way acceptance from the unsaved generating draft', () => {
+  const GENERATION_BASE = 'class Main {\n  int accepted = 1;\n  void a() {}\n  void c() {}\n}\n';
+  const CURRENT_DRAFT =
+    'class Main {\n  int accepted = 1;\n  int postGeneration = 2;\n  void a() {}\n  void c() {}\n}\n';
+  const PROPOSED =
+    'class Main {\n  int accepted = 1;\n  void a() { int remote; }\n  void c() {}\n}\n';
+  const MERGED =
+    'class Main {\n  int accepted = 1;\n  int postGeneration = 2;\n  void a() { int remote; }\n  void c() {}\n}\n';
+
+  const change = async (): Promise<AuthoringFileChange> => ({
+    path: 'Main.java',
+    operation: 'MODIFY',
+    beforeSha256: await sha256Hex(GENERATION_BASE),
+    afterContent: PROPOSED,
+  });
+
+  it('uses the generating draft as the merge base and keeps a later local edit', async () => {
+    const operation = await change();
+    const draft = [{ path: 'Main.java', content: CURRENT_DRAFT }];
+    const generationBase = [{ path: 'Main.java', content: GENERATION_BASE }];
+
+    await expect(
+      validateAuthoringAcceptance([operation], ['Main.java'], draft, generationBase),
+    ).resolves.toEqual({ ok: true });
+
+    const result = await applyAcceptedDecision(
+      response([operation]),
+      expectation([operation], draft, ['Main.java'], { baselineFiles: generationBase }),
+    );
+
+    expect(result).toEqual({
+      kind: 'applied',
+      files: [{ path: 'Main.java', content: MERGED }],
+      appliedPaths: ['Main.java'],
+    });
+  });
+
+  it('keeps overlapping post-generation edits as a genuine conflict', async () => {
+    const operation = await change();
+    const overlapping =
+      'class Main {\n  int accepted = 1;\n  void a() { int local; }\n  void c() {}\n}\n';
+
+    await expect(
+      validateAuthoringAcceptance(
+        [operation],
+        ['Main.java'],
+        [{ path: 'Main.java', content: overlapping }],
+        [{ path: 'Main.java', content: GENERATION_BASE }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'merge-conflict', path: 'Main.java' }] });
+  });
+
+  it('accepts the selected subset and preserves an unselected local edit', async () => {
+    const main = await change();
+    const other: AuthoringFileChange = {
+      path: 'Other.java',
+      operation: 'MODIFY',
+      beforeSha256: await sha256Hex('class Other {}\n'),
+      afterContent: 'class Other { int remote; }\n',
+    };
+    const draft = [
+      { path: 'Main.java', content: CURRENT_DRAFT },
+      { path: 'Other.java', content: 'class Other {} // local\n' },
+    ];
+    const generationBase = [
+      { path: 'Main.java', content: GENERATION_BASE },
+      { path: 'Other.java', content: 'class Other {}\n' },
+    ];
+
+    const result = await applyAcceptedDecision(
+      response([main]),
+      expectation([main, other], draft, ['Main.java'], { baselineFiles: generationBase }),
+    );
+
+    expect(result.kind).toBe('applied');
+    if (result.kind !== 'applied') return;
+    expect(result.files).toEqual([
+      { path: 'Main.java', content: MERGED },
+      { path: 'Other.java', content: 'class Other {} // local\n' },
+    ]);
+  });
+
+  it('deletes only when the current draft still matches the generating base', async () => {
+    const deletion: AuthoringFileChange = {
+      path: 'old.txt',
+      operation: 'DELETE',
+      beforeSha256: await sha256Hex('old\n'),
+      afterContent: null,
+    };
+    const generationBase = [{ path: 'old.txt', content: 'old\n' }];
+
+    await expect(
+      validateAuthoringAcceptance(
+        [deletion],
+        ['old.txt'],
+        [{ path: 'old.txt', content: 'old\n' }],
+        generationBase,
+      ),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      validateAuthoringAcceptance(
+        [deletion],
+        ['old.txt'],
+        [{ path: 'old.txt', content: 'old\nlocal edit\n' }],
+        generationBase,
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'merge-conflict', path: 'old.txt' }] });
   });
 });
 

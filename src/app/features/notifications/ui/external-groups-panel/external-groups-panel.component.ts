@@ -211,6 +211,12 @@ export class ExternalGroupsPanelComponent {
         this.invitingDiscord.set(false);
         this.discordInvite.set(result);
         this.discordReturnOpen.set(true);
+        try {
+          localStorage.setItem('discord_bot_course_id', courseId);
+          sessionStorage.setItem('discord_bot_course_id', courseId);
+        } catch {
+          // ignore
+        }
         openExternal(result.invite_url);
       },
       error: () => {
@@ -223,6 +229,15 @@ export class ExternalGroupsPanelComponent {
   reopenDiscordAuthorize(): void {
     const url = this.discordInvite()?.invite_url;
     if (url) {
+      const courseId = this.courseId();
+      if (courseId) {
+        try {
+          localStorage.setItem('discord_bot_course_id', courseId);
+          sessionStorage.setItem('discord_bot_course_id', courseId);
+        } catch {
+          // ignore
+        }
+      }
       openExternal(url);
     }
   }
@@ -235,18 +250,28 @@ export class ExternalGroupsPanelComponent {
     }
     const fallbackState = extractStateFromAuthorizeUrl(issued.invite_url);
     const parsed = parseDiscordReturn(pasted, fallbackState);
-    if (!parsed.state || !parsed.guild_id) {
+    if (!parsed.state || !parsed.code) {
       this.discordReturnError.set('notifications.discordReturn.invalidBot');
       return;
     }
     this.confirmingDiscord.set(true);
     this.discordReturnError.set(null);
     this.groupsApi
-      .confirmDiscordInvite(courseId, { state: parsed.state, guild_id: parsed.guild_id })
+      .confirmDiscordInvite(courseId, {
+        state: parsed.state,
+        code: parsed.code,
+        guild_id: parsed.guild_id ?? undefined,
+      })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);
           this.discordReturnOpen.set(false);
+          try {
+            localStorage.removeItem('discord_bot_course_id');
+            sessionStorage.removeItem('discord_bot_course_id');
+          } catch {
+            // ignore
+          }
           this.groupsResource.reload();
           this.loadChannels();
           this.toast.show('success', this.i18n.t('notifications.externalGroups.inviteBotSuccess'));
@@ -327,6 +352,12 @@ export class ExternalGroupsPanelComponent {
         this.bindResult.set(null);
         this.discordInvite.set(null);
         this.discordChannels.set([]);
+        try {
+          localStorage.removeItem('discord_bot_course_id');
+          sessionStorage.removeItem('discord_bot_course_id');
+        } catch {
+          // ignore
+        }
         this.toast.show('success', this.i18n.t('notifications.externalGroups.purgeSuccess'));
         this.groupsResource.reload();
       },

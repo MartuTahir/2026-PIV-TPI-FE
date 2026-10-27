@@ -89,6 +89,11 @@ export class ChestFormComponent {
   readonly serverErrors = input<ApiFieldErrors>({});
   readonly serverWarnings = input<readonly ChestWarning[]>([]);
 
+  private readonly dismissedServerErrors = signal<ApiFieldErrors | null>(null);
+  private readonly activeServerErrors = computed(() =>
+    this.serverErrors() === this.dismissedServerErrors() ? {} : this.serverErrors(),
+  );
+
   readonly save = output<ChestRequest>();
   readonly cancelled = output<void>();
 
@@ -116,6 +121,18 @@ export class ChestFormComponent {
   readonly nameTouched = signal(false);
   readonly priceTouched = signal(false);
   readonly submitted = signal(false);
+
+  readonly limitMaxError = computed(() => {
+    const max = this.limitMax();
+    if (
+      this.limitEnabled() &&
+      this.submitted() &&
+      (max == null || !Number.isInteger(max) || max <= 0)
+    ) {
+      return this.i18n.t('marketplace.chests.manage.form.limitMaxError');
+    }
+    return '';
+  });
 
   /** Whether weights and prizes are frozen because the chest is PUBLISHED or DEACTIVATED. */
   readonly isFrozen = computed(() => {
@@ -157,7 +174,7 @@ export class ChestFormComponent {
 
   // Field errors: merge serverErrors with client validation
   readonly nameError = computed(() => {
-    const server = this.serverErrors()['name'];
+    const server = this.activeServerErrors()['name'];
     if (server) return server;
     if ((this.nameTouched() || this.submitted()) && !this.name().trim()) {
       return this.i18n.t('marketplace.manage.requiredField');
@@ -166,7 +183,8 @@ export class ChestFormComponent {
   });
 
   readonly priceError = computed(() => {
-    const server = this.serverErrors()['coinPrice'] || this.serverErrors()['coin_price'];
+    const server =
+      this.activeServerErrors()['coinPrice'] || this.activeServerErrors()['coin_price'];
     if (server) return server;
     if (this.priceTouched() || this.submitted()) {
       const p = this.coinPrice();
@@ -178,7 +196,7 @@ export class ChestFormComponent {
   });
 
   readonly prizesError = computed(() => {
-    const server = this.serverErrors()['prizes'];
+    const server = this.activeServerErrors()['prizes'];
     if (server) return server;
     if (this.submitted() && !this.prizes().some(p => p.sourceOfferId != null)) {
       return this.i18n.t('marketplace.chests.manage.form.noPrizesError');
@@ -187,7 +205,8 @@ export class ChestFormComponent {
   });
 
   protected readonly weightsError = computed(() => {
-    const server = this.serverErrors()['rarityWeights'] || this.serverErrors()['rarity_weights'];
+    const server =
+      this.activeServerErrors()['rarityWeights'] || this.activeServerErrors()['rarity_weights'];
     if (server) return server;
     return '';
   });
@@ -284,6 +303,8 @@ export class ChestFormComponent {
 
   protected markDirty(): void {
     this.isDirty.set(true);
+    // Server errors describe the previously submitted configuration.
+    this.dismissedServerErrors.set(this.serverErrors());
   }
 
   protected onPriceChange(value: string): void {
@@ -371,7 +392,7 @@ export class ChestFormComponent {
     this.nameTouched.set(true);
     this.priceTouched.set(true);
 
-    if (this.nameError() || this.priceError() || this.prizesError()) {
+    if (this.nameError() || this.priceError() || this.prizesError() || this.limitMaxError()) {
       return;
     }
 
@@ -387,13 +408,12 @@ export class ChestFormComponent {
         epic: this.weightEpic() ?? 0,
         legendary: this.weightLegendary() ?? 0,
       },
-      purchaseLimit:
-        this.limitEnabled() && (this.limitMax() ?? 0) > 0
-          ? {
-              maxPerStudent: this.limitMax()!,
-              period: this.limitPeriod(),
-            }
-          : null,
+      purchaseLimit: this.limitEnabled()
+        ? {
+            maxPerStudent: this.limitMax()!,
+            period: this.limitPeriod(),
+          }
+        : null,
       prizes: this.prizes()
         .filter(p => p.sourceOfferId != null)
         .map(p => ({

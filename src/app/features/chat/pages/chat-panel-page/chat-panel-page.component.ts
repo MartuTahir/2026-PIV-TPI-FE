@@ -33,6 +33,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -73,6 +74,7 @@ import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
 import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
 import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
+import { ChatFirstMessageComponent } from '../../ui/chat-first-message/chat-first-message.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -108,6 +110,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelComponent,
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
+    ChatFirstMessageComponent,
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -175,6 +178,15 @@ export class ChatPanelPageComponent {
   readonly creatingGroup = signal(false);
   /** Why the last attempt to create a group failed; null when nothing failed. */
   readonly newGroupError = signal<string | null>(null);
+
+  /** Person a first message is being written to; null while that form is closed. */
+  readonly firstMessageTo = signal<{
+    readonly userId: string;
+    readonly name: string;
+    readonly courseId: string | null;
+  } | null>(null);
+  /** Why the last first message could not be sent; null when nothing failed. */
+  readonly firstMessageError = signal<string | null>(null);
 
   /** Everyone the caller can reach, once each, for the "+" directory. */
   readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
@@ -511,7 +523,10 @@ export class ChatPanelPageComponent {
   selectTab(value: string): void {
     const tab = this.tabOptions().find(option => option.value === value);
     if (!tab) return;
-    if (tab.value !== this.state.tab()) this.closeNewGroup();
+    if (tab.value !== this.state.tab()) {
+      this.closeNewGroup();
+      this.closeFirstMessage();
+    }
     this.state.selectTab(tab.value as ChatPanelTab);
   }
 
@@ -585,24 +600,53 @@ export class ChatPanelPageComponent {
   /**
    * Opens the direct conversation of a searched person and switches the panel to it.
    * A person who already has a room of their course opens it directly, without a
-   * round-trip; otherwise the backend is asked to open (or reuse) the room, and a
-   * failure is reported to the user without leaving the list.
+   * round-trip; anybody else gets the first-message form, since a request needs its text.
    */
   openResult(
     result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
     isCurrent: () => boolean = () => true,
-  ): Subscription | undefined {
+  ): void {
     if (this.opening() || !isCurrent()) return;
     if (result.existingConversationId != null) {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
+    this.startFirstMessage(result, this.state.courseId());
+  }
+
+  /** Opens the first-message form for someone the caller has never written to. */
+  private startFirstMessage(person: PanelDirectoryPerson, fallbackCourseId: string | null): void {
+    this.newGroupOpen.set(false);
+    this.firstMessageError.set(null);
+    this.firstMessageTo.set({
+      userId: person.userId,
+      name: person.name,
+      courseId: person.courseId ?? fallbackCourseId,
+    });
+  }
+
+  /** Leaves the first-message form without sending anything. */
+  closeFirstMessage(): void {
+    this.firstMessageTo.set(null);
+    this.firstMessageError.set(null);
+  }
+
+  /**
+   * Sends the request with its first message. On success the form closes and the rooms reload;
+   * a refusal (a block, a request already waiting, a rejected text) stays on the form with the
+   * backend's reason.
+   */
+  sendFirstMessage(content: string): void {
+    const person = this.firstMessageTo();
+    if (!person || this.opening()) return;
     this.opening.set(true);
-    return this.chat
+    this.firstMessageError.set(null);
+    this.chat
       .createMessageRequest({
-        peerId: result.userId,
-        courseId: result.courseId ?? this.state.courseId(),
-        preview: null,
+        peerId: person.userId,
+        courseId: person.courseId,
+        preview: content,
+        clientMessageId: crypto.randomUUID(),
       })
       .pipe(
         finalize(() => this.opening.set(false)),
@@ -610,12 +654,14 @@ export class ChatPanelPageComponent {
       )
       .subscribe({
         next: () => {
-          if (isCurrent())
-            this.toast.success(this.i18n.t('chat.compose.sent', { name: result.name }));
+          this.firstMessageTo.set(null);
+          this.chat.conversations.reload();
+          this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
-        error: (error: unknown) => {
-          if (isCurrent()) this.toast.error(this.openErrorText(error));
-        },
+        error: (error: unknown) =>
+          this.firstMessageError.set(
+            userErrorMessage(error, this.i18n, this.i18n.t('chat.firstMessage.errors.generic')),
+          ),
       });
   }
 
@@ -659,6 +705,9 @@ export class ChatPanelPageComponent {
       this.hideDropdown();
       return;
     }
+    // The popover reuses one overlay pane for every opening, so the class that hid it has to go
+    // now, or the dropdown would stay invisible the next time the chat button opens it.
+    this.showDropdown();
     this.state.close();
   }
 
@@ -666,6 +715,12 @@ export class ChatPanelPageComponent {
   private hideDropdown(): void {
     const host = this.document.querySelector('.chat-panel-host');
     host?.closest('.cdk-overlay-pane')?.classList.add('chat-dropdown-hidden');
+  }
+
+  /** Puts the dropdown back on screen after `hideDropdown`. */
+  private showDropdown(): void {
+    const host = this.document.querySelector('.chat-panel-host');
+    host?.closest('.cdk-overlay-pane')?.classList.remove('chat-dropdown-hidden');
   }
 
   /** Escape closes the full screen and the dropdown that opened it. */
@@ -734,8 +789,8 @@ export class ChatPanelPageComponent {
   }
 
   /**
-   * Starts a 1:1 with one person. An existing room opens; a new one sends the request
-   * and stays on the directory.
+   * Starts a 1:1 with one person. An existing room opens; anybody else gets the
+   * first-message form, whose text opens the request.
    */
   writeTo(person: PanelDirectoryPerson): void {
     if (this.opening()) return;
@@ -745,21 +800,7 @@ export class ChatPanelPageComponent {
       this.state.openTarget({ kind: 'direct', conversationId: existing });
       return;
     }
-    this.opening.set(true);
-    this.chat
-      .createMessageRequest({
-        peerId: person.userId,
-        courseId: person.courseId ?? null,
-        preview: null,
-      })
-      .pipe(
-        finalize(() => this.opening.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name })),
-        error: (error: unknown) => this.toast.error(this.openErrorText(error)),
-      });
+    this.startFirstMessage(person, null);
   }
 
   /** Leaves the form without creating anything. */
@@ -1165,7 +1206,10 @@ export class ChatPanelPageComponent {
   selectExpandedTab(value: string): void {
     const valid = ['individual', 'group', 'requests', 'difusion'] as const;
     if ((valid as readonly string[]).includes(value)) {
-      if (value !== this.expandedTab()) this.closeNewGroup();
+      if (value !== this.expandedTab()) {
+        this.closeNewGroup();
+        this.closeFirstMessage();
+      }
       this.expandedTab.set(value as 'individual' | 'group' | 'requests' | 'difusion');
     }
   }

@@ -155,6 +155,8 @@ export class PlanNavComponent {
   /** A second group listed under the first (the plan lists system and AI items together). */
   readonly extraItems = input<readonly PlanItem[]>([]);
   readonly extraGroupLabel = input('');
+  /** Lists the second group even with no rows yet, e.g. the AI group of a challenge that uses AI. */
+  readonly showEmptyExtra = input(false);
   /** Keeps the navigation informative but non-interactive outside the editing view. */
   readonly readOnly = input(false);
   /** Emits the key of the row the person chose. */
@@ -188,7 +190,7 @@ export class PlanNavComponent {
       { label: this.groupLabel(), items: this.items() },
       { label: this.extraGroupLabel(), items: this.extraItems() },
     ]
-      .filter((group, index) => index === 0 || group.items.length > 0)
+      .filter((group, index) => index === 0 || group.items.length > 0 || this.showEmptyExtra())
       .map(group => ({
         ...group,
         // The instructions row carries no weight and does not count as an evaluation.

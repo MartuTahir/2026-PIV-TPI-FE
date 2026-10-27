@@ -18,6 +18,12 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it('rounds hex coordinates without changing the visible axes when the hidden axis is largest', () => {
+    const c = ctrl();
+    expect(c.hexAt(2 * (0.2 + 0.2 / 2), 1.73 * 0.2)).toBe('0,0');
+    expect(c.hexAt(2 * (0.3 + 0.4 / 2), 1.73 * 0.4)).toBe('0,1');
+  });
+
   it('without a destination it does not move', () => {
     const c = ctrl();
     c.char = new THREE.Group();

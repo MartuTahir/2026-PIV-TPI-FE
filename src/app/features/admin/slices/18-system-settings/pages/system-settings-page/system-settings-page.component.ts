@@ -27,10 +27,11 @@ import {
   SystemSettings,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
@@ -169,12 +170,15 @@ function gitLinkErrorKey(error: unknown): string {
   styleUrl: './system-settings-page.component.css',
 })
 export class SystemSettingsPageComponent implements LeaveConfirmable {
+  protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly settingsService = inject(SystemSettingsService);
   private readonly globalGitService = inject(GlobalGitIntegrationService);
   private readonly route = inject(ActivatedRoute);
   private readonly gitLinkService = inject(GitLinkSettingsService);
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
+  /** Dictionary loads are serialized so an older selection cannot finish last. */
+  private languageChange: Promise<void> = Promise.resolve();
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -711,6 +715,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
+    if (field === 'language' && isSupportedLang(value)) {
+      this.languageChange = this.languageChange
+        .then(() => this.i18n.setLang(value))
+        .catch(() => {
+          this.toast.error(this.i18n.t('admin.settings.errors.languageChange'));
+        });
+    }
     this.clearSaveError(field);
   }
 
