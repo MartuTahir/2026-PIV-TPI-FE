@@ -62,4 +62,15 @@ describe('InlineAttemptService', () => {
     const request = http.callbacks[0]();
     expect(request?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
+
+  it('reads the result quietly only when the screen explains the failure itself', () => {
+    TestBed.runInInjectionContext(() => service.resultResource(() => 'attempt-1', true));
+    TestBed.runInInjectionContext(() => service.resultResource(() => 'attempt-1'));
+
+    const [quiet, toasted] = http.callbacks.map(callback => callback());
+    expect(quiet?.url).toBe('/practical-challenge/attempts/attempt-1/inline/result');
+    expect(quiet?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(quiet?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(toasted?.context?.get(SKIP_ERROR_TOAST)).toBe(false);
+  });
 });

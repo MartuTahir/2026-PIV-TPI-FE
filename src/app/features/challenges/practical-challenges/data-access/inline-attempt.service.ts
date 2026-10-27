@@ -127,19 +127,22 @@ export class InlineAttemptService {
   /**
    * Builds the result resource; an undefined id keeps it idle.
    * @param attemptId attempt whose result is needed
+   * @param quiet true when the screen explains the failure itself, so no global toast repeats it
    * @returns the result resource in its wire form
    */
   resultResource(
     attemptId: () => string | undefined,
+    quiet = false,
   ): HttpResourceRef<InlineResultWire | undefined> {
     return this.httpService.resource<InlineResultWire>(() => {
       const id = attemptId();
       return id
-        ? { url: `${this.attemptPath(id)}/inline/result`, context: skipCaseConversion() }
+        ? { url: `${this.attemptPath(id)}/inline/result`, context: this.writeContext(quiet) }
         : undefined;
     });
   }
 
+  /** Context of a request: no case conversion, and no global toast when `quiet`. */
   private writeContext(quiet: boolean): HttpContext {
     const context = skipCaseConversion();
     return quiet ? context.set(SKIP_ERROR_TOAST, true) : context;
