@@ -523,7 +523,10 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(page.marks()['s2'].tagIds).toEqual([]);
-    expect(failed).toHaveBeenCalledTimes(1);
+    // The global toast of the interceptor reports the refused save: the page adds no second one.
+    expect(failed).not.toHaveBeenCalled();
+    // Without the quiet option: the global toast is the one message.
+    expect(saveRecords.mock.calls[0].length).toBe(2);
 
     page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });
     await advance(0);
