@@ -20,7 +20,11 @@ import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { GoldenSetCaseInput } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseGoldenSetsService, IdempotencyKeys } from '../../data-access/course-calibration-api';
+import {
+  CourseGoldenSetsService,
+  IdempotencyKeys,
+  QUIET_WIRE,
+} from '../../data-access/course-calibration-api';
 import { GoldenSetCaseEditor } from './golden-set-case-editor';
 
 export { NEW_CASE } from './golden-set-case-editor';
@@ -58,10 +62,11 @@ export class GoldenSetCasePageComponent extends GoldenSetCaseEditor implements L
   private readonly packs = inject(CourseRubricPacksService);
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The page shows a failed read of the version itself. */
   readonly detail = this.goldenSets.detailResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, versionId: this.versionId() } : undefined;
-  });
+  }, QUIET_WIRE);
   /** The pack the version was derived for; a failed read only leaves the keys as labels. */
   private readonly pack = this.packs.packResource(() => {
     const courseId = this.courseId();

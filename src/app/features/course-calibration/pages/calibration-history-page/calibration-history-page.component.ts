@@ -108,8 +108,11 @@ export class CalibrationHistoryPageComponent {
   readonly pageSize = HISTORY_PAGE_SIZE;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
-  /** The active calibration: its run is the only approved one that cannot be reactivated. */
-  readonly active = this.runs.activeResource(() => this.courseId());
+  /**
+   * The active calibration: its run is the only approved one that cannot be reactivated. A 404
+   * (none yet) is expected, so its failure is not toasted.
+   */
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
   /** Versions of the course, to name the rubric and the Golden Set of each run. */
   readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());

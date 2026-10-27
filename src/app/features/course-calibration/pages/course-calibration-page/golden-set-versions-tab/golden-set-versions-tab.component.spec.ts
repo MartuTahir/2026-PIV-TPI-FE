@@ -12,7 +12,7 @@ import {
   fakeResource,
 } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { GoldenSetVersion, Page } from '../../../data-access/calibration.models';
-import { CourseGoldenSetsService } from '../../../data-access/course-calibration-api';
+import { CourseGoldenSetsService, QUIET_WIRE } from '../../../data-access/course-calibration-api';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab.component';
 import { llmProblem } from '../../../data-access/calibration-error.testing';
 
@@ -72,6 +72,9 @@ describe('GoldenSetVersionsTabComponent', () => {
 
   it('showsTheCaseCountAgainstTheThreeToFiveRuleInWords', () => {
     render();
+
+    // The tab shows a failed read itself.
+    expect(api['goldenSetsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
 
     expect(component.rows().map(row => row['cases'])).toEqual([
       'courses.calibration.goldenSet.casesReady',

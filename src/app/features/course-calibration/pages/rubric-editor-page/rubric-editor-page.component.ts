@@ -41,6 +41,7 @@ import {
   CourseCalibrationRunsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import {
   balanceMessage,
@@ -109,11 +110,13 @@ export class RubricEditorPageComponent implements LeaveConfirmable {
   readonly versionId = input.required<string>();
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The page shows a failed read of the rubric itself. */
   readonly rubric = this.rubrics.rubricResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, versionId: this.versionId() } : undefined;
-  });
-  readonly active = this.runs.activeResource(() => this.courseId());
+  }, QUIET_WIRE);
+  /** A 404 means no active calibration; any other failure only makes publishing ask first. */
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
 
   readonly name = linkedSignal(() => this.rubric.value()?.name ?? '');
   readonly dimensions = linkedSignal<RubricDimension[]>(() =>

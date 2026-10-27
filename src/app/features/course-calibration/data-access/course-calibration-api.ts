@@ -148,9 +148,13 @@ export class CourseRubricsService {
     );
   }
 
-  /** @param ids course cohort and rubric version, or undefined to stay idle */
+  /**
+   * @param ids course cohort and rubric version, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   rubricResource(
     ids: () => { courseId: string; versionId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<RubricVersion> {
     return safe(
       this.http.resource<RubricVersion>(() => {
@@ -158,7 +162,7 @@ export class CourseRubricsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/rubrics/${encodeURIComponent(value.versionId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
@@ -254,8 +258,10 @@ export class CourseGoldenSetsService {
     );
   }
 
+  /** @param options `QUIET_WIRE` when the screen shows a failed read itself */
   detailResource(
     ids: () => { courseId: string; versionId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<GoldenSetDetail> {
     return safe(
       this.http.resource<GoldenSetDetail>(() => {
@@ -263,7 +269,7 @@ export class CourseGoldenSetsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/golden-sets/${encodeURIComponent(value.versionId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),

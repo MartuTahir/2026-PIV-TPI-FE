@@ -8,7 +8,7 @@ import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RubricVersion } from '../../../data-access/calibration.models';
-import { CourseRubricsService } from '../../../data-access/course-calibration-api';
+import { CourseRubricsService, QUIET_WIRE } from '../../../data-access/course-calibration-api';
 import { RubricVersionsTabComponent } from './rubric-versions-tab.component';
 import { llmProblem } from '../../../data-access/calibration-error.testing';
 
@@ -55,6 +55,9 @@ describe('RubricVersionsTabComponent', () => {
 
   it('listsTheVersionsWithTheirStateInWords', () => {
     render();
+
+    // The tab shows a failed read itself.
+    expect(api['rubricsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
 
     expect(fixture.componentInstance.rows().map(row => row['stateText'])).toEqual([
       'courses.calibration.states.PUBLISHED',
