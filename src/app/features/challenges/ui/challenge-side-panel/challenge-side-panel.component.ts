@@ -354,6 +354,15 @@ export class ChallengeSidePanelComponent {
     }
   }
 
+  /**
+   * Top of a version's score scale, which its threshold is read against (not always 100).
+   * @param version the version of the history
+   * @returns its `maxScore`, or the default scale when it carries none
+   */
+  versionScale(version: ChallengeVersion): number {
+    return resolveChallengeSettings(version.settings).maxScore;
+  }
+
   versionSummary(version: ChallengeVersion): string {
     if (version.changedFields && version.changedFields.length > 0) {
       return this.i18n.t('challengeHistory.updated', {
