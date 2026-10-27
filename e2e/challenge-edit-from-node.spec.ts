@@ -218,6 +218,22 @@ test.describe('editing a challenge from its roadmap node', () => {
     await expect(page.locator('generic-filter-chips.ai-uses')).toHaveCount(0);
   });
 
+  test('lets a challenge saved without AI turn on the Tutor and the Evaluator', async ({
+    page,
+  }) => {
+    await installBackend(page, true);
+    await page.goto(editUrl({ usesAi: 'true' }), { waitUntil: 'domcontentloaded' });
+
+    const chips = page.locator('generic-filter-chips.ai-uses button');
+    await expect(chips).toHaveCount(2, { timeout: 60_000 });
+    await expect(chips.first()).toBeEnabled();
+    await expect(chips.last()).toBeEnabled();
+    await expect(page.getByText('El uso de IA no se puede cambiar al editar.')).toHaveCount(0);
+
+    await chips.last().click();
+    await expect(chips.last()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('keeps the plain save to the list when it does not come from a node', async ({ page }) => {
     const { updates } = await installBackend(page, true);
     await page.goto(`/challenges/${CHALLENGE_ID}/edit`, { waitUntil: 'domcontentloaded' });

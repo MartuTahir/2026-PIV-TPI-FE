@@ -308,7 +308,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     Record<string, unknown>
   >(() => {
     const id = this.activeChallengeId();
-    if (!id || this.authoringContext().courseCohortId) return undefined;
+    if (!id) return undefined;
     return {
       url: challengeEndpoint(id),
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -354,6 +354,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
 
   readonly aiEvaluator = signal(false);
+
+  /** Whether the Tutor was already on when the challenge was loaded; null until it is loaded. */
+  private readonly loadedLlmAllowed = signal<boolean | null>(null);
+  /**
+   * AI that is already in use cannot be changed by an edit. A challenge saved without it can still
+   * turn it on (Tutor and Evaluator), so the lock holds only for what was active, and until the
+   * challenge is loaded.
+   */
+  readonly aiLocked = computed(() => this.isEditing() && this.loadedLlmAllowed() !== false);
 
   readonly evaluatorAvailable = computed(
     () =>
@@ -872,6 +881,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
       this.settings.set(challenge.settings);
+      this.loadedLlmAllowed.set(challenge.settings?.llmAllowed === true);
       this.loadedChallengeId.set(id);
       this.isFormInitialized.set(true);
       this.loadedSnapshot.set(this.formSnapshot());
@@ -903,6 +913,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
         });
       }
+    });
+
+    // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
+    // applies to workspace challenges, never to an inline one.
+    effect(() => {
+      if (!this.isEditing() || !this.editedPracticalChallenge.hasValue()) return;
+      const kind = this.editedPracticalChallenge.value()?.['type'];
+      if (typeof kind === 'string' && kind) untracked(() => this.practicalType.set(kind));
     });
 
     // Warns before the tab is closed or reloaded with an unsaved draft.

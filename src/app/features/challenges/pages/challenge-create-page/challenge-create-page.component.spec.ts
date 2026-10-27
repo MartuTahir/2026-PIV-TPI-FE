@@ -2005,13 +2005,12 @@ describe('ChallengeCreatePageComponent', () => {
       ): Promise<HttpTestingController> => {
         const editChallenge: Challenge = { ...mockCreatedChallenge, id };
         const { httpMock } = await setupAiTest(queryParams, id);
+        // The edit always reads the practical challenge (its kind, and its course when the URL has none).
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
         if (queryParams['courseCohortId']) {
           httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
-        } else {
-          // Without a course in the URL the edit reads the practical challenge to learn it.
-          httpMock
-            .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
-            .flush({});
         }
         serviceStub.opening.value.set({ opensAt: null });
         vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
@@ -2084,6 +2083,66 @@ describe('ChallengeCreatePageComponent', () => {
 
         expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
         expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('turning AI on while editing', () => {
+      const openWithTutor = async (id: string, llmAllowed: boolean): Promise<void> => {
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+      };
+
+      it('lets a challenge saved without AI turn on the Tutor and the Evaluator', async () => {
+        await openWithTutor('challenge-ai-off', false);
+
+        expect(component.aiLocked()).toBe(false);
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.length).toBe(2);
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+
+        chips[0].click();
+        chips[1].click();
+        fixture.detectChanges();
+        expect(component.settings().llmAllowed).toBe(true);
+        expect(component.aiEvaluator()).toBe(true);
+
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
+      });
+
+      it('keeps the AI locked once the challenge already uses it', async () => {
+        await openWithTutor('challenge-ai-on', true);
+
+        expect(component.aiLocked()).toBe(true);
+        const chips = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-filter-chips.ai-uses button',
+        );
+        expect(Array.from(chips).every(chip => chip.disabled)).toBe(true);
       });
     });
 
