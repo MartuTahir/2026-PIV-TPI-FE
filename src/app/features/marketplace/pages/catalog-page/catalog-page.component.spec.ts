@@ -1327,14 +1327,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(true);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
 
       component.openPurchaseDialog(LIFE_OFFER);
       expect(component.isConfirmOpen()).toBe(false);
     });
 
-    it('computes partial lives notice when currentLives + livesGranted > maxLives', () => {
+    it('blocks purchase when the offer grants more lives than are left to the maximum', () => {
       mockValue.set([LIFE_OFFER]);
       accountState.set({
         availableBalance: 500,
@@ -1349,8 +1349,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBe(1);
-      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+      expect(component.livesRoomOf(LIFE_OFFER)).toBe(1);
+      // Mercado rejects the whole purchase (422 MARKET_LIFE_CAP_REACHED): it never credits part.
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
+
+      component.openPurchaseDialog(LIFE_OFFER);
+      expect(component.isConfirmOpen()).toBe(false);
     });
 
     it('does not block purchase if account query is missing or failed', () => {
@@ -1359,7 +1363,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
     });
 
@@ -1378,7 +1382,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(OFFER)).toBe(false);
-      expect(component.partialLivesOf(OFFER)).toBeNull();
+      expect(component.livesRoomOf(OFFER)).toBeNull();
     });
   });
 });
