@@ -22264,6 +22264,18 @@
     "viewOpen": "Open answer"
   },
   "attemptResult": {
+    "reward": {
+      "title": "Attempt reward",
+      "correcting": "Correcting your submission…",
+      "settling": "Calculating your coins and lives…",
+      "coinsLabel": "Coins",
+      "livesLabel": "Lives",
+      "xpLabel": "XP",
+      "adjusted": "Grade change adjustment",
+      "nothing": "Your submission did not change your coins or lives.",
+      "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
+      "timeout": "We are still calculating your coins and lives. You will see them in your account in a few minutes."
+    },
     "outcome": {
       "pending": "Pending grading",
       "correct": "Correct",

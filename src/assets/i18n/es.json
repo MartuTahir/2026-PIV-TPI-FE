@@ -22264,6 +22264,18 @@
     "viewOpen": "Respuesta abierta"
   },
   "attemptResult": {
+    "reward": {
+      "title": "Recompensa del intento",
+      "correcting": "Corrigiendo tu entrega…",
+      "settling": "Calculando tus monedas y tus vidas…",
+      "coinsLabel": "Monedas",
+      "livesLabel": "Vidas",
+      "xpLabel": "XP",
+      "adjusted": "Ajuste por cambio de nota",
+      "nothing": "Tu entrega no cambió tus monedas ni tus vidas.",
+      "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
+      "timeout": "Todavía estamos calculando tus monedas y tus vidas. Las vas a ver en tu cuenta en unos minutos."
+    },
     "outcome": {
       "pending": "Pendiente de corrección",
       "correct": "Correcta",
