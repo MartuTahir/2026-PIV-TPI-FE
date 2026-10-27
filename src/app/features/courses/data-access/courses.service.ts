@@ -381,16 +381,23 @@ export class CoursesService {
    * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
    * is not yet available in the backend environment, and recovers course base name
    * when the backend returns it empty, and completes the professors with the staff
-   * assigned after the cohort was created.
+   * assigned after the cohort was created. `quiet` skips the global error toast of every
+   * request, for callers that show the failure themselves.
    */
-  getCohortById(id: string): Observable<CourseCohortDetail> {
-    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`).pipe(
+  getCohortById(id: string, options: { quiet?: boolean } = {}): Observable<CourseCohortDetail> {
+    const errorOptions = (): { context: HttpContext } | undefined =>
+      options.quiet ? inlineErrorOptions() : undefined;
+    const detail$ = this.httpService.get<CourseCohortDetail>(
+      `/course/course-cohorts/${id}`,
+      errorOptions(),
+    );
+    return detail$.pipe(
       switchMap(cohort => {
         const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
 
         const nameObs$ = needsCourseBaseName
           ? this.httpService
-              .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+              .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`, errorOptions())
               .pipe(
                 map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
                 catchError(() => of('')),
@@ -424,7 +431,7 @@ export class CoursesService {
         // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
         // is not yet merged: look up within professor's cohorts (/me).
         return this.httpService
-          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`, errorOptions())
           .pipe(
             map(page => {
               const match = page.content.find(c => c.id === id);

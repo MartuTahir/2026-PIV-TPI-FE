@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
@@ -422,6 +423,23 @@ describe('CoursesService', () => {
     service.getCohortById('cohort-99').subscribe(c => (result = c));
 
     expect(result).toEqual(mockDetail);
+  });
+
+  it('skips the global error toast of the cohort detail only when asked to be quiet', () => {
+    const detailUrl = '/course/course-cohorts/cohort-99';
+    httpService.getResponses.set(
+      detailUrl,
+      of({ id: 'cohort-99', courseBaseName: 'Algoritmos', settings: { displayName: 'K1' } }),
+    );
+    const get = vi.spyOn(httpService, 'get');
+    const detailContext = (): HttpContext | undefined =>
+      get.mock.calls.filter(([url]) => url === detailUrl).at(-1)?.[1]?.context;
+
+    service.getCohortById('cohort-99').subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBeFalsy();
+
+    service.getCohortById('cohort-99', { quiet: true }).subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   describe('teaching staff', () => {
