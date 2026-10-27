@@ -1520,6 +1520,52 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Leer');
     });
 
+    it('marks a chest read only once the backend confirms it, and retries a failed one', async () => {
+      const fixture = await openSection('u1');
+      const component = fixture.componentInstance;
+      const confirms: (() => void)[] = [];
+      const markContentRead = vi
+        .spyOn(TestBed.inject(RoadmapStore), 'markContentRead')
+        .mockImplementation((_nodeId: string, onOk?: () => void) => {
+          confirms.push(onOk ?? ((): void => undefined));
+        });
+      const chest = chestOf('u1-a1', 'u1');
+      expect(component.visitedIds()).not.toContain('u1-a1');
+
+      component.startReading(chest);
+      component.finishReading();
+
+      // The POST has not answered: nothing says it was read yet.
+      expect(markContentRead).toHaveBeenCalledTimes(1);
+      expect(component.visitedIds()).not.toContain('u1-a1');
+
+      // It failed (the store says why): finishing the reading again registers it again.
+      component.startReading(chest);
+      component.finishReading();
+      expect(markContentRead).toHaveBeenCalledTimes(2);
+
+      confirms[1]();
+      expect(component.visitedIds()).toContain('u1-a1');
+    });
+
+    it('says a tower without a challenge is not available instead of playing a local quiz', async () => {
+      const fixture = await openSection('u1');
+      const component = fixture.componentInstance;
+      const tower = component.currentLayout()!.modules.find(m => !m.moduleId.startsWith('__'));
+      if (!tower) throw new Error('the unit has no tower');
+      vi.spyOn(component, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'boss',
+      } as never);
+
+      component.openChallenge(tower);
+      fixture.detectChanges();
+
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.textContent).toContain('Este desafío todavía no está disponible');
+      expect(component.passedIds()).not.toContain(tower.moduleId);
+    });
+
     it('lets a teacher open the content and close it without registering a reading', async () => {
       const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
       const markContentRead = vi.spyOn(TestBed.inject(RoadmapStore), 'markContentRead');

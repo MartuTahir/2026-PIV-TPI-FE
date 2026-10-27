@@ -102,7 +102,6 @@ import {
   withCourseMentor,
 } from '../../domain/world-gen/world-gen';
 import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
-import { genQuestion, type Question } from '../../domain/quiz/math';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { World3dService } from '../../engine/world-3d.service';
 import { completeWorldInitialization } from '../../engine/world-initialization';
@@ -976,8 +975,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return { done: entries.filter(isDone).length, total: entries.length };
   });
 
+  /** Tower whose panel is open: a teacher preview, or a tower without a challenge to play. */
   readonly challenge = signal<ModulePlaced | null>(null);
-  readonly question = signal<Question | null>(null);
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
@@ -1021,13 +1020,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
     }
   });
-  readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
-  // What this browser marked (VisitService). Kept so the island still plays offline, but the
-  // backend's completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read
-  // or a challenge the Motor approved on another device also shows up here.
+  // What this browser marked (VisitService), only after the backend confirmed it. The backend's
+  // completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read or a
+  // challenge the Motor approved on another device also shows up here.
   private readonly localVisited = signal<string[]>([]);
-  private readonly localPassed = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
   private readonly activitiesByNodeId = computed(() => {
@@ -1040,14 +1037,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
-  readonly passedIds = computed(() => {
-    const completed = new Set(this.store.completedNodeIds());
-    return [...new Set([...this.localPassed(), ...completed])].filter(id => {
-      if (!this.layoutIds().towers.has(id)) return false;
-      const activity = this.activitiesByNodeId().get(id);
-      return !activity?.challengeId || completed.has(id);
-    });
-  });
+  /** Towers the backend has as completed: only the Motor's result passes a challenge. */
+  readonly passedIds = computed(() =>
+    [...this.store.completedNodeIds()].filter(id => this.layoutIds().towers.has(id)),
+  );
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
@@ -1337,7 +1330,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       towers: new Set(this.layout.modules.map(m => m.moduleId)),
     });
     this.localVisited.set(this.visits.list(id));
-    this.localPassed.set(this.visits.passed(id));
 
     // Character created in the avatar editor (modular config); without config, legacy Knight.
     // The avatar is global: load the student's one before building, whatever the course.
@@ -1699,11 +1691,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!section) return false;
     const read = new Set([...this.visitedIds(), ...this.store.completedNodeIds()]);
     const passed = new Set(this.passedIds());
-    const done = new Set([
-      ...this.localVisited(),
-      ...this.localPassed(),
-      ...this.store.completedNodeIds(),
-    ]);
+    const done = new Set([...this.localVisited(), ...this.store.completedNodeIds()]);
     const zonesDone = zonesComplete(section, done);
     return (
       section.activities
@@ -2084,22 +2072,33 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk();
       return;
     }
-    if (m && !this.visitedIds().includes(m.attachmentId)) {
-      this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
+    // Until the backend has the reading, finishing it registers it again: the POST is idempotent,
+    // and a reading that failed to save (or was only marked in this browser) gets another chance.
+    if (m && !this.store.completedNodeIds().has(m.attachmentId)) {
+      const courseId = this.aid();
+      const attachmentId = m.attachmentId;
+      const firstRead = !this.visitedIds().includes(attachmentId);
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
-      // (HU-06). Both reloads wait for `onOk` (the POST's own response) instead of firing right
-      // after `markContentRead` returns — that call is fire-and-forget, so reloading in parallel
+      // (HU-06). Nothing is marked read before the POST answers: on a failure the store says so
+      // and the chest stays unread. Both reloads wait for `onOk` too, since reloading in parallel
       // raced the write and could still read back the pre-read state (T-19.3).
-      this.store.markContentRead(m.attachmentId, () => {
+      this.store.markContentRead(attachmentId, () => {
+        if (this.aid() === courseId) {
+          this.localVisited.set(this.visits.mark(courseId, attachmentId));
+        }
         this.unitContent.reload();
+        if (firstRead) {
+          this.audio.playUnlock();
+          // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
+          if (!this.layout?.annexesByNpc) {
+            this.showToast(
+              this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
+            );
+          }
+        }
+        this.checkNewClearSegment();
+        this.maybeCelebrate();
       });
-      this.audio.playUnlock();
-      // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
-      if (!this.layout?.annexesByNpc) {
-        this.showToast(
-          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
-        );
-      }
     }
     this.reading.set(null);
     this.world3d.finishReading();
@@ -2180,9 +2179,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.startChallengeAttempt(t, activity);
       return;
     }
+    // A tower with no challenge of the Motor has nothing to play: the panel says it is not
+    // available. Only the Motor approves a challenge, so nothing here can pass it.
     this.challenge.set(t);
-    this.wrongMsg.set('');
-    this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
   }
 
   /**
@@ -2364,31 +2363,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
     });
-  }
-
-  answer(n: number): void {
-    const q = this.question();
-    const t = this.challenge();
-    if (!q || !t) return;
-    if (n === q.answer) {
-      if (this.towerPassed(t.moduleId)) {
-        this.challenge.set(null);
-        this.audio.playUnlock();
-        this.showToast(this.i18n.t('hexWorld.toast.practiceCorrect'));
-        return;
-      }
-      // ⚠️ The tower quiz is a local mock: approving a challenge for real is the Motor's result
-      // (HU-03, over Kafka), which reaches this island through the backend progress.
-      this.localPassed.set(this.visits.pass(this.aid(), t.moduleId));
-      this.challenge.set(null);
-      this.audio.playUnlock();
-      this.showToast(this.i18n.t('hexWorld.toast.towerPassed'));
-      this.world3d.refreshVisibility();
-      this.checkNewClearSegment();
-      this.maybeCelebrate();
-    } else {
-      this.wrongMsg.set(this.i18n.t('hexWorld.wrong'));
-    }
   }
 
   private maybeCelebrate(): void {
