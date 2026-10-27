@@ -37,34 +37,32 @@
       </div>
 
       <div class="inputs-grid">
-        <div class="field-item">
-          <div class="field-header">
-            <span class="field-label">{{ 'notifications.courseAlerts.thresholdDays' | t }}</span>
-            <app-help-hint [topic]="inactivityDaysTopic" />
-          </div>
+        <div class="field-with-hint">
           <generic-input
+            #daysField
             type="number"
-            [attr.aria-label]="'notifications.courseAlerts.thresholdDays' | t"
+            [label]="'notifications.courseAlerts.thresholdDays' | t"
             [placeholder]="'notifications.courseAlerts.thresholdDaysPlaceholder' | t"
+            [error]="thresholdDaysError() ? (thresholdDaysError() | t) : ''"
             [value]="thresholdDays()"
             [disabled]="!canConfigure() || !enabled() || isSaving()"
             (valueChange)="thresholdDays.set($event)"
           />
+          <app-help-hint [topic]="inactivityDaysTopic" />
         </div>
 
-        <div class="field-item">
-          <div class="field-header">
-            <span class="field-label">{{ 'notifications.courseAlerts.thresholdPercent' | t }}</span>
-            <app-help-hint [topic]="inactivityPercentTopic" />
-          </div>
+        <div class="field-with-hint">
           <generic-input
+            #percentField
             type="number"
-            [attr.aria-label]="'notifications.courseAlerts.thresholdPercent' | t"
+            [label]="'notifications.courseAlerts.thresholdPercent' | t"
             [placeholder]="'notifications.courseAlerts.thresholdPercentPlaceholder' | t"
+            [error]="thresholdPercentError() ? (thresholdPercentError() | t) : ''"
             [value]="thresholdPercent()"
             [disabled]="!canConfigure() || !enabled() || isSaving()"
             (valueChange)="thresholdPercent.set($event)"
           />
+          <app-help-hint [topic]="inactivityPercentTopic" />
         </div>
       </div>
 
@@ -76,10 +74,12 @@
             size="sm"
             [disabled]="isSaving() || isTriggering()"
           >
-            @if (isSaving()) {
-              <generic-spinner [label]="'kit.loading' | t" size="sm" />
-            }
-            {{ 'notifications.courseAlerts.saveRule' | t }}
+            {{
+              (isSaving()
+                ? 'notifications.courseAlerts.saving'
+                : 'notifications.courseAlerts.saveRule'
+              ) | t
+            }}
           </generic-button>
 
           <generic-button
@@ -89,12 +89,15 @@
             [disabled]="!enabled() || isSaving() || isTriggering()"
             (click)="onTriggerAlert()"
           >
-            @if (isTriggering()) {
-              <generic-spinner [label]="'kit.loading' | t" size="sm" />
-            } @else {
+            @if (!isTriggering()) {
               <generic-icon name="bell" [size]="16" />
             }
-            {{ 'notifications.courseAlerts.triggerAlert' | t }}
+            {{
+              (isTriggering()
+                ? 'notifications.courseAlerts.triggering'
+                : 'notifications.courseAlerts.triggerAlert'
+              ) | t
+            }}
           </generic-button>
         </div>
       }

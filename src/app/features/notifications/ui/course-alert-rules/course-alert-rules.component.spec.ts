@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -159,14 +159,43 @@ describe('CourseAlertRulesComponent', () => {
     );
   });
 
-  it('validates invalid threshold ranges and does not send request', async () => {
+  it('tells an out-of-range value on its own field and does not send the request', async () => {
     await create(true);
 
     component.thresholdDays.set('999');
     component.onSaveRule();
+    fixture.detectChanges();
 
     expect(upsertRuleSpy).not.toHaveBeenCalled();
-    expect(toastSpy.error).toHaveBeenCalled();
+    expect(toastSpy.error).not.toHaveBeenCalled();
+    expect(component.thresholdDaysError()).toBe('notifications.courseAlerts.thresholdDaysError');
+    expect(component.thresholdPercentError()).toBe('');
+    expect(host().textContent).toContain('Ingresá una cantidad de días entre 1 y 90.');
+
+    component.thresholdDays.set('30');
+    fixture.detectChanges();
+    expect(component.thresholdDaysError()).toBe('');
+  });
+
+  it('names each threshold field with its visible label', async () => {
+    await create(true);
+
+    const labels = [...host().querySelectorAll('generic-input label')].map(label =>
+      label.textContent?.trim(),
+    );
+    expect(labels.some(label => label?.includes('Días de inactividad'))).toBe(true);
+    expect(labels.some(label => label?.includes('Porcentaje mínimo de alumnos'))).toBe(true);
+  });
+
+  it('only swaps the label of a busy button', async () => {
+    triggerAlertSpy.mockReturnValue(new Observable<UserNotification>());
+    await create(true);
+
+    component.onTriggerAlert();
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Evaluando...');
+    expect(host().querySelector('.rules-actions generic-spinner')).toBeNull();
   });
 
   it('disables controls and hides save buttons when canConfigure is false', async () => {

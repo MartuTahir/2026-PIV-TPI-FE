@@ -24336,7 +24336,9 @@
       "triggering": "Avaliando...",
       "triggerSuccess": "Alerta gerado no seu sino de notificação.",
       "triggerError": "O alerta de teste não pôde ser gerado.",
-      "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
+      "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100.",
+      "thresholdDaysError": "Digite um número de dias entre 1 e 90.",
+      "thresholdPercentError": "Digite uma porcentagem entre 1 e 100."
     },
     "guide": {
       "openButton": "Guia interativo",

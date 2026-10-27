@@ -24338,7 +24338,9 @@
       "triggering": "Evaluando...",
       "triggerSuccess": "Alerta generada en tu campanita de notificaciones.",
       "triggerError": "No se pudo generar la alerta de prueba.",
-      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
+      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100.",
+      "thresholdDaysError": "Ingresá una cantidad de días entre 1 y 90.",
+      "thresholdPercentError": "Ingresá un porcentaje entre 1 y 100."
     },
     "guide": {
       "openButton": "Guía interactiva",

@@ -24338,7 +24338,9 @@
       "triggering": "Evaluating...",
       "triggerSuccess": "Alert generated in your notification bell.",
       "triggerError": "Could not generate test alert.",
-      "validationError": "Check the values: days must be between 1 and 90, and percentage between 1 and 100."
+      "validationError": "Check the values: days must be between 1 and 90, and percentage between 1 and 100.",
+      "thresholdDaysError": "Enter a number of days between 1 and 90.",
+      "thresholdPercentError": "Enter a percentage between 1 and 100."
     },
     "guide": {
       "openButton": "Interactive guide",
