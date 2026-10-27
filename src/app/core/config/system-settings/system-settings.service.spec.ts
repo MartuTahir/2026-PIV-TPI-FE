@@ -115,6 +115,8 @@ describe('SystemSettingsService', () => {
 
     const request = httpMock.expectOne(`${URL}/SYS-05`);
     expect(request.request.method).toBe('PUT');
+    // The settings page shows a failure next to its field: no global toast or banner.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       value: { min_days: 7, default_days: 14, max_days: 180 },
     });

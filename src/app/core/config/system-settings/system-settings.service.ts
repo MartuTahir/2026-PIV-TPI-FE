@@ -66,6 +66,7 @@ export class SystemSettingsService {
   /**
    * Saves a new value for one setting (ADMIN only) and, when it succeeds, applies it
    * to `settings()` right away, so every screen picks the change up without reloading.
+   * The settings page shows a failure next to its field, so no global toast or banner.
    *
    * @param key setting identifier, e.g. "SYS-03"
    * @param value new value; its type depends on the key
@@ -79,6 +80,7 @@ export class SystemSettingsService {
       .put<TypedSystemSetting<K>, { value: SystemSettingValueMap[K] }>(
         `${SYSTEM_SETTINGS_ENDPOINT}/${encodeURIComponent(key)}`,
         { value },
+        { context: skipErrorToast() },
       )
       .pipe(tap(updated => this.replaceEntry(updated)));
   }
