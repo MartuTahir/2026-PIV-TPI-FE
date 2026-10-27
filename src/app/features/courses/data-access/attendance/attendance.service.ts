@@ -35,9 +35,10 @@ export class AttendanceService {
 
   /** Settings and statuses of a cohort. The backend creates the defaults on first access. */
   settings(cohortId: () => string | undefined): HttpResourceRef<AttendanceSettings | undefined> {
+    // Its readers (the attendance layout, the student progress for staff) show their own error.
     return this.http.resource<AttendanceSettings>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/settings` : undefined;
+      return id ? this.read(`${this.cohortUrl(id)}/settings`, { quiet: true }) : undefined;
     });
   }
 
