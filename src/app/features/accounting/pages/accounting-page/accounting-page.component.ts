@@ -440,6 +440,8 @@ export class AccountingPageComponent {
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
+        // `es-AR` defaults to a 12-hour clock in Intl; Argentina reads a 24-hour one.
+        hour12: this.i18n.lang() === 'en',
       }),
   );
 

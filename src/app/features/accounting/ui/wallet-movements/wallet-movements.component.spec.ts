@@ -342,6 +342,17 @@ describe('WalletMovementsComponent', () => {
       expect(host.querySelector('.detail')).toBeNull();
     });
 
+    it('writes the time on a 24-hour clock in Spanish', () => {
+      show([{ ...coin('pm', 20, 'Quiz'), createdDatetime: '2026-10-07T15:45:00' }]);
+
+      expect(host.querySelector('li.row p.meta')?.textContent?.trim()).toBe('15:45');
+
+      open();
+
+      expect(field('Fecha y hora')).toContain('15:45');
+      expect(field('Fecha y hora')).not.toMatch(/p\.\s?m\./);
+    });
+
     it('tells the page which movement is opened and closed', () => {
       const opened: (string | null)[] = [];
       fixture.componentInstance.opened.subscribe(movement =>

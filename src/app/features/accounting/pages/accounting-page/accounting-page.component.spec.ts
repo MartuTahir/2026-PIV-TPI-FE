@@ -491,6 +491,16 @@ describe('AccountingPageComponent', () => {
       expect(auctions.textContent).not.toContain('Espada');
     });
 
+    it('writes the time of the latest movements on a 24-hour clock in Spanish', async () => {
+      const afternoon = { ...coin('c1'), createdDatetime: '2026-10-07T15:45:00' };
+      const { host } = await open('/accounting', { coins: movementsPage([afternoon], 1) });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+      const meta = latest.querySelector('.recent-meta')?.textContent ?? '';
+
+      expect(meta).toContain('15:45');
+      expect(meta).not.toMatch(/p\.\s?m\./);
+    });
+
     it('shows the kit empty state, with its icon, title and description, when there is nothing to list', async () => {
       const { host } = await open('/accounting', { coins: movementsPage([coin('c1')], 1) });
       const [auctions, latest] = Array.from(host.querySelectorAll('generic-section-card'));
