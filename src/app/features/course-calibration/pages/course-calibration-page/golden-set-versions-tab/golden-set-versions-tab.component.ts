@@ -28,6 +28,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -235,11 +236,9 @@ export class GoldenSetVersionsTabComponent {
           this.busy.set(false);
           this.cancelDelete();
           this.error.set(
-            this.i18n.t(
-              isConflict(failure)
-                ? 'courses.calibration.goldenSet.deleteInUse'
-                : 'courses.calibration.errors.generic',
-            ),
+            isConflict(failure)
+              ? this.i18n.t('courses.calibration.goldenSet.deleteInUse')
+              : this.failureText(failure),
           );
         },
       });
@@ -265,11 +264,14 @@ export class GoldenSetVersionsTabComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        this.error.set(
-          this.i18n.t(isConflict(failure) ? conflictKey : 'courses.calibration.errors.generic'),
-        );
+        this.error.set(isConflict(failure) ? this.i18n.t(conflictKey) : this.failureText(failure));
       },
     });
+  }
+
+  /** @param failure a failed write @returns its reason when the error has one, else the generic text */
+  private failureText(failure: unknown): string {
+    return userErrorMessage(failure, this.i18n, this.i18n.t('courses.calibration.errors.generic'));
   }
 }
 
