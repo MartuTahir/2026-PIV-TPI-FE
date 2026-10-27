@@ -37,6 +37,7 @@ import {
   suggestRarity,
 } from '../../data-access/chest.models';
 import { ApiFieldErrors } from '../../data-access/catalog-manage.service';
+import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 
 /** Form model for one prize entry during editing. */
@@ -168,6 +169,24 @@ export class ChestFormComponent {
       }),
     })),
   );
+
+  /**
+   * Server warnings in the professor's own words. A prize position is its index in the form
+   * list, as in the request; its name comes from the offer, or from the saved chest.
+   */
+  protected readonly warningTexts = computed(() => {
+    const offers = this.availableOffers();
+    const saved = this.initialChest()?.prizes ?? [];
+    const prizes: ChestWarningPrize[] = this.prizes().map((p, position) => ({
+      position,
+      rarity: p.rarity,
+      name:
+        offers.find(o => o.id === p.sourceOfferId)?.name ??
+        saved.find(s => s.sourceOfferId === p.sourceOfferId)?.name ??
+        '',
+    }));
+    return this.serverWarnings().map(w => chestWarningText(w, prizes, this.i18n));
+  });
 
   // Expose String to template
   protected readonly String = String;

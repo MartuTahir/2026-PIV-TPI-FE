@@ -6891,6 +6891,34 @@
           "viewToggleCardsTitle": "Ver como tarjetas",
           "viewToggleListTitle": "Ver como lista"
         },
+        "warningTexts": {
+          "PRIZE_WORTH_MORE_THAN_CHEST": {
+            "named": "{{ prize }} vale más que el cofre.",
+            "generic": "Un premio vale más que el cofre."
+          },
+          "AVERAGE_RETURN_ABOVE_PRICE": {
+            "generic": "En promedio, los premios del cofre valen más que su precio."
+          },
+          "LIFE_PRIZE_AT_CAP": {
+            "named": "Un alumno que ya tiene el tope de vidas pierde {{ prize }} si le sale.",
+            "generic": "Un alumno que ya tiene el tope de vidas pierde el premio de vida si le sale."
+          },
+          "EMPTY_RARITY_WITH_WEIGHT": {
+            "named": "La rareza {{ rarity }} tiene peso pero ningún premio: no entra en el sorteo.",
+            "generic": "Una rareza tiene peso pero ningún premio: no entra en el sorteo."
+          },
+          "PRIZE_CANNOT_BE_DRAWN": {
+            "named": "{{ prize }} nunca sale en el sorteo: la rareza {{ rarity }} tiene peso 0.",
+            "generic": "Un premio nunca sale en el sorteo: su rareza tiene peso 0."
+          },
+          "OFFER_SOLD_OUT": {
+            "named": "La oferta de {{ prize }} está agotada, pero el cofre sigue entregando el premio: el sorteo no descuenta stock.",
+            "generic": "La oferta de un premio está agotada, pero el cofre lo sigue entregando: el sorteo no descuenta stock."
+          },
+          "unknown": "Hay un aviso sobre la configuración de este cofre. Revisá los premios y los pesos.",
+          "countOne": "1 aviso",
+          "countMany": "{{ count }} avisos"
+        },
         "warnings": {
           "PRIZE_WORTH_MORE_THAN_CHEST": "El premio vale más que el cofre.",
           "AVERAGE_RETURN_ABOVE_PRICE": "En promedio el cofre devuelve más de lo que cuesta.",
