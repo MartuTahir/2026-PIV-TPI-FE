@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   booleanAttribute,
+  effect,
   inject,
   input,
   viewChild,
@@ -45,6 +46,7 @@ export class MascotComponent {
    */
   readonly inline = input(false, { transform: booleanAttribute });
 
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly head = viewChild.required<ElementRef<SVGGElement>>('head');
   private readonly look = viewChild.required<ElementRef<SVGGElement>>('look');
   private readonly pupils = viewChild.required<ElementRef<SVGGElement>>('pupils');
@@ -61,6 +63,12 @@ export class MascotComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.frame));
+    effect(() => {
+      const mood = this.mood();
+      if (mood === 'offline' || mood === 'thinking') {
+        this.resetGaze();
+      }
+    });
   }
 
   onPointerMove(event: PointerEvent): void {
@@ -74,28 +82,75 @@ export class MascotComponent {
     this.aimAt(rect.left + 24 + (rect.width - 48) * ratio, rect.top + rect.height / 2);
   }
 
+  private referenceRect(): DOMRect {
+    const bodyRect = this.body().nativeElement.getBoundingClientRect();
+    if (bodyRect.width > 0 && bodyRect.height > 0) {
+      return bodyRect;
+    }
+    return this.hostRef.nativeElement.getBoundingClientRect();
+  }
+
+  private resetGaze(): void {
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    this.targetX = 0;
+    this.targetY = 0;
+    this.currentX = 0;
+    this.currentY = 0;
+    this.pupils().nativeElement.style.transform = '';
+    this.look().nativeElement.style.transform = '';
+    this.head().nativeElement.style.transform = '';
+  }
+
   private aimAt(x: number, y: number): void {
-    // Switched off (`offline`): it keeps its eyes closed and stops following the pointer.
-    if (this.reducedMotion?.matches || this.mood() === 'offline') return;
-    const rect = this.body().nativeElement.getBoundingClientRect();
+    // Switched off (`offline`) or looking up in `thinking`: it stops following the pointer.
+    if (
+      this.reducedMotion?.matches ||
+      this.mood() === 'offline' ||
+      this.mood() === 'thinking' ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
+      return;
+    }
+    const rect = this.referenceRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const dx = x - (rect.left + rect.width / 2);
     const dy = y - (rect.top + rect.height / 2);
-    const distance = Math.hypot(dx, dy) || 1;
-    const strength = Math.min(1, distance / FULL_LOOK_DISTANCE);
-    this.targetX = (dx / distance) * strength;
-    this.targetY = (dy / distance) * strength;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) {
+      this.targetX = 0;
+      this.targetY = 0;
+    } else {
+      const strength = Math.min(1, distance / FULL_LOOK_DISTANCE);
+      this.targetX = (dx / distance) * strength;
+      this.targetY = (dy / distance) * strength;
+    }
     if (!this.frame) this.frame = requestAnimationFrame(() => this.tick());
   }
 
   private tick(): void {
     this.currentX += (this.targetX - this.currentX) * EASING;
     this.currentY += (this.targetY - this.currentY) * EASING;
+    const settled =
+      Math.abs(this.targetX - this.currentX) + Math.abs(this.targetY - this.currentY) <= 0.002;
+    if (settled) {
+      this.currentX = this.targetX;
+      this.currentY = this.targetY;
+    }
     const x = this.currentX;
     const y = this.currentY;
-    this.pupils().nativeElement.style.transform = `translate(${(x * 7).toFixed(2)}px, ${(y * 5.5).toFixed(2)}px)`;
-    this.look().nativeElement.style.transform = `translate(${(x * 5).toFixed(2)}px, ${(y * 3).toFixed(2)}px)`;
-    this.head().nativeElement.style.transform = `rotate(${(x * 5).toFixed(2)}deg)`;
-    const settled = Math.abs(this.targetX - x) + Math.abs(this.targetY - y) <= 0.002;
+    if (x === 0 && y === 0) {
+      this.pupils().nativeElement.style.transform = '';
+      this.look().nativeElement.style.transform = '';
+      this.head().nativeElement.style.transform = '';
+    } else {
+      this.pupils().nativeElement.style.transform = `translate(${(x * 7).toFixed(2)}px, ${(y * 5.5).toFixed(2)}px)`;
+      this.look().nativeElement.style.transform = `translate(${(x * 5).toFixed(2)}px, ${(y * 3).toFixed(2)}px)`;
+      this.head().nativeElement.style.transform = `rotate(${(x * 5).toFixed(2)}deg)`;
+    }
     this.frame = settled ? 0 : requestAnimationFrame(() => this.tick());
   }
 }
