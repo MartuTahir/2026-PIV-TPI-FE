@@ -141,7 +141,7 @@ describe('SubmissionTrackingService', () => {
     expect(next).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
   });
-  it('keeps the challenge, cohort and attempts reads out of the global toast', () => {
+  it('keeps the challenge, cohort, roster, enrollments and attempts reads out of the global toast', () => {
     service.load(context).subscribe();
     const catalog = http.expectOne(root);
     const cohort = http.expectOne(courses);
@@ -151,8 +151,12 @@ describe('SubmissionTrackingService', () => {
     catalog.flush({ id: 'challenge-1', current_version: 2, type: 'PRACTICAL' });
     http.expectOne(root + '/versiones').flush([]);
     cohort.flush({ id: 'cohort-1' });
-    flushPage('students', []);
-    flushPage('enrollments', [enrolled('s1')]);
+    const roster = http.expectOne(courses + '/students?page=0&size=100');
+    const enrollments = http.expectOne(courses + '/enrollments?page=0&size=100');
+    expect(roster.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(enrollments.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    roster.flush({ content: [], page: 0, total_pages: 1 });
+    enrollments.flush({ content: [enrolled('s1')], page: 0, total_pages: 1 });
     expect(http.expectOne(attempts).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
   it('rejects a repeated pagination page instead of looping indefinitely', () => {
