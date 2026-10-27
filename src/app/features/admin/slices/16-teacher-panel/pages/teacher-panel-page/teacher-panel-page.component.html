@@ -8,17 +8,10 @@
       </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
-    @if (panel()) {
+    <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
+    @if (panel() && hasFreshness()) {
       <div class="header-actions">
-        @if (hasFreshness()) {
-          <app-freshness-header-badge [stats]="freshnessStats()" />
-        } @else {
-          <!-- The shared badge words an empty list as "no ingestion sources", which says
-               nothing true about a report whose backend simply did not report freshness. -->
-          <generic-badge tone="neutral">
-            {{ 'admin.teacherPanel.page.freshnessUnknown' | t }}
-          </generic-badge>
-        }
+        <app-freshness-header-badge [stats]="freshnessStats()" />
       </div>
     }
   </header>

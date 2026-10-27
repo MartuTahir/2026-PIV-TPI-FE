@@ -665,18 +665,17 @@ describe('TeacherPanelPageComponent', () => {
     );
   });
 
-  it('should say the freshness was not reported instead of showing an empty badge', async () => {
+  it('should show no freshness badge nor text when the freshness was not reported', async () => {
     openCourse();
 
     await answer(panel({ freshness: null }));
 
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
-    expect(element().querySelector('.header-actions')?.textContent).toContain(
-      'Frescura no informada',
-    );
+    expect(element().querySelector('.header-actions')).toBeNull();
+    expect(element().textContent).not.toContain('Frescura no informada');
   });
 
-  it('should say the freshness was not reported when it has no sources', async () => {
+  it('should show no freshness badge nor text when the freshness has no sources', async () => {
     openCourse();
 
     await answer(
@@ -684,9 +683,8 @@ describe('TeacherPanelPageComponent', () => {
     );
 
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
-    expect(element().querySelector('.header-actions')?.textContent).toContain(
-      'Frescura no informada',
-    );
+    expect(element().querySelector('.header-actions')).toBeNull();
+    expect(element().textContent).not.toContain('Frescura no informada');
   });
 
   it('should reuse the freshness badge with the freshness of the panel', async () => {
@@ -1305,7 +1303,23 @@ describe('TeacherPanelPageComponent', () => {
   it('should have no refresh button: the panel is read again by itself', async () => {
     // GIVEN / WHEN: a panel on screen
     openCourse();
-    await answer(panel());
+    await answer(
+      panel({
+        freshness: {
+          asOf: '2026-10-04T10:00:00Z',
+          stale: false,
+          thresholdMinutes: 15,
+          sources: [
+            {
+              sourceTeam: 'T03',
+              status: 'FRESH',
+              lastEventAt: '2026-10-04T10:00:00Z',
+              minutesSinceLastEvent: 2,
+            },
+          ],
+        },
+      }),
+    );
 
     // THEN: the header keeps its freshness and has no button
     expect(element().querySelector('.header-actions')).not.toBeNull();

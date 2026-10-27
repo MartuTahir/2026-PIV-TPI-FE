@@ -281,12 +281,12 @@ describe('ReportResultsComponent', () => {
     expect(component.totalPages()).toBe(1);
   });
 
-  it('render_freshnessNotReported_saysSoWithoutBreaking', async () => {
+  it('render_freshnessNotReported_showsNoFreshnessNoticeWithoutBreaking', async () => {
     // GIVEN / WHEN: ReportRunResponseDto.freshness has no default in the backend
     await render(response({ freshness: null }));
 
     // THEN
-    expect(text()).toContain('Frescura no informada');
+    expect(text()).not.toContain('Frescura no informada');
     expect(text()).not.toContain('desactualizados');
   });
 
