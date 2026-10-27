@@ -18390,9 +18390,15 @@
     "emptyFolder": "O desafio usa {{ kind }}, mas ainda não tem arquivos em frontend/. Crie os arquivos do frontend dentro dessa pasta."
   },
   "writeError": {
-    "http": "{{ action }} falhou (HTTP {{ status }}).",
-    "type": "Tipo: {{ type }}.",
-    "retryAfter": "Retry-After: {{ value }}.",
+    "connection": "{{ action }}. Verifique sua conexão e tente de novo.",
+    "invalid": "{{ action }}: o servidor recusou os dados. Revise o que você preencheu e tente de novo.",
+    "forbidden": "{{ action }}: você não tem permissão para fazer isso. Se achar que é um erro, avise seu professor.",
+    "notFound": "{{ action }}: o que você queria alterar não existe mais. Recarregue a página.",
+    "conflict": "{{ action }}: houve outra alteração ao mesmo tempo. Recarregue a página e tente de novo.",
+    "server": "{{ action }}: o servidor teve um problema. Tente de novo em alguns minutos.",
+    "generic": "{{ action }}. Tente de novo em alguns minutos.",
+    "rateLimited": "{{ action }}: muitas tentativas seguidas. Espere um momento e tente de novo.",
+    "rateLimitedFor": "{{ action }}: muitas tentativas seguidas. Espere {{ seconds }} segundos e tente de novo.",
     "emptyBody": "Não foi possível {{ action }}: o servidor respondeu sem o conteúdo esperado.",
     "invalidBody": "Não foi possível {{ action }}: o servidor respondeu com um conteúdo inválido."
   },
@@ -18829,7 +18835,7 @@
       "cannot": "Não foi possível {{ action }}",
       "ensureForbidden": "O desafio não existe, você não é o criador dele ou não é um desafio prático.",
       "ensureUnavailable": "O serviço de desafios não está disponível no momento. Tente de novo em alguns minutos.",
-      "http": "Não foi possível {{ action }} (HTTP {{ status }}).",
+      "http": "Não foi possível {{ action }}. Tente de novo em alguns minutos.",
       "connection": "Não foi possível {{ action }}. Verifique sua conexão e tente de novo.",
       "wouldBeIncomplete": "Não foi possível {{ action }}: o conteúdo ficaria incompleto. Confira o que falta.",
       "incomplete": "Não foi possível {{ action }}: o desafio ainda não está completo. {{ missing }}",
@@ -20131,7 +20137,6 @@
       "searchPlaceholder": "Nome do desafio…",
       "type": "Tipo de desafio",
       "title": "Lista completa",
-
       "selected": "Desafio escolhido: {{ title }}",
       "untitled": "Desafio sem título",
       "emptyBody": "Não há desafios publicados disponíveis para escolher. Os rascunhos não aparecem neste catálogo.",
