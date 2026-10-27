@@ -1736,7 +1736,7 @@ export class RoadmapSectionNodesComponent {
               ...waiting.form,
               challengeId: challenge.id,
               challengeTitle: challenge.title,
-              title: challenge.title.trim().slice(0, 80),
+              title: edited ? waiting.form.title : challenge.title.trim().slice(0, 80),
               nodeType: type,
               difficulty: challenge.difficulty,
               available:
@@ -1747,7 +1747,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
-                    name: challenge.title.trim().slice(0, 80),
+                    name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1758,11 +1758,12 @@ export class RoadmapSectionNodesComponent {
         }
         const wizard = this.wizardDraft();
         if (wizard && this.wizardSectionId() === unitId) {
+          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
           this.wizardDraft.set({
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
-            name: challenge.title.trim().slice(0, 80),
+            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
           });
@@ -1773,6 +1774,7 @@ export class RoadmapSectionNodesComponent {
         const current = this.editing();
         if (!current) return;
         this.challengePoolStore.reload();
+        const currentEdited = waiting ? edited : current.challengeId === challenge.id;
         this.editing.set({
           ...current,
           nodeType: type,
@@ -1780,7 +1782,7 @@ export class RoadmapSectionNodesComponent {
           challengeTitle: challenge.title,
           // Checked above: the created challenge is not archived, whatever the node had before.
           challengeUnavailable: false,
-          title: challenge.title.trim().slice(0, 80),
+          title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
