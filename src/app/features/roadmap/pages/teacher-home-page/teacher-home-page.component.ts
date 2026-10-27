@@ -119,7 +119,9 @@ export class TeacherHomePageComponent {
       name: cohortDisplayName(cohort),
       status: cohort.status,
     };
-    return this.port.getRoadmap(cohort.id).pipe(
+    // Quiet: a course without roadmap (404) is "0 units", and any other failure is the row's own
+    // alert with a retry, so the global toast would only repeat it or contradict it.
+    return this.port.getRoadmap(cohort.id, undefined, { quiet: true }).pipe(
       map(roadmap => ({
         ...base,
         sections: roadmap.sections.length,
