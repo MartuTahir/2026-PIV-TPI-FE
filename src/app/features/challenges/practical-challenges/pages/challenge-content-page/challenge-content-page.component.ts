@@ -17,7 +17,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
@@ -134,6 +139,18 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 /**
  * Pause in typing, in milliseconds, before the statement preview is refreshed.
  */
+/**
+ * The name of a file to add is only asked for a test: README, the descriptor and Main have a fixed
+ * path, and their name input is hidden, so requiring it would keep "Add" disabled for good.
+ */
+const nameRequiredForTests: ValidatorFn = control => {
+  const kind: unknown = control.parent?.get('kind')?.value;
+  const blank = String(control.value ?? '').trim() === '';
+  return typeof kind === 'string' && isTestKind(kind as TemplateFileKind) && blank
+    ? { required: true }
+    : null;
+};
+
 const PREVIEW_DEBOUNCE_MS = 400;
 
 /**
@@ -882,7 +899,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
                 }
                 <generic-button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   [disabled]="savingContent()"
                   (click)="saveContent()"
@@ -2062,7 +2079,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly addForm = this.fb.group({
     kind: ['readme' as TemplateFileKind, [Validators.required]],
-    name: ['', [Validators.required]],
+    name: ['', [nameRequiredForTests]],
     content: [''],
   });
 
@@ -2682,6 +2699,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Pre-fills the content with the template of the chosen kind when the kind changes.
    */
   onKindChange(): void {
+    // Only a test file takes a name: README, the descriptor and Main have a fixed path.
+    this.addForm.controls.name.updateValueAndValidity();
     this.addForm.controls.content.setValue(
       this.language().setupContent(this.addForm.controls.kind.value),
     );
@@ -2854,7 +2873,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   saveAndReturnToCatalog(): void {
     if (this.savingContent()) return;
     this.savingContent.set(true);
-    this.commitContent(() => this.returnToOrigin());
+    this.commitContent(() => {
+      // The page is left at once, so the saved hint would never be seen: the toast says it.
+      this.toast.success(this.i18n.t('contentPage.contentSaved'));
+      this.returnToOrigin();
+    });
   }
 
   /**

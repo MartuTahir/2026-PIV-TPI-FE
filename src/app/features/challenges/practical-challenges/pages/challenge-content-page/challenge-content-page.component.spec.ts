@@ -1979,11 +1979,30 @@ describe('ChallengeContentPageComponent', () => {
     );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
 
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    // The page is left at once: the toast is the visible confirmation of the save.
+    expect(success).toHaveBeenCalledWith('Contenido guardado.');
+  });
+
+  it('asks a name only for a test file, whose path is not fixed', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const form = fixture.componentInstance.addForm;
+
+    form.controls.kind.setValue('readme');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(true);
+
+    form.controls.kind.setValue('test-public');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(false);
+    form.controls.name.setValue('SumaTest');
+    expect(form.valid).toBe(true);
   });
   it.each([false, true])(
     'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
