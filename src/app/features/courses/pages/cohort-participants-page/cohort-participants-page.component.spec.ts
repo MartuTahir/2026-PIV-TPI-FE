@@ -3,7 +3,7 @@ import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -1113,6 +1113,24 @@ describe('CohortParticipantsPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-cohort-participants-table'),
     ).not.toBeNull();
+  });
+
+  it('ignores a second group change of a student while the first one is in flight', () => {
+    const pending = new Subject<CohortParticipant>();
+    const add = vi.fn(() => pending.asObservable());
+    cohortGroupsService.addStudentToGroup = add;
+    const student = participantsService.mockData().content[0];
+    const group = cohortGroupsService.groupsData()[1];
+
+    component.onToggleParticipantGroup({ participant: student, group, selected: true });
+    component.onToggleParticipantGroup({ participant: student, group, selected: false });
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(cohortGroupsService.lastRemoved).toBeUndefined();
+
+    pending.next({ id: student.id } as CohortParticipant);
+    pending.complete();
+    component.onToggleParticipantGroup({ participant: student, group, selected: false });
+    expect(cohortGroupsService.lastRemoved?.participantId).toBe(student.id);
   });
 
   it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {

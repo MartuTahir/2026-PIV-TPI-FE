@@ -11,7 +11,7 @@ import {
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, finalize, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -979,13 +979,30 @@ export class CohortParticipantsPageComponent {
     this.page.set(newPage);
   }
 
+  /** Participants with a role or group change in flight: a second change waits for the answer. */
+  private readonly changingParticipantIds = signal<ReadonlySet<string>>(new Set());
+
+  private startChange(participantId: string): boolean {
+    if (this.changingParticipantIds().has(participantId)) return false;
+    this.changingParticipantIds.update(ids => new Set([...ids, participantId]));
+    return true;
+  }
+
+  private endChange(participantId: string): void {
+    this.changingParticipantIds.update(ids => {
+      const next = new Set(ids);
+      next.delete(participantId);
+      return next;
+    });
+  }
+
   onDirectRoleChange(event: {
     participant: CohortParticipant;
     newRole: CohortParticipantRole;
   }): void {
     const { participant, newRole } = event;
     const cohortId = this.effectiveCohortId();
-    if (!participant || !cohortId) {
+    if (!participant || !cohortId || !this.startChange(participant.id)) {
       return;
     }
 
@@ -1014,6 +1031,7 @@ export class CohortParticipantsPageComponent {
 
     this.participantsService
       .changeParticipantRole(cohortId, participant.id, { newRole })
+      .pipe(finalize(() => this.endChange(participant.id)))
       .subscribe({
         next: () => {
           this.participantsResource.reload();
@@ -1048,7 +1066,12 @@ export class CohortParticipantsPageComponent {
   }): void {
     const { participant, group, selected } = event;
     const cohortId = this.effectiveCohortId();
-    if (!participant || !cohortId || participant.role !== 'STUDENT') {
+    if (
+      !participant ||
+      !cohortId ||
+      participant.role !== 'STUDENT' ||
+      !this.startChange(participant.id)
+    ) {
       return;
     }
 
@@ -1075,7 +1098,7 @@ export class CohortParticipantsPageComponent {
       ? this.cohortGroupsService.addStudentToGroup(cohortId, participant.id, group.id)
       : this.cohortGroupsService.removeStudentFromGroup(cohortId, participant.id, group.id);
 
-    mutation$.subscribe({
+    mutation$.pipe(finalize(() => this.endChange(participant.id))).subscribe({
       next: () => {
         this.participantsResource.reload();
         const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
