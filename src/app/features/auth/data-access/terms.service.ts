@@ -115,8 +115,13 @@ export class TermsService {
     });
   }
 
+  /** Every caller (the gate and the profile) explains a failed acceptance next to its button. */
   acceptTerms(termsVersion: string): Observable<void> {
-    return this.http.post<void, AcceptTermsRequest>(API.acceptTerms, { termsVersion });
+    return this.http.post<void, AcceptTermsRequest>(
+      API.acceptTerms,
+      { termsVersion },
+      { context: skipErrorToast() },
+    );
   }
 
   /**

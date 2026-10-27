@@ -159,6 +159,29 @@ describe('TermsService.acceptedTermsHistoryResource', () => {
   });
 });
 
+describe('TermsService commands with their own error message', () => {
+  let http: HttpTestingController;
+  let service: TermsService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TermsService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('accepts a version without the interceptor toast: the caller explains the failure', () => {
+    service.acceptTerms('v2').subscribe({ error: () => undefined });
+
+    const req = http.expectOne('/api/users/me/terms/accept');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null, { status: 500, statusText: 'Server Error' });
+  });
+});
+
 describe('TermsService.rejectTerms', () => {
   let http: HttpTestingController;
   let service: TermsService;
