@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,8 +20,10 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -335,7 +336,8 @@ export class SectionSettingsPageComponent {
     this.tab() === 'resources' ? 'resources' : 'settings',
   );
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
-  readonly section = this.resource.value;
+  /** The section, or undefined while it loads or failed: `value()` throws while in error. */
+  readonly section = computed(() => valueOr(this.resource, undefined));
   readonly isResourcesTabActive = linkedSignal(() => this.initialTab() === 'resources');
   readonly contentResource = this.contentService.listSectionContents(
     () => (this.isResourcesTabActive() ? this.section()?.courseCohortId : undefined),
@@ -386,7 +388,7 @@ export class SectionSettingsPageComponent {
     if (mutationError) return mutationError;
     const loadError = this.contentResource.error();
     if (!loadError) return '';
-    if (loadError instanceof HttpErrorResponse && loadError.status === 404) {
+    if (httpStatusOf(loadError) === 404) {
       return '';
     }
     return this.i18n.t('courses.sectionSettings.contentLoadError');
@@ -403,7 +405,9 @@ export class SectionSettingsPageComponent {
   );
   readonly currentRestrictions = computed<SectionRestrictionConfiguration>(
     () =>
-      this.persistedRestrictions() ?? this.restrictionResource.value() ?? this.emptyRestrictions,
+      this.persistedRestrictions() ??
+      valueOr(this.restrictionResource, undefined) ??
+      this.emptyRestrictions,
   );
   readonly sectionListResource = this.restrictionService.listSections(() =>
     this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
@@ -411,7 +415,7 @@ export class SectionSettingsPageComponent {
   readonly groupListResource = this.cohortGroupsService.listGroups(() =>
     this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
   );
-  readonly availableCohortGroups = computed(() => this.groupListResource.value() ?? []);
+  readonly availableCohortGroups = computed(() => valueOr(this.groupListResource, undefined) ?? []);
   readonly groupListError = computed(() => {
     this.i18n.lang();
     const error = this.groupListResource.error();
@@ -421,7 +425,7 @@ export class SectionSettingsPageComponent {
     const currentSectionId = this.sectionId();
     const currentSection = this.section();
     const parentId = currentSection?.parentSectionId ?? currentSectionId;
-    return (this.sectionListResource.value()?.content ?? []).filter(
+    return (valueOr(this.sectionListResource, undefined)?.content ?? []).filter(
       candidate =>
         candidate.isActive &&
         candidate.id !== currentSectionId &&
@@ -439,7 +443,7 @@ export class SectionSettingsPageComponent {
   readonly restrictionLoadError = computed(() => {
     this.i18n.lang();
     const error = this.restrictionResource.error();
-    return error instanceof HttpErrorResponse
+    return httpStatusOf(error) !== null
       ? settingsErrorMessage(error, this.i18n)
       : this.i18n.t('courses.sectionSettings.restrictionsServiceError');
   });
@@ -479,8 +483,7 @@ export class SectionSettingsPageComponent {
           this.sectionsService.invalidateListingCache();
           this.goBack();
         },
-        error: (error: HttpErrorResponse) =>
-          this.saveError.set(settingsErrorMessage(error, this.i18n)),
+        error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }
 
@@ -610,7 +613,7 @@ export class SectionSettingsPageComponent {
           this.isRestrictionsOpen.set(false);
           this.successMessage.set(this.i18n.t('courses.sectionSettings.restrictionsSaved'));
         },
-        error: (error: HttpErrorResponse) =>
+        error: (error: unknown) =>
           this.restrictionSaveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }

@@ -19,8 +19,9 @@ import {
 } from './section.models';
 
 /**
- * The general page shows its own error for the completion calls, so the global toast stays
- * quiet. A new context per request, because the interceptor writes to it.
+ * For a request whose failure the screen shows itself (the completion calls of the general page,
+ * the read of one section), so the global toast stays quiet. A new context per request, because
+ * the interceptor writes to it.
  */
 function screenHandledErrors(): HttpContext {
   return skipErrorToast();
@@ -103,7 +104,8 @@ export class SectionsService {
 
   /**
    * Declarative query resource retrieving a single section by its identifier.
-   * The request is paused (returns undefined) while no section id is available.
+   * The request is paused (returns undefined) while no section id is available. Every screen
+   * that reads one section shows its own load error, so the global toast is skipped.
    *
    * @param courseSectionId Signal returning the section identifier (or undefined).
    */
@@ -115,7 +117,7 @@ export class SectionsService {
       if (!id) {
         return undefined;
       }
-      return `/course/course-sections/${id}`;
+      return { url: `/course/course-sections/${id}`, context: screenHandledErrors() };
     });
   }
 

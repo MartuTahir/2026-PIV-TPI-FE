@@ -10,6 +10,8 @@ import { vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -46,6 +48,21 @@ const SECTION: SectionResponse = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+/** What the auth interceptor hands over for a problem+json answer: an ApiError, not an HttpErrorResponse. */
+function sectionProblem(status: number): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      status,
+      detail: 'Any wording the backend chooses',
+      instance: '/api/course/course-sections/section-1',
+      requestId: 'request-1',
+    },
+    null,
+  );
+}
+
 class FacadeStub {
   readonly cohort = signal({
     id: 'cohort-1',
@@ -60,15 +77,11 @@ class FacadeStub {
   readonly canWrite = signal(true);
 }
 
+// The resource fakes throw from `value()` while in error, like Angular's httpResource.
 class SectionsServiceStub {
-  readonly value = signal<SectionResponse | undefined>(SECTION);
-  readonly reload = vi.fn<() => void>();
-  readonly resource = {
-    value: this.value,
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    reload: this.reload,
-  } as unknown as HttpResourceRef<SectionResponse | undefined>;
+  readonly resource = fakeHttpResource<SectionResponse | undefined>(SECTION);
+  readonly value = this.resource.value;
+  readonly reload = this.resource.reload;
   readonly updateSection = vi.fn<
     (id: string, payload: UpdateSectionRequest) => Observable<SectionResponse>
   >((_id, payload) =>
@@ -88,90 +101,84 @@ class SectionsServiceStub {
   readonly invalidateListingCache = vi.fn<() => void>();
 
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
-    return this.resource;
+    return this.resource as unknown as HttpResourceRef<SectionResponse | undefined>;
   }
 }
 
 class SectionRestrictionsServiceStub {
-  readonly reload = vi.fn<() => void>();
-  readonly resource = {
-    value: signal<SectionRestrictionConfiguration | undefined>(EMPTY_SECTION_RESTRICTIONS),
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    reload: this.reload,
-  } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
-  readonly restrictions = vi.fn(() => this.resource);
-  readonly sectionListResource = {
-    value: signal<CourseSectionPageResponse | undefined>({
-      content: [
-        {
-          id: SECTION.id,
-          courseCohortId: SECTION.courseCohortId,
-          title: SECTION.title,
-          orderIndex: SECTION.orderIndex,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 2,
-        },
-        {
-          id: '7aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Unidad previa',
-          parentSectionId: SECTION.id,
-          orderIndex: 1,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-        {
-          id: '9aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Subsección siguiente',
-          parentSectionId: SECTION.id,
-          orderIndex: 2,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-        {
-          id: '8aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Otra unidad raíz',
-          orderIndex: 2,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-      ],
-      page: 0,
-      size: 50,
-      totalElements: 2,
-      totalPages: 1,
-    }),
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>;
-  readonly listSections = vi.fn(() => this.sectionListResource);
+  readonly resource = fakeHttpResource<SectionRestrictionConfiguration | undefined>(
+    EMPTY_SECTION_RESTRICTIONS,
+  );
+  readonly reload = this.resource.reload;
+  readonly restrictions = vi.fn(
+    () => this.resource as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>,
+  );
+  readonly sectionListResource = fakeHttpResource<CourseSectionPageResponse | undefined>({
+    content: [
+      {
+        id: SECTION.id,
+        courseCohortId: SECTION.courseCohortId,
+        title: SECTION.title,
+        orderIndex: SECTION.orderIndex,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 2,
+      },
+      {
+        id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Unidad previa',
+        parentSectionId: SECTION.id,
+        orderIndex: 1,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+      {
+        id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Subsección siguiente',
+        parentSectionId: SECTION.id,
+        orderIndex: 2,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+      {
+        id: '8aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Otra unidad raíz',
+        orderIndex: 2,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+    ],
+    page: 0,
+    size: 50,
+    totalElements: 2,
+    totalPages: 1,
+  });
+  readonly listSections = vi.fn(
+    () =>
+      this.sectionListResource as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>,
+  );
   readonly replaceRestrictions = vi.fn(
     (_id: string, configuration: SectionRestrictionConfiguration) => of(configuration),
   );
 }
 
 class CohortGroupsServiceStub {
-  readonly groupListResource = {
-    value: signal<CohortGroup[] | undefined>([
-      {
-        id: '11111111-1111-4111-8111-111111111111',
-        courseCohortId: SECTION.courseCohortId,
-        name: 'Comisión 2W2',
-      },
-    ]),
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
-  readonly listGroups = vi.fn(() => this.groupListResource);
+  readonly groupListResource = fakeHttpResource<CohortGroup[] | undefined>([
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      courseCohortId: SECTION.courseCohortId,
+      name: 'Comisión 2W2',
+    },
+  ]);
+  readonly listGroups = vi.fn(
+    () => this.groupListResource as unknown as HttpResourceRef<CohortGroup[] | undefined>,
+  );
 }
 
 class CourseContentServiceStub {
@@ -350,6 +357,48 @@ describe('SectionSettingsPageComponent', () => {
     expect(fixture.componentInstance.sectionContents()).toEqual([]);
     expect(contentService.value).not.toHaveBeenCalled();
     expect(fixture.componentInstance.contentFeedback()).toBe('');
+  });
+
+  it('shows the load error with retry and back when the section cannot be read', () => {
+    service.resource.error.set(sectionProblem(403));
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const callout = compiled.querySelector('main generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('Reintentar');
+    expect(callout?.textContent).toContain('Volver');
+    expect(compiled.querySelector('app-section-settings-editor')).toBeNull();
+    expect(compiled.querySelector('.restrictions-footer')).toBeNull();
+  });
+
+  it('treats a 404 of the resources listing as an empty listing also when it is an ApiError', () => {
+    contentService.error.set(sectionProblem(404));
+
+    expect(fixture.componentInstance.contentFeedback()).toBe('');
+  });
+
+  it('explains a refused restrictions read by its status, not as a service failure', () => {
+    restrictionService.resource.error.set(sectionProblem(403));
+
+    expect(fixture.componentInstance.restrictionLoadError()).toBe(
+      'No tenés permisos para modificar esta sección.',
+    );
+  });
+
+  it('keeps the restrictions editor and shows why groups and sections are missing', () => {
+    groupsService.groupListResource.error.set(new Error('GET /groups failed'));
+    restrictionService.sectionListResource.error.set(new Error('GET /sections failed'));
+    fixture.componentInstance.openRestrictions();
+    fixture.detectChanges();
+
+    const editor = fixture.debugElement.query(By.directive(SectionRestrictionEditorComponent))
+      .componentInstance as SectionRestrictionEditorComponent;
+    expect(editor.availableGroups()).toEqual([]);
+    expect(editor.availableSections()).toEqual([]);
+    expect(editor.groupsError()).toBe(
+      'No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.',
+    );
+    expect(editor.sectionsError()).not.toBe('');
   });
 
   it('opens and persists restrictions from the settings screen', () => {
