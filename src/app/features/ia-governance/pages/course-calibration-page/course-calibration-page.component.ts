@@ -21,6 +21,7 @@ import {
 
 import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { valueOr } from '../../../../core/http';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
@@ -315,7 +316,7 @@ export class CourseCalibrationPageComponent {
   readonly calibrationResource = this.governanceService.calibrationResource(() => this.courseId());
 
   /** Loaded projection, or undefined while loading or on failure. */
-  readonly calibration = computed(() => this.calibrationResource.value());
+  readonly calibration = computed(() => valueOr(this.calibrationResource, undefined));
 
   /** Name of the course on screen: the page never shows its id. */
   readonly courseName = computed(() => this.courseLookup.label(this.courseId()));
