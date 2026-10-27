@@ -1,4 +1,5 @@
-<main class="setup" aria-labelledby="setup-title">
+<!-- The shell already has the main landmark: the page is a section of it. -->
+<section class="setup" aria-labelledby="setup-title">
   <header class="setup-head">
     <div class="setup-heading">
       <h1 id="setup-title">{{ 'roadmapSetup.title' | t }}</h1>
@@ -141,7 +142,7 @@
       </generic-callout>
     }
   }
-</main>
+</section>
 <generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'roadmapSetup.confirmTitle' | t"
