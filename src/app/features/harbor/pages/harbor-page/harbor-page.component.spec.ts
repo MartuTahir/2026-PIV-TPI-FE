@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -17,6 +17,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import { Harbor3dService } from '../../data-access/harbor-3d.service';
@@ -24,18 +25,21 @@ import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avat
 import { HarborPageComponent } from './harbor-page.component';
 
 class CohortFacadeStub {
-  readonly cohorts = signal<CourseCohortItem[]>([]);
-  readonly isLoading = signal(false);
   readonly error = signal<unknown>(undefined);
+  /** Like the real facade, whose resource value() throws while the request is in error. */
+  readonly cohorts = computed<CourseCohortItem[]>(() => {
+    const cause = this.error();
+    if (cause) throw new Error('Resource is currently in an error state', { cause });
+    return [];
+  });
+  readonly isLoading = signal(false);
   readonly pageSize = signal(10);
   setTab = vi.fn();
   reload = vi.fn();
 }
 
 class AccountingServiceStub {
-  readonly userAccounting = {
-    value: signal({ courses: [] }),
-  };
+  readonly userAccounting = fakeHttpResource({ courses: [] });
 }
 
 interface Harbor3dMock {
@@ -214,6 +218,17 @@ describe('HarborPageComponent', () => {
     await setup();
     fixture.destroy();
     expect(harbor3d.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('shows the course panel error, not a broken page, when the courses fail to load', async () => {
+    await setup();
+    const facade = TestBed.inject(CohortFacade) as unknown as CohortFacadeStub;
+
+    facade.error.set(new Error('course down'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.courses()).toEqual([]);
+    expect(root.querySelector('app-harbor-course-sidebar generic-callout')).not.toBeNull();
   });
 
   it('renders an error callout and provides retry when WebGL init fails', async () => {
