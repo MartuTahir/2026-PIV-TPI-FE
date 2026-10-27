@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
@@ -154,6 +154,7 @@ function safeResourceContent<T>(
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
@@ -1252,9 +1253,9 @@ export class CohortParticipantsPageComponent {
   submitManual(email: string): void {
     this.upload
       .enrollManually(this.effectiveCohortId(), email)
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome) this.onUploadCompleted(outcome);
+        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
       });
   }
 
@@ -1262,9 +1263,9 @@ export class CohortParticipantsPageComponent {
   submitCsv(file: File): void {
     this.upload
       .importCsv(this.effectiveCohortId(), file)
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome) this.onUploadCompleted(outcome);
+        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
       });
   }
 

@@ -20,6 +20,9 @@ export class RosterUploadFacade {
   private readonly uploadService = inject(RosterUploadService);
   private readonly i18n = inject(I18nPort);
 
+  private manualRequestId = 0;
+  private csvRequestId = 0;
+
   /** Whether a manual enrollment is in flight. */
   readonly isManualSubmitting = signal(false);
 
@@ -62,6 +65,7 @@ export class RosterUploadFacade {
   enrollManually(cohortId: string, email: string): Observable<RosterUploadOutcome | null> {
     if (this.isManualSubmitting()) return of(null);
 
+    const requestId = ++this.manualRequestId;
     this.isManualSubmitting.set(true);
     this.manualError.set('');
     this.manualSuccess.set('');
@@ -69,6 +73,7 @@ export class RosterUploadFacade {
 
     return this.uploadService.enrollManually(cohortId, { institutionalEmail: email }).pipe(
       tap(result => {
+        if (requestId !== this.manualRequestId) return;
         this.manualResult.set(result);
         this.manualSuccess.set(
           (result.duplicateCount ?? 0) > 0
@@ -76,12 +81,20 @@ export class RosterUploadFacade {
             : this.i18n.t('courses.rosterUpload.added', { email }),
         );
       }),
-      map((result): RosterUploadOutcome => ({ channel: 'MANUAL', email, result })),
+      map((result): RosterUploadOutcome | null => {
+        if (requestId !== this.manualRequestId) return null;
+        return { channel: 'MANUAL', email, result };
+      }),
       catchError(error => {
+        if (requestId !== this.manualRequestId) return of(null);
         this.manualError.set(this.messageFor(error, 'courses.rosterErrors.addStudent'));
         return of(null);
       }),
-      finalize(() => this.isManualSubmitting.set(false)),
+      finalize(() => {
+        if (requestId === this.manualRequestId) {
+          this.isManualSubmitting.set(false);
+        }
+      }),
     );
   }
 
@@ -94,6 +107,7 @@ export class RosterUploadFacade {
   importCsv(cohortId: string, file: File): Observable<RosterUploadOutcome | null> {
     if (this.isCsvSubmitting()) return of(null);
 
+    const requestId = ++this.csvRequestId;
     this.isCsvSubmitting.set(true);
     this.csvError.set('');
     this.csvSuccess.set('');
@@ -101,6 +115,7 @@ export class RosterUploadFacade {
 
     return this.uploadService.importCsv(cohortId, file).pipe(
       tap(result => {
+        if (requestId !== this.csvRequestId) return;
         this.csvSummary.set(result);
         this.csvSuccess.set(
           this.i18n.t('courses.rosterUpload.processed', {
@@ -109,12 +124,20 @@ export class RosterUploadFacade {
           }),
         );
       }),
-      map((result): RosterUploadOutcome => ({ channel: 'CSV', result })),
+      map((result): RosterUploadOutcome | null => {
+        if (requestId !== this.csvRequestId) return null;
+        return { channel: 'CSV', result };
+      }),
       catchError(error => {
+        if (requestId !== this.csvRequestId) return of(null);
         this.csvError.set(this.messageFor(error, 'courses.rosterUpload.csvFailed'));
         return of(null);
       }),
-      finalize(() => this.isCsvSubmitting.set(false)),
+      finalize(() => {
+        if (requestId === this.csvRequestId) {
+          this.isCsvSubmitting.set(false);
+        }
+      }),
     );
   }
 
@@ -135,6 +158,11 @@ export class RosterUploadFacade {
 
   /** Returns both channels to their idle state, so a reopened modal starts clean. */
   reset(): void {
+    this.manualRequestId++;
+    this.csvRequestId++;
+    this.isManualSubmitting.set(false);
+    this.isCsvSubmitting.set(false);
+
     this.manualError.set('');
     this.manualSuccess.set('');
     this.manualResult.set(null);

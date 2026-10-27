@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -197,7 +198,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
           (csvSubmitted)="submitCsv($event)"
           (summaryDismissed)="upload.clearCsvSummary()"
           (fileChanged)="upload.clearCsvMessages()"
-          (cancelled)="closeUploadModal()"
+          (cancelled)="overrideCloseUploadModal()"
         />
       }
     </section>
@@ -340,6 +341,8 @@ export class CohortRosterPageComponent {
   /** Whether the shared manual/CSV upload modal is visible. */
   readonly isUploadModalOpen = signal(false);
 
+  private readonly destroyRef = inject(DestroyRef);
+
   /** How many times the roster was refetched after an upload; asserted by the specs. */
   readonly rosterReloadCount = signal(0);
 
@@ -427,13 +430,18 @@ export class CohortRosterPageComponent {
     }
   }
 
+  overrideCloseUploadModal(): void {
+    this.upload.reset();
+    this.closeUploadModal();
+  }
+
   /** Enrolls one student through the manual channel of the upload modal. */
   submitManual(email: string): void {
     this.upload
       .enrollManually(this.facade.cohortId(), email)
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome) this.onUploadCompleted(outcome);
+        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
       });
   }
 
@@ -441,9 +449,9 @@ export class CohortRosterPageComponent {
   submitCsv(file: File): void {
     this.upload
       .importCsv(this.facade.cohortId(), file)
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome) this.onUploadCompleted(outcome);
+        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
       });
   }
 
