@@ -139,6 +139,16 @@ describe('RoadmapSetupPageComponent', () => {
     });
   }
 
+  it('is a section of the shell, not a second main landmark', async () => {
+    await open([], []);
+    const root = harness.routeNativeElement!;
+
+    expect(root.querySelector('main')).toBeNull();
+    expect(root.querySelector('section.setup')?.getAttribute('aria-labelledby')).toBe(
+      'setup-title',
+    );
+  });
+
   it('creates one shared roadmap without changing settings', async () => {
     const page = await open([], []);
     const mutations = mockMutations();
