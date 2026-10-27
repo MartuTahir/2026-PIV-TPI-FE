@@ -47,6 +47,7 @@ describe('RepositoryFilePageComponent', () => {
   let served: RepositoryFile;
   let requestedSectionId: (() => string | undefined) | undefined;
   let requestedIncludeSections: (() => boolean) | undefined;
+  let listOptions: { quiet?: boolean } | undefined;
 
   beforeEach(async () => {
     served = fileAt('docs/README.md', '# Hola\n\nUn *TP*.');
@@ -63,9 +64,11 @@ describe('RepositoryFilePageComponent', () => {
               _cohortId: () => string | undefined,
               sectionId: () => string | undefined,
               includeSections: () => boolean,
+              options?: { quiet?: boolean },
             ): unknown => {
               requestedSectionId = sectionId;
               requestedIncludeSections = includeSections;
+              listOptions = options;
               return {
                 error: () => undefined,
                 isLoading: () => false,
@@ -103,6 +106,8 @@ describe('RepositoryFilePageComponent', () => {
     expect(element.querySelector('app-content-preview h2')?.textContent).toContain('Hola');
     expect(element.textContent).not.toContain('# Hola');
     expect(element.querySelector('a[href*="github.com"]')).toBeNull();
+    // The page shows its own error state when the list fails: no global toast.
+    expect(listOptions).toEqual({ quiet: true });
   });
 
   it('goes back to the page it came from, without its query', () => {
