@@ -65,7 +65,7 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN: a legend cannot hold the button, so the group takes its name from the heading
     expect(group?.getAttribute('role')).toBe('group');
     expect(group?.querySelector('legend')).toBeNull();
-    expect(nameElement?.textContent?.trim()).toBe('Restricciones de validación (opcional)');
+    expect(nameElement?.textContent?.trim()).toBe('Límites (opcional)');
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Restricciones de validación',
     ]);
@@ -724,7 +724,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Esta área todavía no informó');
+    expect(element.textContent).toContain('Todavía no hay ajustes de esta área en la lista');
     expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
@@ -838,6 +838,86 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(element.querySelector('.rules-fieldset')).toBeNull();
       expect(element.querySelector('generic-data-list')).toBeTruthy();
     }
+  });
+
+  it('explains the selected setting on the first step and keeps its rules fixed', () => {
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      validation_rules: { min: 1, max: 10000 },
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selected-setting-explanation')?.textContent).toContain(
+      capability.description,
+    );
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-setting-details')?.textContent).not.toContain(
+      capability.description,
+    );
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-limits')?.textContent).toContain('10000');
+  });
+
+  it('lets a person set an own setting range on the final step', () => {
+    fixture.detectChanges();
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).toBeNull();
+
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).not.toBeNull();
+  });
+
+  it('names the courses area in everyday language', () => {
+    const courses = component
+      .ownerMicroserviceOptions()
+      .find(option => option.value === 'T02_COURSES');
+    expect(courses?.label).toBe('Cursos y Materias');
+  });
+
+  it('allows an own setting when the list of available settings cannot load', () => {
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+
+    expect(component.isManualMode()).toBe(true);
+    expect(component.isStep0Valid()).toBe(true);
+    component.nextStep();
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('checks an own setting limits on the final step before creating it', () => {
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.defaultValue.set('5');
+    component.minVal.set('10');
+    component.maxVal.set('2');
+    component.goToStep(2);
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    expect(component.currentStep()).toBe(2);
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(false);
+    component.onSubmit();
+    expect(created).not.toHaveBeenCalled();
+    expect(component.currentStep()).toBe(2);
   });
 
   describe('classification of the offered capabilities', () => {

@@ -12,6 +12,7 @@
         <generic-button variant="primary" (click)="openCreateDrawer()">
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="parameterHelp.catalog" />
       </div>
     }
   </header>

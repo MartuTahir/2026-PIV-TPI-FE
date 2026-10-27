@@ -306,6 +306,11 @@ describe('ParameterCatalogPageComponent', () => {
       'Ayuda: Parámetros globales',
     ]);
     expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    const createHelp = element().querySelector<HTMLButtonElement>(
+      '.head-actions app-help-hint button[aria-haspopup]',
+    );
+    expect(createHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
+    expect(createHelp?.closest('generic-button')).toBeNull();
   });
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {

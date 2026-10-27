@@ -1296,6 +1296,7 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Parámetros globales',
         'Ayuda: Organización',
         'Ayuda: Vincular GitHub',
         'Ayuda: Vinculación de repositorios',
@@ -1414,7 +1415,7 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   it('maps the ApiError the interceptor throws the same way as the HttpErrorResponse', () => {
-    const apiError = (status: number) => new ApiError({ status } as ProblemDetails, null);
+    const apiError = (status: number): ApiError => new ApiError({ status } as ProblemDetails, null);
 
     expect(saveErrorKey(apiError(400))).toBe('admin.settings.errors.rejected');
     expect(saveErrorKey(apiError(403))).toBe('admin.settings.errors.forbidden');
