@@ -71,6 +71,12 @@
   tab-size: 4;
 }
 
+/* Open answer made by hand: the statement is the prompt, so one line says so instead of a field. */
+.open-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
 /* Open answer: what the student has to do and the rubric share the height of the column. */
 .open-field {
   flex: 1;

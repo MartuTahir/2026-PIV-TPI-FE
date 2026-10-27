@@ -10,7 +10,7 @@ import {
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
-import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
+import { QuestionHeaderComponent } from '../question-header/question-header.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
 import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
@@ -29,6 +29,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
   GenericIcon,
   GenericIconButton,
   GenericInput,
@@ -36,7 +37,6 @@ import {
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
-  GenericFitPage,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -685,17 +685,17 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TheoryOrderingEditorComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericDisclosure,
     GenericCallout,
     GenericCheckbox,
     GenericIcon,
-    QuestionTypeIconComponent,
     GenericIconButton,
     GenericInput,
     GenericSelect,
-    GenericFitPage,
     GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
+    QuestionHeaderComponent,
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
@@ -784,15 +784,8 @@ export class TheoryItemFormComponent {
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.help`);
   });
 
-  /** Height of one line of the statement, and what its box adds around the lines. */
-  protected readonly statementLine = 23;
-  protected readonly statementChrome = 100;
-
-  /** Lines of statement that fit the free height of its column, once measured. */
-  readonly statementFit = signal(0);
-
-  /** Rows of the statement: three, or as many as fit when the form is in two columns. */
-  readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
+  /** Rows of the statement: a few lines, the answer is what takes the space. */
+  readonly statementRows = 3;
 
   /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
@@ -856,6 +849,19 @@ export class TheoryItemFormComponent {
   readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
   /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /**
+   * Whether the question already carries what the student reads or the corrector's texts, as one
+   * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
+   * a question made by hand does not, its statement is the whole prompt.
+   */
+  readonly hasCorrectorData = computed(() => {
+    const seed = this.seed();
+    return (
+      seed.openInstructions.trim() !== '' ||
+      seed.openRubric.trim() !== '' ||
+      seed.openGradingInstructions.trim() !== ''
+    );
+  });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
 
@@ -1152,11 +1158,6 @@ export class TheoryItemFormComponent {
         });
         break;
       }
-      case 'OPEN_ANSWER':
-        if (this.openInstructions().trim() === '') {
-          found.push(i18n.t('theoryForm.problem.openMissingPrompt'));
-        }
-        break;
       case 'CLOZE':
         found.push(...this.clozeProblems());
         break;
@@ -1807,7 +1808,9 @@ export class TheoryItemFormComponent {
         const rubric = this.openRubric().trim();
         const gradingInstructions = this.openGradingInstructions().trim();
         const rubricRef = this.openRubricRef();
-        payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
+        // The instructions are optional: without them the student reads the statement. Left out, not empty.
+        const instructions = this.openInstructions().trim();
+        payload = (instructions ? { instructions } : {}) satisfies OpenAnswerPayload;
         criterion =
           rubric || gradingInstructions
             ? ({

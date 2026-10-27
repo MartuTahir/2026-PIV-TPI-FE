@@ -221,11 +221,12 @@ export interface OrderingCriterion {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
- * travels apart, in `statement`, as in every other type.
+ * `OPEN_ANSWER` (HU13): the instructions the student reads, when they are written apart from the
+ * statement. Optional: without them the student reads the statement, which travels in `statement`
+ * as in every other type.
  */
 export interface OpenAnswerPayload {
-  instructions: string;
+  instructions?: string;
 }
 
 /**
