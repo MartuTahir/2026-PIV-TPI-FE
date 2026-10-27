@@ -19,6 +19,7 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -57,7 +58,7 @@ export class CourseAlertRulesComponent {
 
   readonly rulesResource = this.alertsService.createRulesResource(this.courseId);
   readonly inactivityRule = computed(
-    () => this.rulesResource.value()?.find(r => r.rule_type === 'INACTIVITY') ?? null,
+    () => valueOr(this.rulesResource, undefined)?.find(r => r.rule_type === 'INACTIVITY') ?? null,
   );
 
   readonly enabled = linkedSignal(() => this.inactivityRule()?.enabled ?? true);

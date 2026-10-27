@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { CourseAlertRuleView, UpsertCourseAlertRuleRequest } from '../models/course-alerts.model';
 import { UserNotification } from '../models/notification.model';
@@ -106,6 +107,8 @@ describe('CourseAlertsService', () => {
 
     expect(req.url).toBe('/notifications/courses/course-101/alert-rules');
     expect(req.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The card shows its own load error.
+    expect(req.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('returns undefined from resource when courseId is empty', () => {
@@ -130,6 +133,7 @@ describe('CourseAlertsService', () => {
     expect(httpStub.lastPutEndpoint).toBe('/notifications/courses/course-101/alert-rules');
     expect(httpStub.lastPutBody).toEqual(req);
     expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(updated?.threshold_days).toBe(5);
   });
 
@@ -141,6 +145,7 @@ describe('CourseAlertsService', () => {
 
     expect(httpStub.lastPostEndpoint).toBe('/notifications/courses/course-101/alert-rules/trigger');
     expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(alert?.id).toBe('notif-alert-1');
   });
 });

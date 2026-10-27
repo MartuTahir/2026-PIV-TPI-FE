@@ -36,6 +36,7 @@ describe('CourseAlertRulesComponent', () => {
   let fixture: ComponentFixture<CourseAlertRulesComponent>;
   let component: CourseAlertRulesComponent;
   const rules = signal<CourseAlertRuleView[] | undefined>([mockRule]);
+  const loadFailure = signal<unknown>(undefined);
   let reloadSpy = vi.fn();
   let upsertRuleSpy = vi.fn();
   let triggerAlertSpy = vi.fn();
@@ -61,6 +62,7 @@ describe('CourseAlertRulesComponent', () => {
 
   beforeEach(async () => {
     rules.set([mockRule]);
+    loadFailure.set(undefined);
     reloadSpy = vi.fn();
     upsertRuleSpy = vi.fn().mockReturnValue(of(mockRule));
     triggerAlertSpy = vi.fn().mockReturnValue(of(mockNotification));
@@ -78,15 +80,21 @@ describe('CourseAlertRulesComponent', () => {
         {
           provide: CourseAlertsService,
           useValue: {
+            // Like an Angular resource: reading the value of one that failed throws.
             createRulesResource: (): {
-              value: typeof rules;
+              value: () => CourseAlertRuleView[] | undefined;
+              hasValue: () => boolean;
               isLoading: () => boolean;
-              error: () => undefined;
+              error: () => unknown;
               reload: () => void;
             } => ({
-              value: rules,
+              value: (): CourseAlertRuleView[] | undefined => {
+                if (loadFailure()) throw new Error('The resource is in error');
+                return rules();
+              },
+              hasValue: (): boolean => !loadFailure() && rules() !== undefined,
               isLoading: (): boolean => false,
-              error: (): undefined => undefined,
+              error: loadFailure,
               reload: (): void => {
                 reloadSpy();
               },
@@ -107,6 +115,15 @@ describe('CourseAlertRulesComponent', () => {
     expect(component.thresholdPercent()).toBe('25');
     expect(host().textContent).toContain('Alertas Tempranas de Inactividad');
     expect(host().textContent).toContain('Activa');
+  });
+
+  it('shows the load error instead of breaking when the rules cannot be read', async () => {
+    loadFailure.set(new Error('down'));
+    await create(true);
+
+    expect(host().querySelector('generic-callout')).not.toBeNull();
+    expect(host().querySelector('form')).toBeNull();
+    expect(component.inactivityRule()).toBeNull();
   });
 
   it('saves alert rule when clicking save button', async () => {

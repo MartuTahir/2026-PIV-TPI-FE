@@ -3,14 +3,19 @@ import { Injectable, Signal, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { CourseAlertRuleView, UpsertCourseAlertRuleRequest } from '../models/course-alerts.model';
 import { UserNotification } from '../models/notification.model';
 
-const ALERTS_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
+/**
+ * Bodies keep the snake_case of the wire. The alert rules card reports every failure itself (the
+ * load callout, the save and trigger toasts), so the global toast is skipped. A new context per
+ * call, because the interceptor writes to it.
+ */
+function alertsRequestOptions(): { context: HttpContext } {
+  return { context: skipErrorToast(new HttpContext().set(SKIP_CASE_CONVERSION, true)) };
+}
 
 /**
  * Service managing course alert rules and manual trigger actions for professors.
@@ -26,7 +31,7 @@ export class CourseAlertsService {
   getRules(courseId: string): Observable<CourseAlertRuleView[]> {
     return this.http.get<CourseAlertRuleView[]>(
       `/notifications/courses/${encodeURIComponent(courseId)}/alert-rules`,
-      ALERTS_REQUEST_OPTIONS,
+      alertsRequestOptions(),
     );
   }
 
@@ -43,7 +48,7 @@ export class CourseAlertsService {
       }
       return {
         url: `/notifications/courses/${encodeURIComponent(id)}/alert-rules`,
-        context: ALERTS_REQUEST_OPTIONS.context,
+        context: alertsRequestOptions().context,
       };
     });
   }
@@ -55,7 +60,7 @@ export class CourseAlertsService {
     return this.http.put<CourseAlertRuleView, UpsertCourseAlertRuleRequest>(
       `/notifications/courses/${encodeURIComponent(courseId)}/alert-rules`,
       req,
-      ALERTS_REQUEST_OPTIONS,
+      alertsRequestOptions(),
     );
   }
 
@@ -66,7 +71,7 @@ export class CourseAlertsService {
     return this.http.post<UserNotification, Record<string, never>>(
       `/notifications/courses/${encodeURIComponent(courseId)}/alert-rules/trigger`,
       {},
-      ALERTS_REQUEST_OPTIONS,
+      alertsRequestOptions(),
     );
   }
 }
