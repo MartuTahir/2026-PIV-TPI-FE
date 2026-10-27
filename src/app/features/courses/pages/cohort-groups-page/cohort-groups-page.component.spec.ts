@@ -134,6 +134,9 @@ describe('CohortGroupsPageComponent', () => {
   it('renders groups and selects first group by default', () => {
     expect(component.groups().length).toBe(2);
     expect(component.selectedGroupId()).toBe('group-1');
+    // The page shows its own error state for both reads: no global toast.
+    expect(serviceMock.listGroups.mock.calls[0][1]).toEqual({ quiet: true });
+    expect(serviceMock.listStudents.mock.calls[0][3]).toEqual({ quiet: true });
   });
 
   it('lists the groups in the side navigator and marks the selected one', () => {
@@ -228,7 +231,9 @@ describe('CohortGroupsPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('app-cohort-groups-navigator')).not.toBeNull();
-    expect(compiled.textContent).toContain('No se pudieron cargar los estudiantes');
+    expect(compiled.querySelector('app-error-state')?.textContent).toContain(
+      'No se pudieron cargar los estudiantes',
+    );
     expect(compiled.querySelector('app-cohort-group-members-manager')).toBeNull();
   });
 
@@ -254,6 +259,16 @@ describe('CohortGroupsPageComponent', () => {
     expect(compiled.querySelector('app-cohort-group-members-manager')).not.toBeNull();
     expect(component.selectedGroupId()).toBe('group-2');
     expect(component.search()).toBe('ada');
+  });
+
+  it('reports failed membership changes in one callout, with the requests quiet', () => {
+    serviceMock.addStudentToGroup.mockReturnValue(throwError(() => new Error('PUT failed')));
+
+    component.addParticipants(['enrollment-1', 'enrollment-2']);
+
+    expect(serviceMock.addStudentToGroup).toHaveBeenCalledTimes(2);
+    expect(serviceMock.addStudentToGroup.mock.calls[0][3]).toEqual({ quiet: true });
+    expect(component.actionError()).not.toBe('');
   });
 
   it('opens the delete confirmation from the group actions menu', () => {
