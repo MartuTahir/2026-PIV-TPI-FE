@@ -2383,6 +2383,45 @@ describe('ArcadeWalkwayComponent', () => {
     expect(walkway.sign()?.index).toBe(1);
   });
 
+  it('keeps a text being written when Escape is pressed on the machine outside its pad', () => {
+    const open: StudentQuestion = {
+      itemVersionId: 40,
+      statement: 'Explicá TCP',
+      type: 'OPEN_ANSWER',
+      points: 0,
+      payload: {},
+    };
+    const host = render();
+    fixture.componentRef.setInput('questions', [open]);
+    fixture.detectChanges();
+    standAt(0);
+    walkway.interact();
+    fixture.detectChanges();
+    expect(walkway.machineIndex()).toBe(0);
+    const parchment = host.querySelector<HTMLTextAreaElement>('.machine-dialog textarea')!;
+    parchment.value = 'TCP confirma';
+    parchment.dispatchEvent(new Event('input', { bubbles: true }));
+    const escapeOnTools = (): void => {
+      host
+        .querySelector('.machine-tools button')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    escapeOnTools();
+
+    expect(walkway.machineIndex()).toBe(0);
+    expect(host.querySelector<HTMLTextAreaElement>('.machine-dialog textarea')?.value).toBe(
+      'TCP confirma',
+    );
+
+    parchment.value = '';
+    parchment.dispatchEvent(new Event('input', { bubbles: true }));
+    escapeOnTools();
+
+    expect(walkway.machineIndex()).toBeNull();
+  });
+
   it('puts the question sign away when an answer leaves a machine (HU74)', () => {
     const open: StudentQuestion = {
       itemVersionId: 40,

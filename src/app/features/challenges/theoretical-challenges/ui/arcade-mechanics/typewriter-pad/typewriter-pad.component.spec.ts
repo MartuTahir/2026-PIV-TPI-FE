@@ -161,13 +161,18 @@ describe('TypewriterPadComponent', () => {
     expect(closed).toBe(1);
   });
 
-  it('does not close on Escape while there is text', () => {
+  it('does not close on Escape while there is text, nor lets the machine close on it', () => {
     render();
+    const machine = vi.fn();
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', machine);
 
     type('a');
+    machine.mockClear();
     press('Escape');
 
     expect(closed).toBe(0);
+    expect(fixture.componentInstance.holdsText()).toBe(true);
+    expect(machine).not.toHaveBeenCalled();
   });
 
   it('closes from the "Volver" button', () => {

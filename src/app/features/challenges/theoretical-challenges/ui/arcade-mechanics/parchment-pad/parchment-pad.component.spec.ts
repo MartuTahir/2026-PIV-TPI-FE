@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -87,10 +88,24 @@ describe('ParchmentPadComponent', () => {
     expect(host.querySelector('.saved')!.textContent).toContain('Escribí algo antes de sellar');
   });
 
-  it('leaves on Escape without confirming', () => {
+  it('keeps a text being written on Escape, and the machine around it does not close either', () => {
     render();
+    const machine = vi.fn();
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', machine);
 
     write('a medio escribir');
+    pressKey('Escape');
+
+    expect(closed).toBe(0);
+    expect(field().value).toBe('a medio escribir');
+    expect(fixture.componentInstance.holdsText()).toBe(true);
+    expect(machine).not.toHaveBeenCalled();
+    expect(confirmed).toEqual([]);
+  });
+
+  it('leaves on Escape when nothing new was written', () => {
+    render({ value: 'respuesta guardada' });
+
     pressKey('Escape');
 
     expect(closed).toBe(1);

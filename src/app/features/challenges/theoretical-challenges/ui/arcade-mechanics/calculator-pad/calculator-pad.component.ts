@@ -265,6 +265,20 @@ export class CalculatorPadComponent {
     });
   }
 
+  /**
+   * Whether the display holds a number that Escape clears instead of leaving: the machine does not
+   * close on it either, so the number is never thrown away with the machine by a key.
+   * @returns true while a number is on an open pad
+   */
+  holdsText(): boolean {
+    return !this.locked() && this.display() !== EMPTY;
+  }
+
+  /** Puts the keyboard back on the pad. */
+  focus(): void {
+    this.field().nativeElement.focus({ preventScroll: true });
+  }
+
   /** Sends the number on the display, as "=" or Enter do: the "Entregar" button of the machine calls it. */
   send(): void {
     this.confirmAnswer();
@@ -294,11 +308,13 @@ export class CalculatorPadComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.isComposing) return;
     this.sound.unlock();
-    // Escape always leaves: the student is never trapped in a locked pad.
+    // Escape always leaves: the student is never trapped in a locked pad. With a number on the
+    // display it clears it first; the pad answers Escape itself, so the machine does not close too.
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (this.locked() || this.display() === EMPTY) this.dismissed.emit();
-      else this.act('clear');
+      event.stopPropagation();
+      if (this.holdsText()) this.act('clear');
+      else this.dismissed.emit();
       return;
     }
     const k = keyFor(event.key);
