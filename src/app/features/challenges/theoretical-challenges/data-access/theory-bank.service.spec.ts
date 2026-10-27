@@ -42,14 +42,21 @@ describe('TheoryBankService', () => {
   });
 
   it('asks the backend for one page, and only sends the type when there is a filter', () => {
-    expect(bankPageRequest({ page: 0, size: 10 })).toEqual({
-      url: '/theoretical-challenge/items',
-      params: { page: 0, size: 10 },
+    const { context: _first, ...first } = bankPageRequest({ page: 0, size: 10 });
+    expect(first).toEqual({ url: '/theoretical-challenge/items', params: { page: 0, size: 10 } });
+    const { context: _filtered, ...filtered } = bankPageRequest({
+      type: 'NUMERIC',
+      page: 2,
+      size: 50,
     });
-    expect(bankPageRequest({ type: 'NUMERIC', page: 2, size: 50 })).toEqual({
+    expect(filtered).toEqual({
       url: '/theoretical-challenge/items',
       params: { page: 2, size: 50, type: 'NUMERIC' },
     });
+  });
+
+  it('lists the bank without the global toast, since every screen shows a failed listing', () => {
+    expect(bankPageRequest({ page: 0, size: 10 }).context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('asks for nothing until the bank page says how many questions fit', () => {
@@ -187,12 +194,22 @@ describe('TheoryBankService', () => {
     };
 
     service.getItem(42).subscribe();
-    expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42', expect.anything());
+    const getOptions = httpStub.get.mock.calls.at(-1)?.[1] as { context: HttpContext };
+    expect(getOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.createItem(request, 'course-1').subscribe();
-    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request, {
-      params: { cohortId: 'course-1' },
-    });
+    expect(httpStub.post).toHaveBeenCalledWith(
+      '/theoretical-challenge/items',
+      request,
+      expect.anything(),
+    );
+    const createOptions = httpStub.post.mock.calls.at(-1)?.[2] as {
+      params: Record<string, string>;
+      context: HttpContext;
+    };
+    expect(createOptions.params).toEqual({ cohortId: 'course-1' });
+    expect(createOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.updateItem(42, request).subscribe();
     expect(httpStub.put).toHaveBeenCalledWith(
@@ -217,6 +234,16 @@ describe('TheoryBankService', () => {
 
     service.deleteItem(42).subscribe();
     expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+  });
+
+  it('reads every page of a filter without the global toast, since the drawer shows it', () => {
+    const service = TestBed.inject(TheoryBankService);
+    httpStub.get.mockReturnValueOnce(of({ content: [], totalPages: 1 }));
+
+    service.fetchAll({ category: 'NONE' }).subscribe();
+
+    const options = httpStub.get.mock.calls.at(-1)?.[1] as { context: HttpContext };
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('resets filters and page to default values', () => {
