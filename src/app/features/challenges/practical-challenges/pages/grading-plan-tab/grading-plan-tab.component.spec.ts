@@ -169,6 +169,31 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().canSaveChanges()).toBe(true);
   });
 
+  it('asks before a starting point replaces edited evaluations, and loads it when nothing is lost', () => {
+    render();
+    const choose = vi.spyOn(tab(), 'choosePreset').mockImplementation(() => undefined);
+
+    tab().requestPreset('preset-a');
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    choose.mockClear();
+
+    tab().changeItem(0, { minimum: 50 });
+    tab().requestPreset('preset-a');
+    expect(choose).not.toHaveBeenCalled();
+    expect(tab().pendingPreset()).toBe('preset-a');
+
+    // Cancelled: the edits stay and the select shows the starting point in force again.
+    tab().cancelPreset();
+    expect(tab().pendingPreset()).toBeNull();
+    expect(tab().presetChoice()).toBe(tab().presetKey());
+    expect(tab().isDirty()).toBe(true);
+
+    tab().requestPreset('preset-a');
+    tab().confirmPreset();
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    expect(tab().pendingPreset()).toBeNull();
+  });
+
   it('has nothing to save when the stored plan is untouched', () => {
     render(stateOf(documentOf([item('correctness', 100)])));
     expect(tab().canSaveChanges()).toBe(false);

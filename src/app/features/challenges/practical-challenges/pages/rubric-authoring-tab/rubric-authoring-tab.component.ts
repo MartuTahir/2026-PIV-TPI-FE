@@ -172,6 +172,19 @@ interface EvaluatorFailure {
       } @else if (showLlm()) {
         <app-llm-grading-rubric-tab [challengeId]="challengeId()" (saved)="llmRubricSaved()" />
       } @else if (isReady()) {
+        @if (conflictNotice()) {
+          <generic-callout tone="warning" [title]="'rubricAuthoring.conflictNotice.title' | t">
+            <p>{{ 'rubricAuthoring.conflictNotice.body' | t }}</p>
+            <div action class="conflict-actions">
+              <generic-button variant="secondary" size="sm" (click)="loadCurrentRubric()">
+                {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
+              </generic-button>
+              <generic-button variant="quiet" size="sm" (click)="conflictNotice.set(false)">
+                {{ 'rubricAuthoring.gradingPlan.conflictKeep' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
         <app-rubric-editor
           [document]="service.document.value()!"
           [catalog]="service.catalog.value()!"
@@ -241,6 +254,12 @@ interface EvaluatorFailure {
 
     .evaluator {
       display: grid;
+      gap: 0.5rem;
+    }
+
+    .conflict-actions {
+      display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
 
@@ -383,6 +402,8 @@ export class RubricAuthoringTabComponent {
 
   /** Outcome of the last dry run for the rubric on screen. */
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);
+  /** The rubric changed while it was edited: the teacher chooses what to keep. */
+  readonly conflictNotice = signal(false);
   readonly isReady = computed(
     () => this.service.document.hasValue() && this.service.catalog.hasValue(),
   );
@@ -634,6 +655,12 @@ export class RubricAuthoringTabComponent {
     this.approvalOpen.set(true);
   }
 
+  /** After a conflict: drops the edits and shows the rubric the backend holds now. */
+  loadCurrentRubric(): void {
+    this.conflictNotice.set(false);
+    this.service.document.reload();
+  }
+
   /** Checks the rubric once more and then publishes it. */
   private savePublished(options?: RubricSaveOptions): void {
     const document = this.editor()?.builtDocument();
@@ -657,6 +684,7 @@ export class RubricAuthoringTabComponent {
       .subscribe({
         complete: () => {
           this.saving.set(false);
+          this.conflictNotice.set(false);
           // A published document is a new version of the challenge: no library profile is in force.
           this.library.current.reload();
           if (!options?.quietSuccess) this.toast.success(this.i18n.t('rubricAuthoring.saved'));
@@ -679,9 +707,9 @@ export class RubricAuthoringTabComponent {
   private handleSaveError(document: RubricDocument, error: unknown): void {
     this.saving.set(false);
     if (error instanceof RubricWriteError && error.status === 409) {
-      // The rubric changed meanwhile: read it again and show the stored one.
-      this.service.document.reload();
-      this.toast.warning(this.i18n.t('rubricAuthoring.conflict'));
+      // The rubric changed meanwhile. Reading it again would reset the draft and lose the edits:
+      // the teacher chooses between the current version and going on with the draft.
+      this.conflictNotice.set(true);
       return;
     }
     if (error instanceof RubricWriteError && error.issues.length > 0) {

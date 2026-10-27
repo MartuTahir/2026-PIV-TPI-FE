@@ -22685,7 +22685,16 @@
       "placeholder": "Elegí un punto de partida",
       "option": "{{ name }}",
       "custom": "Personalizada",
-      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada."
+      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada.",
+      "replaceConfirm": {
+        "title": "¿Reemplazar las evaluaciones?",
+        "message": "El punto de partida reemplaza todas las evaluaciones del borrador, y se pierden los cambios que no guardaste.",
+        "confirm": "Reemplazar"
+      }
+    },
+    "conflictNotice": {
+      "title": "La rúbrica cambió mientras la editabas",
+      "body": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, volvé a guardar cuando termines."
     },
     "dimensions": {
       "correctness": "Corrección",
@@ -22701,7 +22710,6 @@
     "saving": "Guardando…",
     "saved": "Rúbrica guardada. Aplica a los intentos nuevos.",
     "saveError": "No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.",
-    "conflict": "La rúbrica cambió mientras la editabas. Cargamos la versión actual: revisala y volvé a guardar.",
     "dimensionHints": {
       "correctness": "Qué tanto pesa que la solución pase las pruebas.",
       "performance": "Qué tanto pesa la eficiencia (tiempo y memoria).",

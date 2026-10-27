@@ -193,6 +193,10 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  /** What the "Starting point" select shows: back to the one in force when a change is cancelled. */
+  readonly presetChoice = linkedSignal(() => this.presetKey());
+  /** The level or template that would replace the edited evaluations, until it is confirmed. */
+  readonly pendingPreset = signal<string | null>(null);
   readonly activeView = signal('edit');
   readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
   readonly simulationLoading = signal(false);
@@ -692,6 +696,28 @@ export class GradingPlanTabComponent {
   adjustWeights(): void {
     const draft = this.draft();
     if (draft && !this.saving()) this.edit({ ...draft, items: adjustPlanWeights(draft.items) });
+  }
+
+  /**
+   * A level or a template replaces every evaluation of the draft: with unsaved edits it is asked
+   * first, so they are not lost by a pick in a select.
+   * @param id the level or template picked
+   */
+  requestPreset(id: string): void {
+    if (id === this.presetKey()) return;
+    if (this.isDirty()) this.pendingPreset.set(id);
+    else this.choosePreset(id);
+  }
+
+  confirmPreset(): void {
+    const id = this.pendingPreset();
+    this.pendingPreset.set(null);
+    if (id !== null) this.choosePreset(id);
+  }
+
+  cancelPreset(): void {
+    this.pendingPreset.set(null);
+    this.presetChoice.set(this.presetKey());
   }
 
   choosePreset(id: string): void {

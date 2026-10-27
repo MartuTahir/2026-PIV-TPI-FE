@@ -22685,7 +22685,16 @@
       "placeholder": "Choose a starting point",
       "option": "{{ name }}",
       "custom": "Custom",
-      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom."
+      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom.",
+      "replaceConfirm": {
+        "title": "Replace the evaluations?",
+        "message": "The starting point replaces every evaluation of the draft, and the changes you did not save are lost.",
+        "confirm": "Replace"
+      }
+    },
+    "conflictNotice": {
+      "title": "The rubric changed while you were editing it",
+      "body": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, save again when you are done."
     },
     "dimensions": {
       "correctness": "Correctness",
@@ -22701,7 +22710,6 @@
     "saving": "Saving…",
     "saved": "Rubric saved. It applies to new attempts.",
     "saveError": "The rubric could not be saved. Check the values and try again.",
-    "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
     "dimensionHints": {
       "correctness": "How much it matters that the solution passes the tests.",
       "performance": "How much efficiency (time and memory) matters.",

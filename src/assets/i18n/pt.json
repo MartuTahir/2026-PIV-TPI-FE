@@ -22627,7 +22627,16 @@
       "placeholder": "Escolha um ponto de partida",
       "option": "{{ name }}",
       "custom": "Personalizado",
-      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada."
+      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada.",
+      "replaceConfirm": {
+        "title": "Substituir as avaliações?",
+        "message": "O ponto de partida substitui todas as avaliações do rascunho, e as alterações que você não salvou são perdidas.",
+        "confirm": "Substituir"
+      }
+    },
+    "conflictNotice": {
+      "title": "A rubrica mudou enquanto você a editava",
+      "body": "Alguém salvou outra versão. Se você carregar a versão atual, perde as alterações que fez. Se continuar editando, salve de novo quando terminar."
     },
     "dimensions": {
       "correctness": "Correção",
@@ -22643,7 +22652,6 @@
     "saving": "Salvando…",
     "saved": "Rubrica salva. Aplica-se a novas tentativas.",
     "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
-    "conflict": "A rubrica mudou enquanto você a editava. Carregamos a versão atual: revise-a e salve-a novamente.",
     "dimensionHints": {
       "correctness": "O quanto pesa a solução passar nos testes.",
       "performance": "Quanto pesa a eficiência (tempo e memória).",
