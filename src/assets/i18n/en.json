@@ -28710,6 +28710,7 @@
       "title": "Grade preview",
       "pending": "Unapplied changes",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "With these points the total grade would be {{ to }}.",
       "passingGained": "With this change the grade becomes passing.",
       "passingLost": "With this change the grade becomes failing.",
       "noChanges": "No changes to the points.",

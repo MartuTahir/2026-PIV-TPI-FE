@@ -196,6 +196,23 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).toContain('Cambios sin aplicar');
   });
 
+  it('previews where the total lands on the first correction, when nothing is graded yet (D-I)', async () => {
+    const ungraded = reviewBody();
+    (ungraded['questions'] as Record<string, unknown>[]).forEach(question => {
+      question['points_obtained'] = null;
+      question['outcome'] = null;
+    });
+    ungraded['effective_grade'] = null;
+    await open(ungraded);
+
+    ui().typePoints(1, '45');
+    ui().typePoints(2, '30');
+    fixture.detectChanges();
+
+    expect(text()).toContain('Con estos puntajes la nota total quedaría en 75,00.');
+    expect(text()).not.toContain('Sin cambios en los puntajes.');
+  });
+
   it('keeps the grade still and warns when the grade is adjusted by hand', async () => {
     await open(reviewBody({ manually_adjusted: true }));
 

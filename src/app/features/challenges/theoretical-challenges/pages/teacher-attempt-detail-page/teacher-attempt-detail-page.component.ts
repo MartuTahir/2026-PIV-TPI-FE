@@ -94,7 +94,8 @@ export const studentNameOf = (state: unknown): string | null => {
 
 /** The line the preview shows: from and to in the scale, the difference and the approval change. */
 interface PreviewLine {
-  readonly from: number;
+  /** Null on the first correction: there is no grade yet to compare with. */
+  readonly from: number | null;
   readonly to: number;
   readonly delta: number;
   readonly passing: PassingCrossing;
@@ -325,15 +326,19 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             }
             @if (previewLine(); as line) {
               <p class="preview-line" aria-live="polite">
-                {{
-                  'teacherAttempt.preview.change'
-                    | t
-                      : {
-                          from: scaleLabel(line.from),
-                          to: scaleLabel(line.to),
-                          delta: signed(line.delta),
-                        }
-                }}
+                @if (line.from === null) {
+                  {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
+                } @else {
+                  {{
+                    'teacherAttempt.preview.change'
+                      | t
+                        : {
+                            from: scaleLabel(line.from),
+                            to: scaleLabel(line.to),
+                            delta: signed(line.delta),
+                          }
+                  }}
+                }
               </p>
               @if (line.passing === 'GAINED') {
                 <p>{{ 'teacherAttempt.preview.passingGained' | t }}</p>
@@ -785,6 +790,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       return shown === null ? null : { from: shown, to: shown, delta: 0, passing: null };
     }
     const { before, after, delta, passing } = this.preview();
+    // First correction: nothing graded yet, so show where the total would land instead of a change.
+    if (before === null && after !== null) {
+      return { from: null, to: after, delta: 0, passing: null };
+    }
     return before === null || after === null || delta === null
       ? null
       : { from: before, to: after, delta, passing };

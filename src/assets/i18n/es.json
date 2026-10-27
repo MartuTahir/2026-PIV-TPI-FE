@@ -28710,6 +28710,7 @@
       "title": "Vista previa de la nota",
       "pending": "Cambios sin aplicar",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "Con estos puntajes la nota total quedaría en {{ to }}.",
       "passingGained": "Con este cambio la nota pasa a aprobado.",
       "passingLost": "Con este cambio la nota pasa a desaprobado.",
       "noChanges": "Sin cambios en los puntajes.",
