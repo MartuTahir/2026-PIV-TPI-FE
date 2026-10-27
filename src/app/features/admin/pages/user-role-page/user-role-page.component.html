@@ -1,19 +1,22 @@
 @if (embedded()) {
-  <app-side-panel
-    [heading]="'admin.userRole.title' | t"
-    [subtitle]="userName()"
-    [closeDisabled]="loading()"
+  <generic-drawer
+    [open]="true"
+    side="right"
+    size="md"
+    [title]="'admin.userRole.title' | t"
+    [subtitle]="userName() ?? ''"
     [closeLabel]="'admin.userRole.closeLabel' | t"
+    [dismissable]="!loading()"
     (closed)="cancelled.emit()"
   >
     <ng-container [ngTemplateOutlet]="picker" />
-    <ng-container ngProjectAs="[panelActions]">
+    <div footer class="drawer-actions">
       <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
         {{ 'common.actions.cancel' | t }}
       </generic-button>
       <ng-container [ngTemplateOutlet]="saveButton" />
-    </ng-container>
-  </app-side-panel>
+    </div>
+  </generic-drawer>
 } @else {
   <div class="page">
     <generic-card padding="md" class="card">

@@ -154,10 +154,11 @@ export class TopbarComponent {
     effect(() => {
       const hasChat = this.hasChat();
       this.chatPanel.setAvailable(hasChat);
-      if (hasChat) {
-        this.getChatPolling().start();
+      const polling = hasChat ? this.getChatPolling() : this.chatPolling;
+      if (polling?.sessionOpen()) {
+        polling.start();
       } else {
-        this.chatPolling?.stop();
+        polling?.stop();
       }
     });
 

@@ -214,6 +214,31 @@ export function gradeProgress(
   };
 }
 
+/** The challenges of a grade, split by whether Motor already has a verdict that closes them. */
+export interface GradeChallengeGroups {
+  /** Passed or failed: someone or something already graded them. */
+  readonly graded: readonly GradeChallengeProgress[];
+  /** Pending a correction, not delivered, or delivered without a verdict yet. */
+  readonly ungraded: readonly GradeChallengeProgress[];
+}
+
+/** Splits the challenges into graded and not graded, keeping the order Motor sent them in. */
+export function splitGradeChallenges(
+  challenges: readonly GradeChallengeProgress[],
+): GradeChallengeGroups {
+  const isGraded = (challenge: GradeChallengeProgress): boolean =>
+    challenge.verdict === 'PASSED' || challenge.verdict === 'FAILED';
+  return {
+    graded: challenges.filter(isGraded),
+    ungraded: challenges.filter(challenge => !isGraded(challenge)),
+  };
+}
+
+/** Whether the student never delivered the challenge: Motor counted no attempt at all. */
+export function isChallengeNotDelivered(challenge: GradeChallengeProgress): boolean {
+  return challenge.verdict === null && challenge.attemptsUsed === 0;
+}
+
 /** Maps the attendance history; `null` when the read brought nothing. */
 export function attendanceProgress(
   history: AttendanceMyHistory | null | undefined,

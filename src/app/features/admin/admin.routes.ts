@@ -234,6 +234,15 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Sistemas' },
       },
+      {
+        path: 'ai-consumption/credits',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { sectionTitle: 'Créditos' },
+      },
       // 06-ingestion-monitor reads the platform-only freshness endpoint; a scoped ADMIN cannot open
       // it from an organization context. The events of one source have their own path.
       {

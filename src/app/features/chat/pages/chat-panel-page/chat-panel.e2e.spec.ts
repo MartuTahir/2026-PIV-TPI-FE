@@ -259,7 +259,14 @@ describe('Chat panel (student, end to end)', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
         {
           provide: TokenStoreService,
-          useValue: { userId: signal('me'), roles: actorRoles },
+          useValue: {
+            userId: signal('me'),
+            roles: actorRoles,
+            isAuthenticated: signal(true),
+            mustChangePassword: signal(false),
+            onboardingPending: signal(false),
+            termsReacceptanceRequired: signal(false),
+          },
         },
         {
           provide: ToastService,

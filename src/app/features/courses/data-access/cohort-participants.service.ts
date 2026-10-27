@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 
 import {
   AssignParticipantGroupRequest,
@@ -10,8 +11,10 @@ import {
   COHORT_PARTICIPANT_GROUP_ENDPOINT,
   COHORT_PARTICIPANT_ROLE_ENDPOINT,
   COHORT_PARTICIPANTS_ENDPOINT,
+  COHORT_PROFESSOR_ENDPOINT,
   CohortParticipant,
   CohortParticipantPageResponse,
+  UpdateCohortProfessorStatusRequest,
 } from './cohort-participant.models';
 
 /**
@@ -79,6 +82,34 @@ export class CohortParticipantsService {
       '{cohortId}',
       encodeURIComponent(cohortId),
     ).replace('{participantId}', encodeURIComponent(participantId));
+
+    // The page shows the failure in one toast of its own, so the global one is skipped.
+    return this.httpService.patch<CohortParticipant>(endpoint, payload, {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
+   * Withdraws or reactivates a teaching-staff assignment (professor, read-only professor or
+   * manager). Calls `PATCH /course/course-cohorts/{cohortId}/professors/{professorId}`, where
+   * `professorId` is the participant `id` of that assignment.
+   */
+  updateProfessorStatus(
+    cohortId: string,
+    professorId: string,
+    payload: UpdateCohortProfessorStatusRequest,
+  ): Observable<CohortParticipant> {
+    if (!cohortId) {
+      return throwError(() => new Error('Falta el identificador del curso.'));
+    }
+    if (!professorId) {
+      return throwError(() => new Error('Falta el identificador del participante.'));
+    }
+
+    const endpoint = COHORT_PROFESSOR_ENDPOINT.replace(
+      '{cohortId}',
+      encodeURIComponent(cohortId),
+    ).replace('{professorId}', encodeURIComponent(professorId));
 
     return this.httpService.patch<CohortParticipant>(endpoint, payload);
   }

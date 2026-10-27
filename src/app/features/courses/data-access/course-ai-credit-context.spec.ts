@@ -77,8 +77,8 @@ describe('professor credit query context', () => {
       'US$ 900.719.925.474.099.312.345,00000001',
     );
     expect(courseCreditUsd(null, i18n)).toBe('Sin datos');
-    expect(courseCreditDomain('authoring', i18n)).toBe('Copiloto de autoría');
-    expect(courseCreditDomain('practical_grader', i18n)).toBe('Corrector de desafíos prácticos');
+    expect(courseCreditDomain('authoring', i18n)).toBe('Generador prácticos');
+    expect(courseCreditDomain('practical_grader', i18n)).toBe('Evaluador Práctico');
     expect(courseCreditDomain(null, i18n)).toBe('Sin funcionalidad informada');
     expect(courseCreditDomain('future', i18n)).toBe('Otro dominio');
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 403 }))).toBe(false);

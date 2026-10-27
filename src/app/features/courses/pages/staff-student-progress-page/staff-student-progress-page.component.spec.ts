@@ -382,6 +382,15 @@ describe('StaffStudentProgressPageComponent', () => {
     });
   });
 
+  it('offers the help of the screen in the header, beside the title and not inside it', async () => {
+    await open();
+    const hint = harness.routeNativeElement!.querySelector('app-help-hint');
+
+    expect(hint?.querySelector('button[aria-haspopup="dialog"]')).not.toBeNull();
+    expect(hint?.closest('.actions')).not.toBeNull();
+    expect(hint?.closest('generic-title, h1')).toBeNull();
+  });
+
   describe('back link', () => {
     const href = (): string | null =>
       harness.routeNativeElement!.querySelector('app-back-link a')?.getAttribute('href') ?? null;

@@ -75,6 +75,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           useValue: {
             courseCohortId: signal(COURSE_ID),
             sections: signal([]),
+            roadmapStatus: signal('ready'),
             open: (): void => undefined,
           },
         },

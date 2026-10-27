@@ -234,9 +234,15 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
   });
 
-  it('renders as standard page without viewport constraint so scrolling is handled by the screen', () => {
+  it('fills the viewport height with market-fixed-viewport layout and compact notice', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.getAttribute('data-market-viewport')).toBeNull();
-    expect(el.querySelector('.auctions-page')).toBeTruthy();
+    expect(el.getAttribute('data-market-viewport')).toBe('');
+    const page = el.querySelector('.auctions-page');
+    expect(page).toBeTruthy();
+    expect(page?.hasAttribute('fitfill')).toBe(true);
+
+    const callout = el.querySelector('aside.filters generic-callout');
+    expect(callout?.getAttribute('density')).toBe('compact');
+    expect(callout?.getAttribute('tone')).toBe('info');
   });
 });

@@ -29,9 +29,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
-import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
+import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import { type UserNotification } from '../../data-access/models/notification.model';
@@ -117,7 +117,6 @@ interface PeekState {
     NotificationIconComponent,
     TPipe,
   ],
-  providers: [UserLookupService],
   templateUrl: './notification-bell.component.html',
   styleUrl: './notification-bell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,7 +124,7 @@ interface PeekState {
 export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
   private readonly i18n = inject(I18nPort);
-  private readonly names = inject(UserLookupService);
+  private readonly names = inject(ChatPeopleNamesService);
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
@@ -247,8 +246,7 @@ export class NotificationBellComponent {
 
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
-    const person = authorId ? this.names.users().get(authorId) : undefined;
-    const lookedUp = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const lookedUp = this.names.nameOf(authorId);
     const name = this.notices.nameFor(authorId) ?? lookedUp;
     const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
     if (name && isPlaceholderPersonName(title)) return name;

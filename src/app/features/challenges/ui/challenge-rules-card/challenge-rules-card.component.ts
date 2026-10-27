@@ -23,6 +23,7 @@ import {
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_ITEM_EFFECTS,
@@ -65,6 +66,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericSwitch,
     NumberStepperComponent,
     TPipe,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-rules-card.component.html',
   styleUrl: './challenge-rules-card.component.css',
@@ -129,14 +131,6 @@ export class ChallengeRulesCardComponent {
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly gradingHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`challengeCreate.rules.gradingHelp.${this.settings().gradingMode}`);
-  });
-  readonly roundingHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`challengeCreate.rules.roundingHelp.${this.settings().scoreRounding}`);
-  });
   readonly xpHint = computed(() => {
     this.i18n.lang();
     const baseXp = this.context().baseXp;
@@ -331,6 +325,8 @@ export class ChallengeRulesCardComponent {
     }
   });
 
+  /** The AI block shows its reason on screen instead of in the field help while it cannot be used. */
+  readonly aiNotice = computed(() => this.aiLocked() || this.aiPermission() !== 'allowed');
   readonly aiHintText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.aiHintKey());

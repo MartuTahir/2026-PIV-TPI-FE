@@ -29,6 +29,8 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /** Read-only challenge preview: the Motor preview endpoint accepts teaching and management. */
+  previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`, staff-only:
    * `roadmap.challenge.read` plus course ownership). Students never ask for it.

@@ -297,8 +297,10 @@ describe('ChallengeCreatePageComponent', () => {
       expect(root.querySelector('generic-date-field')).toBeNull();
       expect(root.querySelector('generic-time-field')).toBeNull();
 
-      expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
-      expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
+      expect(
+        root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+      ).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 
@@ -440,10 +442,12 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(root.querySelector('.title-row app-help-hint')).toBeNull();
     expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
-    expect(root.querySelectorAll('app-challenge-definition-card .ch-tip').length).toBeGreaterThan(
-      0,
-    );
-    expect(root.querySelectorAll('app-challenge-rules-card .ch-tip').length).toBeGreaterThan(0);
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
+    expect(
+      root.querySelectorAll('app-challenge-rules-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
   });
   it('prepares the practical destination separately from Motor metadata and opens the editor', () => {
     fillRequired('Programming');
@@ -901,8 +905,10 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('renders help on the two new card headers', () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
-    expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
+    expect(
+      root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+    ).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {

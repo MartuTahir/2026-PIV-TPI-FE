@@ -282,26 +282,21 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);
   });
 
-  it('offers view, settings, unit rules, visibility and delete for each section', () => {
+  it('offers view, settings, visibility and delete for each section', () => {
     const items = fixture.componentInstance.sectionActionItems(SECTION);
 
-    expect(items.map(item => item.id)).toEqual([
-      'view',
-      'settings',
-      'unit-rules',
-      'visibility',
-      'delete',
-    ]);
-    expect(items.find(item => item.id === 'unit-rules')?.label).toBe('Reglas de la unidad');
+    expect(items.map(item => item.id)).toEqual(['view', 'settings', 'visibility', 'delete']);
     expect(items.find(item => item.id === 'visibility')?.label).toBe('Ocultar');
     expect(
       fixture.componentInstance

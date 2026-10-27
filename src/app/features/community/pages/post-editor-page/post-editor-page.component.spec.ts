@@ -330,7 +330,7 @@ describe('PostEditorPageComponent', () => {
     expect(queryComponent.selectedForumId()).toBe('f-1');
   });
 
-  it('submits a valid QUESTION, invokes service, toasts success, and navigates to the created question', () => {
+  it('submits a valid QUESTION, invokes service, toasts success, and navigates to the forum feed', () => {
     const payload: SubmitPostEvent = {
       forumId: 'f-1',
       postType: 'QUESTION',
@@ -355,13 +355,9 @@ describe('PostEditorPageComponent', () => {
       expect.stringContaining('pregunta ha sido publicada'),
     );
 
-    expect(routerMock.navigate).toHaveBeenCalledWith([
-      '/courses',
-      'cohort-100',
-      'community',
-      'posts',
-      'post-1',
-    ]);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+      queryParams: { foro: 'f-1' },
+    });
   });
 
   it('submits a valid CHALLENGE_RESOLUTION with challengeId, and toasts resolution message', () => {
@@ -563,7 +559,7 @@ describe('PostEditorPageComponent', () => {
       expect(routerMock.navigate).not.toHaveBeenCalled();
     });
 
-    it('tells the host when the post is published, then opens it as on the page', () => {
+    it('tells the host when the post is published, then opens the feed as on the page', () => {
       const published = vi.fn();
       component.published.subscribe(published);
 
@@ -577,13 +573,9 @@ describe('PostEditorPageComponent', () => {
       });
 
       expect(published).toHaveBeenCalledTimes(1);
-      expect(routerMock.navigate).toHaveBeenCalledWith([
-        '/courses',
-        'cohort-100',
-        'community',
-        'posts',
-        'post-1',
-      ]);
+      expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+        queryParams: { foro: 'f-1' },
+      });
     });
   });
 

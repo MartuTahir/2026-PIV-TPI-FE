@@ -83,6 +83,43 @@ describe('ResultSummaryComponent', () => {
     expect(text).toContain('/ 300');
   });
 
+  it('shows signed XP modifiers, explains a zero-gain boost, and omits zero adjustments', () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 99,
+      rows: [
+        { rowId: 'criterion-tests', xpAwarded: 40 },
+        { rowId: 'base', xpAwarded: 75 },
+      ],
+      modifiers: [
+        { type: 'AI_ADJUSTMENT', aiUsageScore: 70, bonusXp: 5 },
+        { type: 'CAP', bonusXp: -2 },
+        { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonusXp: 0 },
+        { type: 'AI_ADJUSTMENT', aiUsageScore: 50, bonusXp: 0 },
+        { type: 'CAP', bonusXp: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    const bonuses = [...host.querySelectorAll('.experience-bonuses li')].map(item =>
+      item.textContent?.trim(),
+    );
+    expect(bonuses).toEqual([
+      'Ajuste por uso de IA (70): +5 XP',
+      'Ajuste por tope del desafío: -2 XP',
+      'Se usó el boost de experiencia (2×), pero no sumó XP',
+    ]);
+    expect(host.textContent).toContain('XP base sin desglose por rúbrica: 75');
+  });
+
+  it('keeps the legacy XP summary when the engine breakdown is absent', () => {
+    fixture.componentRef.setInput('experienceBreakdown', null);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.experience-bonuses')).toBeNull();
+    expect(host.textContent).toContain('+275');
+    expect(host.textContent).toContain('/ 300');
+  });
+
   it('draws one segment per evaluation as wide as its points, with the pass mark', () => {
     expect(component.segments().map(segment => segment.width)).toEqual([40, 51.5]);
     expect(host.querySelectorAll('.seg').length).toBe(2);

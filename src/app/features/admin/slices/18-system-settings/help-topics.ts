@@ -8,8 +8,20 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * spec reads, so it does not travel in the bundle.
  */
 export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
-  Record<'overview' | 'organization' | 'region' | 'formats' | 'reportPeriod' | 'gitLink', HelpTopic>
+  Record<
+    'overview' | 'organization' | 'region' | 'formats' | 'reportPeriod' | 'gitLink' | 'globalGit',
+    HelpTopic
+  >
 > = {
+  globalGit: {
+    id: 'globalGit',
+    titleKey: 'admin.settings.globalGit.title',
+    stepKeys: [
+      'admin.settings.help.globalGit.step1',
+      'admin.settings.help.globalGit.step2',
+      'admin.settings.help.globalGit.step3',
+    ],
+  },
   overview: {
     id: 'overview',
     titleKey: 'admin.settings.help.overview.title',

@@ -83,8 +83,8 @@ describe('NotesStripComponent', () => {
       ]);
       fixture.detectChanges();
       expect(styleValue(element, '--note-tile-width')).toBe('calc(var(--space-6) * 2.31)');
-      expect(styleValue(element, '--note-tile-height')).toBe('calc(var(--space-6) * 3)');
-      expect(styleValue(element, '--note-bubble-height')).toBe('calc(var(--space-6) * 1.5)');
+      expect(styleValue(element, '--note-tile-height')).toBe('calc(var(--space-6) * 3.1)');
+      expect(styleValue(element, '--note-bubble-height')).toBe('calc(var(--space-6) * 1.45)');
       for (const tile of element.querySelectorAll('.note-tile')) {
         expect(tile.className).not.toMatch(/note-size-/);
         expect(styleValue(tile.parentElement!, 'flex')).toBe('0 0 var(--note-tile-width)');
@@ -114,7 +114,7 @@ describe('NotesStripComponent', () => {
       { ...tiles[1], note: { ...tiles[1].note!, text: 'x'.repeat(80) } },
     ]);
     fixture.detectChanges();
-    expect(styleValue(element, '--note-overlap')).toBe('calc(var(--space-2) * 2)');
+    expect(styleValue(element, '--note-overlap')).toBe('calc(var(--space-2) * 1.25)');
     const avatars = fixture.debugElement.queryAll(By.directive(GenericAvatar));
     expect(avatars.map(avatar => (avatar.componentInstance as GenericAvatar).size())).toEqual([
       'md',

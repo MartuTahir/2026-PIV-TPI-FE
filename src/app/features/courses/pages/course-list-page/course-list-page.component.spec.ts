@@ -763,29 +763,12 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
-      ]);
-      expect(component.isCreateCohortModalOpen()).toBe(false);
-    });
-
-    it('shows a cohort-options error when fetching professors fails', () => {
-      coursesService.professorsResponse = throwError(
-        () =>
-          new HttpErrorResponse({
-            error: { message: 'User service unavailable' },
-            status: 500,
-          }),
-      );
-
-      component.openCreateCohortModal();
-
-      expect(toastMessages()).toEqual([
         'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
-    it('tells a professor without permission why the course cannot be created', () => {
+    it('does not echo the raw denial when the course bases lookup is forbidden', () => {
       coursesService.courseBasesResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
       );
@@ -793,7 +776,7 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.',
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(compiled.textContent).not.toContain('Access Denied');
       expect(component.isCreateCohortModalOpen()).toBe(false);

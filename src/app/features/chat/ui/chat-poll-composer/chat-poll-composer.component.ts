@@ -85,6 +85,7 @@ export interface ChatPollDraft {
                 type="button"
                 [disabled]="busy()"
                 [attr.aria-label]="'chat.poll.removeOption' | t: { number: index + 1 }"
+                [attr.title]="'chat.poll.removeOption' | t: { number: index + 1 }"
                 (click)="removeOption(index)"
               >
                 <generic-icon name="close" [size]="14" />

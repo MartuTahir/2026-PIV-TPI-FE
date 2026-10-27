@@ -117,6 +117,17 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionHtmlPageEditorPageComponent,
           ),
       },
+      // «Repositorio de GitHub»: the professor chooses what students see of a repository.
+      {
+        path: 'general/sections/:sectionId/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -157,6 +168,22 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId/file',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-file-page/repository-file-page.component').then(
+            m => m.RepositoryFilePageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-viewer-page/repository-viewer-page.component').then(
+            m => m.RepositoryViewerPageComponent,
           ),
       },
       {

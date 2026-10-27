@@ -113,6 +113,15 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(page.incomplete()).toBe(1);
   });
 
+  it('a Golden Set derived for a pack counts a case complete only with every pack key', () => {
+    const cases = [goldenCase(0), { ...goldenCase(1), reference_scores: { ...FULL, TESTING: 70 } }];
+    render({ ...detail('DRAFT', cases), prepared_dimension_keys: ['AUTONOMY', 'TESTING'] });
+
+    expect(page.isComplete(cases[0])).toBe(false);
+    expect(page.isComplete(cases[1])).toBe(true);
+    expect(page.incomplete()).toBe(1);
+  });
+
   it('does not publish with fewer than 3 cases', () => {
     render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
 
