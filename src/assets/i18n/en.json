@@ -10632,6 +10632,7 @@
           },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
+          "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",

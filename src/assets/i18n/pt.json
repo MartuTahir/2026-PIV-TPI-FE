@@ -10593,6 +10593,7 @@
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
           "readOnlyHint": "Somente ADMIN pode editar parâmetros",
+          "notInRegistry": "Sem valor no registro",
           "loading": "Carregando catálogo de parâmetros...",
           "errorTitle": "Erro ao carregar parâmetros",
           "caption": "Catálogo de parâmetros globais",
