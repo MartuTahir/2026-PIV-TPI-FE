@@ -70,10 +70,6 @@
   padding-top: 118px;
 }
 
-.rig.plain {
-  padding-top: 0;
-}
-
 /* The mascot sits behind the top edge of the card, so the card hides its lower body. */
 app-mascot {
   position: absolute;

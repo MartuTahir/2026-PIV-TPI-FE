@@ -110,7 +110,10 @@
           data.availability.status !== 'NOT_ENFORCED' &&
           data.availability.status !== 'CHECK_ON_REQUEST'
         ) {
-          <app-credit-availability [availability]="data.availability" />
+          <app-credit-availability
+            [availability]="data.availability"
+            [showInitialization]="data.availability.status !== 'INITIALIZATION_REQUIRED'"
+          />
         }
         <p>
           {{
@@ -144,7 +147,11 @@
               data.availability.status === 'NOT_ENFORCED' ||
               data.availability.status === 'CHECK_ON_REQUEST'
             ) {
-              <app-credit-availability [availability]="data.availability" />
+              <!-- A course without limits never opens accounts: its "not open yet" says nothing. -->
+              <app-credit-availability
+                [availability]="data.availability"
+                [showInitialization]="data.availability.status !== 'NOT_ENFORCED'"
+              />
             }
           </div>
         </section>

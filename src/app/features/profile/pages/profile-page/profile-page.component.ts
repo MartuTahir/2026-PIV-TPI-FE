@@ -17,7 +17,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
   AppearanceName,
@@ -92,6 +92,9 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+
+/** Tabs the `?tab=` query can select. */
+const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -224,7 +227,6 @@ export class ProfilePageComponent {
 
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
-  protected readonly photoError = signal<string | null>(null);
   protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
   protected readonly bannerBusy = signal(false);
   protected readonly bannerError = signal<string | null>(null);
@@ -391,12 +393,31 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const route = inject(ActivatedRoute);
+    const query = route.snapshot.queryParamMap;
     const requestedTab = query.get('tab');
     this.returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
-    if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
+    if (requestedTab && PROFILE_TAB_IDS.includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
+    // Already on the profile, a link such as the account menu's palette shortcut only changes the
+    // query: the page is reused, so it has to follow the tab it asks for.
+    route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const tab = params.get('tab');
+      if (tab && PROFILE_TAB_IDS.includes(tab)) this.activeTab.set(tab);
+    });
+    // Keep the URL on the visible tab, or the same link would be a no-op the second time.
+    effect(() => {
+      const tab = this.activeTab();
+      if (route.snapshot.queryParamMap.get('tab') === tab) return;
+      untracked(() => {
+        void this.router.navigate([], {
+          queryParams: { tab },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
+    });
 
     // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
     // tab points to a visually hidden sentence for as long as there is news.
@@ -498,11 +519,11 @@ export class ProfilePageComponent {
   protected changePhoto(file: File): void {
     if (this.photoBusy()) return;
     if (!AVATAR_CONTENT_TYPES.includes(file.type)) {
-      this.photoError.set(this.i18n.t('profile.photo.errors.type'));
+      this.toast.error(this.i18n.t('profile.photo.errors.type'));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set(this.i18n.t('profile.photo.errors.size'));
+      this.toast.error(this.i18n.t('profile.photo.errors.size'));
       return;
     }
     this.runPhoto(
@@ -586,7 +607,6 @@ export class ProfilePageComponent {
 
   private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
     this.photoBusy.set(true);
-    this.photoError.set(null);
     request.subscribe({
       next: me => {
         this.photoBusy.set(false);
@@ -596,7 +616,7 @@ export class ProfilePageComponent {
       },
       error: (error: unknown) => {
         this.photoBusy.set(false);
-        this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
+        this.toast.error(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
   }

@@ -536,6 +536,7 @@
         "VALIDATION_DUPLICATE": "Há um dado repetido.",
         "USERS_PASSWORD_TOO_COMMON": "A senha é muito comum: escolha uma mais difícil de adivinhar.",
         "USERS_PASSWORD_MISMATCH": "As senhas não coincidem.",
+        "USERS_PASSWORD_SAME_AS_CURRENT": "A nova senha deve ser diferente da atual.",
         "USERS_CONTAINS_HTML": "O texto não pode incluir código HTML."
       }
     }
@@ -3638,7 +3639,7 @@
       "light": "Claro",
       "style": "Estilo",
       "arcade": "Arcade",
-      "fabio": "Fábio"
+      "fabio": "Sóbrio"
     },
     "login": {
       "title": "Entre no TPI 2026",
@@ -3720,6 +3721,18 @@
       "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abri-lo.",
       "registerTitle": "Convite para {{ role }}",
       "expires": "O link expira em {{ date }}.",
+      "emailLabel": "E-mail institucional",
+      "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",
+      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "photoLegend": "Foto do perfil (opcional)",
+      "choosePhoto": "Escolher foto",
+      "uploadingPhoto": "Subindo…",
+      "removePhoto": "Remover",
+      "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
+      "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
+      "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
+      "invalidPhoto": "Não conseguimos usar essa imagem. Tente com outra em formato JPG, PNG ou WebP.",
       "email": "E-mail do convidado:",
       "firstNames": "Nome",
       "lastNames": "Sobrenome",
@@ -3883,6 +3896,7 @@
       "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
       "confirmPassword": "Confirmar nova senha",
       "passwordMismatch": "As senhas não coincidem.",
+      "passwordSameAsCurrent": "A nova senha deve ser diferente da atual.",
       "updating": "Alterando senha…",
       "submit": "Alterar senha e sair",
       "errorTitle": "Não foi possível alterar a senha",
@@ -12242,6 +12256,7 @@
     "highlightsTitle": "Pontos a considerar",
     "next": "Próximo",
     "continue": "Continuar",
+    "back": "Voltar",
     "providersUnavailable": "Os fornecedores não estão disponíveis agora. Você pode entrar de qualquer maneira.",
     "finishAndEnter": "Concluir e entrar",
     "stepper": {
@@ -13796,7 +13811,7 @@
         "title": "Colunas de créditos por aluno",
         "step1": "Atribuídos: o total de créditos que o aluno recebeu, recargas incluídas. Consumidos: o que já gastou usando IA.",
         "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
-        "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
+        "step3": "Estado: aparece só quando há algo a atender. \"Bloqueado\" significa que não pode usar a IA até resolver; \"Ativa no primeiro uso\" não o impede."
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
@@ -13983,6 +13998,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Descrição completa: {{ name }}",
       "currentCohort": "Você está aqui",
       "inProgress": "Em andamento",
       "active": "Ativo",
@@ -19649,6 +19665,20 @@
       "QUIZ": "Questionário"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Visto",
+    "redo": "Refazer",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/10 · {{ count }} tentativas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/10 · 1 tentativa",
+    "redoWithGrade": "Refazer · {{ score }}/10",
+    "redoWithRetries": "Refazer · {{ count }} tentativas",
+    "redoWithOneRetry": "Refazer · 1 tentativa",
+    "passed": "Aprovado",
+    "passedWithGrade": "Aprovado · {{ score }}/10",
+    "toGrade": "Para corrigir",
+    "pendingReading": "Pendente de leitura",
+    "read": "Lido"
+  },
   "nodeDetail": {
     "read": "Lido",
     "pending": "Pendente",
@@ -19671,11 +19701,13 @@
     "closeViewer": "Fechar material",
     "videoUnsupported": "Seu navegador não pode reproduzir este vídeo. Abra-o em uma nova guia.",
     "pdfLoading": "Carregando o PDF",
+    "viewLoading": "Carregando o material",
     "pdfFailed": "Não foi possível mostrar o PDF aqui. Abra-o em uma nova guia.",
     "download": "Baixar material",
     "downloadNamed": "Baixar material: {{ title }}",
     "htmlLoading": "Carregando a página…",
-    "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes."
+    "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes.",
+    "viewFailed": "Não foi possível exibir o material. Tente novamente em alguns instantes."
   },
   "inventoryLink": {
     "label": "Inventário"
@@ -20096,6 +20128,25 @@
     "difficultyXp": "Concede {{ xp }} XP.",
     "allowedItems": "Itens permitidos no desafio",
     "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
+    "allowedItemsSelectAll": "Selecionar todos",
+    "itemList": {
+      "search": "Buscar por nome",
+      "searchPlaceholder": "Nome do item…",
+      "type": "Tipo de item",
+      "emptyFilter": "Nenhum item corresponde à busca ou ao filtro.",
+      "columns": {
+        "icon": "Item",
+        "name": "Nome",
+        "type": "Tipo",
+        "effect": "Efeito"
+      },
+      "types": {
+        "ALL": "Todos",
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Impulso de XP",
+        "BOOST_COINS": "Impulso de moedas"
+      }
+    },
     "itemLifeNotAllowed": "Consumível fora da tentativa: não é habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",
@@ -20542,19 +20593,20 @@
     "notInRoadmap": "Esta seção ainda não é uma unidade do roteiro: é adicionada sozinha ao sincronizar com o roteiro.",
     "openFileAria": "Abrir {{ title }}",
     "newTab": "em uma nova aba",
-    "editAria": "Editar o nó {{ name }}",
     "rulesAria": "Regras do nó {{ name }}",
-    "removeAria": "Excluir o nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
-    "removeResourceAria": "Excluir material {{ name }}",
     "noNodeYet": "Leitura sem configurar",
     "newChallengeHeading": "Novo desafio",
     "newContentHeading": "Novo conteúdo",
     "biome": "Bioma da unidade",
-    "dragHint": "Arraste um nó para mudar a ordem dele na unidade, ou use Subir e Descer no menu de ações (ou Alt + ↑ / Alt + ↓ a partir do nó).",
+    "dragHint": "Arraste um nó para mudar a ordem dele na unidade, ou use as setas dele (ou Alt + ↑ / Alt + ↓ a partir do nó).",
+    "moveUpAria": "Subir {{ name }}",
+    "moveDownAria": "Descer {{ name }}",
+    "editNode": "Editar nó",
+    "actionsAria": "Ações do nó {{ name }}",
+    "actionsResourceAria": "Ações do material {{ name }}",
     "movedTo": "«{{ name }}» ficou na posição {{ position }} de {{ total }}.",
-    "moveMenuAria": "Mover o nó {{ name }}",
     "studentStatus": {
       "resolved": "Resolvido",
       "blocked": "Bloqueado"
@@ -22515,6 +22567,8 @@
         "approvedBy": "por {{ by }}",
         "approve": "Aprovar prompt",
         "approving": "Aprovando…",
+        "draft": "Rascunho",
+        "draftNote": "Este é o prompt com o que você escreveu. Somente leitura: para alterá-lo, edite o nome ou a descrição do critério. Ao salvar, o plano é aprovado com este prompt.",
         "approvedToast": "Prompt aprovado",
         "approveError": "Não foi possível aprovar o prompt. Tente novamente.",
         "loadFailed": "Não foi possível carregar o prompt para revisão."
@@ -23112,6 +23166,7 @@
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
+    "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
     "exitChallenges": "Voltar aos desafios",
     "exitChallengesHint": "Fecha a edição e volta à lista de desafios. Se houver alterações não salvas, pergunta antes."
@@ -24497,82 +24552,6 @@
       "sandboxOne": "Sandbox: 1 teste com erros",
       "sandboxMany": "Sandbox: {{ n }} testes com erros",
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
-    },
-    "dryRun": {
-      "sectionTitle": "3. Teste e publique",
-      "start": "Testar com a solução-modelo",
-      "starting": "Testando…",
-      "disabled": {
-        "noProfile": "Escolha um perfil de execução para testar.",
-        "yamlInvalid": "Corrija o arquivo grading.yml para testar.",
-        "noCards": "Adicione pelo menos um teste para testar.",
-        "cardErrors": "Corrija os erros nos testes para testar.",
-        "sandboxInvalid": "Corrija os erros que a validação do Sandbox marcou para teste.",
-        "noTarget": "Falta a solução modelo para o desafio.",
-        "rateLimited": "Limite de testes atingido. Você pode testar de novo em {{ seconds }} s.",
-        "inProgress": "Há um teste em andamento. Você pode tentar novamente em {{ seconds }} s."
-      },
-      "status": {
-        "submitting": "Enviando o teste…",
-        "queued": "Na fila",
-        "running": "Em execução",
-        "completed": "{{ earned }} de {{ max }} pontos",
-        "completedNoScore": "O teste terminou sem pontuação",
-        "compilationFailed": "A solução do modelo não compila",
-        "timeout": "A solução do modelo excedeu o tempo máximo",
-        "memoryLimit": "A solução do modelo excedeu a memória máxima",
-        "internalError": "Não foi possível executar o teste por um problema da plataforma, não da sua configuração. Tente de novo."
-      },
-      "stale": "Este resultado é de uma configuração anterior. Tente de novo para atualizá-lo.",
-      "timedOut": {
-        "title": "O teste ainda está em andamento",
-        "description": "Ainda não terminou. Você pode seguir esperando o resultado.",
-        "resume": "Continuar esperando"
-      },
-      "error": {
-        "validation": "O Sandbox não aceitou a configuração",
-        "validationBody": {
-          "gradingConfig": "Revise o arquivo grading.yml e teste de novo.",
-          "target": "Revise a solução-modelo do desafio e teste de novo.",
-          "generic": "Verifique as configurações e tente novamente."
-        },
-        "permission": "Você não tem permissão para testar a correção",
-        "rateLimited": "Você fez muitos testes seguidos",
-        "rateLimitedBody": "Espere um momento e tente novamente.",
-        "rateLimitedWait": "Você pode tentar novamente em {{ seconds }} s.",
-        "unavailable": "Não conseguimos enviar o teste. Tente de novo.",
-        "poll": "Não conseguimos consultar o estado",
-        "pollBody": "O teste pode continuar em execução. Tente de novo para ver o resultado.",
-        "pollRetry": "Tentar novamente"
-      },
-      "suitesTitle": "Resultado por teste",
-      "suite": {
-        "points": "{{ earned }} de {{ max }} pts",
-        "tests": "{{ passed }} de {{ total }} testes",
-        "noTests": "Sem testes para mostrar",
-        "status": {
-          "COMPLETED": "Concluído",
-          "TIMEOUT": "Tempo limite",
-          "OOM": "Sem memória",
-          "ERROR": "Com erro"
-        },
-        "unnamed": "Conjunto sem nome"
-      },
-      "test": {
-        "PASSED": "Passou",
-        "FAILED": "Falhou",
-        "ERROR": "Com erro",
-        "SKIPPED": "Omitido"
-      },
-      "publish": {
-        "action": "Publicar correção",
-        "publishing": "Publicando…",
-        "published": "Correção publicada",
-        "blocked": "Para publicar, o teste com a solução-modelo precisa dar 100/100 com a configuração atual.",
-        "successTitle": "A correção foi publicada",
-        "failedTitle": "A correção não pôde ser publicada",
-        "failedBody": "As alterações permanecem como um rascunho. Tente novamente em alguns instantes."
-      }
     },
     "testTree": {
       "classLabel": "Classe de teste (obrigatório)",
@@ -27108,22 +27087,22 @@
       "title": "Disponibilidade de assistência com IA",
       "status": {
         "NOT_ENFORCED": "Sem limite de créditos",
-        "INITIALIZATION_REQUIRED": "Conta não inicializada",
-        "PENDING_COURSE_POOL": "Aguardando orçamento do curso",
-        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "INITIALIZATION_REQUIRED": "Ativa no primeiro uso",
+        "PENDING_COURSE_POOL": "Bloqueado: falta orçamento do curso",
+        "INSUFFICIENT_BUDGET": "Bloqueado: sem créditos",
         "CHECK_ON_REQUEST": "Verificado em cada solicitação"
       },
       "explanation": {
         "NOT_ENFORCED": "A assistência com IA deste curso não é limitada por créditos.",
-        "INITIALIZATION_REQUIRED": "Sua conta de créditos ainda não foi inicializada. Consulte a equipe docente.",
-        "PENDING_COURSE_POOL": "A atribuição aguarda recursos do curso. Consulte a equipe docente.",
-        "INSUFFICIENT_BUDGET": "O orçamento disponível não cobre novos usos pagos. Consulte a equipe docente.",
+        "INITIALIZATION_REQUIRED": "A conta de créditos é aberta automaticamente na primeira vez que a IA é usada no curso.",
+        "PENDING_COURSE_POOL": "A bolsa do curso não é suficiente para abrir a conta de créditos. É preciso carregar orçamento no curso.",
+        "INSUFFICIENT_BUDGET": "Os créditos disponíveis não são suficientes para novos usos da IA. É preciso adicionar créditos.",
         "CHECK_ON_REQUEST": "Ao solicitar assistência, são verificados saldo, preço e capacidade. Este estado não garante que a próxima solicitação possa ser realizada."
       },
       "initialization": {
-        "UNINITIALIZED": "Conta aguardando inicialização.",
-        "PENDING_POOL": "Inicialização aguardando orçamento do curso.",
-        "READY": "Conta inicializada."
+        "UNINITIALIZED": "A conta de créditos ainda não foi aberta.",
+        "PENDING_POOL": "A conta de créditos aguarda orçamento do curso para abrir.",
+        "READY": "Conta de créditos aberta."
       }
     },
     "debt": {
@@ -27286,10 +27265,12 @@
       "creditsTitle": "Créditos por aluno",
       "allocated": "Atribuídos",
       "available": "Disponíveis",
-      "noRecords": "Sem registros de IA",
+      "noRecords": "Sem conta de créditos",
       "noRecordsValue": "—",
       "noStudents": "Sem alunos para mostrar",
-      "uninitialized": "Conta não inicializada",
+      "status": {
+        "overspent": "Gastou mais do que o atribuído"
+      },
       "noUsage": "Sem uso de IA no período"
     },
     "reservation": {

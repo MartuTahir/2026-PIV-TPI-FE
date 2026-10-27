@@ -1,10 +1,12 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { API } from '../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { InvitationAvatarUploadRequest, InvitationAvatarUploadResponse } from './invitation.models';
+import { InvitationService } from './invitation.service';
 
 /**
  * The page shows these errors inline; the global toast would repeat them. A fresh
@@ -26,6 +28,8 @@ export interface StaffInvitationRegistration {
   password: string;
   passwordConfirmation: string;
   termsVersion: string;
+  /** Key returned by `uploadAvatar`; the photo is optional. */
+  avatarKey?: string;
 }
 
 export interface StaffInvitationStep {
@@ -37,6 +41,28 @@ export interface StaffInvitationStep {
 @Injectable({ providedIn: 'root' })
 export class StaffInvitationService {
   private readonly http = inject(HttpGenericService);
+  private readonly invitations = inject(InvitationService);
+
+  /** Full picture upload: presigned url bound to the token, the bytes, and the resulting key. */
+  uploadAvatar(token: string, file: File): Observable<string> {
+    const body: InvitationAvatarUploadRequest = {
+      token,
+      contentType: file.type,
+      size: file.size,
+    };
+    return this.http
+      .post<InvitationAvatarUploadResponse, InvitationAvatarUploadRequest>(
+        API.staffInvitationAvatarUpload,
+        body,
+        { context: inlineErrors() },
+      )
+      .pipe(
+        switchMap(({ url, key }) =>
+          this.invitations.uploadAvatarBytes(url, file).pipe(map(() => key)),
+        ),
+      );
+  }
+
   peek(token: string): Observable<StaffInvitationPeek> {
     return this.http.post<StaffInvitationPeek>(
       API.staffInvitationPeek,

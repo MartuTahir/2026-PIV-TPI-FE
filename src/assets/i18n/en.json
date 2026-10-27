@@ -536,6 +536,7 @@
         "VALIDATION_DUPLICATE": "A value is repeated.",
         "USERS_PASSWORD_TOO_COMMON": "The password is too common: choose one that is harder to guess.",
         "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
+        "USERS_PASSWORD_SAME_AS_CURRENT": "The new password must be different from the current one.",
         "USERS_CONTAINS_HTML": "The text cannot include HTML code."
       }
     }
@@ -3638,7 +3639,7 @@
       "light": "Light",
       "style": "Style",
       "arcade": "Arcade",
-      "fabio": "Fabio"
+      "fabio": "Sober"
     },
     "login": {
       "title": "Sign in to TPI 2026",
@@ -3720,6 +3721,18 @@
       "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
       "expires": "The link expires on {{ date }}.",
+      "emailLabel": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "invalidPhoto": "We could not use that image. Try another one in JPG, PNG or WebP format.",
       "email": "Invited email:",
       "firstNames": "First name",
       "lastNames": "Last name",
@@ -3883,6 +3896,7 @@
       "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm new password",
       "passwordMismatch": "Passwords do not match.",
+      "passwordSameAsCurrent": "The new password must be different from the current one.",
       "updating": "Changing password…",
       "submit": "Change password and sign out",
       "errorTitle": "We couldn't change the password",
@@ -12242,6 +12256,7 @@
     "highlightsTitle": "Keep in mind",
     "next": "Next",
     "continue": "Continue",
+    "back": "Back",
     "providersUnavailable": "Providers are unavailable right now. You can still enter.",
     "finishAndEnter": "Finish and enter",
     "stepper": {
@@ -13545,8 +13560,10 @@
       "jsonHint": "Use valid JSON.",
       "selectHint": "Choose a parameter to edit it.",
       "save": "Save change",
+      "saveSuccessToast": "The parameter was updated successfully.",
       "saving": "Saving...",
       "restore": "Restore default",
+      "restoreSuccessToast": "The parameter was restored to its default value.",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
       "dynamicValue": {
@@ -13796,7 +13813,7 @@
         "title": "Student credit columns",
         "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
-        "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
+        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
       },
       "dashboardSummary": {
         "title": "Cohort summary",
@@ -13983,6 +14000,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Full description: {{ name }}",
       "currentCohort": "You are here",
       "inProgress": "In progress",
       "active": "Active",
@@ -19650,6 +19668,20 @@
       "QUIZ": "Quiz"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Viewed",
+    "redo": "Redo",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} retries",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 retry",
+    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithRetries": "Redo · {{ count }} retries",
+    "redoWithOneRetry": "Redo · 1 retry",
+    "passed": "Passed",
+    "passedWithGrade": "Passed · {{ score }}/10",
+    "toGrade": "To be graded",
+    "pendingReading": "Pending reading",
+    "read": "Read"
+  },
   "nodeDetail": {
     "read": "Read",
     "pending": "Pending",
@@ -19672,11 +19704,13 @@
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
     "pdfLoading": "Loading the PDF",
+    "viewLoading": "Loading the material",
     "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
-    "htmlFailed": "We could not show the page. Try again in a moment."
+    "htmlFailed": "We could not show the page. Try again in a moment.",
+    "viewFailed": "We could not show the material. Try again in a moment."
   },
   "inventoryLink": {
     "label": "Inventory"
@@ -20097,6 +20131,25 @@
     "difficultyXp": "Awards {{ xp }} XP.",
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
+    "allowedItemsSelectAll": "Select all",
+    "itemList": {
+      "search": "Search by name",
+      "searchPlaceholder": "Item name…",
+      "type": "Item type",
+      "emptyFilter": "No item matches the search or the filter.",
+      "columns": {
+        "icon": "Item",
+        "name": "Name",
+        "type": "Type",
+        "effect": "Effect"
+      },
+      "types": {
+        "ALL": "All",
+        "SHIELD": "Shield",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coin boost"
+      }
+    },
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",
@@ -20543,19 +20596,20 @@
     "notInRoadmap": "This section is not a roadmap unit yet: it is added on its own when the roadmap syncs.",
     "openFileAria": "Open {{ title }}",
     "newTab": "in a new tab",
-    "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
+    "dragHint": "Drag a node to change its order in the unit, or use its arrows (or Alt + ↑ / Alt + ↓ from the node).",
+    "moveUpAria": "Move {{ name }} up",
+    "moveDownAria": "Move {{ name }} down",
+    "editNode": "Edit node",
+    "actionsAria": "Actions of the node {{ name }}",
+    "actionsResourceAria": "Actions of the material {{ name }}",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
-    "moveMenuAria": "Move the node {{ name }}",
     "studentStatus": {
       "resolved": "Resolved",
       "blocked": "Blocked"
@@ -22516,6 +22570,8 @@
         "approvedBy": "by {{ by }}",
         "approve": "Approve prompt",
         "approving": "Approving…",
+        "draft": "Draft",
+        "draftNote": "This is the prompt with what you wrote. Read-only: to change it, edit the criterion name or description. Saving approves the plan with this prompt.",
         "approvedToast": "Prompt approved",
         "approveError": "The prompt could not be approved. Try again.",
         "loadFailed": "The prompt could not be loaded for review."
@@ -23113,6 +23169,7 @@
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "exitCourse": "Back to course",
+    "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to challenges",
     "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
@@ -24513,82 +24570,6 @@
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
-    },
-    "dryRun": {
-      "sectionTitle": "3. Try and publish",
-      "start": "Try with the model solution",
-      "starting": "Trying…",
-      "disabled": {
-        "noProfile": "Pick an execution profile to try.",
-        "yamlInvalid": "Fix the grading.yml file to try.",
-        "noCards": "Add at least one test to try.",
-        "cardErrors": "Fix the errors of the tests to try.",
-        "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
-        "noTarget": "The challenge has no model solution yet.",
-        "rateLimited": "Test limit reached. You can try again in {{ seconds }} s.",
-        "inProgress": "A run is already in progress. You can try again in {{ seconds }} s."
-      },
-      "status": {
-        "submitting": "Sending the run…",
-        "queued": "Queued",
-        "running": "Running",
-        "completed": "{{ earned }} of {{ max }} points",
-        "completedNoScore": "The run finished without a score",
-        "compilationFailed": "The model solution does not compile",
-        "timeout": "The model solution exceeded the maximum time",
-        "memoryLimit": "The model solution exceeded the maximum memory",
-        "internalError": "The run could not be executed because of a platform problem, not your configuration. Try again."
-      },
-      "stale": "This result is from an earlier configuration. Try again to refresh it.",
-      "timedOut": {
-        "title": "The run is still going",
-        "description": "It has not finished yet. You can keep waiting for the result.",
-        "resume": "Keep waiting"
-      },
-      "error": {
-        "validation": "The Sandbox did not accept the configuration",
-        "validationBody": {
-          "gradingConfig": "Check the grading.yml file and try again.",
-          "target": "Check the model solution of the challenge and try again.",
-          "generic": "Check the configuration and try again."
-        },
-        "permission": "You do not have permission to try the grading",
-        "rateLimited": "You have run too many tests in a row",
-        "rateLimitedBody": "Wait a moment and try again.",
-        "rateLimitedWait": "You can try again in {{ seconds }} s.",
-        "unavailable": "We could not send the run. Try again.",
-        "poll": "We could not check the status",
-        "pollBody": "The run may still be going. Retry to see the result.",
-        "pollRetry": "Retry"
-      },
-      "suitesTitle": "Result per test",
-      "suite": {
-        "points": "{{ earned }} of {{ max }} pts",
-        "tests": "{{ passed }} of {{ total }} tests",
-        "noTests": "No tests to show",
-        "status": {
-          "COMPLETED": "Completed",
-          "TIMEOUT": "Timed out",
-          "OOM": "Out of memory",
-          "ERROR": "Failed"
-        },
-        "unnamed": "Unnamed suite"
-      },
-      "test": {
-        "PASSED": "Passed",
-        "FAILED": "Failed",
-        "ERROR": "Errored",
-        "SKIPPED": "Skipped"
-      },
-      "publish": {
-        "action": "Publish correction",
-        "publishing": "Publishing…",
-        "published": "Correction published",
-        "blocked": "To publish, the dry-run against the model solution must score 100/100 with the current configuration.",
-        "successTitle": "The correction was published",
-        "failedTitle": "The correction could not be published",
-        "failedBody": "Your changes are still a draft. Try again in a moment."
-      }
     },
     "testTree": {
       "classLabel": "Test class (required)",
@@ -27124,22 +27105,22 @@
       "title": "AI assistance availability",
       "status": {
         "NOT_ENFORCED": "No credit limit",
-        "INITIALIZATION_REQUIRED": "Account not initialized",
-        "PENDING_COURSE_POOL": "Awaiting course budget",
-        "INSUFFICIENT_BUDGET": "Insufficient balance",
+        "INITIALIZATION_REQUIRED": "Activates on first use",
+        "PENDING_COURSE_POOL": "Blocked: the course budget is short",
+        "INSUFFICIENT_BUDGET": "Blocked: no credits left",
         "CHECK_ON_REQUEST": "Checked on each request"
       },
       "explanation": {
         "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
-        "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
-        "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
-        "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
+        "INITIALIZATION_REQUIRED": "The credit account opens on its own the first time AI is used in the course.",
+        "PENDING_COURSE_POOL": "The course pool is not enough to open the credit account. The course needs more budget.",
+        "INSUFFICIENT_BUDGET": "The available credits are not enough for new AI use. More credits need to be added.",
         "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
       },
       "initialization": {
-        "UNINITIALIZED": "Account awaiting initialization.",
-        "PENDING_POOL": "Initialization awaiting course budget.",
-        "READY": "Account initialized."
+        "UNINITIALIZED": "The credit account is not open yet.",
+        "PENDING_POOL": "The credit account is waiting for course budget to open.",
+        "READY": "Credit account open."
       }
     },
     "debt": {
@@ -27302,10 +27283,12 @@
       "creditsTitle": "Credits per student",
       "allocated": "Allocated",
       "available": "Available",
-      "noRecords": "No AI records",
+      "noRecords": "No credit account",
       "noRecordsValue": "—",
       "noStudents": "No students to show",
-      "uninitialized": "Account not initialized",
+      "status": {
+        "overspent": "Spent more than allocated"
+      },
       "noUsage": "No AI use in the period"
     },
     "reservation": {
