@@ -22655,6 +22655,12 @@
     "reenableHint": "Tick “Available” so students see the node again with the new challenge.",
     "retries": "Empty = uses the challenge's ({{ n }})",
     "cancel": "Cancel",
+    "discard": {
+      "title": "Discard the node changes?",
+      "message": "What you changed in this node is not saved yet. If you close, it is lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
     "save": "Save",
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",

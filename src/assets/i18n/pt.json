@@ -22644,6 +22644,12 @@
     "reenableHint": "Marque «Disponível» para que os alunos voltem a ver o nó com o desafio novo.",
     "retries": "Vazio = usa o do desafio ({{ n }})",
     "cancel": "Cancelar",
+    "discard": {
+      "title": "Descartar as alterações do nó?",
+      "message": "O que você alterou neste nó ainda não foi salvo. Se fechar, será perdido.",
+      "confirm": "Descartar alterações",
+      "cancel": "Continuar editando"
+    },
     "save": "Salvar",
     "noMaterial": "Sem materiais",
     "materialMissing": "Material não disponível em Disciplinas",

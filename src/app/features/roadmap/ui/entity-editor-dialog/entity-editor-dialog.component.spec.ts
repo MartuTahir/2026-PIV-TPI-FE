@@ -3212,3 +3212,89 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
   });
 });
+
+describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (audit 2026-10-27, theme 05)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  async function open(isNew = false): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialUrl', 'https://example.org/guia');
+    fixture.componentRef.setInput('materials', { status: 'ready', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function cancelCount(): () => number {
+    let count = 0;
+    component.cancelled.subscribe(() => (count += 1));
+    return () => count;
+  }
+
+  it('closes at once when nothing was changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('asks before discarding a change, and keeps it when the teacher stays', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+    component.keepEditingForm();
+    expect(component.title()).toBe('Lectura 1 revisada');
+    expect(cancelled()).toBe(0);
+
+    component.requestCancel();
+    component.confirmDiscardForm();
+    expect(cancelled()).toBe(1);
+  });
+
+  it('does not emit a second save while the host is saving the first one', async () => {
+    await open(true);
+    let saves = 0;
+    component.saveResult.subscribe(() => (saves += 1));
+
+    component.save();
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    component.save();
+
+    expect(saves).toBe(1);
+    const footerSave = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find(button => button.textContent?.includes('Guardando'));
+    expect(footerSave?.disabled).toBe(true);
+  });
+
+  it('counts the real size of the code instead of a fixed 1 KB', async () => {
+    await open(true);
+    component.setMaterialSource('html');
+    component.setRichContentSource('<p>' + 'a'.repeat(3000) + '</p>');
+    fixture.detectChanges();
+
+    expect(component.htmlSizeKb()).toBe(3);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('3 KB de 512 KB');
+  });
+});

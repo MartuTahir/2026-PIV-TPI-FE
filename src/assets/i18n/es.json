@@ -22655,6 +22655,12 @@
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "retries": "Vacío = usa el del desafío ({{ n }})",
     "cancel": "Cancelar",
+    "discard": {
+      "title": "¿Descartar los cambios del nodo?",
+      "message": "Lo que cambiaste en este nodo todavía no se guardó. Si cerrás, se pierde.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "save": "Guardar",
     "noMaterial": "Sin material",
     "materialMissing": "Material no disponible en Materias",
