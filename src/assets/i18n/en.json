@@ -10863,8 +10863,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search the audit",
-          "searchPlaceholder": "Search by user, email or resource…",
+          "searchLabel": "Search by parameter key",
+          "searchPlaceholder": "Exact key, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",

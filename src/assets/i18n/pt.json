@@ -10863,8 +10863,8 @@
         },
         "filters": {
           "label": "Filtros de auditoria",
-          "searchLabel": "Pesquisar em auditoria",
-          "searchPlaceholder": "Pesquise por usuário, e-mail ou recurso…",
+          "searchLabel": "Pesquisar por chave do parâmetro",
+          "searchPlaceholder": "Chave exata, p. ex. PAR-13",
           "eventType": "Tipo de evento",
           "allEvents": "Todos os eventos",
           "selectedOne": "1 selecionado",

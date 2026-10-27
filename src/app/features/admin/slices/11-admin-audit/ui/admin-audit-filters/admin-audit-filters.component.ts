@@ -237,22 +237,21 @@ export class AdminAuditFiltersComponent {
 
   /**
    * The filters the bar describes, as they travel to the page, or null while the custom range is
-   * invalid. A text with "@" or starting with "usr" is an account; any other text, a resource. A
-   * theme with no event chosen asks for every event of that theme.
+   * invalid. The text is always the exact key of a parameter: the backend matches the resource by
+   * its exact key and the actor only by account id, so a name or an email typed as the actor
+   * never matched anything. A theme with no event chosen asks for every event of that theme.
    */
   readonly currentFilters = computed<AuditFilters | null>(() => {
     if (this.rangeError() !== '') {
       return null;
     }
-    const rawSearch = this.search().trim();
-    const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
     // Read so that refresh() recomputes the bounds; any other change recomputes them too.
     this.refreshes();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     const entity = this.entity() === 'all' ? '' : this.entity();
     return {
-      resource: isActor ? '' : rawSearch,
-      actorId: isActor ? rawSearch : '',
+      resource: this.search().trim(),
+      actorId: '',
       eventType: this.eventTypesFor(entity),
       entity,
       from,

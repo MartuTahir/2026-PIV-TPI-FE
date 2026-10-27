@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { expect, vi } from 'vitest';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditFilters } from '../../data-access/admin-audit.models';
@@ -144,30 +144,40 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('search_byActor_detectsTheActorAndEmitsItsId', () => {
-    // GIVEN
+  it('search_textThatLooksLikeAPerson_isStillSearchedAsAParameterKey', () => {
+    // GIVEN the backend matches actor_id only by account id and resource only by exact key: an
+    // email or a name sent as the actor never matched anything
     vi.useFakeTimers();
-    component.selectedEvents.set(['ADMIN_ASSIGNED', 'ADMIN_REVOKED']);
     component.period.set('any');
     settle();
     emitted = [];
 
     // WHEN
-    component.search.set('usr-admin-1');
+    component.search.set('ana@utn.edu.ar');
     settle();
     vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
     // THEN
     expect(emitted).toEqual([
       {
-        resource: '',
-        actorId: 'usr-admin-1',
-        eventType: 'ADMIN_ASSIGNED,ADMIN_REVOKED',
+        resource: 'ana@utn.edu.ar',
+        actorId: '',
+        eventType: '',
         entity: '',
         from: '',
         to: '',
       },
     ]);
+  });
+
+  it('search_copy_saysItLooksForTheExactParameterKey', () => {
+    // GIVEN / WHEN
+    const field = fixture.debugElement.query(By.directive(GenericSearchField))
+      .componentInstance as GenericSearchField;
+
+    // THEN: it promises no search by person or email, which the backend cannot do
+    expect(field.label()).toBe('Buscar por clave de parámetro');
+    expect(field.placeholder()).toBe('Clave exacta, p. ej. PAR-13');
   });
 
   it('search_typing_waitsForTheLastKeyAndQueriesOnce', () => {

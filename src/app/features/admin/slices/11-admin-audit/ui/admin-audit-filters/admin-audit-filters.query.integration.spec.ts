@@ -196,14 +196,14 @@ describe('AdminAuditFiltersComponent query building', () => {
     expect(emitted.length).toBe(1);
     expect(page.textContent).not.toContain('Aplicar');
 
-    // WHEN the ADMIN types an account in the real field and stops
-    type('usr-admin-1');
+    // WHEN the ADMIN types a parameter key in the real field and stops
+    type('PAR-13');
     vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
-    // THEN the page receives it as an actor search, with no button to press
+    // THEN the page receives it as a key search, with no button to press
     expect(emitted.length).toBe(2);
-    expect(emitted[1].actorId).toBe('usr-admin-1');
-    expect(emitted[1].resource).toBe('');
+    expect(emitted[1].resource).toBe('PAR-13');
+    expect(emitted[1].actorId).toBe('');
 
     // WHEN the ADMIN clicks "Limpiar filtros"
     clickAction('Limpiar filtros');
