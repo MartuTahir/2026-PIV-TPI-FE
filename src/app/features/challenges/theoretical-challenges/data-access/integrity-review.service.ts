@@ -1,7 +1,7 @@
 import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ChallengeResponse } from '../../types/challenge-response';
 
 import { IntegrityReviewDetail, IntegrityReviewList } from './integrity-review.models';
@@ -35,15 +35,23 @@ export class IntegrityReviewService {
     return `${INTEGRITY_REVIEW_PATH}?${params.toString()}`;
   });
 
-  readonly challenges = this.http.resource<ChallengeResponse>(
-    () => OWN_THEORETICAL_CHALLENGES_PATH,
-  );
+  /**
+   * Only names the attempts: when it fails each one shows a generic name, so the read raises no
+   * global toast.
+   */
+  readonly challenges = this.http.resource<ChallengeResponse>(() => ({
+    url: OWN_THEORETICAL_CHALLENGES_PATH,
+    context: skipErrorToast(),
+  }));
 
-  /** Challenge id to its current title; empty while the engine has not answered. */
+  /** Challenge id to its current title; empty while the engine has not answered or failed. */
   readonly challengeTitles = computed(
     () =>
       new Map(
-        (this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge.title]),
+        (valueOr(this.challenges, undefined)?.content ?? []).map(challenge => [
+          challenge.id,
+          challenge.title,
+        ]),
       ),
   );
 

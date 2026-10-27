@@ -47,7 +47,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           (valueChange)="setChallenge($event)"
         />
       </div>
-      @if (service.list.isLoading() && !service.list.value()) {
+      @if (service.list.isLoading() && !service.list.hasValue()) {
         <generic-spinner [label]="'integrity.loading' | t" />
       } @else if (service.list.error()) {
         <generic-empty-state

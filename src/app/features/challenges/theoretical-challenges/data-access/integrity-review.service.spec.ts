@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   IntegrityReviewService,
@@ -80,6 +81,20 @@ describe('IntegrityReviewService', () => {
     await settled();
 
     expect(service.challengeTitles().get('challenge-1')).toBe('Parcial de Java');
+  });
+
+  it('names nothing, without throwing or toasting, when the challenge list fails', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    const titles = http.expectOne(`/api${OWN_THEORETICAL_CHALLENGES_PATH}`);
+    expect(titles.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    titles.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settled();
+
+    expect(service.challenges.error()).toBeTruthy();
+    expect(service.challengeTitles().size).toBe(0);
   });
 
   it('requests the selected evaluation detail and converts its snake_case fields', async () => {
