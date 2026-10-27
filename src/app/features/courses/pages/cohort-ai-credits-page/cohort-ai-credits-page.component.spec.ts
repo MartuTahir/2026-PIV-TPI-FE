@@ -298,14 +298,14 @@ describe('CohortAiCreditsPageComponent', () => {
     });
     expect(byId.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toMatchObject({
       allocated: '0',
-      alert: 'Cuenta sin inicializar',
+      alert: 'Se activa en el primer uso',
     });
     expect(byId.get('student-without-records')).toMatchObject({
       name: 'Bruno Díaz',
       allocated: '—',
       consumed: '—',
       available: '—',
-      alert: 'Sin registros en IA',
+      alert: 'Sin cuenta de créditos',
     });
     expect(text()).toContain('Estado');
     // Students without records stay last whatever the credit order.
