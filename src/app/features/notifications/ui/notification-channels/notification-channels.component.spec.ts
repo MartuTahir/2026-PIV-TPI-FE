@@ -43,13 +43,19 @@ describe('NotificationChannelsComponent', () => {
   let fixture: ComponentFixture<NotificationChannelsComponent>;
   let component: NotificationChannelsComponent;
   let preferences = signal<UserExternalAccountView | undefined>(LINKED);
+  let loadError = signal<unknown>(undefined);
   let lastUpdate: UpdatePersonalPreferencesRequest | null;
   let reloads: number;
   const service = {
+    /** Like `httpResource`, `value()` throws while `error()` is set. */
     createPreferencesResource: (): Record<string, unknown> => ({
-      value: preferences,
+      value: (): UserExternalAccountView | undefined => {
+        if (loadError()) throw new Error('Resource is in an error state');
+        return preferences();
+      },
+      hasValue: (): boolean => !loadError() && preferences() !== undefined,
       isLoading: (): boolean => false,
-      error: (): undefined => undefined,
+      error: loadError,
       reload: (): void => {
         reloads++;
       },
@@ -90,6 +96,7 @@ describe('NotificationChannelsComponent', () => {
 
   beforeEach(() => {
     preferences = signal<UserExternalAccountView | undefined>(LINKED);
+    loadError = signal<unknown>(undefined);
     lastUpdate = null;
     reloads = 0;
     service.unlinkTelegram.mockClear();
@@ -152,6 +159,16 @@ describe('NotificationChannelsComponent', () => {
     );
     expect(component.isSelected('telegram', 'GRADES')).toBe(true);
     expect(component.isSelected('discord', 'GRADES')).toBe(false);
+  });
+
+  it('shows the load error with a retry when the channels cannot be read', () => {
+    loadError.set(new Error('down'));
+    fixture.detectChanges();
+
+    const callout = host().querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Reintentar');
+    expect(host().querySelector('.integration-grid')).toBeNull();
+    expect(component.isDirty()).toBe(false);
   });
 
   it('offers to save only after a change, and saves the categories', () => {
@@ -258,7 +275,10 @@ describe('NotificationChannelsComponent', () => {
       component.setSoundEnabled(false);
 
       expect(mockWebPreferences.setSoundEnabled).toHaveBeenCalledWith(false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({ sound_enabled: false });
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith(
+        { sound_enabled: false },
+        { quiet: true },
+      );
       expect(toast.success).toHaveBeenCalled();
     });
 

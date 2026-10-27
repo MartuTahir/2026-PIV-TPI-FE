@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { userErrorMessage, valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { extractStateFromAuthorizeUrl, parseDiscordReturn } from '../../data-access/discord-return';
@@ -86,7 +86,7 @@ export class NotificationChannelsComponent {
 
   /** Personal channels and their categories, as the backend has them. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
-  readonly preferences = computed(() => this.preferencesResource.value());
+  readonly preferences = computed(() => valueOr(this.preferencesResource, undefined));
 
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
   readonly telegramChatIdMasked = computed(
@@ -152,7 +152,7 @@ export class NotificationChannelsComponent {
       error: () => undefined,
     });
     effect(() => {
-      const data = this.preferencesResource.value();
+      const data = this.preferences();
       if (!data) return;
       untracked(() => this.resetFrom(data.telegram_categories, data.discord_categories));
     });
@@ -173,7 +173,7 @@ export class NotificationChannelsComponent {
   setSoundEnabled(on: boolean): void {
     const prev = this.isSoundEnabled();
     this.webPreferencesService.setSoundEnabled(on);
-    this.webPreferencesService.updatePreferences({ sound_enabled: on }).subscribe({
+    this.webPreferencesService.updatePreferences({ sound_enabled: on }, { quiet: true }).subscribe({
       next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
       error: () => {
         this.webPreferencesService.setSoundEnabled(prev);
@@ -286,9 +286,13 @@ export class NotificationChannelsComponent {
       error: (error: unknown) => {
         this.isGeneratingDiscordOAuth.set(false);
         popup?.close();
-        const detail = discordErrorDetail(error);
+        // The agreed text of the error, never the backend's own sentence.
         this.toast.error(
-          detail ?? this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
+          userErrorMessage(
+            error,
+            this.i18n,
+            this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
+          ),
         );
       },
     });
@@ -379,13 +383,4 @@ function discordAuthorizeUrl(response: DiscordUserOAuthResponse | null | undefin
   const raw = response as DiscordUserOAuthResponse & { authorizeUrl?: string };
   const url = raw.authorize_url ?? raw.authorizeUrl ?? '';
   return url.startsWith('https://') ? url : null;
-}
-
-/** Sentence the server sent with the failure, when it has one. */
-function discordErrorDetail(error: unknown): string | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-  const body: unknown = error.error;
-  if (!body || typeof body !== 'object') return null;
-  const detail = (body as { detail?: unknown }).detail;
-  return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
 }
