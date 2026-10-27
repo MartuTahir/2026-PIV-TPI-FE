@@ -96,10 +96,10 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
       expect(component.itemEffects()).toEqual(['ABSORB_FAILURE']);
     });
 
-    it('opens an existing challenge without a saved list with no item allowed', async () => {
+    it('ticks every item on an existing challenge without an override, as the Motor allows', async () => {
       await openNode({ isNew: false });
 
-      expect(component.itemEffects()).toEqual([]);
+      expect(component.itemEffects()).toEqual([...ITEM_EFFECTS]);
     });
   });
 
@@ -127,6 +127,24 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
       await openNode({ nodeType: 'theory' });
 
       expect(host().querySelector('app-allowed-items-picker')).toBeNull();
+    });
+
+    it('sends no item list for a reading node, so the host leaves it without an override', async () => {
+      await openNode({ isNew: false, nodeType: 'theory' });
+
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('saves an empty list when the teacher unticks "select all"', async () => {
+      await openNode({ itemOffers: COURSE_OFFERS });
+      const selectAll = host().querySelector<HTMLInputElement>(
+        '.select-all input[type="checkbox"]',
+      );
+
+      selectAll?.click();
+      fixture.detectChanges();
+
+      expect(saved().allowedItemEffects).toEqual([]);
     });
   });
 });

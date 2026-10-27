@@ -20,11 +20,12 @@ import {
 } from '../../data-access/node-draft/node-draft.storage';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type {
-  Activity,
-  EditableActivity,
-  NodeType,
-  Section,
+import {
+  ITEM_EFFECTS,
+  type Activity,
+  type EditableActivity,
+  type NodeType,
+  type Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -1222,6 +1223,42 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('saves an empty item list on a challenge without an override, so it allows no item', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      a => a.type === 'practical-challenge' && a.allowedItemEffects === undefined,
+    );
+    const component = fixture.componentInstance;
+    const effects = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateItemEffects');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedItemEffects: [],
+    });
+
+    expect(effects).toHaveBeenCalledWith(COURSE_SEED_ID, node.id, []);
+  });
+
+  it('does not save the items of a challenge without an override when every item stays ticked', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      a => a.type === 'practical-challenge' && a.allowedItemEffects === undefined,
+    );
+    const component = fixture.componentInstance;
+    const effects = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateItemEffects');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedItemEffects: [...ITEM_EFFECTS],
+    });
+
+    expect(effects).not.toHaveBeenCalled();
   });
 
   it('saves whether the node uses the AI on its own endpoint, persisting a reload', () => {
