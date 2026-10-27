@@ -21,6 +21,7 @@ import { Observable, concatMap, finalize, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
@@ -113,6 +114,7 @@ class StoreReportedError {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
@@ -127,6 +129,8 @@ class StoreReportedError {
   templateUrl: './section-editor-drawer.component.html',
   styleUrl: './section-editor-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A typed or picked value anywhere in the drawer counts as a change to confirm before closing.
+  host: { '(input)': 'markEdited()', '(change)': 'markEdited()' },
 })
 export class SectionEditorDrawerComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
@@ -361,6 +365,36 @@ export class SectionEditorDrawerComponent implements OnInit {
   close(): void {
     this.cancelRuleSelection();
     this.closed.emit();
+  }
+
+  /** Set once the person types or picks something in the drawer. */
+  private readonly edited = signal(false);
+  /** The "discard what you entered?" confirmation is open. */
+  readonly discardConfirmOpen = signal(false);
+  private readonly hasEdits = computed(
+    () => this.edited() || this.visibilityDirty() || this.ruleDirty(),
+  );
+
+  markEdited(): void {
+    this.edited.set(true);
+  }
+
+  /**
+   * X, Escape, the backdrop or Cancel. Never while saving (closing would cut the save chain
+   * half way); with changes, asks first.
+   */
+  requestClose(): void {
+    if (this.saving()) return;
+    if (this.hasEdits()) {
+      this.discardConfirmOpen.set(true);
+      return;
+    }
+    this.close();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmOpen.set(false);
+    this.close();
   }
 
   // --- Rule editing (same behaviour as the node editor) --------------------------------------

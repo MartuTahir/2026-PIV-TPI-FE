@@ -28,6 +28,32 @@ describe('SectionFormModalComponent', () => {
     return emitted;
   }
 
+  it('offers only the title for an own roadmap unit, which keeps nothing else', () => {
+    fixture.componentRef.setInput('titleOnly', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-input')).not.toBeNull();
+    expect(host.querySelector('generic-textarea')).toBeNull();
+    expect(host.querySelector('generic-switch')).toBeNull();
+  });
+
+  it('closes at once when nothing changed, and asks first when something did', () => {
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+
+    component.requestClose();
+    expect(cancelled).toBe(1);
+
+    component.title.set('Unidad 3');
+    component.requestClose();
+    expect(cancelled).toBe(1);
+    expect(component.discardConfirmOpen()).toBe(true);
+
+    component.confirmDiscard();
+    expect(cancelled).toBe(2);
+  });
+
   it('defaults to create mode with hidden visibility', () => {
     expect(component.modalTitle()).toBe('Nueva sección');
     expect(component.submitLabel()).toBe('Crear sección');

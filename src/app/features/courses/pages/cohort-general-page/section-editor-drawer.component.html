@@ -4,7 +4,9 @@
   size="lg"
   [title]="'sectionDrawer.title' | t: { name: section().title }"
   [subtitle]="'sectionDrawer.subtitle' | t"
-  (closed)="close()"
+  [dismissable]="!saving()"
+  [confirmClose]="true"
+  (closeRequested)="requestClose()"
 >
   <generic-tabs idPrefix="section-drawer" [tabs]="tabs()" [(activeId)]="activeTab" />
 
@@ -139,7 +141,7 @@
     @if (saveError()) {
       <p class="save-error" role="alert">{{ saveError() }}</p>
     }
-    <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="close()">
+    <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="requestClose()">
       {{ 'entityEditor.cancel' | t }}
     </generic-button>
     <generic-button size="sm" [disabled]="saving()" (click)="save()">
@@ -147,3 +149,13 @@
     </generic-button>
   </div>
 </generic-drawer>
+<generic-confirm-modal
+  [open]="discardConfirmOpen()"
+  [title]="'courses.common.discardTitle' | t"
+  [message]="'courses.common.discardBody' | t"
+  [confirmLabel]="'courses.common.discardConfirm' | t"
+  [cancelLabel]="'courses.common.keepEditing' | t"
+  [destructive]="true"
+  (confirmed)="confirmDiscard()"
+  (cancelled)="discardConfirmOpen.set(false)"
+/>

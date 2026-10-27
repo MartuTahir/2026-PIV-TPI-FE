@@ -136,6 +136,28 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
     );
   });
 
+  it('offers no retry for a local validation error nor for a draft changed since', () => {
+    const emitted: CourseContentDraft[] = [];
+    component.publishRequested.subscribe(draft => emitted.push(draft));
+    component.onTypeChange('LINK');
+    component.title.set('Guía');
+    component.externalUrl.set('https://angular.dev');
+    component.submitExternal();
+    fixture.componentRef.setInput('publishError', 'No se pudo publicar el contenido.');
+    fixture.detectChanges();
+    expect(component.canRetry()).toBe(true);
+
+    component.externalUrl.set('https://angular.dev/guide');
+    expect(component.canRetry()).toBe(false);
+    component.retry();
+    expect(emitted.length).toBe(1);
+
+    component.title.set('');
+    component.submitExternal();
+    expect(component.validationError()).not.toBe('');
+    expect(component.canRetry()).toBe(false);
+  });
+
   it('shows container-owned progress and clears the draft after confirmed publication', () => {
     const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
     component.selectFiles([file]);

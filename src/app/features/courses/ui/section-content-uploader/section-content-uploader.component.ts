@@ -155,9 +155,22 @@ export class SectionContentUploaderComponent {
     this.requestPublish(draft);
   }
 
+  /**
+   * A retry only resends what the form still shows, after a failure of the publication itself:
+   * never a local validation error, never a draft the person has changed since.
+   */
+  readonly canRetry = computed(() => {
+    const draft = this.lastDraft();
+    if (!draft || this.validationError() || !this.publishError()) return false;
+    if (draft.type !== this.selectedType()) return false;
+    return draft.type === 'FILE'
+      ? draft.file === this.selectedFiles()[0]
+      : draft.title === this.title().trim() && draft.url === this.externalUrl().trim();
+  });
+
   retry(): void {
     const draft = this.lastDraft();
-    if (draft) {
+    if (draft && this.canRetry()) {
       this.requestPublish(draft);
     }
   }

@@ -12,6 +12,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericDrawer,
   GenericSwitch,
@@ -52,6 +53,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericDrawer,
     GenericSwitch,
@@ -66,7 +68,8 @@ const DESCRIPTION_MAX_LENGTH = 1000;
       [subtitle]="modalSubtitle()"
       size="lg"
       [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
+      [confirmClose]="true"
+      (closeRequested)="requestClose()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
@@ -83,29 +86,32 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           [(value)]="title"
         />
 
-        <generic-textarea
-          [label]="'courses.sectionForm.description' | t"
-          [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
-          [rows]="5"
-          [showCount]="true"
-          [maxLength]="descriptionMaxLength"
-          [error]="descriptionError()"
-          [disabled]="submitting()"
-          [(value)]="description"
-        />
+        <!-- An own roadmap unit only keeps its name: nothing else would be saved. -->
+        @if (!titleOnly()) {
+          <generic-textarea
+            [label]="'courses.sectionForm.description' | t"
+            [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
+            [rows]="5"
+            [showCount]="true"
+            [maxLength]="descriptionMaxLength"
+            [error]="descriptionError()"
+            [disabled]="submitting()"
+            [(value)]="description"
+          />
 
-        <generic-switch
-          [label]="'courses.sectionForm.visible' | t"
-          [disabled]="submitting()"
-          [(checked)]="isVisible"
-        />
+          <generic-switch
+            [label]="'courses.sectionForm.visible' | t"
+            [disabled]="submitting()"
+            [(checked)]="isVisible"
+          />
+        }
 
         <div class="actions">
           <generic-button
             type="button"
             variant="ghost"
             [disabled]="submitting()"
-            (click)="cancelled.emit()"
+            (click)="requestClose()"
           >
             {{ 'courses.common.cancel' | t }}
           </generic-button>
@@ -115,6 +121,17 @@ const DESCRIPTION_MAX_LENGTH = 1000;
         </div>
       </form>
     </generic-drawer>
+
+    <generic-confirm-modal
+      [open]="discardConfirmOpen()"
+      [title]="'courses.common.discardTitle' | t"
+      [message]="'courses.common.discardBody' | t"
+      [confirmLabel]="'courses.common.discardConfirm' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmOpen.set(false)"
+    />
   `,
   styles: `
     .form {
@@ -148,9 +165,17 @@ export class SectionFormModalComponent {
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
+  /**
+   * Only the title is offered: an own roadmap unit keeps its name and nothing else, so a
+   * description or a visibility typed here would be lost on save.
+   */
+  readonly titleOnly = input(false);
 
   readonly submitted = output<SectionFormValue>();
   readonly cancelled = output<void>();
+
+  /** The "discard what you entered?" confirmation is open. */
+  readonly discardConfirmOpen = signal(false);
 
   private readonly i18n = inject(I18nPort);
 
@@ -228,6 +253,29 @@ export class SectionFormModalComponent {
       max: DESCRIPTION_MAX_LENGTH,
     });
   });
+
+  /** Something differs from what the form opened with. */
+  readonly hasEdits = computed(
+    () =>
+      this.title() !== (this.section()?.title ?? '') ||
+      this.description() !== (this.section()?.description ?? '') ||
+      this.isVisible() !== (this.section()?.isVisible ?? false),
+  );
+
+  /** X, Escape, the backdrop or Cancel: asks first when something was entered. */
+  requestClose(): void {
+    if (this.submitting()) return;
+    if (this.hasEdits()) {
+      this.discardConfirmOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmOpen.set(false);
+    this.cancelled.emit();
+  }
 
   submit(event: SubmitEvent): void {
     event.preventDefault();

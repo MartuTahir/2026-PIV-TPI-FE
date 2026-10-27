@@ -309,6 +309,7 @@ function roadmapErrorCode(error: unknown): string | undefined {
       <app-section-form-modal
         mode="create"
         [entityKind]="subsectionParent() ? 'subsection' : 'section'"
+        [titleOnly]="isNonPrimaryRoadmap()"
         [submitting]="isCreatingSection()"
         [requestError]="sectionCreateError()"
         (submitted)="createSection($event)"
@@ -319,6 +320,7 @@ function roadmapErrorCode(error: unknown): string | undefined {
       <app-section-form-modal
         mode="edit"
         [section]="section"
+        [titleOnly]="isNonPrimaryRoadmap()"
         [submitting]="isEditingSection()"
         [requestError]="sectionEditError()"
         (submitted)="updateSection($event)"
