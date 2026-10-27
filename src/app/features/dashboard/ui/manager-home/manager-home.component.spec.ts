@@ -18,12 +18,22 @@ const COUNTS: Record<string, number> = { PENDING_EMAIL: 3, PENDING_COURSE: 2 };
 function setUp(count: (status: string, options?: { quiet?: boolean }) => Observable<number>): {
   host: HTMLElement;
   listUsers: ReturnType<typeof vi.fn>;
-  pageRequests: { status?: WhitelistRequestStatus; page?: number; size?: number }[];
+  pageRequests: {
+    status?: WhitelistRequestStatus;
+    page?: number;
+    size?: number;
+    quiet?: boolean;
+  }[];
   fullQueueRequested: () => boolean;
   fixture: ReturnType<typeof TestBed.createComponent<ManagerHomeComponent>>;
 } {
   const listUsers = vi.fn(() => of([]));
-  const pageRequests: { status?: WhitelistRequestStatus; page?: number; size?: number }[] = [];
+  const pageRequests: {
+    status?: WhitelistRequestStatus;
+    page?: number;
+    size?: number;
+    quiet?: boolean;
+  }[] = [];
   let fullQueueRequested = false;
   TestBed.configureTestingModule({
     imports: [ManagerHomeComponent],
@@ -43,6 +53,7 @@ function setUp(count: (status: string, options?: { quiet?: boolean }) => Observa
             status?: WhitelistRequestStatus;
             page?: number;
             size?: number;
+            quiet?: boolean;
           }): Observable<WhitelistRequestPageResponse> => {
             pageRequests.push(options);
             return of({
@@ -107,7 +118,8 @@ describe('ManagerHomeComponent', () => {
     expect(host.textContent).toContain('prof@example.test');
     // The stat counts the whole pending queue from the page total, not from the preview rows.
     expect(host.querySelector('generic-stat')?.textContent).toContain('42');
-    expect(pageRequests).toEqual([{ status: 'PENDING', size: 3 }]);
+    // Quiet: the card shows its own error and retry.
+    expect(pageRequests).toEqual([{ status: 'PENDING', size: 3, quiet: true }]);
     expect(fullQueueRequested()).toBe(false);
     expect(host.textContent).toContain('Programación IV');
     expect(host.querySelectorAll('generic-stat').length).toBe(3);
