@@ -72,6 +72,7 @@ import {
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { valueOr } from '../../../../../core/http';
 import { errorStatus } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -128,6 +129,7 @@ interface GroupDeadline {
     TheoryNavComponent,
     IntegrityFlagsBadgeComponent,
     CorrectionSuggestionComponent,
+    ErrorStateComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -166,15 +168,12 @@ interface GroupDeadline {
       @if (pending.isLoading() && !pending.hasValue()) {
         <generic-spinner [label]="'manualCorrection.searching' | t" />
       } @else if (pending.error() || service.pendingByContent.error()) {
-        <generic-empty-state
-          role="status"
+        <app-error-state
           [title]="'manualCorrection.loadErrorTitle' | t"
           [description]="'manualCorrection.loadErrorDescription' | t"
-        >
-          <generic-button action variant="ghost" (click)="service.reload()">
-            {{ 'manualCorrection.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'manualCorrection.retry' | t"
+          (retry)="service.reload()"
+        />
       } @else if (items().length === 0) {
         <generic-empty-state
           [title]="'manualCorrection.emptyTitle' | t"
