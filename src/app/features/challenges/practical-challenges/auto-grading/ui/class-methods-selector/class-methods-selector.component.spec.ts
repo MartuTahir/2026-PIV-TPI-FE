@@ -176,6 +176,8 @@ describe('ClassMethodsSelectorComponent', () => {
     );
     expect(host.textContent).toContain('El nombre de la clase no es válido');
     expect(host.textContent).toContain('"class" no es un nombre de método válido.');
+    // The class error is shown once, by the input, not again in a line below it.
+    expect(host.textContent?.split('El nombre de la clase no es válido').length).toBe(2);
 
     inputs[1].value = 'testUno, testDos';
     inputs[1].dispatchEvent(new Event('input'));
