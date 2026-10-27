@@ -48,6 +48,7 @@ describe('IntegrityReviewPageComponent', () => {
   };
   beforeEach(() => {
     list.error.set(undefined);
+    list.reload.mockReset();
     TestBed.configureTestingModule({
       imports: [IntegrityReviewPageComponent],
       providers: [
@@ -66,13 +67,18 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.querySelector('a[href*="eval-1"]')).not.toBeNull();
     expect(root.textContent).toContain('Ana Pérez');
   });
-  it('shows the load error when the queue fails, instead of freezing', () => {
+  it('shows the load error with a retry when the queue fails, instead of freezing', () => {
     list.error.set(new Error('down'));
     fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+    expect(root.querySelector('app-error-state')?.textContent).toContain(
       'No pudimos cargar la revisión',
     );
+    [...root.querySelectorAll('app-error-state generic-button')]
+      .find(element => element.textContent?.includes('Reintentar'))
+      ?.dispatchEvent(new Event('click'));
+    expect(list.reload).toHaveBeenCalledTimes(1);
   });
   it('shows the unavailable-student label when the name is null', () => {
     result.update(
