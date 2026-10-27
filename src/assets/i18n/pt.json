@@ -12090,7 +12090,17 @@
         "publishing": "Publicando…",
         "creatingNext": "Criando a nova versão…",
         "saved": "Rascunho salvo.",
-        "published": "Modelo publicado."
+        "published": "Modelo publicado.",
+        "publishConfirm": {
+          "title": "Publicar este modelo?",
+          "body": "Uma versão publicada não pode ser editada nem excluída. As rubricas que os cursos criarem a partir de agora a usam; as que já foram criadas mantêm sua cópia."
+        },
+        "leave": {
+          "title": "Sair sem salvar o modelo?",
+          "message": "As alterações que você não salvou no rascunho serão perdidas.",
+          "stay": "Continuar editando",
+          "confirm": "Sair sem salvar"
+        }
       }
     },
     "settings": {

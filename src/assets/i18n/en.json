@@ -12129,7 +12129,17 @@
         "publishing": "Publishing…",
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
-        "published": "Template published."
+        "published": "Template published.",
+        "publishConfirm": {
+          "title": "Publish this template?",
+          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
+        },
+        "leave": {
+          "title": "Leave without saving the template?",
+          "message": "The changes you did not save in the draft will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       }
     },
     "settings": {

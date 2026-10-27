@@ -165,6 +165,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/rubric-templates/:id',
         canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
             m => m.RubricTemplateEditorPageComponent,

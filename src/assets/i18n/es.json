@@ -12129,7 +12129,17 @@
         "publishing": "Publicando…",
         "creatingNext": "Creando la nueva versión…",
         "saved": "Borrador guardado.",
-        "published": "Plantilla publicada."
+        "published": "Plantilla publicada.",
+        "publishConfirm": {
+          "title": "¿Publicar esta plantilla?",
+          "body": "Una versión publicada no se edita ni se borra. Las rúbricas que los cursos creen desde ahora la usan; las que ya crearon conservan su copia."
+        },
+        "leave": {
+          "title": "¿Salir sin guardar la plantilla?",
+          "message": "Los cambios que no guardaste en el borrador se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       }
     },
     "settings": {

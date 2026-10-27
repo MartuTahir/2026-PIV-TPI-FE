@@ -243,6 +243,14 @@ describe('ADMIN_ROUTES', () => {
     expect(caseRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
+  it('asks before leaving a rubric template with unsaved changes', () => {
+    const editorRoute = BACKOFFICE_ROUTES.find(
+      route => route.path === 'llm/golden-set/rubric-templates/:id',
+    );
+
+    expect(editorRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('redirects unknown sub-routes to the root admin path', () => {
     const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
     expect(wildcardRoute).toBeDefined();
