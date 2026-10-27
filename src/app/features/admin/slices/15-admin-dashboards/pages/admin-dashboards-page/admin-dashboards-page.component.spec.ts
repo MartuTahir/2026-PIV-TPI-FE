@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -32,6 +32,8 @@ describe('AdminDashboardsPageComponent', () => {
 
   const fakeDashboardsService = {
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+    explainCourseFailures: vi.fn(),
+    retryCourses: vi.fn(),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
       of<CourseMetricsData>({
         totalCourses: 5,
@@ -238,6 +240,19 @@ describe('AdminDashboardsPageComponent', () => {
 
     const errorContainer = host.querySelector<HTMLElement>('[data-testid="courses-error"]');
     expect(errorContainer).not.toBeNull();
+  });
+
+  it('explains a failed course read itself, with a retry, and keeps the toast out', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fakeDashboardsService.explainCourseFailures).toHaveBeenCalled();
+    catalogStateSignal.set('error');
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="courses-error"] generic-button button')
+      ?.click();
+
+    expect(fakeDashboardsService.retryCourses).toHaveBeenCalledTimes(1);
   });
 
   it('renders danger callout when user metrics fail to load', (): void => {

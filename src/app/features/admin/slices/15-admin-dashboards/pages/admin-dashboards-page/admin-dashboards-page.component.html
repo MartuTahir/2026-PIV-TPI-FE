@@ -78,6 +78,9 @@
       } @else if (coursesState() === 'error') {
         <generic-callout tone="danger" [live]="true" data-testid="courses-error">
           {{ 'admin.courseCatalog.loadError' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="retryCourses()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
         </generic-callout>
       } @else {
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.courses.title' | t">

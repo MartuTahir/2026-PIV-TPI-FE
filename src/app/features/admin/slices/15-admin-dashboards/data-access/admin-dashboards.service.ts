@@ -1,4 +1,4 @@
-import { Injectable, Injector, computed, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Observable, map } from 'rxjs';
 
@@ -29,6 +29,21 @@ export class AdminDashboardsService {
   private readonly injector = inject(Injector);
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
+
+  /**
+   * The courses tab shows a failed course read itself, with a retry: while the screen is on
+   * display the catalog raises no toast on top of it.
+   *
+   * @param destroyRef the screen's
+   */
+  explainCourseFailures(destroyRef: DestroyRef): void {
+    this.courseCatalog.explainFailuresWhileOnDisplay(destroyRef);
+  }
+
+  /** Reads the courses again after a failure. */
+  retryCourses(): void {
+    this.courseCatalog.reload();
+  }
 
   getCourseMetrics(from?: string, to?: string): Observable<CourseMetricsData> {
     this.courseCatalog.ensureLoaded();

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
@@ -212,8 +219,18 @@ export class AdminDashboardsPageComponent {
     })),
   );
 
+  constructor() {
+    // The courses tab says itself when the courses cannot be read: no toast repeats it.
+    this.dashboardsService.explainCourseFailures(inject(DestroyRef));
+  }
+
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);
+  }
+
+  /** "Reintentar" of the courses tab. */
+  retryCourses(): void {
+    this.dashboardsService.retryCourses();
   }
 
   private initialTab(): DashboardTab {
