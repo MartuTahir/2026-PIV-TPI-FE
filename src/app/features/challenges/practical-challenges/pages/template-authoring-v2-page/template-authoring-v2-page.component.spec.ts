@@ -1,3 +1,5 @@
+import { GradingPlanService } from '../../data-access/grading-plan.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -106,6 +108,10 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
+
+/** What the page's own read of the saved grading plan answers; each test sets it before the page exists. */
+let gradingPlanOn = false;
+let savedPlanState: unknown;
 
 describe('TemplateAuthoringV2PageComponent', () => {
   const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -553,6 +559,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
+        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: RubricLibraryService, useValue: rubricLibraryApi },
@@ -3718,6 +3726,55 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
     // The Tutor and the copilot are separate choices and stay on offer.
     expect(fixture.componentInstance.copilotOffered()).toBe(true);
+  });
+
+  describe('exit guard with a saved prompt pending', () => {
+    const planState = (
+      overrides: Partial<Record<'isLoading' | 'error' | 'hasValue' | 'value', unknown>>,
+    ): unknown => ({
+      isLoading: () => false,
+      error: () => undefined,
+      hasValue: () => true,
+      value: () => ({ pendingPromptItemIds: [] }),
+      ...overrides,
+    });
+    const open = (state: unknown): TemplateAuthoringV2PageComponent => {
+      gradingPlanOn = true;
+      savedPlanState = state;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      return fixture.componentInstance;
+    };
+
+    afterEach(() => {
+      gradingPlanOn = false;
+      savedPlanState = undefined;
+    });
+
+    it('blocks leaving from Content when the saved plan has a prompt waiting, without opening Rubric', () => {
+      const page = open(planState({ value: () => ({ pendingPromptItemIds: ['design'] }) }));
+      expect(page.activeTab()).toBe('content');
+      expect(page.exitBlocked()).toBe(true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page.cancelHeader();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page.canLeave('/challenges')).toBe(false);
+    });
+
+    it('holds the exit while the saved plan is still being read', () => {
+      expect(open(planState({ isLoading: () => true, hasValue: () => false })).exitBlocked()).toBe(
+        true,
+      );
+    });
+
+    it('does not trap the professor when the saved plan cannot be read', () => {
+      const page = open(planState({ error: () => new Error('down'), hasValue: () => false }));
+      expect(page.exitBlocked()).toBe(false);
+    });
+
+    it('lets the professor leave when nothing is pending', () => {
+      expect(open(planState({})).exitBlocked()).toBe(false);
+    });
   });
 
   it('ignores unknown tab ids', () => {

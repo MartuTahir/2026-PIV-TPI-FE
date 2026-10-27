@@ -174,6 +174,8 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
@@ -1203,7 +1205,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * A saved prompt waits for the teacher's approval: the editor cannot be left until it is
    * approved, so the plan is never abandoned half-activated.
    */
-  readonly exitBlocked = computed(() => this.rubricTab()?.promptPending() ?? false);
+  readonly exitBlocked = computed(() => {
+    const tab = this.rubricTab();
+    // The tab mounts only once opened: until it has read the plan, the page's own read answers.
+    return tab?.promptKnown() ? tab.promptPending() : this.savedPromptPending();
+  });
+  /**
+   * The saved plan's pending prompts, read here because the rubric tab may never mount (leaving
+   * straight from Content must not skip the guard). While it is being read the exit is held; if it
+   * cannot be read the professor is not trapped in the editor. Only the hybrid plan has this state.
+   */
+  private readonly savedPromptPending = computed(() => {
+    if (!this.gradingPlanEnabled || !this.challengeId()) return false;
+    if (this.planState.error()) return false;
+    if (this.planState.isLoading()) return true;
+    return (this.planState.value()?.pendingPromptItemIds.length ?? 0) > 0;
+  });
   readonly exitBlockedHint = computed(() => {
     this.i18n.lang();
     return this.exitBlocked() ? this.i18n.t('practicalAuthoringV2.exitBlockedPrompt') : null;
@@ -1284,6 +1301,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   private readonly memberships = inject(CohortMembershipService);
   private readonly courses = inject(CoursesService);
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  private readonly planState = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled ? this.challengeId() || undefined : undefined,
+  );
   private readonly auth = inject(AuthService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
