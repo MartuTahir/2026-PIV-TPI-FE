@@ -22544,6 +22544,7 @@
   "teacherAppeals": {
     "title": "Apelaciones pendientes",
     "subtitle": "Los alumnos pidieron revisar su nota. No se muestra quién apeló.",
+    "scopeNote": "Incluye las apelaciones de todos tus cuestionarios, también los de otros cursos.",
     "countOne": "1 apelación pendiente",
     "countMany": "{{ count }} apelaciones pendientes",
     "searching": "Buscando apelaciones...",

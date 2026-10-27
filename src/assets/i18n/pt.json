@@ -22486,6 +22486,7 @@
   "teacherAppeals": {
     "title": "Recursos pendentes",
     "subtitle": "Os alunos pediram para revisar a nota. Não é mostrado quem apelou.",
+    "scopeNote": "Inclui as apelações de todos os seus questionários, também os de outros cursos.",
     "countOne": "1 recurso pendente",
     "countMany": "{{ count }} recursos pendentes",
     "searching": "Buscando recursos...",

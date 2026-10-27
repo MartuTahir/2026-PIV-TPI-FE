@@ -22544,6 +22544,7 @@
   "teacherAppeals": {
     "title": "Pending appeals",
     "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "scopeNote": "It includes the appeals of all your quizzes, from other courses too.",
     "countOne": "1 pending appeal",
     "countMany": "{{ count }} pending appeals",
     "searching": "Looking for appeals...",
