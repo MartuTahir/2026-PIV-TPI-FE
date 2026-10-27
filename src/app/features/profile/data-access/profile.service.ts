@@ -222,9 +222,14 @@ export class ProfileService {
     }));
   }
 
-  /** Active enrollments of the signed-in student (STUDENT only). */
+  /**
+   * Active enrollments of the signed-in student (STUDENT only). The profile shows its own
+   * failure state with a retry, so the interceptor does not toast it.
+   */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */
