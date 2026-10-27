@@ -15163,6 +15163,7 @@
       "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
+        "unknownGroup": "chosen for it",
         "group": "Locked for anyone not in the group {{ name }}.",
         "fallbackSection": "the given section",
         "section": "Locked until the student completes {{ name }}.",

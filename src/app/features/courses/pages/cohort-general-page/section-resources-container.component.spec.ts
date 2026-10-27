@@ -1,6 +1,6 @@
 import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -38,6 +38,7 @@ class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([FILE_CONTENT]);
   readonly contentsResource = {
     value: this.contentsValue,
+    hasValue: () => this.contentsValue() !== undefined,
     isLoading: signal(false),
     error: signal<unknown>(undefined),
     reload: vi.fn<() => void>(),
@@ -132,6 +133,20 @@ describe('SectionResourcesContainerComponent', () => {
     service.contentsValue.set([{ ...FILE_CONTENT, status: 'PENDING' }, FILE_CONTENT]);
 
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
+  });
+
+  it('keeps the resources on screen while they reload and draws skeletons only on the first load', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const isLoading = service.contentsResource.isLoading as WritableSignal<boolean>;
+
+    isLoading.set(true);
+    fixture.detectChanges();
+    expect(host.querySelector('.resource-loading')).toBeNull();
+    expect(host.textContent).toContain(FILE_CONTENT.title);
+
+    service.contentsValue.set(undefined);
+    fixture.detectChanges();
+    expect(host.querySelector('.resource-loading')).not.toBeNull();
   });
 
   it('loads course-wide content for an OWN roadmap unit without assigning a Courses section', () => {

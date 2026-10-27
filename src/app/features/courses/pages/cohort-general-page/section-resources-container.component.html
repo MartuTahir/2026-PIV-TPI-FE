@@ -126,7 +126,7 @@
   </p>
   <app-section-resource-list
     [contents]="contents()"
-    [isLoading]="contentsResource.isLoading()"
+    [isLoading]="contentsResource.isLoading() && !contentsResource.hasValue()"
     [entries]="resourceEntries()"
     [resourceRoles]="resourceRoles()"
     (rowFocused)="onResourceFocus($event)"

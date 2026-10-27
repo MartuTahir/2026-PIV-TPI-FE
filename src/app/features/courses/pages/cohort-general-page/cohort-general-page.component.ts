@@ -31,10 +31,11 @@ import {
   GenericMenuItem,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -128,7 +129,7 @@ function errorCode(error: unknown): string | undefined {
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     RepositorySelectionPageComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
@@ -232,7 +233,9 @@ function errorCode(error: unknown): string | undefined {
           </generic-callout>
         </div>
       }
-      <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+      <p class="sr-only" role="status" aria-live="polite">
+        {{ isContentLoading() ? ('courses.general.loading' | t) : sectionStatus() }}
+      </p>
 
       @if (hasNoVisibleRoadmaps()) {
         <generic-empty-state
@@ -240,8 +243,10 @@ function errorCode(error: unknown): string | undefined {
           [description]="'courseEditor.noRoadmapDescription' | t"
         />
       } @else if (isContentLoading()) {
-        <div class="loading-state">
-          <generic-spinner [label]="'courses.general.loading' | t" />
+        <div class="loading-state" aria-busy="true">
+          @for (placeholder of loadingPlaceholders; track placeholder) {
+            <generic-skeleton variant="card" />
+          }
         </div>
       } @else if (contentError()) {
         <div class="workspace-message">
@@ -448,8 +453,7 @@ function errorCode(error: unknown): string | undefined {
     }
     .loading-state {
       display: grid;
-      place-items: center;
-      padding: 3rem;
+      gap: 1rem;
     }
     .assistant-fab-container {
       position: fixed;
@@ -714,6 +718,9 @@ export class CohortGeneralPageComponent {
     return this.sections();
   });
 
+  /** Section cards drawn as skeletons while the first load runs. */
+  protected readonly loadingPlaceholders = [0, 1, 2] as const;
+
   readonly isContentLoading = computed(() => {
     if (this.isNonPrimaryRoadmap()) {
       return (
@@ -804,9 +811,11 @@ export class CohortGeneralPageComponent {
     });
   });
   readonly restrictionConfigurations = signal<Record<string, SectionRestrictionConfiguration>>({});
-  private readonly groupNames = computed(
-    () => new Map((this.groupsResource.value() ?? []).map(group => [group.id, group.name])),
-  );
+  /** Group names by id, or null while the groups are not loaded (a missing id is then unknown). */
+  private readonly groupNames = computed(() => {
+    const groups = valueOr(this.groupsResource, undefined);
+    return groups ? new Map(groups.map(group => [group.id, group.name])) : null;
+  });
   readonly sectionSuccess = signal('');
   readonly sectionActionError = signal('');
   readonly sectionStatus = signal('');
@@ -950,9 +959,11 @@ export class CohortGeneralPageComponent {
 
   private restrictionSummary(condition: RestrictionCondition): string[] {
     if (condition.type === 'GROUP' && condition.cohortGroupId) {
-      const groupName =
-        this.groupNames().get(condition.cohortGroupId) ??
-        this.i18n.t('courses.general.restrictions.deletedGroup');
+      const names = this.groupNames();
+      const groupName = names
+        ? (names.get(condition.cohortGroupId) ??
+          this.i18n.t('courses.general.restrictions.deletedGroup'))
+        : this.i18n.t('courses.general.restrictions.unknownGroup');
       return [this.i18n.t('courses.general.restrictions.group', { name: groupName })];
     }
 

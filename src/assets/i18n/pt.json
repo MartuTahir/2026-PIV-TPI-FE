@@ -15123,6 +15123,7 @@
       "completionUpdateError": "Não conseguimos atualizar a completude. Tente de novo.",
       "restrictions": {
         "deletedGroup": "grupo excluído",
+        "unknownGroup": "indicado",
         "group": "Bloqueado para quem não pertence ao grupo {{ name }}.",
         "fallbackSection": "a seção indicada",
         "section": "Bloqueado até que o aluno complete {{ name }}.",

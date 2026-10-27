@@ -1,10 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../core/http';
 
 import { CohortGroupsService } from './cohort-groups.service';
 
@@ -21,8 +21,14 @@ class HttpGenericServiceStub {
   patchCapture: MutationCapture | undefined;
   deleteCapture: MutationCapture | undefined;
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
-    this.resourceEndpoints.push(urlFn() ?? '');
+  readonly resourceContexts: (HttpContext | undefined)[] = [];
+
+  resource<T>(
+    urlFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    const request = urlFn();
+    this.resourceEndpoints.push(typeof request === 'string' ? request : (request?.url ?? ''));
+    this.resourceContexts.push(typeof request === 'object' ? request.context : undefined);
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -71,6 +77,14 @@ describe('CohortGroupsService', () => {
       '/course/course-cohorts/cohort-1/groups',
       '/course/course-cohorts/cohort-1/participants?role=STUDENT&page=2&size=100&search=Ana+P%C3%A9rez',
     ]);
+    expect(http.resourceContexts[0]).toBeUndefined();
+  });
+
+  it('skips the global toast for the groups of a screen that shows the failure itself', () => {
+    service.listGroups(() => 'cohort-1', { quiet: true });
+
+    expect(http.resourceEndpoints).toEqual(['/course/course-cohorts/cohort-1/groups']);
+    expect(http.resourceContexts[0]?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('creates a group through the default snake_case interceptor', () => {

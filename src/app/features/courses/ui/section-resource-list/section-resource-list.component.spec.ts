@@ -47,6 +47,18 @@ describe('SectionResourceListComponent', () => {
     fixture = TestBed.createComponent(SectionResourceListComponent);
   });
 
+  it('draws the first load as list skeletons and announces it in a status region', () => {
+    fixture.componentRef.setInput('contents', []);
+    fixture.componentRef.setInput('isLoading', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('.resource-loading')?.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelectorAll('.resource-loading generic-skeleton').length).toBeGreaterThan(0);
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).not.toBe('');
+  });
+
   it('renders files, links and videos assigned to the node', () => {
     fixture.componentRef.setInput('contents', [
       BASE,

@@ -48,6 +48,7 @@ import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-edi
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 
 /** Every capability granted: the embedded roadmap editor reads the gates of the session. */
 const permissionsStub = { can: (): boolean => true };
@@ -206,10 +207,17 @@ class CohortGroupsServiceStub {
   readonly groupsValue = signal<CohortGroup[] | undefined>([
     { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
   ]);
+  readonly groupsError = signal<unknown>(undefined);
+  // Like Angular's httpResource, `value()` throws while the request is in error.
   readonly groupsResource = {
-    value: () => (this.cohortIdSignal() ? this.groupsValue() : undefined),
+    value: () => {
+      if (this.groupsError()) throw new Error('Resource is currently in an error state');
+      return this.cohortIdSignal() ? this.groupsValue() : undefined;
+    },
+    hasValue: () =>
+      !this.groupsError() && !!this.cohortIdSignal() && this.groupsValue() !== undefined,
     isLoading: () => false,
-    error: () => undefined,
+    error: () => this.groupsError(),
   } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
 
   listGroups = vi.fn((cohortIdSignal: () => string | undefined) => {
@@ -849,6 +857,27 @@ describe('CohortGeneralPageComponent', () => {
     expect(restrictionText).toContain('Unidad 1');
   });
 
+  it('names the group of a restriction as unknown, not deleted, when the groups fail to load', () => {
+    restrictionsService.getRestrictions.mockReturnValueOnce(
+      of({
+        operator: 'ALL',
+        onUnmet: 'LOCKED',
+        conditions: [{ type: 'GROUP', cohortGroupId: 'group-1' }],
+      } satisfies SectionRestrictionConfiguration),
+    );
+    groupsService.groupsError.set(new Error('GET /groups failed'));
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const restrictionText =
+      (fixture.nativeElement as HTMLElement).querySelector('.section-restrictions')?.textContent ??
+      '';
+    expect(restrictionText).toContain('grupo indicado');
+    expect(restrictionText).not.toContain('grupo eliminado');
+  });
+
   it('loads and renders restrictions configured on subsections', () => {
     const subsection: SectionResponse = {
       ...sectionsService.section,
@@ -979,6 +1008,21 @@ describe('CohortGeneralPageComponent', () => {
 
     expect(component.drawerSection()).toBe(section);
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the section editor drawer usable and flags the group field when groups fail to load', () => {
+    groupsService.groupsError.set(new Error('GET /groups failed'));
+    const component = fixture.componentInstance;
+
+    component.openSectionSettings(component.sections()[0]);
+    fixture.detectChanges();
+
+    const drawer = fixture.debugElement.query(By.directive(SectionEditorDrawerComponent))
+      .componentInstance as SectionEditorDrawerComponent;
+    expect(drawer.groupSelectOptions().map(option => option.value)).toEqual(['']);
+    expect(drawer.groupLoadError()).toBe(
+      'No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.',
+    );
   });
 
   it('groups a subsection under its parent and never offers a third nesting level', () => {
