@@ -1,0 +1,143 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { API } from '../../../../../core/config/api.config';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { UserAuditEntry, UserAuditQuery } from './users-audit.models';
+import { UsersAuditService, buildUsersAuditParams } from './users-audit.service';
+
+const ACCOUNT = '22222222-2222-4222-8222-222222222222';
+
+describe('buildUsersAuditParams', () => {
+  it('emptyFilters_askOnlyForThePage', () => {
+    // GIVEN / WHEN
+    const params = buildUsersAuditParams({ kinds: [], from: '', to: '', page: 2 });
+
+    // THEN
+    expect(params).toEqual({ page: 2, size: 10 });
+  });
+
+  it('kindsAndPeriod_travelAsTheBackendNamesThem', () => {
+    // GIVEN local datetime-local bounds
+    const query: UserAuditQuery = {
+      kinds: ['USER', 'STAFF_INVITATION'],
+      from: '2026-10-20T00:00',
+      to: '2026-10-27T23:59',
+      page: 0,
+    };
+
+    // WHEN
+    const params = buildUsersAuditParams(query);
+
+    // THEN: `to` is exclusive in users-service, so it is the minute after the one picked
+    expect(params.entity).toBe('USER,STAFF_INVITATION');
+    expect(params.from).toBe(new Date('2026-10-20T00:00').toISOString());
+    expect(params.to).toBe(new Date(new Date('2026-10-27T23:59').getTime() + 60_000).toISOString());
+  });
+});
+
+describe('UsersAuditService', () => {
+  let service: UsersAuditService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(UsersAuditService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('resource_readsThePageWithTheSnapshotKeysAsStored', async () => {
+    // GIVEN
+    const query = signal<UserAuditQuery | undefined>({ kinds: [], from: '', to: '', page: 0 });
+    const resource = TestBed.runInInjectionContext(() => service.usersAuditResource(query));
+    TestBed.tick();
+
+    // WHEN
+    const request = http.expectOne(candidate => candidate.url === API.usersAdminAudit);
+    request.flush({
+      items: [
+        {
+          entity_type: 'USER',
+          entity_id: ACCOUNT,
+          version: 1,
+          changed_at: '2026-10-27T15:00:00Z',
+          snapshot: { first_names: 'Beto', account_status: 'ACTIVE' },
+          current: false,
+          changed_fields: null,
+        },
+      ],
+      total: 1,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: the global case converter would have renamed first_names
+    expect(request.request.params.get('page')).toBe('0');
+    expect(resource.value()?.items[0].snapshot).toEqual({
+      first_names: 'Beto',
+      account_status: 'ACTIVE',
+    });
+  });
+
+  it('previousState_asksForTheStateRightBeforeTheEntry', async () => {
+    // GIVEN an update of a record
+    const entry: UserAuditEntry = {
+      rowId: `USER:${ACCOUNT}:7`,
+      entityType: 'USER',
+      entityId: ACCOUNT,
+      version: 7,
+      changedAt: '2026-10-27T15:00:00Z',
+      actorUser: null,
+      actorService: null,
+      snapshot: { role: 'PROFESSOR' },
+      current: false,
+      changedFields: ['role'],
+    };
+
+    // WHEN
+    const previous = firstValueFrom(service.previousState(entry));
+    const request = http.expectOne(candidate => candidate.url === API.usersAdminAudit);
+    request.flush({
+      items: [
+        { entity_type: 'USER', entity_id: ACCOUNT, version: 6, snapshot: { role: 'STUDENT' } },
+      ],
+      total: 7,
+    });
+
+    // THEN: the newest state written before this one, of the same record (`to` is exclusive)
+    expect(request.request.params.get('entity')).toBe('USER');
+    expect(request.request.params.get('entity_id')).toBe(ACCOUNT);
+    expect(request.request.params.get('to')).toBe('2026-10-27T15:00:00Z');
+    expect(request.request.params.get('size')).toBe('1');
+    expect((await previous)?.snapshot).toEqual({ role: 'STUDENT' });
+  });
+
+  it('previousState_ofACreation_asksNothing', async () => {
+    // GIVEN the first state of a record has no previous one
+    const created = {
+      rowId: 'r',
+      entityType: 'USER',
+      entityId: ACCOUNT,
+      version: 1,
+      changedAt: '2026-10-27T15:00:00Z',
+      actorUser: null,
+      actorService: null,
+      snapshot: {},
+      current: false,
+      changedFields: null,
+    };
+
+    // WHEN / THEN
+    expect(await firstValueFrom(service.previousState(created))).toBeNull();
+  });
+});

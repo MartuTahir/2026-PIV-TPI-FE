@@ -104,6 +104,8 @@ export const API = {
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   usersPaged: `${API_BASE}/api/users/paged`,
+  // GET: ADMIN audit log of users-service (accounts, whitelist, invitations, service clients...).
+  usersAdminAudit: `${API_BASE}/api/users/admin/audit`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
