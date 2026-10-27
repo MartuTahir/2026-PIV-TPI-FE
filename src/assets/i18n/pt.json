@@ -22964,6 +22964,10 @@
       "title": "Não foi possível carregar os roteiros"
     },
     "edit": {
+      "discardTitle": "Descartar as alterações do roteiro?",
+      "discardMessage": "Você mudou o nome, o alcance de XP ou quem o vê e não salvou. Se fechar, será perdido.",
+      "discardConfirm": "Descartar alterações",
+      "discardCancel": "Continuar editando",
       "title": "Editar roteiro"
     },
     "columns": {

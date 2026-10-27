@@ -380,8 +380,41 @@ export class CourseRoadmapsPageComponent {
     );
   }
 
+  /**
+   * Something of the roadmap being edited (name, XP mode or who sees it) differs from what is
+   * saved. The groups are compared as chosen, so a group deleted in Courses is not a change.
+   */
+  readonly editDirty = computed(() => {
+    const roadmap = this.editing();
+    if (!roadmap || !this.editOpen()) return false;
+    const all = this.editAudience() !== AUDIENCE_GROUPS;
+    return (
+      this.editName().trim() !== roadmap.name ||
+      (this.editScope() ?? roadmap.progressScope) !== roadmap.progressScope ||
+      audienceChanged(roadmap, all, all ? [] : this.editGroupIds())
+    );
+  });
+
+  /** Opens the «discard the roadmap changes?» confirmation. */
+  readonly confirmEditDiscard = signal(false);
+
+  /**
+   * «Cancelar», X, Escape and the backdrop of the Edit drawer: with unsaved changes it asks before
+   * discarding them; while a save is in flight it waits.
+   */
   closeEdit(): void {
+    if (this.saving()) return;
+    if (this.editDirty()) {
+      this.confirmEditDiscard.set(true);
+      return;
+    }
     this.editOpen.set(false);
+  }
+
+  /** Answer of the discard confirmation: discarding closes the drawer, staying keeps the changes. */
+  resolveEditDiscard(discard: boolean): void {
+    this.confirmEditDiscard.set(false);
+    if (discard) this.editOpen.set(false);
   }
 
   submitEdit(event: Event): void {

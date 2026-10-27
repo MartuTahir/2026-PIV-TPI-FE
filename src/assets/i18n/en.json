@@ -22964,6 +22964,10 @@
       "title": "The roadmaps could not be loaded"
     },
     "edit": {
+      "discardTitle": "Discard the roadmap changes?",
+      "discardMessage": "You changed the name, the XP scope or who sees it and did not save it. If you close, it is lost.",
+      "discardConfirm": "Discard changes",
+      "discardCancel": "Keep editing",
       "title": "Edit roadmap"
     },
     "columns": {

@@ -457,6 +457,36 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(component().editOpen()).toBe(false);
   });
 
+  it('closes the edit drawer at once when nothing was changed', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(false);
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('asks before the edit drawer drops unsaved changes, and keeps them to go on', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().editName.set('Práctico 2');
+    harness.detectChanges();
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(true);
+    expect(component().editOpen()).toBe(true);
+
+    component().resolveEditDiscard(false);
+    expect(component().editOpen()).toBe(true);
+    expect(component().editName()).toBe('Práctico 2');
+
+    component().closeEdit();
+    component().resolveEditDiscard(true);
+    expect(component().editOpen()).toBe(false);
+  });
+
   it('explains in the edit drawer that the XP mode applies from now on', async () => {
     await open([PRIMARY, PRACTICE]);
 

@@ -22964,6 +22964,10 @@
       "title": "No se pudieron cargar los roadmaps"
     },
     "edit": {
+      "discardTitle": "¿Descartar los cambios del roadmap?",
+      "discardMessage": "Cambiaste el nombre, el alcance de XP o quiénes lo ven y no lo guardaste. Si cerrás, se pierde.",
+      "discardConfirm": "Descartar cambios",
+      "discardCancel": "Seguir editando",
       "title": "Editar roadmap"
     },
     "columns": {
