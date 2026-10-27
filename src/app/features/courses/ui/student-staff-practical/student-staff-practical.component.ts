@@ -17,6 +17,7 @@ import { GradeVerdict } from '../../data-access/cohort-grades.models';
 import {
   PracticalChallengeAttempts,
   ProgressBlockState,
+  progressStateSummaryKey,
 } from '../../data-access/student-progress.view';
 
 /** Tone of a badge. The words are always written out, so the tone is never the only cue. */
@@ -70,6 +71,8 @@ export class StudentStaffPracticalComponent {
   protected readonly summary = computed<string>(() => {
     this.i18n.lang();
     const challenges = this.challenges();
+    const pendingKey = progressStateSummaryKey(this.state());
+    if (pendingKey) return this.i18n.t(pendingKey);
     if (this.state() !== 'ready' || !challenges || challenges.length === 0) {
       return '';
     }

@@ -18,7 +18,11 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseGradeStatus } from '../../data-access/cohort-grades.models';
-import { StudentProgressView } from '../../data-access/student-progress.view';
+import {
+  ProgressBlockState,
+  StudentProgressView,
+  progressStateSummaryKey,
+} from '../../data-access/student-progress.view';
 import { Zone } from '../../../ranking/data-access/ranking.models';
 import { StudentGradeChallengesComponent } from '../student-grade-challenges/student-grade-challenges.component';
 
@@ -83,13 +87,18 @@ export class StudentProgressViewComponent {
 
   /**
    * One line per section, shown under its title while it is closed, so the numbers that matter
-   * are readable without opening it. Empty while a section loads, fails or has nothing to say.
+   * are readable without opening it. While a section loads or after it failed the line says so,
+   * so the state is seen with every section closed; it is empty when there is nothing to say.
    */
   protected readonly summaries = computed(() => {
     this.i18n.lang();
     const view = this.view();
     const line = (key: string, params: Record<string, string | number>): string =>
       this.i18n.t(`dashboard.studentProgress.summary.${key}`, params);
+    const pending = (state: ProgressBlockState): string => {
+      const key = progressStateSummaryKey(state);
+      return key ? this.i18n.t(key) : '';
+    };
     const { states, roadmap, level, account, grade, attendance, ranking } = view;
 
     return {
@@ -100,7 +109,7 @@ export class StudentProgressViewComponent {
               done: roadmap.completedNodes,
               total: roadmap.totalNodes,
             })
-          : '',
+          : pending(states.roadmap),
       level:
         states.level === 'ready' && level
           ? level.maxLevel
@@ -112,7 +121,7 @@ export class StudentProgressViewComponent {
                   required: level.levelXp,
                 })
               : line('levelOnly', { level: level.level })
-          : '',
+          : pending(states.level),
       account:
         states.account === 'ready' && account
           ? line('account', {
@@ -120,7 +129,7 @@ export class StudentProgressViewComponent {
               lives: account.lives,
               max: account.maxLives,
             })
-          : '',
+          : pending(states.account),
       grade:
         states.grade === 'ready' && grade
           ? line(grade.finalScore === null ? 'gradeNoScore' : 'grade', {
@@ -128,7 +137,7 @@ export class StudentProgressViewComponent {
               passed: grade.passed,
               failed: grade.failed,
             })
-          : '',
+          : pending(states.grade),
       attendance:
         states.attendance === 'ready' && attendance
           ? line(attendance.percent === null ? 'attendanceNoPercent' : 'attendance', {
@@ -136,7 +145,7 @@ export class StudentProgressViewComponent {
               absences: attendance.absences,
               classes: attendance.classesGiven,
             })
-          : '',
+          : pending(states.attendance),
       ranking:
         states.ranking === 'ready' && ranking
           ? line('ranking', {
@@ -144,7 +153,7 @@ export class StudentProgressViewComponent {
               total: ranking.totalEnrolled,
               percentile: ranking.percentile,
             })
-          : '',
+          : pending(states.ranking),
     };
   });
 

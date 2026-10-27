@@ -335,6 +335,13 @@ describe('StudentProgressViewComponent', () => {
     expect(sections[5]).toContain('Posición: 2 / 20 · Percentil: 90');
   });
 
+  it('render_whenSectionsAreClosedWhileLoadingOrFailing_saysSoUnderTheirTitles', () => {
+    create(buildView({ states: { ...readyStates, roadmap: 'loading', account: 'error' } }));
+
+    expect(card(0).textContent).toContain('Cargando…');
+    expect(card(2).textContent).toContain('No pudimos cargar esta sección');
+  });
+
   it('render_whenTheTitleIsPressed_opensAndClosesTheSection', () => {
     create(buildView());
     const root = fixture.nativeElement as HTMLElement;
