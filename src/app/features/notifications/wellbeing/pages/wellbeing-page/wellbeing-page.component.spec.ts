@@ -5,11 +5,8 @@ import { signal } from '@angular/core';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import {
-  DEFAULT_PET,
-  type StudentPet,
-} from '../../../../challenges/theoretical-challenges/data-access/student-pet';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 import {
@@ -21,7 +18,6 @@ import {
   wellbeingServerError,
 } from '../../data-access/wellbeing.fixtures';
 import type { Wellbeing } from '../../data-access/wellbeing.models';
-import { WellbeingPetService } from '../../data-access/wellbeing-pet.service';
 import { WellbeingService } from '../../data-access/wellbeing.service';
 import { WellbeingPageComponent } from './wellbeing-page.component';
 
@@ -56,30 +52,15 @@ class WellbeingServiceStub {
   }
 }
 
-class FakePetResource {
-  readonly valueState = signal<StudentPet | undefined>(DEFAULT_PET);
-  readonly loadingState = signal(false);
-  readonly reload = vi.fn();
-
-  hasValue(): boolean {
-    return this.valueState() !== undefined;
-  }
-
-  value(): StudentPet | undefined {
-    return this.valueState();
-  }
-
-  isLoading(): boolean {
-    return this.loadingState();
-  }
-}
-
-class WellbeingPetServiceStub {
-  readonly resource = new FakePetResource();
-
-  getMyPet(): HttpResourceRef<StudentPet | undefined> {
-    return this.resource as unknown as HttpResourceRef<StudentPet | undefined>;
-  }
+class AuthServiceStub {
+  readonly currentUser = signal({
+    id: 'student-1',
+    email: 'alumno@frc.utn.edu.ar',
+    firstName: 'Alumno',
+    lastName: 'Demo',
+    role: 'student',
+    avatarUrl: null,
+  });
 }
 
 class CohortContextStub {
@@ -89,12 +70,10 @@ class CohortContextStub {
 describe('WellbeingPageComponent', () => {
   let fixture: ComponentFixture<WellbeingPageComponent>;
   let service: WellbeingServiceStub;
-  let petService: WellbeingPetServiceStub;
   let context: CohortContextStub;
 
   beforeEach(async () => {
     service = new WellbeingServiceStub();
-    petService = new WellbeingPetServiceStub();
     context = new CohortContextStub();
     await TestBed.configureTestingModule({
       imports: [WellbeingPageComponent],
@@ -102,7 +81,7 @@ describe('WellbeingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: WellbeingService, useValue: service },
-        { provide: WellbeingPetService, useValue: petService },
+        { provide: AuthService, useValue: new AuthServiceStub() },
         { provide: CohortContextFacade, useValue: context },
       ],
     }).compileComponents();
@@ -142,12 +121,12 @@ describe('WellbeingPageComponent', () => {
     expect(text()).toContain('Todavía no hay historial suficiente.');
   });
 
-  it('renders the student pet with the roadmap sprite', () => {
+  it('renders the current user as the avatar fallback', () => {
     show(WELLBEING_FIGMA);
 
-    const pet = host().querySelector('app-wellbeing-pet [role="img"]');
-    expect(pet).not.toBeNull();
-    expect(pet?.getAttribute('aria-label')).toContain('Dron');
+    const avatar = host().querySelector('app-wellbeing-hero [role="img"]');
+    expect(avatar).not.toBeNull();
+    expect(avatar?.getAttribute('aria-label')).toContain('Tu avatar');
   });
 
   it('renders the full extended payload', () => {
