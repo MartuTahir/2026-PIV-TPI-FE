@@ -16,7 +16,7 @@ export const AGENT_MAX_CHECKS = 24;
  * mentioning the agent, polling for notes, tracking expected triggers,
  * and producing screen-reader friendly live announcements.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ThreadAgentCoordinator {
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
@@ -40,7 +40,7 @@ export class ThreadAgentCoordinator {
   private readonly communityService = inject(CommunityService);
   private readonly logger = inject(LoggerService);
   private readonly i18n = inject(I18nPort);
-  private readonly destroyRef = inject(DestroyRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Resets agent state between threads. */
   reset(): void {
@@ -148,6 +148,6 @@ export class ThreadAgentCoordinator {
 
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
-      this.destroyRef ? source.pipe(takeUntilDestroyed<T>(this.destroyRef)) : source;
+      source.pipe(takeUntilDestroyed<T>(this.destroyRef));
   }
 }

@@ -70,7 +70,7 @@ export function resolveDeleteError(error: unknown, i18n: I18nPort): string {
  * Coordinates post and answer inline editing, deletion confirmation flows,
  * duplicate searches, and moderation actions for a community thread.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ThreadModerationCoordinator {
   // Post Edit state
   readonly isEditingPost = signal(false);
@@ -108,7 +108,7 @@ export class ThreadModerationCoordinator {
   private readonly communityService = inject(CommunityService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly destroyRef = inject(DestroyRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Reset all moderation and edit signals. */
   reset(): void {
@@ -434,6 +434,6 @@ export class ThreadModerationCoordinator {
 
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
-      this.destroyRef ? source.pipe(takeUntilDestroyed<T>(this.destroyRef)) : source;
+      source.pipe(takeUntilDestroyed<T>(this.destroyRef));
   }
 }

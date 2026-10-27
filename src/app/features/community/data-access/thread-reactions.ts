@@ -55,7 +55,7 @@ export function resolveValidateError(error: unknown, i18n: I18nPort): string {
  * post/answer votes with optimistic updates and rollbacks,
  * solution acceptance, and official teacher validations.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ThreadReactionsCoordinator {
   /** Guard flag preventing concurrent accept/unaccept toggles. */
   readonly isAcceptingAnswer = signal(false);
@@ -75,7 +75,7 @@ export class ThreadReactionsCoordinator {
   private readonly communityService = inject(CommunityService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly destroyRef = inject(DestroyRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Resets state between threads. */
   reset(): void {
@@ -280,6 +280,6 @@ export class ThreadReactionsCoordinator {
 
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
-      this.destroyRef ? source.pipe(takeUntilDestroyed<T>(this.destroyRef)) : source;
+      source.pipe(takeUntilDestroyed<T>(this.destroyRef));
   }
 }

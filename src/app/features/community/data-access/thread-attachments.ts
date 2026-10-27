@@ -19,7 +19,7 @@ import {
  * Coordinates attachment operations for a community thread:
  * downloads, signed preview caching, sequential uploads queue, retries, and deletions.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ThreadAttachmentsCoordinator {
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
@@ -40,7 +40,7 @@ export class ThreadAttachmentsCoordinator {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Resets state between threads or navigations. */
   reset(): void {
@@ -113,11 +113,17 @@ export class ThreadAttachmentsCoordinator {
   /**
    * Handles download request from the attachments component.
    */
-  onDownloadAttachment(attachment: PostAttachment): void {
+  onDownloadAttachment(
+    attachment: PostAttachment,
+    triggerDownload?: (url: string, filename: string) => void,
+  ): void {
     const filename = getAttachmentDisplayName(attachment);
     const cachedUrl = this.attachmentUrls().get(attachment.id);
+    const download =
+      triggerDownload ??
+      ((url: string, file: string): void => this.triggerBrowserDownload(url, file));
     if (cachedUrl) {
-      this.triggerBrowserDownload(cachedUrl, filename);
+      download(cachedUrl, filename);
       return;
     }
 
@@ -127,7 +133,7 @@ export class ThreadAttachmentsCoordinator {
       .subscribe({
         next: res => {
           this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
-          this.triggerBrowserDownload(res.url, filename);
+          download(res.url, filename);
         },
         error: () => {
           this.showToast('error', this.i18n.t('community.thread.attachments.downloadError'));
@@ -321,6 +327,6 @@ export class ThreadAttachmentsCoordinator {
 
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
-      this.destroyRef ? source.pipe(takeUntilDestroyed<T>(this.destroyRef)) : source;
+      source.pipe(takeUntilDestroyed<T>(this.destroyRef));
   }
 }

@@ -98,6 +98,12 @@ import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 @Component({
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    ThreadAttachmentsCoordinator,
+    ThreadReactionsCoordinator,
+    ThreadAgentCoordinator,
+    ThreadModerationCoordinator,
+  ],
   imports: [
     AppDateTimePipe,
     RouterLink,
@@ -1485,7 +1491,9 @@ export class ThreadPageComponent implements OnInit {
    * Handles download request from the attachments component.
    */
   onDownloadAttachment(attachment: PostAttachment): void {
-    this.attachments.onDownloadAttachment(attachment);
+    this.attachments.onDownloadAttachment(attachment, (url, filename) => {
+      this.triggerBrowserDownload(url, filename);
+    });
   }
 
   /**

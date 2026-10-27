@@ -24,32 +24,27 @@ describe('ThreadAgentCoordinator', () => {
 
   const samplePendingNote: AgentNote = {
     id: 'note-1',
-    cohortId: 'cohort-1',
-    postId: 'post-1',
-    authorUserId: 'agent-bot',
+    triggerType: 'POST',
+    triggerId: 'trigger-1',
     status: 'PENDING',
     contentMarkdown: '',
     createdAt: '2026-10-25T12:00:00Z',
-    triggerId: 'trigger-1',
   };
 
   const sampleReadyNote: AgentNote = {
     id: 'note-1',
-    cohortId: 'cohort-1',
-    postId: 'post-1',
-    authorUserId: 'agent-bot',
+    triggerType: 'POST',
+    triggerId: 'trigger-1',
     status: 'READY',
     contentMarkdown: 'Here is the material explanation.',
     createdAt: '2026-10-25T12:01:00Z',
-    triggerId: 'trigger-1',
   };
 
   const sampleAnswerNote: AgentNote = {
     id: 'note-2',
-    cohortId: 'cohort-1',
-    postId: 'post-1',
+    triggerType: 'ANSWER',
+    triggerId: 'ans-10',
     answerId: 'ans-10',
-    authorUserId: 'agent-bot',
     status: 'READY',
     contentMarkdown: 'Explanation for answer.',
     createdAt: '2026-10-25T12:02:00Z',
@@ -57,9 +52,8 @@ describe('ThreadAgentCoordinator', () => {
 
   const sampleHiddenNote: AgentNote = {
     id: 'note-3',
-    cohortId: 'cohort-1',
-    postId: 'post-1',
-    authorUserId: 'agent-bot',
+    triggerType: 'POST',
+    triggerId: 'trigger-1',
     status: 'READY',
     contentMarkdown: 'Hidden note.',
     isHidden: true,
