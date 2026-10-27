@@ -152,7 +152,8 @@ describe('GitLinkService (wire contract)', () => {
       const callback = controller.expectOne(`/api/users/me/git-links/${provider}/callback`);
       expect(callback.request.method).toBe('POST');
       expect(callback.request.body).toEqual(body);
-      expect(callback.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      // The callback page explains a failed callback itself, inline or in the list notice.
+      expect(callback.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       callback.flush({ provider, username: 'ada' });
       expect(next).toHaveBeenCalledExactlyOnceWith({ provider, username: 'ada' });
 
