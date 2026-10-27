@@ -732,7 +732,13 @@
 
 .modal-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+/* On a phone the three buttons drop to a new line instead of leaving the dialog. */
+@media (width <= 40rem) {
+  .modal-actions {
+    flex-wrap: wrap;
+  }
 }

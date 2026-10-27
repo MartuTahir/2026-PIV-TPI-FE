@@ -1236,6 +1236,7 @@
   <generic-modal
     [open]="true"
     [title]="'courseMap.deleteDependentsTitle' | t: { name: target.label }"
+    size="lg"
     [closeLabel]="'common.actions.cancel' | t"
     (openChange)="!$event && cancelRemoveSelected()"
   >

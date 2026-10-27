@@ -291,6 +291,7 @@
       <generic-modal
         [open]="true"
         [title]="'courseMap.deleteDependentsTitle' | t: { name: titleOf(row) }"
+        size="lg"
         [closeLabel]="'courses.common.close' | t"
         (closed)="cancelRemoval()"
       >
