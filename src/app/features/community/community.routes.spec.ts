@@ -12,6 +12,11 @@ describe('Community editor routes', () => {
     expect(editor?.loadComponent).toBeDefined();
   });
 
+  it('protects the inline edits and the answer draft of a thread', () => {
+    const thread = COMMUNITY_ROUTES.find(route => route.path === 'posts/:postId');
+    expect(thread?.canDeactivate).toContain(unsavedChangesGuard);
+  });
+
   it('preserves the draft guard and editor for existing question links', async () => {
     const canonical = COMMUNITY_ROUTES.find(route => route.path === 'new');
     const legacy = COMMUNITY_ROUTES.find(route => route.path === 'posts/new');

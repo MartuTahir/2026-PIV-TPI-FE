@@ -35,6 +35,7 @@ export const COMMUNITY_ROUTES: Routes = [
   {
     path: 'posts/:postId',
     canActivate: [communityAccessGuard],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
   },
