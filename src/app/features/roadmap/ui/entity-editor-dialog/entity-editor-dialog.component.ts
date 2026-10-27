@@ -158,6 +158,11 @@ function normalizeBiome(value: string): Biome {
   return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
 }
 
+/** Course-level publications must omit an empty Courses section id. */
+function normalizeCourseSectionId(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
+}
+
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
@@ -365,7 +370,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
-  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  /** The Courses section for publications; absent for course-level OWN-unit content. */
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
@@ -510,7 +515,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlCanSave = computed(
     () =>
       !!this.courseCohortId() &&
-      !!this.courseSectionId() &&
       !!this.title().trim() &&
       !this.htmlLoading() &&
       !this.htmlSaving() &&
@@ -1152,12 +1156,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   saveHtmlEditor(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const htmlService = this.courseHtmlPageService;
     const contentService = this.courseContentService;
     if (
       !cohortId ||
-      !sectionId ||
       !this.htmlCanSave() ||
       (this.richContentFormat() === 'html' && !htmlService) ||
       (this.richContentFormat() === 'markdown' && !contentService)
@@ -1232,11 +1235,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   submitExternalResource(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
     const url = this.externalUrl().trim();
     const service = this.courseContentService;
-    if (!cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!cohortId || !service || this.uploadingResource()) return;
     if (!this.isValidExternalUrl(url)) {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
@@ -1280,9 +1283,9 @@ export class EntityEditorDialogComponent implements OnInit {
   submitUpload(): void {
     const [file] = this.selectedUploadFiles();
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
-    if (!file || !cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!file || !cohortId || !service || this.uploadingResource()) return;
 
     this.uploadingResource.set(true);
     this.uploadError.set('');

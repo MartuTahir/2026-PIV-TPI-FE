@@ -223,7 +223,7 @@ export class CourseContentService {
    */
   replaceFile(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     draft: CourseContentDraft,
   ): Observable<CourseContent> {

@@ -27,7 +27,7 @@
     <app-repository-folder-tree
       [contentId]="resource.id"
       [cohortId]="courseCohortId()"
-      [sectionId]="linkedCourseSectionId() ?? courseSectionId()"
+      [sectionId]="resource.courseSectionId"
       [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
     />
   </ng-template>

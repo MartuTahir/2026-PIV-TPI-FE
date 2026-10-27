@@ -523,6 +523,7 @@ export class SectionResourcesContainerComponent {
           : undefined;
       return {
         id: content.id,
+        courseSectionId: content.courseSectionId,
         title: content.title,
         kind: roadmapKindOf(content),
         icon: contentIconName(content),
