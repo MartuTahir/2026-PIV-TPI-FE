@@ -137,7 +137,7 @@
 
 /* Element and kit classes: the kit sizes its buttons with a more specific rule. */
 button.tf-choice.tpi-btn {
-  width: 14rem;
+  width: 15.4rem;
   height: 4.5rem;
   flex-direction: column;
   gap: var(--space-2);
