@@ -5,6 +5,7 @@ import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 
@@ -255,6 +256,11 @@ describe('CourseContentService', () => {
       expect(http.posts[1].endpoint).toBe('/course/course-contents/k1/confirm');
       expect(http.posts[1].body).toBeNull();
       expect(result.status).toBe('READY');
+      // The publishing forms show the failure themselves.
+      expect(http.posts.map(post => post.options?.context?.get(SKIP_ERROR_TOAST))).toEqual([
+        true,
+        true,
+      ]);
     });
 
     it('declares the type from the extension, not from what the browser reports', async () => {
@@ -358,7 +364,9 @@ describe('CourseContentService', () => {
       await firstValueFrom(service.deleteContent('k1'));
 
       expect(typeof http.resourceRequest).toBe('string');
-      expect(http.posts.every(post => post.options === undefined)).toBe(true);
+      expect(
+        http.posts.every(post => post.options?.context?.get(SKIP_CASE_CONVERSION) !== true),
+      ).toBe(true);
       expect(http.getOptions[0]).toBeUndefined();
       expect(http.deleteOptions[0]).toBeUndefined();
     });

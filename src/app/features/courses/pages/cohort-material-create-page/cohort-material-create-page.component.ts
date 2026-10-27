@@ -6,6 +6,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CONTENT_URL_MAX_LENGTH,
   type CourseContentDraft,
@@ -120,9 +121,17 @@ export class CohortMaterialCreatePageComponent {
     this.requestError.set('');
     this.contentService.publish(cohortId, draft).subscribe({
       next: () => this.goBack(),
-      error: () => {
+      // The page is the only place that shows the failure (the requests skip the global toast):
+      // the translated reason when there is one, the generic text otherwise.
+      error: (error: unknown) => {
         this.uploading.set(false);
-        this.requestError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+        this.requestError.set(
+          userErrorMessage(
+            error,
+            this.i18n,
+            this.i18n.t('courses.sectionSettings.errors.contentGeneric'),
+          ),
+        );
       },
     });
   }
