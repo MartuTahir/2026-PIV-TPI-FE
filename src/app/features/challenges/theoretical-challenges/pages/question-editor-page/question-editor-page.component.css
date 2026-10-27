@@ -63,8 +63,6 @@
 .editor-categories {
   min-width: 0;
 
-  /* Left of the grading rule, which is the last row of the answer: they share one line. */
-  width: 62%;
   font-size: var(--fs-body-sm, 0.875rem);
   color: var(--text-secondary);
 }
@@ -77,11 +75,14 @@
 }
 
 /*
- * The grading rule ("Restar si responde mal") is the last row of the answer and the categories
- * come right after it: when there is a rule, the categories climb to its row, on its left.
+ * True or false: its grading rule ("Restar si responde mal") is one line, so the categories climb
+ * to its row, on its left. The other types have a taller rule (shares, bar) and keep them below.
  */
-app-theory-item-form ::ng-deep .item-form-answer:has(.grading-rules) + .editor-categories {
+app-theory-item-form ::ng-deep .item-form-answer:has(.tf-choices) + .editor-categories {
   margin-top: calc(-1 * (var(--space-6, 1.5rem) + 2.5rem));
+
+  /* Left of the grading rule, which is a single line there: they share one row. */
+  width: 62%;
 }
 
 @media (width <= 64rem) {
@@ -89,7 +90,8 @@ app-theory-item-form ::ng-deep .item-form-answer:has(.grading-rules) + .editor-c
     width: 100%;
   }
 
-  app-theory-item-form ::ng-deep .item-form-answer:has(.grading-rules) + .editor-categories {
+  app-theory-item-form ::ng-deep .item-form-answer:has(.tf-choices) + .editor-categories {
     margin-top: 0;
+    width: 100%;
   }
 }

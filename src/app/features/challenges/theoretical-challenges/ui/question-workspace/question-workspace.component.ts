@@ -112,8 +112,11 @@ import {
       min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 36rem;
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(min-content, 1fr) auto;
       column-gap: 2rem;
+
+      /* Nothing scrolls inside the card: when the form is taller than the window, the page does. */
+      overflow-y: auto;
       row-gap: var(--space-4);
       padding: var(--space-5) var(--space-5) var(--space-5) 4rem;
     }
@@ -166,9 +169,8 @@ import {
       grid-column: 1;
       grid-row: 2;
 
-      /* As tall as its form, up to the list of types: a short form leaves no empty card below. */
+      /* As tall as its form: a short form leaves no empty card, a long one grows the page. */
       align-self: start;
-      max-height: 100%;
       min-height: 0;
       display: flex;
       flex-direction: column;
@@ -203,8 +205,6 @@ import {
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
-      margin-right: calc(-1 * var(--space-3));
-      overflow-y: auto;
     }
 
     .editor-foot {
