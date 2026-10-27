@@ -41,7 +41,8 @@ export class IaGovernanceService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Reactive query over the alerts visible to the caller, newest first.
+   * Reactive query over the alerts visible to the caller, newest first. The alerts page shows a
+   * failure in its own callout (a 403 included), so the global toast is skipped.
    *
    * @param query request parameters; re-reading any signal inside it re-fetches.
    * @returns the alerts resource.
@@ -55,7 +56,7 @@ export class IaGovernanceService {
       if (courseId) {
         params[COURSE_FILTER] = courseId;
       }
-      return { url: ALERTS_PATH, params };
+      return { url: ALERTS_PATH, params, context: skipErrorToast() };
     });
   }
 

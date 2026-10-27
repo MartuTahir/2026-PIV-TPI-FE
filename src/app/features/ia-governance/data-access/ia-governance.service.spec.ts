@@ -55,6 +55,8 @@ describe('IaGovernanceService', () => {
 
     const request = httpStub.lastRequest as HttpResourceRequest;
     expect(request.url).toBe('/notifications/ia-governance/alerts');
+    // The alerts page shows a failed read in its own callout.
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends page and size, and omits the course filter when none is applied', () => {
