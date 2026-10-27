@@ -542,11 +542,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       };
     }
 
-    const dialogOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        'generic-modal [role="dialog"]',
-      );
-
     const actionsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
