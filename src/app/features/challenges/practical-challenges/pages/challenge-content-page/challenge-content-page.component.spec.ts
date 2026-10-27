@@ -13,7 +13,7 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -864,6 +864,50 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
+  });
+
+  it('writes the manual course and cohort through the UI kit inputs', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const inputs = fixture.debugElement.queryAll(By.directive(GenericInput));
+    expect(inputs.map(input => (input.componentInstance as GenericInput).label())).toEqual([
+      'Curso',
+      'Comisión (opcional)',
+    ]);
+
+    inputs[0].triggerEventHandler('valueChange', 'course-7');
+    inputs[1].triggerEventHandler('valueChange', 'cohort-2');
+
+    expect(fixture.componentInstance.courseForm.getRawValue()).toMatchObject({
+      course: 'course-7',
+      cohort: 'cohort-2',
+    });
+  });
+
+  it('draws the groups and the files with the UI kit tabs, naming unsaved files', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', content: 'y' },
+    ]);
+    fixture.detectChanges();
+    const [groups, files] = fixture.debugElement.queryAll(By.directive(GenericTabs));
+    expect((groups.componentInstance as GenericTabs).tabs().map(tab => tab.label)).toEqual([
+      'Proyecto',
+      'Tests',
+    ]);
+    expect((files.componentInstance as GenericTabs).activeId()).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
+    fixture.detectChanges();
+    expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
+      'Main.java · Con cambios sin guardar',
+    );
+
+    groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
