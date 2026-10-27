@@ -8,6 +8,7 @@ import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -2725,16 +2726,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expectMissingToast(errorToast);
     });
 
-    it('tells so when the catalogue read fails', () => {
+    it('tells so when the catalogue read fails, once: the read raises no toast of its own', () => {
       const section = handBack('PUBLISHED');
-      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
-        throwError(() => ({ status: 503 })),
-      );
+      const read = vi
+        .spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges')
+        .mockReturnValue(throwError(() => ({ status: 503 })));
       const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
 
       mount(section.name);
 
       expectMissingToast(errorToast);
+      const options = read.mock.calls[0][1];
+      expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 

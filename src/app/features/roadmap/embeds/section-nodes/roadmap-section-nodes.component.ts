@@ -1871,12 +1871,20 @@ export class RoadmapSectionNodesComponent {
       );
   }
 
-  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  /**
+   * Defaults of a foreign challenge, read from the published catalogue instead of its history. A
+   * failure only leaves the preview without them, so it raises no toast.
+   */
   private catalogDefaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
-    return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
-      catchError(() => of(null)),
-    );
+    return this.challenges
+      .getOwnChallenges(
+        { status: 'PUBLISHED', size: CATALOG_PAGE_SIZE },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
+        catchError(() => of(null)),
+      );
   }
 
   /**
@@ -1928,7 +1936,9 @@ export class RoadmapSectionNodesComponent {
     }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+    // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
+    const quiet = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
       next: page => {
         const challenge = page.content.find(c => c.id === created.challengeId);
         if (!challenge || challenge.status === 'ARCHIVED') {
