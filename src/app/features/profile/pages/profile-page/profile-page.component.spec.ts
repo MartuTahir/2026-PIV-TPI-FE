@@ -236,13 +236,26 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
   }
 
-  it('tells the shell about the photo it uploads and removes', () => {
+  it('opens the crop dialog instead of uploading right away when a photo is picked', () => {
     const page = fixture.componentInstance as unknown as {
       changePhoto(file: File): void;
+      photoDraft(): File | null;
+    };
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+
+    page.changePhoto(file);
+
+    expect(page.photoDraft()).toBe(file);
+    expect(shellAvatars).toEqual([]);
+  });
+
+  it('tells the shell about the photo it uploads and removes', () => {
+    const page = fixture.componentInstance as unknown as {
+      applyPhoto(file: File): void;
       removePhoto(): void;
     };
 
-    page.changePhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);

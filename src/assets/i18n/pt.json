@@ -4268,10 +4268,24 @@
       "remove": "Remover foto",
       "updated": "Atualizamos sua foto.",
       "removed": "Removemos sua foto.",
+      "adjust": {
+        "title": "Ajustar foto",
+        "subtitle": "Escolha qual parte da imagem mostrar.",
+        "hint": "Arraste a imagem para movê-la ou use as setas do teclado.",
+        "zoom": "Zoom",
+        "zoomOut": "Afastar",
+        "zoomIn": "Aproximar",
+        "zoomValue": "Zoom atual",
+        "frameLabel": "Pré-visualização da foto de perfil",
+        "cancel": "Cancelar",
+        "apply": "Salvar foto",
+        "applying": "Salvando…"
+      },
       "errors": {
         "type": "Escolha uma imagem JPG, PNG ou WebP.",
         "size": "A imagem tem mais de 5 MB. Escolha uma mais leve.",
         "invalid": "O arquivo não é uma imagem válida. Tente outro.",
+        "exportFailed": "Não foi possível processar o recorte da foto no seu navegador. Tente outra imagem ou ajuste o zoom.",
         "unavailable": "Não foi possível salvar a foto agora. Tente novamente daqui a pouco.",
         "failed": "Não foi possível enviar a foto. Tente novamente; Se ainda falhar, verifique sua conexão.",
         "removeFailed": "Não foi possível remover a foto. Tente novamente; Se ainda falhar, verifique sua conexão."

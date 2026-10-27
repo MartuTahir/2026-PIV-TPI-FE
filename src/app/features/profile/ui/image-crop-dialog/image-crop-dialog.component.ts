@@ -21,8 +21,8 @@ import { TPipe } from '../../../../core/i18n';
 /** Width over height of the banner. The profile banner is rendered with the same ratio. */
 export const BANNER_ASPECT_RATIO = 6;
 
-/** Widest the exported banner gets; smaller sources are never upscaled. */
-const OUTPUT_WIDTH = 1800;
+/** Widest the exported banner gets by default; smaller sources are never upscaled. */
+const BANNER_OUTPUT_WIDTH = 1800;
 const OUTPUT_TYPE = 'image/jpeg';
 const OUTPUT_QUALITY = 0.9;
 const MIN_ZOOM = 1;
@@ -48,12 +48,12 @@ interface Geometry {
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /**
- * Lets the user choose which part of a picked banner image is shown: drag to move it, optional
- * zoom. The visible area is exported as a new file with the banner ratio, so what the user sees
+ * Lets the user choose which part of a picked image (banner or profile photo) is shown: drag to move it, optional
+ * zoom. The visible area is exported as a new file with the configured ratio, so what the user sees
  * in the frame is what ends up on the profile.
  */
 @Component({
-  selector: 'app-banner-crop-dialog',
+  selector: 'app-image-crop-dialog',
   standalone: true,
   imports: [GenericButton, GenericCallout, GenericDrawer, OverlayFocusDirective, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,9 +62,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       side="right"
       size="xl"
       [open]="true"
-      [title]="'profile.banner.adjust.title' | t"
-      [subtitle]="'profile.banner.adjust.subtitle' | t"
-      [closeLabel]="'profile.banner.adjust.cancel' | t"
+      [title]="keyPrefix() + '.adjust.title' | t"
+      [subtitle]="keyPrefix() + '.adjust.subtitle' | t"
+      [closeLabel]="keyPrefix() + '.adjust.cancel' | t"
       [dismissable]="!busy()"
       (closed)="cancel()"
     >
@@ -73,8 +73,11 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
         class="frame"
         tabindex="0"
         role="application"
-        [attr.aria-label]="'profile.banner.adjust.frameLabel' | t"
+        [attr.aria-label]="keyPrefix() + '.adjust.frameLabel' | t"
         [class.dragging]="dragging()"
+        [class.round]="round()"
+        [style.aspect-ratio]="aspectRatio()"
+        [style.max-width.px]="maxFrameWidth()"
         (pointerdown)="startDrag($event)"
         (pointermove)="drag($event)"
         (pointerup)="endDrag($event)"
@@ -99,12 +102,12 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
       @if (loadFailed()) {
         <generic-callout tone="danger" density="compact">
-          {{ 'profile.banner.errors.invalid' | t }}
+          {{ keyPrefix() + '.errors.invalid' | t }}
         </generic-callout>
       } @else {
-        <p class="hint">{{ 'profile.banner.adjust.hint' | t }}</p>
+        <p class="hint">{{ keyPrefix() + '.adjust.hint' | t }}</p>
         <div class="zoom">
-          <span>{{ 'profile.banner.adjust.zoom' | t }}</span>
+          <span>{{ keyPrefix() + '.adjust.zoom' | t }}</span>
           <div class="zoom-controls">
             <generic-button
               variant="quiet"
@@ -112,9 +115,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               [disabled]="busy() || zoom() <= minZoom"
               (click)="adjustZoom(-zoomStep)"
             >
-              {{ 'profile.banner.adjust.zoomOut' | t }}
+              {{ keyPrefix() + '.adjust.zoomOut' | t }}
             </generic-button>
-            <output class="zoom-value" [attr.aria-label]="'profile.banner.adjust.zoomValue' | t">
+            <output class="zoom-value" [attr.aria-label]="keyPrefix() + '.adjust.zoomValue' | t">
               {{ zoomPercent() }}%
             </output>
             <generic-button
@@ -123,14 +126,14 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               [disabled]="busy() || zoom() >= maxZoom"
               (click)="adjustZoom(zoomStep)"
             >
-              {{ 'profile.banner.adjust.zoomIn' | t }}
+              {{ keyPrefix() + '.adjust.zoomIn' | t }}
             </generic-button>
           </div>
         </div>
       }
       @if (exportFailed()) {
         <generic-callout tone="danger" density="compact">
-          {{ 'profile.banner.errors.exportFailed' | t }}
+          {{ keyPrefix() + '.errors.exportFailed' | t }}
         </generic-callout>
       }
       @if (uploadError()) {
@@ -139,32 +142,43 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
       <div footer class="actions">
         <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
-          {{ 'profile.banner.adjust.cancel' | t }}
+          {{ keyPrefix() + '.adjust.cancel' | t }}
         </generic-button>
         <generic-button
           variant="primary"
           [disabled]="busy() || !geometry() || loadFailed()"
           (click)="apply()"
         >
-          {{ (busy() ? 'profile.banner.adjust.applying' : 'profile.banner.adjust.apply') | t }}
+          {{ keyPrefix() + (busy() ? '.adjust.applying' : '.adjust.apply') | t }}
         </generic-button>
       </div>
     </generic-drawer>
   `,
-  styleUrl: './banner-crop-dialog.component.css',
+  styleUrl: './image-crop-dialog.component.css',
 })
-export class BannerCropDialogComponent {
+export class ImageCropDialogComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   private readonly image = viewChild<ElementRef<HTMLImageElement>>('image');
 
   /** The image the user picked. */
   readonly source = input.required<File>();
-  /** True while the adjusted banner is being uploaded by the container. */
+  /** Width over height of the frame and of the exported image. */
+  readonly aspectRatio = input(BANNER_ASPECT_RATIO);
+  /** Widest the exported image gets; smaller sources are never upscaled. */
+  readonly outputWidth = input(BANNER_OUTPUT_WIDTH);
+  readonly fileName = input('banner.jpg');
+  /** i18n prefix holding the `adjust.*` and `errors.*` texts, e.g. `profile.banner`. */
+  readonly keyPrefix = input('profile.banner');
+  /** Masks the frame as a circle, for pictures that are shown round. */
+  readonly round = input(false);
+  /** Caps the frame width in px, so a square frame does not fill the whole drawer. */
+  readonly maxFrameWidth = input<number | null>(null);
+  /** True while the adjusted image is being uploaded by the container. */
   readonly uploading = input(false);
   /** Upload error reported by the container; the crop stays open so it can be retried. */
   readonly uploadError = input<string | null>(null);
-  /** Emits the cropped banner, ready to upload. */
+  /** Emits the cropped image, ready to upload. */
   readonly applied = output<File>();
   readonly cancelled = output<void>();
 
@@ -193,7 +207,7 @@ export class BannerCropDialogComponent {
     const natural = this.natural();
     const width = this.frameWidth();
     if (!natural || width <= 0) return null;
-    const height = width / BANNER_ASPECT_RATIO;
+    const height = width / this.aspectRatio();
     const scale = Math.max(width / natural.width, height / natural.height) * this.zoom();
     const imageWidth = natural.width * scale;
     const imageHeight = natural.height * scale;
@@ -315,16 +329,16 @@ export class BannerCropDialogComponent {
       this.exportFailed.set(true);
       return;
     }
-    this.applied.emit(new File([blob], 'banner.jpg', { type: OUTPUT_TYPE }));
+    this.applied.emit(new File([blob], this.fileName(), { type: OUTPUT_TYPE }));
   }
 
   private crop(image: HTMLImageElement, geometry: Geometry): Promise<Blob | null> {
     const sourceWidth = geometry.width / geometry.scale;
     const sourceHeight = geometry.height / geometry.scale;
-    const width = Math.min(OUTPUT_WIDTH, Math.round(sourceWidth));
+    const width = Math.min(this.outputWidth(), Math.round(sourceWidth));
     const canvas = document.createElement('canvas');
     canvas.width = width;
-    canvas.height = Math.round(width / BANNER_ASPECT_RATIO);
+    canvas.height = Math.round(width / this.aspectRatio());
     const context = canvas.getContext('2d');
     if (!context) return Promise.resolve(null);
     // JPEG has no alpha: a transparent PNG would turn black.

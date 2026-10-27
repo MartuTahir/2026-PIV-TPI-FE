@@ -70,7 +70,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
-import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
+import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
@@ -156,7 +156,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsSectionChangeComponent,
     MyTermsHistoryComponent,
     NoticeDotComponent,
-    BannerCropDialogComponent,
+    ImageCropDialogComponent,
     ChangePasswordFormComponent,
     WhitelistRequestDrawerComponent,
   ],
@@ -225,6 +225,9 @@ export class ProfilePageComponent {
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
   protected readonly photoError = signal<string | null>(null);
+  protected readonly photoUploadError = signal<string | null>(null);
+  /** Image picked for the profile photo, waiting for the user to choose which part to show. */
+  protected readonly photoDraft = signal<File | null>(null);
   protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
   protected readonly bannerBusy = signal(false);
   protected readonly bannerError = signal<string | null>(null);
@@ -505,11 +508,36 @@ export class ProfilePageComponent {
       this.photoError.set(this.i18n.t('profile.photo.errors.size'));
       return;
     }
-    this.runPhoto(
-      this.profileService.uploadAvatar(file),
-      'profile.photo.updated',
-      'profile.photo.errors.failed',
-    );
+    this.photoError.set(null);
+    this.photoUploadError.set(null);
+    this.photoDraft.set(file);
+  }
+
+  /** Uploads the photo the user adjusted in the crop dialog. */
+  protected applyPhoto(file: File): void {
+    if (this.photoBusy()) return;
+    this.photoBusy.set(true);
+    this.photoUploadError.set(null);
+    this.profileService.uploadAvatar(file).subscribe({
+      next: me => {
+        this.photoBusy.set(false);
+        this.photoDraft.set(null);
+        this.me.set(me);
+        this.authService.setAvatarUrl(me.avatarUrl ?? null);
+        this.toast.success(this.i18n.t('profile.photo.updated'));
+      },
+      error: (error: unknown) => {
+        this.photoBusy.set(false);
+        this.photoUploadError.set(
+          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.failed'),
+        );
+      },
+    });
+  }
+
+  protected cancelPhotoAdjust(): void {
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
   }
 
   protected removePhoto(): void {
