@@ -176,9 +176,11 @@ export class AttendanceService {
     studentId: string,
     observation: string,
   ): Observable<void> {
+    // Only the history page writes it, and it shows the failure in its feedback callout.
     return this.http.put<void, { observation: string }>(
       `${this.cohortUrl(cohortId)}/students/${encodeURIComponent(studentId)}/observation`,
       { observation },
+      { context: quiet() },
     );
   }
 
