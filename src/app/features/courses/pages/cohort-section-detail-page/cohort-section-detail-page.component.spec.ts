@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -53,26 +54,19 @@ class FacadeStub {
 }
 
 class SectionsServiceStub {
-  readonly value = signal<SectionResponse | undefined>(SECTION);
-  readonly loading = signal(false);
-  readonly error = signal<unknown>(undefined);
+  // Like Angular's httpResource, `value()` throws while the request is in error.
+  readonly sectionResource = fakeHttpResource<SectionResponse | undefined>(SECTION);
+  readonly listResource = fakeHttpResource<{ content: SectionResponse[] }>({ content: [SECTION] });
+  readonly value = this.sectionResource.value;
+  readonly loading = this.sectionResource.isLoading;
+  readonly error = this.sectionResource.error;
 
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
-    return {
-      value: this.value,
-      isLoading: this.loading,
-      error: this.error,
-      reload: () => true,
-    } as unknown as HttpResourceRef<SectionResponse | undefined>;
+    return this.sectionResource as unknown as HttpResourceRef<SectionResponse | undefined>;
   }
 
   listCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
-    return {
-      value: signal({ content: [SECTION] }),
-      isLoading: signal(false),
-      error: signal<unknown>(undefined),
-      reload: () => true,
-    } as unknown as HttpResourceRef<{ content: SectionResponse[] }>;
+    return this.listResource as unknown as HttpResourceRef<{ content: SectionResponse[] }>;
   }
 
   createSection(): Observable<SectionResponse> {
@@ -164,6 +158,31 @@ describe('CohortSectionDetailPageComponent', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
     expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
+
+    component.reload();
+    expect(service.sectionResource.reload).toHaveBeenCalled();
+  });
+
+  it('shows the error callout to a student when the sections fail and retries the list', () => {
+    facade.canWrite.set(false);
+    facade.isStudent.set(true);
+    service.listResource.error.set(new Error('GET /sections failed'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
+    expect(component.section()).toBeUndefined();
+
+    component.reload();
+    expect(service.listResource.reload).toHaveBeenCalled();
+    expect(service.sectionResource.reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps "Añadir contenido" for the staff when only the sections list fails', () => {
+    service.listResource.error.set(new Error('GET /sections failed'));
+    fixture.detectChanges();
+
+    expect(component.currentDepth()).toBe(1);
+    expect(compiled.textContent).toContain('Añadir contenido');
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {
