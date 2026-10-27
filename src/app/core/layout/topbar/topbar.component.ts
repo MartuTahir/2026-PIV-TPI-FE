@@ -155,7 +155,7 @@ export class TopbarComponent {
       const hasChat = this.hasChat();
       this.chatPanel.setAvailable(hasChat);
       const polling = hasChat ? this.getChatPolling() : this.chatPolling;
-      if (polling?.sessionOpen()) {
+      if (hasChat && polling?.sessionOpen()) {
         polling.start();
       } else {
         polling?.stop();
