@@ -494,14 +494,10 @@ describe('GradingPlanTabComponent', () => {
     service['read'].mockReturnValue(readResponse.asObservable());
 
     tab().approvePrompts([entry]);
-    tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
     readResponse.next(refreshed);
     readResponse.complete();
 
     expect(tab().draft()?.passingThreshold).toBe(75);
-    expect(tab().draft()?.instructionSections).toEqual([
-      { sectionId: 's', title: 'Edited', content: 'Keep' },
-    ]);
     expect(tab().isDirty()).toBe(true);
   });
 

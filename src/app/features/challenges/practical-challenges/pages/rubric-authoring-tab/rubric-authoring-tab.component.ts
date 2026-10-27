@@ -403,6 +403,11 @@ export class RubricAuthoringTabComponent {
   private readonly llmTab = viewChild(LlmGradingRubricTabComponent);
   private readonly planTab = viewChild(GradingPlanTabComponent);
 
+  /** A prompt waits for the teacher's approval, whichever evaluator flow holds it. */
+  readonly promptPending = computed(() =>
+    this.planMode ? (this.planTab()?.promptPending() ?? false) : this.approvalPending(),
+  );
+
   /** Whether a save is in flight, whichever evaluator editor started it. */
   readonly isSaving = computed(
     () =>

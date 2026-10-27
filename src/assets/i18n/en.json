@@ -22549,6 +22549,8 @@
         "approvedBy": "by {{ by }}",
         "approve": "Approve prompt",
         "approving": "Approving…",
+        "draft": "Draft",
+        "draftNote": "This is the prompt with what you wrote. Read-only: to change it, edit the criterion name or description. Saving approves the plan with this prompt.",
         "approvedToast": "Prompt approved",
         "approveError": "The prompt could not be approved. Try again.",
         "loadFailed": "The prompt could not be loaded for review."
@@ -23146,6 +23148,7 @@
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "exitCourse": "Back to course",
+    "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to challenges",
     "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."

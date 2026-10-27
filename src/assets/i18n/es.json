@@ -22549,6 +22549,8 @@
         "approvedBy": "por {{ by }}",
         "approve": "Aprobar prompt",
         "approving": "Aprobando…",
+        "draft": "Borrador",
+        "draftNote": "Así queda el prompt con lo que escribiste. Es solo lectura: para cambiarlo, editá el nombre o la descripción del criterio. Al guardar, el plan queda aprobado con este prompt.",
         "approvedToast": "Prompt aprobado",
         "approveError": "No se pudo aprobar el prompt. Volvé a intentar.",
         "loadFailed": "No se pudo cargar el prompt para revisarlo."
@@ -23146,6 +23148,7 @@
     "statementPreviewTab": "Vista previa",
     "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa.",
     "exitCourse": "Volver al curso",
+    "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a desafíos",
     "exitChallengesHint": "Cierra la edición y vuelve al listado de desafíos. Si hay cambios sin guardar, te pregunta antes."
