@@ -131,6 +131,7 @@ export interface CourseChannelMessage {
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
+      [class.message--poll]="message().kind === 'POLL'"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
@@ -559,6 +560,15 @@ export interface CourseChannelMessage {
 
     .message--pending .message__status {
       opacity: 1;
+    }
+
+    .message--poll {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    :host:has(.message--poll) {
+      justify-content: flex-start;
     }
 
     .message__status {
