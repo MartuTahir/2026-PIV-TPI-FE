@@ -22,6 +22,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
@@ -77,6 +78,7 @@ function todayIso(): string {
   standalone: true,
   imports: [
     RouterLink,
+    ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -105,16 +107,17 @@ function todayIso(): string {
           {{ 'courses.attendance.manual.backToStart' | t }}
         </a>
       </generic-empty-state>
-    } @else if (detail.isLoading() && !detail.value()) {
+    } @else if (detail.isLoading() && !detail.hasValue()) {
       <div class="loading">
         <generic-skeleton variant="card" aria-hidden="true" />
       </div>
     } @else if (detail.error()) {
-      <generic-callout tone="danger" [title]="'courses.attendance.manual.loadError' | t">
-        <generic-button variant="secondary" size="sm" (click)="detail.reload()">
-          {{ 'common.actions.retry' | t }}
-        </generic-button>
-      </generic-callout>
+      <app-error-state
+        [title]="'courses.attendance.manual.loadError' | t"
+        [description]="'common.states.loadError.description' | t"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="detail.reload()"
+      />
     } @else if (detail.value(); as current) {
       <div class="manual">
         <header class="toolbar">
@@ -452,7 +455,8 @@ export class AttendanceManualPageComponent implements LeaveConfirmable {
     if (!classId || records.length === 0 || this.isSaving()) return;
 
     this.isSaving.set(true);
-    this.service.saveRecords(classId, records).subscribe({
+    // The feedback region below the table is the only place that shows a failed save.
+    this.service.saveRecords(classId, records, { quiet: true }).subscribe({
       next: saved => {
         this.detail.set(saved);
         this.isSaving.set(false);
