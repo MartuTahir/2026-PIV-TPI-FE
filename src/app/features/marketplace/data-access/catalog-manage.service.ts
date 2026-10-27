@@ -246,13 +246,18 @@ export class CatalogManageService {
     );
   }
 
-  /** Publishes a new catalog offer for a course. */
+  /**
+   * Publishes a new catalog offer for a course. Quiet on failure: the publish form shows the
+   * refusal above the form and on its fields.
+   */
   publish(
     courseId: string,
     payload: CatalogOfferPublishRequest,
   ): Observable<CourseCatalogManageOffer> {
     return this.httpService
-      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload)
+      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload, {
+        context: this.quiet(),
+      })
       .pipe(map(offer => mapOffer(offer)));
   }
 

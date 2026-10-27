@@ -548,6 +548,8 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       })
       .subscribe();
     const publish = http.expectOne(CATALOG_URL);
+    // The publish form shows a refusal above the form and on its fields.
+    expect(publish.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     const body = publish.request.body as Record<string, unknown>;
     expect(body['active']).toBe(false);
     expect(body['publication_duration_minutes']).toBe(90);
