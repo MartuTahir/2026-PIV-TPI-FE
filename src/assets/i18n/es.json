@@ -7980,6 +7980,11 @@
   "technologySelector": {
     "legend": "Tecnologías",
     "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "group": {
+      "languages": "Lenguajes y frameworks",
+      "query": "Consulta SQL y persistencia",
+      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada."
+    },
     "kind": {
       "frontend": "Frontend",
       "backend": "Backend",

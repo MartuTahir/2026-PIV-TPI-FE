@@ -113,4 +113,50 @@ describe('TechnologySelectorComponent', () => {
     fixture.detectChanges();
     expect(host().querySelector('fieldset')?.disabled).toBe(true);
   });
+
+  it('keeps languages and SQL in two named lists, SQL apart from the languages', () => {
+    fixture.detectChanges();
+    const lists = Array.from(host().querySelectorAll('ul.options'));
+    expect(lists.length).toBe(2);
+    expect(lists[0]?.getAttribute('aria-label')).toBe('Lenguajes y frameworks');
+    const title = host().querySelector('h3.group-title');
+    expect(title?.textContent?.trim()).toBe('Consulta SQL y persistencia');
+    expect(lists[1]?.getAttribute('aria-labelledby')).toBe(title?.id ?? null);
+    const sqlItems = Array.from(lists[1]?.querySelectorAll('li.option') ?? []);
+    expect(sqlItems.map(item => item.querySelector('label')?.textContent?.trim())).toEqual(['SQL']);
+    expect(lists[0]?.querySelectorAll('li.option').length).toBe(3);
+  });
+
+  it('explains that SQL is standalone and H2 only shows when the catalog lists it', () => {
+    fixture.detectChanges();
+    const text = host().querySelector('.group-hint')?.textContent ?? '';
+    expect(text).toContain('independiente');
+    expect(text).toContain('H2');
+    expect(text).toContain('solo si la plataforma la ofrece');
+    expect(text).toContain('confirmación');
+    expect(host().textContent).not.toContain('Persistencia H2 disponible');
+    expect(host().querySelectorAll('li.option').length).toBe(4);
+  });
+
+  it('lists an H2 persistence entry with the SQL group only when the catalog sends it', () => {
+    fixture.componentRef.setInput('options', [
+      ...OPTIONS,
+      option('h2', { name: 'H2', kind: 'persistence' }),
+    ]);
+    fixture.detectChanges();
+    const lists = Array.from(host().querySelectorAll('ul.options'));
+    const sql = Array.from(lists[1]?.querySelectorAll('li.option') ?? []);
+    expect(sql.map(item => item.querySelector('label')?.textContent?.trim())).toEqual([
+      'SQL',
+      'H2',
+    ]);
+    expect(sql[1]?.querySelector('generic-badge')?.textContent?.trim()).toBe('Persistencia');
+  });
+
+  it('hides the SQL group when the catalog offers neither SQL nor persistence', () => {
+    fixture.componentRef.setInput('options', OPTIONS.slice(0, 3));
+    fixture.detectChanges();
+    expect(host().querySelector('.query-group')).toBeNull();
+    expect(host().querySelectorAll('ul.options').length).toBe(1);
+  });
 });
