@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
@@ -101,11 +101,15 @@ export class ProfileService {
     }));
   }
 
-  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  /**
+   * Partial update of the caller's extended profile; answers the profile after the change. The
+   * bio and the details card explain a failure next to what was being saved.
+   */
   updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
     return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
       API.profileDetails,
       body,
+      { context: skipErrorToast() },
     );
   }
 
@@ -156,11 +160,13 @@ export class ProfileService {
     return this.requestImageUpload(API.bannerUploadUrl, file);
   }
 
+  /** Every photo and banner request below is explained by the profile next to the image. */
   private requestImageUpload(endpoint: string, file: File): Observable<ProfileImageUploadUrl> {
-    return this.httpService.post<ProfileImageUploadUrl>(endpoint, {
-      contentType: file.type,
-      size: file.size,
-    });
+    return this.httpService.post<ProfileImageUploadUrl>(
+      endpoint,
+      { contentType: file.type, size: file.size },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
@@ -187,19 +193,19 @@ export class ProfileService {
 
   /** Step 3: tell users-service the object is uploaded. */
   confirmAvatar(key: string): Observable<MeResponse> {
-    return this.httpService.put<MeResponse>(API.avatar, { key });
+    return this.httpService.put<MeResponse>(API.avatar, { key }, { context: skipErrorToast() });
   }
 
   confirmBanner(key: string): Observable<MeResponse> {
-    return this.httpService.put<MeResponse>(API.banner, { key });
+    return this.httpService.put<MeResponse>(API.banner, { key }, { context: skipErrorToast() });
   }
 
   deleteAvatar(): Observable<void> {
-    return this.httpService.delete<void>(API.avatar);
+    return this.httpService.delete<void>(API.avatar, { context: skipErrorToast() });
   }
 
   deleteBanner(): Observable<void> {
-    return this.httpService.delete<void>(API.banner);
+    return this.httpService.delete<void>(API.banner, { context: skipErrorToast() });
   }
 
   /**
