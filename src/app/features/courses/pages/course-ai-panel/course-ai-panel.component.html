@@ -1,7 +1,7 @@
 <app-course-ai-models
-  [assignments]="assignments.value()"
-  [deployments]="deployments.value()"
-  [activations]="activations.value()"
+  [assignments]="assignmentList()"
+  [deployments]="deploymentList()"
+  [activations]="activationList()"
   [drawerExtras]="extras()"
   [loading]="loading()"
   [failed]="failed()"

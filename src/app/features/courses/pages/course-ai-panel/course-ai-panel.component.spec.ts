@@ -8,8 +8,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
-  FakeResource,
-  fakeResource,
+  FakeHttpResource,
+  fakeHttpResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { GROQ_CARD } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.fixture';
 import {
@@ -39,10 +39,10 @@ const MY_KEY: ProviderCard = {
 describe('CourseAiPanelComponent', () => {
   let fixture: ComponentFixture<CourseAiPanelComponent>;
   let panel: CourseAiPanelComponent;
-  let deployments: FakeResource<readonly CourseDeployment[]>;
-  let activations: FakeResource<readonly PersonalKeyActivation[]>;
-  let cards: FakeResource<readonly ProviderCard[]>;
-  let assignments: FakeResource<readonly CourseAssignment[]>;
+  let deployments: FakeHttpResource<readonly CourseDeployment[]>;
+  let activations: FakeHttpResource<readonly PersonalKeyActivation[]>;
+  let cards: FakeHttpResource<readonly ProviderCard[]>;
+  let assignments: FakeHttpResource<readonly CourseAssignment[]>;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -52,10 +52,10 @@ describe('CourseAiPanelComponent', () => {
     current: readonly PersonalKeyActivation[] = [],
     test?: () => Observable<unknown>,
   ): HTMLElement {
-    activations = fakeResource<readonly PersonalKeyActivation[]>(current);
-    cards = fakeResource<readonly ProviderCard[]>(keys);
-    assignments = fakeResource<readonly CourseAssignment[]>([]);
-    deployments = fakeResource<readonly CourseDeployment[]>([]);
+    activations = fakeHttpResource<readonly PersonalKeyActivation[]>(current);
+    cards = fakeHttpResource<readonly ProviderCard[]>(keys);
+    assignments = fakeHttpResource<readonly CourseAssignment[]>([]);
+    deployments = fakeHttpResource<readonly CourseDeployment[]>([]);
     providers = {
       cardsResource: vi.fn(() => cards),
       testExisting: vi.fn(
@@ -195,17 +195,28 @@ describe('CourseAiPanelComponent', () => {
 
   it('keepsTheKeyControlsWhenTheCourseModelsFailToLoad', () => {
     render();
+    // Like a real httpResource, the fake's value() throws while it is in error.
     deployments.error.set({ status: 500 });
-    // Like a real httpResource, value() throws while it is in error.
-    Object.assign(deployments, {
-      value: () => {
-        throw new Error('ResourceValueError');
-      },
-    });
 
     expect(panel.optionsByUse().evaluator).toEqual([]);
     expect(panel.optionsByUse().agent.length).toBeGreaterThan(0);
     expect(panel.tutorFallback()).toEqual([]);
+  });
+
+  it('showsTheFailedStatesInsteadOfBreakingWhenAnyReadFails', () => {
+    const host = render();
+    assignments.error.set(new Error('assignments failed'));
+    deployments.error.set(new Error('deployments failed'));
+    activations.error.set(new Error('activations failed'));
+    cards.error.set(new Error('cards failed'));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(true);
+    expect(panel.deploymentsFailed()).toBe(true);
+    expect(panel.keysFailed()).toBe(true);
+    expect(panel.optionsByUse().agent).toEqual([]);
+    expect(panel.rowFor('tutor').state).toBe('platform');
+    expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
   });
 
   it('offersTheEvaluatorNothingWhileTheCourseEvaluatorIsUnknown', () => {
