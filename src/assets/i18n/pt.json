@@ -20884,7 +20884,7 @@
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso no Motor",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso no Motor",
-    "removeResourceConfirmTitle": "Excluir este material?",
+    "removeResourceConfirmTitle": "Excluir o material {{ name }}?",
     "removeResourceConfirmLead": "O material é excluído do curso: os alunos deixam de vê-lo e não é possível recuperá-lo daqui.",
     "removeResourceConfirmAria": "Confirmar a exclusão do material {{ name }}",
     "removeResourceConfirm": "Excluir material",
@@ -20925,7 +20925,7 @@
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "Em outras unidades: {{ list }}"
     },
-    "removeConfirmTitle": "Excluir este nó?",
+    "removeConfirmTitle": "Excluir o nó {{ name }}?",
     "removeConfirmLead": "O nó é removido do mapa. O material, se tiver, permanece no curso e você pode adicioná-lo novamente.",
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",

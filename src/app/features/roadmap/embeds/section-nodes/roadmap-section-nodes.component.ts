@@ -27,15 +27,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
   type GenericMenuItem,
-  GenericModal,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -236,15 +235,14 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
-    OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
-    GenericModal,
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
@@ -1208,6 +1206,11 @@ export class RoadmapSectionNodesComponent {
   /** Closes the removal confirmation without touching anything. */
   cancelRemoval(): void {
     this.pendingRemoval.set(null);
+  }
+
+  /** The kit closed the confirmation (Esc, backdrop or its close button): the same as cancelling. */
+  onRemovalDismissed(): void {
+    this.cancelRemoval();
   }
 
   /** Removes the node or deletes the material the confirmation was about. */
