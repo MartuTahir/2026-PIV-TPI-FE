@@ -133,13 +133,14 @@ export class AuthService {
 
   /**
    * Completes the second login step and loads the claims represented by the
-   * HttpOnly session cookies.
+   * HttpOnly session cookies. The code screen explains its failure.
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
     return this.http
       .post<SessionResponse>(
         isPlatformNamespace(this.router) ? API.platformVerify2fa : API.verify2fa,
         isPlatformNamespace(this.router) ? body : this.withOrganizationSlug(body),
+        { context: skipErrorToast() },
       )
       .pipe(switchMap(session => this.adoptSession(session)));
   }
@@ -379,10 +380,12 @@ export class AuthService {
     );
   }
 
+  /** Sends the live login code to another mailbox; the code screen explains its failure. */
   sendAlternateCode(body: AlternateCodeRequest): Observable<AlternateCodeResponse> {
     return this.http.post<AlternateCodeResponse>(
       isPlatformNamespace(this.router) ? API.platformAlternateCode : API.alternateCode,
       this.withOrganizationSlug(body),
+      { context: skipErrorToast() },
     );
   }
 

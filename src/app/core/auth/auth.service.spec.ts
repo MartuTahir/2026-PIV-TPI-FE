@@ -620,9 +620,29 @@ describe('AuthService commands with their own error message', () => {
     TestBed.resetTestingModule();
   });
 
-  const commands: [string, string, (service: AuthService) => Observable<unknown>][] = [
-    ['login', API.login, service => service.login({ email: 'a@b.c', password: 'x' })],
-    ['loginWithGoogle', API.googleLogin, service => service.loginWithGoogle('google-credential')],
+  type Command = (service: AuthService) => Observable<unknown>;
+  const commands: [string, string, Command][] = [
+    [
+      'login',
+      API.login,
+      (service): Observable<unknown> => service.login({ email: 'a@b.c', password: 'x' }),
+    ],
+    [
+      'loginWithGoogle',
+      API.googleLogin,
+      (service): Observable<unknown> => service.loginWithGoogle('google-credential'),
+    ],
+    [
+      'verify2fa',
+      API.verify2fa,
+      (service): Observable<unknown> => service.verify2fa({ challengeId: 'c-1', code: '123456' }),
+    ],
+    [
+      'sendAlternateCode',
+      API.alternateCode,
+      (service): Observable<unknown> =>
+        service.sendAlternateCode({ challengeId: 'c-1', channel: 'SECONDARY' }),
+    ],
   ];
 
   it.each(commands)('%s skips the error toast', (_name, url, call) => {
