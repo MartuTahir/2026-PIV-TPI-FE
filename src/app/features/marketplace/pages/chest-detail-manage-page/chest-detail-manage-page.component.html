@@ -74,14 +74,14 @@
         (retry)="chestResource.reload()"
       />
     } @else if (chest(); as c) {
-      @if (c.warnings.length > 0) {
+      @if (warningTexts().length > 0) {
         <generic-callout
           tone="warning"
           [title]="'marketplace.chests.manage.form.warningsTitle' | t"
         >
           <ul class="warnings-list">
-            @for (w of c.warnings; track $index) {
-              <li>{{ w.message }}</li>
+            @for (text of warningTexts(); track $index) {
+              <li>{{ text }}</li>
             }
           </ul>
         </generic-callout>

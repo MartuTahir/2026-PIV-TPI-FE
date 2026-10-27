@@ -137,4 +137,58 @@ describe('ChestFormComponent', () => {
       expect(emitted[0].rarityWeights).toEqual({ common: 60, rare: 25, epic: 12, legendary: 3 });
     });
   }
+
+  it('shows the server warnings in its own words, naming the prize by its form position', () => {
+    fixture.componentRef.setInput('initialChest', {
+      chestId: 10,
+      courseId: 'course-1',
+      name: 'Cofre Borrador',
+      coinPrice: 100,
+      status: 'DRAFT',
+      showProbabilities: true,
+      rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
+      prizes: [
+        {
+          prizeId: 1,
+          rewardKind: 'ITEM',
+          position: 0,
+          rarity: 'COMMON',
+          suggestedRarity: 'COMMON',
+          probability: 50,
+          sourceOfferId: 101,
+          itemValue: 50,
+          itemType: 'SHIELD',
+          name: 'Escudo Simple',
+        },
+        {
+          prizeId: 2,
+          rewardKind: 'ITEM',
+          position: 1,
+          rarity: 'COMMON',
+          suggestedRarity: 'EPIC',
+          probability: 50,
+          sourceOfferId: 999,
+          itemValue: 300,
+          itemType: 'LIFE',
+          name: 'Poción Retirada',
+        },
+      ],
+      warnings: [],
+      createdAt: '',
+      updatedAt: '',
+      version: 2,
+    });
+    fixture.componentRef.setInput('serverWarnings', [
+      { code: 'OFFER_SOLD_OUT', message: 'Mensaje del backend', prizePosition: 0 },
+      { code: 'LIFE_PRIZE_AT_CAP', message: 'Mensaje del backend', prizePosition: 1 },
+      { code: 'PRIZE_WORTH_MORE_THAN_CHEST', message: 'Mensaje del backend', prizePosition: 7 },
+    ]);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('La oferta de Escudo Simple está agotada');
+    expect(text).toContain('pierde Poción Retirada si le sale.');
+    expect(text).toContain('Un premio vale más que el cofre.');
+    expect(text).not.toContain('Mensaje del backend');
+  });
 });
