@@ -505,6 +505,8 @@ export class AlertsPageComponent {
   closeNotifyModal(): void {
     this.isNotifyModalOpen.set(false);
     this.alertToNotify.set(null);
+    // A failed send was told inside the modal: it does not outlive it on the page.
+    this.feedbackError.set(null);
   }
 
   confirmNotification(request: AlertNotificationRequest): void {

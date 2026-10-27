@@ -483,9 +483,12 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       // THEN
       expect(dialog()).not.toBeNull();
       expect(dialogButton('Enviar notificación')?.disabled).toBe(false);
-      expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      // The failure shows inside the open modal (the request skips the toast and the banner),
+      // not behind it on the page.
+      expect(dialog()?.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
         'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
       );
+      expect(root().querySelectorAll('generic-callout[tone="danger"]').length).toBe(1);
       expect(cardOf('Programación IV')?.querySelector('.notify-button')).not.toBeNull();
     });
 
