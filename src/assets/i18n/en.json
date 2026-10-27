@@ -7832,7 +7832,7 @@
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
-        "deliver": "Submit",
+        "sendAnswer": "Send answer",
         "sent": "Answer sent",
         "questionNamed": "Question {{number}}: {{statement}}"
       },
