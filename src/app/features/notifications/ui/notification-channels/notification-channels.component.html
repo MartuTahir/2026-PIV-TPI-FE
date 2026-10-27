@@ -249,12 +249,9 @@
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
-            <span class="prefs-cell" role="cell">
-              <generic-switch
-                [label]="'notifications.channels.webShort' | t"
-                [checked]="isWebCategoryEnabled(category)"
-                (checkedChange)="setWebCategory(category, $event)"
-              />
+            <span class="prefs-cell prefs-always" role="cell">
+              <span class="status-dot is-on" aria-hidden="true"></span>
+              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch
