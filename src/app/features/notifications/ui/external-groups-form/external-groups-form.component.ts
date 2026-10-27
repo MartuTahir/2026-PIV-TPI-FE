@@ -24,6 +24,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
@@ -40,6 +41,7 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
   selector: 'app-external-groups-form',
   standalone: true,
   imports: [
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,

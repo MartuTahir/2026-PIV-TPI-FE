@@ -141,7 +141,11 @@
       } @else {
         <span>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</span>
       }
-      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
+      <span>
+        {{
+          'notifications.externalGroups.expiresAt' | t: { date: (result.expires_at | appDateTime) }
+        }}
+      </span>
     </p>
   }
 </form>
