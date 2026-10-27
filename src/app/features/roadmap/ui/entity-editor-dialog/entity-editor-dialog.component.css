@@ -690,28 +690,6 @@
   justify-content: center;
 }
 
-/* Market item and its checkbox: the art is decorative, the checkbox carries the name. */
-.item-offers {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.item-offer {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.item-offer > generic-item-icon {
-  flex: 0 0 auto;
-  margin-top: var(--space-1);
-}
-
-.item-offer > generic-checkbox {
-  min-width: 0;
-}
-
 /* The type and difficulty filters are menus in the column titles of the list. */
 .column-filter {
   display: block;

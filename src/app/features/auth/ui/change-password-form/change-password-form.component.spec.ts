@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ChangePasswordFormComponent } from './change-password-form.component';
 
 describe('ChangePasswordFormComponent', () => {
@@ -41,6 +42,8 @@ describe('ChangePasswordFormComponent', () => {
       providers: [
         provideFakeI18n({
           'auth.changePassword.passwordMismatch': 'Las contraseñas no coinciden.',
+          'auth.changePassword.passwordSameAsCurrent':
+            'La nueva contraseña tiene que ser distinta de la actual.',
         }),
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
@@ -62,6 +65,73 @@ describe('ChangePasswordFormComponent', () => {
 
     expect(auth.changePassword).not.toHaveBeenCalled();
     expect(root().textContent).toContain('Las contraseñas no coinciden.');
+  });
+
+  it('does not send a new password equal to the current one and says they must differ', () => {
+    type(0, 'Actual1234567');
+    type(1, 'Actual1234567');
+    type(2, 'Actual1234567');
+    submit();
+
+    expect(auth.changePassword).not.toHaveBeenCalled();
+    expect(root().textContent).toContain(
+      'La nueva contraseña tiene que ser distinta de la actual.',
+    );
+  });
+
+  it('compares the trimmed new password with the current one exactly as the server does', () => {
+    type(0, 'Actual1234567');
+    type(1, '  Actual1234567  ');
+    type(2, '  Actual1234567  ');
+    submit();
+
+    expect(auth.changePassword).not.toHaveBeenCalled();
+    expect(root().textContent).toContain(
+      'La nueva contraseña tiene que ser distinta de la actual.',
+    );
+  });
+
+  it('shows the same message when the server rejects a new password equal to the current one', () => {
+    const problem = {
+      type: 'about:blank',
+      title: '',
+      status: 400,
+      detail: '',
+      instance: '',
+      requestId: '',
+      code: 'VALIDATION_ERROR',
+      errors: [{ field: 'newPassword', code: 'USERS_PASSWORD_SAME_AS_CURRENT', params: {} }],
+    } as ProblemDetails;
+    auth.changePassword.mockReturnValueOnce(throwError(() => new ApiError(problem, 'validation')));
+
+    type(0, 'Actual1234567');
+    type(1, 'NuevaClave1234');
+    type(2, 'NuevaClave1234');
+    submit();
+
+    expect(auth.clearLocalSession).not.toHaveBeenCalled();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+      'La nueva contraseña tiene que ser distinta de la actual.',
+    );
+  });
+
+  it('lets the person reveal each of the three passwords', () => {
+    const toggles = root().querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
+    expect(toggles.length).toBe(3);
+
+    const inputs = root().querySelectorAll<HTMLInputElement>('input');
+    expect(Array.from(inputs).map(input => input.type)).toEqual([
+      'password',
+      'password',
+      'password',
+    ]);
+
+    toggles[1].click();
+    fixture.detectChanges();
+
+    expect(inputs[1].type).toBe('text');
+    expect(inputs[0].type).toBe('password');
+    expect(toggles[1].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('keeps the current password exact and trims matching new passwords before sending', () => {

@@ -17,7 +17,11 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
+import {
+  ITEM_EFFECTS,
+  isEditableActivity,
+  withSubsections,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
@@ -368,8 +372,48 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.onSave({
       title: activity.name,
       description: activity.description ?? '',
+      // A node without an override allows every item, so the full list is no change.
+      allowedItemEffects: [...(activity.allowedItemEffects ?? ITEM_EFFECTS)],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes an empty list on a node without an override, so it allows no item', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities.find(a => a.allowedItemEffects === undefined);
+    if (!section || !activity) throw new Error('seed section without a node lacking an override');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
       allowedItemEffects: [],
     });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      [],
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('does not PATCH item effects when the dialog sends no list', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({ title: activity.name, description: activity.description ?? '' });
 
     expect(updateItemEffects).not.toHaveBeenCalled();
   });
