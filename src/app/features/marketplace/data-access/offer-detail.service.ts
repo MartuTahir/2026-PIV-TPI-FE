@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { StorefrontOffer } from './offer-detail.models';
 
 /**
@@ -17,12 +17,15 @@ export class OfferDetailService {
 
   /**
    * Reactive query of one offer. It re-fetches when `offerId()` changes and does not
-   * request anything while there is no id.
+   * request anything while there is no id. Quiet on failure: the page shows its own
+   * "unavailable", "no access" or "could not load" state.
    */
   detail(offerId: () => string | undefined): HttpResourceRef<StorefrontOffer | undefined> {
     return this.httpService.resource<StorefrontOffer>(() => {
       const id = offerId();
-      return id ? `/market/offers/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `/market/offers/${encodeURIComponent(id)}`, context: skipErrorToast() }
+        : undefined;
     });
   }
 }
