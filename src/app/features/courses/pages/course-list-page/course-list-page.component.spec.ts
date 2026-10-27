@@ -484,18 +484,12 @@ describe('CourseListPageComponent', () => {
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
 
-    it('opens Adventure Mode with the cohort id from the student card', () => {
-      let navigated: unknown[] = [];
-      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-        navigated = [...commands];
-        return Promise.resolve(true);
-      };
-
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-        .click();
-
-      expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
+    it('keeps the student card to its enter action, with no Adventure Mode button', () => {
+      // The gold Adventure Mode button left the student card in fc94cca33.
+      expect(studentEl.querySelector('app-student-course-card')).not.toBeNull();
+      expect(
+        studentEl.querySelector('app-student-course-card generic-button[variant="gold"]'),
+      ).toBeNull();
     });
 
     it('shows the spinner while the cohorts load', () => {
