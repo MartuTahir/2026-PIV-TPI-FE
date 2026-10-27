@@ -304,7 +304,11 @@ export class CohortGradeBreakdownComponent {
       const previousAttempts = attempts.filter((_, index) => index !== primaryIndex);
       return {
         id: challenge.challengeId,
-        title: challenge.title?.trim() ?? challenge.challengeId,
+        // Motor may send no title: the gradebook column's name, never the challenge UUID.
+        title:
+          filledText(challenge.title) ??
+          filledText(column?.title) ??
+          this.i18n.t('courses.grades.breakdown.untitled'),
         icon: practical ? 'swords' : theoretical ? 'book' : null,
         meta: summaryLine([typeLabel, kindLabel]),
         thresholdLabel:
@@ -400,4 +404,11 @@ export class CohortGradeBreakdownComponent {
     }
     return this.regionalFormat.dateTime(submittedAt);
   }
+}
+
+/** The text without the spaces around it, or undefined when nothing is left. */
+function filledText(text: string | null | undefined): string | undefined {
+  const trimmed = text?.trim();
+  if (!trimmed) return undefined;
+  return trimmed;
 }
