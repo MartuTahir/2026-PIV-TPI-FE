@@ -43,6 +43,90 @@
     [description]="'admin.aiConsumption.credits.course.emptyDescription' | t"
   />
 } @else {
+  <generic-section-card
+    [title]="'admin.aiConsumption.credits.budget.title' | t"
+    [headingLevel]="2"
+    [attr.aria-busy]="budgetLoading() || budgetBusy()"
+  >
+    <div class="block">
+      @if (budgetLoading()) {
+        <p class="meta" role="status">{{ 'admin.aiConsumption.credits.budget.loading' | t }}</p>
+      }
+      @if (budgetProblem()) {
+        <app-error-state
+          [title]="'admin.aiConsumption.credits.budget.readError' | t"
+          [description]="'admin.aiConsumption.credits.budget.readFailed' | t"
+          [retryLabel]="'common.actions.retry' | t"
+          [retryDisabled]="budgetBusy()"
+          (retry)="reloadBudget()"
+        />
+      } @else if (budgetReady()) {
+        @if (!budgetPool()?.configured) {
+          <generic-empty-state [title]="'admin.aiConsumption.credits.budget.notConfigured' | t" />
+        } @else {
+          <div class="stats">
+            <generic-stat
+              [label]="'admin.aiConsumption.credits.budget.total' | t"
+              [value]="budgetTotalText()"
+              [hint]="budgetTotalCredits()"
+            />
+            <generic-stat
+              [label]="'admin.aiConsumption.credits.budget.distributable' | t"
+              [value]="budgetDistributable()"
+            />
+          </div>
+          @if (budgetNegative()) {
+            <generic-callout
+              tone="warning"
+              [title]="'admin.aiConsumption.credits.budget.negative' | t"
+            />
+          }
+        }
+        @if (!budgetEditorOpen()) {
+          <div class="toolbar">
+            <generic-button
+              size="sm"
+              variant="primary"
+              [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
+              (click)="openBudgetEditor()"
+              data-budget-action
+            >
+              {{
+                (budgetPool()?.configured
+                  ? 'admin.aiConsumption.credits.budget.modify'
+                  : 'admin.aiConsumption.credits.budget.configure'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+          @if (!budgetCourseLabel()) {
+            <p class="meta">{{ 'admin.aiConsumption.credits.budget.courseUnavailable' | t }}</p>
+          }
+        }
+      }
+      @if (budgetNotice()) {
+        <generic-callout
+          [tone]="budgetPhase() === 'reconciling' ? 'info' : 'warning'"
+          [title]="budgetMessage()"
+        />
+      }
+      @if (budgetPhase() === 'uncertain') {
+        <generic-button variant="ghost" size="sm" (click)="reloadBudget()">
+          {{ 'admin.aiConsumption.credits.budget.checkResult' | t }}
+        </generic-button>
+      }
+      @if (budgetEditorOpen()) {
+        <app-course-budget-editor
+          [initialTotal]="budgetInitialTotal()"
+          [locked]="budgetLocked()"
+          (dirtyChange)="budgetDirty.set($event)"
+          (reviewed)="reviewBudget($event)"
+          (cancelled)="cancelBudgetEditor()"
+        />
+      }
+    </div>
+  </generic-section-card>
+
   <generic-disclosure
     [flush]="true"
     [title]="'admin.aiConsumption.credits.period.title' | t"
@@ -217,3 +301,33 @@
     }
   </app-consumption-state>
 }
+
+<generic-confirm-modal
+  [open]="budgetPhase() === 'confirming' || budgetPhase() === 'saving'"
+  [title]="'admin.aiConsumption.credits.budget.modify' | t"
+  [confirmLabel]="
+    (budgetPhase() === 'saving'
+      ? 'common.actions.saving'
+      : 'admin.aiConsumption.credits.budget.confirm'
+    ) | t
+  "
+  [cancelLabel]="'common.actions.cancel' | t"
+  [closeOnConfirm]="false"
+  [confirmDisabled]="budgetPhase() === 'saving' || !budgetWritable()"
+  [cancelDisabled]="budgetPhase() === 'saving'"
+  (confirmed)="confirmBudgetChange()"
+  (cancelled)="cancelBudgetConfirmation()"
+>
+  <generic-data-list [items]="budgetConfirmation()" [columns]="1" />
+</generic-confirm-modal>
+
+<generic-confirm-modal
+  [open]="budgetDiscardOpen()"
+  [title]="'admin.aiConsumption.credits.budget.discardTitle' | t"
+  [message]="'admin.aiConsumption.credits.budget.discardMessage' | t"
+  [confirmLabel]="'admin.aiConsumption.credits.budget.discard' | t"
+  [cancelLabel]="'admin.aiConsumption.credits.budget.keepEditing' | t"
+  [destructive]="true"
+  (confirmed)="decideBudgetDiscard(true)"
+  (cancelled)="decideBudgetDiscard(false)"
+/>

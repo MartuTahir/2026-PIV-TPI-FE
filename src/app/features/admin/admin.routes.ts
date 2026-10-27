@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
 import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
 
@@ -233,6 +234,8 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('editGlobalConfig')],
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,

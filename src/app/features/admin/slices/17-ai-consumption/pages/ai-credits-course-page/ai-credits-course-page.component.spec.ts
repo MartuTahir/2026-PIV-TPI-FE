@@ -11,11 +11,13 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 import course from '../../testing/credits/course-summary.json';
 import policy from '../../testing/credits/admin-policy.json';
+import { budgetFixture, poolFixture } from '../../testing/course-budget.fixture';
 import { AiCreditsCoursePageComponent } from './ai-credits-course-page.component';
 
 const COURSE = course.course_cohort_id;
@@ -35,6 +37,7 @@ describe('AiCreditsCoursePageComponent', () => {
         provideHttpClientTesting(),
         provideFakeI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: () => true } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
@@ -69,6 +72,15 @@ describe('AiCreditsCoursePageComponent', () => {
   function step(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
+    // These regression tests exercise the existing summary; budget workflows have their own suite.
+    for (const request of http.match(candidate =>
+      /\/ai-budget(?:\/credits)?$/.test(candidate.url),
+    )) {
+      const cohort = /\/courses\/([^/]+)\//.exec(request.request.url)?.[1] ?? COURSE;
+      request.flush(
+        request.request.url.endsWith('/credits') ? poolFixture(cohort) : budgetFixture(cohort),
+      );
+    }
     fixture.detectChanges();
   }
 
