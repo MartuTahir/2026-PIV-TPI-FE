@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
@@ -45,7 +45,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../../../core/http';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
@@ -1585,17 +1587,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * The teacher's own membership in that course, read for it. The shared course context is not
    * used: it can still hold the membership of another course the teacher opened before. A 404 means
    * no membership record, and the course rule then falls back to the teacher's role in the course.
+   * The page absorbs any failure (the copilot stays disabled), so it raises no toast.
    */
   private readonly calibrationMembership = rxResource({
     params: () => this.calibrationPermissionCourse(),
     stream: ({ params }) =>
       this.memberships
-        .getMembership(params)
+        .getMembership(params, { context: skipErrorToast() })
         .pipe(
           catchError((failure: unknown) =>
-            failure instanceof HttpErrorResponse && failure.status === 404
-              ? of(null)
-              : throwError(() => failure),
+            httpStatusOf(failure) === 404 ? of(null) : throwError(() => failure),
           ),
         ),
   });
