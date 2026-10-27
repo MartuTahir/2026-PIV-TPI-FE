@@ -4291,10 +4291,24 @@
       "remove": "Remove photo",
       "updated": "Your photo was updated.",
       "removed": "Your photo was removed.",
+      "adjust": {
+        "title": "Adjust photo",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Profile photo preview",
+        "cancel": "Cancel",
+        "apply": "Save photo",
+        "applying": "Saving…"
+      },
       "errors": {
         "type": "Choose a JPG, PNG or WebP image.",
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
+        "exportFailed": "We couldn't process the photo crop in your browser. Try another image or adjust the zoom.",
         "unavailable": "We could not save the photo right now. Try again later.",
         "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
         "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
@@ -15617,7 +15631,8 @@
         "forbidden": "You don't have permission to manage groups in this course.",
         "notFound": "The course, group or student is no longer available.",
         "conflict": "There's already an active group with that name.",
-        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again."
+        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again.",
+        "hasMembers": "This group has {{ n }} student(s) assigned. Move them to another group before deleting it."
       },
       "singleGroupBadge": "Viewing group",
       "edit": "Edit group",

@@ -77,7 +77,9 @@ const EMBEDDED_EXIT = '#embedded';
  * "Repositorio de GitHub" of a section: the professor points to a repository, sees its whole tree,
  * checks what students may see and publishes only that. With `contentId` it changes what a
  * published repository shows, at the commit it is pinned to. Nothing is created or changed until
- * the professor confirms; the token of a private repository lives only in this page.
+ * the professor confirms; the token of a private repository lives only in this page. Without
+ * `sectionId` the repository belongs to the course itself, as the materials of a unit that exists
+ * only in its roadmap.
  */
 @Component({
   selector: 'app-repository-selection-page',
@@ -115,6 +117,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly sectionId = input<string>();
+  readonly cohortId = input<string>();
   /** The published repository to change; absent to publish a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
@@ -140,12 +143,16 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Course the repository is published in: its section's, or the route's when it has no section. */
+  private readonly courseCohortId = computed(() =>
+    this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
+  );
   readonly canWrite = this.facade.canWrite;
   readonly editing = computed(() => !!this.contentId());
 
-  /** The section's materials, only to find the repository being changed. */
-  private readonly sectionContents = this.contents.listSectionContents(
-    () => (this.editing() ? this.section()?.courseCohortId : undefined),
+  /** The materials where the repository lives, only to find the one being changed. */
+  private readonly sectionContents = this.contents.listContents(
+    () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
   );
   readonly edited = computed<CourseContent | null>(() => {
@@ -287,15 +294,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   /** Reads the whole tree of the repository: the published commit when changing one. */
   loadPreview(): void {
     this.triedToLoad.set(true);
-    const section = this.section();
+    const cohortId = this.courseCohortId();
     const externalUrl = this.editing() ? this.edited()?.externalUrl : this.url().trim();
-    if (!section || !externalUrl || this.urlError() || this.tokenError()) return;
+    if (!cohortId || !externalUrl || this.urlError() || this.tokenError()) return;
     const token = (this.showsToken() ? this.token().trim() : '') || undefined;
     this.loadingPreview.set(true);
     this.previewError.set('');
     const requestedUrl = this.url();
     this.contents
-      .previewRepository(section.courseCohortId, externalUrl, token)
+      .previewRepository(cohortId, externalUrl, token)
       .pipe(finalize(() => this.loadingPreview.set(false)))
       .subscribe({
         next: preview => {
@@ -348,8 +355,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   save(): void {
     this.triedToSave.set(true);
-    const section = this.section();
-    if (!section || !this.canSave() || this.titleError()) return;
+    const cohortId = this.courseCohortId();
+    if (!cohortId || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
     // Only a repository that asked for it gets the token, as in the preview: a public one never.
@@ -359,7 +366,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     const request: Observable<CourseContent> = contentId
       ? this.contents.updateRepositorySelection(contentId, rules, token)
       : this.contents.publish(
-          section.courseCohortId,
+          cohortId,
           {
             type: 'GITHUB_REPO',
             title: this.title().trim(),
@@ -367,7 +374,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
             ...(token ? { repositoryToken: token } : {}),
             includePaths: rules.includePaths,
           },
-          section.id,
+          this.sectionId(),
         );
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
@@ -512,7 +519,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private exitUrl(): string {
     const back = safeReturnUrl(this.returnUrl() ?? null);
     if (back) return back;
-    const cohortId = this.section()?.courseCohortId ?? this.facade.cohort()?.id;
+    const cohortId = this.courseCohortId() ?? this.facade.cohort()?.id;
     return cohortId ? `/courses/${cohortId}/general` : '/courses';
   }
 }
