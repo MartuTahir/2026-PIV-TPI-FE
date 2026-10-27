@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { valueOr } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -135,7 +136,7 @@ export class ChatPanelDataService {
   readonly status = this.statusState.asReadonly();
   /** Every conversation the caller belongs to. */
   readonly conversations = computed<readonly Conversation[]>(
-    () => this.chat.conversations.value() ?? [],
+    () => valueOr(this.chat.conversations, undefined) ?? [],
   );
   /**
    * Whether the conversations resource failed.
@@ -197,7 +198,8 @@ export class ChatPanelDataService {
     this.statusState.set('loading');
     this.loadStaff();
     this.coursesService
-      .getMyCohorts('ACTIVE')
+      // The panel shows its own error state, so the failure raises no global toast.
+      .getMyCohorts('ACTIVE', undefined, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cohorts => {

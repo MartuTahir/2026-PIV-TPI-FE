@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
@@ -76,8 +76,14 @@ class ChatServiceStub {
   private readonly conversationRows = signal<readonly Conversation[]>([]);
   private readonly conversationError = signal<Error | undefined>(undefined);
   private readonly conversationLoading = signal(false);
+  /** Like `httpResource`, `value()` throws while the resource is in error. */
   readonly conversations = {
-    value: this.conversationRows.asReadonly(),
+    value: (): readonly Conversation[] => {
+      const error = this.conversationError();
+      if (error) throw error;
+      return this.conversationRows();
+    },
+    hasValue: (): boolean => this.conversationError() === undefined,
     error: this.conversationError.asReadonly(),
     isLoading: this.conversationLoading.asReadonly(),
     reload: (): void => {
@@ -523,6 +529,22 @@ describe('ChatPanelDataService', () => {
     chatStub.setConversationsError(new Error('conversations down'));
 
     expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('lists no conversations instead of throwing while the conversations resource failed', () => {
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('asks for the cohorts of the panel quietly, since it shows its own error state', () => {
+    const quiet = vi.spyOn(coursesStub, 'getMyCohorts');
+
+    service.load();
+
+    expect(quiet).toHaveBeenCalledWith('ACTIVE', undefined, { quiet: true });
   });
 
   it('keeps conversationsFailed false after a successful conversations resource', () => {

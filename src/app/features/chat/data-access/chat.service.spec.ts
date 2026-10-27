@@ -95,21 +95,21 @@ describe('ChatService', () => {
     service = injector.get(ChatService);
   });
 
-  it('queries GET /chat/channels and leaves casing to the interceptor', () => {
+  it('queries GET /chat/channels quietly and leaves casing to the interceptor', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/channels');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.headers).toBeUndefined();
   });
 
-  it('lists 1:1 conversations without a user header', () => {
+  it('lists 1:1 conversations quietly, without a user header', () => {
     const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/conversations');
     expect(request.params).toBeUndefined();
     expect(request.headers).toBeUndefined();
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries history for the open channel', () => {
@@ -198,20 +198,32 @@ describe('ChatService', () => {
     expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('accepts and declines a message request with POST and an empty body', () => {
+  it('accepts and declines a message request quietly with POST and an empty body', () => {
     service.acceptMessageRequest('req-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/accept');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.declineMessageRequest('req-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/decline');
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('creates a friend group with its name and the people to invite', () => {
+  it('asks someone new for a conversation quietly', () => {
+    service
+      .createMessageRequest({ peerId: 'ana', courseId: 'course-1', preview: null })
+      .subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests');
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('creates a friend group quietly with its name and the people to invite', () => {
     service.createFriendGroup({ title: 'Estudio', memberIds: ['ana', 'bruno'] }).subscribe();
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups');
     expect(httpStub.postBody).toEqual({ title: 'Estudio', memberIds: ['ana', 'bruno'] });
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('invites more people to a friend group and leaves it', () => {
@@ -230,14 +242,16 @@ describe('ChatService', () => {
     expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('accepts and declines a group invitation with POST and an empty body', () => {
+  it('accepts and declines a group invitation quietly with POST and an empty body', () => {
     service.acceptGroupInvitation('inv-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/accept');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.declineGroupInvitation('inv-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/decline');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('clears a room for the caller with POST /chat/rooms/{roomId}/clear and an empty body', () => {
@@ -311,7 +325,7 @@ describe('ChatService', () => {
     service.openConversation(openRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
     expect(httpStub.postBody).toEqual(openRequest);
-    expect(httpStub.postOptions).toBeUndefined();
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads one page of the read state with page and size', () => {

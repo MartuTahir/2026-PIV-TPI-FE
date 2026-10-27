@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { pollEvery } from '../../../core/utils/poll-every';
 import {
   PRESENCE_REFRESH_MS,
@@ -170,6 +171,8 @@ export class PresenceService {
     return this.http
       .get<ChannelPresenceCountResponse>(
         `${CHAT_API}/channels/${encodeURIComponent(channelId)}/presence/count`,
+        // A poll the person never asked for: a failure only leaves the count unavailable.
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => channelPresenceCount(response)),
@@ -182,6 +185,8 @@ export class PresenceService {
     return this.http
       .get<readonly UserPresence[]>(`${CHAT_API}/presence`, {
         params: { userIds: userIds.join(',') },
+        // A poll the person never asked for: a failure only leaves these people unknown.
+        context: skipErrorToast(),
       })
       .pipe(
         map(entries => presenceMap(entries)),
