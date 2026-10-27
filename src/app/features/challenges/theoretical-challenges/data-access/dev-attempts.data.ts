@@ -510,7 +510,7 @@ const TYPES_QUESTIONS: DevQuestion[] = [
   {
     question: {
       itemVersionId: 804,
-      statement: 'Completá los huecos sobre Java.',
+      statement: 'Completá los espacios sobre Java.',
       type: 'CLOZE',
       payload: {
         text: 'Java corre sobre la ___ y lo creó ___.',
@@ -586,7 +586,7 @@ const MANY_GAPS_QUESTIONS: DevQuestion[] = [
   {
     question: {
       itemVersionId: 902,
-      statement: 'Completá los huecos sobre Java.',
+      statement: 'Completá los espacios sobre Java.',
       type: 'CLOZE',
       payload: {
         text: 'Java corre sobre la ___; es un lenguaje compilado: ___; un int ocupa ___ bytes; lo creó ___; su extensión de código es ___; el método de entrada se llama ___ y su primera versión salió en ___.',

@@ -377,8 +377,8 @@ describe('CLOZE text', () => {
   });
 
   it('has no blank in a text without ___', () => {
-    expect(countClozeBlanks('Sin huecos')).toBe(0);
-    expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+    expect(countClozeBlanks('Sin espacios')).toBe(0);
+    expect(splitClozeText('Sin espacios')).toEqual(['Sin espacios']);
   });
 });
 

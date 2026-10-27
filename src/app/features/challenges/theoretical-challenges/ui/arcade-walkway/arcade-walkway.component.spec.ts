@@ -957,7 +957,7 @@ describe('ArcadeWalkwayComponent', () => {
       standAtSpot(6);
       walkway.interact();
 
-      expect(walkway.promptLabel()).toBe('Esa tabla va en otro hueco');
+      expect(walkway.promptLabel()).toBe('Esa tabla va en otro espacio');
       expect(answered).not.toHaveBeenCalled();
     });
 

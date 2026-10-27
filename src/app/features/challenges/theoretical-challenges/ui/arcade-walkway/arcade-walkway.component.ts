@@ -1308,17 +1308,17 @@ export class ArcadeWalkwayComponent {
   readonly blankOf = blankOf;
 
   /**
-   * The "Hueco N" tag over a spot of a `CLOZE`, for the template.
+   * The "Espacio N" tag over a spot of a `CLOZE`, for the template.
    * @param spot the spot
    * @returns the tag, or null for a spot of a whole question
    */
   gapLabel(spot: Spot): string | null {
     const gap = blankOf(spot);
-    return gap === undefined ? null : `Hueco ${gap + 1}`;
+    return gap === undefined ? null : `Espacio ${gap + 1}`;
   }
 
   /**
-   * The "Hueco N" tag of a door, only on the first door of its blank: the doors of one blank
+   * The "Espacio N" tag of a door, only on the first door of its blank: the doors of one blank
    * share a single tag instead of repeating it over each one (H4).
    * @param index the question, from 0
    * @param spotIndex the spot, from 0
@@ -1328,7 +1328,7 @@ export class ArcadeWalkwayComponent {
     const spots = this.stations()[index]?.spots ?? [];
     const gap = blankOf(spots[spotIndex]);
     const repeated = spots.slice(0, spotIndex).some(spot => blankOf(spot) === gap);
-    return gap === undefined || repeated ? null : `Hueco ${gap + 1}`;
+    return gap === undefined || repeated ? null : `Espacio ${gap + 1}`;
   }
 
   /**

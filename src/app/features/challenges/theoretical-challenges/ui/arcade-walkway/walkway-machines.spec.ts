@@ -389,7 +389,7 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
   /** Two blanks: a choice of two doors, then a typewriter. Spots 0 and 1 are the doors. */
   const cloze: StudentQuestion = {
     itemVersionId: 41,
-    statement: 'Completá los huecos sobre Java.',
+    statement: 'Completá los espacios sobre Java.',
     type: 'CLOZE',
     points: 0,
     payload: {
@@ -532,11 +532,11 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
     );
   });
 
-  it('puts one "Hueco N" tag per blank, over its first door or its machine (H4)', () => {
+  it('puts one "Espacio N" tag per blank, over its first door or its machine (H4)', () => {
     const host = render();
 
     const tags = Array.from(host.querySelectorAll('.gap-tag'), tag => tag.textContent.trim());
-    expect(tags).toEqual(['Hueco 1', 'Hueco 2']);
+    expect(tags).toEqual(['Espacio 1', 'Espacio 2']);
   });
 
   it('keeps the hint over the player under the question sign (H4)', () => {

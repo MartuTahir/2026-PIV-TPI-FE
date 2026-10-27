@@ -398,7 +398,7 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     );
 
     expect(text()).toContain('Apilar y ___ son básicas.');
-    expect(text()).toContain('Hueco 1');
+    expect(text()).toContain('Espacio 1');
     expect(host().querySelector('li.correct')?.textContent).toContain('desapilar');
     expect(host().querySelector('li.correct')?.textContent).toContain('(correcta)');
   });
@@ -537,12 +537,12 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     const type = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect)
-      .find(select => select.label() === 'Tipo del hueco 2')!;
+      .find(select => select.label() === 'Tipo del espacio 2')!;
     type.value.set('NUMERIC');
     fixture.detectChanges();
 
-    expect(input('Puntos del hueco 2').value()).toBe('2');
-    input('Valor esperado del hueco 2').value.set('0.75');
+    expect(input('Puntos del espacio 2').value()).toBe('2');
+    input('Valor esperado del espacio 2').value.set('0.75');
     fixture.detectChanges();
     expect(text()).toContain('Total de puntos: 3');
     click('Guardar cambios');
@@ -578,11 +578,11 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     const textArea = fixture.debugElement
       .queryAll(By.directive(GenericTextarea))
       .map(element => element.componentInstance as GenericTextarea)
-      .find(area => area.label() === 'Texto con huecos')!;
+      .find(area => area.label() === 'Texto con espacios')!;
     textArea.value.set('Se ___ cuando supera ___ y usa ___.');
     fixture.detectChanges();
 
-    expect(inputs().filter(item => item.label().startsWith('Puntos del hueco'))).toHaveLength(3);
+    expect(inputs().filter(item => item.label().startsWith('Puntos del espacio'))).toHaveLength(3);
   });
 });
 

@@ -4627,7 +4627,7 @@
         "MATCHING": "Une cada elemento con su par.",
         "ORDERING": "Pone los elementos en orden.",
         "SHORT_ANSWER": "Escribe una palabra o frase corta.",
-        "MISSING_WORD": "Completa los huecos de un texto.",
+        "MISSING_WORD": "Completa los espacios de un texto.",
         "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
         "CLOZE": "Varias respuestas dentro de un texto.",
         "TRUE_FALSE": "Elige verdadero o falso.",
@@ -7446,7 +7446,7 @@
         "noChoice": "Sin elegir",
         "true": "Verdadero",
         "false": "Falso",
-        "gap": "Hueco {{ number }}",
+        "gap": "Espacio {{ number }}",
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
@@ -7559,9 +7559,9 @@
         "itemDistinct": "Los elementos tienen que ser distintos entre sí.",
         "itemLength": "Cada elemento admite hasta {{ max }} caracteres.",
         "text": "El texto tiene que tener entre {{ min }} y {{ max }} caracteres.",
-        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} huecos marcados con ___.",
-        "markers": "El texto tiene {{ markers }} huecos marcados con ___ y hay {{ count }} definidos.",
-        "gap": "Hueco {{ number }}: {{ message }}",
+        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} espacios marcados con ___.",
+        "markers": "El texto tiene {{ markers }} espacios marcados con ___ y hay {{ count }} definidos.",
+        "gap": "Espacio {{ number }}: {{ message }}",
         "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
         "expectedValue": "El valor esperado tiene que ser un número.",
         "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
@@ -7861,9 +7861,9 @@
         "OPEN_ANSWER": "Desarrollar la respuesta con sus palabras.",
         "MATCHING": "Unir cada elemento con su par.",
         "ORDERING": "Poner los pasos o elementos en orden.",
-        "MISSING_WORD": "Elegir la palabra que falta en cada hueco.",
+        "MISSING_WORD": "Elegir la palabra que falta en cada espacio.",
         "NUMERIC": "Responder con un número, con margen de error.",
-        "CLOZE": "Completar un texto con varios huecos."
+        "CLOZE": "Completar un texto con varios espacios."
       },
       "dismiss": "Cerrar el aviso"
     },
@@ -7927,29 +7927,29 @@
       "removeItemLabel": "Quitar el elemento de la posición {{ number }}",
       "addItem": "Agregar elemento",
       "moved": "Elemento movido a la posición {{ number }}.",
-      "text": "Texto con huecos",
-      "textHint": "Marcá cada hueco con ___ (tres guiones bajos).",
+      "text": "Texto con espacios",
+      "textHint": "Marcá cada espacio con ___ (tres guiones bajos).",
       "textLabel": "Texto:",
-      "gap": "Hueco {{ number }}",
-      "gapOption": "Opción {{ option }} del hueco {{ number }}",
-      "gapCorrect": "Opción correcta del hueco {{ number }}",
+      "gap": "Espacio {{ number }}",
+      "gapOption": "Opción {{ option }} del espacio {{ number }}",
+      "gapCorrect": "Opción correcta del espacio {{ number }}",
       "addOption": "Agregar opción",
       "removeOption": "Quitar la última opción",
-      "removeOptionLabel": "Quitar la última opción del hueco {{ number }}",
+      "removeOptionLabel": "Quitar la última opción del espacio {{ number }}",
       "expectedValue": "Valor esperado",
       "tolerance": "Margen (±)",
       "expectedValueLabel": "Valor esperado:",
       "toleranceLabel": "Margen: ± {{ value }}",
       "exact": "Valor exacto, sin margen",
-      "blankType": "Tipo del hueco {{ number }}",
-      "points": "Puntos del hueco {{ number }}",
+      "blankType": "Tipo del espacio {{ number }}",
+      "points": "Puntos del espacio {{ number }}",
       "blankSummary": "{{ type }} · Puntos: {{ points }}",
       "total": "Total de puntos: {{ total }}",
-      "blankOption": "Opción {{ option }} del hueco {{ number }}",
-      "blankCorrect": "Opción correcta del hueco {{ number }}",
-      "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
-      "blankValue": "Valor esperado del hueco {{ number }}",
-      "blankTolerance": "Margen (±) del hueco {{ number }}",
+      "blankOption": "Opción {{ option }} del espacio {{ number }}",
+      "blankCorrect": "Opción correcta del espacio {{ number }}",
+      "blankWord": "Respuesta esperada del espacio {{ number }} (una palabra)",
+      "blankValue": "Valor esperado del espacio {{ number }}",
+      "blankTolerance": "Margen (±) del espacio {{ number }}",
       "pairTitle": "Par {{ number }}",
       "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}"
@@ -18526,14 +18526,14 @@
     "expectedNumeric": "Valor correcto",
     "numericPlaceholder": "Ej: 42 o 3.14",
     "tolerance": "Tolerancia (±)",
-    "mwTitle": "Texto con huecos",
-    "mwHelp": "Escribí el texto y marcá cada hueco con «___» (o con el botón). Cada hueco trae sus opciones: marcá la correcta. Para sacar un hueco, borrá su «___».",
-    "insertMarker": "+ Insertar hueco «___»",
+    "mwTitle": "Texto con espacios",
+    "mwHelp": "Escribí el texto y marcá cada espacio con «___» (o con el botón). Cada espacio trae sus opciones: marcá la correcta. Para sacar un espacio, borrá su «___».",
+    "insertMarker": "+ Insertar espacio «___»",
     "paragraphPlaceholder": "Ej: En la arquitectura limpia, las entidades ___ de los frameworks, mientras que los casos de uso ___ la lógica de aplicación.",
-    "gapsConfig": "Configuración de huecos ({{ count }})",
-    "gapN": "Hueco",
-    "removeGap": "Eliminar hueco",
-    "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
+    "gapsConfig": "Configuración de espacios ({{ count }})",
+    "gapN": "Espacio",
+    "removeGap": "Eliminar espacio",
+    "markCorrectForGap": "Marcar como respuesta correcta para este espacio",
     "openTitle": "Respuesta abierta",
     "openManualHint": "El enunciado es la consigna: el alumno lo lee y vos corregís su respuesta.",
     "correctorTitle": "Para el corrector (IA)",
@@ -18545,16 +18545,16 @@
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",
     "rubricPlaceholder": "Qué vas a mirar al corregir. El alumno no la ve.",
-    "clozeTitle": "Texto con huecos",
-    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los puntos de todos los huecos tienen que sumar {{ total }}.",
+    "clozeTitle": "Texto con espacios",
+    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada espacio. Cada espacio tiene su propio tipo de respuesta y sus puntos; los puntos de todos los espacios tienen que sumar {{ total }}.",
     "clozePlaceholder": "Por ejemplo: Java corre sobre la ___ y lo creó ___.",
-    "clozeSumOk": "Los huecos suman {{ total }} puntos",
-    "clozeSumBad": "Los huecos suman {{ sum }} de {{ total }} puntos",
-    "blankN": "Hueco",
+    "clozeSumOk": "Los espacios suman {{ total }} puntos",
+    "clozeSumBad": "Los espacios suman {{ sum }} de {{ total }} puntos",
+    "blankN": "Espacio",
     "answerType": "Tipo de respuesta",
     "points": "Puntos",
     "markCorrectOption": "Marcar como opción correcta",
-    "blankCorrectAnswer": "Respuesta correcta del hueco",
+    "blankCorrectAnswer": "Respuesta correcta del espacio",
     "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
     "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta",
@@ -18639,12 +18639,12 @@
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
-      "blankPoints": "El hueco {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
-      "blankMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "blankPrefix": "Hueco {{ n }}: {{ message }}",
-      "blankNeedsAnswer": "El hueco {{ n }} necesita al menos una respuesta aceptada.",
-      "blankExpectedNumber": "El valor esperado del hueco {{ n }} tiene que ser un número.",
-      "blankTolerance": "La tolerancia del hueco {{ n }} tiene que ser un número mayor o igual que 0.",
+      "blankPoints": "El espacio {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
+      "blankMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "blankPrefix": "Espacio {{ n }}: {{ message }}",
+      "blankNeedsAnswer": "El espacio {{ n }} necesita al menos una respuesta aceptada.",
+      "blankExpectedNumber": "El valor esperado del espacio {{ n }} tiene que ser un número.",
+      "blankTolerance": "La tolerancia del espacio {{ n }} tiene que ser un número mayor o igual que 0.",
       "calcSimpleOneVar": "La calculada simple tiene una sola variable.",
       "calcNeedVariable": "Falta declarar al menos una variable.",
       "calcMaxVars": "Puede tener como máximo {{ max }} variables.",
@@ -18662,16 +18662,16 @@
       "numExpected": "Ingrese un valor numérico esperado válido.",
       "numToleranceInvalid": "Ingrese una tolerancia válida.",
       "numToleranceNegative": "La tolerancia no puede ser negativa.",
-      "mwMissingText": "Falta el texto con huecos.",
+      "mwMissingText": "Falta el texto con espacios.",
       "mwNoMarker": "El texto debe contener al menos un marcador «_».",
-      "mwNoGaps": "Debe configurar al menos un hueco.",
-      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los huecos configurados ({{ gaps }}).",
-      "mwGapMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "mwGapBlank": "En el hueco {{ n }}, faltan completar opciones.",
-      "clozeMissingText": "Falta el texto con los huecos.",
-      "clozeNoBlanks": "El texto no tiene huecos: escribí _ donde va cada hueco.",
-      "clozeCountMismatch": "Huecos en el texto: {{ count }}; huecos configurados: {{ rows }}. Revisá el texto.",
-      "clozeSum": "Los huecos suman {{ sum }} puntos y tienen que sumar {{ total }}.",
+      "mwNoGaps": "Debe configurar al menos un espacio.",
+      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los espacios configurados ({{ gaps }}).",
+      "mwGapMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "mwGapBlank": "En el espacio {{ n }}, faltan completar opciones.",
+      "clozeMissingText": "Falta el texto con los espacios.",
+      "clozeNoBlanks": "El texto no tiene espacios: escribí _ donde va cada espacio.",
+      "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
+      "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
@@ -18842,7 +18842,7 @@
     "yourChoice": "(tu elección)",
     "notCollected": "(sin juntar)",
     "keepWalking": "Seguir caminando",
-    "gapN": "Hueco {{ n }}",
+    "gapN": "Espacio {{ n }}",
     "soundOn": "Sonido: sí",
     "soundOff": "Sonido: no",
     "exitQuestion": "¿Estás seguro de que querés entregar?",
@@ -18889,7 +18889,7 @@
       "scrollDone": "Ya lo juntaste: n.º {{ n }}",
       "altarReturn": "Devolver los pergaminos (E)",
       "altarCollect": "Juntá los pergaminos en orden",
-      "plankOther": "Esa tabla va en otro hueco",
+      "plankOther": "Esa tabla va en otro espacio",
       "plankPut": "Poner «{{ carried }}» (E)",
       "plankTake": "Sacar «{{ word }}» (E)",
       "plankBring": "Traé una tabla"
@@ -18946,7 +18946,7 @@
       },
       "BRIDGE": {
         "label": "Puente",
-        "hint": "Puente: el alumno completa los huecos del puente con las tablas del suelo."
+        "hint": "Puente: el alumno completa los espacios del puente con las tablas del suelo."
       },
       "SCROLLS": {
         "label": "Pergaminos",
@@ -18969,8 +18969,8 @@
         "hint": "Atril: el alumno escribe la respuesta en el pergamino del atril."
       },
       "CLOZE": {
-        "label": "Huecos",
-        "hint": "Huecos: el alumno completa cada hueco del texto con su puerta, su máquina de escribir o su calculadora."
+        "label": "Espacios",
+        "hint": "Espacios: el alumno completa cada espacio del texto con su puerta, su máquina de escribir o su calculadora."
       },
       "DIALOG": {
         "label": "Diálogo",
@@ -21321,10 +21321,10 @@
           },
           "missing_word": {
             "interaction_invalid": "El tipo de interacción no es válido",
-            "text_required": "El texto con marcadores de hueco es obligatorio",
-            "gaps_min_size": "Debe configurar al menos un hueco",
-            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los huecos configurados",
-            "options_min_size": "Cada hueco debe tener al menos 2 opciones"
+            "text_required": "El texto con marcadores de espacio es obligatorio",
+            "gaps_min_size": "Debe configurar al menos un espacio",
+            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los espacios configurados",
+            "options_min_size": "Cada espacio debe tener al menos 2 opciones"
           },
           "drag_and_drop_image": {
             "image_url_required": "Falta la imagen de fondo",
@@ -21339,7 +21339,7 @@
             "duplicated": "Hay identificadores de opción repetidos"
           },
           "cloze": {
-            "text_required": "El texto con los huecos no puede estar vacío",
+            "text_required": "El texto con los espacios no puede estar vacío",
             "blanks_mismatch": "Tiene que haber una configuración por cada ___ del texto"
           },
           "calculated": {
@@ -21411,17 +21411,17 @@
             "tolerance_negative": "La tolerancia no puede ser negativa"
           },
           "missing_word": {
-            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los huecos",
-            "correct_index_out_of_range": "La opción correcta de un hueco está fuera de rango"
+            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los espacios",
+            "correct_index_out_of_range": "La opción correcta de un espacio está fuera de rango"
           },
           "colliding_keys": "El criterio de corrección trae el mismo dato dos veces",
           "cloze": {
-            "blanks_required": "Tiene que haber al menos un hueco",
-            "unsupported_subtype": "El tipo de un hueco no es válido",
+            "blanks_required": "Tiene que haber al menos un espacio",
+            "unsupported_subtype": "El tipo de un espacio no es válido",
             "total_points_required": "Falta el puntaje total",
-            "points_required": "Cada hueco necesita sus puntos",
-            "points_must_be_positive": "Los puntos de cada hueco tienen que ser mayores que 0",
-            "points_sum_mismatch": "Los puntos de los huecos tienen que sumar el total"
+            "points_required": "Cada espacio necesita sus puntos",
+            "points_must_be_positive": "Los puntos de cada espacio tienen que ser mayores que 0",
+            "points_sum_mismatch": "Los puntos de los espacios tienen que sumar el total"
           },
           "calculated": {
             "must_be_object": "El criterio de la pregunta calculada no es válido",
@@ -21606,13 +21606,13 @@
           "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
         },
         "MISSING_WORD": {
-          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+          "step1": "Escribís un párrafo con espacios «___» y el alumno elige la opción correcta de cada uno."
         },
         "OPEN_ANSWER": {
           "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
         },
         "CLOZE": {
-          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+          "step1": "Un texto con varios espacios, cada uno con su propio tipo de respuesta y sus puntos."
         },
         "CALCULATED": {
           "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
@@ -21959,8 +21959,8 @@
     "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "gap": "Hueco {{ n }}",
-    "gapUnavailable": "Hueco no disponible en este front",
+    "gap": "Espacio {{ n }}",
+    "gapUnavailable": "Espacio no disponible en este front",
     "viewShort": "Respuesta corta",
     "viewNumeric": "Respuesta numérica",
     "viewOpen": "Respuesta abierta"
@@ -23522,15 +23522,15 @@
     "codeTitle": "Código que lee el alumno",
     "codeHintBugs": "Escribí el código con los bugs. Después marcá cada bug en el mismo editor: tocá el número de su primera línea y después el de la última; si ocupa una sola línea, tocalo dos veces. Con teclado: seleccioná las líneas y apretá Alt+M.",
     "markBug": "Marcar como bug",
-    "codeHintBlanks": "Escribí el código completo y correcto. Después seleccioná lo que tiene que completar el alumno y elegí «Marcar como hueco» (o apretá Alt+M).",
-    "markBlank": "Marcar como hueco",
-    "removeBlank": "Quitar hueco",
-    "removeBlankNamed": "Quitar el hueco {{ n }}",
+    "codeHintBlanks": "Escribí el código completo y correcto. Después seleccioná lo que tiene que completar el alumno y elegí «Marcar como espacio» (o apretá Alt+M).",
+    "markBlank": "Marcar como espacio",
+    "removeBlank": "Quitar espacio",
+    "removeBlankNamed": "Quitar el espacio {{ n }}",
     "removeBlankConfirm": {
-      "title": "¿Quitar el hueco {{ n }}?",
-      "messageOptions": "Se pierden las opciones que cargaste en este hueco y su marcador vuelve a ser código.",
-      "messageWritten": "Se pierden las respuestas que cargaste en este hueco y su marcador vuelve a ser código.",
-      "confirm": "Quitar hueco",
+      "title": "¿Quitar el espacio {{ n }}?",
+      "messageOptions": "Se pierden las opciones que cargaste en este espacio y su marcador vuelve a ser código.",
+      "messageWritten": "Se pierden las respuestas que cargaste en este espacio y su marcador vuelve a ser código.",
+      "confirm": "Quitar espacio",
       "cancel": "Cancelar"
     },
     "correctOption": "Correcta",
@@ -23544,10 +23544,10 @@
     "modeOptions": "Elige entre opciones",
     "modeWritten": "Escribe la respuesta",
     "scoringMode": "Cómo se califica",
-    "allOrNothing": "Todo o nada: 100 si acierta todos los huecos, 0 si no",
-    "proportional": "Proporcional a los huecos correctos",
-    "noBlanks": "Todavía no hay huecos: seleccioná una parte del código y elegí «Marcar como hueco».",
-    "blankLegend": "Hueco {{ n }}",
+    "allOrNothing": "Todo o nada: 100 si acierta todos los espacios, 0 si no",
+    "proportional": "Proporcional a los espacios correctos",
+    "noBlanks": "Todavía no hay espacios: seleccioná una parte del código y elegí «Marcar como espacio».",
+    "blankLegend": "Espacio {{ n }}",
     "addOption": "Agregar opción",
     "writtenHint": "La respuesta escrita se compara con la correcta y con las alternativas aceptadas, sin importar los espacios de más (i<n vale como i < n). Mayúsculas y minúsculas cuentan.",
     "expectedAnswer": "Respuesta correcta",
@@ -23558,11 +23558,11 @@
     "problems": {
       "noBugs": "Marcá al menos un bug.",
       "bugOutside": "Hay un bug fuera de las líneas del código.",
-      "noBlanks": "Agregá al menos un hueco al código.",
-      "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
-      "blankAnswer": "Cada hueco necesita su respuesta correcta.",
+      "noBlanks": "Agregá al menos un espacio al código.",
+      "blankOptions": "Cada espacio necesita al menos 2 opciones distintas y una opción correcta.",
+      "blankAnswer": "Cada espacio necesita su respuesta correcta.",
       "bugOverlap": "Hay bugs que comparten líneas. Ajustá sus rangos antes de guardar.",
-      "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
+      "duplicateBlank": "Hay espacios con el mismo identificador. Cada marcador debe tener uno distinto."
     }
   },
   "inlineAttempt": {
@@ -23591,21 +23591,21 @@
     },
     "blanks": {
       "title": "Completá el código",
-      "hint": "Arrastrá cada opción a su hueco o hacé clic en ella para ponerla. Para sacarla, hacé clic en la opción que está en el hueco.",
-      "label": "Hueco {{ n }}",
-      "placeOption": "Poner «{{ option }}» en el hueco {{ n }}",
-      "removeChosen": "Sacar «{{ option }}» del hueco {{ n }}",
-      "poolEmpty": "Ya pusiste una opción en este hueco.",
+      "hint": "Arrastrá cada opción a su espacio o hacé clic en ella para ponerla. Para sacarla, hacé clic en la opción que está en el espacio.",
+      "label": "Espacio {{ n }}",
+      "placeOption": "Poner «{{ option }}» en el espacio {{ n }}",
+      "removeChosen": "Sacar «{{ option }}» del espacio {{ n }}",
+      "poolEmpty": "Ya pusiste una opción en este espacio.",
       "choose": "Elegí una opción",
-      "hintWritten": "Escribí directamente en cada hueco del código."
+      "hintWritten": "Escribí directamente en cada espacio del código."
     },
     "result": {
       "title": "Resultado",
       "quality": "Nota: {{ quality }} de 100",
       "bugsFound": "Encontraste exactamente los bugs.",
       "bugsMissed": "Las líneas que marcaste no coinciden con los bugs.",
-      "blankRight": "Hueco {{ n }}: correcto",
-      "blankWrong": "Hueco {{ n }}: incorrecto",
+      "blankRight": "Espacio {{ n }}: correcto",
+      "blankWrong": "Espacio {{ n }}: incorrecto",
       "loading": "Cargando el resultado…",
       "failed": "No se pudo cargar el resultado."
     },

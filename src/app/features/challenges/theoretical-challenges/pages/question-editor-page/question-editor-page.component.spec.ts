@@ -2125,7 +2125,7 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar hueco «___»');
+      clickButton('+ Insertar espacio «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');
@@ -2144,7 +2144,7 @@ describe('QuestionEditorPageComponent', () => {
       // The gaps follow the markers of the text: without one there are no gaps to configure.
       expect(form().mwGaps().length).toBe(0);
       expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
-      expect(form().problems()).toContain('Debe configurar al menos un hueco.');
+      expect(form().problems()).toContain('Debe configurar al menos un espacio.');
     });
 
     it('opens and edits a saved missing word item', () => {

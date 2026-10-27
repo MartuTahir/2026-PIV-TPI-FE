@@ -14,8 +14,8 @@ describe('ArcadeDeskComponent', () => {
     fixture.detectChanges();
     expect(host.querySelector('.gap-tag')).toBeNull();
 
-    fixture.componentRef.setInput('gapLabel', 'Hueco 1');
+    fixture.componentRef.setInput('gapLabel', 'Espacio 1');
     fixture.detectChanges();
-    expect(host.querySelector('.gap-tag')?.textContent).toContain('Hueco 1');
+    expect(host.querySelector('.gap-tag')?.textContent).toContain('Espacio 1');
   });
 });
