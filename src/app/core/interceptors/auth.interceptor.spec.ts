@@ -256,9 +256,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });

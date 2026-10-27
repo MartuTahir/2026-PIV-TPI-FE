@@ -175,14 +175,18 @@ export class BadgesCatalogPageComponent {
 
   private readonly catalog = this.data.catalogResource(() => {
     const cohortId = this.courseCohortId();
-    return !this.isStudent() && this.permissions.can('manageBadges') ? cohortId : undefined;
+    return !this.isStudent() && this.permissions.can('manageBadges') && cohortId
+      ? cohortId
+      : undefined;
   });
   protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
   protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
   protected readonly loadError = computed(
     () =>
       !this.isStudent() &&
-      (!this.courseCohortId() || !this.permissions.can('manageBadges') || !!this.catalog.error()),
+      (!this.courseCohortId() ||
+        !this.permissions.can('manageBadges') ||
+        (!this.catalog.isLoading() && !!this.catalog.error())),
   );
   protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
   protected readonly nodeOptionsFailed = computed(

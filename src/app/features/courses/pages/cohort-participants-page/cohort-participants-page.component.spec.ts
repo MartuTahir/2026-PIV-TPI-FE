@@ -21,6 +21,7 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
 import {
   AssignParticipantGroupRequest,
   ChangeParticipantRoleRequest,
+  ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
   UpdateCohortProfessorStatusRequest,
@@ -335,7 +336,6 @@ class MockCohortParticipantsService {
     this.lastGroupCall = { cohortId, participantId, req };
     return of({ id: 'part-1', groupId: 'g-2' } as CohortParticipant);
   }
-
 
   lastStatusCall?: {
     cohortId: string;

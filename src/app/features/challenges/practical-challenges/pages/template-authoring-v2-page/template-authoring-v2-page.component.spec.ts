@@ -4150,7 +4150,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
-      const tooltipHost = host.querySelector<HTMLElement>('.action-group-save generic-tooltip');
+      const tooltipHost = host.querySelector<HTMLElement>(
+        '.action-group-save generic-tooltip[position="left"]',
+      );
 
       expect(tooltipHost).not.toBeNull();
       expect(save.closest('generic-tooltip')).toBe(tooltipHost);

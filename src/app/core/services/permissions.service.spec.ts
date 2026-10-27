@@ -486,6 +486,7 @@ describe('PermissionsService · resource-level rules', () => {
     expect(platform.can('manageBasePacks')).toBe(true);
     expect(platform.can('managePlatformPacks')).toBe(false);
 
+    TestBed.resetTestingModule();
     const packWriter = permissionsFor('STUDENT', 'ready', ['platform.pack.write'], null);
     expect(packWriter.can('manageBasePacks')).toBe(false);
   });
