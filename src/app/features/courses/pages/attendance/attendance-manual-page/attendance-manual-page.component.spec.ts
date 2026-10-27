@@ -86,7 +86,11 @@ describe('AttendanceManualPageComponent', () => {
   let fixture: ComponentFixture<AttendanceManualPageComponent>;
   const saveRecords =
     vi.fn<
-      (classId: string, records: AttendanceRecordInput[]) => Observable<AttendanceClassDetail>
+      (
+        classId: string,
+        records: AttendanceRecordInput[],
+        options?: { quiet?: boolean },
+      ) => Observable<AttendanceClassDetail>
     >();
   const saveSettings = vi.fn<
     (request: UpdateAttendanceSettingsRequest) => Observable<AttendanceSettings>
@@ -191,9 +195,12 @@ describe('AttendanceManualPageComponent', () => {
     saveButton().click();
     fixture.detectChanges();
 
-    expect(saveRecords).toHaveBeenCalledWith('class-1', [
-      { studentId: 's1', statusId: 'present', tagIds: [], observation: null },
-    ]);
+    // The feedback region shows a failed save itself: the request skips the global toast.
+    expect(saveRecords).toHaveBeenCalledWith(
+      'class-1',
+      [{ studentId: 's1', statusId: 'present', tagIds: [], observation: null }],
+      { quiet: true },
+    );
     // The confirmation is a toast, not a callout in the page.
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       'Asistencia guardada.',
@@ -214,9 +221,11 @@ describe('AttendanceManualPageComponent', () => {
     press('t');
     saveButton().click();
 
-    expect(saveRecords).toHaveBeenCalledWith('class-1', [
-      { studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null },
-    ]);
+    expect(saveRecords).toHaveBeenCalledWith(
+      'class-1',
+      [{ studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null }],
+      { quiet: true },
+    );
   });
 
   it('does not send a student who is still absent as the class says', () => {

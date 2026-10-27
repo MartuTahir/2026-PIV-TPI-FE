@@ -109,9 +109,12 @@ export class AttendanceService {
   classDetail(
     classId: () => string | undefined,
   ): HttpResourceRef<AttendanceClassDetail | undefined> {
+    // Both readers (manual and QR attendance) show their own error state.
     return this.http.resource<AttendanceClassDetail>(() => {
       const id = classId();
-      return id ? `/course/attendance/classes/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `/course/attendance/classes/${encodeURIComponent(id)}`, context: quiet() }
+        : undefined;
     });
   }
 
@@ -119,10 +122,13 @@ export class AttendanceService {
   saveRecords(
     classId: string,
     records: AttendanceRecordInput[],
+    options: { quiet?: boolean } = {},
   ): Observable<AttendanceClassDetail> {
+    // `quiet`: the screen shows the failure next to what was being saved.
     return this.http.put<AttendanceClassDetail, { records: AttendanceRecordInput[] }>(
       `/course/attendance/classes/${encodeURIComponent(classId)}/records`,
       { records },
+      options.quiet ? { context: quiet() } : undefined,
     );
   }
 
