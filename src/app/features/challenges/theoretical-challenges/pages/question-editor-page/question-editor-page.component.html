@@ -58,8 +58,11 @@
             <app-item-category-picker
               [heading]="'theoryBankUi.categories.editorTitle' | t"
               [categories]="categories()"
+              [loading]="categoriesLoading()"
+              [failed]="categoriesFailed()"
               [label]="'theoryBankUi.categories.pickerLabel' | t"
               [(selected)]="selectedCategoryIds"
+              (retry)="retryCategories()"
             />
           </section>
         </app-theory-item-form>

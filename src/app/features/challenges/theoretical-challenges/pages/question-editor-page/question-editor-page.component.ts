@@ -187,6 +187,18 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   readonly categories = computed((): readonly ItemCategory[] =>
     this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
   );
+  /** The categories are still being read, so the picker does not say there are none. */
+  readonly categoriesLoading = computed(
+    () =>
+      this.categoryService.categories.isLoading() && !this.categoryService.categories.hasValue(),
+  );
+  /** The categories could not be read: the picker says so and offers to read them again. */
+  readonly categoriesFailed = computed(() => !!this.categoryService.categories.error());
+
+  /** Reads the categories again after a failure. */
+  retryCategories(): void {
+    this.categoryService.reload();
+  }
 
   /** HU110: the categories chosen for the question. */
   readonly selectedCategoryIds = signal<number[]>([]);
