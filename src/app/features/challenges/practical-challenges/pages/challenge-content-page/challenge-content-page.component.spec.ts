@@ -1219,7 +1219,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
   });
 
-  it('shows status, problem type and retry delay for a rejected save, never the backend text (UUID-012)', () => {
+  it('says how long to wait for a rate-limited save, never HTTP details or the backend text (UUID-012, ERR-038)', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1236,15 +1236,13 @@ describe('ChallengeContentPageComponent', () => {
 
     fixture.componentInstance.saveContent();
 
-    expect(fixture.componentInstance.contentError()).toContain('(HTTP 429)');
-    expect(fixture.componentInstance.contentError()).not.toContain('Límite de uso alcanzado');
-    expect(fixture.componentInstance.contentError()).not.toContain(
-      'Esperá antes de sincronizar nuevamente.',
-    );
-    expect(fixture.componentInstance.contentError()).toContain(
-      'https://example.test/problems/rate-limited',
-    );
-    expect(fixture.componentInstance.contentError()).toContain('Retry-After: 45');
+    const message = fixture.componentInstance.contentError();
+    expect(message).toContain('Esperá 45 segundos y volvé a intentar.');
+    expect(message).not.toContain('Límite de uso alcanzado');
+    expect(message).not.toContain('Esperá antes de sincronizar nuevamente.');
+    expect(message).not.toContain('HTTP');
+    expect(message).not.toContain('https://example.test/problems/rate-limited');
+    expect(message).not.toContain('Retry-After');
   });
 
   it('shows a protocol error instead of a network fallback for an empty success body', () => {

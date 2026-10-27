@@ -18373,9 +18373,15 @@
     "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
   },
   "writeError": {
-    "http": "{{ action }} failed (HTTP {{ status }}).",
-    "type": " Type: {{ type }}.",
-    "retryAfter": " Retry-After: {{ value }}.",
+    "connection": "{{ action }}. Check your connection and try again.",
+    "invalid": "{{ action }}: the server rejected the data. Check what you entered and try again.",
+    "forbidden": "{{ action }}: you are not allowed to do this. If you think this is a mistake, tell your teacher.",
+    "notFound": "{{ action }}: what you wanted to change no longer exists. Reload the page.",
+    "conflict": "{{ action }}: something else changed at the same time. Reload the page and try again.",
+    "server": "{{ action }}: the server had a problem. Try again in a few minutes.",
+    "generic": "{{ action }}. Try again in a few minutes.",
+    "rateLimited": "{{ action }}: too many attempts in a row. Wait a moment and try again.",
+    "rateLimitedFor": "{{ action }}: too many attempts in a row. Wait {{ seconds }} seconds and try again.",
     "emptyBody": "Could not {{ action }}: the server responded without the expected content.",
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   },
@@ -18812,7 +18818,7 @@
       "cannot": "Could not {{ action }}",
       "ensureForbidden": "The challenge does not exist, you are not its creator or it is not a practical challenge.",
       "ensureUnavailable": "The challenge service is not available right now. Try again in a few minutes.",
-      "http": "Could not {{ action }} (HTTP {{ status }}).",
+      "http": "Could not {{ action }}. Try again in a few minutes.",
       "connection": "Could not {{ action }}. Check your connection and try again.",
       "wouldBeIncomplete": "Could not {{ action }}: the content would be incomplete. Check what is missing.",
       "incomplete": "Could not {{ action }}: the challenge is not complete yet. {{ missing }}",
@@ -20114,7 +20120,6 @@
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "title": "Full list",
-
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
       "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",

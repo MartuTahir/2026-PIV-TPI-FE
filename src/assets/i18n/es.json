@@ -18373,9 +18373,15 @@
     "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
   },
   "writeError": {
-    "http": "{{ action }} falló (HTTP {{ status }}).",
-    "type": " Tipo: {{ type }}.",
-    "retryAfter": " Retry-After: {{ value }}.",
+    "connection": "{{ action }}. Revisá tu conexión e intentá de nuevo.",
+    "invalid": "{{ action }}: el servidor rechazó los datos. Revisá lo que cargaste e intentá de nuevo.",
+    "forbidden": "{{ action }}: no tenés permiso para hacerlo. Si creés que es un error, avisale a tu profesor.",
+    "notFound": "{{ action }}: ya no existe lo que querías cambiar. Recargá la página.",
+    "conflict": "{{ action }}: hubo otro cambio al mismo tiempo. Recargá la página e intentá de nuevo.",
+    "server": "{{ action }}: el servidor tuvo un problema. Intentá de nuevo en unos minutos.",
+    "generic": "{{ action }}. Intentá de nuevo en unos minutos.",
+    "rateLimited": "{{ action }}: hiciste muchos intentos seguidos. Esperá un momento y volvé a intentar.",
+    "rateLimitedFor": "{{ action }}: hiciste muchos intentos seguidos. Esperá {{ seconds }} segundos y volvé a intentar.",
     "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
     "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
   },
@@ -18812,7 +18818,7 @@
       "cannot": "No se pudo {{ action }}",
       "ensureForbidden": "El desafío no existe, no sos su creador o no es un desafío práctico.",
       "ensureUnavailable": "El servicio de desafíos no está disponible en este momento. Volvé a intentarlo en unos minutos.",
-      "http": "No se pudo {{ action }} (HTTP {{ status }}).",
+      "http": "No se pudo {{ action }}. Intentá de nuevo en unos minutos.",
       "connection": "No se pudo {{ action }}. Revisá tu conexión e intentá de nuevo.",
       "wouldBeIncomplete": "No se pudo {{ action }}: el contenido quedaría incompleto. Revisá lo que falta.",
       "incomplete": "No se pudo {{ action }}: el desafío aún no está completo. {{ missing }}",
@@ -20114,7 +20120,6 @@
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "title": "Lista completa",
-
       "selected": "Desafío elegido: {{ title }}",
       "untitled": "Desafío sin título",
       "emptyBody": "No hay desafíos publicados disponibles para elegir. Los borradores no aparecen en este catálogo.",

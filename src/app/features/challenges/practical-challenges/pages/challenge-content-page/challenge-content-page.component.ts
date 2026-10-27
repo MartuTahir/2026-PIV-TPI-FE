@@ -2650,7 +2650,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (error.status === 503) {
         return this.i18n.t('contentPage.error.ensureUnavailable');
       }
-      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
+      return details ?? this.i18n.t('contentPage.error.http', { action });
     }
     return (
       describeWriteHttpResponseError(this.i18n, error, action) ??
@@ -2684,7 +2684,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (error.status === 400) {
         return this.i18n.t('contentPage.error.wouldBeIncomplete', { action });
       }
-      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
+      return details ?? this.i18n.t('contentPage.error.http', { action });
     }
     return (
       describeWriteHttpResponseError(this.i18n, error, action) ??
