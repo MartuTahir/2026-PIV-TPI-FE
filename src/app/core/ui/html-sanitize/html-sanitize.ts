@@ -1,7 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
-const BLOCKED_TAGS = [
+/**
+ * Elements removed with everything inside them, compared in lower case (SVG names such as
+ * `animateMotion` keep their case in the DOM).
+ */
+const BLOCKED_TAGS: ReadonlySet<string> = new Set([
   'script',
   'iframe',
   'object',
@@ -11,7 +15,16 @@ const BLOCKED_TAGS = [
   'link',
   'style',
   'form',
-];
+  // SVG animation can rewrite any attribute after cleaning, e.g.
+  // `<animate attributeName="href" values="javascript:…">` on a link.
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
+  // Parsed here as markup (DOMParser runs without scripting) but as raw text by the page, so an
+  // attribute value that holds "</noscript><img onerror=…>" comes back alive.
+  'noscript',
+]);
 
 const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:'];
 
@@ -103,15 +116,17 @@ export function sanitizeInlineStyle(styleValue: string): string {
 
 /**
  * Removes the parts of authored HTML that can run code or break page integrity
- * (script, style, form, embed-like tags, `on*` event handlers, `srcdoc`, and
- * dangerous protocol URLs like `javascript:`, `vbscript:`, `data:` including obfuscated variants)
- * while keeping safe markup that the course editor can produce
+ * (script, style, form, embed-like tags, SVG animation, noscript, `on*` event handlers,
+ * `srcdoc`, and dangerous protocol URLs like `javascript:`, `vbscript:`, `data:` including
+ * obfuscated variants) while keeping safe markup that the course editor can produce
  * (buttons, tables, code samples, styled blocks, media, ...).
  */
 export function cleanRichHtml(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html ?? '';
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach(node => node.remove());
+  doc
+    .querySelectorAll('*')
+    .forEach(node => BLOCKED_TAGS.has(node.localName.toLowerCase()) && node.remove());
   doc.body.querySelectorAll('*').forEach(element => {
     // Enforce rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing
     if (element.tagName.toLowerCase() === 'a' && element.getAttribute('target') === '_blank') {
