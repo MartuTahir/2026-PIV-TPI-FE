@@ -21,6 +21,7 @@ import {
 
 import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { valueOr } from '../../../../core/http';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -401,20 +402,26 @@ export class GovernanceAlertsPageComponent {
     courseId: this.courseFilter(),
   }));
 
+  /**
+   * The page the backend returned; none while the read failed. value() throws then, and the
+   * effects below read it: the error callout is what shows the failure.
+   */
+  private readonly response = computed(() => valueOr(this.alertsResource, undefined));
+
   /** Alerts in the current page. */
-  readonly alerts = computed<IaGovernanceAlert[]>(() => this.alertsResource.value()?.items ?? []);
+  readonly alerts = computed<IaGovernanceAlert[]>(() => this.response()?.items ?? []);
 
   /** Total number of alerts visible to the caller. */
-  readonly total = computed(() => this.alertsResource.value()?.total ?? 0);
+  readonly total = computed(() => this.response()?.total ?? 0);
 
   /** Total number of pages; at least one, so the status never reads "de 0". */
-  readonly totalPages = computed(() => Math.max(this.alertsResource.value()?.totalPages ?? 0, 1));
+  readonly totalPages = computed(() => Math.max(this.response()?.totalPages ?? 0, 1));
 
   /** Zero-based index of the last page the backend reports. */
   readonly lastPage = computed(() => this.totalPages() - 1);
 
   /** Whether another page follows the current one. */
-  readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
+  readonly hasNext = computed(() => this.response()?.hasNext ?? false);
 
   private readonly errorStatus = computed(() => {
     const error: unknown = this.alertsResource.error();
@@ -453,7 +460,7 @@ export class GovernanceAlertsPageComponent {
     // When alerts are resolved elsewhere the total can shrink below the page on screen, which
     // would leave an empty page; go back to the last page that still has alerts.
     effect(() => {
-      if (this.alertsResource.isLoading() || this.alertsResource.value() === undefined) return;
+      if (this.alertsResource.isLoading() || this.response() === undefined) return;
       const lastPage = this.lastPage();
       if (this.page() > lastPage) this.page.set(lastPage);
     });
