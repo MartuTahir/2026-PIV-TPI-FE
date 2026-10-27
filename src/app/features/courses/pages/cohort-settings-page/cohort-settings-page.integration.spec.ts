@@ -642,6 +642,14 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       error: signal<unknown>(null),
       reload: vi.fn(),
     } as unknown as HttpResourceRef<undefined>);
+    // The Git section reads its own configuration; this boundary is about the cohort PATCH only.
+    vi.spyOn(service, 'getCohortGitConfigResource').mockReturnValue({
+      value: signal(undefined),
+      hasValue: () => false,
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<undefined>);
     facade = TestBed.inject(CohortContextFacade);
     harness = await RouterTestingHarness.create();
   });
