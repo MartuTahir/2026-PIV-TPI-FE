@@ -63,6 +63,8 @@ export class MentorEditorComponent {
 
   /** The teacher saves the guide. */
   readonly save = output<CourseMentor>();
+  /** Whether the form differs from what is saved, so the page can ask before discarding it. */
+  readonly dirtyChange = output<boolean>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -112,6 +114,7 @@ export class MentorEditorComponent {
       const saved = this.mentor();
       untracked(() => this.fill(saved));
     });
+    effect(() => this.dirtyChange.emit(this.changed()));
   }
 
   protected onHair(value: string): void {
