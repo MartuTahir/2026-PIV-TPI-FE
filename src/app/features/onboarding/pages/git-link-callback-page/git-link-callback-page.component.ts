@@ -106,7 +106,8 @@ export class GitLinkCallbackPageComponent {
       next: () => {
         const backTo = this.returnTo();
         if (backTo === 'onboarding') {
-          this.authService.refresh().subscribe({
+          // The onboarding ends whatever the refresh answers, so its failure is not worth a toast.
+          this.authService.refresh({ quiet: true }).subscribe({
             next: () => this.finishOnboarding(),
             error: () => this.finishOnboarding(),
           });
