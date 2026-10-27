@@ -216,7 +216,9 @@ describe('NotificationsService', () => {
     expect(service.hasMore()).toBe(false);
 
     const listCall = http.calls.find(call => call.endpoint === '/api/notifications');
-    expect(listCall?.options?.context).toBeUndefined();
+    expect(listCall?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    // The bell and the history page show the feed's own load error: no global toast on top.
+    expect(listCall?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('filters blocked chat notifications from history pages', () => {
@@ -899,6 +901,8 @@ describe('NotificationsService', () => {
       );
       expect(call).toBeDefined();
       expect(call?.method).toBe('POST');
+      // The bell and the card report a failed action themselves: no global toast on top.
+      expect(call?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
