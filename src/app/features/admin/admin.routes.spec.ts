@@ -155,6 +155,18 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
+  it('gives a section title only to placeholder routes, the one screen that shows it', async () => {
+    // GIVEN
+    const titled = BACKOFFICE_ROUTES.filter(route => route.data?.['sectionTitle'] !== undefined);
+
+    // WHEN
+    const screens: unknown[] = [];
+    for (const route of titled) screens.push(await route.loadComponent?.());
+
+    // THEN: a real screen never reads it, so on its route it would be dead copy
+    expect(screens.filter(screen => screen !== AdminRoutePlaceholderComponent)).toEqual([]);
+  });
+
   const SLICE_SCREENS: readonly (readonly [string, Type<unknown>])[] = [
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
@@ -379,13 +391,11 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
   it('resolves "ai-consumption/domains" to DomainsRankingPageComponent', async () => {
     const route = findRoute('ai-consumption/domains');
     expect(await route.loadComponent?.()).toBe(DomainsRankingPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Funcionalidades');
   });
 
   it('resolves "ai-consumption/domains/:domain" to DomainDetailPageComponent', async () => {
     const route = findRoute('ai-consumption/domains/:domain');
     expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Detalle de la funcionalidad');
   });
 
   it('systemsRoute_adminOnly_resolvesTheSystemsTabListedLastInTheAiUsageGroup', async () => {
@@ -399,7 +409,6 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 
     // THEN
     expect(screen).toBe(AiConsumptionSystemsPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Sistemas');
     expect(section).toEqual({
       id: 'ai-systems',
       labelKey: 'admin.backoffice.sections.aiSystems',

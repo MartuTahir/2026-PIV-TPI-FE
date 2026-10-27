@@ -105,7 +105,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
             m => m.GoldenSetCasesPageComponent,
           ),
-        data: { sectionTitle: 'Golden set institucional' },
       },
       {
         path: 'llm/golden-set/cases/:versionId',
@@ -114,7 +113,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
             m => m.GoldenSetVersionPageComponent,
           ),
-        data: { sectionTitle: 'Versión del golden set institucional' },
       },
       {
         path: 'llm/golden-set/cases/:versionId/cases/:caseId',
@@ -123,7 +121,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
             m => m.GoldenSetCasePageComponent,
           ),
-        data: { sectionTitle: 'Caso del golden set institucional' },
       },
       // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
       {
@@ -133,7 +130,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
             m => m.GoldenSetProfilePageComponent,
           ),
-        data: { sectionTitle: 'Perfil de calibración' },
       },
       // 13-golden-set-runs (ADMIN-only)
       {
@@ -143,7 +139,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
             m => m.GoldenSetRunsPageComponent,
           ),
-        data: { sectionTitle: 'Corridas del golden set' },
       },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
@@ -154,7 +149,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
             m => m.RubricTemplatesPageComponent,
           ),
-        data: { sectionTitle: 'Plantillas de rúbrica' },
       },
       {
         path: 'llm/golden-set/rubric-templates/:id',
@@ -163,7 +157,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
             m => m.RubricTemplateEditorPageComponent,
           ),
-        data: { sectionTitle: 'Plantilla de rúbrica' },
       },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
@@ -174,7 +167,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component').then(
             m => m.AiConsumptionSummaryComponent,
           ),
-        data: { sectionTitle: 'Resumen' },
       },
       {
         path: 'ai-consumption/providers',
@@ -183,7 +175,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component').then(
             m => m.ConsumptionProvidersPageComponent,
           ),
-        data: { sectionTitle: 'Saldo por proveedor' },
       },
       {
         path: 'ai-consumption/domains/:domain',
@@ -192,7 +183,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
           ),
-        data: { sectionTitle: 'Detalle de la funcionalidad' },
       },
       {
         path: 'ai-consumption/domains',
@@ -201,7 +191,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
             m => m.DomainsRankingPageComponent,
           ),
-        data: { sectionTitle: 'Funcionalidades' },
       },
       {
         path: 'ai-consumption/timeseries',
@@ -210,7 +199,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
             m => m.AiConsumptionTimeseriesPageComponent,
           ),
-        data: { sectionTitle: 'Evolución del costo' },
       },
       {
         path: 'ai-consumption/users',
@@ -219,7 +207,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
             m => m.AiConsumptionUsersPageComponent,
           ),
-        data: { sectionTitle: 'Consumo por curso' },
       },
       {
         path: 'ai-consumption/systems',
@@ -228,7 +215,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component').then(
             m => m.AiConsumptionSystemsPageComponent,
           ),
-        data: { sectionTitle: 'Sistemas' },
       },
       {
         path: 'ai-consumption/credits',
@@ -237,7 +223,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
           ),
-        data: { sectionTitle: 'Créditos' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
       // of one source have their own path, so the breadcrumb is the way back to the overview.
@@ -303,7 +288,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
             m => m.AlertsPageComponent,
           ),
-        data: { sectionTitle: 'Alertas' },
       },
       // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
       // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
@@ -314,7 +298,6 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
             m => m.LegalTermsPageComponent,
           ),
-        data: { sectionTitle: 'Términos y condiciones' },
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
