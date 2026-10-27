@@ -38,22 +38,47 @@ describe('CohortGroupsPageComponent', () => {
   const beta: CohortGroup = { id: 'group-2', courseCohortId: 'cohort-1', name: 'Grupo Beta' };
   const gamma: CohortGroup = { id: 'group-3', courseCohortId: 'cohort-1', name: 'Grupo Gamma' };
   const groupsValue = signal<CohortGroup[]>([]);
+  const groupsError = signal<unknown>(null);
+  const groupsLoading = signal(false);
+  const studentsError = signal<unknown>(null);
+
+  /** Like Angular's httpResource, `value()` throws while `error()` is set. */
+  function throwingResource<T>(
+    value: () => T,
+    error: () => unknown,
+    isLoading: () => boolean = () => false,
+  ): Record<string, unknown> {
+    return {
+      value: (): T => {
+        if (error()) throw new Error('Resource is currently in an error state');
+        return value();
+      },
+      hasValue: (): boolean => !error(),
+      isLoading,
+      error,
+      reload: vi.fn(),
+    };
+  }
 
   beforeEach(async () => {
     groupsValue.set([alfa, beta]);
+    groupsError.set(null);
+    groupsLoading.set(false);
+    studentsError.set(null);
     serviceMock = {
-      listGroups: vi.fn().mockReturnValue({
-        value: () => groupsValue(),
-        isLoading: () => false,
-        error: () => null,
-        reload: vi.fn(),
-      }),
-      listStudents: vi.fn().mockReturnValue({
-        value: () => ({ content: [], totalElements: 0, totalPages: 0 }),
-        isLoading: () => false,
-        error: () => null,
-        reload: vi.fn(),
-      }),
+      listGroups: vi.fn().mockReturnValue(
+        throwingResource(
+          () => groupsValue(),
+          () => groupsError(),
+          () => groupsLoading(),
+        ),
+      ),
+      listStudents: vi.fn().mockReturnValue(
+        throwingResource(
+          () => ({ content: [], totalElements: 0, totalPages: 0 }),
+          () => studentsError(),
+        ),
+      ),
       createGroup: vi
         .fn()
         .mockReturnValue(of({ id: 'group-3', courseCohortId: 'cohort-1', name: 'Grupo Gamma' })),
@@ -162,6 +187,7 @@ describe('CohortGroupsPageComponent', () => {
 
   it('shows the member count of each group next to its name', () => {
     serviceMock.listStudents.mockReturnValue({
+      hasValue: () => true,
       value: () => ({
         content: [
           {
@@ -194,6 +220,40 @@ describe('CohortGroupsPageComponent', () => {
       ),
     ].map(count => count.textContent?.trim());
     expect(counts).toEqual(['0', '1']);
+  });
+
+  it('shows the students error with its retry instead of breaking on the member counts', () => {
+    studentsError.set(new Error('GET /participants failed'));
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-groups-navigator')).not.toBeNull();
+    expect(compiled.textContent).toContain('No se pudieron cargar los estudiantes');
+    expect(compiled.querySelector('app-cohort-group-members-manager')).toBeNull();
+  });
+
+  it('creates a group even when the groups list failed to load', () => {
+    groupsError.set(new Error('GET /groups failed'));
+    fixture.detectChanges();
+
+    component.createGroup('Grupo Delta');
+
+    expect(serviceMock.createGroup).toHaveBeenCalledWith('cohort-1', { name: 'Grupo Delta' });
+  });
+
+  it('keeps the workspace, its selection and search while the groups reload', () => {
+    component.selectGroup('group-2');
+    component.setSearch('ada');
+    fixture.detectChanges();
+
+    groupsLoading.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.groups-layout')?.getAttribute('aria-busy')).toBe('true');
+    expect(compiled.querySelector('app-cohort-group-members-manager')).not.toBeNull();
+    expect(component.selectedGroupId()).toBe('group-2');
+    expect(component.search()).toBe('ada');
   });
 
   it('opens the delete confirmation from the group actions menu', () => {

@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -140,7 +141,8 @@ const DELETE_GROUP_ACTION = 'delete';
       <p class="tpi-sr-only" role="status">
         {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
       </p>
-      @if (groupsResource.isLoading()) {
+      <!-- Only the first load swaps the layout: a reload keeps the selection and the search. -->
+      @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
         <div class="loading-skeleton">
           <generic-skeleton variant="title" aria-hidden="true" />
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
@@ -172,7 +174,7 @@ const DELETE_GROUP_ACTION = 'delete';
           }
         </generic-empty-state>
       } @else {
-        <div class="groups-layout">
+        <div class="groups-layout" [attr.aria-busy]="groupsResource.isLoading()">
           <app-cohort-groups-navigator
             class="groups-navigator"
             [groups]="groups()"
@@ -436,7 +438,8 @@ export class CohortGroupsPageComponent {
   );
   readonly roadmapAssignmentGroup = signal<CohortGroup | null>(null);
   readonly previousGroups = signal<readonly CohortGroup[]>([]);
-  readonly groups = computed(() => this.groupsResource.value() ?? []);
+  /** Groups of the cohort; empty while they have not loaded or failed (`value()` throws then). */
+  readonly groups = computed(() => valueOr(this.groupsResource, undefined) ?? []);
   readonly selectedGroup = computed<CohortGroup | undefined>(() =>
     this.groups().find(group => group.id === this.selectedGroupId()),
   );
@@ -445,17 +448,19 @@ export class CohortGroupsPageComponent {
     () => this.page(),
     () => this.appliedSearch(),
   );
+  /** The loaded students page, or undefined while it has none (`value()` throws on error). */
+  private readonly studentsPage = computed(() => valueOr(this.studentsResource, undefined));
   readonly participants = computed(() => {
     const overrides = this.participantOverrides();
-    return (this.studentsResource.value()?.content ?? []).map(participant =>
+    return (this.studentsPage()?.content ?? []).map(participant =>
       participant.id ? (overrides.get(participant.id) ?? participant) : participant,
     );
   });
-  readonly totalPages = computed(() => this.studentsResource.value()?.totalPages ?? 0);
+  readonly totalPages = computed(() => this.studentsPage()?.totalPages ?? 0);
   readonly totalElements = computed(
     () =>
-      this.studentsResource.value()?.totalElements ??
-      this.studentsResource.value()?.total ??
+      this.studentsPage()?.totalElements ??
+      this.studentsPage()?.total ??
       this.participants().length,
   );
 
@@ -471,7 +476,7 @@ export class CohortGroupsPageComponent {
     source: () => ({
       complete:
         !this.studentsResource.isLoading() &&
-        this.studentsResource.value() !== undefined &&
+        this.studentsPage() !== undefined &&
         this.search().trim() === '' &&
         this.totalPages() <= 1,
       groups: this.groups(),
