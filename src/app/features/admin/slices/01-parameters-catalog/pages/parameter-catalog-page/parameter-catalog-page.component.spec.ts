@@ -134,6 +134,8 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
+  let deleteCalls: string[];
+  let deleteResult: Observable<void>;
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
@@ -196,6 +198,10 @@ describe('ParameterCatalogPageComponent', () => {
               updateCalls.push({ key, payload, idempotencyKey });
               return updateResult;
             },
+            deleteParameter: (key: string): Observable<void> => {
+              deleteCalls.push(key);
+              return deleteResult;
+            },
           },
         },
         {
@@ -229,6 +235,8 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    deleteCalls = [];
+    deleteResult = of(void 0);
     createCalls = [];
     createResult = of({
       param_key: 't10.unit.characters_limit',
@@ -710,7 +718,11 @@ describe('ParameterCatalogPageComponent', () => {
     actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
 
-    expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+      'Editar',
+      'Historial',
+      'Eliminar',
+    ]);
   });
 
   it('should show an object value as labelled values instead of JSON', async () => {
@@ -791,7 +803,11 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.detectChanges();
 
     const entries = menuItems();
-    expect(entries.map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(entries.map(item => item.textContent?.trim())).toEqual([
+      'Editar',
+      'Historial',
+      'Eliminar',
+    ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
 
@@ -814,6 +830,9 @@ describe('ParameterCatalogPageComponent', () => {
       value: 10,
       version: 1,
       name: 'Intentos diarios',
+      description: 'Límite de envíos',
+      consumers: ['T03'],
+      ownerMicroservice: undefined,
       isDynamic: false,
       valueType: 'INTEGER',
     });
@@ -839,6 +858,9 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.parameter()).toEqual({
       key: 't10.rules.enabled',
       name: 'Rules enabled',
+      description: undefined,
+      consumers: undefined,
+      ownerMicroservice: undefined,
       value: true,
       version: 3,
       isDynamic: true,
@@ -1511,6 +1533,71 @@ describe('ParameterCatalogPageComponent', () => {
       // THEN
       expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+    });
+  });
+  describe('parameter deletion', () => {
+    it('opens confirm modal with parameter key when picking delete action', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
+      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual(['T03']);
+    });
+
+    it('cancels delete and closes confirm modal without calling mutation service', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.cancelDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
+    });
+
+    it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.confirmDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles error on delete and preserves paramToDelete while showing error message', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
+      );
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.confirmDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
+      expect(fixture.componentInstance.deleteError()).toBeTruthy();
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
     });
   });
 });

@@ -19,6 +19,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
@@ -97,6 +98,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericSearchField,
     GenericSpinner,
@@ -144,6 +146,7 @@ export class ParameterCatalogPageComponent {
   readonly rowActions: GenericMenuItem[] = [
     { id: 'edit', label: 'Editar' },
     { id: 'history', label: 'Historial' },
+    { id: 'delete', label: 'Eliminar', danger: true },
   ];
 
   /**
@@ -221,6 +224,35 @@ export class ParameterCatalogPageComponent {
   });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
+
+  /** Parameter pending deletion confirmation; null keeps confirm modal closed. */
+  readonly paramToDelete = signal<GlobalParameter | null>(null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+
+  readonly deleteModalTitle = computed(() => {
+    const param = this.paramToDelete();
+    return param
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
+      : '';
+  });
+
+  readonly affectedMicroservicesForDelete = computed<string[]>(() => {
+    const param = this.paramToDelete();
+    if (!param) return [];
+    const result: string[] = [];
+    if (param.ownerMicroservice) {
+      result.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      for (const consumer of param.consumers) {
+        if (!result.includes(consumer)) {
+          result.push(consumer);
+        }
+      }
+    }
+    return result;
+  });
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
@@ -348,6 +380,8 @@ export class ParameterCatalogPageComponent {
       opened = this.openEditByKey(key);
     } else if (action === 'history') {
       opened = this.viewHistory(key);
+    } else if (action === 'delete') {
+      opened = this.openDeleteConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -470,6 +504,9 @@ export class ParameterCatalogPageComponent {
       value: param.value,
       version: param.version,
       name: param.name,
+      description: param.description,
+      consumers: param.consumers,
+      ownerMicroservice: param.ownerMicroservice,
       isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       valueType: param.valueType,
     });
@@ -481,6 +518,60 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.selectedParamForEdit.set(null);
+  }
+
+  openDeleteConfirm(key: string): boolean {
+    if (this.isReadOnly()) {
+      return false;
+    }
+    const param = this.allParameters().find(p => p.key === key);
+    if (!param) {
+      return false;
+    }
+    this.deleteError.set(null);
+    this.paramToDelete.set(param);
+    return true;
+  }
+
+  cancelDelete(): void {
+    if (this.isDeleting()) {
+      return;
+    }
+    this.paramToDelete.set(null);
+    this.deleteError.set(null);
+  }
+
+  confirmDelete(): void {
+    const param = this.paramToDelete();
+    if (!param || this.isReadOnly() || this.isDeleting()) {
+      return;
+    }
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
+
+    this.mutationService
+      .deleteParameter(param.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.paramToDelete.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.delete.successToast', {
+              key: param.key,
+            }),
+          );
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.isDeleting.set(false);
+          this.deleteError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.delete.forbidden',
+            }),
+          );
+        },
+      });
   }
 
   saveParameter(payload: UpdateParameterPayload): void {
