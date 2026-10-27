@@ -13813,7 +13813,7 @@
         "title": "Columnas de créditos por alumno",
         "step1": "Asignados: el total de créditos que recibió el alumno, recargas incluidas. Consumidos: lo que ya gastó usando IA.",
         "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
-        "step3": "Estado: aparece solo si hay algo que avisar, como deuda, un límite que lo frena o una cuenta sin inicializar."
+        "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena."
       },
       "dashboardSummary": {
         "title": "Resumen de la cohorte",
@@ -20130,6 +20130,25 @@
     "difficultyXp": "Otorga {{ xp }} XP.",
     "allowedItems": "Ítems permitidos en el desafío",
     "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío.",
+    "allowedItemsSelectAll": "Seleccionar todos",
+    "itemList": {
+      "search": "Buscar por nombre",
+      "searchPlaceholder": "Nombre del ítem…",
+      "type": "Tipo de ítem",
+      "emptyFilter": "Ningún ítem coincide con la búsqueda o el filtro.",
+      "columns": {
+        "icon": "Ítem",
+        "name": "Nombre",
+        "type": "Tipo",
+        "effect": "Efecto"
+      },
+      "types": {
+        "ALL": "Todos",
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Potenciador de XP",
+        "BOOST_COINS": "Potenciador de monedas"
+      }
+    },
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorbe un fallo",
@@ -27069,22 +27088,22 @@
       "title": "Disponibilidad de asistencia con IA",
       "status": {
         "NOT_ENFORCED": "Sin límite de créditos",
-        "INITIALIZATION_REQUIRED": "Cuenta sin inicializar",
-        "PENDING_COURSE_POOL": "Pendiente de presupuesto del curso",
-        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "INITIALIZATION_REQUIRED": "Se activa en el primer uso",
+        "PENDING_COURSE_POOL": "Bloqueado: falta presupuesto del curso",
+        "INSUFFICIENT_BUDGET": "Bloqueado: sin créditos",
         "CHECK_ON_REQUEST": "Se verifica en cada solicitud"
       },
       "explanation": {
         "NOT_ENFORCED": "La asistencia con IA de este curso no se limita por créditos.",
-        "INITIALIZATION_REQUIRED": "Tu cuenta de créditos todavía no está inicializada. Consultá al equipo docente.",
-        "PENDING_COURSE_POOL": "La asignación está pendiente de la bolsa del curso. Consultá al equipo docente.",
-        "INSUFFICIENT_BUDGET": "El presupuesto disponible no alcanza para nuevos usos pagos. Consultá al equipo docente.",
+        "INITIALIZATION_REQUIRED": "La cuenta de créditos se abre sola la primera vez que se usa la IA en el curso.",
+        "PENDING_COURSE_POOL": "La bolsa del curso no alcanza para abrir la cuenta de créditos. Hace falta cargarle presupuesto al curso.",
+        "INSUFFICIENT_BUDGET": "Los créditos disponibles no alcanzan para nuevos usos de la IA. Hace falta agregar créditos.",
         "CHECK_ON_REQUEST": "Al pedir asistencia se verifican saldo, precio y capacidad. Este estado no garantiza que la próxima solicitud pueda realizarse."
       },
       "initialization": {
-        "UNINITIALIZED": "Cuenta pendiente de inicialización.",
-        "PENDING_POOL": "Inicialización pendiente del presupuesto del curso.",
-        "READY": "Cuenta inicializada."
+        "UNINITIALIZED": "La cuenta de créditos todavía no se abrió.",
+        "PENDING_POOL": "La cuenta de créditos espera presupuesto del curso para abrirse.",
+        "READY": "Cuenta de créditos abierta."
       }
     },
     "debt": {
@@ -27247,10 +27266,12 @@
       "creditsTitle": "Créditos por alumno",
       "allocated": "Asignados",
       "available": "Disponibles",
-      "noRecords": "Sin registros en IA",
+      "noRecords": "Sin cuenta de créditos",
       "noRecordsValue": "—",
       "noStudents": "Sin alumnos para mostrar",
-      "uninitialized": "Cuenta sin inicializar",
+      "status": {
+        "overspent": "Gastó más de lo asignado"
+      },
       "noUsage": "Sin uso de IA en el período"
     },
     "reservation": {

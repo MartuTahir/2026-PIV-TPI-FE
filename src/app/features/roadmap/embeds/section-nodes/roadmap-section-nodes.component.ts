@@ -57,18 +57,19 @@ import {
   type NodeWizardDraft,
   NodeDraftStorage,
 } from '../../data-access/node-draft/node-draft.storage';
-import type {
-  Activity,
-  Difficulty,
-  EditableActivity,
-  IconKey,
-  LivesPolicy,
-  NewActivity,
-  NodeType,
-  PrerequisiteMode,
-  RuleGroup,
-  RuleNode,
-  Section,
+import {
+  ITEM_EFFECTS,
+  type Activity,
+  type Difficulty,
+  type EditableActivity,
+  type IconKey,
+  type LivesPolicy,
+  type NewActivity,
+  type NodeType,
+  type PrerequisiteMode,
+  type RuleGroup,
+  type RuleNode,
+  type Section,
 } from '../../data-access/roadmap/roadmap.models';
 import {
   activitiesOf,
@@ -1812,7 +1813,8 @@ export class RoadmapSectionNodesComponent {
       };
       const saveEffects = (): void => {
         const effects = r.allowedItemEffects;
-        const currentEffects = current.allowedItemEffects ?? [];
+        // No override allows every item, so only a different list is saved, an empty one included.
+        const currentEffects = current.allowedItemEffects ?? ITEM_EFFECTS;
         if (
           effects === undefined ||
           (effects.length === currentEffects.length &&
