@@ -18913,6 +18913,7 @@
     "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta."
   },
   "contentPage": {
+    "editStatement": "Editar enunciado",
     "statementPreviewLabel": "Pré-visualização do enunciado",
     "statementPreviewTitle": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado para ver a prévia.",
@@ -23691,6 +23692,21 @@
     }
   },
   "inlineAuthoring": {
+    "bugCount": "{{ count }} bugs",
+    "bugNumber": "Bug {{ n }}",
+    "lines": "Linhas {{ lines }}",
+    "responseAndScoring": "Resposta e avalia??o",
+    "fullscreen": "Expandir editor",
+    "exitFullscreen": "Sair da tela cheia",
+    "configurationStatus": "Estado da configura??o",
+    "configured": "Configurado",
+    "needsReview": "Requer revis?o",
+    "statementComplete": "Enunciado conclu?do",
+    "statementMissing": "Falta completar o enunciado",
+    "codeLoaded": "C?digo carregado",
+    "codeMissing": "Falta carregar o c?digo",
+    "reviewWarnings": "Revise estes avisos antes de salvar",
+    "reviewBeforeSave": "Corrija os problemas indicados antes de finalizar a configura??o.",
     "codeTitle": "Código que o aluno lê",
     "codeHintBugs": "Escreva o código com os bugs. Em seguida, marque cada bug no mesmo editor: toque no número da sua primeira linha e depois no número da última; se ocupar uma única linha, toque duas vezes. Com teclado: selecione as linhas e pressione Alt+M.",
     "markBug": "Marcar como bug",
