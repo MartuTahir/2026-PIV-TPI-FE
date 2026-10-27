@@ -307,6 +307,7 @@
               [nextNodeId]="nextObjective()?.nodeId ?? null"
               [fogged]="foggedNodeInfo()"
               [prerequisiteIds]="prerequisiteIdsByNode()"
+              [countedAttempts]="countedAttempts()"
               (picked)="pickNode($event)"
               (highlighted)="hoveredNode.set($event)"
             />
@@ -400,6 +401,8 @@
         @if (unlockedNodeDetail(); as d) {
           <app-material-access
             [material]="d.material"
+            [courseCohortId]="aid()"
+            [courseSectionIds]="unitCourseSectionIds()"
             [failed]="materialOpenFailed()"
             (opened)="materialSeen.set(true)"
             (renewalRequested)="renewMaterial()"

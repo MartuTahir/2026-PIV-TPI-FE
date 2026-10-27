@@ -45,12 +45,12 @@ describe('CreditAvailabilityComponent', () => {
     });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Cuenta pendiente de inicialización',
+      'La cuenta de créditos todavía no se abrió',
     );
     fixture.componentRef.setInput('showInitialization', false);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).not.toContain('Cuenta pendiente de inicialización');
+    expect(text).not.toContain('todavía no se abrió');
     expect(text).toContain('Sin límite de créditos');
   });
 });

@@ -147,7 +147,8 @@
   color: var(--urgent);
 }
 
-/* Fixed list tracks isolate long names and amounts from neighbouring columns. */
+/* Fixed list tracks isolate long names and amounts from neighbouring columns; the action track
+   grows to its label ("Supera el máximo") so a blocked button is never clipped. */
 .is-row.tpi-offer-card {
   --offer-art-size: 40px;
 
@@ -170,7 +171,7 @@
 
 .is-row .tpi-offer-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 15rem 14.5rem 6rem;
+  grid-template-columns: minmax(0, 1fr) 15rem 14.5rem minmax(6rem, max-content);
   grid-template-rows: auto auto auto;
   gap: var(--space-1) var(--space-4);
   align-content: center;
@@ -252,7 +253,7 @@
 
 @container (width < 70rem) {
   .is-row .tpi-offer-body {
-    grid-template-columns: minmax(0, 1fr) 12rem 6rem;
+    grid-template-columns: minmax(0, 1fr) 12rem minmax(6rem, max-content);
     column-gap: var(--space-3);
   }
 
@@ -278,7 +279,7 @@
   }
 
   .is-row .tpi-offer-body {
-    grid-template-columns: minmax(0, 1fr) 6rem;
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, max-content);
     padding: var(--space-2);
   }
 

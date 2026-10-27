@@ -988,7 +988,7 @@ describe('CommunityPageComponent', () => {
       expect(drawerEditor()).toBeNull();
     });
 
-    it('closes after publishing, while the new question opens', () => {
+    it('closes after publishing and stays on the forum feed', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       communityService.createPost.mockReturnValue(
         of({ id: 'post-9', forumId: 'f-1', postType: 'QUESTION' }),
@@ -1006,13 +1006,9 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       expect(drawerEditor()).toBeNull();
-      expect(navigate).toHaveBeenCalledWith([
-        '/courses',
-        mockCohortId,
-        'community',
-        'posts',
-        'post-9',
-      ]);
+      expect(navigate).toHaveBeenCalledWith(['/courses', mockCohortId, 'community'], {
+        queryParams: { foro: 'f-1' },
+      });
     });
   });
 
@@ -1320,6 +1316,15 @@ describe('CommunityPageComponent', () => {
       expect(component.feed.isDiscovery()).toBe(true);
       expect(root().querySelector('app-community-discovery')).toBeTruthy();
       expect(root().querySelector('app-community-feed')).toBeNull();
+    });
+
+    it('reloads the discovery sections after a publish, since the list is not requested there', async () => {
+      await open('/?foro=f-1');
+      const reloadAll = vi.spyOn(component.discovery, 'reloadAll');
+
+      component.onQuestionPublished();
+
+      expect(reloadAll).toHaveBeenCalled();
     });
 
     it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(

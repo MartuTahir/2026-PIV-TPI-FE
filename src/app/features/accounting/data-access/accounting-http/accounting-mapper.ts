@@ -14,20 +14,33 @@ import {
   BackendItemStatus,
 } from './backend-accounting.dto';
 
-/** Scopes Accounting may send; `OTHER` is only this screen's name for the rest. */
+/** Scopes Accounting stores, a closed set. */
 const KNOWN_SCOPES: ReadonlySet<string> = new Set(
-  ITEM_SCOPE_SECTIONS.map(section => section.scope).filter(scope => scope !== 'OTHER'),
+  ITEM_SCOPE_SECTIONS.map(section => section.scope),
 );
 
 /**
- * Scope of an item: a null one means any challenge, as Accounting reads it, and a value
- * this screen does not know is kept as `OTHER` so the item is still shown and counted.
+ * Scope of an item: a null one means any challenge, as Accounting reads it.
+ * @returns the scope, or `null` for a value outside the closed set
  */
-function scopeOf(raw: string | null | undefined): ItemScope {
+function scopeOf(raw: string | null | undefined): ItemScope | null {
   if (raw === null || raw === undefined) {
     return 'ALL';
   }
-  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : 'OTHER';
+  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
+}
+
+/**
+ * Scopes outside the closed set that some instance carries; their items are left out of the
+ * course, so the caller can report them.
+ * @param items instances Accounting returned
+ * @returns each unexpected scope once, in the order they appear
+ */
+export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string[] {
+  const unknown = items
+    .map((item): string | null | undefined => item.applicableChallengeScope)
+    .filter((raw): raw is string => typeof raw === 'string' && scopeOf(raw) === null);
+  return [...new Set(unknown)];
 }
 
 /** Owned items of a course split by state. Consumed instances are left out. */
@@ -50,10 +63,15 @@ function groupKey(instance: BackendEquipSummaryItem): string {
   return `${catalog}:${instance.remainingUses ?? ''}`;
 }
 
-/** Groups the instances of one state, keeping the order Accounting returned them in. */
+/**
+ * Groups the instances of one state, keeping the order Accounting returned them in. An instance
+ * with a scope outside the closed set is left out (see `unknownScopes`).
+ */
 export function backendItemsToAccountingItems(items: OwnedInstance[]): AccountingItem[] {
   const grouped = new Map<string, AccountingItem>();
   for (const instance of items) {
+    const scope = scopeOf(instance.applicableChallengeScope);
+    if (scope === null) continue;
     const id = groupKey(instance);
     const existing = grouped.get(id);
     if (existing) {
@@ -73,7 +91,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       art: itemArt(instance.itemType, instance.maxCharges),
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
-      scope: scopeOf(instance.applicableChallengeScope),
+      scope,
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),

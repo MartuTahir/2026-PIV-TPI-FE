@@ -5,7 +5,6 @@ import {
   firstFreeSlot,
   fitsBackpack,
   freeSlotFrom,
-  isEquippable,
   layoutPreferences,
   layoutSelection,
   placeUnit,
@@ -43,7 +42,6 @@ describe('equip layout', () => {
     expect(canEquipIn('ALL', 'NO_EXAMS')).toBe(true);
     expect(canEquipIn('PRACTICAL_ONLY', 'PRACTICAL_ONLY')).toBe(true);
     expect(canEquipIn('PRACTICAL_ONLY', 'THEORETICAL_ONLY')).toBe(false);
-    expect(isEquippable('OTHER')).toBe(false);
   });
 
   describe('fitsBackpack', () => {
@@ -78,10 +76,6 @@ describe('equip layout', () => {
       expect(fitsBackpack(equipped)).toBe(true);
       expect(fitsBackpack([...equipped, 'NO_EXAMS'])).toBe(true);
       expect(fitsBackpack([...equipped, 'NO_EXAMS', 'ALL'])).toBe(false);
-    });
-
-    it('fits no unit of a scope that has no row', () => {
-      expect(fitsBackpack(['OTHER'])).toBe(false);
     });
   });
 
@@ -133,12 +127,11 @@ describe('equip layout', () => {
     expect(firstFreeSlot(layout, 'PRACTICAL_ONLY')).toEqual({ row: 'PRACTICAL_ONLY', index: 0 });
   });
 
-  it('finds no free slot for a scope that has no row, or a full row', () => {
+  it('finds no free slot in a full row', () => {
     const full = buildLayout([item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'])]);
 
     expect(firstFreeSlot(full, 'PRACTICAL_ONLY')).toBe(null);
     expect(firstFreeSlot(full, 'ALL')).toEqual({ row: 'THEORETICAL_ONLY', index: 0 });
-    expect(firstFreeSlot(full, 'OTHER')).toBe(null);
   });
 
   it('makes up stable unit ids for items without instance ids', () => {

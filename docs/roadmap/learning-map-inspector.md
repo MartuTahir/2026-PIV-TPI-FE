@@ -5,6 +5,7 @@ The inspector is the right column of the [learning map editor](learning-map-edit
 ## Índice
 
 - [Views](#views)
+- [Components](#components)
 - [Node view](#node-view)
 - [Unlock tab](#unlock-tab)
 - [Add requirement popover](#add-requirement-popover)
@@ -25,6 +26,20 @@ The panel picks its view in this order: pending relation in the inspector, selec
 | Node         | A card                                       | Tabs «Datos» and «Desbloqueo», footer «Guardar» |
 
 Secondary views (relation, unit) start with a back arrow; the top-right button only folds the inspector away.
+
+## Components
+
+`GraphEditorPageComponent` is the container: it keeps the store, the per-node drafts, stashes and save states, the policy calls (`prerequisitePolicy`, `validateRule`, the draft helpers), the announcements, focus and routing. Each view below is a presentational component under `src/app/features/roadmap/ui/`: it gets everything through `input()` and emits intents through `output()`, with no store or service of its own.
+
+| Component                        | Owns                                                                                                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-pending-relation-inspector` | «Nueva relación»: both ends, the type select (refused types disabled), the refusal reason and the last failure, «Cancelar» and «Crear»                   |
+| `app-relation-inspector`         | The relation flow (origin, type, destination), the informational label and visibility, «Eliminar relación», the pending removal with «Deshacer», Escape  |
+| `app-node-inspector`             | The node view: head and status line, «Datos» and «Desbloqueo» (Automático / Con requisitos, Todos / Cualquiera, optional XP, rows), and the fixed footer |
+| `app-requirement-popover`        | «+ Agregar»: the `GenericPopover` with search, «Unidad» filter, candidate rows with their refusal reasons, «+ Crear grupo» and «Listo»                   |
+| `app-node-connections`           | The folded «Conexiones» list (Entrantes, Salientes); the page projects it into the node view's head                                                      |
+
+The popover lives inside `app-node-inspector`, which passes its inputs and outputs through. The unit view and the quick type picker on the map stay in the page template. The only state a view keeps is the focus of the XP field, so its help shows while focused.
 
 ## Node view
 

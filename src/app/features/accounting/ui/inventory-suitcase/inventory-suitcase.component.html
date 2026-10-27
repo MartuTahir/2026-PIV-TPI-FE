@@ -11,18 +11,19 @@
     </app-item-viewer-3d>
     <div class="pack-meta">
       <div class="title-row">
-        <p class="meta">{{ usedLabel() }}</p>
-        <app-help-hint [topic]="help.equip" />
+        <h2 class="pack-title">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
+        <!-- Which equipped items a challenge uses, beside the title. -->
+        <app-help-hint [topic]="help.itemUse" />
       </div>
-      <!-- What a challenge does with the equipped items, beside the slots in use. -->
       <div class="title-row">
         <span class="slot-meter" aria-hidden="true">
           @for (n of marks(); track n) {
             <i [class.on]="n < used()"></i>
           }
         </span>
-        <app-help-hint [topic]="help.itemUse" [params]="itemUseParams" />
+        <app-help-hint [topic]="help.equip" />
       </div>
+      <p class="meta">{{ usedLabel() }}</p>
     </div>
   </header>
 
@@ -33,9 +34,7 @@
           <generic-badge [tone]="row.section.tone" [appearance]="row.section.appearance" size="sm">
             {{ row.section.labelKey | t }}
           </generic-badge>
-          <small>
-            {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
-          </small>
+          <small>{{ 'accounting.inventory.scopeHints.' + row.section.scope | t }}</small>
         </div>
         <div class="slots">
           @for (cell of row.cells; track $index) {

@@ -550,8 +550,8 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       canWrite: true,
     });
     await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
-    await settle();
     await answerCohortReread(overrides);
+    await settle();
   }
 
   /**
@@ -584,6 +584,11 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       expect(staff.request.method).toBe('GET');
       staff.flush({ content: [] });
     }
+    controller.expectOne('/api/course/course-cohorts/cohort-1/git').flush({
+      provider: 'GITHUB',
+      configured: false,
+      enabled: false,
+    });
     await settle();
   }
 

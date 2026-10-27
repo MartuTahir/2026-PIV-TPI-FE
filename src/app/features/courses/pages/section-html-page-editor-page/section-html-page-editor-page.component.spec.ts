@@ -87,7 +87,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: () => ({
+            listContents: () => ({
               hasValue: () => true,
               value: () => [savedPage],
               status: () => 'resolved',
@@ -138,6 +138,22 @@ describe('SectionHtmlPageEditorPageComponent', () => {
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const navigate = (): MockInstance<Router['navigateByUrl']> =>
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+  it('saves a page of a unit that exists only in its roadmap for the course, without a section', async () => {
+    fixture = TestBed.createComponent(SectionHtmlPageEditorPageComponent);
+    fixture.componentRef.setInput('cohortId', 'c9');
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    await vi.runOnlyPendingTimersAsync();
+    const go = navigate();
+
+    page.title.set('Clase 1');
+    page.setHtml('<p>Contenido</p>');
+    page.save();
+
+    expect(published).toEqual([['c9', undefined, 'Clase 1', '<p>Contenido</p>']]);
+    expect(go).toHaveBeenCalledWith('/courses/c9/general');
+  });
 
   describe('a new page', () => {
     beforeEach(() => create());

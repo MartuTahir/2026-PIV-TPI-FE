@@ -1,15 +1,26 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericImportButton,
   GenericInput,
-  GenericPageLoading,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -17,7 +28,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
@@ -26,6 +37,11 @@ import {
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
+
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+/** Error types of a photo the server refused at registration: the image, or its missing upload. */
+const PHOTO_REJECTIONS = ['invalid-avatar', 'avatar-not-uploaded'];
 
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
@@ -48,14 +64,16 @@ function isTransientFailure(error: unknown): boolean {
   selector: 'app-staff-invitation-page',
   standalone: true,
   imports: [
-    AuthCardHead,
+    AuthShell,
     ReactiveFormsModule,
     RouterLink,
+    GenericAvatar,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericImportButton,
     GenericInput,
-    GenericPageLoading,
+    GenericSpinner,
     TPipe,
     PasswordStrength,
     TermsAcceptanceComponent,
@@ -73,6 +91,7 @@ export class StaffInvitationComponent {
   private readonly authService = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
+  private readonly destroyRef = inject(DestroyRef);
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
 
@@ -107,6 +126,52 @@ export class StaffInvitationComponent {
   });
   protected readonly acceptedTerms = this.form.controls.acceptedTerms;
 
+  protected readonly uploadingPhoto = signal(false);
+  protected readonly photoError = signal<string | null>(null);
+  protected readonly photoPreview = signal<string | null>(null);
+  protected readonly avatarKey = signal<string | null>(null);
+
+  /** The invited address, shown read-only: the invitation fixes it. */
+  protected readonly email = computed(() => this.invitation()?.email ?? '');
+
+  /** Heading of the shared auth card for the step on screen. */
+  protected readonly shellTitle = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'otp':
+        return this.i18n.t('auth.staffInvitation.otp.title');
+      case 'signIn':
+        return this.i18n.t('auth.staffInvitation.existing.title');
+      case 'login':
+        return this.i18n.t('auth.staffInvitation.login.title');
+      case 'error':
+        return this.i18n.t('auth.staffInvitation.errors.title');
+      default:
+        return this.i18n.t('auth.staffInvitation.title');
+    }
+  });
+
+  /** Lead line under the heading for the step on screen. */
+  protected readonly shellSubtitle = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'confirm':
+        return this.i18n.t('auth.staffInvitation.confirm');
+      case 'register':
+        return this.i18n.t('auth.staffInvitation.subtitle');
+      case 'otp':
+        return this.i18n.t('auth.staffInvitation.otp.description');
+      case 'signIn':
+        return this.i18n.t('auth.staffInvitation.existing.description');
+      case 'login':
+        return this.i18n.t('auth.staffInvitation.login.description');
+      case 'error':
+        return this.message();
+      default:
+        return undefined;
+    }
+  });
+
   protected fieldError(control: 'firstNames' | 'lastNames' | 'password'): string {
     const field = this.form.controls[control];
     if (!field.invalid || !field.touched) return '';
@@ -130,7 +195,53 @@ export class StaffInvitationComponent {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('auth.staffInvitation.title'));
     });
+    this.destroyRef.onDestroy(() => {
+      const preview = this.photoPreview();
+      if (preview) URL.revokeObjectURL(preview);
+    });
     if (!this.token) this.showInvalid();
+  }
+
+  /** Client-side checks are UX only; users-service is the authority. */
+  protected onPhotoSelected(files: File[]): void {
+    const file = files[0];
+    if (!file || this.uploadingPhoto()) return;
+
+    if (!AVATAR_TYPES.includes(file.type)) {
+      this.photoError.set(this.i18n.t('auth.staffInvitation.invalidPhotoType'));
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      this.photoError.set(this.i18n.t('auth.staffInvitation.photoTooLarge'));
+      return;
+    }
+
+    this.photoError.set(null);
+    this.uploadingPhoto.set(true);
+    this.invitationService
+      .uploadAvatar(this.token, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: key => {
+          const previous = this.photoPreview();
+          if (previous) URL.revokeObjectURL(previous);
+          this.avatarKey.set(key);
+          this.photoPreview.set(URL.createObjectURL(file));
+          this.uploadingPhoto.set(false);
+        },
+        error: () => {
+          this.uploadingPhoto.set(false);
+          this.photoError.set(this.i18n.t('auth.staffInvitation.photoUploadFailed'));
+        },
+      });
+  }
+
+  protected removePhoto(): void {
+    const preview = this.photoPreview();
+    if (preview) URL.revokeObjectURL(preview);
+    this.photoPreview.set(null);
+    this.avatarKey.set(null);
+    this.photoError.set(null);
   }
 
   /** Peek only after a click, so a mail scanner cannot spend the rate limit. */
@@ -159,7 +270,7 @@ export class StaffInvitationComponent {
     this.form.controls.passwordConfirmation.setValue(
       this.form.controls.passwordConfirmation.value.trim(),
     );
-    if (this.form.invalid || this.busy()) {
+    if (this.form.invalid || this.busy() || this.uploadingPhoto()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -171,6 +282,7 @@ export class StaffInvitationComponent {
     this.busy.set(true);
     this.message.set('');
     const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
+    const avatarKey = this.avatarKey();
     this.invitationService
       .register({
         token: this.token,
@@ -179,6 +291,7 @@ export class StaffInvitationComponent {
         password,
         passwordConfirmation,
         termsVersion,
+        ...(avatarKey ? { avatarKey } : {}),
       })
       .subscribe({
         next: () => {
@@ -187,6 +300,18 @@ export class StaffInvitationComponent {
         },
         error: (error: unknown) => {
           this.busy.set(false);
+          if (error instanceof ApiError && PHOTO_REJECTIONS.includes(error.slug ?? '')) {
+            // The photo is checked on this step, so the person fixes it here, not at the code.
+            this.removePhoto();
+            this.photoError.set(
+              this.i18n.t(
+                error.slug === 'invalid-avatar'
+                  ? 'auth.staffInvitation.invalidPhoto'
+                  : 'auth.staffInvitation.photoUploadFailed',
+              ),
+            );
+            return;
+          }
           if (error instanceof ApiError && error.slug === 'validation') {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
             return;

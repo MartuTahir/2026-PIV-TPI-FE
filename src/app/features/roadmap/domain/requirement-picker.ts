@@ -773,9 +773,12 @@ function summaryXp(text: string): number | undefined {
 
 /**
  * The rule in words, as the screen shows it: `A y (B o C) · 200 XP`. A group inside another one
- * goes in parentheses; its minimum follows it, since it is one more condition of that group.
- * Returns an empty string when nothing is required, and the root minimum alone when it is the only
- * condition. Groups read as the draft stores them, not sorted or pruned like the saved rule.
+ * goes in parentheses together with its minimum, since that minimum is one more condition of that
+ * group: `A y (B o C · 100 XP)`. A group that is still empty reads as nothing: the saved rule
+ * drops it from the root, and `validateRule` blocks the save of a nested one. Returns an empty
+ * string when nothing is required, and the root minimum
+ * alone when it is the only condition. Groups read in the draft's order, not sorted like the
+ * saved rule.
  */
 export function requirementSummary(
   draft: RequirementDraft,
@@ -788,13 +791,21 @@ export function requirementSummary(
    */
   const render = (node: RequirementDraftNode, depth: number): string => {
     if (node.kind === 'leaf') return nameOf(node.itemId);
-    const parts = node.operands.map(operand => render(operand, depth + 1));
+    const parts = readable(node.operands, depth + 1);
+    // An empty group asks for nothing yet, its minimum included: it reads as nothing, so the
+    // operands around it do not leave a dangling «y» / «o».
+    if (parts.length === 0) return '';
     const joined = parts.join(` ${node.op === 'OR' ? words.or : words.and} `);
-    const text = depth > 0 && parts.length > 1 ? `(${joined})` : joined;
     const xp = summaryXp(node.minXpText);
-    return xp === undefined ? text : `${text} · ${words.xp(xp)}`;
+    // The group minimum goes inside the parentheses, as `formatRule` does, so it never reads
+    // like the root minimum: `A y (B o C · 100 XP)` against `A y (B o C) · 100 XP`.
+    const text = xp === undefined ? joined : `${joined} · ${words.xp(xp)}`;
+    return depth > 0 && (parts.length > 1 || xp !== undefined) ? `(${text})` : text;
   };
-  const parts = draft.operands.map(operand => render(operand, 1));
+  /** The operands in words, without the empty groups that read as nothing. */
+  const readable = (operands: readonly RequirementDraftNode[], depth: number): string[] =>
+    operands.map(operand => render(operand, depth)).filter(part => part !== '');
+  const parts = readable(draft.operands, 1);
   if (parts.length === 0) {
     const xp = summaryXp(draft.minXpText);
     return xp === undefined ? '' : words.xp(xp);

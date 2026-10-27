@@ -137,16 +137,19 @@ export class CourseEditorPageComponent {
   );
 
   /**
-   * Tab of the page: the nodes map (default, as «Ver mapa» always opened), the roadmaps of the
-   * course (T-57.3) or the guide (T-69.2).
+   * Tab whose page the child route holds: the nodes map (default, as «Ver mapa» always opened),
+   * the roadmaps of the course (T-57.3), the learning map or the badges. The guide opens over it
+   * without changing the route.
    */
-  readonly activeTab = computed<EditorTab>(() => {
-    if (this.guideQuery()) return 'guide';
+  private readonly routedTab = computed<Exclude<EditorTab, 'guide'>>(() => {
     if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
     if (this.childPath() === GRAPH_PATH) return 'graph';
     if (this.childPath() === BADGES_PATH) return 'badges';
     return 'nodes';
   });
+
+  /** Tab of the page: the routed one, or the guide (T-69.2) while `?tab=guia` is set. */
+  readonly activeTab = computed<EditorTab>(() => (this.guideQuery() ? 'guide' : this.routedTab()));
 
   /**
    * A non-primary roadmap is open on a tab that edits it (nodes or graph): the page says so and
@@ -154,8 +157,11 @@ export class CourseEditorPageComponent {
    */
   readonly showOtherRoadmap = computed(() => !!this.roadmapId() && isRoadmapTab(this.activeTab()));
 
-  /** Tab whose route panel is in the outlet; the guide has its own panel. */
-  readonly outletTab = computed(() => (this.activeTab() === 'guide' ? 'nodes' : this.activeTab()));
+  /**
+   * Tab whose route panel is in the outlet; the guide has its own panel. Under the guide the outlet
+   * still holds the routed page, so its panel keeps that tab's id and label.
+   */
+  readonly outletTab = this.routedTab;
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },

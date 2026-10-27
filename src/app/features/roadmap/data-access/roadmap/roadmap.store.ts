@@ -1064,7 +1064,9 @@ export class RoadmapStore {
               this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
             );
           }
-          if (dto.allowedItemEffects?.length) {
+          // An empty list is sent too: it means "no item", while leaving the field out means no
+          // override, which the Motor reads as every item allowed.
+          if (dto.allowedItemEffects !== undefined) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {

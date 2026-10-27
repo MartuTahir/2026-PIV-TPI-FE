@@ -15,7 +15,8 @@ export default tseslint.config(
     ],
     languageOptions: {
       parserOptions: {
-        project: ['./tsconfig.app.json', './tsconfig.spec.json'],
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
     processor: angular.processInlineTemplates,

@@ -23,6 +23,18 @@ function passwordsMatch(group: {
     : { mismatch: true };
 }
 
+/** Mirrors users-service: the trimmed new password is what is sent, the current one goes as typed. */
+function newPasswordDiffersFromCurrent(group: {
+  value: { currentPassword: string; newPassword: string };
+}): ValidationErrors | null {
+  const { currentPassword, newPassword } = group.value;
+  return newPassword !== '' && newPassword.trim() === currentPassword
+    ? { sameAsCurrent: true }
+    : null;
+}
+
+const SAME_AS_CURRENT_CODE = 'USERS_PASSWORD_SAME_AS_CURRENT';
+
 /**
  * The change-password form: current password, new one with its strength, confirmation.
  * On success it ends the session and sends the user to the login. Shared by the
@@ -72,11 +84,21 @@ export class ChangePasswordFormComponent {
       ],
       confirmPassword: ['', Validators.required],
     },
-    { validators: passwordsMatch },
+    { validators: [passwordsMatch, newPasswordDiffersFromCurrent] },
   );
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+
+  /** The message under the new password field; the policy comes first, then the "same as current" rule. */
+  protected newPasswordError(): string {
+    const control = this.form.controls.newPassword;
+    if (!control.touched) return '';
+    if (control.invalid) return this.i18n.t('auth.changePassword.passwordRequirements');
+    return this.form.hasError('sameAsCurrent')
+      ? this.i18n.t('auth.changePassword.passwordSameAsCurrent')
+      : '';
+  }
 
   protected updateNewPassword(value: string): void {
     this.newPassword.set(value);
@@ -107,6 +129,8 @@ export class ChangePasswordFormComponent {
         if (error instanceof ApiError) {
           if (error.slug === 'invalid-credentials') {
             this.errorMessage.set(this.i18n.t('auth.changePassword.errors.currentIncorrect'));
+          } else if (error.errors.some(item => item.code === SAME_AS_CURRENT_CODE)) {
+            this.errorMessage.set(this.i18n.t('auth.changePassword.passwordSameAsCurrent'));
           } else if (error.slug === 'validation') {
             this.errorMessage.set(this.i18n.t('auth.changePassword.errors.policy'));
           } else {

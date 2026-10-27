@@ -1242,16 +1242,18 @@ describe('draft model', () => {
       expect(requirementSummary(single, names, WORDS)).toBe('(B o C)');
     });
 
-    // Rule: a group minimum follows its group and the root minimum comes last; only a positive
-    // valid minimum is mentioned, 0 and invalid text ask for nothing (summaryXp JSDoc).
+    // Rule: a group minimum goes inside its group's parentheses and the root minimum comes last;
+    // only a positive valid minimum is mentioned, 0 and invalid text ask for nothing (summaryXp
+    // JSDoc).
     // Given a y (b o c) with 100 XP on the group and 200 XP on the root, then the group minimum
     // replaced by invalid text, then by 0
     // When each is summarised
-    // Then the first reads both minimums in that order and the others only the root's
+    // Then the first reads the group minimum inside its parentheses and the root's after them;
+    // the others only the root's
     it('reads group and root minimums in order, leaving out zero and invalid ones', () => {
       const draft = root('AND', [leaf('a'), group(1, 'OR', [leaf('b'), leaf('c')], '100')], '200');
 
-      expect(requirementSummary(draft, names, WORDS)).toBe('A y (B o C) · 100 XP · 200 XP');
+      expect(requirementSummary(draft, names, WORDS)).toBe('A y (B o C · 100 XP) · 200 XP');
       expect(requirementSummary(setDraftMinXp(draft, 1, 'abc'), names, WORDS)).toBe(
         'A y (B o C) · 200 XP',
       );
@@ -1264,16 +1266,35 @@ describe('draft model', () => {
     // root; «+ Crear grupo» (addEmptyDraftGroup) leaves one in the draft until it is filled.
     // Given the draft «A» plus an empty OR group just created in the root
     // When it is summarised
-    // Then it should read «A»; today the empty group renders as '' and leaves a dangling
-    // connector («A y »), or «A y  · 100 XP» when the empty group has a minimum
-    it.todo('reads a draft with an empty group without a dangling connector');
+    // Then it reads «A», with no dangling «y», also when the empty group has a minimum or holds
+    // another empty group; once filled, the group reads as usual
+    it('reads a draft with an empty group without a dangling connector', () => {
+      const created = root('AND', [leaf('a'), group(1, 'OR', [])]);
+      const withMinimum = root('AND', [leaf('a'), group(1, 'OR', [], '100')]);
+      const nested = root('OR', [group(1, 'AND', [group(2, 'OR', [])]), leaf('a')]);
+      const filled = root('AND', [leaf('a'), group(1, 'OR', [leaf('b'), leaf('c')])]);
+
+      expect(requirementSummary(created, names, WORDS)).toBe('A');
+      expect(requirementSummary(withMinimum, names, WORDS)).toBe('A');
+      expect(requirementSummary(nested, names, WORDS)).toBe('A');
+      expect(requirementSummary(filled, names, WORDS)).toBe('A y (B o C)');
+    });
 
     // Rule: the summary must tell whose minimum it states (requirementSummary JSDoc: a group
     // minimum «is one more condition of that group»; formatRule puts it inside the parentheses).
     // Given a y (b o c) once with 100 XP on the OR group only, once with 100 XP on the root only
     // When both are summarised
-    // Then they should read differently; today both read «A y (B o C) · 100 XP»
-    it.todo('tells a group minimum apart from the root minimum');
+    // Then they read «A y (B o C · 100 XP)» and «A y (B o C) · 100 XP»; a one-operand group
+    // with a minimum gets parentheses too, so «A y (B · 100 XP)» never reads as the root's
+    it('tells a group minimum apart from the root minimum', () => {
+      const onGroup = root('AND', [leaf('a'), group(1, 'OR', [leaf('b'), leaf('c')], '100')]);
+      const onRoot = root('AND', [leaf('a'), group(1, 'OR', [leaf('b'), leaf('c')])], '100');
+      const single = root('AND', [leaf('a'), group(1, 'OR', [leaf('b')], '100')]);
+
+      expect(requirementSummary(onGroup, names, WORDS)).toBe('A y (B o C · 100 XP)');
+      expect(requirementSummary(onRoot, names, WORDS)).toBe('A y (B o C) · 100 XP');
+      expect(requirementSummary(single, names, WORDS)).toBe('A y (B · 100 XP)');
+    });
   });
 
   // Small lookups the screens call before every edit: whether the active group still exists and
