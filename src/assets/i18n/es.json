@@ -18448,6 +18448,7 @@
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
+    "statusStale": "No pudimos actualizar el estado. Mostramos el último que conocemos y seguimos intentando.",
     "requestFailedTitle": "No se pudo pedir el código",
     "requestAnother": "Generar otro código",
     "generate": "Generar código",

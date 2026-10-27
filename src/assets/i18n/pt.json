@@ -18407,6 +18407,7 @@
     "notOpenBody": "Volte ao desafio e abra-o de novo.",
     "statusTitle": "Status do aplicativo",
     "lastSignal": "Último sinal recebido: {{ time }}",
+    "statusStale": "Não conseguimos atualizar o status. Mostramos o último que conhecemos e seguimos tentando.",
     "requestFailedTitle": "Não foi possível solicitar o código",
     "requestAnother": "Gerar outro código",
     "generate": "Gerar código",
