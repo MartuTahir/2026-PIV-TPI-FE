@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppearanceService } from '@2026-p4-fe/ui';
+import { Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
@@ -515,5 +516,37 @@ describe('AuthService session warnings', () => {
 
       expect(warning).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** Commands whose screen explains every failure itself: the interceptor must not toast them too. */
+describe('AuthService commands with their own error message', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    TestBed.resetTestingModule();
+  });
+
+  const commands: [string, string, (service: AuthService) => Observable<unknown>][] = [
+    ['login', API.login, service => service.login({ email: 'a@b.c', password: 'x' })],
+    ['loginWithGoogle', API.googleLogin, service => service.loginWithGoogle('google-credential')],
+  ];
+
+  it.each(commands)('%s skips the error toast', (_name, url, call) => {
+    call(auth).subscribe({ error: () => undefined });
+
+    const request = httpMock.expectOne(url);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
   });
 });

@@ -16,7 +16,7 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
-import { HttpGenericService } from '../http';
+import { HttpGenericService, skipErrorToast } from '../http';
 import {
   BOOT_SESSION_CHECK,
   httpStatusOf,
@@ -102,11 +102,12 @@ export class AuthService {
 
   /**
    * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
-   * cookie skipped it; in that case the claims are loaded like after a verified code.
+   * cookie skipped it; in that case the claims are loaded like after a verified code. Every caller
+   * (the login and the re-authentication before deleting a user) explains its own failure.
    */
   login(body: LoginRequest): Observable<LoginResponse> {
     return this.http
-      .post<LoginResponse>(API.login, body)
+      .post<LoginResponse>(API.login, body, { context: skipErrorToast() })
       .pipe(
         switchMap(response =>
           isLoginChallenge(response) ? of(response) : this.adoptSession(response),
@@ -135,13 +136,15 @@ export class AuthService {
 
   /**
    * Signs in with a Google account that is already linked. No code is sent: the
-   * session is the same one a correct second-factor code opens.
+   * session is the same one a correct second-factor code opens. The button explains its failure.
    */
   loginWithGoogle(credential: string): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.googleLogin, { credential }).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<SessionResponse>(API.googleLogin, { credential }, { context: skipErrorToast() })
+      .pipe(
+        tap(session => this.scheduleSilentRefresh(session.expiresIn)),
+        switchMap(session => this.populateClaims(session)),
+      );
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
