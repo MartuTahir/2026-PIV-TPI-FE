@@ -14,6 +14,7 @@ const result = (over: Partial<AttemptResult> = {}): AttemptResult => ({
   grade: 60,
   submittedAt: null,
   items: [],
+  manuallyAdjusted: false,
   ...over,
 });
 

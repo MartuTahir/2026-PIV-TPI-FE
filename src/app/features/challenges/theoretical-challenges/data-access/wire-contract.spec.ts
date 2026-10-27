@@ -1,7 +1,7 @@
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,6 +11,7 @@ import { ComposedContent, EditableContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { ManualCorrectionService } from './manual-correction.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
+import { TeacherAttemptReviewService } from './teacher-attempt-review.service';
 import { TeacherContentViewService } from './teacher-content-view.service';
 import { StudentAttemptService } from './student-attempt.service';
 import {
@@ -284,6 +285,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       submitted_at: '2026-10-04T12:05:00Z',
       items: [{ item_version_id: 7, points_obtained: 75, points_possible: 100 }],
       grade_scale: 100,
+      manually_adjusted: true,
     });
 
     expect(result).toEqual({
@@ -295,7 +297,113 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       submittedAt: '2026-10-04T12:05:00Z',
       items: [{ itemVersionId: 7, pointsObtained: 75, pointsPossible: 100 }],
       gradeScale: 100,
+      manuallyAdjusted: true,
     });
+  });
+
+  it('reads manually_adjusted of the student result as a boolean that is always there (10.6)', () => {
+    let result: AttemptResult | undefined;
+    TestBed.inject(StudentAttemptService)
+      .result('a-1')
+      .subscribe(attempt => (result = attempt));
+
+    controller.expectOne('/api/theoretical-challenge/attempts/a-1/result').flush({
+      attempt_id: 'a-1',
+      status: 'GRADED',
+      submitted: true,
+      correction: 'IMMEDIATE',
+      grade: 75,
+      submitted_at: null,
+      items: [],
+      manually_adjusted: false,
+    });
+
+    expect(result?.manuallyAdjusted).toBe(false);
+  });
+
+  it('reads the teacher view of an attempt as camelCase, with its rectifications and corrections (D22)', async () => {
+    const attemptId = signal('att-1');
+    const review = TestBed.runInInjectionContext(() =>
+      TestBed.inject(TeacherAttemptReviewService).review(() => attemptId()),
+    );
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/attempts/att-1/teacher-review').flush({
+      attempt_id: 'att-1',
+      status: 'GRADED',
+      grade: 75,
+      grade_scale: 10,
+      answers_revealed: true,
+      questions: [
+        {
+          position: 1,
+          item_version_id: 7,
+          statement: 'Enunciado',
+          type: 'MULTIPLE_CHOICE',
+          answered: true,
+          student_response: { selected_index: 0 },
+          outcome: 'PARTIAL',
+          points_obtained: 50,
+          points_possible: 100,
+          correct_answer: { correct_index: 1 },
+          grading_item_version_id: 7,
+          grading_payload: { options: ['A', 'B'] },
+          grading_response: { selected_index: 0 },
+          teacher_feedback: null,
+          ai_assisted: false,
+        },
+      ],
+      effective_grade: 75,
+      manually_adjusted: true,
+      rectifications: [
+        {
+          audit_id: 'a-1',
+          grade_revision: 2,
+          previous_grade: 60,
+          new_grade: 75,
+          origin: 'TOTAL_ADJUSTMENT',
+          reason: null,
+          actor_id: 'user-42',
+          rectified_at: '2026-10-20T12:00:00Z',
+        },
+      ],
+      integrity_flags: [],
+      corrections: [{ item_version_id: 7, correction_id: 'c-7' }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(review.value()).toEqual(
+      expect.objectContaining({
+        gradeScale: 10,
+        manuallyAdjusted: true,
+        corrections: [{ itemVersionId: 7, correctionId: 'c-7' }],
+      }),
+    );
+    expect(review.value()?.questions[0]).toEqual(
+      expect.objectContaining({
+        itemVersionId: 7,
+        pointsObtained: 50,
+        studentResponse: { selectedIndex: 0 },
+        correctAnswer: { correctIndex: 1 },
+        gradingPayload: { options: ['A', 'B'] },
+      }),
+    );
+    expect(review.value()?.rectifications[0]).toEqual(
+      expect.objectContaining({ auditId: 'a-1', previousGrade: 60, actorId: 'user-42' }),
+    );
+  });
+
+  it('sends the teacher total to the attempt in the scale of the questionnaire, in snake_case (D-H)', () => {
+    TestBed.inject(TeacherAttemptReviewService)
+      .setTotalGrade('att-1', 8.5, 'Ajuste por participación')
+      .subscribe();
+
+    const request = controller.expectOne(
+      '/api/theoretical-challenge/attempts/att-1/teacher-total-grade',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ grade: 8.5, reason: 'Ajuste por participación' });
+    request.flush({ grade: 85, grade_revision: 2, audit_id: 'a-2', changed: true });
   });
 
   it('creates a bank question in snake_case and reads ItemResponseDto as camelCase', () => {

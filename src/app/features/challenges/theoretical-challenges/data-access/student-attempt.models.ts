@@ -157,4 +157,6 @@ export interface AttemptResult {
   items: AttemptResultItem[];
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /** True when a professor set the grade by hand (`manually_adjusted`); the breakdown stays as it was. */
+  manuallyAdjusted: boolean;
 }

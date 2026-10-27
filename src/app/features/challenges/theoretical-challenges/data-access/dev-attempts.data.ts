@@ -815,6 +815,7 @@ export const devOpenResult = (attemptId: string): AttemptResult => ({
   correction: 'IMMEDIATE',
   submittedAt: null,
   items: [],
+  manuallyAdjusted: false,
 });
 
 /**
@@ -929,5 +930,6 @@ export const gradeDevAttempt = (
     correction: deferred ? 'DEFERRED' : 'IMMEDIATE',
     submittedAt: now.toISOString(),
     items: answered ? items : [],
+    manuallyAdjusted: false,
   };
 };

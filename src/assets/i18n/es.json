@@ -7456,7 +7456,8 @@
           "incorrect": "Incorrecta",
           "penalized": "Incorrecta, con penalización",
           "pending": "Pendiente de corrección"
-        }
+        },
+        "manuallyAdjusted": "Nota ajustada por el profesor"
       },
       "result": {
         "title": "Resultado",
@@ -22023,7 +22024,8 @@
     "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
     "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
     "detail": "Detalle por pregunta",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "manuallyAdjusted": "Nota ajustada por el profesor"
   },
   "quizList": {
     "gradeScaleRange": "0 a {{ max }}",
@@ -28625,6 +28627,89 @@
       "saving": "Guardando…",
       "discard": "Descartar",
       "save": "Guardar"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Entrega del intento",
+    "back": "Volver a las calificaciones",
+    "loading": "Cargando la entrega...",
+    "loadErrorTitle": "No pudimos abrir la entrega",
+    "loadError": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",
+    "retry": "Reintentar",
+    "summary": "Resumen de la entrega",
+    "student": "Alumno",
+    "studentUnknown": "Alumno sin nombre disponible",
+    "status": {
+      "OPEN": "En curso",
+      "DEADLINE_PASSED": "Vencido sin entregar",
+      "UNDER_REVIEW": "En corrección",
+      "GRADED": "Calificado",
+      "NO_ANSWERS": "Sin respuestas",
+      "CORRECTION_EXPIRED": "Corrección vencida",
+      "CLOSED_BY_ENGINE": "Cerrado por el motor",
+      "LATE_REJECTED": "Entrega tardía rechazada"
+    },
+    "effectiveGrade": "Nota total efectiva",
+    "manuallyAdjusted": "Nota ajustada por el profesor",
+    "savedTitle": "Cambios guardados",
+    "saved": "La nota quedó registrada en el historial de rectificaciones.",
+    "questionsTitle": "Preguntas",
+    "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
+    "question": "Pregunta {{ number }}",
+    "studentAnswer": "Respuesta del alumno",
+    "answerKey": "Clave",
+    "points": "{{ obtained }} de {{ possible }}",
+    "pointsPending": "Sin puntaje de {{ possible }}",
+    "noCorrection": "Esta pregunta no tiene una corrección que se pueda cambiar desde acá.",
+    "feedback": "Devolución al alumno",
+    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "preview": {
+      "title": "Vista previa de la nota",
+      "pending": "Cambios sin aplicar",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "passingGained": "Con este cambio la nota pasa a aprobado.",
+      "passingLost": "Con este cambio la nota pasa a desaprobado.",
+      "noChanges": "Sin cambios en los puntajes.",
+      "manualTitle": "La nota la ajustó el profesor",
+      "manualNote": "Cambiar una pregunta no modifica la nota ajustada. Esta vista previa no cambia la nota hasta que la corrijas."
+    },
+    "rectify": {
+      "title": "Corregir la nota"
+    },
+    "totalLabel": "Nota total (de {{ max }})",
+    "reasonLabel": "Motivo del cambio",
+    "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
+    "actions": {
+      "discard": "Descartar",
+      "correct": "Corregir",
+      "saving": "Guardando..."
+    },
+    "rectifications": {
+      "title": "Historial de rectificaciones",
+      "empty": "Todavía no hubo rectificaciones.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "sin motivo indicado",
+      "actor": "Docente",
+      "origin": {
+        "MANUAL_UPDATE": "Puntaje de una pregunta",
+        "TOTAL_ADJUSTMENT": "Nota total ajustada",
+        "RECALCULATION": "Recalculada",
+        "INTEGRITY": "Por integridad",
+        "OTHER": "Cambio de nota"
+      }
+    },
+    "errors": {
+      "title": "No se guardó la corrección",
+      "invalid": "Revisá este dato.",
+      "saveFailed": "No pudimos guardar los cambios. Revisá los datos e intentá de nuevo.",
+      "pointsRange": "El puntaje tiene que estar entre -{{ max }} y {{ max }}.",
+      "totalRange": "La nota total tiene que estar entre 0 y {{ max }}."
+    },
+    "leave": {
+      "title": "Salir con cambios sin aplicar",
+      "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
+      "confirm": "Salir igual",
+      "cancel": "Seguir editando"
     }
   }
 }

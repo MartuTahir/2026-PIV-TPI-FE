@@ -138,6 +138,19 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // Calificaciones (10.2/10.3b/10.6): el profesor ve la entrega y rectifica sus notas. Con cambios sin
+    // aplicar, pide confirmacion antes de salir. Va bajo `teacher/` y no bajo `attempts/` porque la
+    // vista del alumno exige el rol STUDENT.
+    path: 'teacher/attempts/:attemptId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('teacherAttempt.title'),
+    loadComponent: () =>
+      import('./pages/teacher-attempt-detail-page/teacher-attempt-detail-page.component').then(
+        m => m.TeacherAttemptDetailPageComponent,
+      ),
+  },
+  {
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
     path: 'corrections',
     canActivate: [localRoleGuard('PROFESSOR')],

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GRADE_SCALE,
@@ -114,7 +114,7 @@ export const toResultRows = (
  */
 @Component({
   selector: 'app-attempt-result',
-  imports: [StatementViewComponent, GenericCallout, GenericCard, TPipe],
+  imports: [StatementViewComponent, GenericBadge, GenericCallout, GenericCard, TPipe],
   template: `
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
@@ -140,6 +140,13 @@ export const toResultRows = (
             <strong>{{ gradeLabel() }}</strong>
             / {{ scale() }}
           </p>
+          @if (manuallyAdjusted()) {
+            <p>
+              <generic-badge tone="gold" appearance="soft" size="sm">
+                {{ 'attemptResult.manuallyAdjusted' | t }}
+              </generic-badge>
+            </p>
+          }
         }
         @if (detail() && rows().length > 0) {
           @if (result().status === 'GRADED') {
@@ -276,6 +283,9 @@ export class AttemptResultComponent {
         }
       : null;
   });
+
+  /** The professor set the grade by hand; the detail per question still shows. */
+  readonly manuallyAdjusted = computed(() => this.result().manuallyAdjusted);
 
   /** The scale of the content: the grade and the points arrive on 100 (HU71). */
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
