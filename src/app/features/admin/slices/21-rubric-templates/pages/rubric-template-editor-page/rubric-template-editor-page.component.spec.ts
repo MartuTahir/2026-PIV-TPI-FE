@@ -104,6 +104,64 @@ describe('RubricTemplateEditorPageComponent', () => {
     expect(resource.reload).not.toHaveBeenCalled();
   });
 
+  it('asks before publishing, since a published version cannot be edited nor deleted', () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.actions generic-button button'))
+      .find(button => button.textContent?.includes('admin.rubricTemplates.editor.publish'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(page.confirmingPublish()).toBe(true);
+    expect(host.textContent).toContain('admin.rubricTemplates.editor.publishConfirm.title');
+    expect(api.publish).not.toHaveBeenCalled();
+
+    page.cancelPublish();
+    expect(api.publish).not.toHaveBeenCalled();
+
+    page.requestPublish();
+    page.confirmPublish();
+    expect(api.publish).toHaveBeenCalledWith('t1');
+  });
+
+  it('does not ask to publish a draft that is not valid: it shows its first problem', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 10]));
+
+    page.requestPublish();
+
+    expect(page.confirmingPublish()).toBe(false);
+    expect(Object.keys(page.errors()).length).toBeGreaterThan(0);
+  });
+
+  it('asks before leaving with unsaved changes, and not after saving them', async () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+    expect(page.canLeave()).toBe(true);
+
+    page.setName('Institucional 2027');
+    const answer = page.canLeave();
+    fixture.detectChanges();
+
+    expect(answer).toBeInstanceOf(Promise);
+    expect(host.textContent).toContain('admin.rubricTemplates.editor.leave.title');
+    page.stay();
+    await expect(answer).resolves.toBe(false);
+    expect(page.name()).toBe('Institucional 2027');
+
+    page.save();
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('leaves without saving when the admin confirms it', async () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+    page.setWeight('CLARITY', '30');
+
+    const answer = page.canLeave();
+    page.leave();
+
+    await expect(answer).resolves.toBe(true);
+  });
+
   it('reloads the version when the router refuses to go back to the list', async () => {
     render(template('DRAFT', [20, 20, 20, 20, 20]));
     navigate.mockResolvedValue(false);

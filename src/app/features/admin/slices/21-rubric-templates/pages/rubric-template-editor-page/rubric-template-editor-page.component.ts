@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -17,12 +18,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -67,6 +70,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
@@ -78,7 +82,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
   styleUrl: './rubric-template-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RubricTemplateEditorPageComponent {
+export class RubricTemplateEditorPageComponent implements LeaveConfirmable {
   private readonly service = inject(RubricTemplatesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -145,6 +149,60 @@ export class RubricTemplateEditorPageComponent {
   });
   readonly busy = computed(() => this.saving() || this.publishing() || this.creatingNext());
 
+  /** The draft as it came, or as it was last saved, to tell what changed since. */
+  private readonly savedSnapshot = linkedSignal(() => {
+    const version = this.template.value();
+    return snapshotOf(version?.name ?? '', institutionalDimensions(version?.dimensions));
+  });
+  /** The draft holds changes that were not saved. */
+  readonly dirty = computed(
+    () => this.editable() && snapshotOf(this.name(), this.dimensions()) !== this.savedSnapshot(),
+  );
+
+  /** "Publicar" was pressed on a valid draft: it goes ahead once the admin confirms it. */
+  readonly confirmingPublish = signal(false);
+  /** The "leave without saving?" question is open. */
+  readonly confirmingLeave = signal(false);
+  private leaveAnswer?: (leave: boolean) => void;
+
+  constructor() {
+    // Closing or reloading the tab with unsaved changes: the browser asks with its own text.
+    effect(onCleanup => {
+      if (!this.dirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
+
+  /**
+   * Asked by `unsavedChangesGuard` before any navigation leaves the page: with unsaved changes it
+   * holds the navigation until the admin answers the question.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty() || this.busy()) {
+      return true;
+    }
+    this.leaveAnswer?.(false);
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer = resolve;
+      this.confirmingLeave.set(true);
+    });
+  }
+
+  /** "Salir sin guardar": the held navigation goes on. */
+  leave(): void {
+    this.answerLeave(true);
+  }
+
+  /** "Seguir editando": the navigation is dropped and the draft stays as it is. */
+  stay(): void {
+    this.answerLeave(false);
+  }
+
   labelOf(dimension: RubricDimension): string {
     return dimensionLabel(dimension, key => this.i18n.t(key));
   }
@@ -201,6 +259,26 @@ export class RubricTemplateEditorPageComponent {
         this.toast.success(this.i18n.t('admin.rubricTemplates.editor.saved'));
       }
     });
+  }
+
+  /**
+   * "Publicar": a published version cannot be edited nor deleted, so a valid draft is published
+   * only once the admin confirms it. An invalid one shows its first problem instead.
+   */
+  requestPublish(): void {
+    if (this.validate()) {
+      this.confirmingPublish.set(true);
+    }
+  }
+
+  /** The admin confirmed: the draft is saved and published. */
+  confirmPublish(): void {
+    this.confirmingPublish.set(false);
+    this.publish();
+  }
+
+  cancelPublish(): void {
+    this.confirmingPublish.set(false);
   }
 
   /** Saves the draft, publishes it and goes back to the templates: the editor has nothing left. */
@@ -284,12 +362,15 @@ export class RubricTemplateEditorPageComponent {
     this.saving.set(true);
     this.stale.set(false);
     this.saveError.set(false);
+    const sent = snapshotOf(this.name(), this.dimensions());
     return this.service
       .save(this.id(), this.revision(), { name: this.name().trim(), dimensions: this.dimensions() })
       .pipe(
         map(saved => {
           this.saving.set(false);
           this.revision.set(saved.revision);
+          // What was sent is saved: leaving now does not ask about it.
+          this.savedSnapshot.set(sent);
           return true;
         }),
         catchError((failure: unknown) => {
@@ -350,4 +431,15 @@ export class RubricTemplateEditorPageComponent {
     this.dimensions.update(list => list.map(item => (item.key === key ? change(item) : item)));
     this.clearErrors(field => field.startsWith(`${key}.`));
   }
+
+  private answerLeave(leave: boolean): void {
+    this.confirmingLeave.set(false);
+    this.leaveAnswer?.(leave);
+    this.leaveAnswer = undefined;
+  }
+}
+
+/** What the editor would save, as text, to compare two states of the draft. */
+function snapshotOf(name: string, dimensions: readonly RubricDimension[]): string {
+  return JSON.stringify({ name: name.trim(), dimensions });
 }

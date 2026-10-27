@@ -115,7 +115,7 @@
             ) | t
           }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="busy()" (click)="publish()">
+        <generic-button variant="primary" [disabled]="busy()" (click)="requestPublish()">
           {{
             (publishing()
               ? 'admin.rubricTemplates.editor.publishing'
@@ -136,4 +136,29 @@
       }
     </div>
   }
+
+  <!-- A published version cannot be edited nor deleted: `destructive`, so the focus starts on
+       «Cancelar». -->
+  <generic-confirm-modal
+    destructive
+    [open]="confirmingPublish()"
+    [title]="'admin.rubricTemplates.editor.publishConfirm.title' | t"
+    [message]="'admin.rubricTemplates.editor.publishConfirm.body' | t"
+    [confirmLabel]="'admin.rubricTemplates.editor.publish' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmPublish()"
+    (cancelled)="cancelPublish()"
+  />
+
+  <!-- Leaving with unsaved changes asks first. -->
+  <generic-confirm-modal
+    destructive
+    [open]="confirmingLeave()"
+    [title]="'admin.rubricTemplates.editor.leave.title' | t"
+    [message]="'admin.rubricTemplates.editor.leave.message' | t"
+    [confirmLabel]="'admin.rubricTemplates.editor.leave.confirm' | t"
+    [cancelLabel]="'admin.rubricTemplates.editor.leave.stay' | t"
+    (confirmed)="leave()"
+    (cancelled)="stay()"
+  />
 </section>
