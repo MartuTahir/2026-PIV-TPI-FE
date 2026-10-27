@@ -398,6 +398,23 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.deadline()).toBe('2026-10-20T18:30');
   });
 
+  it('loads the current version even when the history lists the oldest first', () => {
+    const first = serviceStub.mockVersions()![0];
+    serviceStub.mockVersions.set([
+      first,
+      { ...first, id: 'version-2', versionNumber: 2, title: 'Versión vigente' },
+    ]);
+    serviceStub.catalogValue.update(catalog => catalog && { ...catalog, currentVersion: 2 });
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Versión vigente');
+    expect(component.baseVersion()).toBe(2);
+  });
+
   it('sends the due date back when editing', () => {
     component.deadline.set('2099-11-01T09:00');
     component.onSubmit();

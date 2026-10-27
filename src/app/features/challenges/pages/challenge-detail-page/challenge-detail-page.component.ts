@@ -241,13 +241,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       }
     | undefined
   >(() => {
-    const latestVersion = this.versionsResource.error()
-      ? undefined
-      : this.versionsResource.value()?.[0];
+    const versions = this.versionsResource.error() ? undefined : this.versionsResource.value();
+    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
+    // The history does not promise an order: take the catalog's current version, else the newest.
+    const latestVersion =
+      versions?.find(version => version.versionNumber === catalog?.currentVersion) ??
+      [...(versions ?? [])].sort((left, right) => right.versionNumber - left.versionNumber)[0];
     if (!latestVersion || this.openingResource.isLoading()) {
       return undefined;
     }
-    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
     return {
       title: latestVersion.title,
       description: latestVersion.description ?? '',
