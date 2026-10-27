@@ -362,8 +362,9 @@ export class AuthService {
     return this.http.post<void>(API.passwordResetConfirm, body, { context: skipErrorToast() });
   }
 
+  /** The change-password form (gate page and profile drawer) explains its failure. */
   changePassword(body: PasswordChangeRequest): Observable<void> {
-    return this.http.post<void>(API.passwordChange, body);
+    return this.http.post<void>(API.passwordChange, body, { context: skipErrorToast() });
   }
 
   patchOnboarding(body: OnboardingRequest): Observable<void> {
