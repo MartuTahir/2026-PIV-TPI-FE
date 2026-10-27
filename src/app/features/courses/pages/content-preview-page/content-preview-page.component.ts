@@ -187,6 +187,8 @@ export class ContentPreviewPageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    // The page shows its own error state when the list fails: no global toast.
+    { quiet: true },
   );
 
   /** The file to show once it is uploaded, or the YouTube or Vimeo video; links have no viewer. */
