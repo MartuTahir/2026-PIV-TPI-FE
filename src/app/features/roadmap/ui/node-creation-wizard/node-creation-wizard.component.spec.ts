@@ -522,12 +522,12 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     component.name.set('Quiz de punteros');
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
-    component.difficultyValue = 'ADVANCED';
+    component.difficultyValue = 'hard';
     component.create();
 
     expect(result?.node.type).toBe('theoretical-challenge');
     expect(result?.node.challengeId).toBe('11111111-1111-1111-1111-111111111111');
-    expect(result?.node.difficulty).toBe('ADVANCED');
+    expect(result?.node.difficulty).toBe('hard');
     expect(result?.node.resourceUrl).toBeUndefined();
     expect(result?.node.isMandatory).toBe(true);
   });

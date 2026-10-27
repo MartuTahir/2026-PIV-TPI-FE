@@ -46,6 +46,7 @@ import {
   type SectionResource,
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -138,6 +139,7 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
@@ -167,7 +169,9 @@ export class SectionResourcesContainerComponent {
   readonly challengeNodes = computed<readonly Activity[]>(() =>
     (this.unit()?.activities ?? []).filter(
       node =>
-        (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') &&
+        (node.type === 'theoretical-challenge' ||
+          node.type === 'practical-challenge' ||
+          node.type === 'boss') &&
         !!node.challengeId,
     ),
   );
@@ -431,13 +435,24 @@ export class SectionResourcesContainerComponent {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
-    this.attempts.open({
-      courseId: this.courseCohortId(),
-      nodeId: node.id,
-      challengeId: node.challengeId,
-      nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
-      sectionId: unit.id,
-      livesPolicy: node.livesPolicy,
+    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+      this.attempts.open({
+        courseId: this.courseCohortId(),
+        nodeId: node.id,
+        challengeId: node.challengeId!,
+        nodeType,
+        sectionId: unit.id,
+        livesPolicy: node.livesPolicy,
+      });
+    };
+    if (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') {
+      open(node.type);
+      return;
+    }
+    this.challenges.getChallenge(node.challengeId).subscribe({
+      next: challenge =>
+        open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      error: () => open('theoretical-challenge'),
     });
   }
 

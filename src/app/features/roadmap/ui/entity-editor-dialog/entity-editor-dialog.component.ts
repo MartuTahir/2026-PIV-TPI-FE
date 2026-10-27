@@ -61,6 +61,7 @@ import { ContentPreviewComponent } from '../../../courses/ui/content-preview/con
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -69,9 +70,11 @@ import {
   type ChallengePoolItem,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
 import {
   ICON_KEYS,
-  XP_BY_DIFFICULTY,
+  BASE_DIFFICULTIES,
+  FALLBACK_XP_BY_DIFFICULTY,
   type Difficulty,
   type IconKey,
   type ItemEffect,
@@ -363,6 +366,16 @@ export class EntityEditorDialogComponent implements OnInit {
    * store other per-course parameters yet, and the retries belong to the Motor (P-23).
    */
   readonly initialDifficulty = input<Difficulty | undefined>(undefined);
+  /** Effective PAR-01 options of the cohort. */
+  readonly difficultyOptionsInput = input<readonly DifficultyOption[]>([
+    { key: 'easy', xp: 100 },
+    { key: 'medium', xp: 250 },
+    { key: 'hard', xp: 500 },
+  ]);
+  /** PAR-13 retry ceiling of the cohort, or null when unknown. */
+  readonly maxRetries = input<number | null>(null);
+  /** PAR-20 default for an exam, already in minutes, or null when unknown. */
+  readonly defaultExamTimeLimitMinutes = input<number | null>(null);
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
@@ -465,7 +478,7 @@ export class EntityEditorDialogComponent implements OnInit {
   // Filters of the challenge list: name, modality and difficulty.
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
-  readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeDifficultyFilter = signal<Difficulty>('ALL');
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -756,7 +769,7 @@ export class EntityEditorDialogComponent implements OnInit {
     const read = (title: string, body: string): string =>
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
-    if (!this.isChallengeType()) return '';
+    if (!this.supportsChallengeConfig()) return '';
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -918,12 +931,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly challengeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
-      challenge => ({
-        value: challenge.challengeId,
-        label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
-      }),
-    );
+    const catalog = this.isExam() ? this.challengeCatalog() : this.challengePoolChoices();
+    const options: GenericSelectOption[] = catalog.challenges.map(challenge => ({
+      value: challenge.challengeId,
+      label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
+    }));
     // Only the challenge the node was saved with: a choice of the other modality is cleared by
     // changeNodeType, so it can never come back here.
     const current = this.challengeId();
@@ -998,7 +1010,11 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleIds.set([...this.initialRuleIds()]);
     this.ruleMode.set(this.initialRuleMode());
 
-    this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+    this.difficulty.set(
+      this.initialDifficulty()
+        ? toNodeDifficulty(this.initialDifficulty())
+        : (this.difficultyOptionsInput()[0]?.key ?? 'medium'),
+    );
     if (this.isNew()) {
       // Every new node opens now and closes a week later; each bound is editable and a value
       // already provided by the host wins.
@@ -1024,6 +1040,9 @@ export class EntityEditorDialogComponent implements OnInit {
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+      this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+    }
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1048,8 +1067,9 @@ export class EntityEditorDialogComponent implements OnInit {
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
-        if (difficulty !== undefined && this.difficulty() !== difficulty) {
-          this.difficulty.set(difficulty);
+        if (difficulty !== undefined) {
+          const normalized = toNodeDifficulty(difficulty);
+          if (this.difficulty() !== normalized) this.difficulty.set(normalized);
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled ? initialUsesAi : false;
@@ -1448,11 +1468,23 @@ export class EntityEditorDialogComponent implements OnInit {
     return isChallengeType(this.nodeType());
   }
 
+  /** Challenge or exam: both carry the node-level challenge configuration. */
+  supportsChallengeConfig(): boolean {
+    return this.isChallengeType() || this.nodeType() === 'boss';
+  }
+
+  /** An exam is the Motor exam flag over the linked challenge. */
+  isExam(): boolean {
+    return this.nodeType() === 'boss';
+  }
+
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
-    this.nodeType.set(
-      challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-    );
+    if (!this.isExam()) {
+      this.nodeType.set(
+        challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      );
+    }
     this.challengeId.set(challenge.challengeId);
     // A pick from the list closes it: the choice shows as the summary row.
     this.choosingAnotherChallenge.set(false);
@@ -1460,7 +1492,7 @@ export class EntityEditorDialogComponent implements OnInit {
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,
     );
-    if (match) this.difficulty.set(match.difficulty);
+    if (match) this.difficulty.set(toNodeDifficulty(match.difficulty));
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
   }
@@ -1476,7 +1508,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
-    if (this.isChallengeType()) return !!this.challengeId();
+    if (this.supportsChallengeConfig()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
   });
 
@@ -1541,11 +1573,29 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.i18n.t('entityEditor.windowOrder');
   });
 
-  /** Attempts override typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  /** Attempts override typed by the teacher: a whole number within PAR-13, or nothing. */
+  readonly retriesError = computed(() => {
+    const invalid = this.countError(this.allowedRetriesField());
+    if (invalid) return invalid;
+    const max = this.maxRetries();
+    const typed = countOf(this.allowedRetriesField());
+    if (max !== null && typed != null && typed > max) {
+      this.i18n.lang();
+      return this.i18n.t('entityEditor.retriesMax', { max });
+    }
+    return '';
+  });
 
-  /** Time limit typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+  /** Time limit typed by the teacher; an exam always needs one. */
+  readonly timeLimitError = computed(() => {
+    const invalid = this.countError(this.timeLimitField());
+    if (invalid) return invalid;
+    if (this.isExam() && !this.timeLimitField().trim()) {
+      this.i18n.lang();
+      return this.i18n.t('entityEditor.examTimeRequired');
+    }
+    return '';
+  });
 
   /**
    * Why the form still cannot be saved, for the footer: a field of any tab says it right next to
@@ -1560,7 +1610,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.windowError()) return this.windowError();
     if (this.retriesError()) return this.retriesError();
     if (this.timeLimitError()) return this.timeLimitError();
-    if (this.isChallengeType() && !this.challengeId()) {
+    if (this.supportsChallengeConfig() && !this.challengeId()) {
       return this.i18n.t('challengePool.required');
     }
     return '';
@@ -1574,6 +1624,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.nodeType.set(type);
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
+    if (type === 'boss') {
+      this.livesPolicy.set('STANDARD');
+      if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+        this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+      }
+    }
     // Another challenge (or none) now decides the retries the node can inherit.
     this.challengeSelected.emit(restoredId);
   }
@@ -1659,17 +1715,28 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Difficulty the teacher can change: it decides the XP the node awards. */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
-      value,
-      label: this.i18n.t(`entityEditor.difficulties.${value}`),
+    return this.difficultyOptionsInput().map(option => ({
+      value: option.key,
+      label: this.difficultyLabel(option.key),
     }));
   });
+
+  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  difficultyLabel(key: string): string {
+    const normalized =
+      key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
+    const base: readonly string[] = BASE_DIFFICULTIES;
+    if (base.includes(normalized)) return this.i18n.t(`entityEditor.difficulties.${normalized}`);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
 
   get difficultyValue(): string {
     return this.difficulty();
   }
   set difficultyValue(value: string) {
-    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
+    if (this.difficultyOptionsInput().some(option => option.key === value)) {
+      this.difficulty.set(value);
+    }
   }
 
   // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
@@ -1999,8 +2066,11 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
-  /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
-  readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+  /** XP the node gives by the selected difficulty, or the base fallback while loading. */
+  readonly difficultyXp = computed(() => {
+    const option = this.difficultyOptionsInput().find(entry => entry.key === this.difficulty());
+    return option?.xp ?? FALLBACK_XP_BY_DIFFICULTY[this.difficulty()] ?? 0;
+  });
 
   /**
    * Hands the current choices to the challenge creation form; nothing is saved here. The node name
@@ -2008,7 +2078,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * the challenge first and name the node afterwards.
    */
   readonly canAuthorChallenge = computed(
-    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
+    () => this.kind() === 'node' && this.supportsChallengeConfig() && this.canCreateChallenge(),
   );
 
   requestNewChallenge(): void {
@@ -2094,12 +2164,14 @@ export class EntityEditorDialogComponent implements OnInit {
       ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
       ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
       rule: this.sendsRule() ? this.ruleTree() : undefined,
-      difficulty: this.isChallengeType() ? this.difficulty() : undefined,
+      difficulty: this.supportsChallengeConfig() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
-      allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
-      timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
+      allowedRetries: this.supportsChallengeConfig()
+        ? countOf(this.allowedRetriesField())
+        : undefined,
+      timeLimitMinutes: this.supportsChallengeConfig() ? countOf(this.timeLimitField()) : undefined,
+      allowedItemEffects: this.supportsChallengeConfig() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };

@@ -20312,7 +20312,7 @@
       "theory": "Reading material with an external link, with no assessment or XP.",
       "theoretical-challenge": "Theoretical questions; it needs a challenge from the Engine catalog.",
       "practical-challenge": "Practical exercise; it needs a challenge from the Engine catalog.",
-      "boss": "Closing challenge (not selectable in the assistant).",
+      "boss": "Exam: runs a catalog challenge and withholds results until it closes.",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
     "difficulty": {
@@ -20782,6 +20782,8 @@
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
+    "retriesMax": "The course retry ceiling is {{ max }}.",
+    "examTimeRequired": "An exam needs a time limit greater than 0.",
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",

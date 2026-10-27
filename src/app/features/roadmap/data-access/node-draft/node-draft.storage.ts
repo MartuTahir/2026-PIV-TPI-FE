@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 
 import {
-  DIFFICULTIES,
   ITEM_EFFECTS,
   type ItemEffect,
   ICON_KEYS,
@@ -214,7 +213,7 @@ function isNodeType(value: unknown): value is NodeType {
 }
 
 function isDifficulty(value: unknown): value is Difficulty {
-  return isOneOf(DIFFICULTIES, value);
+  return typeof value === 'string' && /^[\p{L}][\p{L}0-9_]{0,31}$/u.test(value);
 }
 
 function isLivesPolicy(value: unknown): value is LivesPolicy {

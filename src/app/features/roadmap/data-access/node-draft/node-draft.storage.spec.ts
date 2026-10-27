@@ -107,7 +107,7 @@ describe('NodeDraftStorage', () => {
   it('drops a draft whose difficulty is not one the editor knows', () => {
     sessionStorage.setItem(
       NODE_DRAFT_KEY,
-      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'IMPOSSIBLE' } }),
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'bad key!' } }),
     );
 
     expect(storage.take(DRAFT.unitId)).toBeNull();

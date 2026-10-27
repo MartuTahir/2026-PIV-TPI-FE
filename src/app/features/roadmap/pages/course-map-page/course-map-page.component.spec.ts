@@ -30,6 +30,8 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   BackendGraphNodeType,
   BackendGraphView,
@@ -205,6 +207,16 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         {
           provide: ChallengePoolStore,
           useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+        },
+        {
+          provide: CourseParametersStore,
+          useValue: {
+            difficultyOptions: signal(BASE_DIFFICULTY_OPTIONS),
+            maxRetries: signal(5),
+            examTimeLimitMinutes: signal(60),
+            xpOf: (key: string): number | null =>
+              BASE_DIFFICULTY_OPTIONS.find(option => option.key === key)?.xp ?? null,
+          },
         },
       ],
     }).compileComponents();

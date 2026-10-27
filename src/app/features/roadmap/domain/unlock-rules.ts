@@ -276,7 +276,9 @@ function nodeGateReason(
   completed: ReadonlySet<string>,
 ): NodeBlockReason | null {
   const isChallenge =
-    activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge';
+    activity.type === 'theoretical-challenge' ||
+    activity.type === 'practical-challenge' ||
+    activity.type === 'boss';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
   if (isChallenge && progress.currentLives <= 0) return 'no_lives';

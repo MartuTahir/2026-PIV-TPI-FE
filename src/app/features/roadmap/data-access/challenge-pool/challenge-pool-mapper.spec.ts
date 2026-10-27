@@ -86,7 +86,7 @@ describe('challenge-pool-mapper', () => {
         ]),
       );
 
-      expect(items[0].difficulty).toBe('MEDIUM');
+      expect(items[0].difficulty).toBe('IMPOSSIBLE');
     });
 
     it('reads an empty envelope as no challenges', () => {

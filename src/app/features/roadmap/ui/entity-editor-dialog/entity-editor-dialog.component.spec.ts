@@ -1105,10 +1105,10 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(text()).toContain('250 XP');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
-    expect(res.difficulty).toBe('MEDIUM');
-    component.difficultyValue = 'ADVANCED';
+    expect(res.difficulty).toBe('medium');
+    component.difficultyValue = 'hard';
     fixture.detectChanges();
-    expect(saved().difficulty).toBe('ADVANCED');
+    expect(saved().difficulty).toBe('hard');
     // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
     for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
       expect(key in res).toBe(false);
@@ -1498,6 +1498,8 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     fixture.componentRef.setInput('kind', 'node');
     fixture.componentRef.setInput('initialTitle', 'Final');
     fixture.componentRef.setInput('initialNodeType', 'boss');
+    fixture.componentRef.setInput('initialChallengeId', '22222222-2222-2222-2222-222222222222');
+    fixture.componentRef.setInput('initialTimeLimitMinutes', 30);
     fixture.componentRef.setInput('isNew', false);
     fixture.componentRef.setInput('ruleCandidates', [
       { id: 'a', name: 'Nodo a', blocked: false },

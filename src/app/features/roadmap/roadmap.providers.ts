@@ -5,6 +5,7 @@ import { HttpBadgesAdapter } from './data-access/badges-http/http-badges.adapter
 import { BankDataPort } from './data-access/bank/bank-data.port';
 import { InMemoryBankAdapter } from './data-access/bank/in-memory-bank.adapter';
 import { ChallengePoolStore } from './data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from './data-access/course-parameters/course-parameters.store';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
@@ -65,4 +66,5 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   ...ROADMAP_DATA_PROVIDERS,
   RoadmapStore,
   ChallengePoolStore,
+  CourseParametersStore,
 ];

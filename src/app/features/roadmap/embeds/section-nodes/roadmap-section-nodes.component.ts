@@ -53,6 +53,7 @@ import {
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import {
   type NodeDraft,
@@ -79,7 +80,7 @@ import {
   prerequisiteModeOf,
   sectionPath,
   withSubsections,
-  XP_BY_DIFFICULTY,
+  BASE_DIFFICULTIES,
 } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, describeRuleTree, flatRule, isRuleGroup } from '../../domain/rule-tree';
 import {
@@ -108,7 +109,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
-import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -279,6 +280,8 @@ export class RoadmapSectionNodesComponent {
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort. */
+  readonly courseParameters = inject(CourseParametersStore);
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly marketOffers = this.marketCatalog.catalogResource(
     () => this.store.courseCohortId() ?? undefined,
@@ -1098,6 +1101,23 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
+  /** Motor authoring value for a PAR-01 key; a custom key has no base equivalent. */
+  motorDifficultyOf(key: string | undefined): 'BASIC' | 'MEDIUM' | 'ADVANCED' | null {
+    if (key === 'easy') return 'BASIC';
+    if (key === 'medium') return 'MEDIUM';
+    if (key === 'hard') return 'ADVANCED';
+    return null;
+  }
+
+  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  difficultyLabel(key: string): string {
+    const normalized =
+      key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
+    const base: readonly string[] = BASE_DIFFICULTIES;
+    if (base.includes(normalized)) return this.i18n.t(`roadmapLabels.difficulty.${normalized}`);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
+
   /** Second line of a row: what the resource is, then what the node asks of the student. */
   detailsOf(row: NodeRow): string {
     this.i18n.lang();
@@ -1120,8 +1140,8 @@ export class RoadmapSectionNodesComponent {
     if (node.difficulty) {
       parts.push(
         this.i18n.t('courseBuilder.xp', {
-          label: DIFFICULTY_LABEL[node.difficulty],
-          xp: XP_BY_DIFFICULTY[node.difficulty],
+          label: this.difficultyLabel(node.difficulty),
+          xp: this.courseParameters.xpOf(node.difficulty) ?? 0,
         }),
       );
     }
@@ -1445,11 +1465,11 @@ export class RoadmapSectionNodesComponent {
           queryParams: {
             // E-13: the node name never becomes the challenge title.
             description: draft.form.description || null,
-            difficulty: draft.form.difficulty ?? null,
+            difficulty: this.motorDifficultyOf(draft.form.difficulty) ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
             ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
             ...context,
-            ...(draft.nodeId
+            ...(draft.nodeId && draft.form.nodeType !== 'boss'
               ? {
                   type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
                 }

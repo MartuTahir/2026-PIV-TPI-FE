@@ -79,20 +79,16 @@ export const ICON_KEYS = [
 // Google Drive, OneDrive, etc.), never a file of its own.
 export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
 
-// PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
-export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
-/** Runtime values of {@link Difficulty}, for validating untrusted data. */
-export const DIFFICULTIES = [
-  'BASIC',
-  'MEDIUM',
-  'ADVANCED',
-] as const satisfies readonly Difficulty[];
-// Single source of truth for XP by difficulty — used both by the editor (to show the
-// teacher how much the challenge will be worth) and by the student's map (to actually award it).
-export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
-  BASIC: 100,
-  MEDIUM: 250,
-  ADVANCED: 500,
+// PAR-01: the difficulty key configured for the cohort (easy, medium, hard or a custom key).
+// The effective XP comes from the course parameters endpoint; this fallback keeps the editor
+// usable while it loads or when the endpoint is unavailable.
+export type Difficulty = string;
+/** Base PAR-01 keys accepted by the Motor. */
+export const BASE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export const FALLBACK_XP_BY_DIFFICULTY: Record<string, number> = {
+  easy: 100,
+  medium: 250,
+  hard: 500,
 };
 
 // Description the student sees on the map when the teacher leaves the field empty — the

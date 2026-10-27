@@ -1904,7 +1904,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       title: 'Parcial',
       description: 'Primer parcial',
       nodeType: 'theoretical-challenge',
-      difficulty: 'MEDIUM',
+      difficulty: 'medium',
     });
 
     const saved = saveDraft.mock.calls[0]?.[0];
@@ -1914,7 +1914,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       title: 'Parcial',
       description: 'Primer parcial',
       nodeType: 'theoretical-challenge',
-      difficulty: 'MEDIUM',
+      difficulty: 'medium',
     });
     expect(component.editing()).not.toBeNull();
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);

@@ -48,7 +48,7 @@ export type BackendIconKey =
   | 'GENERIC_SKULL';
 
 /** Difficulty as the backend stores it (T-41.2; XP is computed by the Motor). */
-export type BackendDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+export type BackendDifficulty = string;
 
 /** External material type as the backend stores it (T-41.2, lowercase wire). */
 export type BackendResourceType = 'pdf' | 'video' | 'ppt';

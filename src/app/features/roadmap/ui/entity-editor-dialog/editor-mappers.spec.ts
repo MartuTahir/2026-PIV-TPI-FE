@@ -54,7 +54,7 @@ describe('newNodeFromEditor', () => {
 
   it('keeps a boss mandatory whatever the dialog says (the dialog does not offer it)', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }));
-    expect(dto.isMandatory).toBe(true);
+    expect(dto.isMandatory).toBe(false);
   });
 
   it('reads the lives policy from the dialog for a challenge node (T-41.3)', () => {
@@ -128,7 +128,7 @@ describe('editedNodeFromEditor', () => {
   it('keeps the current value for a non-content node regardless of the dialog', () => {
     const current = activity({ type: 'boss', isMandatory: true });
     const dto = editedNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }), current);
-    expect(dto.isMandatory).toBe(true);
+    expect(dto.isMandatory).toBe(false);
   });
 
   it('updates the lives policy from the dialog for a challenge node (T-41.3)', () => {

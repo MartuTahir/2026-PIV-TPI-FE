@@ -34,6 +34,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
 import { sectionPath, unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   Activity,
   Difficulty,
@@ -573,6 +574,8 @@ export class CourseMapPageComponent {
     return id ? ['/courses', id, 'general'] : ['/courses'];
   });
   readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort. */
+  readonly courseParameters = inject(CourseParametersStore);
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly marketOffers = this.marketCatalog.catalogResource(
     () => this.store.courseCohortId() ?? undefined,

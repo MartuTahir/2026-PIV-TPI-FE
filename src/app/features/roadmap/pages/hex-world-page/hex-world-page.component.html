@@ -538,7 +538,7 @@
                 {{ NODE_TYPE_LABEL[a.type] | t }}
               }
               @if (a.difficulty) {
-                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                · {{ difficultyLabel(a.difficulty) }}
               }
             </p>
           }

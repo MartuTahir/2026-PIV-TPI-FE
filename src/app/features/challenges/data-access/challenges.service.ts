@@ -177,6 +177,11 @@ export class ChallengesService {
    * Academic content (title, instructions, material) must be read from the
    * version history or the list, never from this endpoint.
    */
+  /** Reads the identity and type of a challenge, for callers that only need its modality. */
+  getChallenge(id: string, options?: RequestOptions): Observable<ChallengeCatalog> {
+    return this.httpService.get<ChallengeCatalog>(`${this.endpoint}/${id}`, options);
+  }
+
   getChallengeResource(
     idFn: () => string | undefined,
   ): HttpResourceRef<ChallengeCatalog | undefined> {

@@ -104,6 +104,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type AttemptFeedbackSummary,
@@ -276,6 +277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  private challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
@@ -548,6 +550,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
+
+  /** Label of a PAR-01 difficulty key; custom keys read as the admin named them. */
+  difficultyLabel(key: string): string {
+    this.i18n.lang();
+    const known = DIFFICULTY_LABEL[key];
+    if (known) return this.i18n.t(known);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
 
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
@@ -2009,6 +2019,38 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
   }
 
+  /** Opens the Motor attempt, resolving the real modality of an exam from its challenge. */
+  private startChallengeAttempt(t: ModulePlaced, activity: Activity): void {
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.countedAttempts.update(current => {
+      const next = new Map(current);
+      next.delete(t.moduleId);
+      return next;
+    });
+    this.countedAttemptReads.delete(t.moduleId);
+    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+      this.challengeAttempts.open({
+        courseId: this.aid(),
+        nodeId: t.moduleId,
+        challengeId: activity.challengeId!,
+        nodeType,
+        sectionId: this.activeUnitId(),
+        livesPolicy: activity.livesPolicy,
+      });
+    };
+    if (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') {
+      open(activity.type);
+      return;
+    }
+    this.challenges.getChallenge(activity.challengeId!).subscribe({
+      next: challenge =>
+        open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      // A failed read cannot tell the modality: the exam is a challenge, so theoretical is the safe default.
+      error: () => open('theoretical-challenge'),
+    });
+  }
+
   openChallenge(t: ModulePlaced): void {
     this.audio.playClick();
     if (this.isStudentSession()) {
@@ -2022,32 +2064,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(t.moduleId);
     if (
       activity &&
-      (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
+      (activity.type === 'practical-challenge' ||
+        activity.type === 'theoretical-challenge' ||
+        activity.type === 'boss') &&
       activity.challengeId
     ) {
-      // Real challenge: save the character pose before opening the attempt so
-      // returning to the island places the student back at this tower.
-      const pose = this.world3d.characterPose?.();
-      if (pose) {
-        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
-      }
-      // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
-      // this same tab. Towers without a real challengeId keep the local quiz below.
-      // Returning from any real challenge must read its latest state, not the pre-launch cache.
-      this.countedAttempts.update(current => {
-        const next = new Map(current);
-        next.delete(t.moduleId);
-        return next;
-      });
-      this.countedAttemptReads.delete(t.moduleId);
-      this.challengeAttempts.open({
-        courseId: this.aid(),
-        nodeId: t.moduleId,
-        challengeId: activity.challengeId,
-        nodeType: activity.type,
-        sectionId: this.activeUnitId(),
-        livesPolicy: activity.livesPolicy,
-      });
+      this.startChallengeAttempt(t, activity);
       return;
     }
     this.challenge.set(t);

@@ -20133,6 +20133,11 @@
       "boss": "Examen final",
       "milestone": "Hito"
     },
+    "difficulty": {
+      "easy": "Básica",
+      "medium": "Media",
+      "hard": "Avanzada"
+    },
     "livesPolicy": {
       "STANDARD": "Común (exige vidas)",
       "RECOVERY": "Recuperación de vida",
@@ -20312,13 +20317,16 @@
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
       "theoretical-challenge": "Preguntas teóricas; requiere un desafío del catálogo del Motor.",
       "practical-challenge": "Ejercicio práctico; requiere un desafío del catálogo del Motor.",
-      "boss": "Desafío de cierre (no seleccionable en el asistente).",
+      "boss": "Examen: se rinde con un desafío del catálogo y resultados ocultos hasta el cierre.",
       "milestone": "Marca de avance (no seleccionable en el asistente)."
     },
     "difficulty": {
       "BASIC": "Básico",
       "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "ADVANCED": "Avanzado",
+      "easy": "Básico",
+      "medium": "Intermedio",
+      "hard": "Avanzado"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
     "sectionQuestion": "¿Dónde va el nodo?",
@@ -20782,10 +20790,15 @@
     "timeLimit": "Tiempo límite (minutos)",
     "timeLimitHint": "Vacío = sin límite de tiempo.",
     "countInvalid": "Poné un número entero de 0 o más.",
+    "retriesMax": "El máximo de reintentos del curso es {{ max }}.",
+    "examTimeRequired": "Un examen necesita un tiempo límite mayor a 0.",
     "difficulties": {
       "BASIC": "Básica",
       "MEDIUM": "Media",
-      "ADVANCED": "Avanzada"
+      "ADVANCED": "Avanzada",
+      "easy": "Básica",
+      "medium": "Media",
+      "hard": "Avanzada"
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Escribís o pegás una página web con vista previa y, al guardarla, queda enlazada a esta lectura.",

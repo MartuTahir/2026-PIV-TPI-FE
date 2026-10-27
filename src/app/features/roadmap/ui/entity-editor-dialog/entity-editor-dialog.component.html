@@ -191,7 +191,7 @@
             />
           }
 
-          @if (kind() === 'node' && (isChallengeType() || nodeType() === 'boss')) {
+          @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="field field-full icon-field">
               {{ 'entityEditor.icon' | t }}
               <div class="icon-options">
@@ -439,7 +439,7 @@
           />
         }
 
-        @if (kind() === 'node' && isChallengeType()) {
+        @if (kind() === 'node' && supportsChallengeConfig()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
             @if (archivedChallengeChosen()) {
@@ -727,7 +727,7 @@
           </div>
         </fieldset>
 
-        @if (isChallengeType()) {
+        @if (supportsChallengeConfig()) {
           <fieldset class="editor-section">
             <legend>
               <span>{{ 'entityEditor.sections.challengeLimits' | t }}</span>
@@ -765,7 +765,7 @@
           </fieldset>
         }
 
-        @if (isChallengeType() || nodeType() === 'boss') {
+        @if (supportsChallengeConfig()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
             <generic-select
@@ -821,7 +821,7 @@
           }
         }
 
-        @if (isChallengeType()) {
+        @if (supportsChallengeConfig()) {
           <fieldset class="editor-section">
             <legend>
               <span>{{ 'entityEditor.allowedItems' | t }}</span>
@@ -844,10 +844,10 @@
           </fieldset>
         }
 
-        @if (isChallengeType() || nodeType() === 'theory' || !isNew()) {
+        @if (supportsChallengeConfig() || nodeType() === 'theory' || !isNew()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.availabilityState' | t }}</legend>
-            @if (isChallengeType()) {
+            @if (supportsChallengeConfig()) {
               <generic-checkbox
                 [label]="'entityEditor.challengeMandatory' | t"
                 [description]="'entityEditor.challengeMandatoryHint' | t"
