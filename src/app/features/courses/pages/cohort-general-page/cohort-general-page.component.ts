@@ -15,6 +15,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -864,7 +865,23 @@ export class CohortGeneralPageComponent {
       this.bulkExpanded.set(true);
     }
     if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
-      this.assistantOpen.set(true);
+      // A link can open the node assistant. It is used once, when the cohort tells whether the
+      // user can write, and leaves the URL so a reload does not open the assistant again.
+      let handled = false;
+      effect(() => {
+        if (handled || !this.facade.cohort()) return;
+        handled = true;
+        const canWrite = this.canWrite();
+        untracked(() => {
+          if (canWrite) this.assistantOpen.set(true);
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { action: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          });
+        });
+      });
     }
 
     effect(() => {

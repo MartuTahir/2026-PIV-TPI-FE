@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
-import { expect, vi } from 'vitest';
+import { expect, vi, type MockInstance } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
@@ -352,6 +352,43 @@ describe('CohortGeneralPageComponent', () => {
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
   }, 60000);
+
+  describe('node assistant opened from a link', () => {
+    function recreate(): MockInstance<Router['navigate']> {
+      fixture.destroy();
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ action: 'add-resource' });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture = TestBed.createComponent(CohortGeneralPageComponent);
+      fixture.detectChanges();
+      return navigate;
+    }
+
+    it('opens it once for a professor and takes the action out of the URL', () => {
+      const navigate = recreate();
+
+      expect(fixture.componentInstance.assistantOpen()).toBe(true);
+      expect(navigate).toHaveBeenCalledWith([], {
+        relativeTo: TestBed.inject(ActivatedRoute),
+        queryParams: { action: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    it('does not open it for a student, and still cleans the URL', () => {
+      facade.setCohort({ ...mockCohort, professorRole: undefined });
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      const navigate = recreate();
+
+      expect(fixture.componentInstance.assistantOpen()).toBe(false);
+      expect(navigate).toHaveBeenCalled();
+    });
+  });
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
