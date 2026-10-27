@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { valueOr } from '../../../core/http';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   CloneCourseCohortRequest,
@@ -47,9 +48,14 @@ export class CohortFacade {
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
   private readonly codeOverrides = signal<Record<string, string>>({});
 
+  /** The current page, or undefined while it has none: `value()` throws while the GET failed. */
+  private readonly cohortsPage = computed<CourseCohortPageResponse | undefined>(() =>
+    valueOr(this.cohortsResource, undefined),
+  );
+
   /** List of cohort items for the current page and filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
-    const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
+    const data = this.cohortsPage();
     const list = data?.content ?? [];
     const overrides = this.codeOverrides();
     if (Object.keys(overrides).length === 0) {
@@ -67,12 +73,12 @@ export class CohortFacade {
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {
-    return this.cohortsResource.value()?.totalElements ?? 0;
+    return this.cohortsPage()?.totalElements ?? 0;
   });
 
   /** Total number of pages available. */
   readonly totalPages = computed<number>(() => {
-    return this.cohortsResource.value()?.totalPages ?? 0;
+    return this.cohortsPage()?.totalPages ?? 0;
   });
 
   /** Whether the cohort query is currently loading. */
