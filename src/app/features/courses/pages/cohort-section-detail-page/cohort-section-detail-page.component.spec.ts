@@ -65,7 +65,7 @@ class SectionsServiceStub {
     return this.sectionResource as unknown as HttpResourceRef<SectionResponse | undefined>;
   }
 
-  listCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
+  listAllCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
     return this.listResource as unknown as HttpResourceRef<{ content: SectionResponse[] }>;
   }
 

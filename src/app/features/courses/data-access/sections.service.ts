@@ -1,6 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
-import { EMPTY, Observable, expand, reduce } from 'rxjs';
+import { Injectable, ResourceRef, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
@@ -104,6 +105,51 @@ export class SectionsService {
       },
       { parse: normalizeSectionPage },
     );
+  }
+
+  /**
+   * Every section of a cohort as one page, walking all the pages (the backend caps a page at 50),
+   * so a cohort with more sections does not lose the ones past the first page. It reloads with the
+   * other section lists. Must be called in an injection context.
+   *
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   */
+  listAllCohortSections(
+    courseCohortId: () => string | undefined,
+  ): ResourceRef<SectionPageResponse | undefined> {
+    return rxResource({
+      params: () => {
+        const id = courseCohortId();
+        return id ? { id, revision: this.listingRevision() } : undefined;
+      },
+      stream: ({ params }) => {
+        const page = (index: number): Observable<SectionPageResponse> =>
+          this.httpService
+            .get<unknown>(
+              `/course/course-cohorts/${params.id}/sections?page=${index}&size=${SECTIONS_PAGE_SIZE}`,
+            )
+            .pipe(map(normalizeSectionPage));
+        return page(0).pipe(
+          expand(response =>
+            response.page + 1 < response.totalPages ? page(response.page + 1) : EMPTY,
+          ),
+          reduce(
+            (all, response): SectionPageResponse => ({
+              ...response,
+              page: 0,
+              content: [...all.content, ...response.content],
+            }),
+            {
+              content: [],
+              page: 0,
+              size: SECTIONS_PAGE_SIZE,
+              totalElements: 0,
+              totalPages: 0,
+            } as SectionPageResponse,
+          ),
+        );
+      },
+    });
   }
 
   /**

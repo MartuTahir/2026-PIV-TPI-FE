@@ -1,4 +1,5 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
@@ -262,5 +263,24 @@ describe('SectionsService', () => {
     service.getAllActiveSections('cohort-1').subscribe(sections => (result = sections));
 
     expect(result.map(s => s.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reads every page of the sections as one resource', async () => {
+    http.getResponses.set(
+      '/course/course-cohorts/cohort-1/sections?page=0&size=50',
+      of({ content: [section('a', 0)], page: 0, size: 50, totalElements: 2, totalPages: 2 }),
+    );
+    http.getResponses.set(
+      '/course/course-cohorts/cohort-1/sections?page=1&size=50',
+      of({ content: [section('b', 1)], page: 1, size: 50, totalElements: 2, totalPages: 2 }),
+    );
+
+    const all = TestBed.runInInjectionContext(() =>
+      service.listAllCohortSections(() => 'cohort-1'),
+    );
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(all.value()?.content.map(item => item.id)).toEqual(['a', 'b']);
   });
 });
