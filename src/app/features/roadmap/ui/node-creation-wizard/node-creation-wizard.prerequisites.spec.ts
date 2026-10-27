@@ -152,7 +152,8 @@ describe('NodeCreationWizardComponent («Prerrequisitos» step)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.prerequisiteSummary()).toBe(
-      'Punteros y (Memoria o Intro) · ≥ 50 XP',
+      // The minimum belongs to the OR group, so it reads inside its parentheses (b3ee16e36).
+      'Punteros y (Memoria o Intro · ≥ 50 XP)',
     );
     expect(text(fixture)).toContain('2 elementos agregados a «Subgrupo 1».');
     expect(emitted(fixture)?.rule).toEqual({
