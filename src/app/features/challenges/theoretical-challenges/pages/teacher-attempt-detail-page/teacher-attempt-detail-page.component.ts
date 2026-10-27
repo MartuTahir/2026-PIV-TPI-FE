@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Observable, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, concat, of, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
@@ -22,12 +22,11 @@ import {
   GenericInput,
   GenericPageLoading,
   GenericTextarea,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { ApiError, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
@@ -38,11 +37,7 @@ import {
   buildTeacherReview,
 } from '../../data-access/teacher-attempt-review';
 import { TeacherAttemptReviewService } from '../../data-access/teacher-attempt-review.service';
-import {
-  PassingCrossing,
-  PreviewQuestion,
-  previewTotalGrade,
-} from '../../data-access/total-grade-preview';
+import { PreviewQuestion, previewTotalGrade } from '../../data-access/total-grade-preview';
 import {
   GradeScale,
   formatCents,
@@ -92,13 +87,12 @@ export const studentNameOf = (state: unknown): string | null => {
   return typeof name === 'string' && name.trim() !== '' ? name : null;
 };
 
-/** The line the preview shows: from and to in the scale, the difference and the approval change. */
+/** The line the preview shows: from and to in the scale, and the difference. */
 interface PreviewLine {
   /** Null on the first correction: there is no grade yet to compare with. */
   readonly from: number | null;
   readonly to: number;
   readonly delta: number;
-  readonly passing: PassingCrossing;
 }
 
 /**
@@ -137,7 +131,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
 @Component({
   selector: 'app-teacher-attempt-detail-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -146,304 +140,303 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
     GenericInput,
     GenericPageLoading,
     GenericTextarea,
-    GenericTitle,
     StatementViewComponent,
     TPipe,
   ],
   template: `
-    <main class="teacher-page">
-      <app-back-link [to]="backHref()" [label]="'teacherAttempt.back' | t" />
-      <header class="header">
-        <generic-title [level]="1">{{ 'teacherAttempt.title' | t }}</generic-title>
-      </header>
-
-      <generic-page-loading
-        [title]="'teacherAttempt.loading' | t"
-        [level]="2"
-        [loading]="review.isLoading()"
-      />
-      @if (review.isLoading()) {
-        <!-- The page loading above covers the first load. -->
-      } @else if (review.error()) {
-        <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
-          <p>{{ 'teacherAttempt.loadError' | t }}</p>
-          <generic-button variant="ghost" (click)="review.reload()">
-            {{ 'teacherAttempt.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (current(); as data) {
-        <section class="summary" aria-labelledby="teacher-summary">
-          <h2 id="teacher-summary" class="visually-hidden">
-            {{ 'teacherAttempt.summary' | t }}
-          </h2>
-          <p class="student">
-            <strong>{{ 'teacherAttempt.student' | t }}:</strong>
-            {{ studentName || ('teacherAttempt.studentUnknown' | t) }}
-            @if (data.status; as status) {
-              <generic-badge tone="neutral" appearance="outline" size="sm">
-                {{ 'teacherAttempt.status.' + status | t }}
-              </generic-badge>
-            }
-          </p>
-          <p class="grade">
-            <span>{{ 'teacherAttempt.effectiveGrade' | t }}</span>
-            <strong>{{ scaleLabel(effectiveShown()) }}</strong>
-            <span class="scale">/ {{ scale() }}</span>
-          </p>
-          @if (data.manuallyAdjusted) {
-            <p>
-              <generic-badge tone="gold" appearance="soft">
-                {{ 'teacherAttempt.manuallyAdjusted' | t }}
-              </generic-badge>
-            </p>
-          }
-          @if (data.integrityFlags.length) {
-            <p class="flags">
-              @for (flag of data.integrityFlags; track $index) {
-                <generic-badge tone="gold" appearance="outline">
-                  {{ flagLabel(flag.code) }}
+    <app-page
+      focusTitle
+      [title]="'teacherAttempt.title' | t"
+      [backLink]="backHref()"
+      [backLabel]="'teacherAttempt.back' | t"
+    >
+      <div class="teacher-page">
+        <generic-page-loading
+          [title]="'teacherAttempt.loading' | t"
+          [level]="2"
+          [loading]="review.isLoading()"
+        />
+        @if (review.isLoading()) {
+          <!-- The page loading above covers the first load. -->
+        } @else if (review.error()) {
+          <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
+            <p>{{ 'teacherAttempt.loadError' | t }}</p>
+            <generic-button variant="ghost" (click)="review.reload()">
+              {{ 'teacherAttempt.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (current(); as data) {
+          <section class="summary" aria-labelledby="teacher-summary">
+            <h2 id="teacher-summary" class="visually-hidden">
+              {{ 'teacherAttempt.summary' | t }}
+            </h2>
+            <p class="student">
+              <strong>{{ 'teacherAttempt.student' | t }}:</strong>
+              {{ studentName || ('teacherAttempt.studentUnknown' | t) }}
+              @if (data.status; as status) {
+                <generic-badge tone="neutral" appearance="outline" size="sm">
+                  {{ 'teacherAttempt.status.' + status | t }}
                 </generic-badge>
               }
             </p>
-          }
-        </section>
-
-        @if (savedNotice()) {
-          <generic-callout tone="success" [title]="'teacherAttempt.savedTitle' | t">
-            <p>{{ 'teacherAttempt.saved' | t }}</p>
-          </generic-callout>
-        }
-
-        @if (saveError(); as message) {
-          <generic-callout tone="danger" [title]="'teacherAttempt.errors.title' | t">
-            <p>{{ message }}</p>
-          </generic-callout>
-        }
-
-        <section aria-labelledby="teacher-questions">
-          <h2 id="teacher-questions" class="section-title">
-            {{ 'teacherAttempt.questionsTitle' | t }}
-          </h2>
-          @if (!data.answersRevealed) {
-            <p class="muted">{{ 'teacherAttempt.answerHidden' | t }}</p>
-          }
-          <ol class="questions" [attr.aria-label]="'teacherAttempt.questionsTitle' | t">
-            @for (question of data.questions; track question.itemVersionId) {
-              <li>
-                <generic-card padding="md">
-                  <article [attr.aria-labelledby]="'tq-' + question.itemVersionId">
-                    <header class="question-head">
-                      <h3 [id]="'tq-' + question.itemVersionId">
-                        {{ 'teacherAttempt.question' | t: { number: question.position } }}
-                      </h3>
-                      <generic-badge tone="neutral" appearance="outline" size="sm">
-                        {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                      </generic-badge>
-                    </header>
-                    <app-statement-view class="statement" [statement]="question.statement" />
-
-                    <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
-                    @if (question.answered) {
-                      <ul class="lines">
-                        @for (line of question.lines; track $index) {
-                          <li>
-                            @if (line.label !== null) {
-                              <span class="part-label">{{ line.label }}:</span>
-                            }
-                            {{ line.text }}
-                          </li>
-                        }
-                      </ul>
-                    } @else {
-                      <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
-                    }
-
-                    @if (question.answerKey.length) {
-                      <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
-                      <ul class="lines">
-                        @for (line of question.answerKey; track $index) {
-                          <li>
-                            @if (line.label !== null) {
-                              <span class="part-label">{{ line.label }}:</span>
-                            }
-                            {{ line.text }}
-                          </li>
-                        }
-                      </ul>
-                    }
-
-                    <p class="points">
-                      @if (question.pointsObtained !== null) {
-                        {{
-                          'teacherAttempt.points'
-                            | t
-                              : {
-                                  obtained: scaleLabel(scaled(question.pointsObtained)),
-                                  possible: scaleLabel(scaled(question.pointsPossible)),
-                                }
-                        }}
-                      } @else {
-                        {{
-                          'teacherAttempt.pointsPending'
-                            | t: { possible: scaleLabel(scaled(question.pointsPossible)) }
-                        }}
-                      }
-                    </p>
-
-                    @if (question.correctionId) {
-                      <generic-input
-                        class="points-input"
-                        inputmode="decimal"
-                        [label]="
-                          'teacherAttempt.pointsLabel'
-                            | t: { max: scaleLabel(scaled(question.pointsPossible)) }
-                        "
-                        [value]="pointsValue(question)"
-                        (valueChange)="typePoints(question.itemVersionId, $event)"
-                        [error]="pointsError(question)"
-                      />
-                    } @else {
-                      <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
-                    }
-                    @if (question.teacherFeedback; as feedback) {
-                      <h4 class="part-title">{{ 'teacherAttempt.feedback' | t }}</h4>
-                      <p class="feedback">{{ feedback }}</p>
-                    }
-                  </article>
-                </generic-card>
-              </li>
+            <p class="grade">
+              <span>{{ 'teacherAttempt.effectiveGrade' | t }}</span>
+              <strong>{{ scaleLabel(effectiveShown()) }}</strong>
+              <span class="scale">/ {{ scale() }}</span>
+            </p>
+            @if (data.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft">
+                  {{ 'teacherAttempt.manuallyAdjusted' | t }}
+                </generic-badge>
+              </p>
             }
-          </ol>
-        </section>
-
-        <section class="preview" aria-labelledby="teacher-preview">
-          <generic-card padding="md">
-            <h2 id="teacher-preview" class="section-title">
-              {{ 'teacherAttempt.preview.title' | t }}
-            </h2>
-            @if (hasChanges()) {
-              <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
-            }
-            @if (previewLine(); as line) {
-              <p class="preview-line" aria-live="polite">
-                @if (line.from === null) {
-                  {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
-                } @else {
-                  {{
-                    'teacherAttempt.preview.change'
-                      | t
-                        : {
-                            from: scaleLabel(line.from),
-                            to: scaleLabel(line.to),
-                            delta: signed(line.delta),
-                          }
-                  }}
+            @if (data.integrityFlags.length) {
+              <p class="flags">
+                @for (flag of data.integrityFlags; track $index) {
+                  <generic-badge tone="gold" appearance="outline">
+                    {{ flagLabel(flag.code) }}
+                  </generic-badge>
                 }
               </p>
-              @if (line.passing === 'GAINED') {
-                <p>{{ 'teacherAttempt.preview.passingGained' | t }}</p>
-              } @else if (line.passing === 'LOST') {
-                <p>{{ 'teacherAttempt.preview.passingLost' | t }}</p>
-              }
-              @if (current()?.manuallyAdjusted && hasQuestionEdits()) {
-                <generic-callout tone="warning" [title]="'teacherAttempt.preview.manualTitle' | t">
-                  <p>{{ 'teacherAttempt.preview.manualNote' | t }}</p>
-                </generic-callout>
-              }
-            } @else {
-              <p class="muted">{{ 'teacherAttempt.preview.noChanges' | t }}</p>
             }
-          </generic-card>
-        </section>
+          </section>
 
-        <section class="rectify" aria-labelledby="teacher-rectify">
-          <h2 id="teacher-rectify" class="section-title">
-            {{ 'teacherAttempt.rectify.title' | t }}
-          </h2>
-          <generic-card padding="md">
-            <div class="total-row">
-              <generic-input
-                class="total-input"
-                inputmode="decimal"
-                [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
-                [value]="totalDisplay()"
-                (valueChange)="typeTotal($event)"
-                [error]="totalFieldError()"
-              />
-            </div>
-            <generic-textarea
-              [label]="'teacherAttempt.reasonLabel' | t"
-              [hint]="'teacherAttempt.reasonHint' | t"
-              [value]="reason()"
-              (valueChange)="reason.set($event)"
-              [maxLength]="reasonMaxLength"
-              [showCount]="true"
-              [rows]="3"
-              [error]="reasonFieldError()"
-            />
-            <div class="actions">
-              <generic-button
-                variant="ghost"
-                [disabled]="!isDirty() || saving()"
-                (click)="discard()"
-              >
-                {{ 'teacherAttempt.actions.discard' | t }}
-              </generic-button>
-              <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
-                {{
-                  (saving() ? 'teacherAttempt.actions.saving' : 'teacherAttempt.actions.correct')
-                    | t
-                }}
-              </generic-button>
-            </div>
-          </generic-card>
-        </section>
+          @if (savedNotice()) {
+            <generic-callout tone="success" [title]="'teacherAttempt.savedTitle' | t">
+              <p>{{ 'teacherAttempt.saved' | t }}</p>
+            </generic-callout>
+          }
 
-        <section class="rectifications" aria-labelledby="teacher-history">
-          <h2 id="teacher-history" class="section-title">
-            {{ 'teacherAttempt.rectifications.title' | t }}
-          </h2>
-          @if (rectificationList().length === 0) {
-            <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
-          } @else {
-            <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
-              @for (entry of rectificationList(); track $index) {
+          @if (saveError(); as message) {
+            <generic-callout tone="danger" [title]="'teacherAttempt.errors.title' | t">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+
+          <section aria-labelledby="teacher-questions">
+            <h2 id="teacher-questions" class="section-title">
+              {{ 'teacherAttempt.questionsTitle' | t }}
+            </h2>
+            @if (!data.answersRevealed) {
+              <p class="muted">{{ 'teacherAttempt.answerHidden' | t }}</p>
+            }
+            <ol class="questions" [attr.aria-label]="'teacherAttempt.questionsTitle' | t">
+              @for (question of data.questions; track question.itemVersionId) {
                 <li>
-                  <generic-card padding="sm">
-                    <p>
-                      <strong>
-                        {{
-                          'teacherAttempt.rectifications.change'
-                            | t
-                              : {
-                                  previous:
-                                    entry.previousGrade === null
-                                      ? '—'
-                                      : scaleLabel(scaled(entry.previousGrade)),
-                                  next: scaleLabel(scaled(entry.newGrade)),
-                                }
-                        }}
-                      </strong>
-                    </p>
-                    <p class="muted">
-                      {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
-                      · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
-                      @if (entry.actorId) {
-                        · {{ 'teacherAttempt.rectifications.actor' | t }}
+                  <generic-card padding="md">
+                    <article [attr.aria-labelledby]="'tq-' + question.itemVersionId">
+                      <header class="question-head">
+                        <h3 [id]="'tq-' + question.itemVersionId">
+                          {{ 'teacherAttempt.question' | t: { number: question.position } }}
+                        </h3>
+                        <generic-badge tone="neutral" appearance="outline" size="sm">
+                          {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                        </generic-badge>
+                      </header>
+                      <app-statement-view class="statement" [statement]="question.statement" />
+
+                      <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
+                      @if (question.answered) {
+                        <ul class="lines">
+                          @for (line of question.lines; track $index) {
+                            <li>
+                              @if (line.label !== null) {
+                                <span class="part-label">{{ line.label }}:</span>
+                              }
+                              {{ line.text }}
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
                       }
-                      @if (entry.rectifiedAt; as date) {
-                        ·
-                        <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+
+                      @if (question.answerKey.length) {
+                        <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
+                        <ul class="lines">
+                          @for (line of question.answerKey; track $index) {
+                            <li>
+                              @if (line.label !== null) {
+                                <span class="part-label">{{ line.label }}:</span>
+                              }
+                              {{ line.text }}
+                            </li>
+                          }
+                        </ul>
                       }
-                    </p>
+
+                      <p class="points">
+                        @if (question.pointsObtained !== null) {
+                          {{
+                            'teacherAttempt.points'
+                              | t
+                                : {
+                                    obtained: scaleLabel(scaled(question.pointsObtained)),
+                                    possible: scaleLabel(scaled(question.pointsPossible)),
+                                  }
+                          }}
+                        } @else {
+                          {{
+                            'teacherAttempt.pointsPending'
+                              | t: { possible: scaleLabel(scaled(question.pointsPossible)) }
+                          }}
+                        }
+                      </p>
+
+                      @if (question.correctionId) {
+                        <generic-input
+                          class="points-input"
+                          inputmode="decimal"
+                          [label]="
+                            'teacherAttempt.pointsLabel'
+                              | t: { max: scaleLabel(scaled(question.pointsPossible)) }
+                          "
+                          [value]="pointsValue(question)"
+                          (valueChange)="typePoints(question.itemVersionId, $event)"
+                          [error]="pointsError(question)"
+                        />
+                      } @else {
+                        <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
+                      }
+                      @if (question.teacherFeedback; as feedback) {
+                        <h4 class="part-title">{{ 'teacherAttempt.feedback' | t }}</h4>
+                        <p class="feedback">{{ feedback }}</p>
+                      }
+                    </article>
                   </generic-card>
                 </li>
               }
             </ol>
-          }
-        </section>
-      }
-    </main>
+          </section>
+
+          <section class="preview" aria-labelledby="teacher-preview">
+            <generic-card padding="md">
+              <h2 id="teacher-preview" class="section-title">
+                {{ 'teacherAttempt.preview.title' | t }}
+              </h2>
+              @if (hasChanges()) {
+                <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
+              }
+              @if (previewLine(); as line) {
+                <p class="preview-line" aria-live="polite">
+                  @if (line.from === null) {
+                    {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
+                  } @else {
+                    {{
+                      'teacherAttempt.preview.change'
+                        | t
+                          : {
+                              from: scaleLabel(line.from),
+                              to: scaleLabel(line.to),
+                              delta: signed(line.delta),
+                            }
+                    }}
+                  }
+                </p>
+                @if (current()?.manuallyAdjusted && hasQuestionEdits()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'teacherAttempt.preview.manualTitle' | t"
+                  >
+                    <p>{{ 'teacherAttempt.preview.manualNote' | t }}</p>
+                  </generic-callout>
+                }
+              } @else {
+                <p class="muted">{{ 'teacherAttempt.preview.noChanges' | t }}</p>
+              }
+            </generic-card>
+          </section>
+
+          <section class="rectify" aria-labelledby="teacher-rectify">
+            <h2 id="teacher-rectify" class="section-title">
+              {{ 'teacherAttempt.rectify.title' | t }}
+            </h2>
+            <generic-card padding="md">
+              <div class="total-row">
+                <generic-input
+                  class="total-input"
+                  inputmode="decimal"
+                  [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
+                  [value]="totalDisplay()"
+                  (valueChange)="typeTotal($event)"
+                  [error]="totalFieldError()"
+                />
+              </div>
+              <generic-textarea
+                [label]="'teacherAttempt.reasonLabel' | t"
+                [hint]="'teacherAttempt.reasonHint' | t"
+                [value]="reason()"
+                (valueChange)="reason.set($event)"
+                [maxLength]="reasonMaxLength"
+                [showCount]="true"
+                [rows]="3"
+                [error]="reasonFieldError()"
+              />
+              <div class="actions">
+                <generic-button
+                  variant="ghost"
+                  [disabled]="!isDirty() || saving()"
+                  (click)="discard()"
+                >
+                  {{ 'teacherAttempt.actions.discard' | t }}
+                </generic-button>
+                <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
+                  {{
+                    (saving() ? 'teacherAttempt.actions.saving' : 'teacherAttempt.actions.correct')
+                      | t
+                  }}
+                </generic-button>
+              </div>
+            </generic-card>
+          </section>
+
+          <section class="rectifications" aria-labelledby="teacher-history">
+            <h2 id="teacher-history" class="section-title">
+              {{ 'teacherAttempt.rectifications.title' | t }}
+            </h2>
+            @if (rectificationList().length === 0) {
+              <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
+            } @else {
+              <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
+                @for (entry of rectificationList(); track $index) {
+                  <li>
+                    <generic-card padding="sm">
+                      <p>
+                        <strong>
+                          {{
+                            'teacherAttempt.rectifications.change'
+                              | t
+                                : {
+                                    previous:
+                                      entry.previousGrade === null
+                                        ? '—'
+                                        : scaleLabel(scaled(entry.previousGrade)),
+                                    next: scaleLabel(scaled(entry.newGrade)),
+                                  }
+                          }}
+                        </strong>
+                      </p>
+                      <p class="muted">
+                        {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
+                        · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                        @if (entry.actorId) {
+                          · {{ 'teacherAttempt.rectifications.actor' | t }}
+                        }
+                        @if (entry.rectifiedAt; as date) {
+                          ·
+                          <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+                        }
+                      </p>
+                    </generic-card>
+                  </li>
+                }
+              </ol>
+            }
+          </section>
+        }
+      </div>
+    </app-page>
 
     @if (leavingUrl() !== null) {
       <generic-confirm-modal
@@ -679,7 +672,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       }
       const cents = typedCents(text);
       const maxCents = toScaleCents(question.pointsPossible, scale);
-      if (!Number.isFinite(cents) || cents > maxCents || cents < -maxCents) {
+      // The back rejects a score below zero (POST /corrections/{id}), so it is stopped here as well.
+      if (!Number.isFinite(cents) || cents > maxCents || cents < 0) {
         errors[question.itemVersionId] = {
           field: 'points',
           message: this.i18n.t('teacherAttempt.errors.pointsRange', {
@@ -724,12 +718,19 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     };
   });
 
-  /** The total the professor sets, only when it differs from the grade in force. */
+  /**
+   * The total the professor sets: the one typed that differs from the grade in force, or any valid one typed
+   * next to question edits. The edits can move the grade, so a total equal to the grade now is still a
+   * decision to keep it, and it is sent after them.
+   */
   protected readonly totalChanged = computed(() => {
     const value = this.totalEdit().value;
     const effective = this.current()?.effectiveGrade;
     if (value === null) {
       return false;
+    }
+    if (this.questionEdits().changes.length > 0) {
+      return true;
     }
     return (
       effective === null || effective === undefined || centsOn100(value) !== centsOn100(effective)
@@ -787,16 +788,16 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const current = this.current();
     if (current?.manuallyAdjusted) {
       const shown = this.effectiveShown();
-      return shown === null ? null : { from: shown, to: shown, delta: 0, passing: null };
+      return shown === null ? null : { from: shown, to: shown, delta: 0 };
     }
-    const { before, after, delta, passing } = this.preview();
+    const { before, after, delta } = this.preview();
     // First correction: nothing graded yet, so show where the total would land instead of a change.
     if (before === null && after !== null) {
-      return { from: null, to: after, delta: 0, passing: null };
+      return { from: null, to: after, delta: 0 };
     }
     return before === null || after === null || delta === null
       ? null
-      : { from: before, to: after, delta, passing };
+      : { from: before, to: after, delta };
   });
 
   /** The total as the field shows it: the typed text, or the grade in force. */
@@ -890,7 +891,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     this.saving.set(true);
     this.saveError.set(null);
     this.serverErrors.set({});
-    const questions$ = questionCalls.length > 0 ? forkJoin(questionCalls) : of([]);
+    // One after the other: each one is a rectification of its own that reaches the engine, and a failure stops
+    // the rest instead of leaving the others saved with a grade in between.
+    const questions$ = questionCalls.length > 0 ? concat(...questionCalls).pipe(toArray()) : of([]);
     questions$
       .pipe(
         switchMap(() =>

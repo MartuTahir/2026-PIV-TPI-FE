@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PASSING_GRADE_ON_100, PreviewQuestion, previewTotalGrade } from './total-grade-preview';
+import { PreviewQuestion, previewTotalGrade } from './total-grade-preview';
 
 /** Three questions of 33,33 each, all graded: the total is 100,00 on a scale of 100. */
 const threeOfThirtyThree = (obtained: readonly (number | null)[]): PreviewQuestion[] =>
@@ -72,22 +72,6 @@ describe('previewTotalGrade (10.3b)', () => {
     expect(preview.delta).toBe(8.75);
   });
 
-  it('reports when the change moves the grade across the approval mark', () => {
-    const failing: PreviewQuestion[] = [
-      { key: 'a', pointsPossible: 50, pointsObtained: 25 },
-      { key: 'b', pointsPossible: 50, pointsObtained: 25 },
-    ];
-    const passing: PreviewQuestion[] = [
-      { key: 'a', pointsPossible: 50, pointsObtained: 50 },
-      { key: 'b', pointsPossible: 50, pointsObtained: 25 },
-    ];
-
-    expect(previewTotalGrade(failing, { a: 40 }, 100).passing).toBe('GAINED');
-    expect(previewTotalGrade(passing, { a: 0 }, 100).passing).toBe('LOST');
-    expect(previewTotalGrade(passing, { a: 45 }, 100).passing).toBeNull();
-    expect(PASSING_GRADE_ON_100).toBe(60);
-  });
-
   it('keeps the total between 0 and 100 when a penalty takes it below zero', () => {
     const questions: PreviewQuestion[] = [{ key: 'a', pointsPossible: 50, pointsObtained: 50 }];
 
@@ -102,7 +86,7 @@ describe('previewTotalGrade (10.3b)', () => {
 
     const preview = previewTotalGrade(questions, {}, 100);
 
-    expect(preview).toEqual({ before: null, after: null, delta: null, passing: null });
+    expect(preview).toEqual({ before: null, after: null, delta: null });
     expect(previewTotalGrade(questions, { b: 50 }, 100).after).toBe(100);
   });
 

@@ -15,6 +15,7 @@ import {
   take,
   takeWhile,
   tap,
+  timeout,
   timer,
   catchError,
 } from 'rxjs';
@@ -134,7 +135,9 @@ export function summarizeMovements(
 /**
  * Asks `read` every {@link SETTLEMENT_RETRY_MS} until `isDone` accepts an answer, at most
  * {@link SETTLEMENT_ASKS} times. Emits nothing but the last answer: the accepted one, or the
- * last one read when the window ends (`undefined` when no ask answered).
+ * last one read when the window ends (`undefined` when no ask answered). A request that does not answer
+ * within one retry interval is cancelled and counts as a failed ask: `exhaustMap` would otherwise wait for
+ * it and the window announced to the student would stretch for as long as Motor or Accounting hang.
  * @param read   one request; `undefined` when it failed
  * @param isDone whether an answer is the final one
  * @returns the final answer, or the last one read
@@ -145,7 +148,12 @@ export function pollUntil<T>(
 ): Observable<T | undefined> {
   return timer(0, SETTLEMENT_RETRY_MS).pipe(
     take(SETTLEMENT_ASKS),
-    exhaustMap(() => read),
+    exhaustMap(() =>
+      read.pipe(
+        timeout(SETTLEMENT_RETRY_MS),
+        catchError(() => of(undefined)),
+      ),
+    ),
     takeWhile(value => value === undefined || !isDone(value), true),
     reduce<T | undefined, T | undefined>((_last, value) => value, undefined),
   );
@@ -237,7 +245,12 @@ export class AttemptSettlementService {
     experience: number | null | undefined,
   ): AttemptSettlement {
     if (!movements) return { kind: 'timeout' };
-    if (movements.count === 0 || (movements.coins === 0 && movements.lives === 0)) {
+    const xp = typeof experience === 'number' && experience > 0 ? experience : undefined;
+    // Experience alone is a change too: Motor reports it even when there are no coins or lives to move.
+    if (
+      (movements.count === 0 || (movements.coins === 0 && movements.lives === 0)) &&
+      xp === undefined
+    ) {
       return { kind: 'nothing' };
     }
     return {

@@ -186,6 +186,18 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(http.match(() => true)).toEqual([]);
   });
 
+  it('refuses negative points without calling the backend', async () => {
+    await open();
+
+    ui().typePoints(2, '-5');
+    fixture.detectChanges();
+
+    expect(ui().pointsError({ itemVersionId: 2, correctionId: 'c-2' })).not.toBe('');
+    ui().correct();
+    expect(manualCorrection.settle).not.toHaveBeenCalled();
+    expect(http.match(() => true)).toEqual([]);
+  });
+
   it('previews 72,50 becoming 81,25 (+8,75) while the professor edits a question', async () => {
     await open();
 
@@ -256,6 +268,34 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(request.request.body).toEqual({ grade: 80 });
     request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-7', changed: true });
     await answerPending(reviewBody());
+  });
+
+  it('sends the total only after the questions are corrected, so the typed total is the one that stays', async () => {
+    await open();
+
+    ui().typePoints(2, '45');
+    ui().typeTotal('80');
+    ui().reason.set('Error al sumar');
+    fixture.detectChanges();
+    ui().correct();
+
+    expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 45, expect.any(String));
+    const request = http.expectOne(TOTAL_URL);
+    expect(request.request.body).toEqual({ grade: 80, reason: 'Error al sumar' });
+    request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-8', changed: true });
+    await answerPending(reviewBody());
+  });
+
+  it('does not send the total when the typed one equals the current grade', async () => {
+    await open();
+
+    ui().typeTotal('72.5');
+    ui().reason.set('Sin cambios');
+    fixture.detectChanges();
+    ui().correct();
+
+    http.expectNone(TOTAL_URL);
+    expect(manualCorrection.settle).not.toHaveBeenCalled();
   });
 
   it('sends a total typed on a scale of 10 as typed (8, not 80), while the grade stays on 100 for the screen', async () => {

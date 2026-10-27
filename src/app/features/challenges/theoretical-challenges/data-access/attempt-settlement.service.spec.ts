@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, defer, of, throwError } from 'rxjs';
+import { NEVER, Observable, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -208,6 +208,33 @@ describe('AttemptSettlementService', () => {
 
     expect(steps).toEqual([{ kind: 'correcting' }, { kind: 'pending-manual' }]);
     expect(calls(COINS_PATH)).toBe(0);
+  });
+
+  it('cuts off a request that never answers so the window does not stretch', async () => {
+    routes[MOTOR_PATH] = (): Observable<unknown> => NEVER;
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + 2 * SETTLEMENT_RETRY_MS);
+
+    expect(steps.at(-1)).toEqual({ kind: 'timeout' });
+    expect(calls(MOTOR_PATH)).toBeGreaterThan(1);
+  });
+
+  it('reports the experience when Motor sends it but there are no coins or lives to move', async () => {
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 40));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 0,
+      lives: 0,
+      xp: 40,
+      adjusted: false,
+    });
   });
 
   it('keeps asking when a request fails and times out if none answers', async () => {
