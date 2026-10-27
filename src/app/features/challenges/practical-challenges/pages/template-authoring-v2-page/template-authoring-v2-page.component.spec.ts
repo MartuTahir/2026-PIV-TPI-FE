@@ -737,7 +737,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(authoringRoute?.redirectTo).toBe('edit/:challengeId');
   });
 
-  it('discards a stale local draft when server file paths changed', () => {
+  it('re-bases a local draft when the server added files since, keeping the local edits', () => {
     writeAuthoringDraft(storage, {
       version: AUTHORING_DRAFT_VERSION,
       challengeId: 'challenge-1',
@@ -754,14 +754,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     render(files);
 
-    expect(fixture.componentInstance.draftFiles()).toEqual(files);
-    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    // Nothing the teacher wrote is lost: the edit stays and the new file is taken.
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'local edit' },
+      { path: 'Helper.java', content: 'added remotely' },
+    ]);
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual(
+      fixture.componentInstance.draftFiles(),
+    );
     expect(toast.info).toHaveBeenCalledWith(
-      'La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.',
+      'La plantilla cambió en el servidor desde que empezaste este borrador. Conservamos tus cambios sobre la versión nueva.',
     );
   });
 
-  it('discards a local draft when the server changed a file without changing its path', () => {
+  it('keeps the local edit of a file the server also changed, and marks it as a conflict', () => {
     writeAuthoringDraft(storage, {
       version: AUTHORING_DRAFT_VERSION,
       challengeId: 'challenge-1',
@@ -775,9 +782,56 @@ describe('TemplateAuthoringV2PageComponent', () => {
     render([{ path: 'Main.java', content: 'updated remotely' }]);
 
     expect(fixture.componentInstance.draftFiles()).toEqual([
-      { path: 'Main.java', content: 'updated remotely' },
+      { path: 'Main.java', content: 'local edit' },
     ]);
-    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    expect(fixture.componentInstance.conflictPaths()).toEqual(['Main.java']);
+    expect(readAuthoringDraft(storage, 'challenge-1')).not.toBeNull();
+  });
+
+  it('confirms a save of the files alone with a visible success toast', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+
+    saveWithPrompt();
+
+    expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('Cambios guardados');
+  });
+
+  it('asks before replacing the conflicting files with the repository version', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'previous server version' }],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'updated remotely' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const button = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(candidate =>
+        candidate.textContent?.includes(text),
+      );
+
+    button('Usar la versión del repositorio')!.click();
+    fixture.detectChanges();
+
+    // Nothing is replaced until the teacher confirms.
+    expect(page.useRepositoryConfirmOpen()).toBe(true);
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'local edit' }]);
+    const confirm = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(candidate => candidate.textContent?.includes('Usar la versión del repositorio'));
+    confirm!.click();
+    fixture.detectChanges();
+
+    expect(page.useRepositoryConfirmOpen()).toBe(false);
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'updated remotely' }]);
+    expect(page.conflictPaths()).toEqual([]);
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
@@ -4540,6 +4594,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
       expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH);
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('is not offered outside Java, whose project the sample is', () => {
+      challenge.language = 'JAVASCRIPT';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
+
+        expect(sampleButton()).toBeNull();
+        fixture.componentInstance.requestSampleLoad();
+        expect(fixture.componentInstance.sampleConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'src/index.js',
+        ]);
+      } finally {
+        challenge.language = 'JAVA';
+      }
     });
 
     it('is rendered whenever the editor has files and still asks before overwriting them', () => {

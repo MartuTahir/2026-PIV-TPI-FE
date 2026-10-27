@@ -23375,7 +23375,12 @@
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
     "rubricNotSaved": "La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
-    "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
+    "draftRebased": "La plantilla cambió en el servidor desde que empezaste este borrador. Conservamos tus cambios sobre la versión nueva.",
+    "useRepositoryConfirm": {
+      "title": "¿Usar la versión del repositorio?",
+      "message": "Tus cambios en los archivos en conflicto ({{ count }}) se reemplazan por la versión del repositorio. Esta acción no se puede deshacer.",
+      "confirm": "Usar la versión del repositorio"
+    },
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",

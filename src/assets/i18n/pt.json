@@ -23462,7 +23462,12 @@
     "savedFilesRubricPending": "Os arquivos foram salvos. A rubrica continua com alterações pendentes.",
     "rubricNotSaved": "A rubrica não foi salva: ela tem problemas marcados na aba Rubrica.",
     "saveErrorTitle": "Não foi possível salvar as alterações",
-    "draftOutdated": "O template mudou no servidor. Descartamos o rascunho local para evitar perder arquivos.",
+    "draftRebased": "O template mudou no servidor desde que você começou este rascunho. Mantivemos suas alterações sobre a nova versão.",
+    "useRepositoryConfirm": {
+      "title": "Usar a versão do repositório?",
+      "message": "Suas alterações nos arquivos em conflito ({{ count }}) são substituídas pela versão do repositório. Esta ação não pode ser desfeita.",
+      "confirm": "Usar a versão do repositório"
+    },
     "newFile": "Criar arquivo",
     "newFolder": "Criar pasta",
     "fromTemplate": "Criar a partir do template",

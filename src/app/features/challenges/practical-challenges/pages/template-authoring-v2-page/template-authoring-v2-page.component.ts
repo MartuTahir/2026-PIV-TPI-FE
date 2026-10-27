@@ -644,7 +644,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (retry)="provisioning.retry()"
             (verifyRetry)="verifyBaseline()"
             (keepMine)="keepConflictingChanges()"
-            (useRepository)="useRepositoryVersions()"
+            (useRepository)="useRepositoryConfirmOpen.set(true)"
           />
           @if (saveError(); as error) {
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
@@ -751,17 +751,20 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
                     </button>
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
-                      [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
-                      (click)="requestSampleLoad()"
-                    >
-                      <i class="codicon codicon-beaker" aria-hidden="true"></i>
-                    </button>
+                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    @if (sampleAvailable()) {
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                        (click)="requestSampleLoad()"
+                      >
+                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                      </button>
+                    }
                     <button
                       genericIconButton
                       size="sm"
@@ -1177,6 +1180,21 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           >
             <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
           </generic-confirm-modal>
+        }
+        @if (useRepositoryConfirmOpen()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.useRepositoryConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.useRepositoryConfirm.message'
+                | t: { count: conflictPaths().length }
+            "
+            [confirmLabel]="'practicalAuthoringV2.useRepositoryConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="useRepositoryVersions()"
+            (cancelled)="useRepositoryConfirmOpen.set(false)"
+          />
         }
         @if (sampleConfirmOpen()) {
           <generic-confirm-modal
@@ -1843,6 +1861,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
   readonly sampleConfirmOpen = signal(false);
+  /** The sample challenge is a Java/Maven project, so it is only offered for Java. */
+  readonly sampleAvailable = computed(() => this.language().code === 'JAVA');
+  /** Whether the confirmation to replace the conflicting files with the repository is open. */
+  readonly useRepositoryConfirmOpen = signal(false);
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
@@ -2478,17 +2500,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
           draftFiles = [...localDraft.files];
           conflicts = this.reviewableConflicts(localDraft.conflictPaths ?? [], draftFiles, files);
-        } else if (localDraft.originalSource === 'SNAPSHOT') {
-          // The draft was written against the template snapshot and the server now serves
-          // different files (repository ready, or a newer snapshot): re-base it, never discard it.
+        } else {
+          // The server serves different files than the ones the draft was written against: the
+          // repository became ready (a snapshot draft), or someone saved the template since (another
+          // teacher, or this one in another tab). Re-base the draft, never discard it: a file both
+          // changed differently keeps the local edit and is listed as a conflict to review.
           const merged = reconcileBaseline(localDraft.originalFiles, files, localDraft.files);
           draftFiles = merged.files;
           conflicts = merged.conflictingPaths;
           rebased = true;
-          this.toast.info(this.i18n.t('challengeProvisioning.baselineUpdated'));
-        } else {
-          clearAuthoringDraft(this.storage, id);
-          this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+          this.toast.info(
+            this.i18n.t(
+              localDraft.originalSource === 'SNAPSHOT'
+                ? 'challengeProvisioning.baselineUpdated'
+                : 'practicalAuthoringV2.draftRebased',
+            ),
+          );
         }
       }
       this.seededFor.set(id);
@@ -3448,8 +3475,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // stored conflict list has to be cleared with it.
     this.persistDraft();
   }
-  /** Replaces every conflicting path with the repository version. */
+  /**
+   * Replaces every conflicting path with the repository version, once the teacher confirmed it:
+   * the local edits of those files are lost.
+   */
   useRepositoryVersions(): void {
+    this.useRepositoryConfirmOpen.set(false);
     const conflicts = new Set(this.conflictPaths());
     const repository = new Map(this.baseline().map(file => [file.path, file.content]));
     const kept = this.draftFiles().filter(file => !conflicts.has(file.path));
@@ -3547,7 +3578,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     } else if (files) {
       // A rubric that is dirty but cannot be saved stays pending: say so instead of staying silent.
       this.openSavePrompt(filesSaved => {
-        if (filesSaved && this.rubricDirty()) this.reportPartialSave(true);
+        if (!filesSaved) return;
+        if (this.rubricDirty()) this.reportPartialSave(true);
+        else this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
       });
     } else if (rubric) {
       this.rubricTab()?.saveChanges({
@@ -3760,7 +3793,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   /** Asks before replacing a non-empty or modified draft with the sample challenge. */
   requestSampleLoad(): void {
-    if (this.saving()) return;
+    if (this.saving() || !this.sampleAvailable()) return;
     if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
     else void this.loadSample();
   }

@@ -23375,7 +23375,12 @@
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
     "rubricNotSaved": "The rubric was not saved: it has problems marked in the Rubric tab.",
     "saveErrorTitle": "Could not save changes",
-    "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
+    "draftRebased": "The template changed on the server since you started this draft. We kept your changes on top of the new version.",
+    "useRepositoryConfirm": {
+      "title": "Use the repository version?",
+      "message": "Your changes in the conflicting files ({{ count }}) are replaced by the repository version. This cannot be undone.",
+      "confirm": "Use the repository version"
+    },
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
