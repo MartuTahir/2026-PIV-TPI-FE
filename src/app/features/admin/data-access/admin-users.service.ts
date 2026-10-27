@@ -103,9 +103,12 @@ export class AdminUsersService {
     });
   }
 
-  /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */
+  /**
+   * ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. The whitelist page
+   * words the failure in its own toast, so the global one would repeat it.
+   */
   removeWhitelistEntry(id: string): Observable<void> {
-    return this.http.delete<void>(`${API.whitelist}/${id}`);
+    return this.http.delete<void>(`${API.whitelist}/${id}`, { context: skipErrorToast() });
   }
 
   /** Reissues an expired invitation for an existing whitelist entry. */
@@ -113,9 +116,14 @@ export class AdminUsersService {
     return this.http.post<unknown, Record<string, never>>(API.staffInvitationResend(id), {});
   }
 
-  /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
+  /**
+   * ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). The whitelist page
+   * shows a failed read in its own callout, so there is no global toast.
+   */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
-    return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
+    return this.http.get<WhitelistRequest[]>(API.whitelistRequests, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -134,7 +142,10 @@ export class AdminUsersService {
     return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
   }
 
+  /** The whitelist page words the failure in its own toast, so the global one would repeat it. */
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {
-    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body);
+    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body, {
+      context: skipErrorToast(),
+    });
   }
 }

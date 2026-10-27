@@ -1225,7 +1225,8 @@ describe('WhitelistAdminPageComponent · requests', () => {
     dialogButton('Rechazar').click();
     fixture.detectChanges();
     http.expectNone('/api/users/whitelist/requests/request-1');
-    expect(toast.error).toHaveBeenCalledWith('El rechazo exige un motivo');
+    // The field says it, once: no toast repeats it.
+    expect(toast.error).not.toHaveBeenCalled();
     expect(root().querySelector('generic-modal')?.textContent).toContain(
       'Escribí el motivo del rechazo.',
     );
