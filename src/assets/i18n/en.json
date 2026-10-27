@@ -24348,7 +24348,13 @@
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
-      "loadError": "Your channels could not be loaded."
+      "loadError": "Your channels could not be loaded.",
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "The changes to your channels that you did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferences saved successfully.",

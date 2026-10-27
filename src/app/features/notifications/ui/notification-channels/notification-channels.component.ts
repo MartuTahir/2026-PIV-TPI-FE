@@ -156,6 +156,17 @@ export class NotificationChannelsComponent {
       if (!data) return;
       untracked(() => this.resetFrom(data.telegram_categories, data.discord_categories));
     });
+    // Warns before the tab is closed or reloaded with unsaved changes. Leaving the page or the tab
+    // is covered by the notifications page; the browser shows its own text for this event.
+    effect(onCleanup => {
+      if (!this.isDirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
   }
 
   categoryLabel(category: NotificationCategory): string {

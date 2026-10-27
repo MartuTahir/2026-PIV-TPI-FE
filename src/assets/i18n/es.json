@@ -24348,7 +24348,13 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
-      "loadError": "No se pudieron cargar tus canales."
+      "loadError": "No se pudieron cargar tus canales.",
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder los cambios de tus canales que todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferencias guardadas con éxito.",
