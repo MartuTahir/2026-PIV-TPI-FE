@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -16,6 +16,7 @@ try {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
@@ -357,7 +358,20 @@ describe('DirectConversationPageComponent', () => {
 
     it('keeps the picker open and says why when a block stops the invitation', () => {
       chatService.inviteToFriendGroup.mockReturnValueOnce(
-        throwError(() => new HttpErrorResponse({ status: 403 })),
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: '',
+                instance: '',
+                requestId: 'r-1',
+              },
+              'access-denied',
+            ),
+        ),
       );
       fixture.componentInstance.openInvite();
       fixture.componentInstance.inviteSelection.set(new Set(['student-9']));
