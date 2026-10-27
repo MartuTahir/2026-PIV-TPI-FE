@@ -318,10 +318,23 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.canAnnul(page.rows()[0])).toBe(false);
   });
   it('hides stale rows while a new request is loading', () => {
+    // A new context drops the previous value, as the real resource does.
+    response.set(undefined);
     loading.set(true);
     const fixture = render();
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).not.toBeNull();
+  });
+  it('keeps the table on screen and marks it busy while it reloads', () => {
+    const fixture = render();
+    loading.set(true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('generic-table')).not.toBeNull();
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('section.tracking')?.getAttribute('aria-busy')).toBe('true');
   });
   it('gives pending correction its own card and names the student in the annul action', () => {
     response.set({ ...data, attempts: [{ ...data.attempts[0], status: 'SUBMITTED' }] });

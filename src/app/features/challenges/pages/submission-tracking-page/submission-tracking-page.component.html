@@ -28,7 +28,7 @@
     <generic-callout tone="warning" [title]="'submissionTracking.missingContextTitle' | t">
       {{ 'submissionTracking.missingContext' | t }}
     </generic-callout>
-  } @else if (resource.isLoading()) {
+  } @else if (resource.isLoading() && !snapshot()) {
     <generic-skeleton variant="card" />
   } @else if (resource.error()) {
     <generic-callout tone="danger" [title]="'submissionTracking.loadErrorTitle' | t">
