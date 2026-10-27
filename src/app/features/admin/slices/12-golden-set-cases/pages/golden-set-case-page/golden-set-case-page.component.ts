@@ -5,9 +5,8 @@ import {
   effect,
   inject,
   signal,
-  untracked,
 } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import {
   GenericButton,
@@ -25,10 +24,7 @@ import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.
 import { TPipe } from '../../../../../../core/i18n';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import { GoldenSetCaseInput } from '../../../../../course-calibration/data-access/calibration.models';
-import {
-  GoldenSetCaseEditor,
-  NEW_CASE,
-} from '../../../../../course-calibration/pages/golden-set-case-page/golden-set-case-editor';
+import { GoldenSetCaseEditor } from '../../../../../course-calibration/pages/golden-set-case-page/golden-set-case-editor';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
 import { GOLDEN_SET_CASES_PATH } from '../golden-set-cases-page/golden-set-cases-page.component';
 
@@ -70,30 +66,12 @@ export class GoldenSetCasePageComponent extends GoldenSetCaseEditor implements L
     () => `${GOLDEN_SET_CASES_PATH}/${encodeURIComponent(this.versionId())}`,
   );
 
-  /** The case the form was filled with: `new`, the id of the case, or null before it arrives. */
-  private readonly fillTarget = computed(() =>
-    this.isNew() ? NEW_CASE : (this.loaded()?.id ?? null),
-  );
-  /** The case as the form was filled, or as it was last saved, to tell what changed since. */
-  private readonly baseline = signal<string | null>(null);
-  /** The form holds changes that were not saved. */
-  readonly dirty = computed(() => {
-    const baseline = this.baseline();
-    return this.editable() && baseline !== null && JSON.stringify(this.payload()) !== baseline;
-  });
-
   /** The "leave without saving?" question is open. */
   protected readonly confirmingLeave = signal(false);
   private leaveAnswer?: (leave: boolean) => void;
 
   constructor() {
     super();
-    // Runs after the editor fills the form for a new target (its effect was created first).
-    effect(() => {
-      if (this.fillTarget() !== null) {
-        untracked(() => this.baseline.set(JSON.stringify(this.payload())));
-      }
-    });
     // Closing or reloading the tab with unsaved changes: the browser asks with its own text.
     effect(onCleanup => {
       if (!this.dirty() || typeof window === 'undefined') return;
@@ -135,8 +113,7 @@ export class GoldenSetCasePageComponent extends GoldenSetCaseEditor implements L
     const request = this.isNew()
       ? this.service.addCase(this.versionId(), body)
       : this.service.updateCase(this.versionId(), this.caseId(), body);
-    // What was sent is saved: the navigation back to the version must not ask about it.
-    return request.pipe(tap(() => this.baseline.set(JSON.stringify(body))));
+    return request;
   }
 
   private answerLeave(leave: boolean): void {
