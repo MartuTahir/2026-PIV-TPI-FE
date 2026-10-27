@@ -429,7 +429,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilitiesLoading()).toBe(false);
     expect(page.capabilitiesFailed()).toBe(true);
     const pageText = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(pageText).toContain('No se pudieron cargar las capacidades');
+    expect(pageText).toContain('No se pudieron cargar los ajustes disponibles');
     expect(pageText).not.toContain('network unavailable');
   });
 
@@ -440,6 +440,69 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
     expect(rowKeys()).not.toContain('PAR-21');
+  });
+
+  it('should flag a dynamic parameter with no declared capability as not connected yet', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 't10.custom.limit',
+          name: 'Custom limit',
+          value: 4,
+          version: 1,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'MANUAL',
+        },
+        {
+          key: 't10.declared.limit',
+          name: 'Declared limit',
+          value: 4,
+          version: 1,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'DECLARED',
+        },
+      ],
+    });
+
+    expect(rowOf('t10.custom.limit')?.textContent).toContain('Aún sin conexión');
+    expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
+  });
+
+  it('should not flag a PAR parameter as not connected: those are never declared by a microservice', async () => {
+    await createFixture({
+      value: [{ ...apiParameters[0], origin: 'MANUAL' }],
+    });
+
+    expect(rowOf('PAR-01')).not.toBeNull();
+    expect(rowOf('PAR-01')?.textContent).not.toContain('Aún sin conexión');
+  });
+
+  it('names a pending area using its readable label instead of its internal code', async () => {
+    await createFixture({
+      value: [{ ...apiParameters[0], readiness: 'PLANNED', ownerMicroservice: 'T10_ROADMAP' }],
+    });
+
+    expect(rowOf('PAR-01')?.textContent).toContain('Esperando a Roadmap y Módulos');
+    expect(rowOf('PAR-01')?.textContent).not.toContain('T10_ROADMAP');
+  });
+
+  it('keeps a pending badge meaningful when the area is missing or unknown', async () => {
+    await createFixture({
+      value: [
+        { ...apiParameters[0], readiness: 'PLANNED' },
+        { ...apiParameters[1], readiness: 'PLANNED', ownerMicroservice: 'UNKNOWN_SERVICE' },
+      ],
+    });
+
+    for (const parameter of apiParameters.slice(0, 2)) {
+      expect(rowOf(parameter.key)?.textContent).toContain('Aún no disponible');
+      expect(rowOf(parameter.key)?.textContent).not.toContain('Esperando a');
+      expect(rowOf(parameter.key)?.textContent).not.toContain('UNKNOWN_SERVICE');
+    }
   });
 
   it('should not list PAR-27: the system settings screen edits it', async () => {

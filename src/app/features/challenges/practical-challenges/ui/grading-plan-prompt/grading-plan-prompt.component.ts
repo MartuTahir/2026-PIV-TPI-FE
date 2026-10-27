@@ -20,11 +20,13 @@ import { promptsMarkdown, readablePolicy } from '../../data-access/llm-grading-p
     <section class="prompt" [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t">
       <header class="head">
         <h3 class="title">{{ 'rubricAuthoring.gradingPlan.prompt.title' | t }}</h3>
-        <generic-badge size="sm" [tone]="approved() ? 'success' : 'gold'">
+        <generic-badge size="sm" [tone]="draft() ? 'neutral' : approved() ? 'success' : 'gold'">
           {{
-            (approved()
-              ? 'rubricAuthoring.gradingPlan.prompt.approved'
-              : 'rubricAuthoring.gradingPlan.prompt.pending'
+            (draft()
+              ? 'rubricAuthoring.gradingPlan.prompt.draft'
+              : approved()
+                ? 'rubricAuthoring.gradingPlan.prompt.approved'
+                : 'rubricAuthoring.gradingPlan.prompt.pending'
             ) | t
           }}
         </generic-badge>
@@ -40,7 +42,14 @@ import { promptsMarkdown, readablePolicy } from '../../data-access/llm-grading-p
           </generic-button>
         </generic-callout>
       } @else if (first(); as current) {
-        <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.note' | t }}</p>
+        <p class="note">
+          {{
+            (draft()
+              ? 'rubricAuthoring.gradingPlan.prompt.draftNote'
+              : 'rubricAuthoring.gradingPlan.prompt.note'
+            ) | t
+          }}
+        </p>
         @if (entries().length > 1) {
           <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.perItemNote' | t }}</p>
         }
@@ -68,7 +77,7 @@ import { promptsMarkdown, readablePolicy } from '../../data-access/llm-grading-p
               }}
             }
           </span>
-          @if (!approved()) {
+          @if (!approved() && !draft()) {
             <generic-button
               variant="primary"
               size="sm"
@@ -99,6 +108,8 @@ export class GradingPlanPromptComponent {
   readonly failed = input(false);
   /** The approval of the pending prompts is in flight. */
   readonly approving = input(false);
+  /** The prompts are a live preview of the unsaved plan: they are approved when the plan is saved. */
+  readonly draft = input(false);
 
   /** The prompts that still wait for approval, which the button approves together. */
   readonly approve = output<readonly PlanPromptEntry[]>();

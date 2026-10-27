@@ -40,6 +40,9 @@
           }
         </span>
       </span>
+      @if (scopeDescriptionKey(); as key) {
+        <span class="muted">{{ key | t }}</span>
+      }
       @if (description(); as text) {
         <span>{{ text }}</span>
       }

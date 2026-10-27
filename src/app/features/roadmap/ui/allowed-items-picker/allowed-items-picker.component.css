@@ -1,0 +1,167 @@
+:host {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Same layout as the challenge filters of the editor: the search takes the extra width. */
+.item-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+@media (width >= 40rem) {
+  .item-filters {
+    grid-template-columns: 2fr 1fr;
+    align-items: end;
+  }
+}
+
+/*
+ * One grid for the whole table and subgrid rows, so the type column is as wide as its longest
+ * badge ("Potenciador de monedas") on every row instead of a fixed width it overflows.
+ */
+.item-table {
+  display: grid;
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr) max-content minmax(0, 1.4fr);
+  align-content: start;
+  column-gap: var(--space-2);
+}
+
+.item-columns,
+.item-list,
+.item-option {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.item-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.list-empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+.item-option {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border-subtle);
+}
+
+.item-option:last-child {
+  border-bottom: 0;
+}
+
+.item-option:hover,
+.item-option.selected {
+  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
+  background: var(--bg-surface);
+}
+
+.item-option.selected {
+  border-color: var(--border-subtle);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
+}
+
+.item-option:focus-visible {
+  outline: 2px solid var(--accent-primary-fill);
+  outline-offset: -2px;
+}
+
+/* Same box and tick as a kit checkbox, painted because a button cannot hold an input. */
+.item-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.item-option.selected .item-check {
+  color: var(--on-accent-primary);
+  background: var(--accent-primary-fill);
+  border-color: var(--accent-primary-fill);
+}
+
+.item-icon {
+  display: flex;
+  justify-content: center;
+}
+
+.item-option:not(.selected) .item-icon {
+  /* An unticked item fades so the allowed ones stand out in a long list. */
+  opacity: 0.45;
+}
+
+.item-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.item-badge {
+  display: flex;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.item-effect {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* On a phone the type and the effect drop under the name instead of squeezing five columns. */
+@media (width < 40rem) {
+  .item-table {
+    grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr);
+  }
+
+  .item-columns {
+    display: none;
+  }
+
+  .item-badge,
+  .item-effect {
+    grid-column: 3;
+  }
+}
+
+.select-all {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}

@@ -27,6 +27,7 @@ import {
   practicalAuthoringOperationsEndpoint,
   practicalAuthoringPendingProposalEndpoint,
   practicalAuthoringProposalEndpoint,
+  practicalAuthoringSnapshotEndpoint,
   toPracticalAuthoringError,
   withPracticalAuthoringLayoutRules,
 } from './practical-authoring.service';
@@ -108,6 +109,9 @@ describe('PracticalAuthoringService', () => {
     );
     expect(practicalAuthoringDecisionEndpoint('challenge-1', 'proposal-1')).toBe(
       '/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision',
+    );
+    expect(practicalAuthoringSnapshotEndpoint('challenge-1', 'operation 1')).toBe(
+      '/practical-challenge/challenges/challenge-1/authoring/operations/operation%201/snapshot',
     );
   });
 
@@ -236,6 +240,122 @@ describe('PracticalAuthoringService', () => {
     });
   });
 
+  it('sends the complete current draft as exact draft_files bytes', async () => {
+    const draftFiles = [
+      { path: 'README.md', content: 'Draft only\n' },
+      {
+        path: 'src/main/java/ar/edu/utn/Main.java',
+        content: 'class Main {\r\n  String label = "á";\r\n}\r\n',
+      },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/MainHiddenTest.java', content: '' },
+    ];
+    const start = {
+      challengeId: 'challenge-1',
+      instruction: 'Agregá validación de rango.',
+      baseRevision: 'abc123',
+      idempotencyKey: 'intent-draft',
+      draftFiles,
+    };
+    const pending = firstValueFrom(service.createOperation(start));
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect(request.request.body).toEqual({
+      instruction: withPracticalAuthoringLayoutRules('Agregá validación de rango.', 'es'),
+      base_revision: 'abc123',
+      draft_files: draftFiles,
+    });
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await pending;
+  });
+
+  it('keeps the legacy body when no draft is supplied and sends an explicit empty draft as []', async () => {
+    const legacy = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá validación de rango.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-legacy',
+      }),
+    );
+    const legacyRequest = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect((legacyRequest.request.body as Record<string, unknown>)['draft_files']).toBeUndefined();
+    legacyRequest.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await legacy;
+
+    const empty = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá validación de rango.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-empty',
+        draftFiles: [],
+      }),
+    );
+    const emptyRequest = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect((emptyRequest.request.body as Record<string, unknown>)['draft_files']).toEqual([]);
+    emptyRequest.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await empty;
+  });
+
+  it('reads the frozen server snapshot with no store caching and no automatic retry', async () => {
+    service.selectSnapshot('challenge-1', 'operation 1');
+    TestBed.tick();
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation%201/snapshot',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+    request.flush({
+      operation_id: 'operation-1',
+      challenge_id: 'challenge-1',
+      base_revision: 'abc123',
+      snapshot_sha256: 'e653b2e6d1ee58783afa5e4a6a497832fc3d570edcf101289105634e35d1b03d',
+      files: [
+        {
+          path: 'README.md',
+          content: 'Draft only\n',
+          sha256: '0d00af7d08ef8045144cd6a3b2abcddd25413b2c1c10c1307bada61afb11a2df',
+        },
+      ],
+    });
+    await settled();
+
+    expect(service.snapshot.value()).toEqual({
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      baseRevision: 'abc123',
+      snapshotSha256: 'e653b2e6d1ee58783afa5e4a6a497832fc3d570edcf101289105634e35d1b03d',
+      files: [
+        {
+          path: 'README.md',
+          content: 'Draft only\n',
+          sha256: '0d00af7d08ef8045144cd6a3b2abcddd25413b2c1c10c1307bada61afb11a2df',
+        },
+      ],
+    });
+
+    service.reloadSnapshot();
+    TestBed.tick();
+    http
+      .expectOne(
+        '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation%201/snapshot',
+      )
+      .flush(
+        { status: 404, code: 'authoring_operation_not_found' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settled();
+    expect(service.snapshot.error()).toBeTruthy();
+  });
+
   it('asks for the summary and explanations in Spanish when the interface is in Spanish', async () => {
     const pending = firstValueFrom(
       service.createOperation({
@@ -360,6 +480,9 @@ describe('PracticalAuthoringService', () => {
     expect(first.endsWith(instruction)).toBe(true);
     expect(first).toContain('tests/src/test/java/ar/edu/utn/hidden/');
     expect(first).toContain('Never create a private or hidden test');
+    expect(first).toContain('tests/grading.yml');
+    expect(first).toContain('never create a root grading.yml or grading.yaml');
+    expect(first).toContain('use MODIFY (or DELETE) for it, never CREATE');
     expect(first).toContain('src/main/');
     expect(first).toContain('src/test/java/ar/edu/utn/visible/');
     expect(first).toContain('never at src/test/java/ar/edu/utn/public/');
@@ -368,6 +491,7 @@ describe('PracticalAuthoringService', () => {
   });
 
   it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {
+    // The exported max fits every language; only the longest rule (pt) exceeds at max + 1.
     const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS + 1);
 
     const result = await firstValueFrom(
@@ -376,6 +500,7 @@ describe('PracticalAuthoringService', () => {
         instruction,
         baseRevision: 'abc123',
         idempotencyKey: 'intent-1',
+        language: 'pt',
       }),
     ).catch((failure: unknown) => failure);
 
@@ -392,6 +517,10 @@ describe('PracticalAuthoringService', () => {
       const guided = withPracticalAuthoringLayoutRules(instruction, lang);
 
       expect(guided.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      // Portuguese has the longest rule, so it is the worst case at the exact boundary.
+      if (lang === 'pt') {
+        expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      }
       expect(guided.endsWith(instruction)).toBe(true);
     });
   }

@@ -126,6 +126,16 @@ generic-disclosure .chevron {
   pointer-events: none;
 }
 
+/* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
+   as the trigger, so a column filter changed size with its choice and cut the longer options
+   ("Avanzada"). The component cannot reach the trigger (no ::ng-deep), so the filters of a list
+   header get a fixed width, enough for their longest option, with the label left and the arrow
+   right; the matched menu then has that same width. */
+.column-filter .tpi-btn {
+  justify-content: space-between;
+  inline-size: 7rem;
+}
+
 /* The full-screen chat is a modal owned by the dropdown. Hide that dropdown
    without detaching it, or the dialog goes with it. Message menus stay. */
 .cdk-overlay-pane.chat-dropdown-hidden {

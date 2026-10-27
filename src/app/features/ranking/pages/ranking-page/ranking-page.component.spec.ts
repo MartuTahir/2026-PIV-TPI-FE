@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -7,6 +9,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams } from '../../../../core/i18n';
@@ -97,6 +101,7 @@ function create(view: StaffRankingView | null): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -136,6 +141,7 @@ function fail(error: unknown): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -216,6 +222,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -322,6 +329,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -377,6 +385,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -694,6 +703,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -733,6 +743,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -761,6 +772,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           QUIET_MY_COURSES,
@@ -805,6 +817,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -824,7 +837,9 @@ describe('RankingPageComponent', () => {
       const page = fixture.componentInstance as unknown as { onStandingChange(v: string): void };
       page.onStandingChange('promo');
       fixture.detectChanges();
-      expect(bodyRows()).toBe(2);
+      // The promotion filter lists the whole P90 zone (places 1 to 3 of 30), not only the two
+      // official candidates: the third row is regular because of its pending mandatory items.
+      expect(bodyRows()).toBe(3);
       expect(clear().disabled).toBe(false);
 
       clear().click();
@@ -847,6 +862,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -1007,6 +1023,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1070,6 +1087,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1130,8 +1148,8 @@ describe('RankingPageComponent', () => {
   });
 
   describe('data notice (T-45.7)', () => {
-    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
-    const NOW = new Date(2026, 9, 16, 12, 0);
+    // A fixed instant: the configured zone defines today.
+    const NOW = new Date('2026-10-16T15:00:00Z');
 
     function notice(el: HTMLElement): string {
       return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
@@ -1160,6 +1178,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           { provide: I18nPort, useValue: i18n },
           IN_COURSE,
@@ -1184,15 +1203,29 @@ describe('RankingPageComponent', () => {
     });
 
     it('tells the time of a stale ranking saved today', () => {
-      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+      const generatedAt = '2026-10-16T04:15:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 01:15.',
       );
     });
 
+    it('uses the configured day to decide today and updates to a 12-hour clock', () => {
+      vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));
+      const el = create({
+        ...staffOf(1),
+        dataStatus: 'STALE',
+        generatedAt: '2026-10-16T23:30:00Z',
+      });
+      expect(notice(el)).toContain('Datos guardados: 20:30.');
+      TestBed.inject(SystemSettingsService).update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+      TestBed.inject(ApplicationRef).tick();
+      expect(notice(el)).toContain('Datos guardados: 08:30');
+      expect(notice(el)).not.toContain('20:30');
+    });
+
     it('tells the date and time of a stale ranking saved another day', () => {
-      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+      const generatedAt = '2026-10-14T23:05:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 14/10/2026 20:05.',
@@ -1239,6 +1272,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1278,6 +1312,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1316,6 +1351,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1361,6 +1397,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -1438,6 +1475,7 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1562,6 +1600,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1625,6 +1664,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1744,6 +1784,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1933,6 +1974,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -2003,6 +2045,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -2119,6 +2162,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2201,6 +2245,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2223,3 +2268,6 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

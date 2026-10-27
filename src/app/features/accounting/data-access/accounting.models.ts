@@ -7,10 +7,10 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * A null scope means the item applies to any challenge, so it is read as `ALL`. `OTHER`
- * stands for a value this screen does not know yet, so the item is still shown and counted.
+ * Accounting stores it as a closed set; a null scope means the item applies to any challenge,
+ * so it is read as `ALL`.
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'OTHER';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 /**
  * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
@@ -22,11 +22,6 @@ export interface ItemScopeSection {
   tone: ArcadeTone;
   appearance: BadgeAppearance;
   descriptionKey: string;
-  /**
-   * `true` when Accounting does not apply this scope to any challenge yet, so an item of it
-   * is never used even if equipped.
-   */
-  unsupported?: boolean;
 }
 
 /**
@@ -64,16 +59,17 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
-    unsupported: true,
-  },
-  {
-    scope: 'OTHER',
-    labelKey: 'accounting.scopes.OTHER.label',
-    tone: 'neutral',
-    appearance: 'outline',
-    descriptionKey: 'accounting.scopes.OTHER.description',
   },
 ];
+
+/**
+ * How a scope is rendered; every scope has exactly one section.
+ * @param scope scope of an item or a backpack row
+ * @returns its section
+ */
+export function sectionOfScope(scope: ItemScope): ItemScopeSection {
+  return ITEM_SCOPE_SECTIONS.find(section => section.scope === scope)!;
+}
 
 /** Items of one scope, in accounting order. */
 export interface ScopedItems {

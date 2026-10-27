@@ -18,4 +18,12 @@ describe('VisitService', () => {
     expect(visits.passed('course-1')).toEqual(['tower-1']);
     expect(visits.list('course-1')).toEqual(['chest-1']);
   });
+
+  it('openChallenge() records and checks opened challenge nodes', () => {
+    expect(visits.isChallengeOpened('course-1', 'tower-1')).toBe(false);
+
+    expect(visits.openChallenge('course-1', 'tower-1')).toEqual(['tower-1']);
+    expect(visits.isChallengeOpened('course-1', 'tower-1')).toBe(true);
+    expect(visits.isChallengeOpened('course-1', 'tower-2')).toBe(false);
+  });
 });

@@ -102,10 +102,12 @@ import {
 } from '../../data-access/practical-authoring.service';
 import {
   PRACTICAL_AUTHORING_ERROR_CODES,
+  PracticalAuthoringDraftFile,
   PracticalAuthoringOperation,
   PracticalAuthoringProposal,
   isPracticalAuthoringOperationActive,
 } from '../../data-access/practical-authoring.models';
+import { verifyAuthoringSnapshot } from '../../data-access/practical-authoring-snapshot';
 import {
   clearPracticalAuthoringTracking,
   readPracticalAuthoringTracking,
@@ -165,18 +167,18 @@ import {
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
-import { PublishState } from '../../auto-grading/data-access/publish-state';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
-type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'calibration';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
 
 const STATEMENT_FILE_NAME = 'consigna.md';
 const PREVIEW_DEBOUNCE_MS = 400;
@@ -190,8 +192,28 @@ interface CopilotDecisionContext {
   readonly selectedPaths: readonly string[];
   /** Immutable draft captured immediately before the decision POST. */
   readonly draftFiles: readonly AuthoringDraftFile[];
-  /** Saved baseline the proposal was generated from. */
-  readonly baselineFiles: readonly AuthoringDraftFile[];
+  /** Exact effective snapshot the proposal was generated from; merge base. */
+  readonly generationFiles: readonly AuthoringDraftFile[];
+  /** Saved baseline captured for the dirty/concurrent-save guard. */
+  readonly savedBaselineFiles: readonly AuthoringDraftFile[];
+}
+
+/** Identity and optional frozen draft of one snapshot proof in flight. */
+interface CopilotSnapshotProof {
+  readonly challengeId: string;
+  readonly operationId: string;
+  readonly baseRevision: string;
+  readonly snapshotSha256: string;
+  readonly frozenFiles?: readonly PracticalAuthoringDraftFile[];
+}
+
+/** Verified snapshot bound to one operation. */
+interface CopilotVerifiedSnapshot {
+  readonly challengeId: string;
+  readonly operationId: string;
+  readonly baseRevision: string;
+  readonly snapshotSha256: string;
+  readonly files: readonly AuthoringDraftFile[];
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
@@ -222,7 +244,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericTabs,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
-    ChallengeCalibrationPanelComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -246,34 +267,32 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <div class="challenge-heading">
               <div class="title-line">
                 <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
-                @if (activeTab() !== 'calibration') {
-                  <div class="action-group action-group-status" data-testid="action-group-status">
-                    @if (frontendBadgeText(); as badge) {
-                      <generic-badge
-                        class="frontend-badge"
-                        tone="neutral"
-                        appearance="outline"
-                        data-testid="frontend-badge"
-                      >
-                        {{ badge }}
-                      </generic-badge>
-                    }
-                    <span class="status" [class.status-dirty]="headerDirty()">
-                      <span class="status-dot" aria-hidden="true"></span>
-                      {{
-                        (headerDirty()
-                          ? headerPending() === 1
-                            ? 'practicalAuthoringV2.pendingChange'
-                            : 'practicalAuthoringV2.pendingChanges'
-                          : 'practicalAuthoringV2.unchanged'
-                        ) | t: { count: headerPending() }
-                      }}
-                    </span>
-                  </div>
-                }
+                <div class="action-group action-group-status" data-testid="action-group-status">
+                  @if (frontendBadgeText(); as badge) {
+                    <generic-badge
+                      class="frontend-badge"
+                      tone="neutral"
+                      appearance="outline"
+                      data-testid="frontend-badge"
+                    >
+                      {{ badge }}
+                    </generic-badge>
+                  }
+                  <span class="status" [class.status-dirty]="headerDirty()">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{
+                      (headerDirty()
+                        ? headerPending() === 1
+                          ? 'practicalAuthoringV2.pendingChange'
+                          : 'practicalAuthoringV2.pendingChanges'
+                        : 'practicalAuthoringV2.unchanged'
+                      ) | t: { count: headerPending() }
+                    }}
+                  </span>
+                </div>
               </div>
             </div>
-            <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
+            <div class="challenge-actions">
               @if (isBugFixing()) {
                 <div class="action-group action-group-tests" data-testid="action-group-tests">
                   <generic-badge
@@ -297,8 +316,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       !canPreviewBugFix() ||
                       rerunningBaseline() ||
                       bugFixPreviewPending() ||
-                      bugFixBaselinePending() ||
-                      bugFixBaselineNotRun()
+                      bugFixBaselinePending()
                     "
                     (click)="rerunBugFixBaseline()"
                   >
@@ -453,15 +471,17 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <div class="save-block">
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
-                    <generic-button
-                      data-testid="exit-without-saving"
-                      variant="ghost"
-                      size="md"
-                      [disabled]="headerSaving()"
-                      (click)="cancelHeader()"
-                    >
-                      {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
-                    </generic-button>
+                    <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving() || exitBlocked()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
                     <generic-tooltip
                       position="left"
                       [text]="headerHint() ?? ''"
@@ -491,18 +511,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 }
               </div>
             </div>
-            @if (activeTab() === 'calibration') {
-              <generic-button
-                class="calibration-exit"
-                data-testid="calibration-exit"
-                variant="ghost"
-                size="sm"
-                [disabled]="headerSaving()"
-                (click)="cancelHeader()"
-              >
-                {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
-              </generic-button>
-            }
           </div>
           <generic-tabs
             #authoringTabs
@@ -515,27 +523,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        @if (calibrationVisited()) {
-          <section
-            class="tab-panel calibration-panel"
-            role="tabpanel"
-            [hidden]="activeTab() !== 'calibration'"
-            [id]="authoringTabs.panelId('calibration')"
-            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
-          >
-            @if (calibrationCourseId(); as courseId) {
-              <app-challenge-calibration-panel
-                [courseId]="courseId"
-                [challengeId]="challengeId()"
-                [canWrite]="calibrationCanWrite()"
-              />
-            } @else {
-              <p class="calibration-no-course">
-                {{ 'courses.calibration.challenge.noCourse' | t }}
-              </p>
-            }
-          </section>
-        }
         @if (previewTabEnabled()) {
           <section
             class="tab-panel statement-preview"
@@ -786,19 +773,21 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     (closed)="closeFile($event)"
                     (explorerToggled)="toggleExplorer()"
                   />
-                  <button
-                    genericButton
-                    type="button"
-                    class="copilot-toggle"
-                    variant="ghost"
-                    size="sm"
-                    [attr.aria-expanded]="copilotOpen()"
-                    aria-controls="authoring-copilot"
-                    (click)="toggleCopilotPanel()"
-                  >
-                    <i class="codicon codicon-hubot" aria-hidden="true"></i>
-                    {{ 'practicalAuthoringCopilot.activator' | t }}
-                  </button>
+                  @if (copilotOffered()) {
+                    <button
+                      genericButton
+                      type="button"
+                      class="copilot-toggle"
+                      variant="ghost"
+                      size="sm"
+                      [attr.aria-expanded]="copilotOpen()"
+                      aria-controls="authoring-copilot"
+                      (click)="toggleCopilotPanel()"
+                    >
+                      <i class="codicon codicon-hubot" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringCopilot.activator' | t }}
+                    </button>
+                  }
                 </div>
                 @if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
@@ -1165,6 +1154,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return value ? value.toUpperCase() : undefined;
   });
 
+  /**
+   * Whether the node this challenge was made for lets it use the AI. `false` takes every AI option
+   * away (the copilot and the AI criteria). Without an answer (opened from the list) the course's
+   * own AI setting decides, as before.
+   */
+  private readonly nodeAllowsAi = computed(() => this.authoringContext().usesAi !== false);
+  /** The course read up front only to know whether its AI is off, which hides the copilot. */
+  private readonly courseAi = rxResource({
+    params: () => this.calibrationCourseId() ?? undefined,
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
+  readonly copilotOffered = computed(
+    () =>
+      this.nodeAllowsAi() &&
+      !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
+  );
+
   /** Course context carried by the entry link (`origin=course`). */
   private readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParams()),
@@ -1179,6 +1186,52 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+
+  /**
+   * What the exit button says and promises, from where it leaves to: the course that opened the
+   * editor (the safe return URL) or, opened on its own, the list of challenges. The button closes
+   * the editor, and with unsaved changes the confirmation is asked first.
+   */
+  readonly exitLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.authoringContext().returnUrl
+        ? 'practicalAuthoringV2.exitCourse'
+        : 'practicalAuthoringV2.exitChallenges',
+    );
+  });
+  /**
+   * A saved prompt waits for the teacher's approval: the editor cannot be left until it is
+   * approved, so the plan is never abandoned half-activated.
+   */
+  readonly exitBlocked = computed(() => {
+    const tab = this.rubricTab();
+    // The tab mounts only once opened: until it has read the plan, the page's own read answers.
+    return tab?.promptKnown() ? tab.promptPending() : this.savedPromptPending();
+  });
+  /**
+   * The saved plan's pending prompts, read here because the rubric tab may never mount (leaving
+   * straight from Content must not skip the guard). While it is being read the exit is held; if it
+   * cannot be read the professor is not trapped in the editor. Only the hybrid plan has this state.
+   */
+  private readonly savedPromptPending = computed(() => {
+    if (!this.gradingPlanEnabled || !this.challengeId()) return false;
+    if (this.planState.error()) return false;
+    if (this.planState.isLoading()) return true;
+    return (this.planState.value()?.pendingPromptItemIds.length ?? 0) > 0;
+  });
+  readonly exitBlockedHint = computed(() => {
+    this.i18n.lang();
+    return this.exitBlocked() ? this.i18n.t('practicalAuthoringV2.exitBlockedPrompt') : null;
+  });
+  readonly exitHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.authoringContext().returnUrl
+        ? 'practicalAuthoringV2.exitCourseHint'
+        : 'practicalAuthoringV2.exitChallengesHint',
+    );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
@@ -1207,11 +1260,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the leave guard lets that navigation through.
    */
   private leaveConfirmed = false;
-  /**
-   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
-   * so a run being followed and the draft survive switching tabs.
-   */
-  readonly calibrationVisited = signal(false);
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
   /** The live statement preview tab exists only for the challenge types that support it. */
@@ -1239,7 +1287,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
     tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
-    tabs.push({ id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') });
     return tabs;
   });
 
@@ -1254,6 +1301,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   private readonly memberships = inject(CohortMembershipService);
   private readonly courses = inject(CoursesService);
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  private readonly planState = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled ? this.challengeId() || undefined : undefined,
+  );
   private readonly auth = inject(AuthService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
@@ -1292,8 +1343,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       : [],
   );
   /**
-   * What the central diff shows: a proposed change, or a file the draft deleted
-   * against the saved baseline. It never replaces the draft editor by itself.
+   * What the central diff shows: a proposed change against the snapshot that
+   * generated it, or a file the draft deleted against the saved baseline. It
+   * never replaces the draft editor by itself.
    */
   readonly centralPreview = computed<{
     readonly path: string;
@@ -1315,7 +1367,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         original:
           change.operation === 'CREATE'
             ? ''
-            : (this.draftFiles().find(file => file.path === path)?.content ?? ''),
+            : (this.copilotGenerationBaseFiles?.find(file => file.path === path)?.content ??
+              this.draftFiles().find(file => file.path === path)?.content ??
+              ''),
         modified: change.afterContent ?? '',
       };
     }
@@ -1398,7 +1452,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** True when the last recovery read failed transiently and can be retried. */
   readonly copilotRecoveryFailed = signal(false);
   /** Step of the reload recovery that is still unresolved. */
-  private readonly copilotRecoveryStep = signal<'discovery' | 'operation' | null>(null);
+  private readonly copilotRecoveryStep = signal<'discovery' | 'operation' | 'snapshot' | null>(
+    null,
+  );
   /** Context of the authoritative pending-proposal discovery. */
   private readonly copilotDiscoveryTarget = signal<{
     readonly challengeId: string;
@@ -1417,13 +1473,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     readonly instruction: string;
     readonly baseRevision: string;
     readonly uiLang: LangCode;
+    readonly draftFiles: readonly PracticalAuthoringDraftFile[];
   } | null = null;
+  /** Exact draft frozen when this browser started the current operation. */
+  private copilotGenerationBaseFiles: readonly AuthoringDraftFile[] | null = null;
+  private copilotGenerationOperationId: string | null = null;
+  private readonly copilotSnapshotProof = signal<CopilotSnapshotProof | null>(null);
+  private readonly copilotSnapshotVerified = signal<CopilotVerifiedSnapshot | null>(null);
+  private readonly copilotSnapshotCandidate = signal<PracticalAuthoringProposal | null>(null);
+  private copilotSnapshotRequestKey: string | null = null;
+  private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
-  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  /** The course whose permission the copilot needs, once it has been opened. */
   private readonly calibrationPermissionCourse = computed(() =>
-    this.calibrationVisited() || this.copilotOpen()
-      ? (this.calibrationCourseId() ?? undefined)
-      : undefined,
+    this.copilotOpen() ? (this.calibrationCourseId() ?? undefined) : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not
@@ -1577,6 +1640,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * field or a stored `false` keep the institutional editor exactly as before.
    */
   readonly rubricAiEnabled = computed<boolean | undefined>(() => {
+    // The Evaluator was left unchecked when the challenge was created: no AI criterion to write.
+    if (!this.nodeAllowsAi() || this.evaluatorIntention() === 'INTERNAL') return false;
     const courseId = this.calibrationCourseId();
     if (!courseId) {
       // The course comes with the challenge: until it answers there is no way to know.
@@ -1669,8 +1734,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
-  /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
-  readonly publishState = signal<PublishState>('idle');
   /** Where the tests of this challenge live, which the execution target is assigned to. */
   readonly testsScope = computed(() =>
     buildTestsScope(this.service.challenge.value()?.repositoryUrl),
@@ -2569,7 +2632,80 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const operation = this.practicalAuthoringPoller.operation();
-      if (operation) this.applyCopilotOperation(operation);
+      // The proof signals settle to null after the snapshot is verified: reading them
+      // here would rerun this effect with the same READY operation and restart the proof.
+      if (operation) untracked(() => this.applyCopilotOperation(operation));
+    });
+    effect(() => {
+      const proof = this.copilotSnapshotProof();
+      if (!proof) return;
+      const resource = this.practicalAuthoring.snapshot;
+      const failure = resource.error();
+      if (failure) {
+        if (resource.isLoading()) return;
+        untracked(() => this.failCopilotSnapshot('snapshotUnavailable'));
+        return;
+      }
+      if (!resource.hasValue()) return;
+      // A reload keeps the previous value: only the settled answer may prove this operation.
+      if (resource.isLoading()) return;
+      const snapshot = resource.value();
+      if (
+        snapshot?.challengeId !== proof.challengeId ||
+        snapshot.operationId !== proof.operationId
+      ) {
+        untracked(() => this.failCopilotSnapshot('snapshotMismatch'));
+        return;
+      }
+      const verified = this.copilotSnapshotVerified();
+      if (verified && this.snapshotVerifies(verified, proof)) {
+        untracked(() => this.settleCopilotSnapshot());
+        return;
+      }
+      const key = `${proof.operationId}:${proof.baseRevision}:${proof.snapshotSha256}:${
+        proof.frozenFiles?.length ?? 'server'
+      }`;
+      if (this.copilotSnapshotRequestKey === key) return;
+      this.copilotSnapshotRequestKey = key;
+      const requestId = ++this.copilotSnapshotRequestId;
+      void verifyAuthoringSnapshot(snapshot, {
+        challengeId: proof.challengeId,
+        operationId: proof.operationId,
+        baseRevision: proof.baseRevision,
+        snapshotSha256: proof.snapshotSha256,
+        frozenFiles: proof.frozenFiles,
+      })
+        .then(result => {
+          if (
+            this.destroyRef.destroyed ||
+            this.copilotSnapshotProof() !== proof ||
+            this.copilotSnapshotRequestId !== requestId
+          ) {
+            return;
+          }
+          if (!result.ok) {
+            this.failCopilotSnapshot('snapshotMismatch');
+            return;
+          }
+          this.copilotSnapshotVerified.set({
+            challengeId: proof.challengeId,
+            operationId: proof.operationId,
+            baseRevision: proof.baseRevision,
+            snapshotSha256: proof.snapshotSha256,
+            files: result.files,
+          });
+          this.settleCopilotSnapshot();
+        })
+        .catch(() => {
+          if (
+            this.destroyRef.destroyed ||
+            this.copilotSnapshotProof() !== proof ||
+            this.copilotSnapshotRequestId !== requestId
+          ) {
+            return;
+          }
+          this.failCopilotSnapshot('snapshotMismatch');
+        });
     });
     effect(() => {
       const resource = this.practicalAuthoring.proposal;
@@ -2588,10 +2724,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (proposal?.challengeId !== this.challengeId()) return;
       if (phase !== 'active') return;
       if (proposal.status === 'PENDING_REVIEW') {
-        this.copilotProposal.set(proposal);
-        this.copilotPhase.set('ready');
-        this.copilotStatus.set('');
-        this.copilotError.set('');
+        if (this.requireSnapshotProof(proposal)) return;
+        this.showCopilotProposal(proposal);
         return;
       }
       if (proposal.status === 'ACCEPTED') {
@@ -2856,9 +2990,177 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Shows the pending proposal found without a local id, directly in the
-   * central diff. It is already the authoritative ChangeSet, so no extra read
-   * is needed and the local tracking of an older attempt is forgotten.
+   * Binds the snapshot read to one operation. The proof includes the exact
+   * draft this browser froze only for its own generation; recovery has no local
+   * copy and still binds the server snapshot to the proposal identity.
+   * @param proof expected operation, challenge, revision and snapshot hash
+   * @param candidate proposal waiting for the proof, when it is already known
+   */
+  private startCopilotSnapshotProof(
+    proof: CopilotSnapshotProof,
+    candidate: PracticalAuthoringProposal | null = null,
+  ): void {
+    const current = this.copilotSnapshotProof();
+    if (
+      current?.challengeId === proof.challengeId &&
+      current.operationId === proof.operationId &&
+      current.baseRevision === proof.baseRevision &&
+      current.snapshotSha256 === proof.snapshotSha256 &&
+      current.frozenFiles === proof.frozenFiles
+    ) {
+      if (candidate && !this.copilotSnapshotCandidate()) {
+        this.copilotSnapshotCandidate.set(candidate);
+      }
+      return;
+    }
+    this.copilotSnapshotProof.set(proof);
+    this.copilotSnapshotVerified.set(null);
+    this.copilotSnapshotCandidate.set(candidate);
+    this.copilotSnapshotRequestKey = null;
+    this.copilotSnapshotRequestId += 1;
+    this.practicalAuthoring.selectSnapshot(proof.challengeId, proof.operationId);
+  }
+
+  /**
+   * Requires the proven snapshot before a proposal becomes reviewable. A
+   * proposal without a proof starts one from its own generation identity and
+   * never becomes ready until the server files and hashes match.
+   * @param proposal pending proposal about to be shown
+   * @returns true, because every pending proposal waits for its snapshot proof
+   */
+  private requireSnapshotProof(proposal: PracticalAuthoringProposal): boolean {
+    let proof = this.copilotSnapshotProof();
+    if (!proof) {
+      this.startCopilotSnapshotProof(
+        {
+          challengeId: proposal.challengeId,
+          operationId: proposal.operationId,
+          baseRevision: proposal.baseRevision,
+          snapshotSha256: proposal.snapshotSha256,
+        },
+        proposal,
+      );
+      proof = this.copilotSnapshotProof();
+    }
+    if (!proof) {
+      this.failCopilotSnapshot('snapshotMismatch');
+      return true;
+    }
+    if (!this.snapshotMatchesProposal(proof, proposal)) {
+      this.failCopilotSnapshot('snapshotMismatch');
+      return true;
+    }
+    this.copilotSnapshotCandidate.set(proposal);
+    const verified = this.copilotSnapshotVerified();
+    if (verified && this.snapshotVerifies(verified, proof)) this.settleCopilotSnapshot();
+    return true;
+  }
+
+  /** Shows a pending proposal once its generation base is proven. */
+  private showCopilotProposal(proposal: PracticalAuthoringProposal): void {
+    this.copilotProposal.set(proposal);
+    this.copilotPhase.set('ready');
+    this.copilotStatus.set('');
+    this.copilotError.set('');
+  }
+
+  /** Applies a verified snapshot to the candidate proposal and enables review. */
+  private settleCopilotSnapshot(): void {
+    const proof = this.copilotSnapshotProof();
+    const verified = this.copilotSnapshotVerified();
+    const candidate = this.copilotSnapshotCandidate();
+    if (!proof || !verified || !this.snapshotVerifies(verified, proof)) return;
+    this.copilotGenerationBaseFiles = verified.files.map(file => ({
+      path: file.path,
+      content: file.content,
+    }));
+    if (!candidate) return;
+    if (
+      !this.snapshotMatchesProposal(proof, candidate) ||
+      candidate.baseRevision !== verified.baseRevision ||
+      candidate.snapshotSha256 !== verified.snapshotSha256
+    ) {
+      this.failCopilotSnapshot('snapshotMismatch');
+      return;
+    }
+    this.finishCopilotRecovery();
+    this.showCopilotProposal(candidate);
+    this.copilotSnapshotProof.set(null);
+    this.copilotSnapshotVerified.set(null);
+    this.copilotSnapshotCandidate.set(null);
+    this.copilotSnapshotRequestKey = null;
+    this.copilotSnapshotRequestId += 1;
+    this.practicalAuthoring.clearSnapshot();
+  }
+
+  /** @returns whether the server proof still matches the waited operation identity. */
+  private snapshotVerifies(
+    verified: CopilotVerifiedSnapshot,
+    proof: CopilotSnapshotProof,
+  ): boolean {
+    return (
+      verified.challengeId === proof.challengeId &&
+      verified.operationId === proof.operationId &&
+      verified.baseRevision === proof.baseRevision &&
+      verified.snapshotSha256 === proof.snapshotSha256
+    );
+  }
+
+  /** @returns whether the proposal carries the exact generation identity being proven. */
+  private snapshotMatchesProposal(
+    proof: CopilotSnapshotProof,
+    proposal: PracticalAuthoringProposal,
+  ): boolean {
+    return (
+      proposal.challengeId === proof.challengeId &&
+      proposal.operationId === proof.operationId &&
+      proposal.baseRevision === proof.baseRevision &&
+      proposal.snapshotSha256 === proof.snapshotSha256
+    );
+  }
+
+  /** Forgets every proof and the frozen generation base. */
+  private clearCopilotSnapshotState(): void {
+    this.copilotSnapshotProof.set(null);
+    this.copilotSnapshotVerified.set(null);
+    this.copilotSnapshotCandidate.set(null);
+    this.copilotSnapshotRequestKey = null;
+    this.copilotSnapshotRequestId += 1;
+    this.copilotGenerationBaseFiles = null;
+    this.copilotGenerationOperationId = null;
+    this.practicalAuthoring.clearSnapshot();
+  }
+
+  /**
+   * Blocks review when the backend cannot prove the generation base. The local
+   * draft is never overwritten, and the tracked operation plus pending proposal
+   * stay available to the retry recovery instead of starting a new generation.
+   * @param reason translated failure key under the copilot failure namespace
+   */
+  private failCopilotSnapshot(reason: 'snapshotUnavailable' | 'snapshotMismatch'): void {
+    if (!this.copilotSnapshotProof()) return;
+    // Keep the operation and pending proposal tracked: the existing recovery retry
+    // re-reads this same snapshot instead of starting another generation.
+    this.copilotSnapshotVerified.set(null);
+    this.copilotSnapshotRequestKey = null;
+    this.copilotSnapshotRequestId += 1;
+    this.copilotRecoveryStep.set('snapshot');
+    this.copilotRecoveryPending.set(true);
+    this.copilotRecoveryFailed.set(true);
+    this.copilotProposal.set(null);
+    this.copilotPreviewPath.set(null);
+    this.copilotStatus.set('');
+    this.copilotConfirmed.set(false);
+    this.copilotConsulting.set(false);
+    this.copilotPhase.set('failed');
+    this.copilotError.set(this.i18n.t(`practicalAuthoringCopilot.failure.${reason}`));
+    this.copilotDecisionContext = null;
+  }
+
+  /**
+   * Recovers the pending proposal found without a local id. It reads the frozen
+   * server snapshot before showing it, so the diff and the later merge use the
+   * exact generation base, and the local tracking of an older attempt is forgotten.
    * @param proposal discovered pending proposal
    * @param userId user that owns the recovered session
    */
@@ -2871,15 +3173,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (proposal.status !== 'PENDING_REVIEW') return;
     this.practicalAuthoringPoller.stop();
     this.practicalAuthoring.clearProposal();
+    this.clearCopilotSnapshotState();
     this.copilotAttempt += 1;
     this.copilotConfirmed.set(false);
     this.copilotConsulting.set(false);
     this.copilotError.set('');
     this.copilotStatus.set('');
     this.copilotDecisionContext = null;
-    this.copilotProposal.set(proposal);
-    this.copilotPreviewPath.set(proposal.operations[0]?.path ?? null);
-    this.copilotPhase.set('ready');
+    this.startCopilotSnapshotProof(
+      {
+        challengeId: proposal.challengeId,
+        operationId: proposal.operationId,
+        baseRevision: proposal.baseRevision,
+        snapshotSha256: proposal.snapshotSha256,
+      },
+      proposal,
+    );
+    const verified = this.copilotSnapshotVerified();
+    if (verified && this.copilotSnapshotProof()) this.settleCopilotSnapshot();
+    this.copilotPreviewPath.set(null);
+    this.copilotPhase.set('active');
+    this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.loadingProposal'));
     this.copilotOpen.set(true);
   }
 
@@ -2908,6 +3222,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const step = this.copilotRecoveryStep();
     this.copilotRecoveryFailed.set(false);
     this.copilotRecoveryPending.set(true);
+    if (step === 'snapshot') {
+      const proof = this.copilotSnapshotProof();
+      if (!proof) {
+        this.finishCopilotRecovery();
+        this.copilotPhase.set('failed');
+        this.copilotError.set(this.i18n.t('practicalAuthoringCopilot.failure.snapshotUnavailable'));
+        return;
+      }
+      this.copilotPhase.set('active');
+      this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.loadingProposal'));
+      this.copilotError.set('');
+      this.copilotSnapshotVerified.set(null);
+      this.copilotSnapshotRequestKey = null;
+      this.practicalAuthoring.selectSnapshot(proof.challengeId, proof.operationId);
+      this.practicalAuthoring.reloadSnapshot();
+      return;
+    }
     if (step === 'discovery') {
       const target = this.copilotDiscoveryTarget();
       if (!target) return;
@@ -3032,14 +3363,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric' || id === 'calibration') {
+    if (id === 'content' || id === 'rubric') {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);
     }
-    if (id === 'calibration') this.calibrationVisited.set(true);
     if (id === 'rubric') this.rubricVisited.set(true);
     this.shownTab.set(this.activeTab());
   }
@@ -3049,7 +3379,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
    */
   cancelHeader(): void {
-    if (this.headerSaving()) return;
+    if (this.headerSaving() || this.exitBlocked()) return;
     if (!this.headerDirty()) {
       this.leaveToBackTarget();
       return;
@@ -3144,7 +3474,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (this.leaveConfirmed) return true;
+    if (this.exitBlocked()) return false;
+    if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
     return false;
   }
@@ -3220,7 +3552,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
     this.saveMessage.set('');
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
   }
   /** Asks before replacing a non-empty or modified draft with the sample challenge. */
@@ -3257,7 +3588,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.selectedPath.set(null);
     this.saveMessage.set('');
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
     this.selectFile(sample.SAMPLE_CHALLENGE_MAIN_PATH);
   }
@@ -3427,9 +3757,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Starts one copilot generation from the saved revision. A retry of an
-   * ambiguous creation with the same instruction and revision reuses the key and
-   * body; any other intent gets a new key.
+   * Starts one copilot generation from the exact current draft. A retry of an
+   * ambiguous creation with the same instruction and revision reuses the key,
+   * frozen body and language; any other intent gets the latest draft and a new key.
    * @param instruction change requested by the professor
    */
   startCopilotGeneration(instruction: string): void {
@@ -3443,11 +3773,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotError.set(this.i18n.t('practicalAuthoringCopilot.gate.noRevision'));
       return;
     }
+    const latestDraft = this.draftFiles().map(file => ({
+      path: file.path,
+      content: file.content,
+    }));
     const pending = this.copilotPendingStart;
+    // A retry of an ambiguous intent must keep the original bytes and key even if
+    // the editor changed since; a new instruction is a new intent with the latest draft.
     const reuse = pending?.instruction === instruction && pending.baseRevision === baseRevision;
+    const frozenDraft = reuse ? pending.draftFiles : latestDraft;
     const idempotencyKey = reuse ? pending.key : newPracticalAuthoringIdempotencyKey();
     const uiLang = reuse ? pending.uiLang : this.i18n.lang();
-    this.copilotPendingStart = { key: idempotencyKey, instruction, baseRevision, uiLang };
+    this.copilotPendingStart = {
+      key: idempotencyKey,
+      instruction,
+      baseRevision,
+      uiLang,
+      draftFiles: frozenDraft,
+    };
     const attempt = ++this.copilotAttempt;
     const userId = this.auth.currentUser()?.id ?? null;
     this.copilotPhase.set('starting');
@@ -3458,14 +3801,29 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotStatus.set('');
     this.copilotDecisionContext = null;
     this.copilotPreviewPath.set(null);
+    this.copilotSnapshotProof.set(null);
+    this.copilotSnapshotVerified.set(null);
+    this.copilotSnapshotCandidate.set(null);
+    this.copilotSnapshotRequestKey = null;
+    this.copilotGenerationBaseFiles = frozenDraft;
+    this.copilotGenerationOperationId = null;
+    this.practicalAuthoring.clearSnapshot();
     this.practicalAuthoringPoller.stop();
     this.practicalAuthoring.clearProposal();
     this.practicalAuthoring
-      .createOperation({ challengeId, instruction, baseRevision, idempotencyKey, language: uiLang })
+      .createOperation({
+        challengeId,
+        instruction,
+        baseRevision,
+        idempotencyKey,
+        language: uiLang,
+        draftFiles: frozenDraft,
+      })
       .subscribe({
         next: operation => {
           if (!this.isCopilotContextCurrent(challengeId, attempt, userId)) return;
           this.copilotPendingStart = null;
+          this.copilotGenerationOperationId = operation.operationId;
           this.trackCopilotOperation(operation);
           this.observeCopilotOperation(operation);
         },
@@ -3515,9 +3873,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Validates the selected subset against the saved baseline and the current
-   * draft, sends the ACCEPT decision and applies the confirmed operations
-   * locally. It never saves.
+   * Validates the selected subset against the generating snapshot and the
+   * current draft, sends the ACCEPT decision and applies the confirmed
+   * operations locally. It never saves.
    * @param paths proposal paths chosen by the professor
    */
   async acceptCopilotProposal(paths: readonly string[]): Promise<void> {
@@ -3542,7 +3900,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         proposal.operations,
         paths,
         draftBefore,
-        this.baseline(),
+        this.copilotGenerationBaseFiles ?? this.baseline(),
       );
     } catch {
       // Hashing must never leave the click without an answer. The safe SHA-256
@@ -3689,6 +4047,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotDecisionContext = null;
       this.copilotPreviewPath.set(null);
       this.practicalAuthoring.clearProposal();
+      this.clearCopilotSnapshotState();
       this.clearCopilotTracking(context.challengeId, context.userId);
     } catch (failure) {
       this.handleDecisionFailure(failure, context);
@@ -3734,6 +4093,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotRecoveryStep.set(null);
     this.copilotRecoveryPending.set(false);
     this.copilotRecoveryFailed.set(false);
+    this.clearCopilotSnapshotState();
     this.practicalAuthoring.clearPendingProposal();
     this.practicalAuthoring.clearOperation();
   }
@@ -3753,9 +4113,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (operation.status === 'READY' && operation.proposalId) {
       this.copilotPhase.set('active');
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.loadingProposal'));
+      const ownGeneration = this.copilotGenerationOperationId === operation.operationId;
+      this.startCopilotSnapshotProof({
+        challengeId: operation.challengeId,
+        operationId: operation.operationId,
+        baseRevision: operation.baseRevision,
+        snapshotSha256: operation.snapshotSha256,
+        frozenFiles: ownGeneration ? (this.copilotGenerationBaseFiles ?? undefined) : undefined,
+      });
       this.practicalAuthoring.selectProposal(operation.challengeId, operation.proposalId);
       return;
     }
+    this.clearCopilotSnapshotState();
     this.clearCopilotTracking(operation.challengeId, this.auth.currentUser()?.id ?? null);
     if (operation.status === 'FAILED') {
       this.copilotPhase.set('failed');
@@ -3783,7 +4152,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     // Compare against the draft captured immediately before the decision POST: any
     // edit during the request (selected or not) is a confirmed read-only recovery.
-    if (this.draftFiles() !== context.draftFiles || this.baseline() !== context.baselineFiles) {
+    if (
+      this.draftFiles() !== context.draftFiles ||
+      this.baseline() !== context.savedBaselineFiles
+    ) {
       this.showConfirmedAcceptance(
         response,
         this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
@@ -3812,7 +4184,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       selectedPaths: context.selectedPaths,
       proposalChanges: proposal.operations,
       draftFiles: draftAtDecision,
-      baselineFiles: context.baselineFiles,
+      baselineFiles: context.generationFiles,
       requestedContext,
       currentContext,
     };
@@ -3822,7 +4194,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return;
     }
-    if (this.draftFiles() !== draftAtDecision || this.baseline() !== context.baselineFiles) {
+    if (this.draftFiles() !== draftAtDecision || this.baseline() !== context.savedBaselineFiles) {
       this.showConfirmedAcceptance(
         response,
         this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
@@ -3842,7 +4214,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.selectedPath.set(this.openPaths()[0] ?? null);
     }
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
     this.copilotProposal.set(null);
     this.copilotPhase.set('accepted');
@@ -3852,6 +4223,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotPreviewPath.set(null);
     this.copilotSelectedPaths.set(new Set());
     this.practicalAuthoring.clearProposal();
+    this.clearCopilotSnapshotState();
     this.clearCopilotTracking(context.challengeId, context.userId);
   }
 
@@ -3958,7 +4330,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       editorGeneration: this.copilotAttempt,
       selectedPaths: [...selectedPaths],
       draftFiles: this.draftFiles(),
-      baselineFiles: this.baseline(),
+      generationFiles: this.copilotGenerationBaseFiles ?? this.baseline(),
+      savedBaselineFiles: this.baseline(),
     };
     this.copilotDecisionContext = context;
     return context;
@@ -4206,22 +4579,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (!this.expectedRefactoringTemplateCommit() ||
         baseline.templateCommitSha === this.expectedRefactoringTemplateCommit())
     );
-  }
-
-  /**
-   * Publishes the correction (HU-9.3-T5): the screen only emits it once a full-score dry-run of
-   * the current configuration exists, and publishing is the same commit and template sync as
-   * saving, so what students get is exactly what was tested. A working copy with nothing left to
-   * save is already published; one that cannot be saved is reported as failed.
-   */
-  publishCorrection(): void {
-    if (this.publishState() === 'publishing') return;
-    if (!this.canSave()) {
-      this.publishState.set(this.isDirty() ? 'failed' : 'published');
-      return;
-    }
-    this.publishState.set('publishing');
-    this.save(saved => this.publishState.set(saved ? 'published' : 'failed'));
   }
 
   private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {

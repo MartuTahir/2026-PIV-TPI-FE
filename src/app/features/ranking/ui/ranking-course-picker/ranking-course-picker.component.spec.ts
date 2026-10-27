@@ -1,7 +1,10 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { convertToParamMap, provideRouter, type Params } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { RankingCoursePickerComponent } from './ranking-course-picker.component';
@@ -42,7 +45,11 @@ function open(
   TestBed.configureTestingModule({
     imports: [RankingCoursePickerComponent],
     // Any path resolves: the card's routerLink navigates on a plain click, as it does in the app.
-    providers: [provideRouter([{ path: '**', children: [] }]), provideSpanishI18n()],
+    providers: [
+      provideSystemSettingsTesting(),
+      provideRouter([{ path: '**', children: [] }]),
+      provideSpanishI18n(),
+    ],
   });
   const fixture = TestBed.createComponent(RankingCoursePickerComponent);
   fixture.componentRef.setInput('courses', courses);
@@ -233,3 +240,6 @@ describe('RankingCoursePickerComponent', () => {
     expect(input.value).toBe('algo');
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

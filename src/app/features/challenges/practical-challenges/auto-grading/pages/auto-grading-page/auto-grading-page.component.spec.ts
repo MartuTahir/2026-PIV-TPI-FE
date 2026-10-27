@@ -100,7 +100,6 @@ describe('AutoGradingPageComponent', () => {
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
   const resetMock = vi.fn();
-  const setChallengeIdMock = vi.fn();
   const gradingYamlChangedMock = vi.fn();
   const clearServerErrorsMock = vi.fn();
   const markAllTouchedMock = vi.fn();
@@ -128,7 +127,6 @@ describe('AutoGradingPageComponent', () => {
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
     reset: resetMock,
-    setChallengeId: setChallengeIdMock,
     gradingYamlChanged: gradingYamlChangedMock,
     validation: validationSignal,
     clearServerErrors: clearServerErrorsMock,
@@ -586,16 +584,6 @@ describe('AutoGradingPageComponent', () => {
       expect(loadProfilesMock).toHaveBeenCalledTimes(1);
       expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
         loadProfilesMock.mock.invocationCallOrder[0],
-      );
-    });
-
-    it('tells the store which challenge it edits right after the reset', () => {
-      fixture.componentRef.setInput('challengeId', 'challenge-a');
-      fixture.detectChanges();
-
-      expect(setChallengeIdMock).toHaveBeenCalledWith('challenge-a');
-      expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
-        setChallengeIdMock.mock.invocationCallOrder[0],
       );
     });
 

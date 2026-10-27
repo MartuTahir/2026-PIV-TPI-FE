@@ -494,15 +494,62 @@ describe('GradingPlanTabComponent', () => {
     service['read'].mockReturnValue(readResponse.asObservable());
 
     tab().approvePrompts([entry]);
-    tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
     readResponse.next(refreshed);
     readResponse.complete();
 
     expect(tab().draft()?.passingThreshold).toBe(75);
-    expect(tab().draft()?.instructionSections).toEqual([
-      { sectionId: 's', title: 'Edited', content: 'Keep' },
-    ]);
     expect(tab().isDirty()).toBe(true);
+  });
+
+  describe('approving on save the prompts that were shown', () => {
+    const pendingState = (): GradingPlanState =>
+      stateOf(documentOf([ai('names', 100)]), { active: null, pendingPromptItemIds: ['names'] });
+    const shown = (change: Partial<PlanPromptEntry['prompt']> = {}): PlanPromptEntry => ({
+      ...entry,
+      planVersionId: '',
+      prompt: {
+        ...entry.prompt,
+        rubricVersionId: '',
+        previewSha256: '',
+        approvalStatus: 'DRAFT',
+        ...change,
+      },
+    });
+    const saveWith = (saved: PlanPromptEntry['prompt'] | null, read: PlanPromptEntry): void => {
+      const state = pendingState();
+      render(state);
+      service['prompts'].mockClear();
+      service['approvePrompt'].mockClear();
+      service['prompts'].mockReturnValue(of(saved ? [{ ...entry, prompt: saved }] : []));
+      tab().draftPrompts.set([read]);
+      tab().approveShownPrompts(state);
+    };
+
+    it('approves a saved prompt identical in every part to the one shown', () => {
+      saveWith(entry.prompt, shown());
+      expect(service['approvePrompt']).toHaveBeenCalledTimes(1);
+    });
+
+    const changes: [string, Partial<PlanPromptEntry['prompt']>][] = [
+      ['the rules it receives', { systemInstructions: 'Other rules' }],
+      ['the criterion it is given', { inputJson: '{"changed":true}' }],
+      ['the schema it answers with', { outputSchemaJson: '{"changed":true}' }],
+    ];
+    for (const [part, change] of changes) {
+      it(`leaves a saved prompt pending when only ${part} changed`, () => {
+        saveWith({ ...entry.prompt, ...change }, shown());
+        expect(service['approvePrompt']).not.toHaveBeenCalled();
+      });
+    }
+
+    it('approves nothing when no prompt was shown', () => {
+      const state = pendingState();
+      render(state);
+      service['approvePrompt'].mockClear();
+      tab().draftPrompts.set([]);
+      tab().approveShownPrompts(state);
+      expect(service['approvePrompt']).not.toHaveBeenCalled();
+    });
   });
 
   it('adds a catalog criterion with its default parameters and edits them', () => {

@@ -12,6 +12,7 @@ import {
 import { AccentService } from '../../../../core/accent/accent.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
@@ -44,6 +45,7 @@ export class StudentBadgesComponent {
   private readonly data = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
   private readonly vision = inject(VisionService);
@@ -72,7 +74,7 @@ export class StudentBadgesComponent {
     this.i18n.lang(); // re-translate when the language changes
     const themeKey = this.insigniaThemeKey();
     return (this.badges.value()?.earned ?? []).map(b =>
-      badgeShowcaseItem(this.i18n, b, true, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(this.i18n, this.regional, b, true, insignia3dImageOf(b.code, themeKey)),
     );
   });
 
@@ -80,7 +82,7 @@ export class StudentBadgesComponent {
     this.i18n.lang();
     const themeKey = this.insigniaThemeKey();
     return (this.badges.value()?.pending ?? []).map(b =>
-      badgeShowcaseItem(this.i18n, b, false, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(this.i18n, this.regional, b, false, insignia3dImageOf(b.code, themeKey)),
     );
   });
 }

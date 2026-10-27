@@ -1,24 +1,22 @@
-:host {
-  display: flex;
-  flex-direction: column;
+.form {
+  display: grid;
   gap: var(--space-4);
 }
 
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-
-  /* `backwards`, not `both`: holding the end keyframe would leave a transform on the form, and the
-     terms drawer (position: fixed) would anchor to it instead of the viewport. */
-  animation: step-in 0.28s var(--ease-out) backwards;
+.field {
+  display: grid;
+  gap: var(--space-1);
 }
 
-@keyframes step-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.form-row {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+}
+
+.hint {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
 }
 
 .meta {
@@ -27,16 +25,76 @@
   font-size: var(--fs-ui);
 }
 
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--tpi-text-secondary);
+}
+
+.loading p {
+  margin: 0;
+}
+
+.photo-field {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.photo-field legend {
+  padding: 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.photo-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Space between the terms disclosure and its checkbox. */
+app-terms-acceptance {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The submit button sits at the right edge of the form. */
+.submit {
+  justify-self: end;
+  margin-top: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.actions-center {
+  justify-content: center;
+}
+
 .foot {
+  margin: var(--space-4) 0 0;
   text-align: center;
   font-size: var(--fs-small);
   color: var(--text-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .step {
-    animation: none;
-  }
 }
 
 .link {

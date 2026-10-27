@@ -1,6 +1,7 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AvatarAnimationsService } from './avatar-animations.service';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config';
 import { createCloudSky, type CloudSkyInstance } from './cloud-sky';
@@ -141,14 +142,7 @@ export class Harbor3dService {
 
   private gltfLoader = new GLTFLoader();
   private clock = new THREE.Clock();
-  private generalAnimsPromise: Promise<GLTF> | null = null;
   private liveAvatarBuildId = 0;
-
-  private getGeneralAnims(): Promise<GLTF> {
-    return (this.generalAnimsPromise ??= this.gltfLoader.loadAsync(
-      'assets/harbor/world/characters/Rig_Medium_General.glb',
-    ));
-  }
 
   // Main groups
   private worldGroup!: THREE.Group;
@@ -219,6 +213,7 @@ export class Harbor3dService {
 
   private readonly ngZone = inject(NgZone);
   private readonly avatarModular = inject(AvatarModularService);
+  private readonly avatarAnimations = inject(AvatarAnimationsService);
   private readonly logger = inject(LoggerService);
 
   async init(
@@ -527,7 +522,7 @@ export class Harbor3dService {
         return;
       }
 
-      const generalAnims = await this.getGeneralAnims();
+      const generalAnims = await this.avatarAnimations.loadClips();
       if (buildId !== this.liveAvatarBuildId || !this.running) return;
 
       const newBuild = await this.avatarModular.buildAvatar(newConfig);
@@ -581,9 +576,7 @@ export class Harbor3dService {
 
       const animTarget = this.customAvatarBuild.body ?? this.playerMesh;
       this.playerMixer = new THREE.AnimationMixer(animTarget);
-      const idle =
-        THREE.AnimationClip.findByName(generalAnims.animations, 'Idle_A') ??
-        generalAnims.animations[0];
+      const idle = THREE.AnimationClip.findByName(generalAnims, 'Idle_A') ?? generalAnims[0];
       if (idle) this.playerMixer.clipAction(idle).play();
     } catch (err) {
       this.logger.warn('[Harbor3D] Live avatar update failed', err);
@@ -1116,7 +1109,7 @@ export class Harbor3dService {
   // -------------------------------------------------------------
   private async setupPlayer(): Promise<void> {
     try {
-      const generalAnims = await this.getGeneralAnims();
+      const generalAnims = await this.avatarAnimations.loadClips();
       if (!this.running) return;
 
       const effectiveConfig = this.avatarModular.read() ?? sanitizeModularConfig(null);
@@ -1162,9 +1155,7 @@ export class Harbor3dService {
 
       const animTarget = this.customAvatarBuild?.body ?? this.playerMesh;
       this.playerMixer = new THREE.AnimationMixer(animTarget);
-      const idle =
-        THREE.AnimationClip.findByName(generalAnims.animations, 'Idle_A') ??
-        generalAnims.animations[0];
+      const idle = THREE.AnimationClip.findByName(generalAnims, 'Idle_A') ?? generalAnims[0];
       if (idle) this.playerMixer.clipAction(idle).play();
     } catch (err) {
       this.logger.warn('[Harbor3D] Player fallback', err);
@@ -1305,7 +1296,7 @@ export class Harbor3dService {
       if (wCycle >= 0.18 && wCycle <= 0.65) {
         this.whaleMesh.visible = true;
         const wProg = (wCycle - 0.18) / 0.47;
-        let wY = -2.4;
+        let wY: number;
         if (wProg < 0.25) {
           const p = wProg / 0.25;
           wY = -2.4 + p * 2.5;

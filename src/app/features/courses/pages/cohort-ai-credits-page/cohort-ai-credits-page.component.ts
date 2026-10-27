@@ -223,7 +223,7 @@ export class CohortAiCreditsPageComponent {
         allocated: empty,
         consumed: empty,
         available: empty,
-        alert: this.i18n.t('courseAiCredits.students.noRecords'),
+        alert: this.noLimit() ? '' : this.i18n.t('courseAiCredits.students.noRecords'),
       });
     }
     return rows;

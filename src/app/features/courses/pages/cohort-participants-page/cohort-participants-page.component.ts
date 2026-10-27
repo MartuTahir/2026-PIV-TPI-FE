@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -771,6 +771,11 @@ export class CohortParticipantsPageComponent {
     void this.router.navigate([...link.commands], { queryParams: link.queryParams });
   }
 
+  /** Students are withdrawn through their enrollment; everyone else is teaching staff. */
+  isStudentParticipant(participant: CohortParticipant): boolean {
+    return participant.role === 'STUDENT';
+  }
+
   openStatusModal(participant: CohortParticipant): void {
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
@@ -825,7 +830,15 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
-    this.coursesService.withdrawEnrollment(participant.id, reason).subscribe({
+    // A student leaves through the enrollment; the teaching staff through its assignment.
+    const withdraw$: Observable<unknown> = this.isStudentParticipant(participant)
+      ? this.coursesService.withdrawEnrollment(participant.id, reason)
+      : this.participantsService.updateProfessorStatus(cohortId, participant.id, {
+          active: false,
+          reason,
+        });
+
+    withdraw$.subscribe({
       next: () => {
         this.isSubmittingStatus.set(false);
         this.closeStatusModal();
@@ -899,7 +912,11 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
-    this.coursesService.reactivateEnrollment(participant.id).subscribe({
+    const reactivate$: Observable<unknown> = this.isStudentParticipant(participant)
+      ? this.coursesService.reactivateEnrollment(participant.id)
+      : this.participantsService.updateProfessorStatus(cohortId, participant.id, { active: true });
+
+    reactivate$.subscribe({
       next: () => {
         this.isSubmittingReactivation.set(false);
         this.closeReactivateModal();
@@ -991,12 +1008,12 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
+          // One toast only: the request skips the global toast and the page callout stays empty.
           const message = userErrorMessage(
             err,
             this.i18n,
             this.i18n.t('courses.participants.errors.role'),
           );
-          this.actionError.set(message);
           this.toast.show(message, { tone: 'red' });
         },
       });

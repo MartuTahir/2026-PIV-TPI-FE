@@ -100,7 +100,7 @@ describe('InventoryDockComponent', () => {
         'Todos los desafíos',
         'Prácticos',
         'Teóricos',
-        'Accesorios',
+        'Solo ejercicios',
       ]);
     });
 
