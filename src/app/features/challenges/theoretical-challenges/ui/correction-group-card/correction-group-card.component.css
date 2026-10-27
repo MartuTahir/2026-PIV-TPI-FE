@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card-body {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.card-meta {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tpi-text-secondary);
+}
+
+.card-meta li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.card-meta generic-icon {
+  flex: none;
+  align-self: center;
+}
+
+.card-progress {
+  justify-self: stretch;
+}
+
+.card-action {
+  justify-self: end;
+}

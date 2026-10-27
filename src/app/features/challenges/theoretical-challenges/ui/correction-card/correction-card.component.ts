@@ -15,10 +15,12 @@ import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
+import { OpenAnswerTextPipe } from '../open-answer-text.pipe';
 
 @Component({
   selector: 'app-correction-card',
   imports: [
+    OpenAnswerTextPipe,
     GenericBadge,
     GenericButton,
     GenericCard,

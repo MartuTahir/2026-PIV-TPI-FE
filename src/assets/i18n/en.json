@@ -19074,7 +19074,7 @@
       "days": "in {{ days }} days"
     },
     "group": {
-      "untitled": "Challenge {{ position }}",
+      "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
       "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
@@ -19089,7 +19089,8 @@
       "since": "Open since {{ from }}",
       "done": "All graded",
       "start": "Grade",
-      "review": "See graded"
+      "review": "See graded",
+      "urgent": "Due {{ timeLeft }}"
     },
     "focus": {
       "back": "Back",
@@ -19166,6 +19167,14 @@
       "gradeRequired": "Write the grade.",
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
+    },
+    "gradeHint": "Enter settles the grade and moves to the next answer.",
+    "presets": {
+      "label": "Grade shortcuts",
+      "zero": "0",
+      "half": "Half",
+      "max": "Maximum",
+      "set": "Set the grade to {{ value }}"
     }
   },
   "roscoCreator": {
@@ -26749,7 +26758,8 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
-    }
+    },
+    "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review."
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",

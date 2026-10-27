@@ -19074,7 +19074,7 @@
       "days": "en {{ days }} días"
     },
     "group": {
-      "untitled": "Desafío {{ position }}",
+      "untitled": "Desafío sin nombre ({{ position }})",
       "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
       "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
       "closes": "La corrección cierra {{ timeLeft }}",
@@ -19089,7 +19089,8 @@
       "since": "Abierto desde el {{ from }}",
       "done": "Todo corregido",
       "start": "Corregir",
-      "review": "Ver corregidas"
+      "review": "Ver corregidas",
+      "urgent": "Vence {{ timeLeft }}"
     },
     "focus": {
       "back": "Volver",
@@ -19166,6 +19167,14 @@
       "gradeRequired": "Escribí la nota.",
       "gradeRange": "La nota tiene que estar entre 0 y {{ max }}.",
       "gradeDecimals": "Usá hasta 2 decimales."
+    },
+    "gradeHint": "Enter asienta la nota y pasa a la siguiente respuesta.",
+    "presets": {
+      "label": "Atajos de nota",
+      "zero": "0",
+      "half": "Mitad",
+      "max": "Máximo",
+      "set": "Poner {{ value }} de nota"
     }
   },
   "roscoCreator": {
@@ -26749,7 +26758,8 @@
       "pause": "Pausar",
       "progress": "Avance de la respuesta",
       "purged": "Las fotos del texto ya no se conservan: se vaciaron el {{ date }}, cuando la integridad del intento quedó resuelta."
-    }
+    },
+    "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad."
   },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",

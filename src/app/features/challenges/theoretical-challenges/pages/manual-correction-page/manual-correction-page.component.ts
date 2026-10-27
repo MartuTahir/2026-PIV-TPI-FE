@@ -23,12 +23,10 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
-  GenericInput,
   GenericDrawer,
   GenericProgress,
   GenericSectionCard,
   GenericSpinner,
-  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 import {
@@ -36,7 +34,13 @@ import {
   StatementViewComponent,
 } from '../../ui/statement-view/statement-view.component';
 
-import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
+import {
+  formatCents,
+  formatInScale,
+  GradeScale,
+  toScaleCents,
+  toStoredCents,
+} from '../../data-access/grade-scale';
 import { formatTimeLeft, isCorrectionExpired } from '../../data-access/correction-deadline';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { isAlreadySettled, reasonError } from '../../data-access/correction-grading';
@@ -61,6 +65,14 @@ import {
   isSuspectAnswer,
   suggestionView,
 } from '../../data-access/correction-suggestion.rules';
+import {
+  CorrectionGradeFormComponent,
+  GradePreset,
+} from '../../ui/correction-grade-form/correction-grade-form.component';
+import {
+  CorrectionGroupCard,
+  CorrectionGroupCardComponent,
+} from '../../ui/correction-group-card/correction-group-card.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
 import { elementFitHeight } from '../../ui/window-fit';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -74,6 +86,7 @@ import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.com
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { errorStatus } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
 
 /** HU121: the longest feedback the service keeps. */
 export const MAX_FEEDBACK_LENGTH = 2000;
@@ -86,6 +99,9 @@ const CLOCK_TICK_MS = 60_000;
 
 /** HU96: the service marks the handoff on its sweep, once a minute: read the queue again after it. */
 const HANDOFF_SWEEP_LAG_MS = 120_000;
+
+/** Under this much time left, the card of a group marks its closest deadline as urgent. */
+const URGENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 /** HU96: while answers wait for a deadline, how often the queue is read again. */
 const HANDOFF_REREAD_MS = 300_000;
@@ -105,6 +121,7 @@ interface GroupDeadline {
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
+    OpenAnswerTextPipe,
     StatementTextPipe,
     StatementViewComponent,
     OverlayFocusDirective,
@@ -117,15 +134,15 @@ interface GroupDeadline {
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
-    GenericInput,
     GenericDrawer,
     GenericProgress,
     GenericSectionCard,
     GenericSpinner,
-    GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
     IntegrityFlagsBadgeComponent,
+    CorrectionGradeFormComponent,
+    CorrectionGroupCardComponent,
     CorrectionSuggestionComponent,
     HelpHintComponent,
     TPipe,
@@ -237,7 +254,9 @@ interface GroupDeadline {
                                 }
                         }}
                       </span>
-                      <h3>{{ answer.item.statement | statementText }}</h3>
+                      <h3 #answerTitle tabindex="-1">
+                        {{ answer.item.statement | statementText }}
+                      </h3>
                     </div>
                     <div class="answer-header-actions">
                       @if (answer.graded) {
@@ -299,8 +318,8 @@ interface GroupDeadline {
                           </p>
                         }
                         <div class="answer">
-                          @if (answer.item.answer) {
-                            <p class="answer-text">{{ answer.item.answer }}</p>
+                          @if (answer.item.answer | openAnswerText; as answerText) {
+                            <p class="answer-text">{{ answerText }}</p>
                           } @else {
                             <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
                           }
@@ -327,7 +346,15 @@ interface GroupDeadline {
                   </div>
 
                   <!-- HU96: the AI suggestion under both columns, with what can be done with it. -->
-                  @if (hasAiBlock(answer)) {
+                  @if (aiNoteOf(answer); as note) {
+                    <p class="ai-note">
+                      <generic-icon name="bot" [size]="16" label="" />
+                      <span>
+                        <strong>{{ 'manualCorrection.suggestion.title' | t }}:</strong>
+                        {{ note | t }}
+                      </span>
+                    </p>
+                  } @else if (hasAiBlock(answer)) {
                     <generic-section-card
                       [title]="'manualCorrection.suggestion.title' | t"
                       [headingLevel]="4"
@@ -414,60 +441,25 @@ interface GroupDeadline {
                       }
                     </div>
                   } @else {
-                    @if (isSettled(answer.item)) {
-                      <div class="reason-row">
-                        <generic-textarea
-                          [label]="'manualCorrection.reasonLabel' | t"
-                          [placeholder]="'manualCorrection.reasonPlaceholder' | t"
-                          [value]="reasons()[answer.item.correctionId] ?? ''"
-                          (valueChange)="typeReason(answer.item.correctionId, $event)"
-                          [error]="reasonErrors()[answer.item.correctionId] ?? ''"
-                          [rows]="2"
-                        />
-                      </div>
-                    }
-
-                    <div class="feedback-row">
-                      <generic-textarea
-                        [label]="'manualCorrection.feedback.label' | t"
-                        [hint]="'manualCorrection.feedback.hint' | t"
-                        [value]="feedbacks()[answer.item.correctionId] ?? ''"
-                        (valueChange)="typeFeedback(answer.item.correctionId, $event)"
-                        [maxLength]="maxFeedbackLength"
-                        [showCount]="true"
-                        [rows]="3"
-                      />
-                    </div>
-
-                    <div class="grade-row">
-                      <generic-input
-                        [label]="'manualCorrection.gradeLabel' | t: { max: maxOf(answer.item) }"
-                        [value]="typed()[answer.item.correctionId] ?? ''"
-                        (valueChange)="type(answer.item.correctionId, $event)"
-                        [error]="errors()[answer.item.correctionId] ?? ''"
-                      />
-                      <generic-button
-                        variant="success"
-                        [disabled]="submitting() !== null"
-                        (click)="settle(answer.item)"
-                      >
-                        {{
-                          (submitting() === answer.item.correctionId
-                            ? 'manualCorrection.saving'
-                            : 'manualCorrection.settle'
-                          ) | t
-                        }}
-                      </generic-button>
-                      @if (historyAvailable) {
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          (click)="openHistory(answer.item)"
-                        >
-                          {{ 'manualCorrection.history' | t }}
-                        </generic-button>
-                      }
-                    </div>
+                    <app-correction-grade-form
+                      [max]="maxOf(answer.item)"
+                      [settled]="isSettled(answer.item)"
+                      [grade]="typed()[answer.item.correctionId] ?? ''"
+                      [gradeError]="errors()[answer.item.correctionId] ?? ''"
+                      [feedback]="feedbacks()[answer.item.correctionId] ?? ''"
+                      [maxFeedbackLength]="maxFeedbackLength"
+                      [reason]="reasons()[answer.item.correctionId] ?? ''"
+                      [reasonError]="reasonErrors()[answer.item.correctionId] ?? ''"
+                      [presets]="presetsOf(answer.item)"
+                      [saving]="submitting() === answer.item.correctionId"
+                      [busy]="submitting() !== null"
+                      [historyAvailable]="historyAvailable"
+                      (gradeChange)="type(answer.item.correctionId, $event)"
+                      (feedbackChange)="typeFeedback(answer.item.correctionId, $event)"
+                      (reasonChange)="typeReason(answer.item.correctionId, $event)"
+                      (settle)="settle(answer.item)"
+                      (historyRequested)="openHistory(answer.item)"
+                    />
                   }
                 </article>
               </generic-card>
@@ -497,7 +489,12 @@ interface GroupDeadline {
             </generic-button>
             <ol class="answer-numbers">
               @for (slot of slotsOf(group); track $index) {
-                <li>
+                <li
+                  [class.is-current]="slot !== 'gap' && slot === currentIndex(group)"
+                  [attr.aria-current]="
+                    slot !== 'gap' && slot === currentIndex(group) ? 'step' : null
+                  "
+                >
                   @if (slot === 'gap') {
                     <span class="gap" aria-hidden="true">…</span>
                   } @else {
@@ -514,6 +511,9 @@ interface GroupDeadline {
                       [ariaLabel]="numberLabelOf(numbered, slot)"
                       (click)="goTo(numbered.item.correctionId)"
                     >
+                      @if (numbered.graded) {
+                        <generic-icon name="check" [size]="12" label="" />
+                      }
                       {{ slot + 1 }}
                     </generic-button>
                   }
@@ -533,52 +533,7 @@ interface GroupDeadline {
         <ul class="challenge-cards">
           @for (group of groups(); track group.contentId) {
             <li>
-              <generic-section-card
-                [title]="titleOf(group)"
-                [headingLevel]="3"
-                [status]="
-                  group.pending.length === 0
-                    ? ('manualCorrection.card.done' | t)
-                    : ('manualCorrection.card.pending' | t: { count: group.pending.length })
-                "
-              >
-                <div class="card-body">
-                  @if (periodOf(group); as period) {
-                    <p class="card-line">{{ period }}</p>
-                  }
-                  @if (teacherDueTextOf(group); as teacher) {
-                    <p class="card-line">{{ teacher }}</p>
-                  }
-                  @if (dueTextOf(group); as due) {
-                    <p class="card-line">{{ due }}</p>
-                  }
-                  <generic-progress
-                    tone="success"
-                    size="sm"
-                    [value]="group.gradedCount"
-                    [max]="group.answers.length"
-                    [label]="'manualCorrection.group.progressLabel' | t"
-                    [valueText]="
-                      'manualCorrection.group.progress'
-                        | t: { done: group.gradedCount, total: group.answers.length }
-                    "
-                    [showValue]="true"
-                  />
-                  <a
-                    genericButton
-                    [variant]="group.pending.length === 0 ? 'ghost' : 'primary'"
-                    [routerLink]="[]"
-                    [queryParams]="{ content: group.contentId }"
-                  >
-                    {{
-                      (group.pending.length === 0
-                        ? 'manualCorrection.card.review'
-                        : 'manualCorrection.card.start'
-                      ) | t
-                    }}
-                  </a>
-                </div>
-              </generic-section-card>
+              <app-correction-group-card [card]="cardOf(group)" />
             </li>
           }
         </ul>
@@ -769,21 +724,18 @@ interface GroupDeadline {
         outline: none;
       }
 
-      .reason-row {
-        display: grid;
-        gap: 0.5rem;
-      }
-
-      .grade-row {
+      /* HU96: a suggestion with nothing to act on takes one quiet line, not a whole card. */
+      .ai-note {
         display: flex;
-        align-items: flex-end;
-        gap: 0.75rem;
-        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--space-2);
+        margin: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
-      .feedback-row {
-        display: grid;
-        gap: var(--space-2);
+      .ai-note generic-icon {
+        flex: none;
       }
 
       /* HU96: the AI suggestion, then what can be done with it. */
@@ -818,26 +770,11 @@ interface GroupDeadline {
       /* One card per challenge: as many per row as fit, one on a phone. */
       .challenge-cards {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
         gap: var(--space-4);
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-
-      .card-body {
-        display: grid;
-        gap: var(--space-3);
-        justify-items: start;
-      }
-
-      .card-line {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .card-body generic-progress {
-        justify-self: stretch;
       }
 
       /* Exactly the height the window leaves: the answer scrolls inside, the bar stays at the bottom. */
@@ -939,6 +876,16 @@ interface GroupDeadline {
       .focus-bar .answer-numbers {
         justify-content: center;
         flex: 1 1 auto;
+      }
+
+      /* The answer on screen also carries a bar under its number: not told by color alone. */
+      .answer-numbers li.is-current {
+        padding-bottom: var(--space-1);
+        border-bottom: 3px solid var(--tpi-primary);
+      }
+
+      .answer-numbers li:not(.is-current) {
+        padding-bottom: calc(var(--space-1) + 3px);
       }
 
       .gap {
@@ -1439,6 +1386,29 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
+   * What the card of a group in the list shows (HU123, HU96).
+   * @param group the group
+   * @returns its title, counts, deadlines and, when the closest one is under a day, how long is left
+   */
+  protected cardOf(group: QueueGroup): CorrectionGroupCard {
+    const closest = [this.teacherDueOf(group), this.dueOf(group)]
+      .filter((due): due is GroupDeadline => due !== null)
+      .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))[0];
+    const urgent = closest && Date.parse(closest.dueAt) - this.now() < URGENT_DEADLINE_MS;
+    return {
+      contentId: group.contentId,
+      title: this.titleOf(group),
+      pending: group.pending.length,
+      graded: group.gradedCount,
+      total: group.answers.length,
+      period: this.periodOf(group),
+      teacherDue: this.teacherDueTextOf(group),
+      closes: this.dueTextOf(group),
+      urgentIn: urgent ? closest.timeLeft : null,
+    };
+  }
+
+  /**
    * The cutoff of a group as one line, for its card (HU123, HU96).
    * @param group the group
    * @returns e.g. "La corrección cierra en 5 h (25/10, 18:00)", or empty without one
@@ -1523,6 +1493,8 @@ export class ManualCorrectionPageComponent {
 
   /** The deadline notice, focused when it shows up so it is not missed (HU82). */
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
+  /** The heading of the answer on screen: the focus lands on it after settling the previous one. */
+  private readonly answerTitle = viewChild<ElementRef<HTMLElement>>('answerTitle');
   private readonly doneNotice = viewChild<unknown, ElementRef<HTMLElement>>('doneNotice', {
     read: ElementRef,
   });
@@ -1692,6 +1664,40 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
+   * The grades the professor can fill in with one click: none, half and all of the maximum.
+   * @param item the answer
+   * @returns the shortcuts, formatted as the grade field reads them
+   */
+  protected presetsOf(item: PendingCorrection): readonly GradePreset[] {
+    const maxCents = toScaleCents(item.points, item.gradeScale);
+    const locale = this.i18n.locale();
+    return [
+      { label: this.i18n.t('manualCorrection.presets.zero'), value: formatCents(0, locale) },
+      {
+        label: this.i18n.t('manualCorrection.presets.half'),
+        value: formatCents(Math.floor(maxCents / 2), locale),
+      },
+      { label: this.i18n.t('manualCorrection.presets.max'), value: formatCents(maxCents, locale) },
+    ];
+  }
+
+  /**
+   * HU96: the one-line note shown instead of the AI card when the suggestion leaves nothing to act on:
+   * no suggestion to accept or read, no suspect answer and no handoff to warn about.
+   * @param answer the answer, graded in this visit or not
+   * @returns the text key of the note, or null when the full card is needed
+   */
+  protected aiNoteOf(answer: QueueAnswer): string | null {
+    if (this.isSuspect(answer.item) || (answer.item.handedToAi && !answer.graded)) {
+      return null;
+    }
+    const kind = this.viewOf(answer.item).kind;
+    return kind === 'requested' || kind === 'unavailable' || kind === 'noMaterial'
+      ? `manualCorrection.suggestion.${kind}`
+      : null;
+  }
+
+  /**
    * The answer's maximum grade in the content's scale.
    * @param item the answer
    * @returns the maximum, e.g. "2,50" for a 25-point question with scale 10
@@ -1807,9 +1813,11 @@ export class ManualCorrectionPageComponent {
     // Forward to the next answer still to grade; none left shows that the challenge is done.
     const next = group ? nextToGrade(group, item.correctionId) : null;
     this.chosenId.set(next ?? undefined);
+    // The card that held the focus is gone: keep the focus on what replaces it, the next answer or the end.
     if (group && !next) {
-      // The card that held the focus is gone: keep the focus on what replaces it.
       afterNextRender(() => this.doneNotice()?.nativeElement.focus(), { injector: this.injector });
+    } else if (next) {
+      afterNextRender(() => this.answerTitle()?.nativeElement.focus(), { injector: this.injector });
     }
     this.notice.set(
       this.i18n.t(res.challengeGraded ? 'manualCorrection.lastOpen' : 'manualCorrection.moreOpen'),

@@ -225,7 +225,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render();
 
-      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain('Desafío 1');
+      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain(
+        'Desafío sin nombre (1)',
+      );
     });
 
     it('keeps the course header until a challenge is open', () => {
