@@ -47,6 +47,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -119,10 +120,11 @@ export class CalibrationHistoryPageComponent {
   readonly page = signal(0);
   readonly filter = signal<HistoryFilter>('ALL');
 
+  /** The page shows a failed read itself (an error state, or a callout over the last page). */
   readonly history = this.runs.historyResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, page: this.page(), size: this.pageSize } : undefined;
-  });
+  }, QUIET_WIRE);
 
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);

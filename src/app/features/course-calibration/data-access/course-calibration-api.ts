@@ -404,9 +404,14 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** Every run of the course, newest first, one zero-based page at a time. */
+  /**
+   * Every run of the course, newest first, one zero-based page at a time.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   historyResource(
     query: () => { courseId: string; page: number; size: number } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<HistoryPage> {
     return safe(
       this.http.resource<HistoryPage>(() => {
@@ -415,7 +420,7 @@ export class CourseCalibrationRunsService {
           ? {
               url: `${coursePath(value.courseId)}/calibration-history`,
               params: { page: value.page, size: value.size },
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
