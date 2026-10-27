@@ -22,8 +22,42 @@ const RIM_CLOUD_TINTS = [
   0x6d28d9, 0x3b82f6, 0x8b5cf6, 0xc026d3, 0xa855f7, 0x60a5fa, 0x00e5ff, 0xff2bd6, 0x38bdf8,
   0x818cf8,
 ];
-const WINDOW_TINTS = ['#00e5ff', '#a855f7', '#3b82f6', '#ff2bd6', '#e0f2fe'];
-const CAP_TINTS = [0x00e5ff, 0xff2bd6, 0x8b5cf6, 0x3b82f6];
+const FACADE_TINTS = [0x00e5ff, 0xa855f7, 0x4389ff, 0xff2bd6];
+const SHELL_TINTS = [0x171b37, 0x1a1737, 0x101b34, 0x19152d];
+
+interface BoxInstance {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  color: number;
+}
+
+function addInstances(
+  instances: BoxInstance[],
+  material: THREE.Material,
+  parent: THREE.Object3D,
+): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, instances.length);
+  const matrix = new THREE.Matrix4();
+  const color = new THREE.Color();
+  for (let index = 0; index < instances.length; index++) {
+    const box = instances[index];
+    matrix.makeScale(box.w, box.h, box.d);
+    matrix.setPosition(box.x, box.y, box.z);
+    mesh.setMatrixAt(index, matrix);
+    mesh.setColorAt(index, color.setHex(box.color));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  return mesh;
+}
 
 // ponytail: tiny seeded generator so the skyline is the same on every visit to a section.
 function seeded(seed: number): () => number {
@@ -32,31 +66,6 @@ function seeded(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-}
-
-/** Lit-window texture shared by every tower (UVs are scaled per tower so cells stay square). */
-function windowsTexture(rand: () => number): THREE.CanvasTexture {
-  const n = 8;
-  const px = 16;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = n * px;
-  const g = canvas.getContext('2d');
-  if (g) {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        if (rand() > 0.32) continue;
-        g.fillStyle = WINDOW_TINTS[Math.floor(rand() * WINDOW_TINTS.length)];
-        g.globalAlpha = 0.45 + rand() * 0.45;
-        g.fillRect(x * px + 3, y * px + 4, px - 6, px - 8);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 /**
@@ -154,42 +163,134 @@ export function buildSkyline(c: SkylineContext): Skyline {
     out.objs.push(s);
   }
 
-  // 4. Far skyscrapers
-  const windows = windowsTexture(rand);
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x0b0a26,
-    emissive: 0xffffff,
-    emissiveMap: windows,
-    emissiveIntensity: 0.9,
-    roughness: 0.9,
-  });
+  // 4. Stepped silhouettes remain scenery; all luminous details follow the cloud FX toggle.
+  const shells: BoxInstance[] = [];
+  const facade: BoxInstance[] = [];
   const towers = 30;
   for (let i = 0; i < towers; i++) {
     const a = (i / towers) * Math.PI * 2 + (rand() - 0.5) * 0.2;
-    const r = reach + 10 + rand() * 45;
-    const w = 3 + rand() * 4;
-    const d = 3 + rand() * 4;
-    const h = 90;
-    const top = -2 + rand() * 18;
-    const geo = new THREE.BoxGeometry(w, h, d);
-    const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++)
-      uv.setXY(k, (uv.getX(k) * Math.max(w, d)) / 8, (uv.getY(k) * h) / 8);
-    const tower = new THREE.Mesh(geo, wallMat);
+    const distant = i % 3 === 0;
+    const r = reach + (distant ? 42 : 15) + rand() * (distant ? 28 : 26);
+    const w = (distant ? 4.1 : 5.2) + rand() * 3.1;
+    const d = w * (0.78 + rand() * 0.3);
+    const h = (distant ? 30 : 37) + rand() * (distant ? 17 : 22);
+    const base = -12 - rand() * 5;
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
-    tower.position.set(x, top - h / 2, z);
-    c.scene.add(tower);
-    out.objs.push(tower);
+    const tint = FACADE_TINTS[i % FACADE_TINTS.length];
+    const shell = SHELL_TINTS[(i + (distant ? 2 : 0)) % SHELL_TINTS.length];
+    let level = base;
+    for (let tier = 0; tier < 3; tier++) {
+      const tierHeight = h * [0.48, 0.32, 0.2][tier];
+      const width = w * [1, 0.76, 0.53][tier];
+      const depth = d * [1, 0.79, 0.56][tier];
+      const offsetX = tier === 1 ? w * (i % 2 ? 0.08 : -0.08) : 0;
+      const y = level + tierHeight / 2;
+      shells.push({ x: x + offsetX, y, z, w: width, h: tierHeight, d: depth, color: shell });
 
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 1.04, 0.18, d * 1.04),
-      new THREE.MeshBasicMaterial({ color: CAP_TINTS[i % CAP_TINTS.length] }),
-    );
-    cap.position.set(x, top + 0.09, z);
-    c.scene.add(cap);
-    out.objs.push(cap);
+      // Paired vertical window bays repeat through the setbacks, rather than floating in space.
+      const floors = Math.max(3, Math.floor(tierHeight / 2.5));
+      for (let floor = 0; floor < floors; floor++) {
+        if ((floor + i + tier) % 7 === 0) continue;
+        const windowY = level + ((floor + 0.5) * tierHeight) / floors;
+        const windowColor = (floor + i) % 5 === 0 ? 0xb7d8ff : tint;
+        for (const side of [-1, 1]) {
+          for (const bay of [-1, 1]) {
+            facade.push({
+              x: x + offsetX + bay * width * 0.2,
+              y: windowY,
+              z: z + side * (depth / 2 + 0.045),
+              w: width * 0.15,
+              h: Math.min(0.66, (tierHeight / floors) * 0.35),
+              d: 0.055,
+              color: windowColor,
+            });
+            facade.push({
+              x: x + offsetX + side * (width / 2 + 0.045),
+              y: windowY,
+              z: z + bay * depth * 0.2,
+              w: 0.055,
+              h: Math.min(0.66, (tierHeight / floors) * 0.35),
+              d: depth * 0.15,
+              color: windowColor,
+            });
+          }
+        }
+      }
+      // Each setback has a luminous cornice flush with the facade.
+      const ledgeY = level + tierHeight + 0.08;
+      for (const side of [-1, 1]) {
+        facade.push({
+          x: x + offsetX,
+          y: ledgeY,
+          z: z + (side * depth) / 2,
+          w: width + 0.2,
+          h: 0.16,
+          d: 0.11,
+          color: tint,
+        });
+        facade.push({
+          x: x + offsetX + (side * width) / 2,
+          y: ledgeY,
+          z,
+          w: 0.11,
+          h: 0.16,
+          d: depth + 0.2,
+          color: tint,
+        });
+      }
+      level += tierHeight;
+    }
+    // A recessed roof and twin architectural fins make the crown legible in silhouette.
+    const crownWidth = w * 0.53;
+    const crownDepth = d * 0.56;
+    shells.push({
+      x,
+      y: level + 0.45,
+      z,
+      w: crownWidth * 0.72,
+      h: 0.9,
+      d: crownDepth * 0.72,
+      color: shell,
+    });
+    const finHeight = 2.4 + (i % 4) * 0.45;
+    for (const side of [-1, 1]) {
+      const finX = x + side * crownWidth * 0.3;
+      shells.push({
+        x: finX,
+        y: level + finHeight / 2,
+        z,
+        w: 0.38,
+        h: finHeight,
+        d: crownDepth * 0.75,
+        color: shell,
+      });
+      facade.push({
+        x: finX,
+        y: level + finHeight,
+        z,
+        w: 0.5,
+        h: 0.16,
+        d: crownDepth * 0.8,
+        color: tint,
+      });
+    }
   }
+  const silhouettes = addInstances(
+    shells,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
+    c.scene,
+  );
+  out.objs.push(silhouettes);
+
+  // The service already toggles skylineClouds. A non-rendered sprite is the static FX root;
+  // amp=0 keeps its children fixed when driftClouds updates ordinary cloud sprites.
+  const fxRoot = new THREE.Sprite(new THREE.SpriteMaterial({ visible: false }));
+  fxRoot.userData = { bx: 0, bz: 0, ph: 0, amp: 0, skylineFxRoot: true };
+  addInstances(facade, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), fxRoot);
+  c.scene.add(fxRoot);
+  out.clouds.push(fxRoot);
+  out.objs.push(fxRoot);
   return out;
 }
 

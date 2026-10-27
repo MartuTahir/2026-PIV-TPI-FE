@@ -1296,7 +1296,7 @@ export class Harbor3dService {
       if (wCycle >= 0.18 && wCycle <= 0.65) {
         this.whaleMesh.visible = true;
         const wProg = (wCycle - 0.18) / 0.47;
-        let wY = -2.4;
+        let wY: number;
         if (wProg < 0.25) {
           const p = wProg / 0.25;
           wY = -2.4 + p * 2.5;
