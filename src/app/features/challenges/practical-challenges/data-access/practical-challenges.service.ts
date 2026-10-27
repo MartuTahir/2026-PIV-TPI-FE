@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import {
   AttemptDetail,
@@ -217,7 +217,8 @@ export class PracticalChallengesService {
 
   /**
    * Challenge detail of the challenge the caller chooses, independent of the one selected with
-   * {@link select}. Call it from an injection context.
+   * {@link select}. Call it from an injection context. Its failure is not toasted: every caller
+   * shows its own notice (the statement callout of the launch brief) or falls back on its own.
    * @param challengeId challenge to read, or undefined to keep the resource idle
    * @returns the challenge detail resource
    */
@@ -226,7 +227,7 @@ export class PracticalChallengesService {
   ): HttpResourceRef<PracticalChallengeDetail | undefined> {
     return this.httpService.resource<PracticalChallengeDetail>(() => {
       const id = challengeId();
-      return id ? challengeEndpoint(id) : undefined;
+      return id ? { url: challengeEndpoint(id), context: skipErrorToast() } : undefined;
     });
   }
 
