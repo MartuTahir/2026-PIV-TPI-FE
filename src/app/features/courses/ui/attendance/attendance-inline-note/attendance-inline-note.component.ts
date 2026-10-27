@@ -5,10 +5,12 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
@@ -124,12 +126,26 @@ export class AttendanceInlineNoteComponent {
   readonly label = input.required<string>();
   /** Whether the note can be written; false shows it as plain text. */
   readonly editable = input<boolean>(false);
+  /**
+   * A note the parent could not save: the field opens again with it, so what was typed is not
+   * lost. `null` when there is none.
+   */
+  readonly restoreDraft = input<string | null>(null);
 
   /** The note the professor saved, without the spaces around it. */
   readonly saved = output<string>();
 
   protected readonly editing = signal(false);
   protected readonly draft = signal('');
+
+  private readonly reopenWithDraft = effect(() => {
+    const text = this.restoreDraft();
+    if (text === null) return;
+    untracked(() => {
+      this.draft.set(text);
+      this.editing.set(this.editable());
+    });
+  });
 
   /** What the button shows: the note, or an invitation to write one. */
   protected readonly shown = computed(() => {

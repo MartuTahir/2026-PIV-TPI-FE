@@ -49,6 +49,15 @@ describe('AttendanceInlineNoteComponent', () => {
     fixture.componentInstance.saved.subscribe(text => saved.push(text));
   });
 
+  it('opens again with the note the parent could not save', () => {
+    render({ value: 'Nota guardada', editable: true });
+
+    fixture.componentRef.setInput('restoreDraft', 'Nota que no se guardó');
+    fixture.detectChanges();
+
+    expect(field()?.value).toBe('Nota que no se guardó');
+  });
+
   it('shows the note as plain text, with no icon and no open field', () => {
     render({ value: 'Avisó que llega tarde', editable: true });
 

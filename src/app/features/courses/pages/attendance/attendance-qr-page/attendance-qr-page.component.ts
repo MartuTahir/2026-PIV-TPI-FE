@@ -34,6 +34,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import { valueOr } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { pollEvery } from '../../../../../core/utils/poll-every';
@@ -107,7 +108,7 @@ interface PollKey {
   template: `
     @let loadingDetail = detail.isLoading() && !detail.hasValue();
     <p class="tpi-sr-only" role="status">
-      {{ loadingDetail ? ('courses.attendance.loading' | t) : '' }}
+      {{ loadingDetail ? ('courses.attendance.loading' | t) : savedAnnouncement() }}
     </p>
     @if (loadingDetail) {
       <div class="loading">
@@ -348,6 +349,7 @@ interface PollKey {
                 [marks]="marks()"
                 [readOnly]="!canWrite()"
                 [alertsByStudent]="alertsByStudent()"
+                [noteDrafts]="noteDrafts()"
                 (markChange)="onMarkChange($event)"
               />
             </section>
@@ -876,8 +878,26 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     if (!classId || !present || !absent) return;
     if (sameAttendanceMark(change.mark, this.marks()[change.studentId] ?? change.mark)) return;
     const statusId = change.mark.present ? present.id : absent.id;
+    this.forgetNoteDraft(change.studentId);
     this.pendingMarks.update(current => ({ ...current, [change.studentId]: change.mark }));
     this.saveQueue.next({ classId, change, statusId });
+  }
+
+  /** Notes of refused saves, by student id: the roster opens their field again with them. */
+  protected readonly noteDrafts = signal<Readonly<Record<string, string>>>({});
+  /**
+   * Said once per saved mark through the status region: a toast per student would pile up while
+   * the professor marks with the keyboard.
+   */
+  protected readonly savedAnnouncement = signal('');
+
+  private forgetNoteDraft(studentId: string): void {
+    if (!(studentId in this.noteDrafts())) return;
+    this.noteDrafts.update(current => {
+      const rest = { ...current };
+      delete rest[studentId];
+      return rest;
+    });
   }
 
   private onSaved(outcome: {
@@ -889,14 +909,30 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     const { change, statusId, saved } = outcome;
     if (saved) {
       this.actionCount++;
-      this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
+      this.savedAnnouncement.set(this.i18n.t('courses.attendance.manual.saved'));
       this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
       this.detail.set(saved);
+    } else if (
+      change.mark.observation.trim() !== (this.serverObservation(change.studentId) ?? '')
+    ) {
+      // The note was not saved: its field opens again with what was typed.
+      this.noteDrafts.update(current => ({
+        ...current,
+        [change.studentId]: change.mark.observation,
+      }));
     }
     // A refused save is reported by the global toast; the page adds nothing.
     // What this save carried is now the server's (or was refused): a newer edit of the same
     // student stays pending until its own answer.
     this.dropPendingMark(change);
+  }
+
+  /** The note the server holds for a student, before any pending edit. */
+  private serverObservation(studentId: string): string | undefined {
+    const record = valueOr(this.detail, undefined)?.students.find(
+      item => item.studentId === studentId,
+    );
+    return record?.observation?.trim() ?? undefined;
   }
 
   /** Forgets an edit that failed, unless a newer edit of the same student replaced it. */

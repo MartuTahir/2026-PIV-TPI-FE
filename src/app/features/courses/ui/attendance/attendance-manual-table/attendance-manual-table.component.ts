@@ -176,6 +176,7 @@ const TAG_COLUMN_PREFIX = 'tag-';
             [value]="markOf(row['id']).observation"
             [label]="'courses.attendance.manual.observationOf' | t: { student: row['name'] }"
             [editable]="!readOnly()"
+            [restoreDraft]="noteDrafts()[row['id']] ?? null"
             (saved)="onObservation(row['id'], $event)"
           />
         </ng-template>
@@ -381,6 +382,8 @@ export class AttendanceManualTableComponent {
   readonly marks = input<Record<string, AttendanceMark>>({});
   /** Blocks every change (read-only professors, archived cohorts). */
   readonly readOnly = input<boolean>(false);
+  /** Notes whose save failed, by student id: their field opens again with what was typed. */
+  readonly noteDrafts = input<Readonly<Record<string, string>>>({});
   /** Unresolved alerts per student id; when set, the table gets an alerts column. */
   readonly alertsByStudent = input<Record<string, AttendanceAlert[]> | undefined>(undefined);
 
