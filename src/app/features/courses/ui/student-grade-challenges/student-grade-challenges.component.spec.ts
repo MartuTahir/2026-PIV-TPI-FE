@@ -128,6 +128,15 @@ describe('StudentGradeChallengesComponent', () => {
     expect(rows(root)[1]).toContain('Desaprobado');
   });
 
+  it('shows the counted score like the gradebook, in the locale and out of 100', () => {
+    const root = render([challenge({ challengeId: 'decimal', countedScore: 72.5 })]);
+
+    buttons(root)[0].click();
+    fixture.detectChanges();
+
+    expect(clean(root.querySelector('li.challenge .challenge-score'))).toBe('72,5 / 100');
+  });
+
   it('opens the challenges that are not graded, and tells a delivery from a missing one', () => {
     const root = render([passed, pending, withoutVerdict, notDelivered]);
 

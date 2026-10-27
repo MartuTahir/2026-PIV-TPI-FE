@@ -38,7 +38,7 @@
             {{ challenge.title ?? ('dashboard.studentProgress.grade.untitled' | t) }}
           </span>
           <span class="challenge-score">
-            {{ challenge.countedScore ?? '—' }}
+            {{ scoreLabel(challenge.countedScore) }}
           </span>
           <generic-badge tone="neutral">
             @switch (challenge.verdict) {
