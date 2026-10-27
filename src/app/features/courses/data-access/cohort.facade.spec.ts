@@ -183,6 +183,27 @@ describe('CohortFacade', () => {
       facade.reload();
       expect(serviceMock.reloadCalled).toBe(true);
     });
+
+    it('forces reload when setting the same active tab', () => {
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      serviceMock.reloadCalled = false;
+      facade.setTab('ACTIVE');
+      expect(serviceMock.reloadCalled).toBe(true);
+    });
+
+    it('resets tab, page and pageSize and reloads on reset()', () => {
+      facade.setTab('ARCHIVED');
+      facade.page.set(3);
+      facade.pageSize.set(50);
+      serviceMock.reloadCalled = false;
+
+      facade.reset('ACTIVE', 10);
+
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      expect(facade.page()).toBe(0);
+      expect(facade.pageSize()).toBe(10);
+      expect(serviceMock.reloadCalled).toBe(true);
+    });
   });
 
   describe('Permission Logic (canMutate)', () => {
