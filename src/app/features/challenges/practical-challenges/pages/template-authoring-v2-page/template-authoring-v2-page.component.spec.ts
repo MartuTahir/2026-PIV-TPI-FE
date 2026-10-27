@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -14,6 +14,7 @@ import {
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
 import { expect, it as vitestIt, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -310,7 +311,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   /** The teacher's membership and the course, read by the calibration tab for its permission. */
   const memberships = {
-    getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+    getMembership: vi.fn(
+      (_cohortId: string, _options?: { context?: HttpContext }): Observable<unknown> =>
+        of(undefined),
+    ),
   };
   const coursesApi = {
     getCohortById: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
@@ -3900,7 +3904,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
 
       expect(openCalibration().canWrite()).toBe(true);
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
+      // The page absorbs the failure of this read, so the interceptor must not toast it.
+      const options = memberships.getMembership.mock.calls.at(-1)?.[1];
+      expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('keeps a read-only teacher of that course read-only', () => {
@@ -3918,8 +3925,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
 
     it('without a membership record, follows the teacher role in the course like the course page', () => {
+      // The interceptor turns the problem+json 404 into an ApiError.
       memberships.getMembership.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 404 })),
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: '/problems/resource-not-found',
+                title: 'Not found',
+                status: 404,
+                detail: 'No membership record.',
+                instance: `/course/course-cohorts/${COHORT_ID}/membership`,
+                requestId: 'request-1',
+              },
+              'resource-not-found',
+            ),
+        ),
       );
       coursesApi.getCohortById.mockReturnValue(
         of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR' }),
@@ -5279,7 +5300,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
       expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
       expect(page.copilotGateReason()).toBeNull();
       expect(page.copilotEnabled()).toBe(true);
@@ -5303,7 +5324,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
       expect(page.calibrationCanWrite()).toBe(false);
       expect(page.copilotGateReason()).toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
@@ -5320,7 +5341,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
       expect(page.copilotGateReason()).toContain('no está habilitado');
       expect(page.copilotEnabled()).toBe(false);
     });

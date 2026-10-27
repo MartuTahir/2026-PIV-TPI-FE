@@ -2,7 +2,7 @@ import { Injectable, effect, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortMembership } from './cohort-membership.model';
 
@@ -35,8 +35,10 @@ export class CohortMembershipService {
   /**
    * Resolves the membership for a Course Cohort, reusing the in-flight or
    * last resolved request when called again for the same cohort id.
+   * `options` (for example `{ context: skipErrorToast() }`) apply only to the
+   * request this call starts; a cached or in-flight one is reused as it is.
    */
-  getMembership(cohortId: string): Observable<CohortMembership> {
+  getMembership(cohortId: string, options?: RequestOptions): Observable<CohortMembership> {
     if (this.activeCohortId !== null && this.activeCohortId !== cohortId) {
       this.cache.delete(this.activeCohortId);
     }
@@ -48,7 +50,7 @@ export class CohortMembershipService {
     }
 
     const request$ = this.httpService
-      .get<CohortMembership>(`/course/course-cohorts/${cohortId}/membership`)
+      .get<CohortMembership>(`/course/course-cohorts/${cohortId}/membership`, options)
       .pipe(
         tap(membership => this.logger.debug('Resolved cohort membership', membership)),
         catchError((error: unknown) => {
