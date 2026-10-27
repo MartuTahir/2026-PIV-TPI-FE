@@ -22982,6 +22982,24 @@
         "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
         "functionUnsupported": "La tecnología elegida no admite esta función. Elegí otra combinación.",
         "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
+      },
+      "open": "Agregar componente",
+      "unavailable": {
+        "loading": "Leyendo las tecnologías y la composición de este desafío…",
+        "loadFailed": "No se pudo leer la composición. Cerrá este diálogo y abrilo de nuevo para reintentar; tu borrador no se modificó.",
+        "legacy": "Este desafío todavía no tiene composición de componentes (usa el proyecto único original). No se pueden agregar componentes y nada de tu borrador se convierte.",
+        "invalid": "El archivo de composición de este desafío es inválido. Corregilo en el editor y guardá antes de agregar componentes.",
+        "limit": "Este desafío ya tiene el máximo de componentes.",
+        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo."
+      },
+      "notice": {
+        "title": "Agregar componente",
+        "added": "Se agregó el componente “{{ name }}” a tu borrador. Revisá sus archivos y guardá para aplicarlo.",
+        "stale": "El repositorio cambió mientras editabas. Se conservó y actualizó tu borrador; revisalo y volvé a agregar el componente.",
+        "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
+        "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
+        "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
+        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
       }
     },
     "validatingSave": "Validando y guardando…",

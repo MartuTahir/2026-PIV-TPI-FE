@@ -1,0 +1,141 @@
+import {
+  COMPOSITION_PATH,
+  toAddTechnologies,
+  toCompositionRefs,
+  toExistingComponents,
+  toScaffoldOutcome,
+  toScaffoldPreviewRequest,
+} from './component-add.wire';
+
+const ZERO = '0'.repeat(40);
+const MAIN = 'a'.repeat(40);
+
+describe('component add wire', () => {
+  it('offers only the available functions and keeps the backend reason of an unavailable technology', () => {
+    const result = toAddTechnologies(
+      {
+        maxComponents: 4,
+        capabilities: [
+          { technologyId: 'angular', function: 'FRONTEND', available: true },
+          {
+            technologyId: 'angular',
+            function: 'BACKEND',
+            available: false,
+            unavailableReason: 'x',
+          },
+          {
+            technologyId: 'csharp',
+            function: 'BACKEND',
+            available: false,
+            unavailableReason: 'no runtime',
+          },
+          { technologyId: 'csharp', function: 'HTTP_SERVICE', available: true },
+        ],
+      },
+      new Map([['angular', 'Angular']]),
+    );
+    expect(result).toEqual([
+      { id: 'angular', name: 'Angular', functions: ['FRONTEND'], available: true, reason: null },
+      { id: 'csharp', name: 'csharp', functions: [], available: false, reason: 'no runtime' },
+    ]);
+  });
+
+  it('sends the zero sha for an absent branch and the observed sha otherwise', () => {
+    expect(
+      toCompositionRefs([
+        { ref: 'refs/heads/main', sha: MAIN },
+        { ref: 'refs/heads/tests', sha: null },
+      ]),
+    ).toEqual([
+      { ref: 'refs/heads/main', sha: MAIN },
+      { ref: 'refs/heads/tests', sha: ZERO },
+    ]);
+  });
+
+  it('builds the preview body from the intent and every draft path', () => {
+    const body = toScaffoldPreviewRequest(
+      {
+        technologyId: 'angular',
+        function: 'FRONTEND',
+        name: 'web-2',
+        rootPath: 'components/web-2',
+      },
+      [{ ref: 'refs/heads/main', sha: MAIN }],
+      [
+        { path: COMPOSITION_PATH, content: '{}' },
+        { path: 'src/Main.java', content: 'x' },
+      ],
+    );
+    expect(body.intent).toEqual({
+      technologyId: 'angular',
+      function: 'FRONTEND',
+      name: 'web-2',
+      rootPath: 'components/web-2',
+    });
+    expect(body.draft).toEqual({
+      compositionJson: '{}',
+      paths: [COMPOSITION_PATH, 'src/Main.java'],
+    });
+    expect(body.expectedRefs).toEqual([{ ref: 'refs/heads/main', sha: MAIN }]);
+  });
+
+  it('lists saved and unsaved components once', () => {
+    const result = toExistingComponents(
+      {
+        status: 'PRESENT',
+        components: [{ id: 'api', technologyId: 'java', function: 'BACKEND', root: 'api' }],
+      },
+      [
+        { id: 'api', rootPath: 'api' },
+        { id: 'web', rootPath: 'web' },
+      ],
+    );
+    expect(result).toEqual([
+      { id: 'api', rootPath: 'api' },
+      { id: 'web', rootPath: 'web' },
+    ]);
+  });
+
+  it('accepts a proposal that only adds files', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'PROPOSED',
+      proposedFiles: [{ path: COMPOSITION_PATH, content: '{"a":1}' }],
+      proposedDeletedPaths: [],
+    });
+    expect(outcome).toEqual({
+      kind: 'proposed',
+      files: [{ path: COMPOSITION_PATH, content: '{"a":1}' }],
+    });
+  });
+
+  it('never turns an empty or deleting proposal into a success', () => {
+    expect(toScaffoldOutcome({ status: 'PROPOSED', proposedFiles: [] }).kind).toBe('rejected');
+    expect(
+      toScaffoldOutcome({
+        status: 'PROPOSED',
+        proposedFiles: [{ path: 'a', content: '' }],
+        proposedDeletedPaths: ['b'],
+      }).kind,
+    ).toBe('rejected');
+  });
+
+  it('splits rejections into field-level ones and others, and keeps the repairable flag', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'REJECTED',
+      diagnostics: [
+        { code: 'COMPONENT_ID_CONFLICT', field: 'name', repairable: true },
+        { code: 'BASELINE_STALE', repairable: true },
+        { code: 'TEMPLATE_LAYOUT_INCOMPLETE', field: 'technologyId', repairable: false },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'rejected',
+      diagnostics: [
+        { code: 'COMPONENT_ID_CONFLICT', field: 'name' },
+        { code: 'TEMPLATE_LAYOUT_INCOMPLETE', field: 'technology' },
+      ],
+      codes: ['BASELINE_STALE'],
+      repairable: false,
+    });
+  });
+});

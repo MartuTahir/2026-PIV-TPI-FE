@@ -22980,6 +22980,24 @@
         "rootTaken": "Outro componente já usa esta pasta ou uma dentro dela. Escolha outra.",
         "functionUnsupported": "A tecnologia escolhida não aceita esta função. Escolha outra combinação.",
         "generic": "Não foi possível adicionar o componente com estes valores. Revise-os e tente novamente."
+      },
+      "open": "Adicionar componente",
+      "unavailable": {
+        "loading": "Lendo as tecnologias e a composição deste desafio…",
+        "loadFailed": "Não foi possível ler a composição. Feche este diálogo e abra novamente para tentar de novo; seu rascunho não foi alterado.",
+        "legacy": "Este desafio ainda não tem composição de componentes (usa o projeto único original). Não é possível adicionar componentes e nada do seu rascunho é convertido.",
+        "invalid": "O arquivo de composição deste desafio é inválido. Corrija-o no editor e salve antes de adicionar componentes.",
+        "limit": "Este desafio já tem o número máximo de componentes.",
+        "provisioning": "O repositório ainda está sendo criado. Você poderá adicionar componentes quando estiver pronto."
+      },
+      "notice": {
+        "title": "Adicionar componente",
+        "added": "O componente “{{ name }}” foi adicionado ao seu rascunho. Revise os arquivos e salve para aplicá-lo.",
+        "stale": "O repositório mudou enquanto você editava. Seu rascunho foi mantido e atualizado; revise-o e adicione o componente novamente.",
+        "unavailable": "Esta tecnologia não pode ser gerada agora. Tente outra ou volte mais tarde.",
+        "legacy": "Este desafio usa o layout original e ainda não aceita componentes. Seu rascunho não foi alterado.",
+        "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
+        "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."
       }
     },
     "validatingSave": "Validando e salvando…",

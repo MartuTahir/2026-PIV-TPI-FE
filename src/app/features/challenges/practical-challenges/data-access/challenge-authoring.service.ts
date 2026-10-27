@@ -548,6 +548,14 @@ export class ChallengeAuthoringService {
   }
 
   /**
+   * Refs of the baseline the editor holds now, the ones a save would send.
+   * @returns the adopted refs, or null refs when no baseline was adopted yet
+   */
+  editorBaselineRefs(): TemplateRefExpectation[] {
+    return [...(this.baselineRefs ?? templateRefsFromHeaders(undefined))];
+  }
+
+  /**
    * Records the refs of the baseline the editor holds. Call it atomically with installing the
    * files those refs belong to, and never with refs whose files were not incorporated.
    * @param refs refs served together with the installed baseline files

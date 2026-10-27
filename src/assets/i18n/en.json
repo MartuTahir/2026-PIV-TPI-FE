@@ -22982,6 +22982,24 @@
         "rootTaken": "Another component already uses this folder or one inside it. Choose another one.",
         "functionUnsupported": "The chosen technology does not support this function. Choose another combination.",
         "generic": "The component could not be added with these values. Check them and try again."
+      },
+      "open": "Add component",
+      "unavailable": {
+        "loading": "Reading the technologies and the composition of this challenge…",
+        "loadFailed": "The composition could not be read. Close this dialog and open it again to retry; your draft is untouched.",
+        "legacy": "This challenge has no component composition yet (it uses the original single-project layout). Adding components to it is not available, and nothing in your draft is converted.",
+        "invalid": "The composition file of this challenge is invalid. Fix it in the editor and save before adding components.",
+        "limit": "This challenge already has the maximum number of components.",
+        "provisioning": "The repository is still being created. Components can be added once it is ready."
+      },
+      "notice": {
+        "title": "Add component",
+        "added": "Component “{{ name }}” was added to your draft. Review its files and save to apply it.",
+        "stale": "The repository changed while you were editing. Your draft was kept and refreshed; review it and add the component again.",
+        "unavailable": "This technology cannot be scaffolded right now. Try another one or come back later.",
+        "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
+        "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
+        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       }
     },
     "validatingSave": "Validating and saving…",

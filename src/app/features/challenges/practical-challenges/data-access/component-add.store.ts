@@ -1,0 +1,131 @@
+import { HttpContext } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+
+import { TemplateRefExpectation } from './challenge-authoring.models';
+import { ComponentAddIntent, ExistingComponentRef } from './component-add.models';
+import {
+  CompositionCapabilitiesWire,
+  CompositionReadWire,
+  ScaffoldPreviewWire,
+  toAddTechnologies,
+  toExistingComponents,
+  toScaffoldPreviewRequest,
+} from './component-add.wire';
+import { LanguageCatalogService } from './language-catalog.service';
+import { challengeEndpoint } from './practical-challenges.service';
+
+const CAPABILITIES_ENDPOINT = '/practical-challenge/technology-catalog/composition-capabilities';
+
+/** Why no component can be added right now; the screen turns each into its own sentence. */
+export type ComponentAddBlock = 'loading' | 'loadFailed' | 'legacy' | 'invalid' | 'limit';
+
+/**
+ * What the "add component" flow knows: the capability model, the composition the backend reads
+ * for the challenge, and the components added to the draft but not saved yet. Both reads start the
+ * first time the dialog is opened, so a screen nobody adds a component on pays for nothing. It
+ * only reads and previews: the files it proposes reach Git through the draft's own save.
+ */
+@Injectable({ providedIn: 'root' })
+export class ComponentAddStore {
+  private readonly http = inject(HttpGenericService);
+  private readonly catalog = inject(LanguageCatalogService);
+
+  private readonly challengeId = signal<string | undefined>(undefined);
+  private readonly started = signal(false);
+  private readonly pending = signal<readonly ExistingComponentRef[]>([]);
+
+  readonly capabilities = this.http.resource<CompositionCapabilitiesWire>(() =>
+    this.started()
+      ? { url: CAPABILITIES_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+      : undefined,
+  );
+
+  readonly composition = this.http.resource<CompositionReadWire>(() => {
+    const id = this.challengeId();
+    return this.started() && id
+      ? {
+          url: `${challengeEndpoint(id)}/composition`,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  readonly technologies = computed(() => {
+    const names = new Map(this.catalog.options().map(option => [option.id, option.name]));
+    return this.capabilities.hasValue() ? toAddTechnologies(this.capabilities.value(), names) : [];
+  });
+
+  /** Components of the composition plus those added to the draft and not saved yet. */
+  readonly existing = computed(() =>
+    toExistingComponents(
+      this.composition.hasValue() ? this.composition.value() : undefined,
+      this.pending(),
+    ),
+  );
+
+  readonly block = computed<ComponentAddBlock | null>(() => {
+    if (this.capabilities.error() || this.composition.error()) return 'loadFailed';
+    if (!this.capabilities.hasValue() || !this.composition.hasValue()) return 'loading';
+    const status = this.composition.value().status;
+    if (status === 'ABSENT') return 'legacy';
+    if (status === 'INVALID') return 'invalid';
+    return this.existing().length >= this.capabilities.value().maxComponents ? 'limit' : null;
+  });
+
+  /**
+   * Starts reading for a challenge, or reads again when a previous read failed.
+   * @param challengeId challenge being authored
+   */
+  open(challengeId: string): void {
+    if (this.challengeId() !== challengeId) this.pending.set([]);
+    this.challengeId.set(challengeId);
+    this.started.set(true);
+    if (this.capabilities.error()) this.capabilities.reload();
+    if (this.composition.error()) this.composition.reload();
+  }
+
+  /** Reads the composition again, after a save or a rebase moved the baseline. */
+  refresh(): void {
+    if (this.started()) this.composition.reload();
+  }
+
+  /**
+   * Asks the backend which files adding the component would create. Nothing is stored.
+   * @param intent what the author asked for
+   * @param refs refs of the baseline the editor holds
+   * @param draftFiles every file of the draft
+   * @returns the raw preview answer
+   */
+  preview(
+    intent: ComponentAddIntent,
+    refs: readonly TemplateRefExpectation[],
+    draftFiles: readonly { readonly path: string; readonly content: string }[],
+  ): Observable<ScaffoldPreviewWire> {
+    const id = this.challengeId();
+    if (!id) throw new Error('No challenge selected: call open() first');
+    return this.http.post<ScaffoldPreviewWire>(
+      `${challengeEndpoint(id)}/composition/scaffold-preview`,
+      toScaffoldPreviewRequest(intent, refs, draftFiles),
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
+  }
+
+  /**
+   * Remembers a component whose files were merged into the draft, so the next one keeps clear of it
+   * until the save makes the backend read it.
+   * @param component id and root of the component
+   */
+  markAdded(component: ExistingComponentRef): void {
+    this.pending.update(list => [...list, component]);
+  }
+
+  /** Forgets the unsaved components: the draft was saved, discarded or replaced. */
+  clearAdded(): void {
+    this.pending.set([]);
+  }
+}

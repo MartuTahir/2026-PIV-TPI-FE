@@ -35,6 +35,8 @@ import {
   PracticalAuthoringError,
   PracticalAuthoringService,
 } from '../../data-access/practical-authoring.service';
+import { ComponentAddStore } from '../../data-access/component-add.store';
+import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../data-access/sha256-hex';
@@ -264,6 +266,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
+    editorBaselineRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
     templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
@@ -4352,6 +4355,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'Crear archivo',
       'Crear carpeta',
       'Crear a partir de template',
+      'Agregar componente',
       'Cargar desafío de ejemplo',
       'Contraer explorador de archivos',
     ]);
@@ -4360,6 +4364,93 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(button.title).not.toBe('');
       expect(button.querySelector('i.codicon')).not.toBeNull();
     }
+  });
+
+  describe('add component', () => {
+    const intent = {
+      technologyId: 'angular',
+      function: 'FRONTEND' as const,
+      name: 'web-2',
+      rootPath: 'components/web-2',
+    };
+    const COMPOSITION = '.tpi/composition.json';
+    const preview = (answer: unknown): ComponentAddStore => {
+      const store = fixture.componentInstance.componentAdd;
+      vi.spyOn(store, 'preview').mockReturnValue(of(answer as ScaffoldPreviewWire));
+      vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+      vi.spyOn(store, 'refresh').mockImplementation(() => undefined);
+      return store;
+    };
+
+    it('merges a proposal into the draft without a Git write and keeps the other files', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION, content: '{}' },
+      ]);
+      preview({
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: [],
+      });
+      const syncCalls = api.syncTemplate.mock.calls.length;
+
+      fixture.componentInstance.addComponent(intent);
+
+      const files = fixture.componentInstance.draftFiles();
+      expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"components":2}');
+      expect(files.map(file => file.path)).toContain('components/web-2/package.json');
+      expect(files.find(file => file.path === 'Main.java')?.content).toBe('class Main {}');
+      expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
+      expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+    });
+
+    it('never overwrites a draft file other than the composition', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'components/web-2/package.json', content: 'mine' },
+      ]);
+      fixture.componentInstance.openComponentAdd();
+      preview({
+        status: 'PROPOSED',
+        proposedFiles: [{ path: 'components/web-2/package.json', content: 'theirs' }],
+      });
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(
+        fixture.componentInstance.draftFiles().find(file => file.path.endsWith('package.json'))
+          ?.content,
+      ).toBe('mine');
+      expect(fixture.componentInstance.componentAddDiagnostics()).toEqual([
+        { code: 'PATH_EXISTS', field: 'rootPath' },
+      ]);
+    });
+
+    it('keeps the draft and the dialog when the preview is rejected, and rebases on a stale baseline', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.openComponentAdd();
+      const store = preview({
+        status: 'REJECTED',
+        diagnostics: [{ code: 'BASELINE_STALE', repairable: true }],
+      });
+      const verify = vi
+        .spyOn(fixture.componentInstance, 'verifyBaseline')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(verify).toHaveBeenCalled();
+      expect(store.refresh).toHaveBeenCalled();
+      expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+      expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+      expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+    });
   });
 
   describe('sample challenge button', () => {
