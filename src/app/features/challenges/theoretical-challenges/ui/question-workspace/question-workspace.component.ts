@@ -165,6 +165,10 @@ import {
     .editor-card {
       grid-column: 1;
       grid-row: 2;
+
+      /* As tall as its form, up to the list of types: a short form leaves no empty card below. */
+      align-self: start;
+      max-height: 100%;
       min-height: 0;
       display: flex;
       flex-direction: column;
