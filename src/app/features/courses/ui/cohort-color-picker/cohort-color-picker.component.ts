@@ -50,6 +50,8 @@ export class CohortColorPickerComponent {
   protected readonly presets = ACCENT_PRESETS;
   protected readonly hsv = signal<Hsv>(hexToHsv(DEFAULT_ACCENT));
   protected readonly hexDraft = signal(DEFAULT_ACCENT.slice(1).toUpperCase());
+  /** Whether the hex field was typed in since it was last applied. */
+  private hexEdited = false;
 
   protected readonly current = computed(() => {
     return this.color() ? (normalizeHex(this.color()) ?? hsvToHex(this.hsv())) : '';
@@ -98,8 +100,25 @@ export class CohortColorPickerComponent {
     if (this.disabled()) return;
     const raw = (event.target as HTMLInputElement).value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
     this.hexDraft.set(raw.toUpperCase());
-    const hex = normalizeHex(raw.length === 3 || raw.length === 6 ? raw : null);
+    this.hexEdited = true;
+    // Only a whole hex is applied while typing: "1A2" on its way to "1A2B3C" is not a color.
+    const hex = normalizeHex(raw.length === 6 ? raw : null);
     if (hex) this.setColor(hex, true, false);
+  }
+
+  /**
+   * Leaving the field applies the short form ("0F0") and puts back the current color when what
+   * is left is not a hex, so the field never shows a color other than the one that is saved.
+   */
+  protected onHexBlur(): void {
+    if (this.disabled() || !this.hexEdited) return;
+    this.hexEdited = false;
+    const hex = normalizeHex(this.hexDraft());
+    if (hex) {
+      this.setColor(hex, true);
+      return;
+    }
+    this.hexDraft.set(this.activeColor().slice(1).toUpperCase());
   }
 
   protected onNativePicker(event: Event): void {

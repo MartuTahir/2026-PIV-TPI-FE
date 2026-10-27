@@ -203,6 +203,42 @@ describe('CohortSettingsFormComponent', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('asks with a destructive confirmation before discarding every change', () => {
+    render();
+    component.displayName.set('Otra');
+    fixture.detectChanges();
+
+    component.askDiscard();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('¿Descartar los cambios sin guardar?');
+    expect(component.displayName()).toBe('Otra');
+
+    component.confirmDiscard();
+    fixture.detectChanges();
+
+    expect(component.displayName()).toBe('Comisión 1');
+    expect(document.body.textContent).not.toContain('¿Descartar los cambios sin guardar?');
+  });
+
+  it('counts a link still being written as a change and does not save without it', () => {
+    const dirty: boolean[] = [];
+    component.dirtyChange.subscribe(value => dirty.push(value));
+    render();
+    (component as unknown as { linkDraftOpen: { set: (v: boolean) => void } }).linkDraftOpen.set(
+      true,
+    );
+    fixture.detectChanges();
+
+    submit();
+
+    expect(dirty.at(-1)).toBe(true);
+    expect(emitted).toEqual([]);
+    expect(component.submitHint()).toBe(
+      'Agregá o cancelá el enlace que estás cargando antes de guardar.',
+    );
+  });
+
   it('discards the pending changes', () => {
     render();
     component.displayName.set('Otra');

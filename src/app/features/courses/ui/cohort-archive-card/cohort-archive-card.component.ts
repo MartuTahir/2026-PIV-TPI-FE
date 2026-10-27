@@ -79,6 +79,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
           <span class="action-hint">{{ 'courses.archive.noPermission' | t }}</span>
         } @else if (status() !== 'ACTIVE') {
           <span class="action-hint">{{ 'courses.archive.onlyActive' | t }}</span>
+        } @else if (unsavedChanges()) {
+          <span class="action-hint">{{ 'courses.archive.unsaved' | t }}</span>
         }
       </div>
     </article>
@@ -230,6 +232,11 @@ export class CohortArchiveCardComponent {
   protected readonly help = COURSES_HELP_TOPICS;
   /** Whether the archive request is in flight. */
   readonly archiving = input(false);
+  /**
+   * Whether the settings form holds unsaved changes. Archiving leaves the form read only, so
+   * it waits for them to be saved or discarded, as the activation does.
+   */
+  readonly unsavedChanges = input(false);
   /** Whether the confirmation modal is open. */
   readonly confirmationOpen = model(false);
 
@@ -239,7 +246,8 @@ export class CohortArchiveCardComponent {
   readonly earlyArchiveAcknowledged = signal(false);
 
   readonly archiveDisabled = computed(
-    () => this.status() !== 'ACTIVE' || !this.canWrite() || this.archiving(),
+    () =>
+      this.status() !== 'ACTIVE' || !this.canWrite() || this.archiving() || this.unsavedChanges(),
   );
   readonly confirmDisabled = computed(
     () => this.archiving() || (this.endsInFuture() && !this.earlyArchiveAcknowledged()),

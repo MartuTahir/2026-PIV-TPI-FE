@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
 
@@ -29,6 +38,11 @@ export class CohortGeneralLinksComponent {
   readonly disabled = input<boolean>(false);
 
   readonly linksChange = output<CourseGeneralLink[]>();
+  /**
+   * Whether the open form holds text that is not in the list yet. The list is what gets saved,
+   * so the page counts it as an unsaved change.
+   */
+  readonly draftChange = output<boolean>();
 
   protected readonly isFormOpen = signal<boolean>(false);
   protected readonly editingIndex = signal<number | null>(null);
@@ -37,6 +51,23 @@ export class CohortGeneralLinksComponent {
   protected readonly formDescription = signal<string>('');
   protected readonly formUrl = signal<string>('');
   protected readonly formError = signal<string>('');
+
+  private readonly hasDraft = computed(() => {
+    if (!this.isFormOpen()) return false;
+    const index = this.editingIndex();
+    const original = index === null ? undefined : this.links()[index];
+    const typed = [this.formName(), this.formDescription(), this.formUrl()].map(text =>
+      text.trim(),
+    );
+    const before = original
+      ? [original.name, original.description, original.url].map(text => text.trim())
+      : ['', '', ''];
+    return typed.some((text, i) => text !== before[i]);
+  });
+
+  constructor() {
+    effect(() => this.draftChange.emit(this.hasDraft()));
+  }
 
   openAddForm(): void {
     if (this.disabled()) return;
