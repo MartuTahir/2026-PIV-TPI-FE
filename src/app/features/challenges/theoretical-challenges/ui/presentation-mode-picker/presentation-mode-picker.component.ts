@@ -57,12 +57,17 @@ const MODE_OPTIONS: readonly ModeOption[] = [
       <legend class="visually-hidden">{{ 'presentationMode.legend' | t }}</legend>
       <div class="mode-options">
         @for (option of options; track option.mode) {
-          <label class="mode-option" [class.selected]="isSelected(option)">
+          <label
+            class="mode-option"
+            [class.selected]="isSelected(option)"
+            [class.blocked]="isBlocked(option)"
+          >
             <input
               type="radio"
               name="presentation-mode"
               [value]="option.mode"
               [checked]="isSelected(option)"
+              [disabled]="isBlocked(option)"
               [attr.cdkFocusInitial]="isSelected(option) ? '' : null"
               (change)="value.set(option.mode)"
             />
@@ -86,7 +91,11 @@ const MODE_OPTIONS: readonly ModeOption[] = [
               }
             </div>
             <span class="mode-label">{{ option.labelKey | t }}</span>
-            <span class="mode-description">{{ option.descriptionKey | t }}</span>
+            @if (isBlocked(option)) {
+              <span class="mode-description mode-blocked">{{ blockedReason() }}</span>
+            } @else {
+              <span class="mode-description">{{ option.descriptionKey | t }}</span>
+            }
           </label>
         }
       </div>
@@ -131,6 +140,16 @@ const MODE_OPTIONS: readonly ModeOption[] = [
       .mode-option.selected {
         border-color: var(--tpi-primary);
         box-shadow: 0 0 0 2px var(--tpi-primary);
+      }
+
+      /* A view the quiz cannot use: still shown, so the student sees why it is not offered. */
+      .mode-option.blocked {
+        cursor: not-allowed;
+        opacity: 0.7;
+      }
+
+      .mode-blocked {
+        color: var(--tpi-text);
       }
 
       .mode-option:has(input:focus-visible) {
@@ -208,6 +227,12 @@ export class PresentationModePickerComponent {
   /** The roadmap world of the challenge: the arcade preview is drawn with its scene. */
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
 
+  /**
+   * Why the arcade cannot be chosen for this quiz (its questions are long or have code, D-D), or
+   * null when it can. The arcade card then stays visible, disabled, with this reason.
+   */
+  readonly blockedReason = input<string | null>(null);
+
   readonly options = MODE_OPTIONS;
 
   readonly sampleQuestions = SAMPLE_QUESTIONS;
@@ -219,5 +244,14 @@ export class PresentationModePickerComponent {
    */
   isSelected(option: ModeOption): boolean {
     return option.mode === this.value();
+  }
+
+  /**
+   * Whether a card cannot be chosen: the arcade, when the quiz has a reason it cannot be played.
+   * @param option the card
+   * @returns true for the blocked arcade card
+   */
+  isBlocked(option: ModeOption): boolean {
+    return option.mode === 'ARCADE' && this.blockedReason() !== null;
   }
 }

@@ -5,7 +5,10 @@
   top: max(3cqh, 4.5rem);
   left: 3cqh;
   right: 3cqh;
-  max-height: 40cqh;
+
+  /* A fixed height, not a maximum: the sign keeps its room whatever the question, so the scene
+     does not jump when the student goes to the next one. A longer question scrolls inside the sign. */
+  height: 40cqh;
   overflow: auto;
   padding: 1.5cqh 2.5cqh;
   font-family: var(--font-retro, monospace);

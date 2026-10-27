@@ -22042,7 +22042,8 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
+    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",

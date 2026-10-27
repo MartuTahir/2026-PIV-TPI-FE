@@ -22040,7 +22040,8 @@
     "classicDescription": "As perguntas uma a uma, em uma tela simples.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
-    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?"
+    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?",
+    "arcadeBlocked": "Este questionário tem perguntas longas ou com código: só pode ser respondido no modo Clássico."
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",

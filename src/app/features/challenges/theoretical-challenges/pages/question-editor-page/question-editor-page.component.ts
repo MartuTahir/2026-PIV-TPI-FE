@@ -53,6 +53,7 @@ import {
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
@@ -92,6 +93,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
     ItemCategoryPickerComponent,
+    StatementViewComponent,
     TPipe,
   ],
   templateUrl: './question-editor-page.component.html',

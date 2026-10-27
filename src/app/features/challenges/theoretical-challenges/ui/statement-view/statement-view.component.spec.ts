@@ -65,3 +65,33 @@ describe('StatementTextPipe', () => {
     expect(new StatementTextPipe().transform('Leé\n\n```\nx\n```')).toBe('Leé');
   });
 });
+
+describe('StatementViewComponent with blocks in any position (O-3)', () => {
+  it('shows the text before and after a block, in the order it is written', () => {
+    const fixture = TestBed.createComponent(StatementViewComponent);
+    fixture.componentRef.setInput('statement', 'Antes\n\n```java\nint a = 1;\n```\n\nDespués');
+    fixture.componentRef.setInput('prefix', '2. ');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const texts = Array.from(el.querySelectorAll('.statement-text')).map(p =>
+      p.textContent?.trim(),
+    );
+
+    expect(texts).toEqual(['2. Antes', 'Después']);
+    expect(el.querySelector('generic-code-block')).not.toBeNull();
+    expect(el.textContent).not.toContain('```');
+  });
+
+  it('shows the code as text, not as HTML, when the code holds markup', () => {
+    const fixture = TestBed.createComponent(StatementViewComponent);
+    fixture.componentRef.setInput(
+      'statement',
+      '¿Qué hace?\n```html\n<img src=x onerror=alert(1)>\n```',
+    );
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+});
