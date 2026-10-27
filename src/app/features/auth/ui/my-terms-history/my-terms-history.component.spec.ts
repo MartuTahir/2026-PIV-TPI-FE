@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -14,17 +14,25 @@ interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
   error: () => unknown;
+  reload: () => boolean;
 }
 
+/** Like Angular's `httpResource`, `value()` throws while `error()` is set. */
 function fakeResource<T>(state: {
   value?: T;
   isLoading?: boolean;
   error?: unknown;
 }): FakeResource<T> {
   return {
-    value: () => state.value,
+    value: (): T | undefined => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state', { cause: state.error });
+      }
+      return state.value;
+    },
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
+    reload: vi.fn(() => true),
   };
 }
 
@@ -52,6 +60,17 @@ async function createFixture(
 }
 
 describe('MyTermsHistoryComponent', () => {
+  it('shows its error with a retry when the log cannot be read', async () => {
+    const resource = fakeResource<EventsPage>({ error: new Error('unavailable') });
+    const fixture = await createFixture(resource);
+    fixture.detectChanges();
+
+    const callout = elementOf(fixture).querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('myTermsHistory.loadError');
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
   it('shows an empty state when the account never accepted or revoked anything', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();

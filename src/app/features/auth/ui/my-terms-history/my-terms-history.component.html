@@ -3,7 +3,12 @@
     @if (historyResource.isLoading()) {
       <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
     } @else if (historyResource.error()) {
-      <generic-callout tone="danger">{{ 'myTermsHistory.loadError' | t }}</generic-callout>
+      <generic-callout tone="danger">
+        {{ 'myTermsHistory.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="historyResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (historyResource.value(); as historyPage) {
       @if (historyPage.content.length === 0) {
         <generic-empty-state [description]="'myTermsHistory.empty' | t" />

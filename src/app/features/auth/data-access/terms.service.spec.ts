@@ -181,14 +181,16 @@ describe('TermsService commands with their own error message', () => {
     req.flush(null, { status: 500, statusText: 'Server Error' });
   });
 
-  it('reads the versions list and a past version without the interceptor toast', () => {
+  it('reads the version lists and a past version without the interceptor toast', () => {
     TestBed.runInInjectionContext(() => {
       service.historyResource(() => 0);
       service.versionResource(() => 'v1');
+      service.myHistoryResource(() => 0);
     });
     TestBed.tick();
 
     for (const url of [
+      '/api/users/me/terms/history',
       '/api/users/public/legal/terms/history',
       '/api/users/public/legal/terms/v1',
     ]) {
