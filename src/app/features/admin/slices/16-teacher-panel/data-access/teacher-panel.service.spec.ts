@@ -37,6 +37,11 @@ class HttpGenericServiceStub {
   }
 }
 
+/** URL of a captured resource request, whichever shape it was given in. */
+function requestUrl(request: string | HttpResourceRequest | undefined): string | undefined {
+  return typeof request === 'string' ? request : request?.url;
+}
+
 describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
@@ -71,9 +76,18 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN: HttpGenericService prepends "/api"
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/CURS-2W2/teacher',
     );
+  });
+
+  it('panelResource_withACourse_raisesNoGlobalToast', () => {
+    // GIVEN / WHEN: every screen that reads the panel shows a failure itself
+    service.panelResource(signal<string | undefined>('CURS-2W2'));
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('panelResource_courseChanges_queriesTheNewCourse', () => {
@@ -85,7 +99,9 @@ describe('TeacherPanelService', () => {
     courseId.set('CURS-B');
 
     // THEN: the request function reads the signal, which is what makes the resource re-fetch
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/courses/CURS-B/teacher');
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
+      '/backoffice/reports/courses/CURS-B/teacher',
+    );
   });
 
   it('panelResource_courseWithSpaces_trimsTheId', () => {
@@ -96,7 +112,7 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/CURS-2W2/teacher',
     );
   });
@@ -109,7 +125,7 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/a%2Fb%3Fc/teacher',
     );
   });
