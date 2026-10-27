@@ -1,5 +1,12 @@
-import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  ResourceRef,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
@@ -77,9 +84,9 @@ export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
-/** Safely extracts content array from an HttpResourceRef without throwing on error status. */
+/** Safely extracts content array from a resource without throwing on error status. */
 function safeResourceContent<T>(
-  resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
+  resource: ResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
     const val = resource.value();
@@ -405,13 +412,12 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
+  /**
+   * The whole roster, every page of it: search, filters, counts, pagination and the export work on
+   * the client. The page shows its own error state when it fails: no global toast.
+   */
+  readonly participantsResource = this.participantsService.getAllCohortParticipantsResource(
     () => this.effectiveCohortId(),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    // The page shows its own error state when the roster fails: no global toast.
     { quiet: true },
   );
 
@@ -1269,8 +1275,8 @@ export class CohortParticipantsPageComponent {
 
   onUploadCompleted(outcome: RosterUploadOutcome): void {
     if (outcome.channel === 'CSV') {
+      // The upload modal tells the outcome in its summary, by the metrics: no toast here.
       this.participantsResource.reload();
-      this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'green' });
     } else {
       if (outcome.result.addedCount > 0) {
         this.participantsResource.reload();

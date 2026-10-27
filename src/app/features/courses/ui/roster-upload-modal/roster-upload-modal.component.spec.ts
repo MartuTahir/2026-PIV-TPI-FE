@@ -262,7 +262,7 @@ describe('RosterUploadModalComponent', () => {
 
     expect(upload.lastFile?.name).toBe('padron.csv');
     expect(component.csvState()).toBe('success');
-    expect(component.csvSuccess()).toContain('3 alumnos');
+    expect(component.csvSummary()).not.toBeNull();
     expect(emitted[0]?.channel).toBe('CSV');
   });
 

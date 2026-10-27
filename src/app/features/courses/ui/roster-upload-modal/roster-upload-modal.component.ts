@@ -144,14 +144,6 @@ type ChannelState = 'idle' | 'success' | 'error';
                   <p>{{ csvError() }}</p>
                 </generic-callout>
               }
-              @if (csvState() === 'success') {
-                <generic-callout
-                  tone="success"
-                  [title]="'courses.rosterUpload.csvSuccessTitle' | t"
-                >
-                  <p>{{ csvSuccess() }}</p>
-                </generic-callout>
-              }
 
               <label
                 class="dropzone"
@@ -327,7 +319,6 @@ export class RosterUploadModalComponent {
   readonly csvState = signal<ChannelState>('idle');
   readonly isCsvLoading = signal(false);
   readonly csvError = signal('');
-  readonly csvSuccess = signal('');
   readonly isDragging = signal(false);
 
   /**
@@ -462,7 +453,6 @@ export class RosterUploadModalComponent {
   acceptFile(file: File): void {
     this.fileError.set('');
     this.csvState.set('idle');
-    this.csvSuccess.set('');
     this.csvError.set('');
 
     if (!file.name.toLowerCase().endsWith(CSV_FILE_EXTENSION)) {
@@ -491,7 +481,6 @@ export class RosterUploadModalComponent {
     this.csvState.set('idle');
     this.isCsvLoading.set(true);
     this.csvError.set('');
-    this.csvSuccess.set('');
 
     this.uploadService
       .importCsv(this.effectiveCohortId, file)
@@ -499,13 +488,9 @@ export class RosterUploadModalComponent {
       .subscribe({
         next: result => {
           this.csvState.set('success');
+          // The summary is the only place of the outcome: its callout follows the metrics
+          // (nothing added, duplicates, rejected rows), so no success callout or toast repeats it.
           this.csvSummary.set(result);
-          this.csvSuccess.set(
-            this.i18n.t('courses.rosterUpload.processed', {
-              processed: result.processedCount,
-              added: result.addedCount,
-            }),
-          );
           this.completed.emit({ channel: 'CSV', result });
         },
         error: (error: unknown) => {
