@@ -1166,6 +1166,23 @@ describe('RoadmapStore', () => {
       expect(store.failureMessage(err, 'La regla no se guardó.')).not.toBe('');
     });
 
+    it('leaves a failed unit rule to the screen too', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+      vi.spyOn(port, 'updateSectionRules').mockReturnValue(
+        throwError(() => Object.assign(new Error('cycle'), { status: 409 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.saveUnitRules(unit.id, { mode: 'AND', prerequisiteIds: [] }, undefined, onError, {
+        inlineError: true,
+      });
+
+      expect(toast).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
+    });
+
     it('keeps the toast by default, and for a node edit without inlineError', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];

@@ -1776,6 +1776,7 @@ export class RoadmapStore {
     prerequisiteSectionIds: string[],
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1783,6 +1784,7 @@ export class RoadmapStore {
       this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
       onOk,
       onError,
+      options,
     );
   }
 
@@ -1795,6 +1797,7 @@ export class RoadmapStore {
     rule: RuleGroup,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1802,6 +1805,7 @@ export class RoadmapStore {
       this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
       onOk,
       onError,
+      options,
     );
   }
 
@@ -1811,9 +1815,18 @@ export class RoadmapStore {
     choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
-    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError);
-    else this.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, onOk, onError);
+    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError, options);
+    else
+      this.updateSectionRules(
+        sectionId,
+        choice.mode,
+        choice.prerequisiteIds,
+        onOk,
+        onError,
+        options,
+      );
   }
 
   /** Reloads and tells the teacher when a unit rule was saved, or why it was not. */
@@ -1821,6 +1834,7 @@ export class RoadmapStore {
     request: Observable<void>,
     onOk: () => void,
     onError: (err: unknown) => void,
+    options: SaveFailureOptions,
   ): void {
     request.subscribe({
       next: () => {
@@ -1829,7 +1843,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+        this.reportFailure(err, 'roadmapStore.unitRulesFailed', options);
         onError(err);
       },
     });
