@@ -105,7 +105,8 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   return userErrorMessage(error, i18n, i18n.t(fallback));
 }
 
-function errorCode(error: unknown): string | undefined {
+/** `code` of a roadmap API failure (`RoadmapApiError`), when it has one. */
+function roadmapErrorCode(error: unknown): string | undefined {
   return typeof error === 'object' &&
     error !== null &&
     'code' in error &&
@@ -511,7 +512,9 @@ export class CohortGeneralPageComponent {
   private readonly roadmapCourseIdSignal = computed(() =>
     this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
-  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
+  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal, {
+    quiet: true,
+  });
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
     if ((!this.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
@@ -634,10 +637,12 @@ export class CohortGeneralPageComponent {
   });
 
   private readonly sectionPageSize = SECTIONS_PAGE_SIZE;
+  // The page shows its own "No se pudieron cargar las secciones": no global toast.
   readonly sectionsResource = this.sectionsService.listCohortSections(
     () => this.cohortId(),
     () => 0,
     () => this.sectionPageSize,
+    { quiet: true },
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
@@ -1235,10 +1240,8 @@ export class CohortGeneralPageComponent {
             this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
           );
         },
-        () => {
-          this.isCreatingSection.set(false);
-          this.sectionCreateError.set(this.i18n.t('courses.general.createError'));
-        },
+        // The roadmap store reports the failure with its own toast: the modal only stays open.
+        () => this.isCreatingSection.set(false),
       );
       return;
     }
@@ -1301,10 +1304,8 @@ export class CohortGeneralPageComponent {
           this.sectionSuccess.set(this.i18n.t('courses.general.saved', { title: value.title }));
           this.sectionStatus.set(this.i18n.t('courses.general.saved', { title: value.title }));
         },
-        () => {
-          this.isEditingSection.set(false);
-          this.sectionEditError.set(this.i18n.t('courses.general.createError'));
-        },
+        // The roadmap store reports the failure with its own toast: the modal only stays open.
+        () => this.isEditingSection.set(false),
       );
     }
   }
@@ -1399,11 +1400,11 @@ export class CohortGeneralPageComponent {
         },
         error => {
           this.mutatingSectionId.set(null);
-          this.sectionActionError.set(
-            errorCode(error) === 'section.visibility-from-courses'
-              ? this.i18n.t('courses.general.visibilityFromCoursesError')
-              : this.i18n.t('courses.general.visibilityError'),
-          );
+          // The roadmap store reports the failure with its own toast. Only a mirrored unit gets
+          // more: where its visibility can be changed, which that toast cannot say.
+          if (roadmapErrorCode(error) === 'section.visibility-from-courses') {
+            this.sectionActionError.set(this.i18n.t('courses.general.visibilityFromCoursesError'));
+          }
         },
       );
       return;
@@ -1463,10 +1464,8 @@ export class CohortGeneralPageComponent {
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
         },
-        () => {
-          this.isDeletingSection.set(false);
-          this.sectionDeleteError.set(this.i18n.t('courses.general.deleteError'));
-        },
+        // The roadmap store reports the failure with its own toast: the dialog only stays open.
+        () => this.isDeletingSection.set(false),
       );
       return;
     }
@@ -1550,10 +1549,8 @@ export class CohortGeneralPageComponent {
           this.isReordering.set(false);
           this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
         },
-        () => {
-          this.isReordering.set(false);
-          this.reorderError.set(this.i18n.t('courses.general.saveOrderError'));
-        },
+        // The roadmap store reports the failure with its own toast.
+        () => this.isReordering.set(false),
       );
       return;
     }
@@ -1604,7 +1601,7 @@ export class CohortGeneralPageComponent {
         this.reorderError.set(
           requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
         );
-        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.sectionOrderSnapshot = valueOr(this.sectionsResource, undefined)?.content ?? [];
         this.sectionsResource.reload();
       },
     });

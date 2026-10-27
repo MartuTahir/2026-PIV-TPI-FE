@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -639,9 +639,10 @@ export class SectionResourcesContainerComponent {
 
   /** Deletes a material of the section listed as a pending node (a Courses content). */
   removeResource(contentId: string): void {
+    // A one-off action: a failure is reported by the global toast alone.
     this.contentService.deleteContent(contentId).subscribe({
       next: () => this.contentsResource.reload(),
-      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
+      error: () => undefined,
     });
   }
 
@@ -661,7 +662,8 @@ export class SectionResourcesContainerComponent {
 
     effect(() => {
       const error = this.contentsResource.error();
-      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+      const status = httpStatusOf(error);
+      if (status === 403 || status === 404) {
         this.sectionsService?.invalidateListingCache();
       }
     });

@@ -1562,7 +1562,8 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(component.isCreateSectionOpen()).toBe(true);
       expect(component.isCreatingSection()).toBe(false);
-      expect(component.sectionCreateError()).toBeTruthy();
+      // The roadmap store already toasts the failure: the modal adds no second message.
+      expect(component.sectionCreateError()).toBe('');
     });
 
     it('calls roadmapStore.addSection and not sectionsService.createSection on "Nueva sección" in non-primary mode', () => {

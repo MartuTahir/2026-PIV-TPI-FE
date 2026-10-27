@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -288,6 +288,17 @@ describe('SectionResourcesContainerComponent', () => {
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
       expect(document.body.textContent).not.toContain('¿Querés eliminar');
+    });
+
+    it('leaves a failed removal to the global toast, without a second message', () => {
+      service.deleteContent.mockReturnValueOnce(throwError(() => new Error('DELETE failed')));
+      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
+      fixture.detectChanges();
+      confirmButton('Eliminar')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.fileOpenError()).toBe('');
+      expect(service.contentsResource.reload).not.toHaveBeenCalled();
     });
 
     it('keeps the resource when the professor cancels', () => {

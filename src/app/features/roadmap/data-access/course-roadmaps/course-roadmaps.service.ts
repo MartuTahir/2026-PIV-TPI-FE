@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { catchError, map, type Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { toRoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type {
@@ -28,12 +29,20 @@ const ROADMAP_API_PREFIX = '/roadmap';
 export class CourseRoadmapsService {
   private readonly http = inject(HttpGenericService);
 
-  /** Live roadmaps of the course, the primary first. Skips the call while the id is empty. */
-  listResource(courseId: () => string): HttpResourceRef<CourseRoadmap[] | undefined> {
+  /**
+   * Live roadmaps of the course, the primary first. Skips the call while the id is empty.
+   * `quiet` skips the global toast, for a screen that shows the failure itself.
+   */
+  listResource(
+    courseId: () => string,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<CourseRoadmap[] | undefined> {
     return this.http.resource<CourseRoadmap[]>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps` : undefined;
+        if (!id) return undefined;
+        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps`;
+        return options.quiet ? { url, context: skipErrorToast() } : url;
       },
       { parse: raw => (raw as ApiResponse<CourseRoadmap[]> | null)?.data ?? [] },
     );
