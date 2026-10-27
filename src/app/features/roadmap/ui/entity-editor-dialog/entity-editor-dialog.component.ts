@@ -25,8 +25,6 @@ import {
   GenericIcon,
   GenericInput,
   GenericImportButton,
-  GenericItemIcon,
-  type ItemKind,
   GenericModal,
   GenericOptionCards,
   type GenericOptionCard,
@@ -59,7 +57,6 @@ import type { ContentPreview } from '../../../courses/data-access/content-previe
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-import { auctionItemKind } from '../../../marketplace/data-access/auction-manage-view';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -107,6 +104,7 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -247,6 +245,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    AllowedItemsPickerComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -260,7 +259,6 @@ interface PublishedResource {
     GenericIcon,
     GenericInput,
     GenericImportButton,
-    GenericItemIcon,
     GenericModal,
     GenericOptionCards,
     GenericSearchField,
@@ -427,11 +425,6 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Effects of the items the node allows, as the editor keeps them. */
   readonly itemEffects = signal<ItemEffect[]>([]);
   readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
-
-  /** Market items the Motor can actually restrict: life items are used outside an attempt. */
-  readonly selectableItemOffers = computed(() =>
-    this.itemOffers().filter(offer => this.itemEffectOf(offer) !== undefined),
-  );
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
@@ -892,7 +885,11 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-    this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
+    // No list means no override, which the Motor reads as every item allowed: a new challenge
+    // and a node saved without one open with everything ticked. A saved or restored list (even an
+    // empty one) is kept as it is.
+    const initialEffects = this.initialItemEffects();
+    this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1564,52 +1561,6 @@ export class EntityEditorDialogComponent implements OnInit {
     if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  /**
-   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
-   * any moment, so it is not offered as an item the challenge allows.
-   */
-  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
-    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
-    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
-    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
-    return undefined;
-  }
-
-  itemKindOf(offer: CourseCatalogManageOffer): ItemKind {
-    return auctionItemKind(offer.itemType);
-  }
-
-  itemKindOfEffect(effect: ItemEffect): ItemKind {
-    if (effect === 'ABSORB_FAILURE') return 'shield';
-    if (effect === 'XP_MULTIPLIER') return 'xp-boost';
-    return 'coins-boost';
-  }
-
-  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
-    const effect = this.itemEffectOf(offer);
-    return effect !== undefined && this.itemEffects().includes(effect);
-  }
-
-  toggleItemOffer(offer: CourseCatalogManageOffer): void {
-    const effect = this.itemEffectOf(offer);
-    if (effect) this.toggleItemEffect(effect);
-  }
-
-  hasItemEffect(effect: ItemEffect): boolean {
-    return this.itemEffects().includes(effect);
-  }
-
-  toggleItemEffect(effect: ItemEffect): void {
-    this.itemEffects.update(current =>
-      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
-    );
-  }
-
-  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
-  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
-    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
-  );
-
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
     return (e.target as HTMLInputElement | null)?.value ?? '';
@@ -1974,7 +1925,7 @@ export class EntityEditorDialogComponent implements OnInit {
       availableUntil: this.availableUntilIso(),
       allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
       timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: [...this.itemEffects()],
+      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };
