@@ -145,6 +145,7 @@ describe('NotificationsPageComponent', () => {
           useValue: {
             createPreferencesResource: (): Record<string, () => unknown> => ({
               value: (): undefined => undefined,
+              hasValue: (): boolean => false,
               isLoading: (): boolean => true,
               error: (): undefined => undefined,
               reload: (): void => undefined,
