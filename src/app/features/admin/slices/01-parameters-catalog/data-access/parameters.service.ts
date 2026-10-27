@@ -105,6 +105,8 @@ export class ParametersService {
 
   /**
    * Registers a new dynamic parameter definition in the Backoffice registry (HU18, S3-03/S3-07).
+   * The create drawer (in the catalog and in the system settings) explains a failure itself, so
+   * neither the global toast nor the Backoffice banner repeats it.
    *
    * @param payload Request payload declaring key, name, microservice, type, data type and rules.
    * @returns Observable emitting the created definition response.
@@ -113,7 +115,7 @@ export class ParametersService {
     return this.httpService.post<ParameterDefinitionRequest, ParameterDefinitionResponse>(
       PARAMETERS_ENDPOINT,
       payload,
-      { context: skipCaseConversion() },
+      { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) },
     );
   }
 }

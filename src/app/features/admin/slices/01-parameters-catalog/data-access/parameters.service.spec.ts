@@ -9,6 +9,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
@@ -206,6 +207,8 @@ describe('ParametersService wire contract', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(requestPayload);
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The create drawer explains a failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(expectedResponse);
 
     // THEN
