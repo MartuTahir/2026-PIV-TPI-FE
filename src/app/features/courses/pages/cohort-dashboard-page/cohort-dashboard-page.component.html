@@ -6,7 +6,27 @@
   >
     <app-help-hint titleExtra [topic]="help.dashboardSummary" />
   </app-course-tab-header>
+  <app-cohort-dashboard-filters
+    [filters]="filters.draft()"
+    [today]="filters.today"
+    [applied]="filters.period()"
+    [appliedStudentName]="filters.student()?.name ?? null"
+    [students]="filters.students()"
+    [studentsState]="filters.roster.state()"
+    [studentsForbidden]="filters.roster.forbidden()"
+    [progressLink]="filters.progressLink()"
+    [studentNotFound]="filters.studentNotFound()"
+    (filtersChange)="filters.change($event)"
+    (retryStudents)="filters.roster.reload()"
+  />
   <div class="sections">
+    <p class="scope-note">
+      @if (filters.student(); as student) {
+        {{ 'dashboards.course.summary.filters.cohortOnlyStudent' | t: { name: student.name } }}
+      } @else {
+        {{ 'dashboards.course.summary.filters.cohortOnly' | t }}
+      }
+    </p>
     <app-cohort-courses-summary
       [state]="courses.state()"
       [summary]="courses.data()"
@@ -19,10 +39,20 @@
       [forbidden]="progress.forbidden()"
       (retry)="progress.reload()"
     />
+    @if (filters.student(); as student) {
+      <app-cohort-student-attendance
+        [state]="filters.attendance.state()"
+        [studentName]="student.name"
+        [attendance]="filters.attendance.data()"
+        [forbidden]="filters.attendance.forbidden()"
+        (retry)="filters.attendance.reload()"
+      />
+    }
     <app-cohort-xp-timeline
       [state]="xpTimeline.state()"
       [timeline]="xpTimeline.data()"
       [forbidden]="xpTimeline.forbidden()"
+      [student]="filters.student()?.name ?? null"
       (retry)="xpTimeline.reload()"
     />
     <app-cohort-community-summary

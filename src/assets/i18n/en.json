@@ -14159,7 +14159,7 @@
       },
       "dashboardSummary": {
         "title": "Cohort summary",
-        "step1": "The summary gathers the numbers of the whole cohort in five blocks: enrollment, attendance, progress, weekly XP and community.",
+        "step1": "The summary gathers the numbers of the whole cohort in five blocks: enrollment, attendance, progress, weekly XP and community. With the filters you can see the XP and the attendance of one student in the period you choose.",
         "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity. Each block says the date of its data.",
         "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
@@ -27183,6 +27183,62 @@
       "summary": {
         "loading": "Loading the cohort summary…",
         "sectionLoading": "Loading…",
+        "filters": {
+          "label": "Summary filters",
+          "student": "Student",
+          "wholeCohort": "Whole cohort",
+          "studentNotFound": "The student in the link isn't in this cohort: showing the whole cohort.",
+          "studentsLoading": "Loading students…",
+          "studentsError": {
+            "title": "We couldn't load the students",
+            "description": "You can keep viewing the data of the whole cohort. Try again in a few minutes."
+          },
+          "studentsForbidden": {
+            "title": "You don't have access to the student list",
+            "description": "You can keep viewing the data of the whole cohort."
+          },
+          "from": "From",
+          "to": "To",
+          "periodHint": "Up to 53 weeks, no later than today. It changes the weekly XP and the attendance of the chosen student.",
+          "outOfRange": "Pick a date up to today.",
+          "problem": {
+            "incomplete": "Check both dates: they must be complete and no later than today.",
+            "inverted": "The start date must be on or before the end date.",
+            "future": "Pick dates up to today.",
+            "tooLong": "The period can cover up to 53 weeks."
+          },
+          "stale": {
+            "title": "We didn't update the summary",
+            "description": "{{ problem }} What you see is still from {{ from }} to {{ to }}."
+          },
+          "reset": "Reset filters",
+          "viewProgress": "View full progress",
+          "applied": "Showing {{ scope }}, from {{ from }} to {{ to }}.",
+          "appliedCohort": "the whole cohort",
+          "cohortOnly": "Enrollment, cohort attendance and progress cover the whole cohort: they don't depend on the chosen period.",
+          "cohortOnlyStudent": "Enrollment, cohort attendance and progress still cover the whole cohort, not {{ name }}, and don't depend on the chosen period."
+        },
+        "studentAttendance": {
+          "title": "Attendance of {{ name }}",
+          "summary": "{{ percent }} · Present in {{ present }} of {{ total }} classes",
+          "summaryEmpty": "No classes in the period",
+          "loading": "Loading the student's attendance…",
+          "percent": "Attendance in the period",
+          "present": "Classes present",
+          "presentValue": "{{ present }} of {{ total }}",
+          "noClasses": "No classes",
+          "noClassesHint": "There were no counted classes in the period.",
+          "period": "From {{ from }} to {{ to }}. A QR class that is still open does not count yet.",
+          "notInRoster": "This student isn't in the attendance of the cohort.",
+          "error": {
+            "title": "We couldn't load the student's attendance",
+            "description": "The courses service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the student's attendance",
+            "description": "It is visible to course managers and the teaching team."
+          }
+        },
         "updatedAt": "Courses data as of {{ date }}",
         "progress": {
           "title": "Progress and activity",
@@ -27250,12 +27306,15 @@
           "summary": "Last {{ weeks }} weeks, up to {{ to }}",
           "loading": "Loading the weekly XP…",
           "updatedAt": "Roadmap data as of {{ date }}",
-          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the rest of the summary.",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It only changes the weekly XP and the attendance of the chosen student.",
           "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
           "weekColumn": "Week",
           "xpColumn": "XP generated",
           "activeColumn": "Active students",
           "weekLabel": "Week {{ week }} ({{ range }})",
+          "studentTitle": "XP earned per week: {{ name }}",
+          "studentCaption": "XP earned per week by {{ name }} in the last {{ weeks }} weeks, up to {{ to }}",
+          "negativeNote": "The chart shows weeks with negative XP from corrections as 0; the real value is in the table.",
           "notAvailable": "Not available",
           "noData": {
             "title": "There is no XP in these weeks yet",

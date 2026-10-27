@@ -14115,7 +14115,7 @@
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
-        "step1": "O resumo reúne os números de toda a coorte em cinco blocos: matrículas, presença, progresso, XP semanal e comunidade.",
+        "step1": "O resumo reúne os números de toda a coorte em cinco blocos: matrículas, presença, progresso, XP semanal e comunidade. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher.",
         "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum. Cada bloco informa a data dos dados.",
         "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
@@ -27271,6 +27271,62 @@
       "summary": {
         "loading": "Carregando o resumo da coorte…",
         "sectionLoading": "Carregando…",
+        "filters": {
+          "label": "Filtros do resumo",
+          "student": "Aluno",
+          "wholeCohort": "Toda a coorte",
+          "studentNotFound": "O aluno do link não está nesta coorte: mostramos toda a coorte.",
+          "studentsLoading": "Carregando alunos…",
+          "studentsError": {
+            "title": "Não conseguimos carregar os alunos",
+            "description": "Você pode continuar vendo os dados de toda a coorte. Tente de novo em alguns minutos."
+          },
+          "studentsForbidden": {
+            "title": "Você não tem acesso à lista de alunos",
+            "description": "Você pode continuar vendo os dados de toda a coorte."
+          },
+          "from": "De",
+          "to": "Até",
+          "periodHint": "Até 53 semanas, sem passar de hoje. Muda o XP semanal e a presença do aluno escolhido.",
+          "outOfRange": "Escolha uma data até hoje.",
+          "problem": {
+            "incomplete": "Revise as duas datas: elas devem estar completas e não passar de hoje.",
+            "inverted": "A data de início deve ser anterior ou igual à de fim.",
+            "future": "Escolha datas até hoje.",
+            "tooLong": "O período pode abranger até 53 semanas."
+          },
+          "stale": {
+            "title": "Não atualizamos o resumo",
+            "description": "{{ problem }} O que você vê continua sendo de {{ from }} a {{ to }}."
+          },
+          "reset": "Redefinir filtros",
+          "viewProgress": "Ver progresso completo",
+          "applied": "Mostrando {{ scope }}, de {{ from }} a {{ to }}.",
+          "appliedCohort": "toda a coorte",
+          "cohortOnly": "Matrícula, presença da coorte e progresso são de toda a coorte: não dependem do período escolhido.",
+          "cohortOnlyStudent": "Matrícula, presença da coorte e progresso continuam sendo de toda a coorte, não de {{ name }}, e não dependem do período escolhido."
+        },
+        "studentAttendance": {
+          "title": "Presença de {{ name }}",
+          "summary": "{{ percent }} · Presente em {{ present }} de {{ total }} aulas",
+          "summaryEmpty": "Sem aulas no período",
+          "loading": "Carregando a presença do aluno…",
+          "percent": "Presença no período",
+          "present": "Aulas com presença",
+          "presentValue": "{{ present }} de {{ total }}",
+          "noClasses": "Sem aulas",
+          "noClassesHint": "Não houve aulas que contem no período.",
+          "period": "De {{ from }} a {{ to }}. Uma aula com QR que continua aberta ainda não conta.",
+          "notInRoster": "Este aluno não aparece na presença da coorte.",
+          "error": {
+            "title": "Não conseguimos carregar a presença do aluno",
+            "description": "O serviço de cursos não respondeu. Tente de novo em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à presença do aluno",
+            "description": "Ela é vista por quem administra o curso e pela equipe docente."
+          }
+        },
         "updatedAt": "Dados de Cursos em {{ date }}",
         "progress": {
           "title": "Progresso e atividade",
@@ -27338,12 +27394,15 @@
           "summary": "Últimas {{ weeks }} semanas, até {{ to }}",
           "loading": "Carregando o XP semanal…",
           "updatedAt": "Dados de Roadmap em {{ date }}",
-          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Não altera os cartões acima.",
+          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Só altera o XP semanal e a presença do aluno escolhido.",
           "caption": "XP gerado por semana nas últimas {{ weeks }} semanas, até {{ to }}",
           "weekColumn": "Semana",
           "xpColumn": "XP gerado",
           "activeColumn": "Alunos ativos",
           "weekLabel": "Semana {{ week }} ({{ range }})",
+          "studentTitle": "XP gerado por semana: {{ name }}",
+          "studentCaption": "XP gerado por semana por {{ name }} nas últimas {{ weeks }} semanas, até {{ to }}",
+          "negativeNote": "O gráfico mostra como 0 as semanas com XP negativo por correções; o valor real está na tabela.",
           "notAvailable": "Não disponível",
           "noData": {
             "title": "Ainda não há XP nestas semanas",

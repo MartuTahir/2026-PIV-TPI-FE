@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -6,14 +6,23 @@ import {
 } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipant } from '../../data-access/cohort-participant.models';
+import { CohortRosterService } from '../../data-access/cohort-roster.service';
 import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
+import { CohortDashboardFiltersState } from './cohort-dashboard-filters.state';
+
+/** The page as the tests reach its filters, which the template binds. */
+interface PageWithFilters {
+  filters: CohortDashboardFiltersState;
+}
 
 const summaryUrl = (cohortId: string): string => `/api/course/course-cohorts/${cohortId}/summary`;
 const progressUrl = (cohortId: string): string =>
@@ -91,12 +100,97 @@ const wireCommunity = (cohortId: string, posts = 64, unanswered = 5): Record<str
   median_first_response_seconds: 5400,
 });
 
+const ROSTER: CohortParticipant[] = [
+  {
+    id: 'membership-2',
+    userId: 'student-2',
+    fullName: 'Alan Turing',
+    email: 'alan@example.com',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'membership-1',
+    userId: 'student-1',
+    fullName: 'Ada Lovelace',
+    email: 'ada@example.com',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+  },
+];
+
+const studentXpUrl = (cohortId: string, studentId: string): string =>
+  `/api/roadmap/courses/${cohortId}/students/${studentId}/xp-timeline`;
+const historyUrl = (cohortId: string): string =>
+  `/api/course/course-cohorts/${cohortId}/attendance/history`;
+const attendanceSettingsUrl = (cohortId: string): string =>
+  `/api/course/course-cohorts/${cohortId}/attendance/settings`;
+
+/** A period of four ISO weeks that ends today: valid whatever day the suite runs. */
+const customPeriod = (): { from: string; to: string } => lastIsoWeeksRange(dayInStudentZone(), 4);
+
+const wireStudentTimeline = (from: string, to: string): Record<string, unknown> =>
+  envelope({
+    generated_at: '2026-10-25T18:00:00Z',
+    granularity: 'week',
+    from,
+    to,
+    status: 'AVAILABLE',
+    points: [{ period: '2026-W43', xp: 75 }],
+  });
+
+/** The cohort has two classes in the period; the student was present in one of them. */
+const wireHistory = (day: string, firstMark = 'present'): Record<string, unknown> => ({
+  classes: [
+    { id: 'c1', course_cohort_id: 'cohort-a', class_date: day, method: 'MANUAL', status: 'CLOSED' },
+    { id: 'c2', course_cohort_id: 'cohort-a', class_date: day, method: 'MANUAL', status: 'CLOSED' },
+  ],
+  students: [
+    {
+      student_id: 'student-1',
+      status_by_class: { c1: firstMark, c2: 'absent' },
+      absences: 1,
+      flagged: false,
+    },
+  ],
+  summary: { classes_given: 2, flagged_count: 0 },
+});
+
+const wireAttendanceSettings = (): Record<string, unknown> => ({
+  statuses: [
+    {
+      id: 'present',
+      code: 'PRESENT',
+      name: 'Presente',
+      letter: 'P',
+      color: 'GREEN',
+      value: 1,
+      system_defined: true,
+      active: true,
+      sort_order: 0,
+    },
+    {
+      id: 'absent',
+      code: 'ABSENT',
+      name: 'Ausente',
+      letter: 'A',
+      color: 'RED',
+      value: 0,
+      system_defined: true,
+      active: true,
+      sort_order: 1,
+    },
+  ],
+});
+
 describe('CohortDashboardPageComponent', () => {
   let fixture: ComponentFixture<CohortDashboardPageComponent>;
   let http: HttpTestingController;
   let routeCohort: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let loadedCohort: WritableSignal<{ id: string } | null>;
   let canView: WritableSignal<boolean>;
+  let routeQuery: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
@@ -143,6 +237,9 @@ describe('CohortDashboardPageComponent', () => {
     routeCohort = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-a' }));
     loadedCohort = signal<{ id: string } | null>({ id: 'cohort-a' });
     canView = signal(true);
+    // The roster is stubbed so the reads of the blocks stay the only HTTP calls of the page.
+    routeQuery = new BehaviorSubject(convertToParamMap({}));
+    rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
 
     await TestBed.configureTestingModule({
       imports: [CohortDashboardPageComponent],
@@ -151,7 +248,14 @@ describe('CohortDashboardPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { parent: { paramMap: routeCohort } } },
+        {
+          provide: ActivatedRoute,
+          useValue: { parent: { paramMap: routeCohort }, queryParamMap: routeQuery },
+        },
+        {
+          provide: CohortRosterService,
+          useValue: { students: (id: string): Observable<CohortParticipant[]> => rosterRead(id) },
+        },
         {
           provide: CohortContextFacade,
           useValue: { cohort: loadedCohort, canViewDashboard: canView },
@@ -480,5 +584,244 @@ describe('CohortDashboardPageComponent', () => {
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     await settle();
     expect(text()).not.toContain('No pudimos cargar la actividad de la comunidad');
+  });
+
+  it('page_noStudent_showsTheFiltersAndSaysWhichBlocksDoNotDependOnThePeriod', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: the plain tab reads the cohort as before, with the filters on their defaults
+    const options = Array.from(
+      el().querySelectorAll<HTMLOptionElement>('app-cohort-dashboard-filters select option'),
+    ).map(option => option.textContent?.trim());
+    expect(options).toEqual(['Toda la cohorte', 'Ada Lovelace', 'Alan Turing']);
+    expect(text()).toContain(
+      'Matrícula, asistencia de la cohorte y avance son de toda la cohorte: no dependen del período elegido.',
+    );
+    expect(el().querySelector('app-cohort-student-attendance')).toBeNull();
+  });
+
+  it('page_studentAndPeriodInTheUrl_readsThePersonalSeriesAndAttendanceAndKeepsTheCohortBlocks', async () => {
+    // GIVEN
+    const period = customPeriod();
+    routeQuery.next(convertToParamMap({ student: 'student-1', ...period }));
+
+    // WHEN
+    fixture.detectChanges();
+    await settle();
+
+    // THEN: Courses and Roadmap summaries are still the cohort ones; the series is the student's
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http.expectNone(req => req.url === timelineUrl('cohort-a'));
+    const xp = http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
+    expect(xp.request.params.get('from')).toBe(period.from);
+    expect(xp.request.params.get('to')).toBe(period.to);
+    xp.flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-a')).flush(wireAttendanceSettings());
+    await settle();
+
+    expect(text()).toContain('Asistencia de Ada Lovelace');
+    expect(text()).toContain('Presente en 1 de 2 clases');
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+    expect(text()).toContain('siguen siendo de toda la cohorte, no de Ada Lovelace');
+    expect(text()).toContain('Inscripciones validadas');
+    const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
+    expect(link?.getAttribute('href')).toContain('/courses/cohort-a/students/student-1/progress');
+  });
+
+  it('page_studentPicked_writesItInTheUrlWithoutTheDefaultPeriod', async () => {
+    // GIVEN
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // WHEN
+    const select = el().querySelector<HTMLSelectElement>('app-cohort-dashboard-filters select')!;
+    select.value = 'student-1';
+    select.dispatchEvent(new Event('change'));
+
+    // THEN
+    const [commands, extras] = navigate.mock.calls[0];
+    expect(commands).toEqual([]);
+    expect(extras?.queryParams).toEqual({ student: 'student-1', from: null, to: null });
+    expect(extras?.queryParamsHandling).toBe('merge');
+    expect(extras?.replaceUrl).toBe(true);
+  });
+
+  it('page_invalidPeriod_readsNothingNewAndWarnsTheNumbersAreOld', async () => {
+    // GIVEN: the cohort is on screen
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+    const { from, to } = customPeriod();
+
+    // WHEN: the start is moved after the end
+    (fixture.componentInstance as unknown as PageWithFilters).filters.change({
+      studentId: '',
+      from: to,
+      to: from,
+    });
+    fixture.detectChanges();
+    await settle();
+
+    // THEN
+    http.expectNone(() => true);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(text()).toContain('No actualizamos el resumen');
+    expect(text()).toContain('La fecha de inicio tiene que ser anterior o igual a la de fin.');
+    expect(text()).toContain('XP generada por semana');
+  });
+
+  it('page_rosterFails_keepsTheCohortUsableAndOffersARetry', async () => {
+    // GIVEN
+    rosterRead = (): Observable<CohortParticipant[]> =>
+      throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }));
+
+    // WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    expect(text()).toContain('No pudimos cargar los alumnos');
+    expect(text()).toContain('Inscripciones validadas');
+  });
+  /** Opens the tab on a student and a period from the URL, with the roster already read. */
+  async function openOnStudent(period: { from: string; to: string }): Promise<void> {
+    routeQuery.next(convertToParamMap({ student: 'student-1', ...period }));
+    fixture.detectChanges();
+    await settle();
+  }
+
+  it('page_studentOfTheLinkNotInTheRoster_dropsItFromTheUrlAndSaysSo', async () => {
+    // GIVEN
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    routeQuery.next(convertToParamMap({ student: 'someone-else' }));
+
+    // WHEN: the roster answers without that student
+    fixture.detectChanges();
+    await settle();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: the id leaves the URL without a history entry, and the person is told why
+    const [, extras] = navigate.mock.calls[0];
+    expect(extras?.queryParams).toEqual({ student: null });
+    expect(extras?.queryParamsHandling).toBe('merge');
+    expect(extras?.replaceUrl).toBe(true);
+    expect(text()).toContain('El alumno del enlace no está en esta cohorte');
+  });
+
+  it('page_rosterFailsWithAStudentInTheLink_keepsTheLinkAsItIs', async () => {
+    // GIVEN
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    rosterRead = (): Observable<CohortParticipant[]> =>
+      throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }));
+    routeQuery.next(convertToParamMap({ student: 'student-1' }));
+
+    // WHEN
+    fixture.detectChanges();
+    await settle();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: a roster that could not answer cannot say the student is not there
+    expect(navigate).not.toHaveBeenCalled();
+    expect(text()).not.toContain('El alumno del enlace no está en esta cohorte');
+    expect(text()).toContain('No pudimos cargar los alumnos');
+  });
+
+  it('page_noClassCountsInThePeriod_neverReadsTheAttendanceSettings', async () => {
+    // GIVEN: the only classes of the cohort are before the period
+    const period = customPeriod();
+    await openOnStudent(period);
+
+    // WHEN
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory('2020-01-06'));
+    await settle();
+
+    // THEN: Courses creates the default settings on that read, so it is not made
+    http.expectNone(attendanceSettingsUrl('cohort-a'));
+    expect(text()).toContain('Sin clases en el período');
+  });
+
+  it('page_attendanceSettingsForbidden_showsTheAttendanceBlockAsForbidden', async () => {
+    // GIVEN
+    const period = customPeriod();
+    await openOnStudent(period);
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+
+    // WHEN
+    http
+      .expectOne(attendanceSettingsUrl('cohort-a'))
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN: only that block fails, and there is nothing to retry in it
+    expect(text()).toContain('No tenés acceso a la asistencia del alumno');
+    expect(el().querySelector('app-cohort-student-attendance app-error-state button')).toBeNull();
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+  });
+
+  it('page_cohortChangesWithAStudentChosen_readsTheStudentInTheNewCohortAndDropsTheOldNumbers', async () => {
+    // GIVEN: Ada is on screen in cohort A, present in 1 of 2 classes
+    const period = customPeriod();
+    await openOnStudent(period);
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-a')).flush(wireAttendanceSettings());
+    await settle();
+    expect(text()).toContain('Presente en 1 de 2 clases');
+
+    // WHEN: the URL moves to B, which is loaded afterwards
+    routeCohort.next(convertToParamMap({ cohortId: 'cohort-b' }));
+    await settle();
+    expect(text()).not.toContain('Presente en 1 de 2 clases');
+    loadedCohort.set({ id: 'cohort-b' });
+    fixture.detectChanges();
+    await settle();
+
+    // THEN: the same student is read in B, with the same period
+    http.expectOne(summaryUrl('cohort-b')).flush(wireSummary('cohort-b'));
+    http.expectOne(progressUrl('cohort-b')).flush(wireProgress('cohort-b'));
+    http.expectOne(communityUrl('cohort-b')).flush(wireCommunity('cohort-b'));
+    const xp = http.expectOne(req => req.url === studentXpUrl('cohort-b', 'student-1'));
+    expect(xp.request.params.get('from')).toBe(period.from);
+    xp.flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-b')).flush(wireHistory(period.to, 'absent'));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-b')).flush(wireAttendanceSettings());
+    await settle();
+    expect(text()).toContain('Presente en 0 de 2 clases');
+    expect(text()).not.toContain('Presente en 1 de 2 clases');
   });
 });
