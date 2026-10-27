@@ -51,8 +51,9 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
 
 /**
- * External parameters not seeded by Backoffice, shown with default references
- * (RF-CFG-04, Sprint 2). All of them are enabled and editable in the unified catalog.
+ * External parameters not seeded by Backoffice, listed as references (RF-CFG-04, Sprint 2). Their
+ * values here are front-end defaults, not the stored ones: until the registry holds a key the
+ * catalog shows it without a value and does not offer to edit it.
  */
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {

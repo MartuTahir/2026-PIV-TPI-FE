@@ -157,6 +157,11 @@ export class ParameterCatalogPageComponent {
       : this.rowActions,
   );
 
+  /** Menu of a parameter the registry does not hold yet: there is no stored value to edit. */
+  readonly missingRowMenuItems = computed<GenericMenuItem[]>(() =>
+    this.rowMenuItems().map(item => (item.id === 'edit' ? { ...item, disabled: true } : item)),
+  );
+
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
    * (PAR-26 and PAR-27): they are shown there, not listed twice. None while the read failed:
@@ -295,6 +300,16 @@ export class ParameterCatalogPageComponent {
     return error ? parameterErrorMessage(error, this.i18n) : null;
   });
 
+  /**
+   * Keys of the reference parameters (`EXTERNAL_PARAMETERS`) the registry does not hold yet. They
+   * are listed so the admin knows they exist, but their front-end defaults are not real values:
+   * the table says there is no value in the registry and they cannot be edited.
+   */
+  readonly missingKeys = computed<ReadonlySet<string>>(() => {
+    const inRegistry = new Set(this.registryParameters().map(param => param.key));
+    return new Set(EXTERNAL_PARAMETERS.map(param => param.key).filter(key => !inRegistry.has(key)));
+  });
+
   readonly allParameters = computed<GlobalParameter[]>(() => {
     const combined = [...this.registryParameters()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
@@ -324,6 +339,7 @@ export class ParameterCatalogPageComponent {
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
       plannedLabel: this.plannedLabel(param.ownerMicroservice),
+      missing: this.missingKeys().has(param.key),
     })),
   );
 
@@ -458,10 +474,11 @@ export class ParameterCatalogPageComponent {
    * Opens a parameter in the edit drawer. The drawers are modal, so no other one is open when
    * a row action runs.
    *
-   * @returns whether the drawer opened; a read-only role cannot open it.
+   * @returns whether the drawer opened; a read-only role cannot open it, and a reference
+   *   parameter the registry does not hold yet has no stored value to edit.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly()) {
+    if (this.isReadOnly() || this.missingKeys().has(param.key)) {
       return false;
     }
     this.historyKey.set(null);
