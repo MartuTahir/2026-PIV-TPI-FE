@@ -14,6 +14,7 @@ import { MarketplaceService } from '../../data-access/marketplace.service';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrder, StudentOrdersPage } from '../../data-access/student-orders.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { StudentOrdersPageComponent } from './student-orders-page.component';
 
 function order(orderId: number, overrides: Partial<StudentOrder> = {}): StudentOrder {
@@ -35,11 +36,13 @@ function pageOf(content: StudentOrder[], totalElements = content.length): Studen
 describe('StudentOrdersPageComponent', () => {
   let fixture: ComponentFixture<StudentOrdersPageComponent>;
   let host: HTMLElement;
-  const value = signal<StudentOrdersPage | undefined>(undefined);
-  const loading = signal(false);
-  const error = signal<unknown>(undefined);
+  // Throws on value() while in error, like the real httpResource.
+  const history = fakeHttpResource<StudentOrdersPage | undefined>(undefined);
+  const value = history.value;
+  const loading = history.isLoading;
+  const error = history.error;
   const canSee = signal(true);
-  const reload = vi.fn();
+  const reload = history.reload;
   const historyMock = vi.fn();
   const cancelOrderMock = vi.fn();
 
@@ -60,7 +63,7 @@ describe('StudentOrdersPageComponent', () => {
     reload.mockReset();
     cancelOrderMock.mockReset();
     historyMock.mockReset();
-    historyMock.mockImplementation(() => ({ value, isLoading: loading, error, reload }));
+    historyMock.mockImplementation(() => history);
     await TestBed.configureTestingModule({
       imports: [StudentOrdersPageComponent],
       providers: [
@@ -77,7 +80,7 @@ describe('StudentOrdersPageComponent', () => {
         { provide: StudentOrdersService, useValue: { history: historyMock } },
         {
           provide: MarketplaceService,
-          useValue: { allOffers: vi.fn(() => ({ value: signal(undefined) })) },
+          useValue: { allOffers: vi.fn(() => fakeHttpResource(undefined)) },
         },
         { provide: OrdersService, useValue: { cancelOrder: cancelOrderMock } },
       ],
@@ -303,6 +306,24 @@ describe('StudentOrdersPageComponent', () => {
     const retry = host.querySelector<HTMLElement>('generic-empty-state generic-button')!;
     retry.click();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the purchases on screen while the history reloads after a cancel', () => {
+    show([order(101, { status: 'PROCESSING', customName: 'Shield' })]);
+
+    loading.set(true);
+    fixture.detectChanges();
+
+    expect(rowTexts()).toEqual(['Shield']);
+    expect(host.querySelector('generic-skeleton')).toBeNull();
+    expect(host.querySelector('.area')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('shows the skeletons only while nothing has loaded yet', () => {
+    loading.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
   });
 
   it('renders the cancel control only for in-progress purchases', () => {
