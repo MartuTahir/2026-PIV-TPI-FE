@@ -22,6 +22,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseEvaluationStatusService,
+  CourseGoldenSetImportsService,
   CourseRubricsService,
   IdempotencyKeys,
   QUIET_WIRE,
@@ -257,6 +258,25 @@ describe('course calibration services (wire contract)', () => {
       '/api/llm/courses/c1/golden-sets/g1',
       '/api/llm/courses/c1/golden-sets/g2/cases/case-1',
       '/api/llm/courses/c1/golden-sets/g2/publish',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null);
+    }
+  });
+
+  it('removes a case and imports cases without the global toast: the editor explains it', () => {
+    TestBed.inject(CourseGoldenSetsService).deleteCase(COURSE, 'g1', 'case-1').subscribe();
+    const imports = TestBed.inject(CourseGoldenSetImportsService);
+    imports.create(COURSE, 'g1', 'JSON', []).subscribe();
+    imports.validate(COURSE, 'b1').subscribe();
+    imports.commit(COURSE, 'b1').subscribe();
+
+    for (const url of [
+      '/api/llm/courses/c1/golden-sets/g1/cases/case-1',
+      '/api/llm/courses/c1/golden-set-imports',
+      '/api/llm/courses/c1/golden-set-imports/b1/validate',
+      '/api/llm/courses/c1/golden-set-imports/b1/commit',
     ]) {
       const request = http.expectOne(url);
       expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
