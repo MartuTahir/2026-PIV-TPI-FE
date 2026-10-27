@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../../../environments/environment';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { HttpGroupProgressAdapter } from './http-group-progress.adapter';
 import type { GroupProgress } from './group-progress.models';
@@ -79,6 +80,8 @@ describe('HttpGroupProgressAdapter', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('page')).toBe('0');
     expect(request.request.params.get('size')).toBe('10');
+    // The page shows a failed read as its error state: no global toast on top.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(progress.isLoading()).toBe(true);
     request.flush(
       envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
