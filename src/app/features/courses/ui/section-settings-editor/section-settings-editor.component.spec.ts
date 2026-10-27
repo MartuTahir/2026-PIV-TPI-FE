@@ -159,8 +159,8 @@ describe('SectionSettingsEditorComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const groups = disclosureStates(compiled);
 
-    expect(groups.length).toBe(2);
-    expect(groups[0]).toBe(true);
+    // Identification, description, content and presentation (20d44e5fb); only the first is open.
+    expect(groups).toEqual([true, false, false, false]);
     expect(compiled.textContent).toContain('Resumen');
     expect(compiled.querySelector('generic-textarea')).toBeTruthy();
     expect(compiled.querySelector('#section-content-editor')).toBeTruthy();

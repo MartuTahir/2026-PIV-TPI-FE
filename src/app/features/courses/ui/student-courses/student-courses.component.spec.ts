@@ -138,15 +138,12 @@ describe('StudentCoursesComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
   });
 
-  it('re-emits the Adventure Mode cohort id', () => {
-    const roadmap: string[] = [];
-    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-      .click();
-
-    expect(roadmap).toEqual(['c-1']);
+  it('shows no Adventure Mode button on the student cards', () => {
+    // The gold Adventure Mode button left the student course card in fc94cca33.
+    expect(element().querySelector('app-student-course-card')).not.toBeNull();
+    expect(
+      element().querySelector('app-student-course-card generic-button[variant="gold"]'),
+    ).toBeNull();
   });
 
   it('ignores unknown toolbar values', () => {
