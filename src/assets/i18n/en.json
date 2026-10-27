@@ -6755,6 +6755,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Can be picked",
+          "blocked": "Cannot be a prize"
+        },
+        "state": {
+          "INACTIVE": "paused",
+          "EXPIRED": "expired"
+        },
+        "soldOut": "sold out",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — unavailable: {{ reason }}",
+        "missingOption": "{{ name }} — no longer in the catalog",
+        "blocked": {
+          "TTL_BOOST": "boost by duration",
+          "INCOMPLETE": "incomplete configuration"
+        },
+        "rowError": {
+          "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
+          "missing": "This offer is no longer in the course catalog. Pick another one.",
+          "rejected": "The market did not accept this offer as a prize. Pick another one."
+        },
+        "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
+        "createOffer": "Create an offer"
+      },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
         "versionConflict": "The chest was modified by another user. Reload the page to view the changes.",

@@ -6755,6 +6755,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Podem ser escolhidas",
+          "blocked": "Não podem ser prêmio"
+        },
+        "state": {
+          "INACTIVE": "pausada",
+          "EXPIRED": "vencida"
+        },
+        "soldOut": "esgotada",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — indisponível: {{ reason }}",
+        "missingOption": "{{ name }} — não está mais no catálogo",
+        "blocked": {
+          "TTL_BOOST": "boost por tempo",
+          "INCOMPLETE": "configuração incompleta"
+        },
+        "rowError": {
+          "blocked": "Esta oferta não pode ser prêmio ({{ reason }}). Escolha outra.",
+          "missing": "Esta oferta não está mais no catálogo do curso. Escolha outra.",
+          "rejected": "O mercado não aceitou esta oferta como prêmio. Escolha outra."
+        },
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
+        "createOffer": "Criar uma oferta"
+      },
       "errors": {
         "limitReached": "Você atingiu o limite de compras para este baú neste período.",
         "versionConflict": "O baú foi modificado por outro usuário. Recarregue a página para ver as alterações.",

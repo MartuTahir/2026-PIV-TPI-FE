@@ -9,15 +9,18 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericIcon,
   GenericInput,
   GenericSelect,
+  GenericSelectGroup,
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
@@ -37,6 +40,11 @@ import {
   suggestRarity,
 } from '../../data-access/chest.models';
 import { ApiFieldErrors } from '../../data-access/catalog-manage.service';
+import {
+  CHEST_PRIZE_BLOCK_KEYS,
+  ChestOfferOption,
+  ChestPrizeBlock,
+} from '../../data-access/chest-prize-offers';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 
 /** Form model for one prize entry during editing. */
@@ -46,13 +54,6 @@ export interface PrizeFormEntry {
   rarity: ChestRarity;
   suggestedRarity: ChestRarity | null;
   isCustomRarity: boolean;
-}
-
-export interface ChestOfferOption {
-  readonly id: number;
-  readonly name: string;
-  readonly coinPrice: number;
-  readonly itemType: string;
 }
 
 let nextPrizeId = 1;
@@ -66,6 +67,7 @@ let nextPrizeId = 1;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericIcon,
@@ -73,6 +75,7 @@ let nextPrizeId = 1;
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './chest-form.component.html',
@@ -85,6 +88,8 @@ export class ChestFormComponent {
   readonly courseId = input.required<string>();
   readonly initialChest = input<ChestResponse | null>(null);
   readonly availableOffers = input<readonly ChestOfferOption[]>([]);
+  /** Where the professor creates an offer when the catalog has none to give as a prize. */
+  readonly createOfferLink = input<readonly (string | number)[] | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<ApiFieldErrors>({});
   readonly serverWarnings = input<readonly ChestWarning[]>([]);
@@ -160,14 +165,97 @@ export class ChestFormComponent {
 
   // Options for offer select
   protected readonly offerSelectOptions = computed<GenericSelectOption[]>(() =>
-    this.availableOffers().map(o => ({
-      value: String(o.id),
-      label: this.i18n.t('marketplace.chests.manage.form.offerOption', {
-        name: o.name,
-        price: o.coinPrice,
-      }),
-    })),
+    this.availableOffers()
+      .filter(o => !o.blockedReason)
+      .map(o => ({ value: String(o.id), label: this.offerOptionLabel(o) })),
   );
+
+  /** Whether the course has at least one offer that can be a prize. */
+  protected readonly hasEligibleOffers = computed(() => this.offerSelectOptions().length > 0);
+
+  /**
+   * Prizes of the saved chest whose offer is no longer in the course catalog. They stay
+   * listed, disabled and under their saved name, so the form neither loses nor blanks them.
+   */
+  private readonly missingSavedPrizes = computed(() => {
+    const listed = new Set(this.availableOffers().map(o => o.id));
+    const missing = new Map<number, string>();
+    for (const prize of this.initialChest()?.prizes ?? []) {
+      if (!listed.has(prize.sourceOfferId)) missing.set(prize.sourceOfferId, prize.name);
+    }
+    return missing;
+  });
+
+  /** Offers that cannot be prizes, listed apart and disabled with their reason (US-14145 BDD 2). */
+  private readonly blockedOfferOptions = computed<GenericSelectOption[]>(() => [
+    ...this.availableOffers()
+      .filter(o => o.blockedReason)
+      .map(o => ({
+        value: String(o.id),
+        label: this.i18n.t('marketplace.chests.prizeOffers.blockedOption', {
+          option: this.offerOptionLabel(o),
+          reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[o.blockedReason!]),
+        }),
+        disabled: true,
+      })),
+    ...[...this.missingSavedPrizes()].map(([id, name]) => ({
+      value: String(id),
+      label: this.i18n.t('marketplace.chests.prizeOffers.missingOption', { name }),
+      disabled: true,
+    })),
+  ]);
+
+  /** Both groups when some offer cannot be picked; empty means the flat option list. */
+  protected readonly offerSelectGroups = computed<GenericSelectGroup[]>(() => {
+    const blocked = this.blockedOfferOptions();
+    if (blocked.length === 0) return [];
+    return [
+      ...(this.hasEligibleOffers()
+        ? [
+            {
+              label: this.i18n.t('marketplace.chests.prizeOffers.groups.available'),
+              options: this.offerSelectOptions(),
+            },
+          ]
+        : []),
+      { label: this.i18n.t('marketplace.chests.prizeOffers.groups.blocked'), options: blocked },
+    ];
+  });
+
+  /**
+   * Error of each prize row, by its local id: the offer the market refused on the last save
+   * (`prizes[i].source_offer_id`, `i` counting only the prizes sent), or, while prizes can
+   * change, a picked offer that cannot be a prize. Never the backend text.
+   */
+  protected readonly prizeOfferErrors = computed<Record<number, string>>(() => {
+    const errors: Record<number, string> = {};
+    const server = this.activeServerErrors();
+    const blocked = new Map<number, ChestPrizeBlock>();
+    for (const o of this.availableOffers()) {
+      if (o.blockedReason) blocked.set(o.id, o.blockedReason);
+    }
+    const missing = this.missingSavedPrizes();
+    const frozen = this.isFrozen();
+    let sentIndex = 0;
+    for (const p of this.prizes()) {
+      if (p.sourceOfferId == null) continue;
+      const index = sentIndex++;
+      if (server[`prizes[${index}].source_offer_id`] || server[`prizes[${index}].sourceOfferId`]) {
+        errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.rejected');
+        continue;
+      }
+      if (frozen) continue;
+      const reason = blocked.get(p.sourceOfferId);
+      if (reason) {
+        errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.blocked', {
+          reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[reason]),
+        });
+      } else if (missing.has(p.sourceOfferId)) {
+        errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.missing');
+      }
+    }
+    return errors;
+  });
 
   // Expose String to template
   protected readonly String = String;
@@ -300,6 +388,26 @@ export class ChestFormComponent {
     });
   }
 
+  /** Name and price, plus whether the offer is paused, expired or sold out. */
+  private offerOptionLabel(offer: ChestOfferOption): string {
+    const option = this.i18n.t('marketplace.chests.manage.form.offerOption', {
+      name: offer.name,
+      price: offer.coinPrice,
+    });
+    const notes = [
+      offer.state !== 'ACTIVE'
+        ? this.i18n.t(`marketplace.chests.prizeOffers.state.${offer.state}`)
+        : '',
+      offer.soldOut ? this.i18n.t('marketplace.chests.prizeOffers.soldOut') : '',
+    ].filter(Boolean);
+    return notes.length === 0
+      ? option
+      : this.i18n.t('marketplace.chests.prizeOffers.optionWithNotes', {
+          option,
+          notes: notes.join(', '),
+        });
+  }
+
   protected markDirty(): void {
     this.isDirty.set(true);
     // Server errors describe the previously submitted configuration.
@@ -391,7 +499,13 @@ export class ChestFormComponent {
     this.nameTouched.set(true);
     this.priceTouched.set(true);
 
-    if (this.nameError() || this.priceError() || this.prizesError() || this.limitMaxError()) {
+    if (
+      this.nameError() ||
+      this.priceError() ||
+      this.prizesError() ||
+      this.limitMaxError() ||
+      Object.keys(this.prizeOfferErrors()).length > 0
+    ) {
       return;
     }
 
