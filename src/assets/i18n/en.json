@@ -3933,6 +3933,12 @@
         "currentIncorrect": "The current password is incorrect.",
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
       }
     },
     "gates": {

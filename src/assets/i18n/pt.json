@@ -3927,6 +3927,12 @@
         "currentIncorrect": "A senha atual está incorreta.",
         "policy": "A nova senha não atende à política exigida.",
         "generic": "Não foi possível alterar a senha. Tente novamente."
+      },
+      "signOut": "Sair",
+      "signOutConfirm": {
+        "title": "Sair sem trocar a senha?",
+        "text": "Você vai sair da sua conta. Na próxima vez que fizer login, vamos pedir que você a troque.",
+        "confirm": "Sair"
       }
     }
   },

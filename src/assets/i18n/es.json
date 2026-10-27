@@ -3933,6 +3933,12 @@
         "currentIncorrect": "La contraseña actual es incorrecta.",
         "policy": "La nueva contraseña no cumple la política requerida.",
         "generic": "No pudimos cambiar la contraseña. Probá de nuevo."
+      },
+      "signOut": "Cerrar sesión",
+      "signOutConfirm": {
+        "title": "¿Cerrar sesión sin cambiar la contraseña?",
+        "text": "Vas a salir de tu cuenta. La próxima vez que inicies sesión te vamos a pedir que la cambies.",
+        "confirm": "Cerrar sesión"
       }
     },
     "gates": {
