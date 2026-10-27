@@ -302,6 +302,25 @@ describe('CohortLayoutPageComponent', () => {
     );
   });
 
+  it('tells students from teachers among the candidates, whatever the case of the role', () => {
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getProfessors').mockReturnValue(
+      of([
+        { id: 'u1', name: 'Ana', role: 'STUDENT' },
+        { id: 'u2', name: 'Beto', role: 'PROFESSOR' },
+      ]),
+    );
+    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+    fixture.detectChanges();
+
+    fixture.componentInstance.openAssignModal();
+
+    expect(fixture.componentInstance.candidates().map(candidate => candidate.role)).toEqual([
+      'student',
+      'teacher',
+    ]);
+  });
+
   describe('assignProfessor', () => {
     let coursesService: CoursesService;
 
