@@ -24203,10 +24203,6 @@
       "emptySubmit": "Write your query before submitting.",
       "submitted": "Submission done"
     },
-    "submitted": {
-      "title": "You submitted your query",
-      "body": "The current version was sent for grading. The result shows below as soon as it is ready."
-    },
     "reset": {
       "title": "Go back to the starting text?",
       "body": "Your current query is replaced by the text the exercise starts with.",

@@ -24203,10 +24203,6 @@
       "emptySubmit": "Escribí tu consulta antes de entregar.",
       "submitted": "Entrega completada"
     },
-    "submitted": {
-      "title": "Entregaste tu consulta",
-      "body": "Se envió la versión actual para su evaluación. El resultado aparece abajo apenas esté listo."
-    },
     "reset": {
       "title": "¿Volvés al texto inicial?",
       "body": "Tu consulta actual se reemplaza por el texto con el que empieza el ejercicio.",

@@ -24276,10 +24276,6 @@
       "emptySubmit": "Escreva sua consulta antes de entregar.",
       "submitted": "Entrega concluída"
     },
-    "submitted": {
-      "title": "Você entregou sua consulta",
-      "body": "A versão atual foi enviada para avaliação. O resultado aparece abaixo assim que estiver pronto."
-    },
     "reset": {
       "title": "Voltar ao texto inicial?",
       "body": "Sua consulta atual será substituída pelo texto inicial do exercício.",
