@@ -10,7 +10,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -34,6 +33,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
@@ -785,11 +785,11 @@ export class PracticalReviewPageComponent {
       this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
     );
   });
-  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
-  readonly regradeHidden = computed(() => {
-    const error = this.regrades.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  /**
+   * With the feature off the routes answer 404 (plain or problem+json, such as the Gateway's
+   * `route-not-found`): there is nothing to offer, not even the button.
+   */
+  readonly regradeHidden = computed(() => httpStatusOf(this.regrades.error()) === 404);
   /** Offered only after one successful read says the feature answers; never while it is unknown. */
   readonly regradeOffered = computed(
     () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),

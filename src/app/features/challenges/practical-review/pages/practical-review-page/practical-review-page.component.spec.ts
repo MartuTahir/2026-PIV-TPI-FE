@@ -11,6 +11,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import {
+  problemBody,
+  problemJsonInterceptor,
+} from '../../../practical-challenges/data-access/problem-json.testing';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
@@ -185,7 +189,7 @@ describe('PracticalReviewPageComponent', () => {
           ),
         ),
         provideRouter([]),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([caseConverterInterceptor, problemJsonInterceptor])),
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -878,6 +882,18 @@ describe('PracticalReviewPageComponent', () => {
     });
   }
 
+  it.each([
+    [404, 'attempt-not-found'],
+    [403, 'attempt-ownership-forbidden'],
+  ])('shows "not available" for a problem+json %i of the Motor (%s)', async (status, slug) => {
+    await open();
+    http.expectOne(REVIEW('a1')).flush(problemBody(status, slug), { status, statusText: 'No' });
+    await answerList();
+    await tick();
+    expect(text()).toContain('practicalReview.states.unavailable.title');
+    expect(text()).not.toContain('practicalReview.states.error.title');
+  });
+
   it.each(['PENDING_MANUAL', 'COMPLETED'])(
     'does not expose an ungraded %s delivery on the student route',
     async status => {
@@ -1505,6 +1521,25 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(fixture.componentInstance.regradeRound()).not.toBeNull();
+      expect(fixture.componentInstance.regradeOffered()).toBe(false);
+      expect(fixture.componentInstance.regradeHidden()).toBe(true);
+    });
+
+    it('also hides the re-grade when the 404 is a problem+json of the Gateway', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http
+        .expectOne(REGRADES)
+        .flush(problemBody(404, 'route-not-found'), { status: 404, statusText: 'Not Found' });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+
       expect(fixture.componentInstance.regradeOffered()).toBe(false);
       expect(fixture.componentInstance.regradeHidden()).toBe(true);
     });
