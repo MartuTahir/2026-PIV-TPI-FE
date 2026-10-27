@@ -570,7 +570,7 @@ describe('TheoryBankPageComponent', () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
     const page = render();
 
-    expect(pageText()).not.toContain('Importar desde archivo');
+    expect(pageText()).not.toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses']);
   });
 
