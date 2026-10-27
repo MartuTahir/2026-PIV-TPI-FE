@@ -90,36 +90,27 @@
   gap: var(--space-4);
 }
 
-/*
- * The whole card is the link. Hover draws a primary edge on the link itself (over the card of
- * the kit, without reaching into it); the keyboard focus draws the kit ring.
- */
-.course {
-  position: relative;
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-card);
-  color: inherit;
-  text-decoration: none;
-  transition: box-shadow var(--duration-fast) ease;
-}
-
-.course:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
 .course-card {
+  --tile-accent: var(--border-subtle);
+
   display: block;
+  min-width: 0;
+}
+
+.grid .course-card {
   height: 100%;
 }
 
-.course:hover .course-card,
-.course:focus-within .course-card {
-  border-radius: var(--radius-card);
-  box-shadow:
-    0 0 0 1px var(--tpi-primary),
-    var(--shadow-card);
+.status-active {
+  --tile-accent: var(--accent-success-fill);
+}
+
+.status-draft {
+  --tile-accent: var(--accent-gold-fill);
+}
+
+.has-color {
+  --tile-accent: var(--cohort-color);
 }
 
 /*
@@ -130,20 +121,79 @@
  * installed.
  */
 .course-card ::ng-deep .tpi-card {
-  height: 100%;
+  min-height: 15rem;
+  border: 1px solid var(--border-subtle);
+  border-top: 5px solid var(--tile-accent);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  transition:
+    transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.course-card.has-color ::ng-deep .tpi-card {
+  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
+  border-top-color: var(--tile-accent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+    color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+  );
+}
+
+.course-card.row ::ng-deep .tpi-card {
+  min-height: 0;
+  border: var(--border-width) solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.course-card:hover ::ng-deep .tpi-card {
+  transform: translateY(-2px);
+}
+
+:root:not([data-appearance='sober']) .course-card:hover ::ng-deep .tpi-card {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--tpi-text);
+}
+
+.course-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.color-mark {
+  flex: 0 0 auto;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: 0;
+  border-radius: 50%;
+}
+
+.course-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .course-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   justify-content: space-between;
   gap: var(--space-3);
-  height: 100%;
 }
 
-.course.row .course-body {
+.course-card.row .course-body {
   flex-direction: row;
   align-items: center;
+  gap: var(--space-3);
+}
+
+.course-card.row .course-header {
+  display: none;
 }
 
 .course-main {
@@ -152,15 +202,46 @@
   min-width: 0;
 }
 
-.course.row .course-main {
+.course-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.course-title-row .color-mark {
+  margin-top: 0.45em;
+}
+
+.course-divider {
+  width: 100%;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.course-card.row .course-divider {
+  display: none;
+}
+
+.course-card.row .color-mark {
+  display: none;
+}
+
+.course-card.row .course-main {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
+.course-card.row .course-title-row {
+  flex: 1 1 auto;
+  align-items: center;
+}
+
 .course-title {
   margin: 0;
+  min-width: 0;
   overflow: hidden;
   color: var(--tpi-text);
   font-family: var(--font-ui);
@@ -185,13 +266,44 @@
 .course-foot {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
+  margin-top: auto;
+}
+
+.course-foot a[genericButton] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.course-foot .ranking-trophy {
+  display: block;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.course-card.row .course-foot {
+  display: none;
 }
 
 .course-standings {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.badge-content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .visually-hidden {
@@ -206,9 +318,9 @@
   border: 0;
 }
 
-.course.row .course-foot {
-  flex-shrink: 0;
-  gap: var(--space-3);
+.course-card.row .course-tags {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 /*
@@ -234,17 +346,13 @@
  * Every card of the grid has the same height, so the rows line up and the hover matches the
  * border: the name takes two lines at most and the tag line is kept even when there is no tag.
  */
-.grid .course .course-body {
-  height: 7.5rem;
-}
-
-.grid .course .course-title {
+.grid .course-card .course-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   min-height: calc(2 * 1.3em);
 }
 
-.grid .course .course-tags {
+.grid .course-card .course-tags {
   min-height: 1.5rem;
 }

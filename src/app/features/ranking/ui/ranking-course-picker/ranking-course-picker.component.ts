@@ -17,8 +17,10 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -29,13 +31,17 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../../courses/data-access/cohort-settings.models';
-import type { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import type {
+  CohortStatus,
+  CourseCohortItem,
+} from '../../../courses/data-access/course-cohort.models';
 import {
   readRankingPickerView,
   storeRankingPickerView,
@@ -53,11 +59,24 @@ const PAGE_SIZE: Record<ViewMode, number> = { list: 10, cards: 15 };
 /** Wait after the last key before the search filters (and writes the URL). */
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** Status badge follows the course card: label and icon accompany the color. */
+const COURSE_STATUS: Record<
+  CohortStatus,
+  { tone: 'green' | 'gold' | 'neutral'; icon: 'check' | 'clock' | 'folder' }
+> = {
+  ACTIVE: { tone: 'green', icon: 'check' },
+  DRAFT: { tone: 'gold', icon: 'clock' },
+  ARCHIVED: { tone: 'neutral', icon: 'folder' },
+};
+
 /** A course as the picker shows it. */
 export interface PickerCourse {
   id: string;
   name: string;
   archived: boolean;
+  status: CohortStatus;
+  color: string;
+  modality: string;
   /** Year it starts in; '' when the course has no start date. */
   year: string;
   /** Commission of the course settings; only staff receives them. */
@@ -107,14 +126,17 @@ interface YearGroup {
     AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericSearchField,
     GenericSelect,
     GenericSwitch,
     GenericViewToggle,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './ranking-course-picker.component.html',
   styleUrl: './ranking-course-picker.component.css',
@@ -188,6 +210,7 @@ export class RankingCoursePickerComponent {
     return this.courses()
       .filter(course => !this.student() || course.status === 'ACTIVE')
       .map(course => {
+        const settings = readCohortSettings(course.settings);
         const start = course.startDate ? Date.parse(course.startDate) : NaN;
         const from = when(course.startDate);
         const to = when(course.endDate);
@@ -195,8 +218,11 @@ export class RankingCoursePickerComponent {
           id: course.id,
           name: cohortDisplayName(course),
           archived: course.status === 'ARCHIVED',
+          status: course.status,
+          color: settings.color,
+          modality: settings.modality,
           year: isNaN(start) ? '' : String(new Date(start).getFullYear()),
-          commission: readCohortSettings(course.settings).classroom,
+          commission: settings.classroom,
           period: from && to ? `${from} – ${to}` : from,
           startTime: isNaN(start) ? 0 : start,
         };
@@ -314,6 +340,11 @@ export class RankingCoursePickerComponent {
 
   protected onPage(page: number): void {
     this.update({ page: page > 0 ? String(page + 1) : null }, false);
+  }
+
+  /** Visual status follows the shared course card's color, icon and translated label. */
+  protected statusInfo(status: CohortStatus): (typeof COURSE_STATUS)[CohortStatus] {
+    return COURSE_STATUS[status];
   }
 
   protected clearFilters(): void {

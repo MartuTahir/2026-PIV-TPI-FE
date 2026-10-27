@@ -74,57 +74,105 @@
           <ul [class]="view() === 'cards' ? 'grid' : 'rows'" role="list">
             @for (course of group.courses; track course.id) {
               <li>
-                <!-- The whole card is the link: one tab stop and one click target, like the
-                     market course cards. -->
-                <a
-                  class="course"
+                <generic-card
+                  [padding]="view() === 'cards' ? 'md' : 'sm'"
+                  [fill]="view() === 'cards'"
+                  [stack]="true"
+                  class="course-card tpi-studs"
                   [class.row]="view() === 'list'"
-                  [routerLink]="['/ranking', course.id]"
-                  (click)="open($event, course.id)"
+                  [class.status-active]="course.status === 'ACTIVE'"
+                  [class.status-draft]="course.status === 'DRAFT'"
+                  [class.status-archived]="course.status === 'ARCHIVED'"
+                  [class.has-color]="!!course.color"
+                  [style.--cohort-color]="course.color | visionColor"
                 >
-                  <generic-card [padding]="view() === 'cards' ? 'md' : 'sm'" class="course-card">
-                    <div class="course-body">
-                      <div class="course-main">
-                        <h3 class="course-title">{{ course.name }}</h3>
-                        <div class="course-tags">
-                          @if (course.commission) {
-                            <generic-badge tone="neutral" size="md">
-                              {{
-                                'ranking.picker.commission' | t: { commission: course.commission }
-                              }}
-                            </generic-badge>
-                          }
-                          @if (course.archived) {
-                            <generic-badge tone="neutral" appearance="outline" size="md">
-                              {{ 'courses.status.ARCHIVED' | t }}
-                            </generic-badge>
-                          }
-                        </div>
-                        @if (!student() && standings().get(course.id); as counts) {
-                          <div class="course-standings">
-                            <generic-badge tone="success" size="sm">
-                              {{ counts.promo }} {{ 'ranking.picker.standings.promo' | t }}
-                            </generic-badge>
-                            <generic-badge tone="neutral" size="sm">
-                              {{ counts.regular }} {{ 'ranking.picker.standings.regular' | t }}
-                            </generic-badge>
-                            <generic-badge tone="danger" size="sm">
-                              {{ counts.risk }} {{ 'ranking.picker.standings.risk' | t }}
-                            </generic-badge>
-                          </div>
+                  <div class="course-body">
+                    <header class="course-header">
+                      <div class="course-meta">
+                        <generic-badge
+                          [tone]="statusInfo(course.status).tone"
+                          appearance="solid"
+                          size="sm"
+                        >
+                          <span class="badge-content">
+                            <generic-icon [name]="statusInfo(course.status).icon" [size]="14" />
+                            <span>{{ 'courses.status.' + course.status | t }}</span>
+                          </span>
+                        </generic-badge>
+                        @if (course.modality) {
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ 'courses.modality.' + course.modality | t }}
+                          </generic-badge>
                         }
                       </div>
-                      <div class="course-foot">
+                    </header>
+                    <div class="course-main">
+                      <div class="course-title-row">
+                        @if (course.color) {
+                          <span
+                            class="color-mark"
+                            [style.background]="course.color | visionColor"
+                            aria-hidden="true"
+                          ></span>
+                        }
+                        <h3 class="course-title">{{ course.name }}</h3>
+                      </div>
+                      <div class="course-divider" aria-hidden="true"></div>
+                      <div class="course-tags">
+                        @if (course.commission) {
+                          <generic-badge tone="neutral" size="md">
+                            {{ 'ranking.picker.commission' | t: { commission: course.commission } }}
+                          </generic-badge>
+                        }
                         @if (course.period) {
                           <span class="course-period">{{ course.period }}</span>
                         }
-                        <span class="visually-hidden">
-                          {{ 'ranking.picker.viewRankingOf' | t: { name: course.name } }}
-                        </span>
                       </div>
+                      @if (!student() && standings().get(course.id); as counts) {
+                        <div class="course-standings">
+                          <generic-badge tone="success" size="sm">
+                            {{ counts.promo }} {{ 'ranking.picker.standings.promo' | t }}
+                          </generic-badge>
+                          <generic-badge tone="neutral" size="sm">
+                            {{ counts.regular }} {{ 'ranking.picker.standings.regular' | t }}
+                          </generic-badge>
+                          <generic-badge tone="danger" size="sm">
+                            {{ counts.risk }} {{ 'ranking.picker.standings.risk' | t }}
+                          </generic-badge>
+                        </div>
+                      }
                     </div>
-                  </generic-card>
-                </a>
+                    <footer class="course-foot">
+                      <a
+                        genericButton
+                        class="course"
+                        variant="gold"
+                        size="sm"
+                        [block]="view() === 'cards'"
+                        [routerLink]="['/ranking', course.id]"
+                        [attr.aria-label]="
+                          'ranking.picker.viewRankingOf' | t: { name: course.name }
+                        "
+                        (click)="open($event, course.id)"
+                      >
+                        <svg
+                          class="ranking-trophy"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" />
+                          <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" />
+                          <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" />
+                          <path d="M4 22h16" />
+                          <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" />
+                          <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" />
+                        </svg>
+                        {{ 'ranking.picker.viewRanking' | t }}
+                      </a>
+                    </footer>
+                  </div>
+                </generic-card>
               </li>
             }
           </ul>

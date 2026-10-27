@@ -96,7 +96,7 @@ describe('RankingCoursePickerComponent', () => {
       course('b', 'Programación IV', '2026-08-01', { settings: { classroom: '810' } }),
       course('c', 'Redes', '2026-03-01'),
     ]);
-    const cards = [...el.querySelectorAll('.course')];
+    const cards = [...el.querySelectorAll('.course-card')];
 
     expect(cards[0].textContent).toContain('Com. 810');
     expect(cards[1].textContent).toContain('Com. 809');
@@ -204,14 +204,16 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('opens the ranking from the whole card, not from a nested button', () => {
+  it('opens the ranking from the trophy action without nesting interactive elements', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
     const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
-    expect(link.textContent).toContain('Algoritmos');
-    expect(link.textContent).toContain('Ver ranking de Algoritmos');
+    expect(link.textContent).toContain('Ver ranking');
+    expect(link.getAttribute('aria-label')).toContain('Algoritmos');
+    expect(link.querySelector('svg.ranking-trophy path')).not.toBeNull();
     expect(link.querySelector('a, button')).toBeNull();
+    expect(el.querySelector('.course-card a.course')).toBe(link);
 
     // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
