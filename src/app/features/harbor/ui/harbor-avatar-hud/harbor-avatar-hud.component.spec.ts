@@ -110,6 +110,13 @@ describe('HarborAvatarHudComponent', () => {
     expect(seen[0]?.topStyle).toBe('Mage');
   });
 
+  it('offers a single way out: every choice is already saved, so there is no "close" to discard', () => {
+    fixture.detectChanges();
+    const actions = root().querySelectorAll('.hud-top-actions generic-button');
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.classList).toContain('hud-ready');
+  });
+
   it('emits ready from the ready button', () => {
     let ready = 0;
     fixture.componentInstance.ready.subscribe(() => ready++);

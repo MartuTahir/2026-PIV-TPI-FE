@@ -263,6 +263,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
           <span class="hud-subtitle">{{ 'courses.harbor.hud.liveView' | t }}</span>
         </div>
       </div>
+      <!-- Each choice is saved as it is made, so there is nothing to discard: one way out. -->
       <div class="hud-top-actions">
         <generic-button
           class="hud-ready"
@@ -274,15 +275,6 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
         >
           <span aria-hidden="true">✓</span>
           <span>{{ 'courses.harbor.hud.ready' | t }}</span>
-        </generic-button>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [ariaLabel]="'courses.harbor.hud.closeAria' | t"
-          [attr.title]="'courses.harbor.hud.closeAria' | t"
-          (click)="closed.emit()"
-        >
-          {{ 'common.actions.close' | t }}
         </generic-button>
       </div>
     </header>
@@ -447,7 +439,6 @@ export class HarborAvatarHudComponent {
 
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
-  readonly closed = output<void>();
   readonly categoryFocus = output<HudCategory>();
 
   protected readonly categories = CATEGORIES;
