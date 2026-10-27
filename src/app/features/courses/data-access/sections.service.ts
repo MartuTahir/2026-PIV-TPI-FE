@@ -287,6 +287,8 @@ export class SectionsService {
     const fetchPage = (page: number): Observable<SectionPageResponse> =>
       this.httpService.get<SectionPageResponse>(
         `/course/course-cohorts/${courseCohortId}/sections?page=${page}&size=${SECTIONS_PAGE_SIZE}`,
+        // The sections page shows a failed read of the order in its own callout.
+        { context: screenHandledErrors() },
       );
 
     return fetchPage(0).pipe(

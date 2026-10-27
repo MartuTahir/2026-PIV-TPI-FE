@@ -826,9 +826,11 @@ export class CoursesService {
       params.set('status', statuses.join(','));
     }
     const query = params.toString();
+    // The invitations panel shows a failed export in its action callout.
     return mapBlobProblem(
       this.httpService.getBlob(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
+        inlineErrorOptions(),
       ),
       this.i18n,
     );

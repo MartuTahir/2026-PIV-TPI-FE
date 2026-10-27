@@ -58,8 +58,11 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  getOptions: RequestOptions | undefined;
+
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
+    this.getOptions = options;
     return (this.getResponses.get(endpoint) ?? of({} as T)) as Observable<T>;
   }
 
@@ -263,6 +266,8 @@ describe('SectionsService', () => {
     service.getAllActiveSections('cohort-1').subscribe(sections => (result = sections));
 
     expect(result.map(s => s.id)).toEqual(['a', 'b', 'c']);
+    // The sections page shows a failed read of the order itself.
+    expect(http.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads every page of the sections as one resource', async () => {

@@ -903,6 +903,8 @@ describe('CoursesService', () => {
     expect(httpService.getEndpoint).toBe(
       '/course/course-cohorts/cohort-1/invitations/report/csv?status=FAILED%2CBOUNCED',
     );
+    // The invitations panel shows a failed export itself.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('rejects the report export when the cohort id is missing', () => {
