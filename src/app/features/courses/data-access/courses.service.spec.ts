@@ -802,6 +802,8 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe(
       '/course/course-cohorts/cohort-101/students?page=1&size=20&search=ana&invitationStatus=FAILED',
     );
+    // The invitations panel shows its own callout when the roster fails.
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('omits the invitation status when the filter is ALL or empty', () => {
@@ -845,6 +847,7 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/resend');
     expect(httpService.postBody).toEqual({ rosterEntryIds: ['entry-1'] });
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts the bulk send of the entries nobody invited yet', () => {
@@ -852,6 +855,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/send');
     expect(httpService.postBody).toEqual({});
+    // The invitations panel shows the outcome of the send itself.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('downloads the not-delivered report with the default status filter', () => {

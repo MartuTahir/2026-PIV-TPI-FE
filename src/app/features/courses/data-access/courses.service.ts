@@ -751,7 +751,11 @@ export class CoursesService {
       if (invitationStatus && invitationStatus !== 'ALL') {
         params.set('invitationStatus', invitationStatus);
       }
-      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+      // The invitations panel shows its own callout when the roster fails.
+      return {
+        url: `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 
@@ -771,15 +775,16 @@ export class CoursesService {
     });
   }
 
-  /** Asks Courses to invite every entry nobody invited yet. */
+  /** Asks Courses to invite every entry nobody invited yet. The panel shows the outcome. */
   sendPendingInvitations(cohortId: string): Observable<SendInvitationsResponse> {
     return this.httpService.post<SendInvitationsResponse, Record<string, never>>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/send`,
       {},
+      inlineErrorOptions(),
     );
   }
 
-  /** Invites the given entries again, rotating their links. */
+  /** Invites the given entries again, rotating their links. The panel shows the outcome. */
   resendInvitations(
     cohortId: string,
     rosterEntryIds: string[],
@@ -787,6 +792,7 @@ export class CoursesService {
     return this.httpService.post<ResendInvitationsResponse, { rosterEntryIds: string[] }>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/resend`,
       { rosterEntryIds },
+      inlineErrorOptions(),
     );
   }
 
