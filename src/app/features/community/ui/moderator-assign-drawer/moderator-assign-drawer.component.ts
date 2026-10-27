@@ -75,6 +75,7 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
       [title]="'community.moderators.assign.title' | t"
       [subtitle]="'community.moderators.assign.subtitle' | t"
       [closeLabel]="'community.moderators.assign.closeLabel' | t"
+      [dismissable]="!saving()"
     >
       <form class="assign" novalidate (submit)="$event.preventDefault()">
         <p class="assign-required">{{ 'community.moderators.assign.requiredText' | t }}</p>
@@ -122,7 +123,13 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
       </form>
 
       <div footer class="assign-actions">
-        <button genericButton type="button" variant="secondary" (click)="cancel()">
+        <button
+          genericButton
+          type="button"
+          variant="ghost"
+          [disabled]="saving()"
+          (click)="cancel()"
+        >
           {{ 'community.moderators.assign.cancel' | t }}
         </button>
         <button
@@ -286,6 +293,8 @@ export class ModeratorAssignDrawerComponent {
   }
 
   protected cancel(): void {
+    // The assignment in flight must finish before the drawer goes away.
+    if (this.saving()) return;
     this.open.set(false);
     this.closed.emit();
   }
