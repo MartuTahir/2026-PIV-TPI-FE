@@ -23,7 +23,8 @@ export class ChallengeMarketplaceService {
   private readonly challengesEndpoint = '/engine-challenge/challenges';
 
   /**
-   * Reactive catalog page that re-fetches whenever the signals read by `filtersFn` change.
+   * Reactive catalog page that re-fetches whenever the signals read by `filtersFn` change. The
+   * page shows a failure in its own callout, so the read raises no global toast.
    *
    * @param filtersFn Returns the current filters, or `undefined` to skip the request.
    */
@@ -32,17 +33,24 @@ export class ChallengeMarketplaceService {
   ): HttpResourceRef<MarketplacePage | undefined> {
     return this.httpService.resource<MarketplacePage>(() => {
       const filters = filtersFn();
-      return filters ? { url: this.endpoint, params: this.buildParams(filters) } : undefined;
+      return filters
+        ? { url: this.endpoint, params: this.buildParams(filters), context: inlineErrors() }
+        : undefined;
     });
   }
 
-  /** Reactive preview of one active publication; an undefined id skips the request. */
+  /**
+   * Reactive preview of one active publication; an undefined id skips the request. The drawer
+   * shows a failure itself, so the read raises no global toast.
+   */
   getPreviewResource(
     idFn: () => string | undefined,
   ): HttpResourceRef<MarketplacePreview | undefined> {
     return this.httpService.resource<MarketplacePreview>(() => {
       const id = idFn();
-      return id ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview` } : undefined;
+      return id
+        ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview`, context: inlineErrors() }
+        : undefined;
     });
   }
 
