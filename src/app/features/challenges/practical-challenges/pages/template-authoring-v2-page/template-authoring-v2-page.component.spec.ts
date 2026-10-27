@@ -1967,6 +1967,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isDirty()).toBe(true);
     });
 
+    it('drops the answer of a saved-validation retry once the page is gone', () => {
+      const answer = new Subject<{ status: string }>();
+      api.retryStoredBugFixBaseline.mockReturnValueOnce(answer);
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      fixture.componentInstance.retryStoredBugFixBaseline();
+
+      fixture.destroy();
+      answer.error(new Error('down'));
+
+      // No toast of this page shows up on the next screen.
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(answer.observed).toBe(false);
+    });
+
     it('reads the run again after each save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing();
@@ -5408,6 +5424,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('[data-testid="copilot-preview-path"]')?.textContent?.trim()).toBe(
         'Main.java',
       );
+      // The file is shown on screen, not only to screen readers.
+      expect(host.querySelector('.diff-review-path .sr-status')).toBeNull();
+      expect(host.querySelector('.diff-review-path code')?.textContent?.trim()).toBe('Main.java');
 
       page.copilotPreviewPath.set('src/old.txt');
       fixture.detectChanges();

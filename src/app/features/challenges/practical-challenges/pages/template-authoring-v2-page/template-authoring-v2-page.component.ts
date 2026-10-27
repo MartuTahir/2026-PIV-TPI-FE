@@ -896,11 +896,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         >
                           {{ copilotKindKey(preview.operation) | t }}
                         </generic-badge>
+                        <!-- The file under review is visible, not only read to screen readers. -->
                         <span class="diff-review-path">
-                          {{ 'practicalAuthoringCopilot.previewTitle' | t }}
-                          <span class="sr-status" data-testid="copilot-preview-path">
+                          {{ 'practicalAuthoringCopilot.previewTitle' | t }}:
+                          <code class="diff-review-file" data-testid="copilot-preview-path">
                             {{ preview.path }}
-                          </span>
+                          </code>
                         </span>
                       </div>
                       <button
@@ -3854,17 +3855,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
     )
       return;
+    const id = this.challengeId();
     this.rerunningBaseline.set(true);
-    this.service.retryStoredBugFixBaseline().subscribe({
-      next: () => {
-        this.awaitNewBaseline();
-        this.rerunningBaseline.set(false);
-      },
-      error: () => {
-        this.rerunningBaseline.set(false);
-        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
-      },
-    });
+    // Like the refactoring retries: a page left meanwhile, or another challenge opened, neither
+    // follows the run nor shows its failure.
+    this.service
+      .retryStoredBugFixBaseline()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.awaitNewBaseline();
+          this.rerunningBaseline.set(false);
+        },
+        error: () => {
+          if (id !== this.challengeId()) return;
+          this.rerunningBaseline.set(false);
+          this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+        },
+      });
   }
 
   /**
@@ -3882,18 +3891,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.toast.error(this.i18n.t(problem));
       return;
     }
+    const id = this.challengeId();
     this.rerunningBaseline.set(true);
-    this.service.rerunBugFixBaseline(files).subscribe({
-      next: () => {
-        this.previewedSnapshot.set(bugFixSnapshotKey(files));
-        this.rerunningBaseline.set(false);
-      },
-      error: (failure: unknown) => {
-        this.previewedSnapshot.set(null);
-        this.rerunningBaseline.set(false);
-        this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
-      },
-    });
+    this.service
+      .rerunBugFixBaseline(files)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.previewedSnapshot.set(bugFixSnapshotKey(files));
+          this.rerunningBaseline.set(false);
+        },
+        error: (failure: unknown) => {
+          if (id !== this.challengeId()) return;
+          this.previewedSnapshot.set(null);
+          this.rerunningBaseline.set(false);
+          this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
+        },
+      });
   }
   /**
    * Reads the saved baseline again without starting a new run. It is the only retry for a
