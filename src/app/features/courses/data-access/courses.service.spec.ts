@@ -89,6 +89,13 @@ class HttpGenericServiceStub {
   patchBody: unknown;
   patchOptions: RequestOptions | undefined;
 
+  deleteOptions: RequestOptions | undefined;
+
+  delete<T>(_endpoint: string, options?: RequestOptions): Observable<T> {
+    this.deleteOptions = options;
+    return of({} as T);
+  }
+
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.patchEndpoint = endpoint;
     this.patchBody = body;
@@ -669,6 +676,23 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
     expect(httpService.patchBody).toEqual({ authoringEnabled: true });
+  });
+
+  it('reads, saves and restores the course parameters without the global toast', () => {
+    service.getCohortParametersResource(() => 'cohort-1');
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/cohort-1/configuration');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.patchCohortParameters('cohort-1', 3, { overrides: [] } as never).subscribe();
+    expect(httpService.patchOptions?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'If-Match': '"3"',
+    });
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.restoreCohortParameter('cohort-1', 'PAR-03', 3).subscribe();
+    expect(httpService.deleteOptions?.headers).toEqual({ 'If-Match': '"3"' });
+    expect(httpService.deleteOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends only the changed configuration fields as an object in a PATCH', () => {

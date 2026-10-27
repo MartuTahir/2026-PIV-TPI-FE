@@ -692,9 +692,15 @@ export class CoursesService {
   getCohortParametersResource(
     cohortId: () => string | null | undefined,
   ): HttpResourceRef<CohortParametersConfiguration | undefined> {
+    // The parameters page shows the load, save and restore errors in its editor.
     return this.httpService.resource<CohortParametersConfiguration>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/configuration` : undefined;
+      return id
+        ? {
+            url: `/course/course-cohorts/${encodeURIComponent(id)}/configuration`,
+            ...inlineErrorOptions(),
+          }
+        : undefined;
     });
   }
 
@@ -707,7 +713,10 @@ export class CoursesService {
     return this.httpService.patch<CohortParametersConfiguration, CohortParametersPatchRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration`,
       payload,
-      { headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` } },
+      {
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+        ...inlineErrorOptions(),
+      },
     );
   }
 
@@ -719,7 +728,7 @@ export class CoursesService {
   ): Observable<CohortParametersConfiguration> {
     return this.httpService.delete<CohortParametersConfiguration>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration/${encodeURIComponent(key)}`,
-      { headers: { 'If-Match': `"${revision}"` } },
+      { headers: { 'If-Match': `"${revision}"` }, ...inlineErrorOptions() },
     );
   }
 
