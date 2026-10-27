@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 
@@ -42,7 +43,11 @@ describe('StudentAttemptService', () => {
       );
       expect(get).toHaveBeenCalledWith(
         '/engine-challenge/attempts/me?page=0&size=48&type=THEORETICAL',
+        expect.anything(),
       );
+      // Only the heading: a failure keeps the generic title and must not toast mid-exam.
+      const [, options] = get.mock.calls[0] as [string, { context: HttpContext }];
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('gives null when the engine does not list the attempt', async () => {
@@ -51,6 +56,22 @@ describe('StudentAttemptService', () => {
 
       await expect(firstValueFrom(attempts.challengeTitle('a-1'))).resolves.toBeNull();
     });
+  });
+
+  it('reads the attempt and its result without the global toast: the pages show the failure', () => {
+    const attempts = service();
+    get.mockReturnValue(of({}));
+    attempts.view('a-1').subscribe();
+    attempts.result('a-1').subscribe();
+
+    const calls = get.mock.calls as [string, { context: HttpContext }][];
+    expect(calls.map(([endpoint]) => endpoint)).toEqual([
+      '/theoretical-challenge/attempts/a-1/student-view',
+      '/theoretical-challenge/attempts/a-1/result',
+    ]);
+    for (const [, options] of calls) {
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    }
   });
 
   it('posts telemetry to the attempt telemetry endpoint', () => {

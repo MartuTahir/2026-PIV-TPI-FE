@@ -39,12 +39,15 @@ export class StudentAttemptService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * The questions of the attempt, without correction keys.
+   * The questions of the attempt, without correction keys. The attempt and review pages show a
+   * failed load in their own callout, so it raises no global toast.
    * @param attemptId the attempt
    * @returns the student view
    */
   view(attemptId: string): Observable<StudentContent> {
-    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'));
+    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -101,12 +104,16 @@ export class StudentAttemptService {
   }
 
   /**
-   * Whether the attempt was already submitted, and its grade.
+   * Whether the attempt was already submitted, and its grade. Read on load (the pages show a
+   * failure in their callout) and polled while the engine closes the attempt (HU102), where a toast
+   * per failed round would pile up: it never raises the global toast.
    * @param attemptId the attempt
    * @returns the attempt state
    */
   result(attemptId: string): Observable<AttemptResult> {
-    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'));
+    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -123,6 +130,8 @@ export class StudentAttemptService {
    * The title of the challenge the attempt belongs to. Neither our view nor the attempt carries it:
    * it comes from the engine's list of the student's own theoretical attempts (newest first, so the
    * attempt being answered is on the first page).
+   * The title is only the heading and the page keeps the generic one on a failure, so the read
+   * raises no global toast in the middle of an exam.
    * @param attemptId the attempt
    * @returns the title, or null when the engine does not list the attempt
    */
@@ -130,6 +139,7 @@ export class StudentAttemptService {
     return this.httpService
       .get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=0&size=${OWN_ATTEMPTS_PAGE}&type=THEORETICAL`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map(
