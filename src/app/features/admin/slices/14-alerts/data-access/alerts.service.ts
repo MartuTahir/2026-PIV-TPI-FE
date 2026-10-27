@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { TeacherPanelResponse } from '../../../data-access/reports.models';
 import {
@@ -47,6 +47,8 @@ export class AlertsService {
 
   /**
    * Reactive resource to list internal alerts, optionally filtered by status and course identifier.
+   * The Backoffice reads it in the background for its counters and the overview block, which shows
+   * a failure itself, so it raises no global toast.
    *
    * @param status optional signal providing the alert status filter.
    * @param courseId optional signal providing the course filter.
@@ -68,7 +70,10 @@ export class AlertsService {
       }
 
       const query = params.toString();
-      return query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT;
+      return {
+        url: query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT,
+        context: skipErrorToast(),
+      };
     });
   }
 
