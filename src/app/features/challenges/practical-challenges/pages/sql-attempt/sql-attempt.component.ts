@@ -194,9 +194,6 @@ export class SqlAttemptComponent {
   /** Whether the confirmation to go back to the starter text is open. */
   readonly resetOpen = signal(false);
 
-  /** Whether the attempt was submitted from this page, to confirm it on the screen. */
-  readonly justSubmitted = signal(false);
-
   /** Whether the editor has edits to undo and to redo. */
   readonly history = signal<EditorHistory>({ canUndo: false, canRedo: false });
 
@@ -231,7 +228,10 @@ export class SqlAttemptComponent {
   });
   private readonly resultPolls = signal(0);
 
-  /** The result read follows the current attempt and is cancelled when its id changes. */
+  /**
+   * The result read follows the current attempt and is cancelled when its id changes. Quiet: its
+   * failure is the "result failed" callout with Retry.
+   */
   readonly resultResource = this.inlineApi.resultResource(() => {
     const id = this.attemptId();
     const view = this.view();
@@ -241,7 +241,7 @@ export class SqlAttemptComponent {
     return view.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id
       : undefined;
-  });
+  }, true);
 
   /** Grade of this attempt, from the submit or from the result read. */
   readonly result = computed(() => {
@@ -402,7 +402,6 @@ export class SqlAttemptComponent {
         this.runResult.set(undefined);
         this.runFailure.set(undefined);
         this.lastRun.set(null);
-        this.justSubmitted.set(false);
         this.resetOpen.set(false);
         this.errorMarker.set(null);
         this.remainingSeconds.set(null);
@@ -549,7 +548,6 @@ export class SqlAttemptComponent {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
             this.submittedResult.set(graded);
-            this.justSubmitted.set(true);
             this.toast.success(this.i18n.t('sqlAttempt.toast.submitted'));
             this.announce('sqlAttempt.announce.submitted', { quality: graded.quality ?? 0 });
             this.focusVerdicts();

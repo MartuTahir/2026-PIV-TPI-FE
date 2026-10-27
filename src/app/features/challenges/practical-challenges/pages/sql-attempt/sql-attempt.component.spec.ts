@@ -444,8 +444,9 @@ describe('SqlAttemptComponent', () => {
     await settle();
 
     const text = textOf(fixture);
-    expect(text).toContain('Entregaste tu consulta');
+    // One message for the success: the toast, with no callout repeating it.
     expect(toast.success).toHaveBeenCalledWith('Entrega completada');
+    expect(elementOf(fixture).querySelector('generic-callout[tone="success"]')).toBeNull();
     expect(text).toContain('Nota: 33.33 de 100');
     expect(text).toContain('Datos de ejemplo');
     expect(text).toContain('Esperado');
@@ -466,6 +467,17 @@ describe('SqlAttemptComponent', () => {
       elementOf(fixture).querySelectorAll('app-sql-verdict-panel app-sql-result-table').length,
     ).toBe(2);
     expect(textOf(fixture)).not.toContain('differs on a hidden dataset');
+  });
+
+  it('shows a failed result read only in its callout, without a toast', async () => {
+    await load(view({ status: 'SUBMITTED', submitted_at: '2026-10-22T14:03:10Z' }));
+    http
+      .expectOne(`${BASE}/inline/result`)
+      .flush(problem('internal-error', 500), { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('opens a submitted attempt read only and reads its result', async () => {
