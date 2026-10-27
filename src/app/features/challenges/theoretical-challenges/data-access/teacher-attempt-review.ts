@@ -1,13 +1,14 @@
+import { I18nPort } from '../../../../core/i18n';
+import { describeCriterion, describeResponse } from './attempt-review';
 import { ReviewAnswerLine, ReviewOutcome } from './attempt-review.models';
 import { GradeScale } from './grade-scale';
+import { AttemptResultStatus } from './student-attempt.models';
 
 /**
  * The professor's view of one delivered attempt, and the calls that rectify its grades. Wire
  * values are snake_case and reach these camelCase fields through the case converter. Every grade
- * and every point travels on 100 (D15): the scale is presentation only.
- *
- * Fields marked TODO-WIRE are not confirmed by the backend yet; the page reads them with a
- * fallback so it still opens when the backend does not send them.
+ * and every point travels on 100 (D15), except the total the professor types: `POST
+ * /attempts/{id}/teacher-total-grade` takes it in the scale of the questionnaire (10 or 100).
  */
 
 /** Base of the theoretical challenges endpoints, relative to the API base. */
@@ -15,6 +16,12 @@ const THEORY_PATH = '/theoretical-challenge';
 
 /** Longest reason the back accepts for a grade change (`reason`, optional). */
 export const RECTIFICATION_REASON_MAX_LENGTH = 2000;
+
+/**
+ * The reason the back writes when the professor set a total without one (`CorrectionReasons`).
+ * The screen shows it as "sin motivo indicado", so it is read as no reason.
+ */
+export const STANDARD_ADJUSTMENT_REASON = 'Ajuste del docente sin motivo indicado';
 
 /**
  * Builds the endpoint of the professor's view of an attempt.
@@ -25,53 +32,61 @@ export const teacherReviewEndpoint = (attemptId: string): string =>
   `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
 
 /**
- * Builds the endpoint of the grade rectifications of an evaluation.
- * @param evaluationId the evaluation (the id the `/corrections` endpoints use)
- * @returns the `GET /corrections/{id}/rectifications` endpoint
+ * Builds the endpoint that sets the total grade of an attempt by hand.
+ * @param attemptId the delivered attempt, as the route carries it
+ * @returns the `POST /attempts/{attemptId}/teacher-total-grade` endpoint
  */
-export const rectificationsEndpoint = (evaluationId: string): string =>
-  `${THEORY_PATH}/corrections/${encodeURIComponent(evaluationId)}/rectifications`;
+export const teacherTotalGradeEndpoint = (attemptId: string): string =>
+  `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-total-grade`;
 
-/**
- * Builds the endpoint that sets the total grade of an evaluation.
- * @param evaluationId the evaluation (the id the `/corrections` endpoints use)
- * @returns the `POST /corrections/{id}/total-grade` endpoint
- */
-export const totalGradeEndpoint = (evaluationId: string): string =>
-  `${THEORY_PATH}/corrections/${encodeURIComponent(evaluationId)}/total-grade`;
-
-/** Where a grade change came from. Unknown values read as a generic change. */
+/** Where a grade change came from, as the back names it. Unknown values read as a generic change. */
 export type RectificationOrigin =
-  'PER_QUESTION' | 'TOTAL_ADJUSTMENT' | 'RECALCULATION' | 'INTEGRITY';
+  'RECALCULATION' | 'MANUAL_UPDATE' | 'INTEGRITY' | 'TOTAL_ADJUSTMENT';
 
-/** One integrity alert of the attempt, read in the professor's language by its code. */
+/** The origins the screen names, by its i18n key suffix. */
+export const KNOWN_RECTIFICATION_ORIGINS: readonly RectificationOrigin[] = [
+  'RECALCULATION',
+  'MANUAL_UPDATE',
+  'INTEGRITY',
+  'TOTAL_ADJUSTMENT',
+];
+
+/** How the back names the outcome of a question (`QuestionOutcome`). */
+const OUTCOME_OF: Readonly<Record<string, ReviewOutcome>> = {
+  CORRECT: 'correct',
+  PARTIAL: 'partial',
+  INCORRECT: 'incorrect',
+  PENALIZED: 'penalized',
+  PENDING: 'pending',
+};
+
+/** One integrity alert of the attempt (`IntegrityReviewDetail.Flag`), read by its code. */
 export interface TeacherIntegrityFlag {
-  /** TODO-WIRE: the wire name of the alert id; not used by this screen yet. */
-  readonly flagId?: string;
+  readonly flagId: string;
   /** The alert code, the key of `integrity.codes.<code>`. */
   readonly code: string;
-  /** TODO-WIRE: the alert status (`OPEN`, `CONTACTED`, ...). */
-  readonly status?: string | null;
+  readonly severity: string;
+  /** The alert status (`OPEN`, `CONTACTED`, ...). */
+  readonly status: string;
+  readonly createdAt: string;
+  readonly evidenceSeqs: readonly number[];
 }
 
 /** One question of the professor's view: the student's answer, the key and the points. */
 export interface TeacherReviewQuestion {
   /**
-   * TODO-WIRE: the correction of this answer, the id `POST /corrections/{id}` takes to change
-   * its points. Null when the answer has no correction (nothing to change from here).
+   * The correction of this answer, the id `POST /corrections/{id}` takes to change its points.
+   * Null when the answer is not manual (graded by the engine): it is read only from here.
    */
   readonly correctionId: string | null;
   readonly position: number;
   readonly itemVersionId: number;
   readonly statement: string;
-  readonly typeLabel: string;
   /** False when the student left the question blank; then `lines` is empty. */
   readonly answered: boolean;
   readonly lines: readonly ReviewAnswerLine[];
-  /**
-   * TODO-WIRE: the correct answer, readable. Only meaningful with `answersRevealed`; null otherwise.
-   */
-  readonly answerKey: readonly ReviewAnswerLine[] | null;
+  /** The correct answer, readable; empty when the question type has no readable key here. */
+  readonly answerKey: readonly ReviewAnswerLine[];
   readonly outcome: ReviewOutcome;
   /** Points obtained on 100, or null while nobody graded the answer. */
   readonly pointsObtained: number | null;
@@ -80,65 +95,179 @@ export interface TeacherReviewQuestion {
   readonly teacherFeedback: string | null;
 }
 
-/** The professor's view of a delivered attempt (`GET .../teacher-review`). */
-export interface TeacherAttemptReview {
-  readonly attemptId: string;
-  /** TODO-WIRE: the evaluation id, used by `total-grade` and `rectifications`. */
-  readonly evaluationId: string | null;
-  /** TODO-WIRE: the student's display name; the page falls back to a generic label. */
-  readonly studentName?: string | null;
-  /** TODO-WIRE: the status of the attempt (`GRADED`, `UNDER_REVIEW`, ...). */
-  readonly status?: string | null;
-  /** HU71: the scale grades are shown in; absent means 100. */
-  readonly gradeScale: GradeScale | null;
-  /** TODO-WIRE: whether the correct answers come in `answerKey` for this professor. */
-  readonly answersRevealed: boolean;
-  /** The grade the attempt has now, on 100, or null while there is none. */
-  readonly effectiveGrade: number | null;
-  /** True when a professor set the total by hand instead of the sum of the questions. */
-  readonly manuallyAdjusted: boolean;
-  readonly integrityFlags: readonly TeacherIntegrityFlag[];
-  readonly questions: readonly TeacherReviewQuestion[];
-}
-
-/** One entry of the history of grade changes of an evaluation. */
+/** One entry of the history of grade changes of an attempt, as the review carries it. */
 export interface GradeRectification {
-  /** TODO-WIRE: the grade before the change, on 100; null when there was none. */
+  readonly auditId: string;
+  /** The revision of the grade the change created. */
+  readonly gradeRevision: number;
+  /** The grade before the change, on 100; null when there was none. */
   readonly previousGrade: number | null;
   /** The grade after the change, on 100. */
   readonly newGrade: number;
-  /** The reason typed, or null when none was indicated (it is optional). */
+  /** The reason typed, or null when none was indicated (the standard text reads as none). */
   readonly reason: string | null;
-  /** TODO-WIRE: who made the change, as a display name. */
-  readonly professorName?: string | null;
   readonly origin: RectificationOrigin | (string & {});
-  /** TODO-WIRE: when the change was registered (ISO-8601 UTC). */
-  readonly registeredAt?: string | null;
+  /** The id of who made the change; the screen names it as the professor, never shows the id. */
+  readonly actorId: string | null;
+  /** When the change was confirmed (ISO-8601 UTC). */
+  readonly rectifiedAt: string | null;
 }
 
-/** The body of `POST /corrections/{id}/total-grade`. The reason is left out when blank. */
+/** The professor's view of a delivered attempt as the back sends it, read in camelCase. */
+export interface TeacherAttemptReviewWire {
+  readonly attemptId: string;
+  readonly status: AttemptResultStatus;
+  /** The scale grades are shown in (10 or 100). */
+  readonly gradeScale: GradeScale | null;
+  readonly answersRevealed: boolean;
+  /** The grade the attempt has now, on 100, or null while there is none. */
+  readonly effectiveGrade: number | null;
+  /** True when the last rectification is a total set by hand by a professor. */
+  readonly manuallyAdjusted: boolean;
+  readonly rectifications: readonly GradeRectificationWire[];
+  readonly integrityFlags: readonly TeacherIntegrityFlag[];
+  readonly questions: readonly TeacherReviewQuestionWire[];
+  /** One manual correction per question the professor can change, by question version. */
+  readonly corrections: readonly {
+    readonly itemVersionId: number;
+    readonly correctionId: string;
+  }[];
+}
+
+/** One question as the back sends it: the raw answer and key (free JSON) and the points. */
+export interface TeacherReviewQuestionWire {
+  readonly position: number;
+  readonly itemVersionId: number;
+  readonly statement: string;
+  readonly type: string;
+  readonly answered: boolean;
+  readonly studentResponse: unknown;
+  /** `CORRECT`, `PARTIAL`, `INCORRECT`, `PENALIZED` or `PENDING`. */
+  readonly outcome: string;
+  readonly pointsObtained: number | null;
+  readonly pointsPossible: number;
+  readonly correctAnswer: unknown;
+  readonly gradingItemVersionId: number | null;
+  readonly gradingPayload: unknown;
+  readonly gradingResponse: unknown;
+  readonly teacherFeedback: string | null;
+  readonly aiAssisted: boolean;
+}
+
+/** One rectification as the back sends it, inside the review. */
+export interface GradeRectificationWire {
+  readonly auditId: string;
+  readonly gradeRevision: number;
+  readonly previousGrade: number | null;
+  readonly newGrade: number;
+  readonly origin: string;
+  readonly reason: string | null;
+  readonly actorId: string | null;
+  readonly rectifiedAt: string | null;
+}
+
+/** The professor's view of a delivered attempt, as the screen reads it. */
+export interface TeacherAttemptReview {
+  readonly attemptId: string;
+  readonly status: AttemptResultStatus;
+  /** The scale grades are shown in; null means 100. */
+  readonly gradeScale: GradeScale | null;
+  readonly answersRevealed: boolean;
+  readonly effectiveGrade: number | null;
+  readonly manuallyAdjusted: boolean;
+  readonly integrityFlags: readonly TeacherIntegrityFlag[];
+  readonly questions: readonly TeacherReviewQuestion[];
+  readonly rectifications: readonly GradeRectification[];
+}
+
+/** The body of `POST /attempts/{id}/teacher-total-grade`. The reason is left out when blank. */
 export interface TotalGradeRequest {
-  /** The total on 100. */
+  /** The total in the scale of the questionnaire (10 or 100), up to 2 decimals. */
   readonly grade: number;
   readonly reason?: string;
 }
 
-/** What `POST /corrections/{id}/total-grade` answers. */
+/** What `POST /attempts/{id}/teacher-total-grade` answers. */
 export interface TotalGradeResponse {
   /** The grade now in force, on 100. */
   readonly grade: number;
-  /** TODO-WIRE: the revision number of the grade after the change. */
   readonly gradeRevision: number;
-  /** TODO-WIRE: the id of the audit row the change left. */
-  readonly auditId: string | number;
+  /** The audit row the change left; null when the grade was already that one. */
+  readonly auditId: string | null;
   /** False when the value sent was already the grade in force. */
   readonly changed: boolean;
 }
 
-/** The origins the screen names, by its i18n key suffix. */
-export const KNOWN_RECTIFICATION_ORIGINS: readonly RectificationOrigin[] = [
-  'PER_QUESTION',
-  'TOTAL_ADJUSTMENT',
-  'RECALCULATION',
-  'INTEGRITY',
-];
+/**
+ * The text trimmed, or null when it is missing or blank.
+ * @param value a text the back sent, if any
+ * @returns the trimmed text, or null
+ */
+const textOrNull = (value: string | null | undefined): string | null => {
+  const text = value?.trim() ?? '';
+  return text === '' ? null : text;
+};
+
+/**
+ * Turns a reason into what the screen shows: blank and the standard text both read as no reason.
+ * @param reason the reason the back sent
+ * @returns the reason typed, or null when there is none
+ */
+const reasonOf = (reason: string | null): string | null =>
+  reason === STANDARD_ADJUSTMENT_REASON ? null : textOrNull(reason);
+
+/**
+ * Builds what the professor's screen shows from the review the back sends: the readable answer and
+ * key of each question, the correction to change it by, and the history of grade changes.
+ * @param wire the review as the back sends it (camelCase after the case converter)
+ * @param i18n the translation port, read in the active language
+ * @returns the review the screen reads
+ */
+export const buildTeacherReview = (
+  wire: TeacherAttemptReviewWire,
+  i18n: I18nPort,
+): TeacherAttemptReview => {
+  const t = (key: string, params?: Record<string, string | number>): string => i18n.t(key, params);
+  const corrections = new Map(wire.corrections.map(ref => [ref.itemVersionId, ref.correctionId]));
+  return {
+    attemptId: wire.attemptId,
+    status: wire.status,
+    gradeScale: wire.gradeScale,
+    answersRevealed: wire.answersRevealed,
+    effectiveGrade: wire.effectiveGrade,
+    manuallyAdjusted: wire.manuallyAdjusted,
+    integrityFlags: wire.integrityFlags,
+    questions: wire.questions.map(question => ({
+      correctionId: corrections.get(question.itemVersionId) ?? null,
+      position: question.position,
+      itemVersionId: question.itemVersionId,
+      statement: question.statement,
+      answered: question.answered,
+      lines: question.answered
+        ? describeResponse(
+            question.type,
+            question.gradingPayload,
+            question.gradingResponse ?? question.studentResponse,
+            t,
+          )
+        : [],
+      answerKey: wire.answersRevealed
+        ? describeCriterion(question.type, question.correctAnswer, question.gradingPayload, t)
+        : [],
+      outcome: OUTCOME_OF[question.outcome] ?? 'pending',
+      pointsObtained: question.pointsObtained,
+      pointsPossible: question.pointsPossible,
+      teacherFeedback: textOrNull(question.teacherFeedback),
+    })),
+    rectifications: wire.rectifications.map(entry => ({
+      auditId: entry.auditId,
+      gradeRevision: entry.gradeRevision,
+      previousGrade: entry.previousGrade,
+      newGrade: entry.newGrade,
+      reason: reasonOf(entry.reason),
+      origin: entry.origin,
+      actorId: entry.actorId,
+      rectifiedAt: entry.rectifiedAt,
+    })),
+  };
+};

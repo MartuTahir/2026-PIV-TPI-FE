@@ -129,13 +129,17 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
       this.snapshot()?.challenge.type === 'THEORETICAL',
   );
 
-  /** Opens the professor view of one delivered attempt, keeping the course it was opened from. */
-  openTeacherReview(attemptId: string): void {
+  /**
+   * Opens the professor view of one delivered attempt, keeping the course it was opened from. The
+   * student's name travels in the navigation state, so the view does not look the student up.
+   */
+  openTeacherReview(attemptId: string, studentName: string | null): void {
     const cohortId = this.context()?.cohortId;
     void this.rectificationRouter.navigate(
       ['/challenges/theoretical/teacher/attempts', attemptId],
       {
         queryParams: { cohortId },
+        state: { studentName },
       },
     );
   }

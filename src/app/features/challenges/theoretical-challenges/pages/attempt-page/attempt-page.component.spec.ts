@@ -59,6 +59,7 @@ describe('AttemptPageComponent', () => {
     grade: null,
     submittedAt: null,
     items: [],
+    manuallyAdjusted: false,
   };
   const view = {
     contentId: 'c-1',

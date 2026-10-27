@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -34,6 +35,7 @@ import {
   KNOWN_RECTIFICATION_ORIGINS,
   TeacherAttemptReview,
   TeacherReviewQuestion,
+  buildTeacherReview,
 } from '../../data-access/teacher-attempt-review';
 import { TeacherAttemptReviewService } from '../../data-access/teacher-attempt-review.service';
 import {
@@ -70,11 +72,25 @@ interface QuestionEdits {
   }[];
 }
 
-/** The total the professor typed: its value on 100 when valid, and its error. */
+/**
+ * The total the professor typed: its value on 100 when valid (what the screen compares), the same
+ * value in the scale of the questionnaire (what the back takes), and its error.
+ */
 interface TotalEdit {
   readonly value: number | null;
+  readonly scaleValue: number | null;
   readonly error: string | null;
 }
+
+/**
+ * The student's name the tracking page passed in the navigation state.
+ * @param state the navigation state the browser keeps for the page
+ * @returns the name, or null when the state does not carry one
+ */
+export const studentNameOf = (state: unknown): string | null => {
+  const name = (state as { studentName?: unknown } | null)?.studentName;
+  return typeof name === 'string' && name.trim() !== '' ? name : null;
+};
 
 /** The line the preview shows: from and to in the scale, the difference and the approval change. */
 interface PreviewLine {
@@ -161,7 +177,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
           </h2>
           <p class="student">
             <strong>{{ 'teacherAttempt.student' | t }}:</strong>
-            {{ data.studentName || ('teacherAttempt.studentUnknown' | t) }}
+            {{ studentName || ('teacherAttempt.studentUnknown' | t) }}
             @if (data.status; as status) {
               <generic-badge tone="neutral" appearance="outline" size="sm">
                 {{ 'teacherAttempt.status.' + status | t }}
@@ -241,7 +257,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                       <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
                     }
 
-                    @if (data.answersRevealed && question.answerKey?.length) {
+                    @if (question.answerKey.length) {
                       <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
                       <ul class="lines">
                         @for (line of question.answerKey; track $index) {
@@ -382,14 +398,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
           <h2 id="teacher-history" class="section-title">
             {{ 'teacherAttempt.rectifications.title' | t }}
           </h2>
-          @if (rectifications.error()) {
-            <generic-callout tone="warning" [title]="'teacherAttempt.rectifications.loadError' | t">
-              <p>{{ 'teacherAttempt.rectifications.loadErrorText' | t }}</p>
-              <generic-button variant="ghost" (click)="rectifications.reload()">
-                {{ 'teacherAttempt.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          } @else if (rectificationList().length === 0) {
+          @if (rectificationList().length === 0) {
             <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
           } @else {
             <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
@@ -413,11 +422,11 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                     </p>
                     <p class="muted">
                       {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
-                      · {{ entry.reason || ('teacherAttempt.rectifications.noReason' | t) }}
-                      @if (entry.professorName; as name) {
-                        · {{ name }}
+                      · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                      @if (entry.actorId) {
+                        · {{ 'teacherAttempt.rectifications.actor' | t }}
                       }
-                      @if (entry.registeredAt; as date) {
+                      @if (entry.rectifiedAt; as date) {
                         ·
                         <time [attr.datetime]="date">{{ formatDate(date) }}</time>
                       }
@@ -588,23 +597,24 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Maximum length of the reason, as the back accepts it. */
   readonly reasonMaxLength = 2000;
 
-  /** The review of the attempt, reloaded when the attempt changes. */
+  /** The review of the attempt as the back sends it, reloaded when the attempt changes. */
   protected readonly review = this.reviews.review(() => this.attemptId());
 
-  /** The history of grade changes, once the review has told the evaluation. */
-  protected readonly rectifications = this.reviews.rectifications(
-    () => this.review.value()?.evaluationId,
-  );
+  /**
+   * The review the screen reads: the readable answers and keys, the corrections to change and the
+   * history of grade changes. Undefined while the review is not loaded.
+   */
+  protected readonly current = computed<TeacherAttemptReview | undefined>(() => {
+    this.i18n.lang();
+    const wire = this.review.value();
+    return wire ? buildTeacherReview(wire, this.i18n) : undefined;
+  });
 
-  /** The review, or undefined while it is not loaded. */
-  protected readonly current = computed<TeacherAttemptReview | undefined>(() =>
-    this.review.value(),
-  );
+  /** The student's name, as the tracking page passed it in the navigation state (null if it did not). */
+  protected readonly studentName = studentNameOf(inject(Location).getState());
 
   /** The scale the professor reads and enters grades in (HU71). */
-  protected readonly scale = computed<GradeScale>(() =>
-    gradeScaleOf(this.review.value()?.gradeScale),
-  );
+  protected readonly scale = computed<GradeScale>(() => gradeScaleOf(this.current()?.gradeScale));
 
   /** The points typed per question, by `itemVersionId`, exactly as the professor typed them. */
   private readonly typed = signal<Readonly<Record<number, string>>>({});
@@ -643,7 +653,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** The questions as the preview reads them, keyed by `itemVersionId`. */
   private readonly previewQuestions = computed<readonly PreviewQuestion[]>(() =>
-    (this.review.value()?.questions ?? []).map(question => ({
+    (this.current()?.questions ?? []).map(question => ({
       key: String(question.itemVersionId),
       pointsPossible: question.pointsPossible,
       pointsObtained: question.pointsObtained,
@@ -657,7 +667,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const edits: Record<string, number> = {};
     const errors: Record<number, FieldError> = {};
     const changes: { correctionId: string; points: number }[] = [];
-    for (const question of this.review.value()?.questions ?? []) {
+    for (const question of this.current()?.questions ?? []) {
       const text = typed[question.itemVersionId]?.trim() ?? '';
       if (!text) {
         continue;
@@ -687,7 +697,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly totalEdit = computed<TotalEdit>(() => {
     const text = this.typedTotal();
     if (text === null) {
-      return { value: null, error: null };
+      return { value: null, scaleValue: null, error: null };
     }
     const scale = this.scale();
     const cents = typedCents(text.trim());
@@ -695,18 +705,24 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
       return {
         value: null,
+        scaleValue: null,
         error: this.i18n.t('teacherAttempt.errors.totalRange', {
           max: formatCents(maxCents, this.i18n.locale()),
         }),
       };
     }
-    return { value: toStoredCents(cents, scale) / 100, error: null };
+    return {
+      value: toStoredCents(cents, scale) / 100,
+      // The back takes the total in the scale of the questionnaire, not on 100.
+      scaleValue: cents / 100,
+      error: null,
+    };
   });
 
   /** The total the professor sets, only when it differs from the grade in force. */
   protected readonly totalChanged = computed(() => {
     const value = this.totalEdit().value;
-    const effective = this.review.value()?.effectiveGrade;
+    const effective = this.current()?.effectiveGrade;
     if (value === null) {
       return false;
     }
@@ -746,7 +762,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** The grade in force, in the scale (what the summary shows), or null while there is none. */
   protected readonly effectiveShown = computed<number | null>(() => {
-    const effective = this.review.value()?.effectiveGrade;
+    const effective = this.current()?.effectiveGrade;
     return effective === null || effective === undefined ? null : this.scaled(effective);
   });
 
@@ -763,7 +779,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (!this.hasQuestionEdits()) {
       return null;
     }
-    const current = this.review.value();
+    const current = this.current();
     if (current?.manuallyAdjusted) {
       const shown = this.effectiveShown();
       return shown === null ? null : { from: shown, to: shown, delta: 0, passing: null };
@@ -780,14 +796,14 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (typed !== null) {
       return typed;
     }
-    const effective = this.review.value()?.effectiveGrade;
+    const effective = this.current()?.effectiveGrade;
     return effective === null || effective === undefined
       ? ''
       : formatInScale(effective, this.scale(), this.i18n.locale());
   });
 
-  /** The rectifications in the order the back sends them, or none while they are loading. */
-  protected readonly rectificationList = computed(() => this.rectifications.value() ?? []);
+  /** The rectifications in the order the back sends them, or none while the review is loading. */
+  protected readonly rectificationList = computed(() => this.current()?.rectifications ?? []);
 
   /** Error of the total field: the local range check, or the back's `grade` error. */
   protected readonly totalFieldError = computed(
@@ -853,16 +869,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * is sent when the fields are not valid. The reason is shared and optional.
    */
   protected correct(): void {
-    const current = this.review.value();
+    const current = this.current();
     if (!current || !this.canSave()) {
       return;
     }
-    const evaluationId = current.evaluationId;
-    const totalValue = this.totalChanged() ? this.totalEdit().value : null;
-    if (totalValue !== null && !evaluationId) {
-      this.saveError.set(this.i18n.t('teacherAttempt.errors.noEvaluation'));
-      return;
-    }
+    const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
     const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
       this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
@@ -874,8 +885,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     questions$
       .pipe(
         switchMap(() =>
-          totalValue !== null && evaluationId
-            ? this.reviews.setTotalGrade(evaluationId, totalValue, reasonText)
+          totalValue !== null
+            ? this.reviews.setTotalGrade(this.attemptId(), totalValue, reasonText)
             : of(null),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -951,9 +962,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     this.leavingUrl.set(null);
   }
 
-  /** Reads the review and the history again, so the page shows what the back holds now. */
+  /** Reads the review again, so the page shows what the back holds now (history included). */
   private refresh(): void {
     this.review.reload();
-    this.rectifications.reload();
   }
 }

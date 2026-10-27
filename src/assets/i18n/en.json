@@ -28656,13 +28656,12 @@
     },
     "rectifications": {
       "title": "Rectification history",
-      "loadError": "We could not load the history",
-      "loadErrorText": "The grade can still be corrected. Try again to see the rectifications.",
       "empty": "There have been no rectifications yet.",
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
+      "actor": "Teacher",
       "origin": {
-        "PER_QUESTION": "Question points",
+        "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",
         "RECALCULATION": "Recalculated",
         "INTEGRITY": "Integrity",
@@ -28674,8 +28673,7 @@
       "invalid": "Check this value.",
       "saveFailed": "We could not save the changes. Check the data and try again.",
       "pointsRange": "Points must be between -{{ max }} and {{ max }}.",
-      "totalRange": "The total grade must be between 0 and {{ max }}.",
-      "noEvaluation": "We could not identify the evaluation of this delivery. Reload the page."
+      "totalRange": "The total grade must be between 0 and {{ max }}."
     },
     "leave": {
       "title": "Leave with unapplied changes",

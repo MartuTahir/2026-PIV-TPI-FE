@@ -154,6 +154,71 @@ export const describeResponse = (
   }
 };
 
+/**
+ * Describes the correct answer of one question (its criterion, the key the professor's view sends)
+ * as readable lines, with the same labels as the student's answer. It reads the types whose key is
+ * a plain field of the criterion; any other type reads as no key to show.
+ * @param type      the question type
+ * @param criterion the criterion of the question, as the back sends it (camelCase after the converter)
+ * @param payload   the payload the question was graded with, for the option texts
+ * @param t         the translator
+ * @returns the lines of the key, empty when there is nothing readable
+ */
+export const describeCriterion = (
+  type: string,
+  criterion: unknown,
+  payload: unknown,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  if (criterion === undefined || criterion === null) {
+    return [];
+  }
+  switch (type) {
+    case 'MULTIPLE_CHOICE': {
+      const options = (payload as MultipleChoicePayload | null)?.options;
+      const many = responseField(criterion, 'correctIndexes');
+      const indexes = Array.isArray(many) ? many : [responseField(criterion, 'correctIndex')];
+      return indexes
+        .filter(index => typeof index === 'number')
+        .map(index => line(optionAt(options, index, t)));
+    }
+    case 'TRUE_FALSE': {
+      const value = responseField(criterion, 'correctValue');
+      return typeof value === 'boolean'
+        ? [line(t(value ? 'theoretical.attempt.review.true' : 'theoretical.attempt.review.false'))]
+        : [];
+    }
+    case 'SHORT_ANSWER': {
+      const answers = responseField(criterion, 'answers');
+      return Array.isArray(answers)
+        ? answers
+            .filter(
+              (answer): answer is string => typeof answer === 'string' && answer.trim() !== '',
+            )
+            .map(answer => line(answer))
+        : [];
+    }
+    case 'NUMERIC': {
+      const expected = responseField(criterion, 'expectedValue');
+      return typeof expected === 'number' ? [line(formatCalculatedValue(expected))] : [];
+    }
+    case 'MISSING_WORD': {
+      const gaps = (payload as MissingWordPayload | null)?.gaps ?? [];
+      const keys = responseField(criterion, 'gaps');
+      return Array.isArray(keys)
+        ? keys.map((gap, position) =>
+            line(
+              optionAt(gaps[position]?.options, responseField(gap, 'correctIndex'), t),
+              t('theoretical.attempt.review.gap', { number: position + 1 }),
+            ),
+          )
+        : [];
+    }
+    default:
+      return [];
+  }
+};
+
 /** A CLOZE answers blank by blank, each in the shape of its own subtype (HU40). */
 const clozeLines = (
   payload: ClozePayloadView | null,
@@ -251,7 +316,7 @@ export const buildAttemptReview = (
     submitted: result.submitted,
     grade:
       result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale, i18n.locale()) : null,
-    manuallyAdjusted: feedback?.manuallyAdjusted === true,
+    manuallyAdjusted: result.manuallyAdjusted,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     questions,

@@ -157,9 +157,6 @@ export interface AttemptResult {
   items: AttemptResultItem[];
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
-  /**
-   * TODO-WIRE (10.6): whether a professor set the grade by hand. Not confirmed by the backend on
-   * this response yet; absent or null reads as not adjusted.
-   */
-  manuallyAdjusted?: boolean | null;
+  /** True when a professor set the grade by hand (`manually_adjusted`); the breakdown stays as it was. */
+  manuallyAdjusted: boolean;
 }

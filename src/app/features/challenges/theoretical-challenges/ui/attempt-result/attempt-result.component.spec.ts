@@ -46,6 +46,7 @@ describe('AttemptResultComponent', () => {
     grade: null,
     submittedAt: null,
     items: [],
+    manuallyAdjusted: false,
     ...overrides,
   });
 
@@ -166,6 +167,16 @@ describe('AttemptResultComponent', () => {
       fixture.detectChanges();
       expect(text(host)).toContain('Tu nota: 75,00 / 100');
       expect(text(host)).not.toContain('En corrección');
+    });
+
+    it('names the grade as adjusted by the professor when the result says so (10.6)', () => {
+      expect(text(render(result('GRADED', { grade: 75, manuallyAdjusted: true })))).toContain(
+        'Nota ajustada por el profesor',
+      );
+    });
+
+    it('does not name the grade as adjusted when the professor did not set it by hand (10.6)', () => {
+      expect(text(render(GRADED))).not.toContain('Nota ajustada por el profesor');
     });
 
     it('shows the grade with two decimals', () => {

@@ -1,10 +1,10 @@
 import { GradeScale, toScaleCents } from './grade-scale';
 
 /**
- * The approval mark the preview compares against, on 100. The front has no approval rule of its
- * own for theoretical challenges: the engine owns the threshold (see `AttemptResult`). 60 is the
- * default the planning uses (the same as the practical plan). TODO-WIRE: read the threshold of the
- * content when the backend sends it; until then every content uses this one.
+ * The approval mark the preview compares against, on 100. The engine owns the threshold: the front
+ * has no approval rule of its own for theoretical challenges (see `AttemptResult`), and 60 is the
+ * default the planning uses (the same as the practical plan). The impact preview may send an
+ * optional `pass_threshold`; it does not apply to this screen, which keeps this constant.
  */
 export const PASSING_GRADE_ON_100 = 60;
 

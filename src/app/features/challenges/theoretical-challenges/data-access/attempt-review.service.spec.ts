@@ -27,6 +27,7 @@ describe('AttemptReviewService', () => {
     grade: 100,
     submittedAt: '2026-10-20T10:01:00Z',
     items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+    manuallyAdjusted: false,
   };
   let views: Subject<StudentContent>;
   let results: Subject<AttemptResult>;

@@ -284,8 +284,8 @@ export class AttemptResultComponent {
       : null;
   });
 
-  /** TODO-WIRE (10.6): the professor set the grade by hand; the detail per question still shows. */
-  readonly manuallyAdjusted = computed(() => this.result().manuallyAdjusted === true);
+  /** The professor set the grade by hand; the detail per question still shows. */
+  readonly manuallyAdjusted = computed(() => this.result().manuallyAdjusted);
 
   /** The scale of the content: the grade and the points arrive on 100 (HU71). */
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
