@@ -176,13 +176,17 @@ export class ChallengesService {
    * Reactive identity and lifecycle lookup for a single challenge.
    * Academic content (title, instructions, material) must be read from the
    * version history or the list, never from this endpoint.
+   *
+   * @param idFn Resolves the challenge UUID, or undefined while there is none.
+   * @param context Optional request context, e.g. `inlineErrors()` when the page shows the failure.
    */
   getChallengeResource(
     idFn: () => string | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeCatalog | undefined> {
     return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
-      return id ? `${this.endpoint}/${id}` : undefined;
+      return id ? { url: `${this.endpoint}/${id}`, context } : undefined;
     });
   }
 
