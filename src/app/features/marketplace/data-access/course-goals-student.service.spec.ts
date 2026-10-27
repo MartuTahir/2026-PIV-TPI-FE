@@ -141,6 +141,8 @@ describe('CourseGoalsStudentService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42`);
     expect(req.request.method).toBe('GET');
+    // The goal page shows its own error callout.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       goal_id: 42,
       title: 'Meta Proyector',
@@ -195,6 +197,8 @@ describe('CourseGoalsStudentService', () => {
     const req = http.expectOne(`${BASE_URL}/42/contributions`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ amount: 200, idempotency_key: 'key-1' });
+    // The contribution status explains a refusal next to the form.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(
       {
         contribution_id: 7,
