@@ -6869,6 +6869,10 @@
           "noPrizesError": "The chest needs at least one prize."
         },
         "list": {
+          "countOne": "1 chest",
+          "countMany": "{{ count }} chests",
+          "prizesCountOne": "1 prize",
+          "prizesCountMany": "{{ count }} prizes",
           "searchPlaceholder": "Search by name...",
           "searchLabel": "Search chests",
           "statusLabel": "Status",

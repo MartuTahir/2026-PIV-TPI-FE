@@ -214,6 +214,7 @@ export class ChestFormComponent {
   // Calculate live prize probabilities
   protected readonly prizeProbabilities = computed<Record<number, string>>(() => {
     const list = this.prizes();
+    const locale = this.i18n.locale();
     const weights: ChestRarityWeights = {
       common: Math.max(0, this.weightCommon() || 0),
       rare: Math.max(0, this.weightRare() || 0),
@@ -239,7 +240,7 @@ export class ChestFormComponent {
     const result: Record<number, string> = {};
     if (activeWeight === 0) {
       for (const p of list) {
-        result[p.id] = formatProbability(0);
+        result[p.id] = formatProbability(0, locale);
       }
       return result;
     }
@@ -260,7 +261,7 @@ export class ChestFormComponent {
 
       const count = counts[p.rarity];
       const prob = count > 0 ? (rarityWeight / activeWeight / count) * 100 : 0;
-      result[p.id] = formatProbability(prob);
+      result[p.id] = formatProbability(prob, locale);
     }
 
     return result;

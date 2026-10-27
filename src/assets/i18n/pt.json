@@ -6869,6 +6869,10 @@
           "noPrizesError": "O baú precisa de pelo menos um prêmio."
         },
         "list": {
+          "countOne": "1 baú",
+          "countMany": "{{ count }} baús",
+          "prizesCountOne": "1 prêmio",
+          "prizesCountMany": "{{ count }} prêmios",
           "searchPlaceholder": "Buscar por nome...",
           "searchLabel": "Buscar baús",
           "statusLabel": "Status",

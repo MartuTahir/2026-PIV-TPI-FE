@@ -6869,6 +6869,10 @@
           "noPrizesError": "El cofre necesita al menos un premio."
         },
         "list": {
+          "countOne": "1 cofre",
+          "countMany": "{{ count }} cofres",
+          "prizesCountOne": "1 premio",
+          "prizesCountMany": "{{ count }} premios",
           "searchPlaceholder": "Buscar por nombre...",
           "searchLabel": "Buscar cofres",
           "statusLabel": "Estado",
