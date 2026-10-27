@@ -16,27 +16,21 @@
   <generic-callout tone="info" [title]="'inventoryRm.blocked.notStudentTitle' | t">
     <p>{{ 'inventoryRm.blocked.notStudentBody' | t }}</p>
   </generic-callout>
-} @else if (loading()) {
+} @else if (notEnrolled()) {
+  <generic-callout tone="warning" [title]="'inventoryRm.error.notEnrolledTitle' | t">
+    <p>{{ 'inventoryRm.error.notEnrolledBody' | t }}</p>
+  </generic-callout>
+} @else if (loadError(); as failure) {
+  <app-accounting-load-error [error]="failure" (retry)="reload()" />
+} @else if (course(); as loaded) {
+  <app-economy-inventory
+    [course]="loaded"
+    [saving]="saving()"
+    [saveError]="saveError()"
+    (selectionChange)="saveEquipment($event)"
+  />
+} @else {
   <div class="loading" aria-busy="true">
     <generic-spinner size="lg" [label]="'inventoryRm.loading' | t" />
   </div>
-} @else if (errorCopy(); as copy) {
-  <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">
-    <p>{{ copy.body | t }}</p>
-    @if (copy.retryable) {
-      <generic-button variant="ghost" size="sm" (click)="load()">
-        {{ 'inventoryRm.pageRetry' | t }}
-      </generic-button>
-    }
-  </generic-callout>
-} @else if (view(); as v) {
-  <app-inventory-hud
-    [view]="v"
-    [maxLives]="maxLives()"
-    [saving]="saving()"
-    [savesEnded]="savesEnded()"
-    [equipError]="equipError()"
-    (refresh)="load()"
-    (equip)="equip($event)"
-  />
 }

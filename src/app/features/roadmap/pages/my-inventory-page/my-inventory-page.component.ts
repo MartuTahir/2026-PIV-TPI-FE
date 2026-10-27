@@ -4,83 +4,66 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map, of, switchMap } from 'rxjs';
 
-import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
+  toAccountingLoadError,
 } from '../../../accounting/data-access/accounting-error';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import { roadmapFailureStatus } from '../../data-access/load-failure';
-import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import {
-  equippedIds,
-  onTopOfEquipped,
-  withEquipped,
-} from '../../data-access/inventory/inventory-equipment';
-import {
-  InventoryApiError,
-  inventoryErrorKindFor,
-} from '../../data-access/inventory/inventory-error';
-import { INVENTORY_ERROR_COPY } from '../../ui/inventory-hud/inventory-error-copy';
-import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
+import type { BackendEquipSelectionItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
+import { AccountingLoadErrorComponent } from '../../../accounting/ui/accounting-load-error/accounting-load-error.component';
+import { EconomyInventoryComponent } from '../../../accounting/ui/economy-inventory/economy-inventory.component';
 
 /**
- * Student inventory screen (T-40.3, HU-40). Container: owns the port call and
- * the three top-level states (loading / error / loaded) and delegates the rendered
- * view to `app-inventory-hud`, which owns the empty state because it owns the list.
+ * Student inventory screen of Roadmap, opened from the inventory button of the worlds map.
  *
- * The course travels in the `?course=` query param (same convention as the
- * accounting inventory page); the route itself carries no course segment.
- * Without it, or outside a student session, the page does not call the port: it explains
- * what is missing (a course to choose, a student account) instead of a load error that a
- * retry could never fix.
+ * It shows the same backpack as the wallet (`app-economy-inventory`): the items the student
+ * has and the rows of slots where they are equipped, so the student sees one inventory
+ * wherever they open it and does not leave Roadmap to equip before a challenge. The data and
+ * the save are the wallet's too: the accounting of the course from Accounting
+ * (`CourseAccountingService`) and `PUT .../me/items/equipped` with the whole selection, each
+ * unit with its row.
  *
- * The maximum lives of the course is not part of the inventory the port returns, so the page
- * asks Accounting for it (`maxLives` of the own account). If that call fails the HUD shows the
- * current lives without a maximum: the inventory itself is still worth showing.
- *
- * The student equips from here too. The HUD hands over the selection and the page saves it
- * through Accounting (`PUT .../me/items/equipped`, which replaces everything that is equipped).
- * Because of that replacement, the save is not built from the Roadmap read, which may be old or
- * may miss what was equipped from another tab: the page first reads what Accounting has equipped
- * now and applies on top of it only what the student changed here (see `onTopOfEquipped`).
- * After a save it shows what Accounting answers is equipped and does not read the inventory
- * again, since the Roadmap read could still hold the previous state. A failed save, or a team
- * that no longer fits the backpack, reads it again to show what is really equipped.
+ * The course travels in the `?course=` query param (same convention as the accounting
+ * inventory page); the route itself carries no course segment. Without it, or outside a
+ * student session, the page asks for nothing: it explains what is missing (a course to
+ * choose, a student account) instead of a load error that a retry could never fix.
  */
 @Component({
   selector: 'app-my-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
-    InventoryHudComponent,
+    AccountingLoadErrorComponent,
+    EconomyInventoryComponent,
     TPipe,
   ],
   templateUrl: './my-inventory-page.component.html',
   styleUrl: './my-inventory-page.component.css',
 })
 export class MyInventoryPageComponent {
-  private readonly data = inject(InventoryDataPort);
+  private readonly data = inject(CourseAccountingService);
+  private readonly api = inject(AccountingApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
-  private readonly accounting = inject(AccountingApiService);
   private readonly destroyRef = inject(DestroyRef);
 
   /**
-   * Same rule as the world HUD: only a real student session reads the endpoint.
+   * Same rule as the world HUD: only a real student session reads the backpack.
    * Any other role gets a 403 from the backend, where "not enrolled" would be a lie.
    */
   protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
@@ -92,111 +75,66 @@ export class MyInventoryPageComponent {
   protected readonly blocked = computed(() =>
     !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );
-  private readonly inventory = this.data.inventoryResource(() =>
+
+  /** Accounting of the course, as the wallet reads it; nothing is asked while blocked. */
+  private readonly accounting = this.data.courseAccounting(() =>
     this.blocked() ? undefined : this.courseId(),
   );
-  protected readonly loading = computed(() => !this.blocked() && this.inventory.isLoading());
-  protected readonly view = computed(() =>
-    !this.blocked() && this.inventory.hasValue() ? this.inventory.value() : undefined,
+  protected readonly course = this.accounting.value;
+  /** The courses are read and the one in the link is not among them: nothing would ever load. */
+  protected readonly notEnrolled = computed(
+    () =>
+      !this.blocked() &&
+      this.data.enrollments.hasValue() &&
+      !this.data.courses().some(course => course.courseId === this.courseId()),
   );
-  protected readonly errorCopy = computed(() => {
-    if (this.blocked()) return undefined;
-    const error = this.inventory.error();
-    if (!error) return undefined;
-    const status = roadmapFailureStatus(error) ?? 0;
-    const kind = error instanceof InventoryApiError ? error.kind : inventoryErrorKindFor(status);
-    return INVENTORY_ERROR_COPY[kind];
+  /** Why the backpack could not be read: no account yet, forbidden or unavailable. */
+  protected readonly loadError = computed(() => {
+    const error = this.accounting.error() ?? this.data.enrollments.error();
+    return error ? toAccountingLoadError(error) : undefined;
   });
-
-  /**
-   * The own account in Accounting, for the maximum lives. Its failure is not shown on purpose:
-   * the inventory is worth showing without the maximum, and the HUD then drops it.
-   */
-  private readonly account = this.accounting.myAccountResource(() =>
-    this.blocked() ? undefined : this.courseId(),
-  );
-
-  /** Maximum lives of the course, or `null` while Accounting has not said it or says nonsense. */
-  protected readonly maxLives = computed(() => {
-    const max = !this.blocked() && this.account.hasValue() ? this.account.value()?.maxLives : null;
-    return typeof max === 'number' && Number.isInteger(max) && max > 0 ? max : null;
-  });
-
-  private readonly _saving = signal(false);
-  private readonly _equipError = signal<string | null>(null);
-
-  private readonly _savesEnded = signal(0);
 
   /** True while the equipment is being saved. */
-  protected readonly saving = this._saving.asReadonly();
+  protected readonly saving = signal(false);
+  /** Message key of the last save that did not go through; cleared when the course changes. */
+  protected readonly saveError = linkedSignal<string, string | null>({
+    source: () => this.courseId(),
+    computation: () => null,
+  });
 
-  /** Saves that have ended, whatever each answered: the HUD starts its picks again after each. */
-  protected readonly savesEnded = this._savesEnded.asReadonly();
-
-  /** Dictionary key of why the last save did not work, or `null`. */
-  protected readonly equipError = this._equipError.asReadonly();
-
-  protected load(): void {
-    this.inventory.reload();
+  protected reload(): void {
+    this.data.enrollments.reload();
+    this.accounting.reload();
   }
 
   /**
-   * Saves the selection on top of what Accounting has equipped right now, so a save never
-   * unequips what the student did not touch here. Units Accounting rejected are said in a
-   * message and stay as Accounting has them; a failed save is never retried here, the student
-   * decides.
+   * Saves the whole selection of the backpack, each unit with its row, like the wallet does.
+   * The answer says which units are equipped now and in which row; rejected ones go back to
+   * their group with a message. A failed save reads the inventory again.
    */
-  protected equip(itemInstanceIds: readonly string[]): void {
+  protected saveEquipment(items: BackendEquipSelectionItem[]): void {
     const courseId = this.courseId();
-    const view = this.view();
-    if (!courseId || this.blocked() || !view || this._saving()) return;
-    const shown = equippedIds(view.items);
-    const selection = new Set(itemInstanceIds);
-    this._saving.set(true);
-    this._equipError.set(null);
-    this.accounting
-      .getMyItems(courseId)
-      .pipe(
-        switchMap(fresh => {
-          const next = onTopOfEquipped(fresh.items, shown, selection);
-          return next.fits
-            ? this.accounting
-                .replaceMyEquipment(courseId, next.items)
-                .pipe(map(result => ({ result, gone: next.gone })))
-            : of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    if (!courseId || this.blocked()) return;
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.api
+      .replaceMyEquipment(courseId, items)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: saved => {
-          this._saving.set(false);
-          this._savesEnded.update(count => count + 1);
-          // The student moved to another course while this one was saving: its answer is not
-          // about what is on screen now.
+        next: result => {
+          this.saving.set(false);
+          // The student moved to another course while this one was saving.
           if (this.courseId() !== courseId) return;
-          if (!saved) {
-            // Something was equipped elsewhere meanwhile and the team no longer fits.
-            this._equipError.set('inventoryRm.equipTooMany');
-            this.load();
-            return;
+          if (result.rejected.length > 0) {
+            this.saveError.set(equipmentRejectionKey(result.rejected));
           }
-          if (saved.result.rejected.length > 0) {
-            this._equipError.set(equipmentRejectionKey(saved.result.rejected));
-          } else if (saved.gone > 0) {
-            this._equipError.set('inventoryRm.equipSomeGone');
-          }
-          this.inventory.update(current =>
-            current
-              ? { ...current, items: withEquipped(current.items, saved.result.items) }
-              : current,
-          );
+          this.accounting.applyEquipped(result.items);
         },
         error: (error: unknown) => {
-          this._saving.set(false);
-          this._savesEnded.update(count => count + 1);
+          this.saving.set(false);
           if (this.courseId() !== courseId) return;
-          this._equipError.set(equipmentSaveErrorKey(error));
-          this.load();
+          this.saveError.set(equipmentSaveErrorKey(error));
+          this.accounting.reloadItems();
         },
       });
   }
