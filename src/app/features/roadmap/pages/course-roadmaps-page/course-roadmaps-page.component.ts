@@ -16,7 +16,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
 import { concat, last, map, type Observable } from 'rxjs';
 
@@ -100,7 +100,6 @@ const GROUP_ERRORS = new Set([
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CourseRoadmapsListComponent,
-    RouterLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,

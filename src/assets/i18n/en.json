@@ -27788,7 +27788,6 @@
     "title": "Configure roadmaps",
     "lead": "Choose who can see each roadmap in the course.",
     "back": "Back to roadmaps",
-    "open": "Configure roadmaps",
     "noGroupsTitle": "There are no groups yet",
     "noGroupsBody": "You can create a shared roadmap and add groups later.",
     "groupsLink": "Go to Groups",
