@@ -228,7 +228,7 @@ export class StudentAttemptsService {
             return of<ChallengeCourseAssignment[]>(parsed);
           }
 
-          return this.coursesService.getMyCohorts().pipe(
+          return this.coursesService.getMyCohorts(undefined, undefined, { quiet: true }).pipe(
             map(cohorts => {
               const nameMap = new Map<string, string>();
               for (const cohort of cohorts) {
@@ -343,7 +343,7 @@ export class StudentAttemptsService {
     return from(studentIds).pipe(
       mergeMap(
         studentId =>
-          this.profileService.getPublicProfile(studentId).pipe(
+          this.profileService.getPublicProfile(studentId, { quiet: true }).pipe(
             map((profile): [string, PublicProfile | null] => [studentId, profile]),
             catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
           ),

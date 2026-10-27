@@ -437,7 +437,7 @@ export class ChallengeStudentAttemptsPageComponent {
       if (assigned?.courseName?.trim()) {
         this.courseName.set(assigned.courseName.trim());
       }
-      const subscription = this.coursesService.getCohortById(cId).subscribe({
+      const subscription = this.coursesService.getCohortById(cId, { quiet: true }).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
           this.courseName.set(cohortDisplayName(detail).trim() || fallbackCourseName);
