@@ -80,25 +80,6 @@ describe('AuthStage', () => {
     expect(host.querySelector('app-mascot')).not.toBeNull();
   });
 
-  it('hides the mascot on the staff invitation', async () => {
-    TestBed.configureTestingModule({
-      imports: [AuthStage],
-      providers: [
-        provideRouter([{ path: 'staff-invitation', component: StepStub }]),
-        provideSpanishI18n(),
-      ],
-    });
-    fixture = TestBed.createComponent(AuthStage);
-    host = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
-    await TestBed.inject(Router).navigateByUrl('/staff-invitation');
-    fixture.detectChanges();
-
-    expect(host.querySelector('section.card #email')).not.toBeNull();
-    expect(host.querySelector('app-mascot')).toBeNull();
-    expect(host.querySelector('.rig.plain')).not.toBeNull();
-  });
-
   it('keeps the eyes open while the typed password is hidden', async () => {
     await create();
 

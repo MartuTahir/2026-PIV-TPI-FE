@@ -127,7 +127,7 @@
         </div>
         <p class="hint">{{ 'auth.staffInvitation.photoHint' | t }}</p>
         @if (photoError()) {
-          <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
+          <generic-callout tone="danger">{{ photoError() }}</generic-callout>
         }
       </fieldset>
 
