@@ -62,6 +62,7 @@ describe('WorldsComponent (island map)', () => {
     localStorage.clear();
     sessionStorage.clear();
     routeRoadmapId = null;
+    routeGroupId = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -73,6 +74,7 @@ describe('WorldsComponent (island map)', () => {
   // Course id in the simulated route; a test can change it before the page is created.
   let routeCourseId = COURSE_SEED_ID;
   let routeRoadmapId: string | null = null;
+  let routeGroupId: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -119,7 +121,8 @@ describe('WorldsComponent (island map)', () => {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
               },
               queryParamMap: {
-                get: (k: string): string | null => (k === 'roadmap' ? routeRoadmapId : null),
+                get: (k: string): string | null =>
+                  k === 'roadmap' ? routeRoadmapId : k === 'group' ? routeGroupId : null,
               },
             },
           },
@@ -173,6 +176,20 @@ describe('WorldsComponent (island map)', () => {
         '.worlds-hud-right app-inventory-link a',
       );
     }
+
+    it('passes the current roadmap/group context to the inventory entry', async () => {
+      routeRoadmapId = 'r-2';
+      routeGroupId = 'g-1';
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const href = inventoryLink(fixture)!.getAttribute('href')!;
+      expect(TestBed.inject(Router).parseUrl(href).queryParams).toEqual({
+        course: COURSE_SEED_ID,
+        roadmap: 'r-2',
+        group: 'g-1',
+      });
+    });
 
     it('lets a student open the inventory of this course without typing the address', async () => {
       const fixture = await create();

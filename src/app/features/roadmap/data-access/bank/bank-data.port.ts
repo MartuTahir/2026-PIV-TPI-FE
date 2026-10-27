@@ -15,7 +15,7 @@ export abstract class BankDataPort {
   /** Consolidated total XP of the student (the source of truth is the Bank, not the front). */
   abstract getXP(studentId: string, courseCohortId: string): Observable<number>;
 
-  /** Current lives of the student (max PAR-12 = 3). */
+  /** Current lives of the student; the effective maximum depends on the course. */
   abstract getLives(studentId: string, courseCohortId: string): Observable<number>;
 
   /** Life purchase: deducts coins (PAR-06: 300) and returns 1 life. */

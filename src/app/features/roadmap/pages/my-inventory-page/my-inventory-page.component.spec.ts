@@ -181,6 +181,52 @@ describe('MyInventoryPageComponent', () => {
     return fixture;
   }
 
+  it('returns the student to the archipelago of the inventory course', async () => {
+    const fixture = await render();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe(`/roadmap/play/${ROUTED_COURSE_ID}`);
+  });
+
+  it('preserves roadmap/group selection on return and ignores arbitrary destinations', async () => {
+    const fixture = await render();
+    queryParams.next(
+      convertToParamMap({
+        course: ROUTED_COURSE_ID,
+        roadmap: 'r-2',
+        group: 'g-2',
+        returnTo: 'https://outside.invalid',
+      }),
+    );
+    await settle(fixture);
+    const href = (fixture.nativeElement as HTMLElement)
+      .querySelector('.bar a')!
+      .getAttribute('href')!;
+    expect(href).toBe(`/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    expect(href).not.toContain('outside.invalid');
+  });
+
+  it('updates the return course when the same inventory page changes course', async () => {
+    const fixture = await render();
+    queryParams.next(convertToParamMap({ course: 'cohort-next' }));
+    await settle(fixture);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe('/roadmap/play/cohort-next');
+  });
+
+  it.each(['no-course', 'not-student'] as const)(
+    'returns %s sessions to course selection',
+    async state => {
+      if (state === 'no-course') routeCourseId = null;
+      else sessionRole = 'teacher';
+      const fixture = await render();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe('/courses');
+    },
+  );
+
   function text(fixture: ComponentFixture<MyInventoryPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
@@ -26,7 +26,7 @@ export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
         size="sm"
         class="inventory-link"
         [routerLink]="inventoryPath"
-        [queryParams]="{ course: courseId() }"
+        [queryParams]="inventoryQuery()"
       >
         <generic-icon name="bag" [size]="18" />
         <span>{{ 'inventoryLink.label' | t }}</span>
@@ -38,5 +38,16 @@ export class InventoryLinkComponent {
   /** Cohort id of the course whose inventory opens; the `course` query param of the page. */
   readonly courseId = input.required<string>();
 
+  /** Explicit world selection to restore on return; arbitrary return URLs are not accepted. */
+  readonly worldContext = input<{ roadmap?: string; group?: string }>();
+
+  protected readonly inventoryQuery = computed(() => {
+    const context = this.worldContext();
+    return {
+      course: this.courseId(),
+      ...(context?.roadmap ? { roadmap: context.roadmap } : {}),
+      ...(context?.group ? { group: context.group } : {}),
+    };
+  });
   protected readonly inventoryPath = STUDENT_INVENTORY_PATH;
 }

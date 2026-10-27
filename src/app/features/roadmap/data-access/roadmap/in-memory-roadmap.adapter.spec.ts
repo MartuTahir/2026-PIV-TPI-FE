@@ -41,6 +41,16 @@ describe('InMemoryRoadmapAdapter', () => {
     localStorage.clear();
   });
 
+  it.each([5, 7])(
+    'keeps an authoritative life balance of %s without imposing a maximum of three',
+    async lives => {
+      const progress = await firstValueFrom(
+        adapter.registerProgress('stu-01', COURSE_SEED_ID, 0, undefined, lives),
+      );
+      expect(progress.currentLives).toBe(lives);
+    },
+  );
+
   describe('one roadmap per course', () => {
     it('keeps serving the seed course as before', () => {
       expect(seed.courseCohortId).toBe(COURSE_SEED_ID);

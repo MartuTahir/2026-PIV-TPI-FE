@@ -165,7 +165,7 @@ function supportsWebgl(): boolean {
               }
             </div>
             @if (studentSession()) {
-              <app-inventory-link [courseId]="courseId" />
+              <app-inventory-link [courseId]="courseId" [worldContext]="unitQuery()" />
             }
           </div>
         </header>

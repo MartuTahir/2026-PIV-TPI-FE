@@ -62,6 +62,28 @@ describe('InventoryLinkComponent', () => {
       expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-9');
     });
 
+    it('carries only the explicit roadmap and group selection', () => {
+      render('cohort-7');
+      fixture.componentRef.setInput('worldContext', {
+        roadmap: 'r-2',
+        group: 'g-1',
+        returnTo: 'https://outside.invalid',
+        course: 'wrong',
+      });
+      fixture.detectChanges();
+      const url = TestBed.inject(Router).parseUrl(link()!.getAttribute('href')!);
+      expect(url.queryParams).toEqual({ course: 'cohort-7', roadmap: 'r-2', group: 'g-1' });
+    });
+
+    it('removes an old selection when the consumer returns to the primary roadmap', () => {
+      render('cohort-7');
+      fixture.componentRef.setInput('worldContext', { roadmap: 'r-2', group: 'g-1' });
+      fixture.detectChanges();
+      fixture.componentRef.setInput('worldContext', undefined);
+      fixture.detectChanges();
+      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
+    });
+
     it('navigates to the inventory of that course when activated', async () => {
       render('cohort-7');
 

@@ -89,6 +89,15 @@ export class MyInventoryPageComponent {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : signal(this.route.snapshot.queryParamMap);
   private readonly courseId = computed(() => this.queryParams().get('course') ?? '');
+  protected readonly backLink = computed(() =>
+    this.isStudentSession() && this.courseId() ? ['/roadmap/play', this.courseId()] : ['/courses'],
+  );
+  protected readonly backQuery = computed(() => {
+    if (!this.isStudentSession() || !this.courseId()) return undefined;
+    const roadmap = this.queryParams().get('roadmap');
+    const group = this.queryParams().get('group');
+    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
+  });
   protected readonly blocked = computed(() =>
     !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );
