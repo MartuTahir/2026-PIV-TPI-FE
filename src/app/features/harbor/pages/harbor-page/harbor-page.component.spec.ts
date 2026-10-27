@@ -186,7 +186,7 @@ describe('HarborPageComponent', () => {
 
     const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
       ?.componentInstance as HarborAvatarHudComponent;
-    hud.closed.emit();
+    hud.ready.emit();
     fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
   });
@@ -304,7 +304,7 @@ describe('HarborPageComponent avatar HUD', () => {
     hud.categoryFocus.emit('pet');
     expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
 
-    hud.closed.emit();
+    hud.ready.emit();
     fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.editorMode()).toBe(false);
