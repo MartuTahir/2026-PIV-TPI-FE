@@ -1,10 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -50,7 +50,10 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load('co-1').subscribe();
 
-    expect(get).toHaveBeenCalledWith(coursePetEndpoint('co-1'));
+    expect(get).toHaveBeenCalledWith(coursePetEndpoint('co-1'), expect.anything());
+    // Decoration: a failure must not toast in the middle of an attempt.
+    const [, options] = get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(coursePetEndpoint('co-1')).toBe('/roadmap/courses/co-1/students/me/pet');
     expect(pets.pet()).toEqual({ kind: 'PENGUIN' });
   });
@@ -61,7 +64,7 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load(null).subscribe();
 
-    expect(get).toHaveBeenCalledWith(GLOBAL_PET_ENDPOINT);
+    expect(get).toHaveBeenCalledWith(GLOBAL_PET_ENDPOINT, expect.anything());
     expect(pets.pet()).toEqual({ kind: 'FOX' });
   });
 

@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, map, of } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -81,8 +81,11 @@ export class ChallengeWorldService {
     return defer(() => {
       this.current.set(DEFAULT_WORLD);
       if (!challengeId) return of(null);
+      // Decoration: a failure keeps the meadow, so it raises no global toast during an attempt.
       return this.http
-        .get<ApiResponse<ChallengeWorldResponse>>(challengeWorldEndpoint(challengeId))
+        .get<ApiResponse<ChallengeWorldResponse>>(challengeWorldEndpoint(challengeId), {
+          context: skipErrorToast(),
+        })
         .pipe(
           map(({ data: response }) => {
             // Roadmap names its biomes in capitals; a stray space or case must not lose the scene.
