@@ -7078,6 +7078,18 @@
       "sent": "Você enviou uma solicitação para {{ name }}",
       "empty": "Não há participantes com esse nome."
     },
+    "firstMessage": {
+      "title": "Escreva para {{ name }}",
+      "hint": "Chega como solicitação. Quando a pessoa aceitar, vocês poderão continuar conversando.",
+      "label": "Primeira mensagem",
+      "placeholder": "Olá, posso te perguntar uma coisa?",
+      "errorTitle": "Não foi possível enviar",
+      "cancel": "Cancelar",
+      "send": "Enviar solicitação",
+      "errors": {
+        "generic": "Não conseguimos enviar a solicitação. Tente novamente em instantes."
+      }
+    },
     "difusion": {
       "sent": "Você enviou a mensagem a {{ count }} pessoas",
       "sendFailed": "Não conseguimos enviar a mensagem da difusão. Verifique a conexão e tente de novo: o texto continua no campo.",

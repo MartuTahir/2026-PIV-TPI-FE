@@ -7078,6 +7078,18 @@
       "sent": "Le enviaste una solicitud a {{ name }}",
       "empty": "No hay participantes con ese nombre."
     },
+    "firstMessage": {
+      "title": "Escribile a {{ name }}",
+      "hint": "Le llega como solicitud. Cuando la acepte, van a poder seguir hablando.",
+      "label": "Primer mensaje",
+      "placeholder": "Hola, ¿te puedo consultar algo?",
+      "errorTitle": "No se pudo enviar",
+      "cancel": "Cancelar",
+      "send": "Enviar solicitud",
+      "errors": {
+        "generic": "No pudimos enviar la solicitud. Probá de nuevo en un rato."
+      }
+    },
     "difusion": {
       "sent": "Enviaste el mensaje a {{ count }} personas",
       "sendFailed": "No pudimos enviar el mensaje de la difusión. Revisá la conexión y probá de nuevo: el texto sigue en el campo.",
