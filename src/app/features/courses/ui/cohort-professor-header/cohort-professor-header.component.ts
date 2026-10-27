@@ -13,12 +13,15 @@ import {
   GenericButton,
   GenericDropdown,
   GenericIcon,
+  type GenericIconName,
   GenericMenuItem,
+  type Tone,
 } from '@2026-p4-fe/ui';
 
 import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { StatusFamily, statusView } from '../../../../core/ui/status/status-tone';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -36,27 +39,32 @@ import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips
 interface StatusConfig {
   /** i18n key of the status label. */
   label: string;
-  tone: 'green' | 'gold' | 'neutral';
-  icon: 'check' | 'clock' | 'folder';
+  tone: Tone;
+  icon: GenericIconName;
 }
 
-const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
-  ACTIVE: {
-    label: 'courses.status.ACTIVE',
-    tone: 'green',
-    icon: 'check',
-  },
-  DRAFT: {
-    label: 'courses.status.DRAFT',
-    tone: 'gold',
-    icon: 'clock',
-  },
-  ARCHIVED: {
-    label: 'courses.status.ARCHIVED',
-    tone: 'neutral',
-    icon: 'folder',
-  },
+/** Each lifecycle status as one of the status families shared by every feature. */
+const STATUS_FAMILY: Record<CohortStatus, StatusFamily> = {
+  ACTIVE: 'done',
+  DRAFT: 'attention',
+  ARCHIVED: 'idle',
 };
+
+/** Icon of a family whose shared view has none (idle), so the state is not told by color. */
+const FALLBACK_ICON: Record<CohortStatus, GenericIconName> = {
+  ACTIVE: 'check',
+  DRAFT: 'clock',
+  ARCHIVED: 'folder',
+};
+
+function statusConfig(status: CohortStatus): StatusConfig {
+  const view = statusView(STATUS_FAMILY[status]);
+  return {
+    label: `courses.status.${status}`,
+    tone: view.tone,
+    icon: view.icon ?? FALLBACK_ICON[status],
+  };
+}
 
 /**
  * Presentational header component for the professor and student cohort layout.
@@ -131,7 +139,8 @@ export class CohortProfessorHeaderComponent {
   });
 
   readonly statusInfo = computed<StatusConfig>(() => {
-    return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.ACTIVE;
+    const status = this.cohort().status;
+    return statusConfig(status in STATUS_FAMILY ? status : 'ACTIVE');
   });
 
   readonly formattedStartDate = computed<string>(() => {
