@@ -10647,6 +10647,7 @@
           "button": "Create parameter",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",
+          "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
           "forbidden": "You do not have permissions to create parameter definitions.",
           "conflict": "A parameter definition with this key already exists.",

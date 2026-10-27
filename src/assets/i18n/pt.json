@@ -10608,6 +10608,7 @@
           "button": "Criar parâmetro",
           "title": "Novo parâmetro",
           "subtitle": "Escolha um ajuste e o valor com que ele vai começar.",
+          "discardMessage": "Se você sair agora, o que preencheu nas três etapas será perdido. Para criar o parâmetro, volte ao formulário e pressione “Criar parâmetro”.",
           "errorTitle": "Não foi possível criar o parâmetro",
           "forbidden": "Você não tem permissão para criar definições de parâmetros.",
           "conflict": "Já existe uma definição de parâmetro com esta chave.",

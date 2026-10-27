@@ -11,6 +11,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -20,6 +21,7 @@ import {
   GenericCheckbox,
   GenericCombobox,
   GenericComboboxOption,
+  GenericConfirmModal,
   GenericDataList,
   GenericDrawer,
   GenericInput,
@@ -92,6 +94,7 @@ function stringifyDefaultValue(value: unknown): string {
     GenericCallout,
     GenericCheckbox,
     GenericCombobox,
+    GenericConfirmModal,
     GenericDataList,
     GenericDrawer,
     GenericInput,
@@ -132,6 +135,11 @@ export class ParameterCreateDrawerComponent {
   readonly retryCapabilities = output<void>();
 
   readonly currentStep = signal<number>(0);
+
+  private readonly drawer = viewChild.required(GenericDrawer);
+
+  /** The "leave without saving?" question is open. */
+  readonly confirmingDiscard = signal(false);
 
   readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
 
@@ -343,6 +351,32 @@ export class ParameterCreateDrawerComponent {
   readonly maxItems = signal('');
 
   readonly touched = signal(false);
+
+  /** Something was typed or picked in the three steps that closing the drawer would lose. */
+  readonly hasUnsavedWork = computed(
+    () =>
+      this.currentStep() > 0 ||
+      this.selectedCapabilityKey() !== MANUAL_CAPABILITY ||
+      this.ownerMicroservice() !== 'T12_BACKOFFICE' ||
+      this.parameterType() !== this.defaultClassification() ||
+      this.valueType() !== 'INTEGER' ||
+      this.allowBlank() ||
+      this.catalogBooleanValue() ||
+      [
+        this.paramKey(),
+        this.name(),
+        this.description(),
+        this.defaultValue(),
+        this.minVal(),
+        this.maxVal(),
+        this.jsonRules(),
+        this.minLength(),
+        this.maxLength(),
+        this.pattern(),
+        this.minItems(),
+        this.maxItems(),
+      ].some(text => text.trim() !== ''),
+  );
 
   // Field type helpers
   readonly isNumericType = computed(
@@ -765,12 +799,43 @@ export class ParameterCreateDrawerComponent {
     }
   }
 
+  /**
+   * Cancel, and the drawer's X, Esc and backdrop: closes, or asks first when that would lose what
+   * was typed or picked in the three steps.
+   */
   onCancel(): void {
     if (this.submitting()) {
       return;
     }
+    if (this.hasUnsavedWork()) {
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.discard();
+  }
+
+  /**
+   * The kit drawer closes itself on its X, on Esc and on the backdrop. With work to lose it is
+   * opened again at once, before it is drawn, and the question decides, as with Cancel.
+   */
+  protected onDismiss(): void {
+    if (!this.submitting() && this.hasUnsavedWork()) {
+      // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
+      this.drawer().open.set(true);
+    }
+    this.onCancel();
+  }
+
+  /** "Salir sin guardar": the form is dropped and the drawer closes. */
+  discard(): void {
+    this.confirmingDiscard.set(false);
     this.resetForm();
     this.cancelled.emit();
+  }
+
+  /** "Seguir editando": the drawer stays with everything that was typed. */
+  keepEditing(): void {
+    this.confirmingDiscard.set(false);
   }
 
   onSubmit(): void {
