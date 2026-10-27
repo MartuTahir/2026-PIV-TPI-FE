@@ -25,9 +25,13 @@ import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 import { announceGate } from '../guards/gates.guard';
 
-/** Types the component itself is expected to show inline (form errors, countdowns). */
+/**
+ * Types only the screen that asked can explain (a specific flow's codes). The generic ones that any
+ * request can get (`validation`, `access-denied`, `too-many-attempts`) are not here: they are
+ * toasted unless the request carries `skipErrorToast()`, so a screen that shows them itself says so
+ * and one that does not still tells the person something.
+ */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
-  'validation',
   'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
@@ -37,13 +41,11 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'already-registered-other-role',
   'last-admin',
   'invalid-transition',
-  'too-many-attempts',
   'duplicate-legajo',
   'duplicate-roster-entry',
   'invalid-invitation',
   'invitation-locked',
   'course-unavailable',
-  'access-denied',
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
