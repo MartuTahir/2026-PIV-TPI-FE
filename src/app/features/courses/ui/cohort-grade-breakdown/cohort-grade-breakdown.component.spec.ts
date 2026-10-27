@@ -12,6 +12,11 @@ try {
   // Already initialized
 }
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
@@ -141,7 +146,7 @@ describe('CohortGradeBreakdownComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
   });
@@ -237,14 +242,38 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(history[1].querySelector('.attempt-score')).toBeNull();
   });
 
-  it('shows the submission date only when the attempt has one', () => {
+  it('shows the submission date only when the attempt has one, in the platform zone and format', () => {
     setReady();
 
     const attempts = attemptRows();
     expect(attempts).toHaveLength(3);
-    expect(facts(attempts[0])['Entrega']).not.toBe('');
+    // 14:30 UTC in the default SYS-02 zone (UTC-3) with the default SYS-03 pattern.
+    expect(facts(attempts[0])['Entrega']).toBe('15/06/2026 11:30');
     expect(facts(attempts[1])).not.toHaveProperty('Entrega');
   });
+
+  // The submission is 2026-06-15T14:30Z; each row is what the admin configures (SYS-02/03/04).
+  it.each([
+    ['UTC', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 14:30'],
+    ['America/Argentina/Cordoba', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 11:30'],
+    ['America/Los_Angeles', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 07:30'],
+    ['Asia/Tokyo', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 23:30'],
+    ['Pacific/Kiritimati', 'dd/MM/yyyy HH:mm', 'es-AR', '16/06/2026 04:30'],
+    ['America/Argentina/Cordoba', 'yyyy-MM-dd HH:mm', 'es-AR', '2026-06-15 11:30'],
+    ['America/Argentina/Cordoba', 'MM/dd/yyyy hh:mm a', 'en-US', '06/15/2026 11:30 AM'],
+    ['Asia/Tokyo', 'yyyy-MM-dd hh:mm a', 'en-US', '2026-06-15 11:30 PM'],
+  ] as const)(
+    're-formats the submission date for zone %s, pattern %s and locale %s',
+    (timeZone, dateTimeFormat, numberLocale, expected) => {
+      setReady();
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+      settings.settings.update(current => ({ ...current, timeZone, dateTimeFormat, numberLocale }));
+      fixture.detectChanges();
+
+      expect(facts(attemptRows()[0])['Entrega']).toBe(expected);
+    },
+  );
 
   it('states the challenge header once, outside the attempt it grades', () => {
     setReady();
@@ -345,7 +374,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('opens each practical delivery in the teacher review and keeps the telemetry as secondary', () => {
+  it('opens each practical delivery in the teacher review and offers no telemetry shortcut', () => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
@@ -353,16 +382,12 @@ describe('CohortGradeBreakdownComponent', () => {
     const context = '?cohortId=cohort-1&studentId=u1&challengeId=c1';
     const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual(
-      ['a2', 'a1', 'a3'].flatMap(id => [
-        `/challenges/practical/attempts/${id}/evidence${context}`,
-        `/challenges/practical/attempts/${id}/review${context}`,
-      ]),
+      ['a2', 'a1', 'a3'].map(id => `/challenges/practical/attempts/${id}/review${context}`),
     );
-    const delivery = links.filter(link => link.getAttribute('href')?.includes('/review'));
-    const telemetry = links.filter(link => link.getAttribute('href')?.includes('/evidence'));
+    const delivery = links;
     expect(delivery.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
     expect(delivery.map(link => text(link))).toEqual(['Ver entrega', 'Ver entrega', 'Ver entrega']);
-    expect(telemetry.every(link => link.classList.contains('tpi-btn-secondary'))).toBe(true);
+    expect(text(host())).not.toContain('Ver telemetría');
     expect(links.every(link => !link.hasAttribute('target'))).toBe(true);
   });
 

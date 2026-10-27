@@ -11,6 +11,8 @@ export interface AdminUser {
   accountStatus: AccountStatus;
   legajo?: string;
   createdAt?: string;
+  /** Presigned GET url (valid ~1h), or null when the account has no avatar. */
+  avatarUrl?: string | null;
 }
 
 /** Body of `PATCH /api/users/{id}/role` (users-service `RoleChangeRequest`, one role per account). */
@@ -57,6 +59,16 @@ export interface CreateWhitelistRequest {
 
 /** Role a whitelist entry can grant. An ADMIN may invite ADMIN, GESTOR, or PROFESSOR. */
 export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
+
+/** Filters and order the whitelist listing accepts (`GET /whitelist`). */
+export interface WhitelistListQuery {
+  /** Literal contains over the whole whitelist. */
+  email?: string;
+  /** Keeps the entries of any of these roles. */
+  roles?: readonly WhitelistableRole[];
+  sort?: 'createdAt' | 'email';
+  direction?: 'asc' | 'desc';
+}
 
 /** Matches the backend `AddEmailRequest` record (ADMIN/GESTOR direct add). */
 export interface AddEmailRequest {

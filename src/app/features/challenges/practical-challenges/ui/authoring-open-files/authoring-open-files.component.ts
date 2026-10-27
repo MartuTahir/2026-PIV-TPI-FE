@@ -52,12 +52,13 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
             genericButton
             variant="ghost"
             size="sm"
+            iconOnly
             type="button"
             [attr.aria-label]="'practicalAuthoringV2.closeFile' | t: { path: file.path }"
             [title]="'practicalAuthoringV2.closeFile' | t: { path: file.path }"
             (click)="closed.emit(file.path)"
           >
-            {{ 'common.actions.close' | t }}
+            <i class="codicon codicon-close" aria-hidden="true"></i>
           </button>
         </div>
       }

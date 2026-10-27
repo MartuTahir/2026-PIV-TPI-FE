@@ -221,13 +221,18 @@ export class TeacherCatalogTableComponent {
    */
   rewardFacts(item: Challenge): { xp: string | null; coins: string | null } {
     const settings = item.settings;
-    const xp = settings?.xpMultiplier;
+    const xp = settings?.xp;
     const coins = settings?.coins;
     return {
       xp:
         xp === null || xp === undefined
           ? null
-          : this.i18n.t('teacherCatalog.xpValue', { value: xp }),
+          : this.i18n.t(
+              settings?.xpSemantics === 'MAX_PROPORTIONAL'
+                ? 'teacherCatalog.xpValue'
+                : 'teacherCatalog.xpFlatValue',
+              { value: xp },
+            ),
       coins:
         coins === null || coins === undefined
           ? null

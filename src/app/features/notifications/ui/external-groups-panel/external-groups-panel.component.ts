@@ -93,19 +93,27 @@ export class ExternalGroupsPanelComponent {
     const name = this.courseName().trim();
     return name.length > 0 ? name : this.i18n.t('notifications.externalGroups.title');
   });
-  readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
+  /**
+   * The saved groups, or nothing while they load or when the read failed. Reading `value()` of a
+   * resource in error throws, so a 403 on this request must never reach it: the template shows its
+   * own error notice, and the rest of the page keeps working.
+   */
+  private readonly groups = computed(() =>
+    this.groupsResource.hasValue() ? this.groupsResource.value() : undefined,
+  );
+  readonly groupStatus = computed(() => this.groups()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
-  readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
+  readonly closedAt = computed(() => this.groups()?.closed_at ?? null);
   readonly hasActiveChannels = computed(() => {
-    const g = this.groupsResource.value();
+    const g = this.groups();
     return (g?.telegram_ready ?? false) || (g?.discord_ready ?? false);
   });
-  readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
-  readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
+  readonly telegramJoinUrl = computed(() => joinUrl(this.groups(), 'telegram'));
+  readonly discordJoinUrl = computed(() => joinUrl(this.groups(), 'discord'));
 
   constructor() {
     effect(() => {
-      const guildId = this.groupsResource.value()?.discord_guild_id;
+      const guildId = this.groups()?.discord_guild_id;
       const courseId = this.courseId();
       if (!guildId || !courseId || !this.canConfigure()) {
         return;
@@ -137,7 +145,7 @@ export class ExternalGroupsPanelComponent {
   /** Reloads the group status and asks the course list to refresh its badges. */
   refreshStatus(): void {
     this.groupsResource.reload();
-    if (this.groupsResource.value()?.discord_guild_id) {
+    if (this.groups()?.discord_guild_id) {
       this.loadChannels();
     }
     this.refreshed.emit();
@@ -203,6 +211,12 @@ export class ExternalGroupsPanelComponent {
         this.invitingDiscord.set(false);
         this.discordInvite.set(result);
         this.discordReturnOpen.set(true);
+        try {
+          localStorage.setItem('discord_bot_course_id', courseId);
+          sessionStorage.setItem('discord_bot_course_id', courseId);
+        } catch {
+          // ignore
+        }
         openExternal(result.invite_url);
       },
       error: () => {
@@ -215,6 +229,15 @@ export class ExternalGroupsPanelComponent {
   reopenDiscordAuthorize(): void {
     const url = this.discordInvite()?.invite_url;
     if (url) {
+      const courseId = this.courseId();
+      if (courseId) {
+        try {
+          localStorage.setItem('discord_bot_course_id', courseId);
+          sessionStorage.setItem('discord_bot_course_id', courseId);
+        } catch {
+          // ignore
+        }
+      }
       openExternal(url);
     }
   }
@@ -227,18 +250,28 @@ export class ExternalGroupsPanelComponent {
     }
     const fallbackState = extractStateFromAuthorizeUrl(issued.invite_url);
     const parsed = parseDiscordReturn(pasted, fallbackState);
-    if (!parsed.state || !parsed.guild_id) {
+    if (!parsed.state || !parsed.code) {
       this.discordReturnError.set('notifications.discordReturn.invalidBot');
       return;
     }
     this.confirmingDiscord.set(true);
     this.discordReturnError.set(null);
     this.groupsApi
-      .confirmDiscordInvite(courseId, { state: parsed.state, guild_id: parsed.guild_id })
+      .confirmDiscordInvite(courseId, {
+        state: parsed.state,
+        code: parsed.code,
+        guild_id: parsed.guild_id ?? undefined,
+      })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);
           this.discordReturnOpen.set(false);
+          try {
+            localStorage.removeItem('discord_bot_course_id');
+            sessionStorage.removeItem('discord_bot_course_id');
+          } catch {
+            // ignore
+          }
           this.groupsResource.reload();
           this.loadChannels();
           this.toast.show('success', this.i18n.t('notifications.externalGroups.inviteBotSuccess'));
@@ -319,6 +352,12 @@ export class ExternalGroupsPanelComponent {
         this.bindResult.set(null);
         this.discordInvite.set(null);
         this.discordChannels.set([]);
+        try {
+          localStorage.removeItem('discord_bot_course_id');
+          sessionStorage.removeItem('discord_bot_course_id');
+        } catch {
+          // ignore
+        }
         this.toast.show('success', this.i18n.t('notifications.externalGroups.purgeSuccess'));
         this.groupsResource.reload();
       },

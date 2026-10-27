@@ -22,6 +22,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -180,6 +181,7 @@ function scrollBehavior(): ScrollBehavior {
 })
 export class CohortGradeBreakdownComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -376,7 +378,7 @@ export class CohortGradeBreakdownComponent {
         attempt.score === null ? 'neutral' : attempt.score >= threshold ? 'passed' : 'failed',
       verdict: attempt.verdict,
       verdictLabel: attempt.verdict ? t('verdict.' + attempt.verdict) : null,
-      submittedDate: this.formatSubmittedAt(attempt.submittedAt, locale),
+      submittedDate: this.formatSubmittedAt(attempt.submittedAt),
       durationLabel: formatAttemptDuration(
         attempt.durationMinutes,
         attempt.resolutionDurationSeconds,
@@ -391,19 +393,11 @@ export class CohortGradeBreakdownComponent {
     };
   }
 
-  /** Submission date and time of the attempt, in the reader's locale; null when unknown. */
-  private formatSubmittedAt(submittedAt: string | null, locale: string): string | null {
-    if (!submittedAt) {
+  /** Submission date and time of the attempt, in the platform format (SYS-02/03/04); null when unknown. */
+  private formatSubmittedAt(submittedAt: string | null): string | null {
+    if (!submittedAt || Number.isNaN(new Date(submittedAt).getTime())) {
       return null;
     }
-    const submitted = new Date(submittedAt);
-    if (Number.isNaN(submitted.getTime())) {
-      return null;
-    }
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'short',
-      timeStyle: 'short',
-      hourCycle: 'h23',
-    }).format(submitted);
+    return this.regionalFormat.dateTime(submittedAt);
   }
 }

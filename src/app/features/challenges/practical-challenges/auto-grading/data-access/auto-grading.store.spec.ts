@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -940,6 +940,41 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
     expect(store.validation.status()).toBe('idle');
     store.validateGradingYaml();
     expect(fakeHttp.posts.length).toBe(2);
+  });
+
+  it('blocks saving while the Sandbox rejects the config, until a new file clears it', () => {
+    const pointsSum = {
+      errors: [
+        {
+          field: 'suites',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'POINTS_SUM', expected: 100, actual: 90 },
+        },
+      ],
+    };
+    const http = Object.assign(new FakeHttpGenericService(), {
+      post: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 422, error: pointsSum }))),
+    });
+    http.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    const rejected = Injector.create({
+      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: http }],
+    }).get(AutoGradingStore);
+    rejected.loadProfiles();
+    rejected.applyGradingYaml(ONE_SUITE_YAML);
+    expect(rejected.canSaveGradingConfig()).toBe(true);
+
+    rejected.validateGradingYaml();
+
+    expect(rejected.validation().status).toBe('invalid');
+    expect(rejected.canSaveGradingConfig()).toBe(false);
+    expect(rejected.saveDisabledReason()).toBe(
+      'La configuración contiene errores según la validación del Sandbox.',
+    );
+
+    rejected.applyGradingYaml(ONE_SUITE_YAML);
+
+    expect(rejected.validation().status).toBe('idle');
+    expect(rejected.canSaveGradingConfig()).toBe(true);
   });
 
   describe('canSaveGradingConfig and saveDisabledReason', () => {

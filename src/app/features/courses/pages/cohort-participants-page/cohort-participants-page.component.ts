@@ -1,9 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { finalize, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -50,18 +50,13 @@ import {
   ParticipantCsvColumn,
   participantsCsv,
 } from '../../data-access/participants-csv';
+import { studentProgressLink } from '../../data-access/student-progress-link';
 import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { userErrorMessage } from '../../data-access/http-error.utils';
-import {
-  buildRosterTemplateCsv,
-  CsvImportResult,
-  CSV_TEMPLATE_FILE_NAME,
-} from '../../data-access/csv-import.models';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
 import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
 import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
@@ -70,7 +65,6 @@ import {
   ParticipantSortDir,
   ParticipantSortKey,
 } from '../../ui/cohort-participants-table/cohort-participants-table.component';
-import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -143,7 +137,6 @@ function safeResourceContent<T>(
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
     ParticipantSummaryComponent,
-    CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
     InvitationCodeChipComponent,
     InvitationCodeModalComponent,
@@ -158,11 +151,11 @@ function safeResourceContent<T>(
 })
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
-  private readonly rosterUploadService = inject(RosterUploadService);
   /** Saves the generated files: the shared download of core (audit #1314, B-02). */
   private readonly exportService = inject(ExportService);
   private readonly toast = inject(ToastService);
@@ -352,21 +345,6 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the CSV import modal is open. */
   readonly isImportModalOpen = signal<boolean>(false);
-
-  /** In-flight indicator for CSV import operations (download template / upload file). */
-  readonly isImporting = signal<boolean>(false);
-
-  /** Error message within the CSV import modal. */
-  readonly importErrorMessage = signal<string>('');
-
-  /** Success message within the CSV import modal. */
-  readonly importSuccessMessage = signal<string>('');
-
-  /** Parsed result after a CSV roster upload. */
-  readonly importResult = signal<CsvImportResult | null>(null);
-
-  /** Whether the CSV import summary dialog is displayed. */
-  readonly isSummaryOpen = signal<boolean>(false);
 
   constructor() {
     const tab = this.route.snapshot?.queryParamMap?.get('tab');
@@ -783,6 +761,21 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
+  /** Opens the progress of a student; the route is addressed by the user id, not the membership. */
+  openProgress(participant: CohortParticipant): void {
+    const cohortId = this.effectiveCohortId();
+    if (!cohortId || !participant.userId) {
+      return;
+    }
+    const link = studentProgressLink(cohortId, participant.userId);
+    void this.router.navigate([...link.commands], { queryParams: link.queryParams });
+  }
+
+  /** Students are withdrawn through their enrollment; everyone else is teaching staff. */
+  isStudentParticipant(participant: CohortParticipant): boolean {
+    return participant.role === 'STUDENT';
+  }
+
   openStatusModal(participant: CohortParticipant): void {
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
@@ -837,7 +830,15 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
-    this.coursesService.withdrawEnrollment(participant.id, reason).subscribe({
+    // A student leaves through the enrollment; the teaching staff through its assignment.
+    const withdraw$: Observable<unknown> = this.isStudentParticipant(participant)
+      ? this.coursesService.withdrawEnrollment(participant.id, reason)
+      : this.participantsService.updateProfessorStatus(cohortId, participant.id, {
+          active: false,
+          reason,
+        });
+
+    withdraw$.subscribe({
       next: () => {
         this.isSubmittingStatus.set(false);
         this.closeStatusModal();
@@ -911,7 +912,11 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
-    this.coursesService.reactivateEnrollment(participant.id).subscribe({
+    const reactivate$: Observable<unknown> = this.isStudentParticipant(participant)
+      ? this.coursesService.reactivateEnrollment(participant.id)
+      : this.participantsService.updateProfessorStatus(cohortId, participant.id, { active: true });
+
+    reactivate$.subscribe({
       next: () => {
         this.isSubmittingReactivation.set(false);
         this.closeReactivateModal();
@@ -1003,12 +1008,12 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
+          // One toast only: the request skips the global toast and the page callout stays empty.
           const message = userErrorMessage(
             err,
             this.i18n,
             this.i18n.t('courses.participants.errors.role'),
           );
-          this.actionError.set(message);
           this.toast.show(message, { tone: 'red' });
         },
       });
@@ -1234,15 +1239,11 @@ export class CohortParticipantsPageComponent {
   }
 
   openImportModal(): void {
-    this.importErrorMessage.set('');
-    this.importSuccessMessage.set('');
     this.isImportModalOpen.set(true);
   }
 
   closeImportModal(): void {
     this.isImportModalOpen.set(false);
-    this.importErrorMessage.set('');
-    this.importSuccessMessage.set('');
   }
 
   onUploadCompleted(outcome: RosterUploadOutcome): void {
@@ -1265,52 +1266,5 @@ export class CohortParticipantsPageComponent {
         );
       }
     }
-  }
-
-  downloadTemplate(): void {
-    try {
-      const blob = buildRosterTemplateCsv();
-      this.exportService.saveBlob(blob, CSV_TEMPLATE_FILE_NAME);
-      this.toast.show(this.i18n.t('courses.participants.toasts.templateDownloaded'), {
-        tone: 'green',
-      });
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.template');
-      this.importErrorMessage.set(msg);
-    }
-  }
-
-  submitRoster(file: File): void {
-    const id = this.effectiveCohortId();
-    if (!id) {
-      return;
-    }
-    this.isImporting.set(true);
-    this.importErrorMessage.set('');
-    this.rosterUploadService
-      .importCsv(id, file)
-      .pipe(finalize(() => this.isImporting.set(false)))
-      .subscribe({
-        next: (result: CsvImportResult) => {
-          this.importResult.set(result);
-          this.isSummaryOpen.set(true);
-          this.closeImportModal();
-          this.participantsResource.reload();
-          this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), {
-            tone: 'green',
-          });
-        },
-        error: (err: unknown) => {
-          const msg =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.import');
-          this.importErrorMessage.set(msg);
-        },
-      });
-  }
-
-  closeSummary(): void {
-    this.isSummaryOpen.set(false);
-    this.importResult.set(null);
   }
 }

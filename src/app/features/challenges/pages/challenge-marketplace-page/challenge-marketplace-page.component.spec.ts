@@ -14,6 +14,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { mockOverlayLayout, press } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import {
   ChallengeMarketplacePageComponent,
@@ -105,7 +106,7 @@ describe('ChallengeMarketplacePageComponent', () => {
   let root: HTMLElement;
 
   beforeEach(async () => {
-    localStorage.removeItem(MARKETPLACE_VIEW_KEY);
+    vi.stubGlobal('localStorage', memoryStorage());
     await TestBed.configureTestingModule({
       imports: [ChallengeMarketplacePageComponent],
       providers: [
@@ -133,7 +134,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       vi.restoreAllMocks();
       root.remove();
     }
-    localStorage.removeItem(MARKETPLACE_VIEW_KEY);
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 

@@ -25,9 +25,12 @@ export const communityAccessGuard: CanActivateFn = (
   const router = inject(Router);
   const logger = inject(LoggerService);
 
-  const cohortId =
-    route.paramMap.get(COMMUNITY_COHORT_ID_PARAM) ??
-    route.parent?.paramMap.get(COMMUNITY_COHORT_ID_PARAM);
+  let current: ActivatedRouteSnapshot | null = route;
+  let cohortId: string | null = null;
+  while (current && !cohortId) {
+    cohortId = current.paramMap.get(COMMUNITY_COHORT_ID_PARAM);
+    current = current.parent;
+  }
 
   if (!cohortId) {
     logger.warn('Community access guard activated without a cohortId param');

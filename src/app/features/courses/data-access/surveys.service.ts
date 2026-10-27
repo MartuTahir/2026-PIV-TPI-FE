@@ -1,4 +1,4 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
@@ -22,9 +22,6 @@ export class SurveysService {
   /** Active list of pending surveys for the current student. */
   readonly pendingSurveys = signal<PendingSurvey[]>([]);
 
-  /** Last error that occurred while fetching pending surveys. */
-  readonly loadError = signal<unknown>(null);
-
   /** Whether the student currently has at least one pending survey blocking progression. */
   readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
 
@@ -40,17 +37,7 @@ export class SurveysService {
    * Preserves errors and does NOT fail open when the backend request fails.
    */
   refreshPendingSurveys(): Observable<PendingSurvey[]> {
-    return this.getPendingSurveys().pipe(
-      tap({
-        next: surveys => {
-          this.loadError.set(null);
-          this.pendingSurveys.set(surveys ?? []);
-        },
-        error: err => {
-          this.loadError.set(err);
-        },
-      }),
-    );
+    return this.getPendingSurveys().pipe(tap(surveys => this.pendingSurveys.set(surveys ?? [])));
   }
 
   /**
@@ -63,6 +50,22 @@ export class SurveysService {
       `/course/course-cohorts/${cohortId}/survey`,
       { context: screenHandledErrors() },
     );
+  }
+
+  /**
+   * Evaluation form of a cohort as a resource; it loads while `cohortId` returns an id.
+   *
+   * @param cohortId identifier of the archived course cohort, or undefined to stay idle
+   */
+  surveyForm(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<EvaluationFormResponse | undefined> {
+    return this.httpService.resource<EvaluationFormResponse>(() => {
+      const id = cohortId();
+      return id
+        ? { url: `/course/course-cohorts/${id}/survey`, context: screenHandledErrors() }
+        : undefined;
+    });
   }
 
   /**
@@ -88,6 +91,5 @@ export class SurveysService {
    */
   clearPendingSurveys(): void {
     this.pendingSurveys.set([]);
-    this.loadError.set(null);
   }
 }

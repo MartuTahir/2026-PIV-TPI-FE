@@ -1,7 +1,6 @@
 import {
   CdkDrag,
   CdkDragDrop,
-  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
@@ -18,15 +17,13 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
-  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -61,6 +58,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -118,19 +116,16 @@ function errorCode(error: unknown): string | undefined {
   imports: [
     CdkDropList,
     CdkDrag,
-    CdkDragHandle,
     CdkDragPlaceholder,
-    RouterLink,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
-    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
     GenericSpinner,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
+    SectionEditorDrawerComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
@@ -190,28 +185,20 @@ function errorCode(error: unknown): string | undefined {
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
-                <generic-dropdown
-                  [label]="'courses.general.moreActions' | t"
-                  align="right"
-                  [items]="workspaceItems()"
-                  (itemSelect)="onWorkspaceAction($event)"
-                />
+                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                  {{ 'courses.general.roadmap' | t }}
+                </generic-button>
               }
               <generic-button
                 variant="ghost"
                 size="sm"
                 [disabled]="sections().length === 0"
-                (click)="setAllSectionsExpanded(true)"
+                (click)="toggleAllSectionsExpanded()"
               >
-                {{ 'courses.general.expandAll' | t }}
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="setAllSectionsExpanded(false)"
-              >
-                {{ 'courses.general.collapseAll' | t }}
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
               </generic-button>
             </div>
           </div>
@@ -312,21 +299,6 @@ function errorCode(error: unknown): string | undefined {
       }
     </section>
 
-    @if (canWrite()) {
-      <aside class="assistant-fab-container">
-        <generic-button
-          variant="primary"
-          size="md"
-          class="assistant-fab"
-          [attr.aria-label]="'courseBuilder.wizard' | t"
-          (click)="openAssistant()"
-        >
-          <generic-icon name="bot" [size]="18" />
-          <span>{{ 'courseBuilder.wizard' | t }}</span>
-        </generic-button>
-      </aside>
-    }
-
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
         mode="create"
@@ -354,6 +326,13 @@ function errorCode(error: unknown): string | undefined {
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
+      />
+    }
+    @if (drawerSection(); as section) {
+      <app-section-editor-drawer
+        [section]="section"
+        (saved)="sectionsResource.reload()"
+        (closed)="drawerSection.set(null)"
       />
     }
     @if (assistantOpen()) {
@@ -765,14 +744,6 @@ export class CohortGeneralPageComponent {
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
 
-  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
-  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
-      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
-    ];
-  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     const sections = this.isNonPrimaryRoadmap()
@@ -818,6 +789,7 @@ export class CohortGeneralPageComponent {
   readonly isCreatingSection = signal(false);
   readonly sectionCreateError = signal('');
   readonly editingSection = signal<SectionResponse | null>(null);
+  readonly drawerSection = signal<SectionResponse | null>(null);
   readonly isEditingSection = signal(false);
   readonly sectionEditError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
@@ -987,6 +959,13 @@ export class CohortGeneralPageComponent {
     this.subsectionsByParent().get(sectionId) ?? [];
 
   reloadContent(): void {
+    if (this.isStudent()) {
+      this.sectionsResource.reload();
+      if (this.roadmapsResource.error()) {
+        this.roadmapsResource.reload();
+      }
+      return;
+    }
     if (this.roadmapsResource.error()) {
       this.roadmapsResource.reload();
     } else if (this.isNonPrimaryRoadmap()) {
@@ -1019,6 +998,10 @@ export class CohortGeneralPageComponent {
     }
     if (item.id === 'add-resource') {
       this.openSectionResources(section);
+      return;
+    }
+    if (item.id === 'add-repository') {
+      this.openRepositoryBoard(section);
       return;
     }
     if (item.id === 'add-subsection') {
@@ -1119,24 +1102,18 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
-  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
-  onWorkspaceAction(item: GenericMenuItem): void {
+  /** Opens the roadmap editor for this course, keeping the selected group and roadmap. */
+  openRoadmapEditor(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
-    if (item.id === 'roadmap-map') {
-      const groupId = this.selectedGroupId();
-      const roadmapId = this.selectedRoadmapId();
-      void this.router.navigate(['/roadmap/teacher/course', cohortId], {
-        queryParams: {
-          ...(groupId ? { group: groupId } : {}),
-          ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
-        },
-      });
-      return;
-    }
-    if (item.id === 'roadmap-badges') {
-      void this.router.navigate(['/roadmap/badges', cohortId]);
-    }
+    const groupId = this.selectedGroupId();
+    const roadmapId = this.selectedRoadmapId();
+    void this.router.navigate(['/roadmap/teacher/course', cohortId], {
+      queryParams: {
+        ...(groupId ? { group: groupId } : {}),
+        ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
+      },
+    });
   }
 
   /** Opens the subsection form under `parent`; only up to the fifth level. */
@@ -1297,16 +1274,7 @@ export class CohortGeneralPageComponent {
   }
 
   openSectionSettings(section: SectionResponse): void {
-    const cohortId = this.cohortId();
-    if (!cohortId) return;
-    void this.router.navigate([
-      '/courses',
-      cohortId,
-      'general',
-      'sections',
-      section.id,
-      'settings',
-    ]);
+    this.drawerSection.set(section);
   }
 
   openSectionDetail(section: SectionResponse): void {
@@ -1344,6 +1312,16 @@ export class CohortGeneralPageComponent {
     void this.router.navigate(
       ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
       { queryParams: { tab: 'resources' } },
+    );
+  }
+
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
     );
   }
 
@@ -1464,6 +1442,13 @@ export class CohortGeneralPageComponent {
 
   onSectionDragEnded(): void {
     this.isDraggingSection.set(false);
+  }
+
+  readonly allExpanded = computed(() => this.bulkExpanded() === true);
+
+  toggleAllSectionsExpanded(): void {
+    const next = !this.allExpanded();
+    this.setAllSectionsExpanded(next);
   }
 
   setAllSectionsExpanded(expanded: boolean): void {

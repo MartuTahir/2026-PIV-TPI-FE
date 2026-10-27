@@ -27,6 +27,17 @@
           <!-- The id is an internal code that tells a teacher nothing, so it is never shown. -->
           <p class="muted">{{ 'admin.teacherPanel.detail.noAccount' | t }}</p>
         }
+        @if (canOpenProgress()) {
+          <generic-button
+            class="progress-link"
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="openProgress.emit()"
+          >
+            {{ 'admin.teacherPanel.detail.openProgress' | t }}
+          </generic-button>
+        }
       </section>
 
       <section class="block" aria-labelledby="detail-challenges">

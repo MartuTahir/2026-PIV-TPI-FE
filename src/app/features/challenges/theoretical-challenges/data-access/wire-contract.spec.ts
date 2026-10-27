@@ -110,19 +110,22 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const corrections = TestBed.inject(ManualCorrectionService);
     TestBed.tick();
 
-    controller.expectOne('/api/theoretical-challenge/corrections/pending').flush([
-      {
-        correction_id: 'corr-1',
-        content_id: 'c-1',
-        statement: 'Explique la herencia',
-        instructions: null,
-        rubric: null,
-        points: 25,
-        answer: 'texto',
-        grade_scale: 100,
-        due_soon: true,
-      },
-    ]);
+    // HU123: the queue comes with the answers already graded, each in its place.
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending?include_graded=true')
+      .flush([
+        {
+          correction_id: 'corr-1',
+          content_id: 'c-1',
+          statement: 'Explique la herencia',
+          instructions: null,
+          rubric: null,
+          points: 25,
+          answer: 'texto',
+          grade_scale: 100,
+          due_soon: true,
+        },
+      ]);
     controller
       .expectOne('/api/theoretical-challenge/corrections/pending/count')
       .flush([{ content_id: 'c-1', pending: 1, next_due_at: '2026-10-12T17:00:00Z' }]);
@@ -131,6 +134,52 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(corrections.pending.value()?.[0].dueSoon).toBe(true);
     expect(corrections.pendingByContent.value()).toEqual([
       { contentId: 'c-1', pending: 1, nextDueAt: '2026-10-12T17:00:00Z' },
+    ]);
+  });
+
+  it('HU96: reads the handoff of the queue and the cutoffs of the counts as camelCase', async () => {
+    const corrections = TestBed.inject(ManualCorrectionService);
+    TestBed.tick();
+
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending?include_graded=true')
+      .flush([
+        {
+          correction_id: 'corr-1',
+          content_id: 'c-1',
+          statement: 'Explique la herencia',
+          instructions: null,
+          rubric: null,
+          points: 25,
+          answer: 'texto',
+          grade_scale: 100,
+          due_soon: false,
+          handed_to_ai: true,
+          suggestion_settleable: false,
+        },
+      ]);
+    controller.expectOne('/api/theoretical-challenge/corrections/pending/count').flush([
+      {
+        content_id: 'c-1',
+        pending: 1,
+        next_due_at: '2026-10-12T17:00:00Z',
+        next_teacher_due_at: '2026-10-11T18:00:00Z',
+        next_editable_until: '2026-10-12T16:50:00Z',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(corrections.pending.value()?.[0]).toEqual(
+      expect.objectContaining({ handedToAi: true, suggestionSettleable: false }),
+    );
+    expect(corrections.pendingByContent.value()).toEqual([
+      {
+        contentId: 'c-1',
+        pending: 1,
+        nextDueAt: '2026-10-12T17:00:00Z',
+        nextTeacherDueAt: '2026-10-11T18:00:00Z',
+        nextEditableUntil: '2026-10-12T16:50:00Z',
+      },
     ]);
   });
 

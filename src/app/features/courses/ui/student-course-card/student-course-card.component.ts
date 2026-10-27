@@ -1,13 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -22,7 +15,7 @@ export type StudentCourseCardView = ViewMode | 'summary';
  * Displays visible course information for the student:
  * - Course title, description, modality, and period
  * - Gamification stats HUD (lives, coins, XP and level)
- * - Action buttons to enter / continue the course and open ranking
+ * - Action buttons to enter / continue the course and open Adventure Mode
  *
  * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
  * look (studs and hard shadow only in arcade), the same square layout serves both
@@ -32,10 +25,8 @@ export type StudentCourseCardView = ViewMode | 'summary';
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericIcon,
     StudentCourseHudComponent,
     TPipe,

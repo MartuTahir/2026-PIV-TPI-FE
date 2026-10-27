@@ -33,13 +33,22 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
+import {
+  CatalogManageService,
+  ManageCatalogSort,
+  ManageCatalogStatus,
+  mapOffer,
+} from '../../data-access/catalog-manage.service';
+import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
 import { togglePayload } from '../../data-access/catalog-manage-update';
-import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
+import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
@@ -52,7 +61,8 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
+const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
@@ -69,10 +79,35 @@ function isSort(value: string): value is CatalogManageSort {
   return (SORT_VALUES as readonly string[]).includes(value);
 }
 
+/** The order the server applies for each sort of the select. */
+const SORT_PARAM: Record<CatalogManageSort, ManageCatalogSort> = {
+  recent: 'recent',
+  sold: 'sold',
+  priceAsc: 'price_asc',
+  priceDesc: 'price_desc',
+  name: 'name',
+};
+
+/** The item type a category value names; `undefined` for `all`. */
+function itemTypeOf(category: string): ItemType | undefined {
+  return category === 'SHIELD' ||
+    category === 'BOOST_XP' ||
+    category === 'BOOST_COINS' ||
+    category === 'LIFE'
+    ? category
+    : undefined;
+}
+
+/** The publication state a status value names; `undefined` for `ALL`, which sends no filter. */
+function statusOf(value: string): ManageCatalogStatus | undefined {
+  return value === 'ALL' ? undefined : STATUS_VALUES.find(status => status === value);
+}
+
 /**
  * Tienda section of the professor market: the market header, type and status filters in the side
  * column (each option with its count), and a toolbar with search, result count, order, view and
- * "Publicar ítem" over the offers as cards or rows, ten per page. Each offer can be paused or
+ * "Publicar ítem" over the offers as cards or rows, eight per page. The server filters, orders and
+ * pages; each option count is a page-of-one request. Each offer can be paused or
  * activated right from its card. The catalog totals live in Análisis. `courseId` is bound from the route
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
@@ -120,9 +155,13 @@ function isSort(value: string): value is CatalogManageSort {
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
-            <div class="offers" aria-hidden="true">
+            <div class="offers" aria-hidden="true" [attr.data-view]="view()">
               @for (placeholder of loadingPlaceholders; track placeholder) {
-                <generic-skeleton variant="card" />
+                @if (view() === 'list') {
+                  <generic-skeleton variant="text" [lines]="2" />
+                } @else {
+                  <generic-skeleton variant="card" />
+                }
               }
             </div>
           </div>
@@ -134,7 +173,7 @@ function isSort(value: string): value is CatalogManageSort {
             [retryLabel]="'marketplace.manage.retry' | t"
             (retry)="catalog.reload()"
           />
-        } @else if (offers().length === 0) {
+        } @else if (catalogEmpty()) {
           <generic-empty-state
             [title]="'marketplace.manage.emptyTitle' | t"
             [description]="'marketplace.manage.emptyDescription' | t"
@@ -193,7 +232,8 @@ function isSort(value: string): value is CatalogManageSort {
                 [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
                 [listLabel]="'marketplace.catalog.store.viewList' | t"
                 [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-                [(mode)]="view"
+                [mode]="view()"
+                (modeChange)="onViewChange($event)"
               />
               @if (!readOnly()) {
                 <a genericButton variant="primary" [routerLink]="publishLink()">
@@ -203,7 +243,7 @@ function isSort(value: string): value is CatalogManageSort {
               }
             </ng-container>
 
-            @if (displayedOffers().length === 0) {
+            @if (offers().length === 0) {
               <generic-empty-state
                 [title]="'marketplace.manage.noMatch' | t"
                 [description]="'marketplace.professor.store.noMatchHint' | t"
@@ -228,12 +268,12 @@ function isSort(value: string): value is CatalogManageSort {
               </div>
             }
 
-            @if (displayedOffers().length > pageSize) {
+            @if (total() > pageSize) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.manage.noun' | t"
-                  [total]="displayedOffers().length"
+                  [total]="total()"
                   [pageSize]="pageSize"
                   [pageSizeOptions]="noPageSizeChoices"
                   [page]="page()"
@@ -286,20 +326,39 @@ export class CatalogManagePageComponent {
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
-  readonly catalog = this.manageService.catalogResource(() =>
+  /** The course whose catalog is read; none without the permission, so nothing is requested. */
+  private readonly editableCourseId = computed(() =>
     this.canEdit() ? this.courseId() : undefined,
   );
-  // `.value()` throws while the resource is in error state (no previous data yet), so
-  // it is only read once there is no error to read instead.
-  readonly offers = computed(() =>
-    this.catalog.error() ? [] : (this.catalog.value()?.map(mapOffer) ?? []),
-  );
+
+  /** One server page: it filters, orders and pages. */
+  readonly catalog = this.manageService.catalogPageResource({
+    courseId: this.editableCourseId,
+    itemType: () => itemTypeOf(this.selectedCategory()),
+    status: () => statusOf(this.statusFilter()),
+    q: () => this.appliedSearch(),
+    sort: () => SORT_PARAM[this.sort()],
+    page: () => this.requestedPage(),
+    size: () => PAGE_SIZE,
+  });
+
+  /** The last page that arrived, kept while the next one loads so the list does not flicker. */
+  private readonly loaded = lastLoaded(this.catalog, this.courseId);
+
+  /** Offers of the page shown, empty while nothing arrived or the request failed. */
+  readonly offers = computed(() => (this.loaded()?.content ?? []).map(mapOffer));
+
+  /** Offers the filters leave across all pages, as the server counts them. */
+  readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
 
   /** Whole page renders the forbidden state instead of its content when true. */
   readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.catalog.error()));
 
   /** Spinner only before the first answer: a reload keeps the page in place. */
-  readonly loadingFirstTime = computed(() => this.catalog.isLoading() && !this.catalog.hasValue());
+  readonly loadingFirstTime = computed(() => this.catalog.isLoading() && !this.loaded());
+
+  /** The course has no offers at all: none and no filter to blame. */
+  protected readonly catalogEmpty = computed(() => this.total() === 0 && !this.hasFilters());
 
   readonly errorMessage = computed(() => {
     const error = this.catalog.error();
@@ -319,6 +378,11 @@ export class CatalogManagePageComponent {
   readonly now = signal(new Date());
 
   constructor() {
+    clampToLastPage(
+      this.requestedPage,
+      () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
+      () => PAGE_SIZE,
+    );
     // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
     effect(() => {
       if (!this.catalog.isLoading() && untracked(() => this.awaitingReload().size > 0)) {
@@ -333,17 +397,36 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
+  /** Offers of each type whatever the other filters say: a page-of-one request per option. */
+  private readonly typeTotals = CATEGORY_IDS.map(value =>
+    this.manageService.catalogTotalResource({
+      courseId: this.editableCourseId,
+      itemType: () => itemTypeOf(value),
+    }),
+  );
+
+  /** Offers of each status in the chosen type. */
+  private readonly statusTotals = STATUS_VALUES.map(value =>
+    this.manageService.catalogTotalResource({
+      courseId: this.editableCourseId,
+      itemType: () => itemTypeOf(this.selectedCategory()),
+      status: () => value,
+    }),
+  );
+  /** Kept while the counts of another type load, so the options do not flash to zero. */
+  private readonly statusCounts = this.statusTotals.map(total => lastLoaded(total, this.courseId));
+
   /** Type filter, each option with how many offers of that type the catalog holds. */
   readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return CATEGORY_IDS.map(value => ({
-      value,
-      label: this.i18n.t(`marketplace.professor.store.type.${value}`),
-      count:
-        value === 'all'
-          ? this.offers().length
-          : this.offers().filter(offer => offer.itemType === value).length,
-    }));
+    return CATEGORY_IDS.map((value, index) => {
+      const total = this.typeTotals[index];
+      return {
+        value,
+        label: this.i18n.t(`marketplace.professor.store.type.${value}`),
+        count: total.hasValue() ? total.value().page.totalElements : 0,
+      };
+    });
   });
 
   readonly sortOptions = computed((): GenericSelectOption[] => {
@@ -356,14 +439,17 @@ export class CatalogManagePageComponent {
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
   readonly pageSize = PAGE_SIZE;
 
-  /** One card skeleton per offer of the first page while the catalog loads. */
+  /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
+  /** The search term the server was asked for: the typed one, once the person stops typing. */
+  private readonly appliedSearch = debouncedTerm(() => this.searchQuery());
   /** `ALL` or a publication state; a plain string because the segmented control binds one. */
   readonly statusFilter = signal<string>('ALL');
-  readonly view = signal<ViewMode>('cards');
+  /** Cards by default; the choice is remembered for the next visit. */
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   readonly sort = signal<CatalogManageSort>('recent');
 
   readonly hasFilters = computed(
@@ -380,71 +466,35 @@ export class CatalogManagePageComponent {
 
   readonly publishLink = computed(() => this.link(this.courseId(), 'publish'));
 
-  /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
-  readonly activeOffersCount = computed(
-    () => this.offers().filter(o => this.stateOf(o) === 'ACTIVE').length,
-  );
-
-  private readonly offersOfCategory = computed(() => {
-    const category = this.selectedCategory();
-    return category === 'all'
-      ? this.offers()
-      : this.offers().filter(offer => offer.itemType === category);
-  });
-
   /** Status filter with how many offers of the chosen type each one holds. */
   readonly statusOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
-    return STATUS_VALUES.map(value => ({
+    return STATUS_VALUES.map((value, index) => ({
       value,
       label: this.i18n.t(`marketplace.manage.status.${value}`),
-      count:
-        value === 'ALL'
-          ? this.offersOfCategory().length
-          : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
+      count: this.statusCounts[index]()?.page.totalElements ?? 0,
     }));
-  });
-
-  readonly displayedOffers = computed(() => {
-    const status = this.statusFilter();
-    const query = searchable(this.searchQuery());
-    return this.offersOfCategory()
-      .filter(
-        offer =>
-          (status === 'ALL' || this.stateOf(offer) === status) &&
-          (!query ||
-            [offer.customName, offer.customDescription, offer.effectSummary].some(field =>
-              searchable(field).includes(query),
-            )),
-      )
-      .sort(this.comparator());
   });
 
   /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.selectedCategory()}|${this.statusFilter()}|${this.searchQuery()}|${this.sort()}`,
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
     computation: () => 0,
   });
 
-  /** The page shown: the requested one, pulled back when the list shrinks below it. */
-  readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.displayedOffers().length / PAGE_SIZE) - 1);
-    return Math.min(this.requestedPage(), lastPage);
-  });
+  /** The page shown; it is pulled back to the last one when the server reports fewer offers. */
+  readonly page = computed(() => this.requestedPage());
 
   readonly pageOffers = computed(() => {
-    const start = this.page() * PAGE_SIZE;
     this.i18n.lang();
-    return this.displayedOffers()
-      .slice(start, start + PAGE_SIZE)
-      .map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
+    return this.offers().map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */
   readonly resultsStatus = computed(() => {
     this.i18n.lang();
-    const count = this.displayedOffers().length;
+    const count = this.total();
     return count === 1
       ? this.i18n.t('marketplace.manage.countOne')
       : this.i18n.t('marketplace.manage.countMany', { count });
@@ -464,6 +514,11 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'publish'));
+  }
+
+  onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
   }
 
   onSortChange(value: string): void {
@@ -492,6 +547,7 @@ export class CatalogManagePageComponent {
         this.awaitingReload.update(current => new Set(current).add(offerId));
         this.setToggling(offerId, false);
         this.catalog.reload();
+        this.statusTotals.forEach(total => total.reload());
         if (active) {
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
@@ -520,26 +576,6 @@ export class CatalogManagePageComponent {
   clearPanelFilters(): void {
     this.selectedCategory.set('all');
     this.statusFilter.set('ALL');
-  }
-
-  /** Order of the list; ties keep the newest offer first. */
-  private comparator(): (a: CourseCatalogManageOffer, b: CourseCatalogManageOffer) => number {
-    const newest = (a: CourseCatalogManageOffer, b: CourseCatalogManageOffer): number =>
-      b.id - a.id;
-    switch (this.sort()) {
-      case 'sold':
-        return (a, b) => (b.unitsSold || 0) - (a.unitsSold || 0) || newest(a, b);
-      case 'priceAsc':
-        return (a, b) => a.coinPrice - b.coinPrice || newest(a, b);
-      case 'priceDesc':
-        return (a, b) => b.coinPrice - a.coinPrice || newest(a, b);
-      case 'name':
-        return (a, b) =>
-          (a.customName ?? '').localeCompare(b.customName ?? '', this.i18n.locale()) ||
-          newest(a, b);
-      default:
-        return newest;
-    }
   }
 
   private setToggling(offerId: number, inFlight: boolean): void {

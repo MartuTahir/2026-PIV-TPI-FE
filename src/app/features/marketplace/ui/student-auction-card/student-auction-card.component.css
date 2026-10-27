@@ -55,8 +55,9 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 3.5rem;
-  padding: var(--space-2) var(--space-3);
+  min-height: 3.25rem;
+  height: auto;
+  padding: var(--space-1) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   box-sizing: border-box;
@@ -74,11 +75,37 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.badge-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
 }
 
 .mode {
   flex-shrink: 0;
+}
+
+.title-link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-btn {
+  color: var(--text-secondary);
+}
+
+.detail-btn:hover {
+  color: var(--accent-gold);
 }
 
 h3 {
@@ -97,9 +124,13 @@ h3 {
 }
 
 .effect {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 /* 2. Card body */
@@ -107,15 +138,15 @@ h3 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   box-sizing: border-box;
 }
 
 /* 2.1 Figures */
 .figures {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
   gap: var(--space-2);
 }
 
@@ -123,7 +154,7 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 3.75rem;
+  min-height: 3.25rem;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
@@ -138,6 +169,7 @@ h3 {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 1.1;
+  overflow-wrap: break-word;
 }
 
 .figure-box dd {
@@ -149,6 +181,7 @@ h3 {
 .time {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
   font-size: var(--fs-body);
   font-weight: 700;
@@ -168,8 +201,9 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  height: 2.25rem;
+  min-height: 2rem;
   padding: 0 var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
@@ -223,7 +257,7 @@ h3 {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 3.5rem;
+  min-height: 2.75rem;
   height: auto;
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
@@ -258,8 +292,8 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: var(--space-2);
-  min-height: 6.5rem;
+  gap: var(--space-1);
+  min-height: 5.25rem;
   margin-top: auto;
   box-sizing: border-box;
 }
@@ -275,7 +309,7 @@ h3 {
 
 .btn-group {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
   gap: var(--space-2);
   width: 100%;
 }
@@ -286,151 +320,5 @@ h3 {
 
 .btn-group generic-button {
   width: 100%;
-}
-
-.action-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 1.25rem;
-  box-sizing: border-box;
-}
-
-.action-hint {
-  font-size: var(--fs-micro);
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.2;
-  text-align: center;
-}
-
-.action-hint.error-hint {
-  color: var(--urgent);
-  font-weight: 600;
-}
-
-.locked-box {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  min-height: 3.25rem;
-  height: auto;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--urgent) 12%, var(--bg-surface-alt));
-  border: var(--border-width) solid color-mix(in srgb, var(--urgent) 30%, transparent);
-  color: var(--urgent);
-  font-size: var(--fs-small);
-  line-height: 1.25;
-  box-sizing: border-box;
-}
-
-/* ==========================================================================
-   3. List View Row Presentation (.is-row)
-   ========================================================================== */
-.auction.is-row {
-  display: grid;
-  grid-template-columns: minmax(13rem, 1.8fr) 11rem minmax(10rem, 1fr) minmax(14rem, 2fr) 17.5rem;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  height: auto;
-  min-height: 5rem;
-  box-sizing: border-box;
-}
-
-.auction.is-row .art {
-  height: auto;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
-}
-
-.auction.is-row .body {
-  display: contents; /* Direct grid placement for all body cells */
-}
-
-.auction.is-row .figures {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
-}
-
-.auction.is-row .figure-box {
-  height: 3.25rem;
-  padding: var(--space-1);
-}
-
-.auction.is-row .state {
-  min-height: 3.25rem;
-  height: auto;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-}
-
-.auction.is-row .mode-block {
-  min-height: 3.25rem;
-  height: auto;
-  justify-content: center;
-}
-
-.auction.is-row .action {
-  height: auto;
-  min-height: 0;
-  margin-top: 0;
-  gap: var(--space-1);
-}
-
-.auction.is-row .btn-group {
-  gap: var(--space-1);
-}
-
-.auction.is-row .action-footer {
-  height: 1.125rem;
-}
-
-@media (width <= 1280px) {
-  .auction.is-row {
-    grid-template-columns:
-      minmax(12rem, 1.5fr) 10.5rem minmax(9.5rem, 1fr) minmax(12rem, 1.8fr)
-      16.5rem;
-    gap: var(--space-2);
-  }
-}
-
-@media (width <= 1100px) {
-  .auction.is-row {
-    grid-template-columns: minmax(12rem, 1.8fr) 10.5rem 10rem 16rem;
-    gap: var(--space-2);
-  }
-
-  .auction.is-row .mode-block {
-    display: none;
-  }
-}
-
-@media (width <= 900px) {
-  .auction.is-row {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .auction.is-row .body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .auction.is-row .art {
-    padding-bottom: var(--space-1);
-    border-bottom: var(--border-width) solid var(--border-subtle);
-  }
+  min-width: 0;
 }

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -27,6 +28,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -229,7 +231,8 @@ describe('ChallengeCreatePageComponent', () => {
       itemsAllowed: false,
       scoreRounding: 'DOWN',
       coins: 200,
-      xpMultiplier: 1.5,
+      xp: 1500,
+      xpSemantics: 'MAX_PROPORTIONAL',
       tutorEnabled: false,
       evaluatorEnabled: false,
     });
@@ -244,7 +247,8 @@ describe('ChallengeCreatePageComponent', () => {
       llmAllowed: true,
     });
     expect(component.aiEvaluator()).toBe(true);
-    expect(component.settings().xpMultiplier).toBe(1.5);
+    expect(component.settings().xp).toBe(1500);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
   it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
@@ -292,8 +296,10 @@ describe('ChallengeCreatePageComponent', () => {
       expect(root.querySelector('generic-date-field')).toBeNull();
       expect(root.querySelector('generic-time-field')).toBeNull();
 
-      expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
-      expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
+      expect(
+        root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+      ).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 
@@ -435,10 +441,12 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(root.querySelector('.title-row app-help-hint')).toBeNull();
     expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
-    expect(root.querySelectorAll('app-challenge-definition-card .ch-tip').length).toBeGreaterThan(
-      0,
-    );
-    expect(root.querySelectorAll('app-challenge-rules-card .ch-tip').length).toBeGreaterThan(0);
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
+    expect(
+      root.querySelectorAll('app-challenge-rules-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
   });
   it('prepares the practical destination separately from Motor metadata and opens the editor', () => {
     fillRequired('Programming');
@@ -679,6 +687,45 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
+  it('sends the selected maximum proportional XP in the create payload', () => {
+    component.difficulty.set('MEDIUM');
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
+  it('sends flat semantics when a new challenge XP is cleared', () => {
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+    rulesCard.updateXp('');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
+  });
+
+  it('returns a new form to clean after XP is typed and cleared', () => {
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+
+    rulesCard.updateXp('300');
+    expect(component.hasUnsavedChanges()).toBe(true);
+
+    rulesCard.updateXp('');
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -712,6 +759,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 60,
       baseXp: 250,
+      xpRange: { min: 250, max: 500 },
     });
 
     component.retries.set('0');
@@ -722,6 +770,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 0,
       approvalThreshold: null,
       baseXp: 500,
+      xpRange: { min: 500, max: 50000 },
     });
   });
 
@@ -855,8 +904,10 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('renders help on the two new card headers', () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
-    expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
+    expect(
+      root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+    ).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {
@@ -967,7 +1018,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xpMultiplier: 99 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1932,7 +1983,8 @@ describe('ChallengeCreatePageComponent', () => {
         itemsAllowed: false,
         scoreRounding: 'HALF_UP',
         coins: 50,
-        xpMultiplier: 1,
+        xp: null,
+        xpSemantics: 'FLAT',
         tutorEnabled: true,
         evaluatorEnabled: true,
       });

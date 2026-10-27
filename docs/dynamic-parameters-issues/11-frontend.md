@@ -38,7 +38,7 @@ El botón "Crear parámetro" **ya funciona** de punta a punta (drawer + `POST /a
 | `T05_PRACTICALS`  | `T05_PRACTICES` |
 | `T09_MARKETPLACE` | `T09_MARKET`    |
 
-El resto coincide (`T01_USERS`, `T02_COURSES`, `T03_CHALLENGES`, `T07_LLM`, `T08_BANK`, `T10_ROADMAP`, `T12_BACKOFFICE`). Cambien el `value`; las claves i18n (`labelKey`) pueden quedar igual. Actualicen el spec del drawer.
+El resto coincide (`T01_USERS`, `T02_COURSES`, `T03_CHALLENGES`, `T07_LLM`, `T08_ACCOUNTING`, `T10_ROADMAP`, `T12_BACKOFFICE`). Cambien el `value`; las claves i18n (`labelKey`) pueden quedar igual. Actualicen el spec del drawer.
 
 ### 1.2 Reglas de `STRING` y `ARRAY` en el drawer
 

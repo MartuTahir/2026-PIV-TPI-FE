@@ -9,14 +9,6 @@
       </generic-subtitle>
     }
   </div>
-  <a
-    genericButton
-    variant="ghost"
-    size="sm"
-    [routerLink]="['/courses', courseCohortId(), 'general']"
-  >
-    {{ 'badges.catalog.back' | t }}
-  </a>
 </header>
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
@@ -200,6 +192,26 @@
     <generic-callout id="badge-remove-error" tone="danger" [title]="removeErrorTitle() | t">
       <p>{{ key | t }}</p>
     </generic-callout>
+  }
+
+  @if (!loading() && !loadError()) {
+    @if (nodeOptionsFailed()) {
+      <generic-callout
+        id="badge-node-options-error"
+        role="status"
+        tone="warning"
+        [title]="'badges.catalog.nodesLoadErrorTitle' | t"
+      >
+        <p>{{ 'badges.catalog.nodesLoadErrorDescription' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry()">
+          {{ 'badges.catalog.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (nodeOptionsLoading()) {
+      <div id="badge-node-options-loading" aria-busy="true">
+        <generic-spinner size="sm" [label]="'badges.catalog.nodesLoading' | t" />
+      </div>
+    }
   }
 
   @if (loading()) {

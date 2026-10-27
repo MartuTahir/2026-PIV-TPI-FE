@@ -72,16 +72,9 @@ h2 {
   gap: var(--space-2);
 }
 
-/* Actions sit on the right edge of the card, like the other security cards. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  justify-content: flex-end;
-}
-
-.stack > .actions {
-  margin-top: auto;
+/* The bulk action sits in the top right corner of the card, across from the title. */
+.revoke-all {
+  margin-left: auto;
 }
 
 .row-actions,

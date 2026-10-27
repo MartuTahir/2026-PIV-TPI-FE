@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -24,6 +24,7 @@ import {
   ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
+  UpdateCohortProfessorStatusRequest,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
@@ -354,6 +355,24 @@ class MockCohortParticipantsService {
     }
     return of({ id: participantId, status: req.status } as CohortParticipant);
   }
+
+  lastProfessorStatusCall?: {
+    cohortId: string;
+    professorId: string;
+    req: UpdateCohortProfessorStatusRequest;
+  };
+
+  updateProfessorStatus(
+    cohortId: string,
+    professorId: string,
+    req: UpdateCohortProfessorStatusRequest,
+  ): Observable<CohortParticipant> {
+    this.lastProfessorStatusCall = { cohortId, professorId, req };
+    return of({
+      id: professorId,
+      status: req.active ? 'ACTIVE' : 'WITHDRAWN',
+    } as CohortParticipant);
+  }
 }
 
 class MockToastService {
@@ -470,6 +489,29 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  describe('progress of a student', () => {
+    const student = { id: 'membership-1', userId: 'user-1', role: 'STUDENT' } as CohortParticipant;
+
+    it('opens it by the user id of the student, not by the id of the membership', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress(student);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-100', 'students', 'user-1', 'progress'],
+        { queryParams: {} },
+      );
+    });
+
+    it('does nothing for a participant without a user id', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress({ ...student, userId: '' });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('invitation code panel', () => {
@@ -1161,6 +1203,33 @@ describe('CohortParticipantsPageComponent', () => {
       expect(toastService.lastMessage).toContain('Participante dado de baja correctamente');
       expect(component.statusModalParticipant()).toBeNull();
       expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('withdraws a professor through the professor assignment, not the enrollment', () => {
+      const professor = participantsService.mockData().content[1];
+      component.openStatusModal(professor);
+      component.statusWithdrawReason.set('Cambio de comisión');
+
+      component.confirmStatusChange();
+
+      expect(coursesService.lastWithdrawn).toBeUndefined();
+      expect(participantsService.lastProfessorStatusCall?.professorId).toBe(professor.id);
+      expect(participantsService.lastProfessorStatusCall?.req).toEqual({
+        active: false,
+        reason: 'Cambio de comisión',
+      });
+      expect(component.statusModalParticipant()).toBeNull();
+    });
+
+    it('reactivates a professor through the professor assignment', () => {
+      const professor = participantsService.mockData().content[1];
+      component.openReactivateModal(professor);
+
+      component.confirmReactivation();
+
+      expect(coursesService.lastReactivated).toBeUndefined();
+      expect(participantsService.lastProfessorStatusCall?.professorId).toBe(professor.id);
+      expect(participantsService.lastProfessorStatusCall?.req).toEqual({ active: true });
     });
 
     it('displays error in modal callout on withdrawEnrollment failure', () => {

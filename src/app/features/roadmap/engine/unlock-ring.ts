@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 
-/** How long the unlocked target pulses its ring before the celebration ends (2-3 s). */
-export const UNLOCK_PULSE_SECONDS = 2.6;
+/** How long the unlocked target pulses its ring after the camera arrives. */
+export const UNLOCK_PULSE_SECONDS = 4;
 /** How long the camera takes to reach the target of an unlock. */
-export const UNLOCK_TRAVEL_SECONDS = 0.9;
+export const UNLOCK_TRAVEL_SECONDS = 1.6;
 
-/** Warm gold of the unlock ring: the same in both worlds, never the only signal (there is a sign). */
-const RING_COLOR = 0xffd54a;
+/** Unlock, selection and navigation guide use distinct colors so their roles stay clear. */
+export const UNLOCK_RING_COLOR = 0xe879f9;
+export const SELECTION_RING_COLOR = 0x38bdf8;
 
-/** Yellow ring on the base of an unlocked target, pulsing while the sign is on screen. */
+/** Magenta ring on the base of an unlocked target, pulsing while the sign is on screen. */
 export interface UnlockRing {
   readonly mesh: THREE.Mesh;
   /** Seconds it has been pulsing. */
@@ -33,17 +34,27 @@ export function createUnlockRing(point: THREE.Vector3, radius: number): UnlockRi
   const geometry = new THREE.RingGeometry(radius * 0.86, radius, 48);
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.MeshBasicMaterial({
-    color: RING_COLOR,
+    color: UNLOCK_RING_COLOR,
     transparent: true,
     opacity: 0.9,
     side: THREE.DoubleSide,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(point.x, point.y + 0.07, point.z);
   mesh.renderOrder = 26;
   return { mesh, life: 0 };
+}
+
+/** A steady selection marker; it is removed only when selection changes or the scene closes. */
+export function createSelectionRing(point: THREE.Vector3, radius: number): UnlockRing {
+  const ring = createUnlockRing(point, radius);
+  const material = ring.mesh.material as THREE.MeshBasicMaterial;
+  material.color.setHex(SELECTION_RING_COLOR);
+  material.blending = THREE.NormalBlending;
+  ring.mesh.name = 'selection-ring';
+  return ring;
 }
 
 /** Advances the pulse; returns true once the ring finished its time. */

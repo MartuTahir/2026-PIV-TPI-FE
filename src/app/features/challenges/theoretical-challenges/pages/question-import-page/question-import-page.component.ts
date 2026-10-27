@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,21 +14,32 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+
+import { finalize } from 'rxjs';
+
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericImportButton,
+  GenericIcon,
+  GenericSelect,
+  GenericSelectOption,
   GenericStat,
   GenericTable,
   GenericTableAction,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
-import { finalize } from 'rxjs';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ExportService } from '../../../../../core/services/export.service';
+import {
+  QUESTION_EXPORT_FORMATS,
+  QuestionFileExportService,
+  QuestionExportFormat,
+} from '../../data-access/question-file-export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import {
   ImportFailure,
@@ -37,11 +49,14 @@ import {
   QUESTION_IMPORT_MAX_QUESTIONS,
   QUESTION_IMPORT_TEMPLATE_FORMATS,
   QuestionImportResult,
+  QuestionImportSource,
   QuestionImportTemplateFormat,
+  UNKNOWN_ROW_REASON,
   WHOLE_ROW_FIELD,
   formatMegabytes,
   importFailureOf,
   importFileProblem,
+  questionImportSource,
   questionImportTemplateName,
   rowReasonKey,
 } from '../../data-access/question-file-import.models';
@@ -52,7 +67,7 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 export const OPEN_EXISTING_ACTION = 'open';
 
 /**
- * HU108: imports questions into the bank of a course from a file.
+ * Imports questions from a file and exports the bank of the current course.
  *
  * A routed page, not a modal (`overlays-and-disclosure` §1): importing creates questions, and the
  * result can list many rows. The professor downloads the template, picks the file and sends it;
@@ -61,9 +76,13 @@ export const OPEN_EXISTING_ACTION = 'open';
  * partial: the rows without problems are already in the bank, so a rejected row only needs to be
  * fixed and sent again.
  *
+ * HU109: a Moodle export (Moodle XML or GIFT) goes through the same page. Its file has no rows nor
+ * columns, so its tables show the position and the Moodle name of each question (CA7), and their
+ * texts talk of questions instead of rows.
+ *
  * Accessibility: the picker is the kit's `GenericImportButton` (a native, focusable control), the
- * file is sent with a labelled button instead of on drop, and every message lives in an
- * `aria-live` region that is always in the page, so screen readers announce it. When the button
+ * file is sent with a labelled button instead of on drop. Import messages use the persistent
+ * polite live region; export errors use a separate alert to avoid duplicate announcements. When the button
  * that has the focus leaves the page (import, remove, import another), the focus moves to the
  * heading of what comes next instead of falling back to the top of the page.
  */
@@ -75,6 +94,8 @@ export const OPEN_EXISTING_ACTION = 'open';
     GenericCallout,
     GenericCard,
     GenericImportButton,
+    GenericIcon,
+    GenericSelect,
     GenericStat,
     GenericTable,
     TPipe,
@@ -84,12 +105,14 @@ export const OPEN_EXISTING_ACTION = 'open';
 })
 export class QuestionImportPageComponent {
   private readonly imports = inject(QuestionFileImportService);
+  private readonly exports = inject(QuestionFileExportService);
   private readonly bank = inject(TheoryBankService);
   private readonly files = inject(ExportService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly cohortId = routeCohortId();
 
   /** Heading of the file step: the focus goes back to it when the staged file leaves the page. */
@@ -97,6 +120,7 @@ export class QuestionImportPageComponent {
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
+  private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
   protected readonly templateFormats = QUESTION_IMPORT_TEMPLATE_FORMATS;
@@ -112,6 +136,84 @@ export class QuestionImportPageComponent {
   private readonly _failure = signal<ImportFailure | undefined>(undefined);
   private readonly _downloading = signal<QuestionImportTemplateFormat | undefined>(undefined);
   private readonly _templateFailed = signal(false);
+  private readonly _source = signal<QuestionImportSource>('sheet');
+
+  private readonly _exportOpen = signal(false);
+  private readonly _exporting = signal(false);
+  private readonly _exportFormat = signal<QuestionExportFormat>('json');
+  private readonly _exportFailure = signal<unknown>(undefined);
+
+  readonly exportOpen = this._exportOpen.asReadonly();
+  readonly exporting = this._exporting.asReadonly();
+  readonly exportFormat = this._exportFormat.asReadonly();
+  readonly exportFailure = this._exportFailure.asReadonly();
+  readonly exportFailureMessage = computed(() => {
+    this.i18n.lang();
+    const error = this.exportFailure();
+    return error === undefined ? undefined : userErrorMessage(error, this.i18n);
+  });
+  readonly exportFormats = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return QUESTION_EXPORT_FORMATS.map(value => ({
+      value,
+      label: this.i18n.t(`theoryBankUi.export.formats.${value}`),
+    }));
+  });
+
+  /** Shows the inline format picker without starting a download. */
+  toggleExport(): void {
+    if (this.exporting() || this.submitting()) return;
+    if (this.exportOpen()) this.closeExport();
+    else this._exportOpen.set(true);
+  }
+
+  /** Closes the format picker and returns keyboard focus to its trigger. */
+  closeExport(event?: Event): void {
+    if (!this.exportOpen() || this.exporting()) return;
+    event?.stopPropagation();
+    this._exportOpen.set(false);
+    afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
+  }
+
+  /** Keeps only a format the backend supports. */
+  selectExportFormat(value: string): void {
+    if (this.exporting()) return;
+    const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
+    if (format) this._exportFormat.set(format);
+  }
+
+  /** Downloads the complete bank in the selected format. */
+  downloadBank(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.exporting() || this.submitting()) return;
+    const format = this.exportFormat();
+    this._exporting.set(true);
+    this._exportFailure.set(undefined);
+    this.exports
+      .exportFile(cohortId, format)
+      .pipe(
+        finalize(() => {
+          this._exporting.set(false);
+          if (!this.destroyRef.destroyed) {
+            afterNextRender(
+              () => {
+                if (this.document.activeElement === this.document.body)
+                  this.exportTrigger()?.focus();
+              },
+              { injector: this.injector },
+            );
+          }
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => {
+          const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '');
+          this.files.saveBlob(blob, `bank_items_export_${timestamp}.${format}`);
+        },
+        error: (error: unknown) => this._exportFailure.set(error),
+      });
+  }
 
   /** The file ready to be sent, once it passed the checks. */
   readonly selectedFile = this._selectedFile.asReadonly();
@@ -134,17 +236,28 @@ export class QuestionImportPageComponent {
   /** Whether the last template download failed. */
   readonly templateFailed = this._templateFailed.asReadonly();
 
+  /** Where the questions of the result come from. */
+  readonly source = this._source.asReadonly();
+
   /*
    * Every computed that translates reads `i18n.lang()` first: `t()` reads the active dictionary once and is not
    * reactive, so without it the result would stay in the previous language after switching (as compose-quiz-page).
    */
+
+  /** The keys of the table texts, which talk of rows or of questions. */
+  readonly resultTexts = computed(() => ({
+    duplicatesBody: this.resultKey('duplicatesBody'),
+    duplicatesCaption: this.resultKey('duplicatesCaption'),
+    errorsBody: this.resultKey('errorsBody'),
+    errorsCaption: this.resultKey('errorsCaption'),
+  }));
 
   /** The title of the summary: everything in, or some rows to fix. */
   readonly summaryTitle = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
       (this.result()?.rejectedCount ?? 0) > 0
-        ? 'theoryBankUi.import.result.partialTitle'
+        ? this.resultKey('partialTitle')
         : 'theoryBankUi.import.result.doneTitle',
     );
   });
@@ -167,7 +280,7 @@ export class QuestionImportPageComponent {
   readonly duplicateColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
+      { key: 'row', header: this.i18n.t(this.resultKey('row')) },
       { key: 'item', header: this.i18n.t('theoryBankUi.import.result.question') },
     ];
   });
@@ -189,31 +302,50 @@ export class QuestionImportPageComponent {
     return [{ id: OPEN_EXISTING_ACTION, label: this.i18n.t('theoryBankUi.import.result.open') }];
   });
 
-  /** Columns of the table of rows that were not imported. */
+  /**
+   * Columns of the table of rows that were not imported. A Moodle export names the question instead of the
+   * column: its `field` is the one of the question (`criterion.correct_index`), which says nothing to the professor.
+   */
   readonly errorColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    const located: GenericTableColumn =
+      this.source() === 'moodle'
+        ? { key: 'name', header: this.i18n.t('theoryBankUi.import.result.moodle.name') }
+        : { key: 'column', header: this.i18n.t('theoryBankUi.import.result.column') };
     return [
-      { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
-      { key: 'column', header: this.i18n.t('theoryBankUi.import.result.column') },
+      { key: 'row', header: this.i18n.t(this.resultKey('row')) },
+      located,
       { key: 'reason', header: this.i18n.t('theoryBankUi.import.result.reason') },
     ];
   });
 
   /**
-   * One row per problem. The column is the one of the professor's spreadsheet
-   * (`correct_option`), and the reason reuses the texts of the question editor.
+   * One row per problem. The column is the one of the professor's spreadsheet (`correct_option`), or the
+   * Moodle name of the question; the reason reuses the texts of the question editor.
    */
   readonly errorRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.result()?.errors ?? []).map((error, index) => ({
-      key: `${error.rowNumber}-${index}`,
-      row: error.rowNumber,
-      column:
-        error.field === WHOLE_ROW_FIELD
-          ? this.i18n.t('theoryBankUi.import.result.wholeRow')
-          : error.field,
-      reason: this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))),
-    }));
+    const moodle = this.source() === 'moodle';
+    return (this.result()?.errors ?? []).map((error, index) => {
+      const reason = rowReasonKey(error.rule, key => this.i18n.has(key));
+      const row = {
+        key: `${error.rowNumber}-${index}`,
+        row: error.rowNumber,
+        reason: this.i18n.t(
+          reason === UNKNOWN_ROW_REASON ? this.resultKey('unknownReason') : reason,
+        ),
+      };
+      if (moodle) {
+        return { ...row, name: error.questionName ?? '' };
+      }
+      return {
+        ...row,
+        column:
+          error.field === WHOLE_ROW_FIELD
+            ? this.i18n.t('theoryBankUi.import.result.wholeRow')
+            : error.field,
+      };
+    });
   });
 
   /**
@@ -248,6 +380,8 @@ export class QuestionImportPageComponent {
     if (!file) {
       return;
     }
+    this._exportOpen.set(false);
+    this._exportFailure.set(undefined);
     const problem = importFileProblem(file);
     this._fileProblem.set(problem);
     this._selectedFile.set(problem ? undefined : file);
@@ -266,7 +400,7 @@ export class QuestionImportPageComponent {
   submit(): void {
     const cohortId = this.cohortId();
     const file = this.selectedFile();
-    if (!cohortId || !file || this.submitting()) {
+    if (!cohortId || !file || this.submitting() || this.exporting()) {
       return;
     }
     this._submitting.set(true);
@@ -279,6 +413,7 @@ export class QuestionImportPageComponent {
       )
       .subscribe({
         next: result => {
+          this._source.set(questionImportSource(file.name));
           this._result.set(result);
           // The "import" button leaves with the staged file: the focus goes to the result
           // instead of falling back to the top of the page (WCAG 2.4.3).
@@ -306,6 +441,15 @@ export class QuestionImportPageComponent {
    */
   private focusAfterRender(target: Signal<ElementRef<HTMLElement> | undefined>): void {
     afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /**
+   * The key of a result text that changes with the source: a Moodle export has its own under `result.moodle`.
+   * @param name the text, such as `errorsBody`
+   * @returns its key for the source of the result
+   */
+  private resultKey(name: string): string {
+    return `theoryBankUi.import.result.${this.source() === 'moodle' ? 'moodle.' : ''}${name}`;
   }
 
   /** Goes back to the bank of the course. */
