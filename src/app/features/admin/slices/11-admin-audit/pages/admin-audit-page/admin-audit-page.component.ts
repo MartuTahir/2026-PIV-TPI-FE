@@ -44,11 +44,12 @@ import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
   personIdsOf,
+  personLabel,
   resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
-import { eventLabelKey } from '../../data-access/audit-event-types';
+import { auditActorLabelKey, eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
@@ -216,6 +217,27 @@ export class AdminAuditPageComponent {
     const event = labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
     const moment = this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
     return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
+  });
+
+  /**
+   * Who made the open change, as the table names them: the platform itself, else the person's
+   * name (never the account id). Empty when the entry records no actor, so the drawer words its
+   * sentence without one instead of naming "—".
+   */
+  readonly openChangeActor = computed(() => {
+    this.i18n.lang();
+    const actorId = this.openChange()?.actorId?.trim() ?? '';
+    if (actorId === '') {
+      return '';
+    }
+    const systemKey = auditActorLabelKey(actorId);
+    if (systemKey) {
+      return this.i18n.t(systemKey);
+    }
+    return personLabel(actorId, this.personNames(), {
+      unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+      resolving: this.userLookup.pending(),
+    });
   });
 
   showChange(eventId: string): void {

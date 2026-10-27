@@ -350,6 +350,51 @@ describe('AdminAuditPageComponent', () => {
       expect(document.body.textContent).not.toContain('req-9f2c');
     });
 
+    it('openChangeActor_accountWithName_isThePersonsName', async () => {
+      // GIVEN
+      const ACTOR = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+      await createFixture({
+        value: { items: [{ ...change, actorId: ACTOR }], total: 1, nextOffset: null },
+      });
+      lookupStub.users.set(
+        new Map([[ACTOR, { id: ACTOR, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+      );
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // THEN the drawer says who acted, never by the account id
+      expect(fixture.componentInstance.openChangeActor()).toBe('Ana Pérez');
+      expect(document.body.querySelector('generic-drawer')?.textContent).toContain('Ana Pérez');
+    });
+
+    it('openChangeActor_platformItself_isSystem', async () => {
+      // GIVEN
+      await createFixture({
+        value: { items: [{ ...change, actorId: 'SYSTEM_SEED' }], total: 1, nextOffset: null },
+      });
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+
+      // THEN
+      expect(fixture.componentInstance.openChangeActor()).toBe('Sistema');
+    });
+
+    it('openChangeActor_notRecorded_isEmpty', async () => {
+      // GIVEN
+      await createFixture({
+        value: { items: [{ ...change, actorId: null }], total: 1, nextOffset: null },
+      });
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+
+      // THEN the drawer words the sentence without an actor instead of showing "—"
+      expect(fixture.componentInstance.openChangeActor()).toBe('');
+    });
+
     it('closeChange_openDrawer_closesIt', async () => {
       // GIVEN
       await createFixture({ value: { items: [change], total: 1, nextOffset: null } });

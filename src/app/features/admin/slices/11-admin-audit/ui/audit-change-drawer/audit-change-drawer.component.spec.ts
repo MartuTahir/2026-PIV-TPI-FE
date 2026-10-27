@@ -19,8 +19,9 @@ const CHANGE: AuditEntry = {
 describe('AuditChangeDrawerComponent (S3-15)', () => {
   let fixture: ComponentFixture<AuditChangeDrawerComponent>;
 
-  const render = (entry: AuditEntry | null): HTMLElement => {
+  const render = (entry: AuditEntry | null, actor = ''): HTMLElement => {
     fixture.componentRef.setInput('entry', entry);
+    fixture.componentRef.setInput('actor', actor);
     fixture.componentRef.setInput('heading', entry?.summaryLabel ?? '');
     fixture.componentRef.setInput('subtitle', 'Cambio de parámetro · 20/10/2026 14:30');
     fixture.detectChanges();
@@ -53,8 +54,83 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     expect(page.querySelector('app-audit-diff')).not.toBeNull();
     expect(page.textContent).toContain('Intentos por desafío');
-    expect(page.textContent).toContain('Motivo:');
+    expect(page.textContent).toContain('Motivo');
     expect(page.textContent).toContain('Ajuste de la cátedra');
+  });
+
+  /** Text of the drawer's summary sentence. */
+  const summary = (page: HTMLElement): string | undefined =>
+    page.querySelector('.summary')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  /** Label and value of every line of the drawer's context list. */
+  const context = (page: HTMLElement): string | undefined =>
+    page.querySelector('generic-data-list.context')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('plainChange_summarizesWhoChangedWhatFromBeforeToAfter', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez cambió «Intentos por desafío» de 3 a 5.');
+  });
+
+  it('creation_summarizesWhoCreatedTheParameter', () => {
+    // GIVEN
+    const creation: AuditEntry = {
+      ...CHANGE,
+      eventType: 'PARAMETER_DEFINITION_CREATED',
+      oldValue: null,
+      newValue: { param_key: 'PAR-30', default_value: 500 },
+    };
+
+    // WHEN
+    const page = render(creation, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez creó el parámetro «Intentos por desafío».');
+  });
+
+  it('objectChange_summarizesWithoutRepeatingTheComparison', () => {
+    // GIVEN
+    const change: AuditEntry = {
+      ...CHANGE,
+      oldValue: { initial_lives: 3, max_lives: 3 },
+      newValue: { initial_lives: 5, max_lives: 3 },
+    };
+
+    // WHEN
+    const page = render(change, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez cambió «Intentos por desafío».');
+  });
+
+  it('changeWithoutActor_summarizesWithoutNamingAnyone', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, '');
+
+    // THEN
+    expect(summary(page)).toBe('«Intentos por desafío» cambió de 3 a 5.');
+  });
+
+  it('context_listsWhoActedAndTheReason', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, 'Ana Pérez');
+
+    // THEN
+    expect(context(page)).toContain('Quién');
+    expect(context(page)).toContain('Ana Pérez');
+    expect(context(page)).toContain('Motivo');
+    expect(context(page)).toContain('Ajuste de la cátedra');
+  });
+
+  it('context_withoutActorOrReason_saysNeitherWasRecorded', () => {
+    // GIVEN an omitted reason is stored as an empty text
+    const page = render({ ...CHANGE, payload: { resource: 'PAR-13', reason: '' } }, '');
+
+    // THEN
+    expect(context(page)).toContain('Sin autor registrado');
+    expect(context(page)).toContain('Sin motivo registrado');
   });
 
   it('withEntry_explainsBeforeAndAfterBesideItsHeadingNotInsideIt', () => {

@@ -10812,6 +10812,17 @@
           "removedValue": "Removido: {{ value }}"
         },
         "diff": {
+          "who": "Quem",
+          "noActor": "Sem autor registrado",
+          "noReason": "Sem motivo registrado",
+          "summary": {
+            "created": "{{ actor }} criou o parâmetro «{{ name }}».",
+            "createdNoActor": "O parâmetro «{{ name }}» foi criado.",
+            "changedValue": "{{ actor }} alterou «{{ name }}» de {{ before }} para {{ after }}.",
+            "changedValueNoActor": "«{{ name }}» mudou de {{ before }} para {{ after }}.",
+            "changed": "{{ actor }} alterou «{{ name }}».",
+            "changedNoActor": "«{{ name }}» foi alterado."
+          },
           "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
@@ -10823,7 +10834,7 @@
           "newRecord": "— (novo registro)",
           "removed": "- (removido)",
           "noDetail": "Esta entrada não inclui detalhes da alteração.",
-          "reason": "Motivo:",
+          "reason": "Motivo",
           "fields": {
             "paramKey": "Chave",
             "name": "Nome",

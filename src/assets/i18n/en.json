@@ -10812,6 +10812,17 @@
           "removedValue": "Removed: {{ value }}"
         },
         "diff": {
+          "who": "Who",
+          "noActor": "No author recorded",
+          "noReason": "No reason recorded",
+          "summary": {
+            "created": "{{ actor }} created the parameter “{{ name }}”.",
+            "createdNoActor": "The parameter “{{ name }}” was created.",
+            "changedValue": "{{ actor }} changed “{{ name }}” from {{ before }} to {{ after }}.",
+            "changedValueNoActor": "“{{ name }}” changed from {{ before }} to {{ after }}.",
+            "changed": "{{ actor }} changed “{{ name }}”.",
+            "changedNoActor": "“{{ name }}” changed."
+          },
           "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
@@ -10823,7 +10834,7 @@
           "newRecord": "— (new record)",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
-          "reason": "Reason:",
+          "reason": "Reason",
           "fields": {
             "paramKey": "Key",
             "name": "Name",
