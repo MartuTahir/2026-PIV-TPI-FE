@@ -49,6 +49,7 @@ import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
+import { SectionFormModalComponent } from '../../ui/section-form-modal/section-form-modal.component';
 
 /** Every capability granted: the embedded roadmap editor reads the gates of the session. */
 const permissionsStub = { can: (): boolean => true };
@@ -1008,6 +1009,37 @@ describe('CohortGeneralPageComponent', () => {
 
     expect(component.drawerSection()).toBe(section);
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('closes the section editor drawer at once untouched, never mid-save, and asks with changes', () => {
+    const component = fixture.componentInstance;
+    component.openSectionSettings(component.sections()[0]);
+    fixture.detectChanges();
+    const drawer = fixture.debugElement.query(By.directive(SectionEditorDrawerComponent))
+      .componentInstance as SectionEditorDrawerComponent;
+
+    drawer.saving.set(true);
+    drawer.requestClose();
+    expect(component.drawerSection()).not.toBeNull();
+
+    drawer.saving.set(false);
+    drawer.markEdited();
+    drawer.requestClose();
+    expect(drawer.discardConfirmOpen()).toBe(true);
+    expect(component.drawerSection()).not.toBeNull();
+
+    drawer.confirmDiscard();
+    expect(component.drawerSection()).toBeNull();
+  });
+
+  it('offers only the title in the section modal of an own roadmap', () => {
+    const component = fixture.componentInstance;
+    component.openCreateSection();
+    fixture.detectChanges();
+    const modal = fixture.debugElement.query(By.directive(SectionFormModalComponent))
+      .componentInstance as SectionFormModalComponent;
+
+    expect(modal.titleOnly()).toBe(component.isNonPrimaryRoadmap());
   });
 
   it('keeps the section editor drawer usable and flags the group field when groups fail to load', () => {

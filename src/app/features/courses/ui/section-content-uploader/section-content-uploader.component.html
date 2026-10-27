@@ -2,7 +2,7 @@
   @if (requestError()) {
     <generic-callout tone="danger" [title]="'courses.resourcesEditor.errorTitle' | t">
       <p>{{ requestError() }}</p>
-      @if (lastDraft()) {
+      @if (canRetry()) {
         <generic-button action variant="ghost" size="sm" (click)="retry()">
           {{ 'entityEditor.retry' | t }}
         </generic-button>
