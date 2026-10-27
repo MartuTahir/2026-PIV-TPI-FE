@@ -403,11 +403,14 @@ export class AuthService {
     return this.http.post<void>(API.secondaryEmailConfirm, this.withOrganizationSlug(body));
   }
 
+  /** The reset screen explains its failure. */
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
     const url = isPlatformNamespace(this.router)
       ? API.platformPasswordResetConfirm
       : API.passwordResetConfirm;
-    return this.http.post<void>(url, this.withOrganizationSlug(body));
+    return this.http.post<void>(url, this.withOrganizationSlug(body), {
+      context: skipErrorToast(),
+    });
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {
