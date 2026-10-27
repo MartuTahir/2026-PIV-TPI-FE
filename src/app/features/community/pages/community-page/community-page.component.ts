@@ -296,6 +296,10 @@ export class CommunityPageComponent {
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
+  private readonly forumDrawer = viewChild('forumDrawer', { read: GenericDrawer });
+  private readonly forumForm = viewChild(CommunityForumFormComponent);
+  /** True while the "discard the changes?" confirmation of the forum drawer is up. */
+  readonly isForumDiscardConfirmOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
   readonly isSubmitting = signal(false);
   readonly fieldErrors = signal<ForumFieldErrors>({});
@@ -438,9 +442,36 @@ export class CommunityPageComponent {
     this.isFormOpen.set(true);
   }
 
+  /**
+   * Cancel, or the drawer's own close (X, Escape, backdrop). A draft with changes is only dropped
+   * after the person confirms it.
+   */
   closeForm(): void {
     if (this.isSubmitting()) return;
+    if (this.forumForm()?.dirty()) {
+      this.isForumDiscardConfirmOpen.set(true);
+      return;
+    }
     this.isFormOpen.set(false);
+  }
+
+  /**
+   * The kit drawer closes itself before it emits `closed`. Open it again right away, so it stays on
+   * screen while the person decides; it closes for good only through the open signal.
+   * TODO(ui-kit#218): replace this re-open with the kit's cancellable close once it ships.
+   */
+  onForumDrawerClosed(): void {
+    this.forumDrawer()?.open.set(true);
+    this.closeForm();
+  }
+
+  confirmForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
+    this.isFormOpen.set(false);
+  }
+
+  cancelForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
   }
 
   submitForm(value: ForumFormValue): void {

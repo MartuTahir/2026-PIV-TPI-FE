@@ -26188,6 +26188,12 @@
         "confirm": "Archive",
         "cancel": "Cancel"
       },
+      "discardConfirm": {
+        "title": "Discard your changes?",
+        "message": "What you wrote for this forum will be lost.",
+        "confirm": "Discard",
+        "cancel": "Keep editing"
+      },
       "selectLabel": "Forum"
     },
     "thread": {

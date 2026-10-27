@@ -26188,6 +26188,12 @@
         "confirm": "Archivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Vas a perder lo que escribiste en este foro.",
+        "confirm": "Descartar",
+        "cancel": "Seguir editando"
+      },
       "selectLabel": "Foro"
     },
     "thread": {
