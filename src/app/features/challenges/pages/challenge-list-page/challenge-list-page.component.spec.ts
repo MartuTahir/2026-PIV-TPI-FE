@@ -1673,11 +1673,11 @@ describe('ChallengeListPageComponent', () => {
       expect(page.selectedQuizEdit()).toBeNull();
     });
 
-    it('opens the composer on the quiz of the challenge and comes back to the catalog', () => {
+    it('opens the composer on the quiz of the challenge and comes back to the courses', () => {
       page.openQuestionsEditor(theoretical);
 
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
-        queryParams: { edit: 1, returnUrl: '/challenges' },
+        queryParams: { edit: 1, returnUrl: '/courses' },
       });
     });
   });

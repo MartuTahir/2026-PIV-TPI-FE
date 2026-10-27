@@ -301,7 +301,11 @@ export class PracticalReviewPageComponent {
           query: { cohortId },
           labelKey: 'practicalReview.teacher.back',
         }
-      : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
+      : {
+          url: cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/courses',
+          query: null,
+          labelKey: 'practicalReview.teacher.back',
+        };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**

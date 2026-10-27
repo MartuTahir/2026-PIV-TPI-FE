@@ -134,17 +134,12 @@ export class SubmissionTrackingPageComponent {
     const cohortId = this.query().get('cohortId')?.trim();
     return challengeId && cohortId ? { challengeId, cohortId } : undefined;
   });
-  /** Back to the catalog, with the challenge and cohort it was opened from. */
+  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
   readonly backTree = computed(() => {
     const cohortId = this.context()?.cohortId;
     return cohortId
       ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
-      : this.router.createUrlTree(['/challenges'], {
-          queryParams: {
-            challenge: this.params().get('challengeId'),
-            cohortId: this.query().get('cohortId'),
-          },
-        });
+      : this.router.createUrlTree(['/courses']);
   });
   readonly resource = this.service.resource(this.context);
   readonly snapshot = computed(() =>

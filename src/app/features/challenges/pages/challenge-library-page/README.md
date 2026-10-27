@@ -1,7 +1,7 @@
 # Teacher challenge library
 
-Route: `/challenges/library`, guarded by the existing `authorChallenges` permission.
-The catalog breadcrumb returns to `/challenges`. Catalog navigation is a separate migration.
+Route: none. `/challenges/library` redirects to `/courses`; the page is kept in the repository
+but is not reachable.
 
 ## Existing contracts only
 

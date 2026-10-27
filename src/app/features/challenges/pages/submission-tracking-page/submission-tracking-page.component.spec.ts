@@ -378,11 +378,11 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+  it('links back to the grades of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
 
-    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));

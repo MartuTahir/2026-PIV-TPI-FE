@@ -1066,9 +1066,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       return this.router.parseUrl(returnUrl);
     }
     const cohortId = this.effectiveCourseCohortId();
-    return cohortId
-      ? this.router.createUrlTree(['/courses', cohortId, 'general'])
-      : ['/challenges'];
+    return cohortId ? this.router.createUrlTree(['/courses', cohortId, 'general']) : ['/courses'];
   });
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
@@ -2334,7 +2332,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.router.navigateByUrl(returnUrl, { state: this.backState() }),
       );
     } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
   }
 

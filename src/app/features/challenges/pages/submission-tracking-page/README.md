@@ -74,9 +74,9 @@ workspace no longer offers this entry point.
 
 ## Catalog integration
 
-The catalog breadcrumb returns to `/challenges` and the challenge breadcrumb opens
-`/challenges/:challengeId`. The back link preserves `?challenge=<id>&cohortId=<id>`
-and navigates through the router, without reloading the application. The catalog owns
+The back link returns to the grades of the cohort (`/courses/:cohortId/grades`), or to
+`/courses` without one, and navigates through the router, without reloading the
+application. The catalog owns
 the inbound entry: the row action of a published challenge opens its side panel with
 the tracking section, where the professor picks one of their own cohorts and confirms
 it before navigating. A draft exposes no entry, since no attempt can exist yet. On the

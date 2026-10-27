@@ -1796,7 +1796,7 @@ describe('ChallengeContentPageComponent', () => {
     params.next(convertToParamMap({}));
     fixture.detectChanges();
 
-    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.getAttribute('href')).toBe('/courses');
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
@@ -1847,7 +1847,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toBeTruthy();
   });
 
-  it('keeps the challenge catalog as the return destination when standalone', () => {
+  it('returns to the courses when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
@@ -1856,7 +1856,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(navigate).toHaveBeenCalledWith(['/courses']);
   });
   it.each([false, true])(
     'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
