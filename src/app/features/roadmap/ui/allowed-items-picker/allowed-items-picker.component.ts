@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   model,
   signal,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -171,6 +173,54 @@ export class AllowedItemsPickerComponent {
       label: this.i18n.t(`entityEditor.itemList.types.${value}`),
     }));
   });
+
+  private readonly optionButtons = viewChildren<ElementRef<HTMLButtonElement>>('option');
+  /** Row the teacher last focused; the list is a single tab stop that comes back to it. */
+  private readonly activeKey = signal<string | null>(null);
+
+  /** Row that takes the tab stop: the focused one while it is listed, otherwise the first. */
+  readonly focusKey = computed(() => {
+    const rows = this.filteredRows();
+    const active = this.activeKey();
+    return rows.some(row => row.key === active) ? active : (rows[0]?.key ?? null);
+  });
+
+  tabIndexOf(row: AllowedItemRow): number {
+    return row.key === this.focusKey() ? 0 : -1;
+  }
+
+  onOptionFocus(row: AllowedItemRow): void {
+    this.activeKey.set(row.key);
+  }
+
+  /**
+   * Listbox keyboard pattern: arrows move one row, Home and End jump to the ends. Space and Enter
+   * already toggle the focused row, since every option is a button.
+   */
+  onListKeydown(event: KeyboardEvent): void {
+    const rows = this.filteredRows();
+    const current = rows.findIndex(row => row.key === this.focusKey());
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = Math.min(current + 1, rows.length - 1);
+        break;
+      case 'ArrowUp':
+        next = Math.max(current - 1, 0);
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = rows.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.activeKey.set(rows[next].key);
+    this.optionButtons()[next]?.nativeElement.focus();
+  }
 
   isSelected(row: AllowedItemRow): boolean {
     return this.selected().includes(row.effect);

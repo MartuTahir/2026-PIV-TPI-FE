@@ -42,6 +42,7 @@
     >
       @for (row of filteredRows(); track row.key) {
         <button
+          #option
           type="button"
           genericButton
           variant="quiet"
@@ -49,6 +50,9 @@
           [class.selected]="isSelected(row)"
           role="option"
           [attr.aria-selected]="isSelected(row)"
+          [attr.tabindex]="tabIndexOf(row)"
+          (focus)="onOptionFocus(row)"
+          (keydown)="onListKeydown($event)"
           (click)="toggle(row)"
         >
           <!-- Painted tick: the row is the control and aria-selected already announces it. -->
