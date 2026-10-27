@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -19,6 +19,7 @@ interface FakeResource<T> {
   isLoading: () => boolean;
   error: () => unknown;
   hasValue: () => boolean;
+  reload: () => boolean;
 }
 
 /**
@@ -32,7 +33,7 @@ function fakeResource<T>(state: {
   error?: unknown;
 }): FakeResource<T> {
   return {
-    value: () => {
+    value: (): T | undefined => {
       if (state.error)
         throw new Error('Resource is currently in an error state', { cause: state.error });
       return state.value;
@@ -40,6 +41,7 @@ function fakeResource<T>(state: {
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
     hasValue: () => !state.error && state.value !== undefined,
+    reload: vi.fn(() => true),
   };
 }
 
@@ -186,16 +188,18 @@ describe('TermsHistoryComponent', () => {
   });
 
   it('shows its error instead of freezing when the retired versions cannot be read', async () => {
+    const history = fakeResource<HistoryPage>({ error: new Error('history unavailable') });
     const fixture = await createFixture({
-      history: fakeResource<HistoryPage>({ error: new Error('history unavailable') }),
+      history,
       current: fakeResource({ value: CURRENT_DOC }),
     });
     fixture.detectChanges();
 
     const root = elementOf(fixture);
-    expect(root.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
-      'termsHistory.loadError',
-    );
+    const callout = root.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('termsHistory.loadError');
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(history.reload).toHaveBeenCalledOnce();
     expect(rows(fixture)).toHaveLength(1);
     clickRow(fixture, 0);
     expect(root.querySelector('generic-drawer')?.textContent).toContain(
@@ -240,6 +244,23 @@ describe('TermsHistoryComponent', () => {
     expect(drawer?.textContent).toContain('Texto completo retirado para estudiantes.');
     expect(drawer?.textContent).not.toContain('Texto completo retirado para profesores.');
     expect(drawer?.textContent).toContain(ENTRY.changeSummary);
+  });
+
+  it('offers reading a retired version again when its text cannot be read', async () => {
+    const version = fakeResource<TermsOfServiceDocument>({ error: new Error('unavailable') });
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      version,
+    });
+    fixture.detectChanges();
+
+    clickRow(fixture, 0);
+
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    const callout = drawer?.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('termsHistory.loadError');
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(version.reload).toHaveBeenCalledOnce();
   });
 
   it('opens the current version in a drawer with the text of the role', async () => {

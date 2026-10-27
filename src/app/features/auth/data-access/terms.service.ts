@@ -62,19 +62,29 @@ export class TermsService {
     return this.currentTerms;
   }
 
-  /** One past version by its `versionCode`, resolved in the active language. */
+  /**
+   * One past version by its `versionCode`, resolved in the active language. Its readers show
+   * their own error where the text goes (or leave out a comparison), so it is never toasted.
+   */
   versionResource(
     versionCode: () => string | null,
   ): HttpResourceRef<TermsOfServiceDocument | undefined> {
     return this.http.resource<TermsOfServiceDocument>(() => {
       const code = versionCode();
       return code
-        ? { url: API.termsVersion(code), params: { locale: this.i18n.lang() } }
+        ? {
+            url: API.termsVersion(code),
+            params: { locale: this.i18n.lang() },
+            context: skipErrorToast(),
+          }
         : undefined;
     });
   }
 
-  /** Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). */
+  /**
+   * Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). The versions list
+   * shows its own error, so it is never toasted.
+   */
   historyResource(
     page: () => number,
     pageSize: number = PAGE_SIZE.list,
@@ -82,6 +92,7 @@ export class TermsService {
     return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
       params: { locale: this.i18n.lang(), page: page(), size: pageSize },
+      context: skipErrorToast(),
     }));
   }
 

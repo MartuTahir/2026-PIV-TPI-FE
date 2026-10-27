@@ -181,6 +181,23 @@ describe('TermsService commands with their own error message', () => {
     req.flush(null, { status: 500, statusText: 'Server Error' });
   });
 
+  it('reads the versions list and a past version without the interceptor toast', () => {
+    TestBed.runInInjectionContext(() => {
+      service.historyResource(() => 0);
+      service.versionResource(() => 'v1');
+    });
+    TestBed.tick();
+
+    for (const url of [
+      '/api/users/public/legal/terms/history',
+      '/api/users/public/legal/terms/v1',
+    ]) {
+      const req = http.expectOne(request => request.url === url);
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      req.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+  });
+
   it('leaves the profile terms actions to the profile, which explains their failure', () => {
     service.dismissCancelledTermsNotice('v2').subscribe({ error: () => undefined });
     service.withdrawPreAcceptance().subscribe({ error: () => undefined });
