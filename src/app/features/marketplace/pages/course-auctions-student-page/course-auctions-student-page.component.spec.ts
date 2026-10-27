@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { NEVER, Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -11,6 +11,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import {
   CourseAuctionsStudentPageComponent,
   isAuctionClosed,
@@ -56,7 +57,9 @@ describe('CourseAuctionsStudentPageComponent', () => {
     },
   ];
 
-  const auctionsSignal = signal<StudentAuctionItem[]>(mockAuctions);
+  // Throws on value() while in error, like the real httpResource.
+  const auctionsResource = fakeHttpResource<StudentAuctionItem[] | undefined>(mockAuctions);
+  const auctionsSignal = auctionsResource.value;
 
   let mockOwnBids: Record<
     string,
@@ -66,19 +69,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
   };
 
   const mockAuctionService = {
-    openAuctions: (): {
-      value: typeof auctionsSignal;
-      isLoading: ReturnType<typeof signal<boolean>>;
-      error: ReturnType<typeof signal<null>>;
-      reload: () => void;
-    } => ({
-      value: auctionsSignal,
-      isLoading: signal(false),
-      error: signal(null),
-      reload: (): void => {
-        /* noop */
-      },
-    }),
+    openAuctions: (): typeof auctionsResource => auctionsResource,
     getOwnBid: (): Observable<{
       bidId: number;
       auctionId: string;
@@ -124,6 +115,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   beforeEach(async () => {
     auctionsSignal.set(mockAuctions);
+    auctionsResource.isLoading.set(false);
+    auctionsResource.error.set(undefined);
     mockOwnBids = {
       'auc-1': { bidId: 1, auctionId: 'auc-1', amount: 45, status: 'ACTIVE' },
     };
@@ -232,6 +225,35 @@ describe('CourseAuctionsStudentPageComponent', () => {
     };
     const shown = target.shown();
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
+  });
+
+  it('keeps the auctions and the bids count on screen while the auctions reload after a bid', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const comp = fixture.componentInstance as unknown as { myBidsCount: () => number };
+    expect(comp.myBidsCount()).toBe(1);
+
+    auctionsResource.isLoading.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('generic-skeleton')).toBeNull();
+    expect(el.querySelectorAll('app-student-auction-card').length).toBe(2);
+    expect(el.querySelector('section.results')?.getAttribute('aria-busy')).toBe('true');
+
+    // The new list arrives; its own bids are still on their way.
+    const pending = vi.spyOn(mockAuctionService, 'fetchOwnBids').mockReturnValue(NEVER);
+    auctionsSignal.set([...mockAuctions]);
+    auctionsResource.isLoading.set(false);
+    fixture.detectChanges();
+    expect(comp.myBidsCount()).toBe(1);
+    pending.mockRestore();
+  });
+
+  it('shows the error state when the auctions fail to load', () => {
+    auctionsResource.error.set(new Error('market down'));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-error-state')).not.toBeNull();
+    expect(el.querySelector('app-student-auction-card')).toBeNull();
   });
 
   it('fills the viewport height with market-fixed-viewport layout and compact notice', () => {
