@@ -27,12 +27,12 @@ import {
   GenericInput,
   type GenericMenuItem,
   GenericSkeleton,
-  GenericSpinner,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -122,7 +122,6 @@ export const AGENT_MAX_CHECKS = 24;
     GenericIcon,
     GenericInput,
     GenericSkeleton,
-    GenericSpinner,
     GenericTextarea,
     GenericTooltip,
     CommentButtonComponent,
@@ -142,7 +141,7 @@ export const AGENT_MAX_CHECKS = 24;
   templateUrl: './thread-page.component.html',
   styleUrl: './thread-page.component.css',
 })
-export class ThreadPageComponent implements OnInit {
+export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly store = inject(CommunityStore);
   private readonly communityService = inject(CommunityService);
   private readonly toastService = inject(ToastService);
@@ -578,6 +577,38 @@ export class ThreadPageComponent implements OnInit {
   private postEditTrigger: HTMLElement | null = null;
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
 
+  /** Something typed in the thread that leaving would lose: an inline edit or an answer draft. */
+  readonly hasUnsavedWork = computed(
+    () => this.isPostEditDirty() || this.isAnswerEditDirty() || this.answerText().trim() !== '',
+  );
+
+  /** True while the "leave without saving?" confirmation is up. */
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+  /** Set once the post is deleted: the page leaves on its own and nothing is left to keep. */
+  private postDeleted = false;
+
+  /**
+   * Asked by the route guard before leaving the thread. With unsaved work it asks with a
+   * confirmation and lets the navigation go on only if the person agrees.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.postDeleted || !this.hasUnsavedWork()) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
   isPostEditDirty(): boolean {
     if (!this.isEditingPost()) return false;
     const p = this.post();
@@ -860,6 +891,7 @@ export class ThreadPageComponent implements OnInit {
             this.deleteTarget.set(null);
             // Untracked toast: it must outlive the thread, which is left for the forum feed.
             this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+            this.postDeleted = true;
             void this.router.navigate(['/courses', this.cohortId(), 'community'], {
               queryParams: { foro: this.post()?.forumId ?? null },
             });
@@ -1257,6 +1289,17 @@ export class ThreadPageComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
+    });
+    // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
+    // by the leave guard; the browser shows its own text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedWork() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
     });
     // The tick does nothing unless a note of the agent may still arrive.
     pollEvery(

@@ -26333,6 +26333,12 @@
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
       },
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder lo que escribiste en este hilo y todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      },
       "deletedContent": "Contenido eliminado",
       "comments": {
         "add": "Comentar",

@@ -1432,6 +1432,36 @@ describe('ThreadPageComponent', () => {
       await fixture.whenStable();
     });
 
+    it('lets the person leave right away when nothing is typed', () => {
+      expect(component.canLeave()).toBe(true);
+
+      component.startEditPost();
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with an unsaved edit, and stays when the person goes back', async () => {
+      component.startEditPost();
+      component.editPostTitle.set('Un título distinto del original');
+
+      const decision = component.canLeave();
+      expect(decision).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+
+      component.resolveLeave(false);
+      await expect(decision).resolves.toBe(false);
+      expect(component.confirmLeave()).toBe(false);
+      expect(component.isEditingPost()).toBe(true);
+    });
+
+    it('asks before leaving with an answer draft, and leaves once confirmed', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      component.resolveLeave(true);
+
+      await expect(decision).resolves.toBe(true);
+    });
+
     it('starts and cancels post inline editing', () => {
       component.startEditPost();
       expect(component.isEditingPost()).toBe(true);

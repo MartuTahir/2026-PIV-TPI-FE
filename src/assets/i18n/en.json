@@ -26333,6 +26333,12 @@
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
       },
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "What you wrote in this thread and did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      },
       "deletedContent": "Deleted content",
       "comments": {
         "add": "Comment",
