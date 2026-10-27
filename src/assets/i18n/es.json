@@ -422,7 +422,8 @@
       "COURSE_REPOSITORY_TOKEN_REQUIRED": "Este repositorio es privado: para actualizarlo hace falta un token de GitHub.",
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este archivo del repositorio privado no está disponible. Pedile a tu docente que actualice el repositorio.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguna de las carpetas o archivos elegidos no es una ruta válida del repositorio. Volvé a leer el repositorio y elegí de nuevo.",
-      "COURSE_REPOSITORY_SELECTION_EMPTY": "Lo que elegiste no deja ningún archivo para publicar. Elegí al menos uno."
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "Lo que elegiste no deja ningún archivo para publicar. Elegí al menos uno.",
+      "COURSE_BASE_HAS_OPEN_COHORTS": "Todavía hay cursos en borrador o activos de esta materia. Archivalos o dalos de baja antes de dar de baja la materia."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -14127,7 +14128,8 @@
         "createSubjectForbidden": "Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.",
         "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       },
-      "loadingAria": "Cargando cursos"
+      "loadingAria": "Cargando cursos",
+      "manageSubjects": "Materias"
     },
     "card": {
       "ranking": "Ranking",
@@ -14245,9 +14247,9 @@
       "HYBRID": "Híbrida"
     },
     "baseForm": {
-      "title": "Crear curso",
-      "subtitle": "Definí la información común para los futuros cursos.",
-      "errorTitle": "No se pudo crear el curso",
+      "title": "Crear materia",
+      "subtitle": "Definí la información común a todos los cursos de esta materia.",
+      "errorTitle": "No se pudo crear la materia",
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
@@ -14257,14 +14259,19 @@
       "longDescription": "Descripción larga / detallada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, temario, metodología y requisitos...",
       "creating": "Creando...",
-      "submit": "Crear curso",
+      "submit": "Crear materia",
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
         "nameLength": "El nombre puede tener hasta 200 caracteres.",
         "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
         "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
-      }
+      },
+      "editTitle": "Editar materia",
+      "editSubtitle": "Los cambios se ven en todos los cursos de «{{ name }}».",
+      "editErrorTitle": "No se pudo guardar la materia",
+      "save": "Guardar cambios",
+      "saving": "Guardando..."
     },
     "options": {
       "color": {
@@ -18303,6 +18310,72 @@
     },
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
+    },
+    "subjects": {
+      "title": "Materias",
+      "subtitle": "Las materias de la institución: de cada una salen sus cursos. Una materia dada de baja deja de ofrecerse al crear un curso.",
+      "create": "Crear materia",
+      "searchLabel": "Buscar materia",
+      "searchPlaceholder": "Nombre, sigla o descripción",
+      "clearSearch": "Borrar búsqueda",
+      "filters": {
+        "label": "Estado de la materia",
+        "ACTIVE": "Activas",
+        "INACTIVE": "Dadas de baja",
+        "ALL": "Todas"
+      },
+      "view": {
+        "label": "Vista de materias",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "count": "{{ shown }} materias en pantalla, {{ active }} activas en total.",
+      "loading": "Cargando materias…",
+      "loadErrorTitle": "No se pudieron cargar las materias",
+      "loadError": "Revisá la conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "filteredOutTitle": "Ninguna materia coincide",
+      "filteredOut": "Probá con otra búsqueda o mostrá las materias activas.",
+      "clearFilters": "Ver materias activas",
+      "emptyTitle": "Todavía no hay materias",
+      "empty": "Creá la primera materia para poder abrir cursos de ella.",
+      "noDescription": "Sin sigla ni descripción",
+      "actionsLabel": "Acciones de {{ name }}",
+      "status": {
+        "active": "Activa",
+        "inactive": "Dada de baja"
+      },
+      "noun": "materias",
+      "actions": {
+        "edit": "Editar",
+        "deactivate": "Dar de baja",
+        "activate": "Reactivar"
+      },
+      "deactivate": {
+        "title": "¿Dar de baja esta materia?",
+        "message": "«{{ name }}» dejará de ofrecerse al crear un curso. Los cursos archivados de esta materia se siguen pudiendo consultar, y la podés reactivar cuando quieras.",
+        "confirm": "Dar de baja",
+        "confirming": "Dando de baja...",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "createdTitle": "Materia creada",
+        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "updatedTitle": "Materia actualizada",
+        "updated": "Los cambios de «{{ name }}» quedaron guardados.",
+        "deactivatedTitle": "Materia dada de baja",
+        "deactivated": "«{{ name }}» ya no se ofrece al crear un curso.",
+        "activatedTitle": "Materia reactivada",
+        "activated": "«{{ name }}» se vuelve a ofrecer al crear un curso."
+      },
+      "errors": {
+        "create": "No se pudo crear la materia. Intentá de nuevo en unos minutos.",
+        "update": "No se pudieron guardar los cambios. Intentá de nuevo en unos minutos.",
+        "deactivateTitle": "No se pudo dar de baja la materia",
+        "deactivate": "No se pudo dar de baja la materia. Intentá de nuevo en unos minutos.",
+        "activateTitle": "No se pudo reactivar la materia",
+        "activate": "No se pudo reactivar la materia. Intentá de nuevo en unos minutos."
+      }
     }
   },
   "attemptLaunch": {

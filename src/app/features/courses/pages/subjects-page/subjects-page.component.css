@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+
+.content {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.content p {
+  margin: 0;
+}
+
+/* Search grows; the filter and the view toggle keep their size and wrap below on narrow screens. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.search {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.view-toggle {
+  flex: none;
+  margin-left: auto;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.list.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+}
+
+/* A plain block: the pager measures its own box to choose its layout. */
+.pagination {
+  padding-block: var(--space-4);
+}

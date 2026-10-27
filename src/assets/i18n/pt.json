@@ -422,7 +422,8 @@
       "COURSE_REPOSITORY_TOKEN_REQUIRED": "Este repositório é privado: para atualizá-lo é preciso um token do GitHub.",
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este arquivo do repositório privado não está disponível. Peça ao seu docente que atualize o repositório.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguma das pastas ou arquivos escolhidos não é um caminho válido do repositório. Leia o repositório de novo e escolha outra vez.",
-      "COURSE_REPOSITORY_SELECTION_EMPTY": "O que você escolheu não deixa nenhum arquivo para publicar. Escolha pelo menos um."
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "O que você escolheu não deixa nenhum arquivo para publicar. Escolha pelo menos um.",
+      "COURSE_BASE_HAS_OPEN_COHORTS": "Esta disciplina ainda tem cursos em rascunho ou ativos. Arquive-os ou remova-os antes de desativar a disciplina."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -14127,7 +14128,8 @@
         "createSubjectForbidden": "Sua função não pode criar disciplinas. Peça a um gestor da sua instituição que o faça.",
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
       },
-      "loadingAria": "Carregando cursos"
+      "loadingAria": "Carregando cursos",
+      "manageSubjects": "Disciplinas"
     },
     "card": {
       "ranking": "Classificação",
@@ -14245,9 +14247,9 @@
       "HYBRID": "Híbrido"
     },
     "baseForm": {
-      "title": "Criar curso",
-      "subtitle": "Defina informações comuns para cursos futuros.",
-      "errorTitle": "Não foi possível criar o curso",
+      "title": "Criar disciplina",
+      "subtitle": "Defina as informações comuns a todos os cursos desta disciplina.",
+      "errorTitle": "Não foi possível criar a disciplina",
       "shortName": "Nome curto / Sigla (opcional)",
       "shortNamePlaceholder": "Exemplo: PIV",
       "name": "Nome completo*",
@@ -14257,14 +14259,19 @@
       "longDescription": "Descrição longa/detalhada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, ementa, metodologia e requisitos...",
       "creating": "Criando...",
-      "submit": "Criar curso",
+      "submit": "Criar disciplina",
       "errors": {
         "shortNameLength": "O nome abreviado pode ter até 50 caracteres.",
         "nameRequired": "O nome é obrigatório.",
         "nameLength": "O nome pode ter até 200 caracteres.",
         "shortDescriptionLength": "A descrição curta pode ter até 255 caracteres.",
         "longDescriptionLength": "A descrição longa pode ter até 4.000 caracteres."
-      }
+      },
+      "editTitle": "Editar disciplina",
+      "editSubtitle": "As alterações aparecem em todos os cursos de “{{ name }}”.",
+      "editErrorTitle": "Não foi possível salvar a disciplina",
+      "save": "Salvar alterações",
+      "saving": "Salvando..."
     },
     "options": {
       "color": {
@@ -18303,6 +18310,72 @@
     },
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
+    },
+    "subjects": {
+      "title": "Disciplinas",
+      "subtitle": "As disciplinas da instituição: cada uma é a base dos seus cursos. Uma disciplina desativada deixa de ser oferecida ao criar um curso.",
+      "create": "Criar disciplina",
+      "searchLabel": "Buscar disciplina",
+      "searchPlaceholder": "Nome, sigla ou descrição",
+      "clearSearch": "Limpar busca",
+      "filters": {
+        "label": "Estado da disciplina",
+        "ACTIVE": "Ativas",
+        "INACTIVE": "Desativadas",
+        "ALL": "Todas"
+      },
+      "view": {
+        "label": "Visualização das disciplinas",
+        "cards": "Cartões",
+        "list": "Lista"
+      },
+      "count": "{{ shown }} disciplinas na tela, {{ active }} ativas no total.",
+      "loading": "Carregando disciplinas…",
+      "loadErrorTitle": "Não foi possível carregar as disciplinas",
+      "loadError": "Verifique a conexão e tente novamente.",
+      "retry": "Tentar novamente",
+      "filteredOutTitle": "Nenhuma disciplina corresponde",
+      "filteredOut": "Tente outra busca ou mostre as disciplinas ativas.",
+      "clearFilters": "Ver disciplinas ativas",
+      "emptyTitle": "Ainda não há disciplinas",
+      "empty": "Crie a primeira disciplina para poder abrir cursos dela.",
+      "noDescription": "Sem sigla nem descrição",
+      "actionsLabel": "Ações de {{ name }}",
+      "status": {
+        "active": "Ativa",
+        "inactive": "Desativada"
+      },
+      "noun": "disciplinas",
+      "actions": {
+        "edit": "Editar",
+        "deactivate": "Desativar",
+        "activate": "Reativar"
+      },
+      "deactivate": {
+        "title": "Desativar esta disciplina?",
+        "message": "“{{ name }}” deixará de ser oferecida ao criar um curso. Os cursos arquivados dela continuam disponíveis para consulta, e você pode reativá-la quando quiser.",
+        "confirm": "Desativar",
+        "confirming": "Desativando...",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "createdTitle": "Disciplina criada",
+        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "updatedTitle": "Disciplina atualizada",
+        "updated": "As alterações de “{{ name }}” foram salvas.",
+        "deactivatedTitle": "Disciplina desativada",
+        "deactivated": "“{{ name }}” não é mais oferecida ao criar um curso.",
+        "activatedTitle": "Disciplina reativada",
+        "activated": "“{{ name }}” volta a ser oferecida ao criar um curso."
+      },
+      "errors": {
+        "create": "Não foi possível criar a disciplina. Tente novamente em alguns minutos.",
+        "update": "Não foi possível salvar as alterações. Tente novamente em alguns minutos.",
+        "deactivateTitle": "Não foi possível desativar a disciplina",
+        "deactivate": "Não foi possível desativar a disciplina. Tente novamente em alguns minutos.",
+        "activateTitle": "Não foi possível reativar a disciplina",
+        "activate": "Não foi possível reativar a disciplina. Tente novamente em alguns minutos."
+      }
     }
   },
   "attemptLaunch": {

@@ -1,0 +1,403 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, Observable, switchMap, tap } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericContentCard,
+  GenericEmptyState,
+  GenericMenuItem,
+  GenericPagination,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  CourseBaseResponse,
+  CourseBaseStatusFilter,
+  CreateCourseBaseRequest,
+  filterCourseBases,
+  isCourseBaseActive,
+  sortCourseBases,
+  UpdateCourseBaseRequest,
+} from '../../data-access/course-base.models';
+import { CourseBasesService } from '../../data-access/course-bases.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { nameConflictOf } from '../../data-access/http-error.utils';
+import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
+
+/** Institution whose subjects are managed, the same one the course list uses. */
+const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
+const VIEW_KEY = 'tpi.view.courses.subjects';
+/** Subjects per page: cards are taller than rows. */
+const CARDS_PAGE_SIZE = 12;
+const LIST_PAGE_SIZE = 10;
+
+const EDIT = 'edit';
+const DEACTIVATE = 'deactivate';
+const ACTIVATE = 'activate';
+
+/** What the last action did, told in the live feedback above the list. */
+interface Feedback {
+  tone: 'success' | 'danger';
+  title: string;
+  message: string;
+}
+
+function savedView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+/**
+ * Subjects (Course Bases) of the institution for a platform GESTOR (`/courses/subjects`): create,
+ * edit, deactivate and reactivate them. A subject is never deleted: deactivating hides it from the
+ * course creation form, and the backend refuses it while a draft or active course still uses it.
+ *
+ * Default view: list (dense management data); the choice is remembered per browser.
+ */
+@Component({
+  selector: 'app-subjects-page',
+  imports: [
+    AnnouncePaginationDirective,
+    CourseBaseFormModalComponent,
+    ErrorStateComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericContentCard,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSearchField,
+    GenericSegmented,
+    GenericSkeleton,
+    GenericViewToggle,
+    PageComponent,
+    TPipe,
+  ],
+  templateUrl: './subjects-page.component.html',
+  styleUrl: './subjects-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SubjectsPageComponent {
+  private readonly courses = inject(CoursesService);
+  private readonly courseBases = inject(CourseBasesService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Institution of the subjects, known once the first read answers. */
+  readonly institutionId = signal<string | null>(null);
+
+  /** The institution first, then every subject of it, inactive ones included. */
+  readonly subjectsResource = rxResource({
+    stream: () =>
+      this.courses.getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true }).pipe(
+        tap(institution => this.institutionId.set(institution.id)),
+        switchMap(institution => this.courseBases.listAll(institution.id)),
+      ),
+  });
+
+  /** The subjects on screen: the last read, kept up to date by every action. */
+  readonly subjects = linkedSignal<CourseBaseResponse[]>(() =>
+    sortCourseBases(this.subjectsResource.hasValue() ? this.subjectsResource.value() : []),
+  );
+  readonly loading = computed(
+    () => this.subjectsResource.isLoading() && !this.subjectsResource.hasValue(),
+  );
+  readonly loadFailed = computed(() => !!this.subjectsResource.error());
+
+  readonly query = signal('');
+  readonly status = signal<CourseBaseStatusFilter>('ACTIVE');
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return (['ACTIVE', 'INACTIVE', 'ALL'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`courses.subjects.filters.${value}`),
+    }));
+  });
+
+  readonly filtered = computed(() =>
+    filterCourseBases(this.subjects(), this.status(), this.query()),
+  );
+  readonly total = computed(() => this.filtered().length);
+  readonly activeCount = computed(() => this.subjects().filter(isCourseBaseActive).length);
+  /** Filters or search hide every subject, although the institution has some. */
+  readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
+  readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
+
+  readonly mode = signal<ViewMode>(savedView());
+  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /**
+   * Back to the first page when the search or the filter changes; a change of view keeps the first
+   * visible subject on screen, clamped to the last page.
+   */
+  readonly page = linkedSignal<
+    { query: string; status: CourseBaseStatusFilter; total: number; size: number },
+    number
+  >({
+    source: () => ({
+      query: this.query(),
+      status: this.status(),
+      total: this.total(),
+      size: this.pageSize(),
+    }),
+    computation: (current, previous) => {
+      if (!previous) return 0;
+      const { query, status } = previous.source;
+      if (query !== current.query || status !== current.status) return 0;
+      const firstVisible = previous.value * previous.source.size;
+      const lastPage = Math.max(0, Math.ceil(current.total / current.size) - 1);
+      return Math.min(Math.floor(firstVisible / current.size), lastPage);
+    },
+  });
+  readonly visible = computed(() =>
+    this.filtered().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+  );
+
+  /** Form drawer: `null` closed, `'new'` creating, a subject while editing it. */
+  readonly form = signal<CourseBaseResponse | 'new' | null>(null);
+  readonly editing = computed(() => {
+    const form = this.form();
+    return form === 'new' ? null : form;
+  });
+  readonly saving = signal(false);
+  readonly formError = signal('');
+
+  /** Subject waiting for the deactivation to be confirmed. */
+  readonly toDeactivate = signal<CourseBaseResponse | null>(null);
+  readonly confirmOpen = signal(false);
+  /** Subject with an action in flight, so its menu cannot fire it twice. */
+  readonly busyId = signal<string | null>(null);
+  readonly feedback = signal<Feedback | null>(null);
+
+  /** @param mode cards or list, remembered for this screen */
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // The preference is a convenience: without storage the default view is used.
+    }
+  }
+
+  /** @param value the picked status filter */
+  setStatus(value: string): void {
+    if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') this.status.set(value);
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.status.set('ACTIVE');
+  }
+
+  /** @param subject a subject @returns the line under its name */
+  subtitleOf(subject: CourseBaseResponse): string {
+    const shortName = subject.shortName?.trim();
+    const description = subject.shortDescription?.trim();
+    if (shortName && description) return `${shortName} · ${description}`;
+    if (shortName) return shortName;
+    if (description) return description;
+    return this.i18n.t('courses.subjects.noDescription');
+  }
+
+  /** @param subject a subject @returns the ⋮ entries it allows */
+  actionsOf(subject: CourseBaseResponse): GenericMenuItem[] {
+    const disabled = this.busyId() === subject.id;
+    if (!isCourseBaseActive(subject)) {
+      return [{ id: ACTIVATE, label: this.i18n.t('courses.subjects.actions.activate'), disabled }];
+    }
+    return [
+      { id: EDIT, label: this.i18n.t('courses.subjects.actions.edit'), disabled },
+      {
+        id: DEACTIVATE,
+        label: this.i18n.t('courses.subjects.actions.deactivate'),
+        danger: true,
+        disabled,
+      },
+    ];
+  }
+
+  onAction(subject: CourseBaseResponse, item: GenericMenuItem): void {
+    switch (item.id) {
+      case EDIT:
+        this.openForm(subject);
+        break;
+      case DEACTIVATE:
+        this.feedback.set(null);
+        this.toDeactivate.set(subject);
+        this.confirmOpen.set(true);
+        break;
+      case ACTIVATE:
+        this.activate(subject);
+        break;
+    }
+  }
+
+  /** @param subject the subject to edit, or nothing to create one */
+  openForm(subject?: CourseBaseResponse): void {
+    this.feedback.set(null);
+    this.formError.set('');
+    this.form.set(subject ?? 'new');
+  }
+
+  closeForm(): void {
+    if (!this.saving()) this.form.set(null);
+  }
+
+  create(payload: CreateCourseBaseRequest): void {
+    this.save(this.courses.createCourseBase(payload), 'courses.subjects.errors.create', created => {
+      this.subjects.update(list => sortCourseBases([...list, { ...created, active: true }]));
+      this.succeed('courses.subjects.feedback.created', created.name);
+    });
+  }
+
+  update(payload: UpdateCourseBaseRequest): void {
+    const subject = this.editing();
+    if (!subject) return;
+    this.save(
+      this.courseBases.update(subject.id, payload),
+      'courses.subjects.errors.update',
+      updated => {
+        this.replace({ ...updated, active: true });
+        this.succeed('courses.subjects.feedback.updated', updated.name);
+      },
+    );
+  }
+
+  confirmDeactivate(): void {
+    const subject = this.toDeactivate();
+    if (!subject) return;
+    this.run(subject, this.courseBases.deactivate(subject.id), {
+      done: () => {
+        this.confirmOpen.set(false);
+        this.toDeactivate.set(null);
+        this.replace({ ...subject, active: false });
+        this.succeed('courses.subjects.feedback.deactivated', subject.name);
+      },
+      failed: error => {
+        this.confirmOpen.set(false);
+        this.toDeactivate.set(null);
+        this.fail(
+          'courses.subjects.errors.deactivateTitle',
+          error,
+          'courses.subjects.errors.deactivate',
+        );
+      },
+    });
+  }
+
+  cancelDeactivate(): void {
+    if (this.busyId()) return;
+    this.confirmOpen.set(false);
+    this.toDeactivate.set(null);
+  }
+
+  private activate(subject: CourseBaseResponse): void {
+    this.feedback.set(null);
+    this.run(subject, this.courseBases.activate(subject.id), {
+      done: () => {
+        this.replace({ ...subject, active: true });
+        this.succeed('courses.subjects.feedback.activated', subject.name);
+      },
+      failed: error =>
+        this.fail(
+          'courses.subjects.errors.activateTitle',
+          error,
+          'courses.subjects.errors.activate',
+        ),
+    });
+  }
+
+  /** Sends a form request; the drawer stays open with the reason when it fails. */
+  private save<T>(request: Observable<T>, fallbackKey: string, done: (value: T) => void): void {
+    this.saving.set(true);
+    this.formError.set('');
+    request
+      .pipe(
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: value => {
+          this.form.set(null);
+          done(value);
+        },
+        error: (error: unknown) => this.formError.set(this.messageOf(error, fallbackKey)),
+      });
+  }
+
+  /** Runs a menu action on one subject, blocking that subject until it answers. */
+  private run(
+    subject: CourseBaseResponse,
+    request: Observable<void>,
+    handlers: { done: () => void; failed: (error: unknown) => void },
+  ): void {
+    this.busyId.set(subject.id);
+    request
+      .pipe(
+        finalize(() => this.busyId.set(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({ next: () => handlers.done(), error: handlers.failed });
+  }
+
+  private replace(subject: CourseBaseResponse): void {
+    this.subjects.update(list =>
+      sortCourseBases(list.map(current => (current.id === subject.id ? subject : current))),
+    );
+  }
+
+  private succeed(key: string, name: string): void {
+    this.feedback.set({
+      tone: 'success',
+      title: this.i18n.t(`${key}Title`),
+      message: this.i18n.t(key, { name }),
+    });
+  }
+
+  private fail(titleKey: string, error: unknown, fallbackKey: string): void {
+    this.feedback.set({
+      tone: 'danger',
+      title: this.i18n.t(titleKey),
+      message: this.messageOf(error, fallbackKey),
+    });
+  }
+
+  /**
+   * The reason of a refusal in the user's words: the text of the backend `code` (taken name, open
+   * courses), the taken name told only by the problem `type` of older answers, or the agreed text of
+   * the error with the screen's fallback. Never the backend `detail`.
+   */
+  private messageOf(error: unknown, fallbackKey: string): string {
+    const byCode = errorCodeMessage(error, this.i18n);
+    if (byCode) return byCode;
+    const conflict = nameConflictOf(error);
+    if (conflict) return this.i18n.t(errorCodeMessageKey(conflict));
+    return userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey));
+  }
+}

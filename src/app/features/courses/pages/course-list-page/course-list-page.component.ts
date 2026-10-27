@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
@@ -19,6 +20,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -79,6 +81,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     StudentCoursesComponent,
     SurveyModalComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
@@ -87,6 +90,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -166,6 +170,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (canManageSubjects()) {
+              <a genericButton variant="secondary" routerLink="subjects">
+                {{ 'courses.list.manageSubjects' | t }}
+              </a>
+            }
             @if (canCreateSubject()) {
               <generic-button
                 variant="primary"
@@ -525,6 +534,7 @@ export class CourseListPageComponent {
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
   readonly currentUser = this.auth.currentUser;
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
@@ -685,6 +695,8 @@ export class CourseListPageComponent {
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   readonly canCreateSubject = this.facade.isGestor;
+  /** The subjects screen: only a platform GESTOR, the role the backend lets edit and deactivate them. */
+  readonly canManageSubjects = computed(() => this.tokenStore.hasAnyRole(['GESTOR']));
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header

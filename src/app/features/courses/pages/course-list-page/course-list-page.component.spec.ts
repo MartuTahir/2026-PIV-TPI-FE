@@ -12,6 +12,8 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -347,6 +349,23 @@ describe('CourseListPageComponent', () => {
         btn => btn.textContent?.includes('Crear materia'),
       );
       expect(createBtn).toBeTruthy();
+    });
+
+    it('links a platform GESTOR to the subjects screen', () => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      fixture.detectChanges();
+
+      const link = compiled.querySelector<HTMLAnchorElement>('.page-header a[genericButton]');
+      expect(link?.textContent?.trim()).toBe('Materias');
+      expect(link?.getAttribute('href')).toBe('/subjects');
+    });
+
+    it('keeps the subjects link away from a manager whose platform role is not GESTOR', () => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      fixture.detectChanges();
+
+      expect(component.isGestor()).toBe(true);
+      expect(compiled.querySelector('.page-header a[genericButton]')).toBeNull();
     });
 
     it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {

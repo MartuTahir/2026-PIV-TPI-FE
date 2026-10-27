@@ -1,0 +1,75 @@
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
+
+import { CourseBaseResponse, UpdateCourseBaseRequest } from './course-base.models';
+
+const COURSE_BASE_PATH = '/course/course-base';
+
+/**
+ * Subject (Course Base) management: the full catalogue of an institution, its edition and its
+ * deactivation. Every call skips the global error toast because the subjects screen explains each
+ * failure next to the action that caused it. Creation stays in `CoursesService`, shared with the
+ * course creation form.
+ */
+@Injectable({ providedIn: 'root' })
+export class CourseBasesService {
+  private readonly http = inject(HttpGenericService);
+
+  /**
+   * Every subject of the institution, inactive ones included —
+   * GET /course-base/institution/{id}?include_inactive=true.
+   * @param institutionId institution that owns the subjects
+   */
+  listAll(institutionId: string): Observable<CourseBaseResponse[]> {
+    return this.http.get<CourseBaseResponse[]>(
+      `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
+      { params: { include_inactive: true }, context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Edits the name, short name and descriptions of an active subject — PUT /course-base/{id}.
+   * @param id subject to edit
+   * @param payload every editable field; an empty optional text clears it
+   */
+  update(id: string, payload: UpdateCourseBaseRequest): Observable<CourseBaseResponse> {
+    return this.http.put<CourseBaseResponse, UpdateCourseBaseRequest>(
+      `${COURSE_BASE_PATH}/${encodeURIComponent(id)}`,
+      payload,
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Deactivates a subject — PATCH /course-base/{id}/deactivate. The backend refuses it (409
+   * `COURSE_BASE_HAS_OPEN_COHORTS`) while a draft or active course still uses it.
+   * @param id subject to deactivate
+   */
+  deactivate(id: string): Observable<void> {
+    return this.http.patch<void, null>(
+      `${COURSE_BASE_PATH}/${encodeURIComponent(id)}/deactivate`,
+      null,
+      {
+        context: skipErrorToast(),
+      },
+    );
+  }
+
+  /**
+   * Reactivates a subject — PATCH /course-base/{id}/activate. It fails with a name conflict when
+   * another active subject took its name or short name meanwhile.
+   * @param id subject to reactivate
+   */
+  activate(id: string): Observable<void> {
+    return this.http.patch<void, null>(
+      `${COURSE_BASE_PATH}/${encodeURIComponent(id)}/activate`,
+      null,
+      {
+        context: skipErrorToast(),
+      },
+    );
+  }
+}

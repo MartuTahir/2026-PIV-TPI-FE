@@ -422,7 +422,8 @@
       "COURSE_REPOSITORY_TOKEN_REQUIRED": "This repository is private: updating it needs a GitHub token.",
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
-      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one."
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
+      "COURSE_BASE_HAS_OPEN_COHORTS": "This subject still has draft or active courses. Archive or remove them before deactivating the subject."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -14127,7 +14128,8 @@
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
       },
-      "loadingAria": "Loading courses"
+      "loadingAria": "Loading courses",
+      "manageSubjects": "Subjects"
     },
     "card": {
       "ranking": "Ranking",
@@ -14245,9 +14247,9 @@
       "HYBRID": "Hybrid"
     },
     "baseForm": {
-      "title": "Create course",
-      "subtitle": "Define the information shared by future courses.",
-      "errorTitle": "Couldn't create the course",
+      "title": "Create subject",
+      "subtitle": "Set the information shared by every course of this subject.",
+      "errorTitle": "The subject could not be created",
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: PIV",
       "name": "Full name *",
@@ -14257,14 +14259,19 @@
       "longDescription": "Long / detailed description (optional)",
       "longDescriptionPlaceholder": "Goals, syllabus, methodology and requirements...",
       "creating": "Creating...",
-      "submit": "Create course",
+      "submit": "Create subject",
       "errors": {
         "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
         "nameLength": "The name can have up to 200 characters.",
         "shortDescriptionLength": "The short description can have up to 255 characters.",
         "longDescriptionLength": "The long description can have up to 4000 characters."
-      }
+      },
+      "editTitle": "Edit subject",
+      "editSubtitle": "The changes show in every course of “{{ name }}”.",
+      "editErrorTitle": "The subject could not be saved",
+      "save": "Save changes",
+      "saving": "Saving..."
     },
     "options": {
       "color": {
@@ -18303,6 +18310,72 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "subjects": {
+      "title": "Subjects",
+      "subtitle": "The subjects of the institution: each one is the base of its courses. A deactivated subject is no longer offered when creating a course.",
+      "create": "Create subject",
+      "searchLabel": "Search subject",
+      "searchPlaceholder": "Name, short name or description",
+      "clearSearch": "Clear search",
+      "filters": {
+        "label": "Subject status",
+        "ACTIVE": "Active",
+        "INACTIVE": "Deactivated",
+        "ALL": "All"
+      },
+      "view": {
+        "label": "Subjects view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "count": "{{ shown }} subjects on screen, {{ active }} active in total.",
+      "loading": "Loading subjects…",
+      "loadErrorTitle": "The subjects could not be loaded",
+      "loadError": "Check your connection and try again.",
+      "retry": "Try again",
+      "filteredOutTitle": "No subject matches",
+      "filteredOut": "Try another search or show the active subjects.",
+      "clearFilters": "Show active subjects",
+      "emptyTitle": "There are no subjects yet",
+      "empty": "Create the first subject to open courses of it.",
+      "noDescription": "No short name or description",
+      "actionsLabel": "Actions for {{ name }}",
+      "status": {
+        "active": "Active",
+        "inactive": "Deactivated"
+      },
+      "noun": "subjects",
+      "actions": {
+        "edit": "Edit",
+        "deactivate": "Deactivate",
+        "activate": "Reactivate"
+      },
+      "deactivate": {
+        "title": "Deactivate this subject?",
+        "message": "“{{ name }}” will no longer be offered when creating a course. Its archived courses can still be read, and you can reactivate it at any time.",
+        "confirm": "Deactivate",
+        "confirming": "Deactivating...",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "createdTitle": "Subject created",
+        "created": "“{{ name }}” can now be used to create courses.",
+        "updatedTitle": "Subject updated",
+        "updated": "The changes to “{{ name }}” were saved.",
+        "deactivatedTitle": "Subject deactivated",
+        "deactivated": "“{{ name }}” is no longer offered when creating a course.",
+        "activatedTitle": "Subject reactivated",
+        "activated": "“{{ name }}” is offered again when creating a course."
+      },
+      "errors": {
+        "create": "The subject could not be created. Try again in a few minutes.",
+        "update": "The changes could not be saved. Try again in a few minutes.",
+        "deactivateTitle": "The subject could not be deactivated",
+        "deactivate": "The subject could not be deactivated. Try again in a few minutes.",
+        "activateTitle": "The subject could not be reactivated",
+        "activate": "The subject could not be reactivated. Try again in a few minutes."
+      }
     }
   },
   "attemptLaunch": {

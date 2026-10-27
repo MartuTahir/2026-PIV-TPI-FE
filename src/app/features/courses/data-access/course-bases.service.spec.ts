@@ -1,0 +1,99 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CourseBaseResponse } from './course-base.models';
+import { CourseBasesService } from './course-bases.service';
+
+describe('CourseBasesService', () => {
+  let service: CourseBasesService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CourseBasesService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('lists every subject of the institution, the deactivated ones included', () => {
+    let answer: CourseBaseResponse[] | undefined;
+    service.listAll('institution-1').subscribe(value => (answer = value));
+
+    const request = http.expectOne(
+      r => r.method === 'GET' && r.url === '/api/course/course-base/institution/institution-1',
+    );
+    expect(request.request.params.get('include_inactive')).toBe('true');
+    request.flush([
+      {
+        id: 'piv',
+        institutionId: 'institution-1',
+        name: 'Programación IV',
+        createdAt: '2026-03-01T00:00:00Z',
+        active: false,
+      },
+    ]);
+
+    expect(answer?.[0]).toMatchObject({ id: 'piv', active: false });
+  });
+
+  it('edits a subject sending every field, so an emptied text is cleared', () => {
+    service
+      .update('piv', {
+        shortName: 'PIV',
+        name: 'Programación IV',
+        shortDescription: '',
+        longDescription: '',
+      })
+      .subscribe();
+
+    const request = http.expectOne('/api/course/course-base/piv');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      shortName: 'PIV',
+      name: 'Programación IV',
+      shortDescription: '',
+      longDescription: '',
+    });
+    request.flush({});
+  });
+
+  it('deactivates and reactivates through their own PATCH endpoints', () => {
+    service.deactivate('piv').subscribe();
+    service.activate('est').subscribe();
+
+    const deactivate = http.expectOne('/api/course/course-base/piv/deactivate');
+    const activate = http.expectOne('/api/course/course-base/est/activate');
+    expect(deactivate.request.method).toBe('PATCH');
+    expect(activate.request.method).toBe('PATCH');
+    deactivate.flush(null, { status: 204, statusText: 'No Content' });
+    activate.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('encodes the ids it puts in the URL', () => {
+    service.deactivate('a/b').subscribe();
+
+    http.expectOne('/api/course/course-base/a%2Fb/deactivate').flush(null);
+  });
+
+  it('never lets the interceptor toast a failure: the screen explains it next to the action', () => {
+    service.listAll('institution-1').subscribe({ error: () => undefined });
+    service
+      .update('piv', { shortName: '', name: 'X', shortDescription: '', longDescription: '' })
+      .subscribe({ error: () => undefined });
+    service.deactivate('piv').subscribe({ error: () => undefined });
+    service.activate('piv').subscribe({ error: () => undefined });
+
+    const requests = http.match(() => true);
+    expect(requests).toHaveLength(4);
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+  });
+});

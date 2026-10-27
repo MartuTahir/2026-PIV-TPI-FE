@@ -1,0 +1,578 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  CourseBaseResponse,
+  CreateCourseBaseRequest,
+  InstitutionResponse,
+  UpdateCourseBaseRequest,
+} from '../../data-access/course-base.models';
+import { CourseBasesService } from '../../data-access/course-bases.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { SubjectsPageComponent } from './subjects-page.component';
+
+function subject(overrides: Partial<CourseBaseResponse>): CourseBaseResponse {
+  return {
+    id: 'subject',
+    institutionId: 'institution-1',
+    name: 'Materia',
+    createdAt: '2026-03-01T00:00:00Z',
+    active: true,
+    ...overrides,
+  };
+}
+
+const programming = subject({
+  id: 'piv',
+  name: 'Programación IV',
+  shortName: 'PIV',
+  shortDescription: 'Desarrollo web',
+});
+const databases = subject({ id: 'bd', name: 'Bases de Datos', shortName: 'BD' });
+const statistics = subject({ id: 'est', name: 'Estadística', active: false });
+
+/** A 409 problem as the backend answers it, with its contract `code`. */
+function conflict(code: string): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status: 409,
+    error: { type: 'about:blank', status: 409, code, detail: 'English detail never shown' },
+  });
+}
+
+class CoursesServiceStub {
+  getInstitutionByName = vi.fn<(name: string) => Observable<InstitutionResponse>>(() =>
+    of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
+  );
+  createCourseBase = vi.fn<(payload: CreateCourseBaseRequest) => Observable<CourseBaseResponse>>();
+}
+
+class CourseBasesServiceStub {
+  listAll = vi.fn<(institutionId: string) => Observable<CourseBaseResponse[]>>(() =>
+    of([statistics, programming, databases]),
+  );
+  update =
+    vi.fn<(id: string, payload: UpdateCourseBaseRequest) => Observable<CourseBaseResponse>>();
+  deactivate = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  activate = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+}
+
+describe('SubjectsPageComponent', () => {
+  let fixture: ComponentFixture<SubjectsPageComponent>;
+  let component: SubjectsPageComponent;
+  let courses: CoursesServiceStub;
+  let courseBases: CourseBasesServiceStub;
+
+  /** @param settle waits for the first read; a test that keeps it pending skips it */
+  async function render(settle = true): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [SubjectsPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: CoursesService, useValue: courses },
+        { provide: CourseBasesService, useValue: courseBases },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SubjectsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    if (!settle) return;
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function page(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function titles(): string[] {
+    return Array.from(page().querySelectorAll('generic-content-card')).map(
+      card => card.querySelector('[aria-level], h2, h3')?.textContent?.trim() ?? '',
+    );
+  }
+
+  function visibleIds(): string[] {
+    return component.visible().map(s => s.id);
+  }
+
+  beforeEach(() => {
+    courses = new CoursesServiceStub();
+    courseBases = new CourseBasesServiceStub();
+    try {
+      localStorage.removeItem('tpi.view.courses.subjects');
+    } catch {
+      // Storage is optional in the test environment too.
+    }
+  });
+
+  afterEach(() => {
+    document
+      .querySelectorAll('generic-confirm-modal, generic-drawer')
+      .forEach(node => node.remove());
+  });
+
+  describe('loading the subjects', () => {
+    it('asks the subjects of the institution it looked up, the deactivated ones included', async () => {
+      await render();
+
+      expect(courses.getInstitutionByName).toHaveBeenCalledWith(
+        'Universidad Tecnológica Nacional',
+        {
+          quiet: true,
+        },
+      );
+      expect(courseBases.listAll).toHaveBeenCalledWith('institution-1');
+      expect(component.institutionId()).toBe('institution-1');
+    });
+
+    it('shows the active subjects by name, with their status, until the filter changes', async () => {
+      await render();
+
+      expect(visibleIds()).toEqual(['bd', 'piv']);
+      expect(titles()).toEqual(['Bases de Datos', 'Programación IV']);
+      expect(page().textContent).toContain('Activa');
+      expect(page().textContent).not.toContain('Estadística');
+    });
+
+    it('describes each subject by its short name and description, or says it has none', async () => {
+      await render();
+
+      expect(component.subtitleOf(programming)).toBe('PIV · Desarrollo web');
+      expect(component.subtitleOf(databases)).toBe('BD');
+      expect(component.subtitleOf(subject({ shortDescription: 'Solo resumen' }))).toBe(
+        'Solo resumen',
+      );
+      expect(component.subtitleOf(statistics)).toBe('Sin sigla ni descripción');
+    });
+
+    it('marks the list busy while it loads', async () => {
+      const pending = new Subject<CourseBaseResponse[]>();
+      courseBases.listAll.mockReturnValue(pending);
+      await render(false);
+
+      expect(component.loading()).toBe(true);
+      expect(page().querySelector('[aria-busy="true"]')).not.toBeNull();
+
+      pending.next([programming]);
+      pending.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.loading()).toBe(false);
+      expect(titles()).toEqual(['Programación IV']);
+    });
+
+    it('explains a failed read and reads again on retry', async () => {
+      courseBases.listAll.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      await render();
+
+      const alert = page().querySelector('app-error-state');
+      expect(alert?.textContent).toContain('No se pudieron cargar las materias');
+      expect(alert?.textContent).not.toContain('500');
+
+      component.subjectsResource.reload();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(courseBases.listAll).toHaveBeenCalledTimes(2);
+      expect(page().querySelector('app-error-state')).toBeNull();
+      expect(titles()).toHaveLength(2);
+    });
+
+    it('also fails clearly when the institution cannot be found', async () => {
+      courses.getInstitutionByName.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      await render();
+
+      expect(courseBases.listAll).not.toHaveBeenCalled();
+      expect(component.loadFailed()).toBe(true);
+      expect(component.institutionId()).toBeNull();
+    });
+
+    it('invites to create the first subject when the institution has none', async () => {
+      courseBases.listAll.mockReturnValue(of([]));
+      await render();
+
+      const empty = page().querySelector('generic-empty-state');
+      expect(empty?.textContent).toContain('Todavía no hay materias');
+      expect(empty?.textContent).toContain('Crear materia');
+    });
+  });
+
+  describe('search and filters', () => {
+    beforeEach(async () => {
+      await render();
+    });
+
+    it('shows the deactivated subjects or all of them', () => {
+      component.setStatus('INACTIVE');
+      expect(visibleIds()).toEqual(['est']);
+
+      component.setStatus('ALL');
+      expect(visibleIds()).toEqual(['bd', 'piv', 'est']);
+    });
+
+    it('ignores a status it does not know', () => {
+      component.setStatus('DELETED');
+
+      expect(component.status()).toBe('ACTIVE');
+    });
+
+    it('searches without minding accents or case', () => {
+      component.query.set('programacion');
+
+      expect(visibleIds()).toEqual(['piv']);
+    });
+
+    it('tells a search that hides everything apart from an empty institution, and clears it', () => {
+      component.query.set('química');
+      fixture.detectChanges();
+
+      expect(component.filteredOut()).toBe(true);
+      expect(page().textContent).toContain('Ninguna materia coincide');
+      expect(page().textContent).not.toContain('Todavía no hay materias');
+
+      component.clearFilters();
+      fixture.detectChanges();
+
+      expect(component.query()).toBe('');
+      expect(component.status()).toBe('ACTIVE');
+      expect(visibleIds()).toEqual(['bd', 'piv']);
+    });
+
+    it('announces how many subjects are on screen', () => {
+      expect(page().querySelector('[role="status"]')?.textContent).toContain(
+        '2 materias en pantalla, 2 activas en total.',
+      );
+    });
+  });
+
+  describe('views and pages', () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      subject({ id: `s${index}`, name: `Materia ${String(index).padStart(2, '0')}` }),
+    );
+
+    beforeEach(async () => {
+      courseBases.listAll.mockReturnValue(of(many));
+      await render();
+    });
+
+    it('starts as a list of 10 rows and remembers the cards view', () => {
+      expect(component.mode()).toBe('list');
+      expect(component.visible()).toHaveLength(10);
+
+      component.setMode('cards');
+
+      expect(component.visible()).toHaveLength(12);
+      expect(localStorage.getItem('tpi.view.courses.subjects')).toBe('cards');
+    });
+
+    it('goes back to the first page when the search changes', () => {
+      component.page.set(2);
+      expect(visibleIds()[0]).toBe('s20');
+
+      component.query.set('materia');
+
+      expect(component.page()).toBe(0);
+    });
+
+    it('keeps the first visible subject on screen when the view changes', () => {
+      component.page.set(2);
+
+      component.setMode('cards');
+
+      expect(component.page()).toBe(1);
+      expect(visibleIds()).toContain('s20');
+    });
+
+    it('offers the pager only while the subjects do not fit in one page', () => {
+      fixture.detectChanges();
+      expect(page().querySelector('generic-pagination')).not.toBeNull();
+
+      component.query.set('Materia 01');
+      fixture.detectChanges();
+
+      expect(page().querySelector('generic-pagination')).toBeNull();
+    });
+  });
+
+  describe('menu of each subject', () => {
+    beforeEach(async () => {
+      await render();
+    });
+
+    it('offers edit and deactivate on an active subject, deactivate as dangerous', () => {
+      const actions = component.actionsOf(programming);
+
+      expect(actions.map(a => a.label)).toEqual(['Editar', 'Dar de baja']);
+      expect(actions[1].danger).toBe(true);
+    });
+
+    it('only offers to reactivate a deactivated subject', () => {
+      expect(component.actionsOf(statistics).map(a => a.label)).toEqual(['Reactivar']);
+    });
+
+    it('disables the menu of a subject while one of its actions is in flight', () => {
+      component.busyId.set('piv');
+
+      expect(component.actionsOf(programming).every(a => a.disabled)).toBe(true);
+      expect(component.actionsOf(databases).some(a => a.disabled)).toBe(false);
+    });
+  });
+
+  describe('creating a subject', () => {
+    beforeEach(async () => {
+      await render();
+    });
+
+    it('adds the new subject to the list and says it can be used', () => {
+      const created = subject({ id: 'ana', name: 'Análisis Matemático', active: undefined });
+      courses.createCourseBase.mockReturnValue(of(created));
+      component.openForm();
+      fixture.detectChanges();
+
+      component.create({ institutionId: 'institution-1', name: 'Análisis Matemático' });
+      fixture.detectChanges();
+
+      expect(courses.createCourseBase).toHaveBeenCalledWith({
+        institutionId: 'institution-1',
+        name: 'Análisis Matemático',
+      });
+      expect(component.form()).toBeNull();
+      expect(visibleIds()).toEqual(['ana', 'bd', 'piv']);
+      expect(component.feedback()).toEqual({
+        tone: 'success',
+        title: 'Materia creada',
+        message: 'La materia «Análisis Matemático» ya se puede usar para crear cursos.',
+      });
+    });
+
+    it('keeps the form open with the reason of a taken name', () => {
+      courses.createCourseBase.mockReturnValue(
+        throwError(() => conflict('COURSE_BASE_NAME_TAKEN')),
+      );
+      component.openForm();
+
+      component.create({ institutionId: 'institution-1', name: 'Programación IV' });
+
+      expect(component.form()).toBe('new');
+      expect(component.saving()).toBe(false);
+      expect(component.formError()).toBe(
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      );
+    });
+
+    it('falls back to its own text for an unexpected failure, never the backend detail', () => {
+      courses.createCourseBase.mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 500, error: { detail: 'NPE at line 3' } }),
+        ),
+      );
+      component.openForm();
+
+      component.create({ institutionId: 'institution-1', name: 'Física' });
+
+      expect(component.formError()).not.toContain('NPE');
+      expect(component.formError()).not.toBe('');
+    });
+  });
+
+  describe('editing a subject', () => {
+    beforeEach(async () => {
+      await render();
+    });
+
+    it('opens the form with the subject, in edition', () => {
+      component.onAction(programming, { id: 'edit', label: 'Editar' });
+
+      expect(component.editing()).toEqual(programming);
+    });
+
+    it('saves the changes in place and says so', () => {
+      courseBases.update.mockReturnValue(
+        of({ ...programming, name: 'Programación 4', active: undefined }),
+      );
+      component.onAction(programming, { id: 'edit', label: 'Editar' });
+      const payload: UpdateCourseBaseRequest = {
+        shortName: 'PIV',
+        name: 'Programación 4',
+        shortDescription: '',
+        longDescription: '',
+      };
+
+      component.update(payload);
+      fixture.detectChanges();
+
+      expect(courseBases.update).toHaveBeenCalledWith('piv', payload);
+      expect(component.form()).toBeNull();
+      expect(component.subjects().find(s => s.id === 'piv')).toMatchObject({
+        name: 'Programación 4',
+        active: true,
+      });
+      expect(component.feedback()?.title).toBe('Materia actualizada');
+    });
+
+    it('tells a short name taken by another subject', () => {
+      courseBases.update.mockReturnValue(
+        throwError(() => conflict('COURSE_BASE_SHORT_NAME_TAKEN')),
+      );
+      component.onAction(programming, { id: 'edit', label: 'Editar' });
+
+      component.update({
+        shortName: 'BD',
+        name: 'Programación IV',
+        shortDescription: '',
+        longDescription: '',
+      });
+
+      expect(component.editing()).toEqual(programming);
+      expect(component.formError()).toBe(
+        'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
+      );
+    });
+
+    it('does nothing when no subject is being edited', () => {
+      component.update({ shortName: '', name: 'X', shortDescription: '', longDescription: '' });
+
+      expect(courseBases.update).not.toHaveBeenCalled();
+    });
+
+    it('does not close the form while it saves', () => {
+      courseBases.update.mockReturnValue(new Subject<CourseBaseResponse>());
+      component.onAction(programming, { id: 'edit', label: 'Editar' });
+      component.update({ shortName: 'PIV', name: 'P', shortDescription: '', longDescription: '' });
+
+      component.closeForm();
+
+      expect(component.form()).not.toBeNull();
+    });
+  });
+
+  describe('deactivating a subject', () => {
+    beforeEach(async () => {
+      await render();
+      component.onAction(programming, { id: 'deactivate', label: 'Dar de baja' });
+      fixture.detectChanges();
+    });
+
+    it('asks first, naming the subject and what happens to its courses', () => {
+      expect(component.confirmOpen()).toBe(true);
+      expect(courseBases.deactivate).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('¿Dar de baja esta materia?');
+      expect(document.body.textContent).toContain(
+        '«Programación IV» dejará de ofrecerse al crear un curso.',
+      );
+    });
+
+    it('moves the subject out of the active ones once confirmed', () => {
+      component.confirmDeactivate();
+      fixture.detectChanges();
+
+      expect(courseBases.deactivate).toHaveBeenCalledWith('piv');
+      expect(component.confirmOpen()).toBe(false);
+      expect(visibleIds()).toEqual(['bd']);
+      expect(component.subjects().find(s => s.id === 'piv')?.active).toBe(false);
+      expect(component.feedback()).toMatchObject({
+        tone: 'success',
+        title: 'Materia dada de baja',
+      });
+    });
+
+    it('explains that open courses block it and keeps the subject active', () => {
+      courseBases.deactivate.mockReturnValue(
+        throwError(() => conflict('COURSE_BASE_HAS_OPEN_COHORTS')),
+      );
+
+      component.confirmDeactivate();
+      fixture.detectChanges();
+
+      expect(component.confirmOpen()).toBe(false);
+      expect(visibleIds()).toEqual(['bd', 'piv']);
+      expect(component.feedback()).toEqual({
+        tone: 'danger',
+        title: 'No se pudo dar de baja la materia',
+        message:
+          'Todavía hay cursos en borrador o activos de esta materia. Archivalos o dalos de baja antes de dar de baja la materia.',
+      });
+      expect(page().querySelector('generic-callout')?.textContent).toContain('Archivalos');
+    });
+
+    it('keeps the confirmation while the request is in flight and can be cancelled afterwards', () => {
+      const pending = new Subject<void>();
+      courseBases.deactivate.mockReturnValue(pending);
+
+      component.confirmDeactivate();
+      component.cancelDeactivate();
+
+      expect(component.confirmOpen()).toBe(true);
+      expect(component.busyId()).toBe('piv');
+
+      pending.error(new HttpErrorResponse({ status: 500 }));
+
+      expect(component.busyId()).toBeNull();
+      expect(component.confirmOpen()).toBe(false);
+    });
+
+    it('closes without calling the backend when cancelled', () => {
+      component.cancelDeactivate();
+
+      expect(component.confirmOpen()).toBe(false);
+      expect(component.toDeactivate()).toBeNull();
+      expect(courseBases.deactivate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivating a subject', () => {
+    beforeEach(async () => {
+      await render();
+      component.setStatus('INACTIVE');
+    });
+
+    it('reactivates it right away, since it can be undone', () => {
+      component.onAction(statistics, { id: 'activate', label: 'Reactivar' });
+
+      expect(courseBases.activate).toHaveBeenCalledWith('est');
+      expect(visibleIds()).toEqual([]);
+      expect(component.feedback()?.message).toBe(
+        '«Estadística» se vuelve a ofrecer al crear un curso.',
+      );
+    });
+
+    it('tells when another active subject took its name meanwhile', () => {
+      courseBases.activate.mockReturnValue(throwError(() => conflict('COURSE_BASE_NAME_TAKEN')));
+
+      component.onAction(statistics, { id: 'activate', label: 'Reactivar' });
+
+      expect(visibleIds()).toEqual(['est']);
+      expect(component.feedback()).toMatchObject({
+        tone: 'danger',
+        title: 'No se pudo reactivar la materia',
+      });
+    });
+
+    it('recognizes a taken name sent only in the problem type by older services', () => {
+      courseBases.activate.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { type: 'https://tpi/errors/course-base-name-taken', status: 409 },
+            }),
+        ),
+      );
+
+      component.onAction(statistics, { id: 'activate', label: 'Reactivar' });
+
+      expect(component.feedback()?.message).toBe(
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      );
+    });
+  });
+});
