@@ -536,6 +536,7 @@
         "VALIDATION_DUPLICATE": "Há um dado repetido.",
         "USERS_PASSWORD_TOO_COMMON": "A senha é muito comum: escolha uma mais difícil de adivinhar.",
         "USERS_PASSWORD_MISMATCH": "As senhas não coincidem.",
+        "USERS_PASSWORD_SAME_AS_CURRENT": "A nova senha deve ser diferente da atual.",
         "USERS_CONTAINS_HTML": "O texto não pode incluir código HTML."
       }
     }
@@ -3631,7 +3632,7 @@
       "light": "Claro",
       "style": "Estilo",
       "arcade": "Arcade",
-      "fabio": "Fábio"
+      "fabio": "Sóbrio"
     },
     "login": {
       "title": "Entre no TPI 2026",
@@ -3713,6 +3714,18 @@
       "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abri-lo.",
       "registerTitle": "Convite para {{ role }}",
       "expires": "O link expira em {{ date }}.",
+      "emailLabel": "E-mail institucional",
+      "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",
+      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "photoLegend": "Foto do perfil (opcional)",
+      "choosePhoto": "Escolher foto",
+      "uploadingPhoto": "Subindo…",
+      "removePhoto": "Remover",
+      "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
+      "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
+      "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
+      "invalidPhoto": "Não conseguimos usar essa imagem. Tente com outra em formato JPG, PNG ou WebP.",
       "email": "E-mail do convidado:",
       "firstNames": "Nome",
       "lastNames": "Sobrenome",
@@ -3876,6 +3889,7 @@
       "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
       "confirmPassword": "Confirmar nova senha",
       "passwordMismatch": "As senhas não coincidem.",
+      "passwordSameAsCurrent": "A nova senha deve ser diferente da atual.",
       "updating": "Alterando senha…",
       "submit": "Alterar senha e sair",
       "errorTitle": "Não foi possível alterar a senha",
@@ -12195,6 +12209,7 @@
     "highlightsTitle": "Pontos a considerar",
     "next": "Próximo",
     "continue": "Continuar",
+    "back": "Voltar",
     "providersUnavailable": "Os fornecedores não estão disponíveis agora. Você pode entrar de qualquer maneira.",
     "finishAndEnter": "Concluir e entrar",
     "stepper": {

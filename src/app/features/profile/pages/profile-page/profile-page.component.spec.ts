@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -246,6 +246,27 @@ describe('ProfilePageComponent logout confirmation', () => {
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
+
+  it('follows the tab of the URL when a link changes it while the profile is already open', async () => {
+    const page = fixture.componentInstance as unknown as { activeTab(): string };
+    expect(page.activeTab()).toBe('account');
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'appearance' } });
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('appearance');
+  });
+
+  it('reports a rejected photo as a toast instead of an inline message', () => {
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const page = fixture.componentInstance as unknown as { changePhoto(file: File): void };
+
+    page.changePhoto(new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('JPG, PNG o WebP');
   });
 
   it('keeps the banner editor open when the upload fails and closes it after a retry', () => {
