@@ -77,6 +77,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
     detail: vi.fn(() => ({
       value: detail,
+      hasValue: (): boolean => detail() !== undefined,
       isLoading: signal(false),
       error: signal(undefined),
       reload,

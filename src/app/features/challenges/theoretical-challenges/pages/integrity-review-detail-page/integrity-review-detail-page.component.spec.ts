@@ -1,11 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  FakeHttpResource,
+  fakeHttpResource,
+} from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { IntegrityResolutionService } from '../../data-access/integrity-resolution.service';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
@@ -74,7 +80,8 @@ const buildDetail = (): IntegrityReviewDetail => ({
 
 describe('IntegrityReviewDetailPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
-  let detail: WritableSignal<IntegrityReviewDetail | undefined>;
+  let resource: FakeHttpResource<IntegrityReviewDetail | undefined>;
+  let detail: FakeHttpResource<IntegrityReviewDetail | undefined>['value'];
   let reload: ReturnType<typeof vi.fn>;
   let http: HttpTestingController;
 
@@ -100,16 +107,13 @@ describe('IntegrityReviewDetailPageComponent', () => {
   };
 
   beforeEach(() => {
-    detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
-    reload = vi.fn();
+    // Like the real `httpResource`, `value()` throws while `error()` is set.
+    resource = fakeHttpResource<IntegrityReviewDetail | undefined>(buildDetail());
+    detail = resource.value;
+    reload = resource.reload;
     const service = {
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
-      detail: vi.fn(() => ({
-        value: detail,
-        isLoading: signal(false),
-        error: signal(undefined),
-        reload,
-      })),
+      detail: vi.fn(() => resource),
     };
     TestBed.configureTestingModule({
       imports: [IntegrityReviewDetailPageComponent],
@@ -145,6 +149,40 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('Parcial de Java');
     expect(text).toContain('Pegó 60 caracteres de afuera');
     expect(text).toContain('Ana Pérez');
+  });
+
+  it('shows the load error instead of freezing when the detail fails', () => {
+    resource.error.set(new Error('down'));
+    expect(() => fixture.detectChanges()).not.toThrow();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No pudimos cargar la revisión',
+    );
+  });
+
+  it('explains a refused decision the interceptor wrapped in an ApiError (HU116)', () => {
+    const forbidden = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Not the owner.',
+        instance: '/api/theoretical-challenge',
+        requestId: 'request-1',
+      },
+      'access-denied',
+    );
+    vi.spyOn(TestBed.inject(IntegrityResolutionService), 'resolve').mockReturnValue(
+      throwError(() => forbidden),
+    );
+    const host = fixture.nativeElement as HTMLElement;
+
+    discardFirstAlert(host);
+
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'No tenés permiso para resolver esta alerta.',
+    );
+    expect(host.textContent).not.toContain('Not the owner.');
   });
 
   it('shows the unavailable-student label when the name is null', () => {
