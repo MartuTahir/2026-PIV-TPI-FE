@@ -1926,10 +1926,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       courseCohortId: store().courseCohortId(),
       nodeUnitId: section.id,
       returnUrl: router.url,
+      title: 'Parcial',
     });
-    // The challenge title starts empty: the node name is not inherited (it is asked when saving).
-    expect(queryParams).not.toHaveProperty('title');
     expect(queryParams).not.toHaveProperty('type');
+  });
+
+  it('always sends a non-empty node name as the Motor title', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.addChallenge();
+
+    component.onCreateChallenge(section.id, {
+      title: '  Parcial  ',
+      description: '',
+    });
+
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Parcial' });
   });
 
   it('keeps sending the modality of an existing challenge node to the creation form', () => {
@@ -2266,11 +2280,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.editing()).toBeNull();
     expect(fixture.componentInstance.wizardDraft()).toMatchObject({
       ...wizard,
+      name: 'Bucles',
       nodeType: 'practical-challenge',
       challengeId: 'motor-new-1',
       difficulty: 'BASIC',
       available: false,
     });
+    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.wizard?.name).toBe('Bucles');
+    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.form.title).toBe('Bucles');
   });
 
   it('preserves the assistant target unit while using its host as the return anchor', async () => {
@@ -2285,7 +2302,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const saved = TestBed.inject(NodeDraftStorage).take(section.id);
     expect(saved?.wizard?.sectionId).toBe('another-unit');
     expect(saved?.unitId).toBe(section.id);
-    expect(navigate.mock.calls[0]?.[1]?.queryParams).not.toHaveProperty('title');
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Prueba' });
     await fixture.whenStable();
   });
 

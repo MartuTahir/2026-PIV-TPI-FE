@@ -18,6 +18,7 @@ export type NodeDraftIntent = 'resource' | 'challenge';
 
 /** Fields of a new node the dialog had when the teacher left it. */
 export interface NodeDraftForm {
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   readonly title: string;
   readonly description: string;
   readonly url: string;
@@ -46,6 +47,7 @@ export interface NodeWizardDraft {
   readonly sectionId: string;
   readonly nodeType: NodeType;
   readonly position: string;
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   readonly name: string;
   readonly description: string;
   readonly contentId: string;

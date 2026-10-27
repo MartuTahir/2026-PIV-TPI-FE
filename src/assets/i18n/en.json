@@ -1397,6 +1397,7 @@
     },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
+    "inheritedTitleHint": "It comes from the node name. If you change it, the node takes this title when you return.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
     "viewTitle": "Challenge details",
@@ -20259,7 +20260,7 @@
     "backSection": "← Unit",
     "nextDetail": "Next: detail →",
     "detailIntro": "Tell us about the node",
-    "name": "Name",
+    "name": "Node name",
     "namePlaceholder": "Visible name (2 to 80 characters)…",
     "nameRange": "Between {{ min }} and {{ max }} characters.",
     "description": "Description",
@@ -20599,6 +20600,9 @@
     },
     "defaultHeading": "Edit",
     "title": "Title",
+    "nodeName": "Node name",
+    "nodeNameHint": "Students see this name on the roadmap map.",
+    "existingChallengeNameHint": "It is the selected challenge title.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",
@@ -24752,8 +24756,24 @@
       "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the node name is always the challenge title: a new challenge takes this name, and choosing an existing one gives the node its title."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Challenge title",
+        "step1": "The challenge title is its name in the challenge catalog.",
+        "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
+        "step3": "If you come from a node, the title starts with the node name; if you change it here, the node takes the new title."
+      },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
@@ -28252,7 +28272,8 @@
       "urlLabel": "Link address",
       "addLink": "Add",
       "invalidUrl": "Use an address that starts with https://",
-      "titleLabel": "Title",
+      "titleLabel": "Challenge title",
+      "challengeTitleHint": "This names the challenge in the Motor catalog; it can be reused in other nodes or courses.",
       "descriptionLabel": "Description",
       "titlePlaceholder": "Challenge title",
       "descriptionPlaceholder": "Description (optional): what is practiced, steps, links…",

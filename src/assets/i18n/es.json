@@ -1397,6 +1397,7 @@
     },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
+    "inheritedTitleHint": "Viene del nombre del nodo. Si lo cambiás, el nodo toma este título al volver.",
     "editTitle": "Edición de desafío",
     "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
     "viewTitle": "Detalle de desafío",
@@ -20259,7 +20260,7 @@
     "backSection": "← Unidad",
     "nextDetail": "Siguiente: detalle →",
     "detailIntro": "Contanos del nodo",
-    "name": "Nombre",
+    "name": "Nombre del nodo",
     "namePlaceholder": "Nombre visible (2 a 80 caracteres)…",
     "nameRange": "Entre {{ min }} y {{ max }} caracteres.",
     "description": "Descripción",
@@ -20599,6 +20600,9 @@
     },
     "defaultHeading": "Editar",
     "title": "Título",
+    "nodeName": "Nombre del nodo",
+    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
+    "existingChallengeNameHint": "Es el título del desafío seleccionado.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "titleRequired": "Escribí un título para poder guardar.",
@@ -24752,8 +24756,24 @@
       "discordThreadStep2": "En Discord, clic derecho sobre el hilo y Copiar ID del hilo. Si no ves esa opción, activá el Modo de desarrollador en los ajustes de Discord."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nombre del nodo",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
+        "step3": "En un nodo de desafío, el nombre del nodo siempre es el título del desafío: uno nuevo toma este nombre y, si elegís uno existente, el nodo toma su título."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Título del desafío",
+        "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
+        "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo; si lo cambiás acá, el nodo toma el título nuevo."
+      },
       "catalog": {
         "title": "Catálogo de desafíos",
         "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
@@ -28252,7 +28272,8 @@
       "urlLabel": "Dirección del enlace",
       "addLink": "Agregar",
       "invalidUrl": "Usá una dirección que empiece con https://",
-      "titleLabel": "Título",
+      "titleLabel": "Título del desafío",
+      "challengeTitleHint": "Es el nombre del desafío en el catálogo del Motor; podés reutilizarlo en otros nodos o cursos.",
       "descriptionLabel": "Descripción",
       "titlePlaceholder": "Título del desafío",
       "descriptionPlaceholder": "Descripción (opcional): qué se practica, pasos, enlaces…",

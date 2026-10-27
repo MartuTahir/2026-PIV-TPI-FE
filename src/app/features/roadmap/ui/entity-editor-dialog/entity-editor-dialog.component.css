@@ -5,6 +5,29 @@
   font-weight: 600;
 }
 
+.name-help-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.name-help-row generic-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-help-row app-help-hint {
+  flex-shrink: 0;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
 /* Node panels: two columns when the drawer is wide enough, one on a narrow screen (320 px). */
 .form-grid {
   display: grid;
@@ -616,22 +639,26 @@
   }
 }
 
-/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
-.lives-field {
+/* Two-choice decisions take the whole row with equal-width options. */
+.lives-field,
+.challenge-source-field {
   display: block;
   min-width: 0;
 }
 
-.lives-field > generic-segmented {
+.lives-field > generic-segmented,
+.challenge-source-field > generic-segmented {
   display: block;
   width: 100%;
 }
 
-.lives-field ::ng-deep .tpi-seg {
+.lives-field ::ng-deep .tpi-seg,
+.challenge-source-field ::ng-deep .tpi-seg {
   width: 100%;
 }
 
-.lives-field ::ng-deep .tpi-seg button {
+.lives-field ::ng-deep .tpi-seg button,
+.challenge-source-field ::ng-deep .tpi-seg button {
   flex: 1 1 50%;
   justify-content: center;
 }

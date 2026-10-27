@@ -1093,7 +1093,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Fills the basic fields a course node editor already chose (title, description, difficulty),
+   * Fills the basic fields a course node editor already chose (an optional inherited challenge
+   * title, description, difficulty),
    * so the author does not type them twice. Only a new challenge reads them.
    */
   private prefillFromEntryUrl(): void {
@@ -1101,7 +1102,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!params || this.activeChallengeId()) return;
     const difficulty = params.get('difficulty');
     this.entryValues = {
-      title: params.get('title')?.trim() ?? '',
+      title: this.authoringContext().title ?? '',
       description: normalizeDescription((params.get('description') ?? '').trim()).slice(
         0,
         DESCRIPTION_HTML_MAX_LENGTH,

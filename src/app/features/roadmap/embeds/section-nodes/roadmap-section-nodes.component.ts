@@ -1443,7 +1443,8 @@ export class RoadmapSectionNodesComponent {
       ? {
           commands: ['/challenges', 'new'],
           queryParams: {
-            // E-13: the node name never becomes the challenge title.
+            // E-13: a non-empty node name becomes the new challenge title.
+            ...(draft.form.title.trim() ? { title: draft.form.title.trim().slice(0, 100) } : {}),
             description: draft.form.description || null,
             difficulty: draft.form.difficulty ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
@@ -1713,6 +1714,7 @@ export class RoadmapSectionNodesComponent {
               ...waiting.form,
               challengeId: challenge.id,
               challengeTitle: challenge.title,
+              title: challenge.title.trim().slice(0, 80),
               nodeType: type,
               difficulty: challenge.difficulty,
               available:
@@ -1723,6 +1725,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
+                    name: challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1737,6 +1740,7 @@ export class RoadmapSectionNodesComponent {
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
+            name: challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
           });
@@ -1754,6 +1758,7 @@ export class RoadmapSectionNodesComponent {
           challengeTitle: challenge.title,
           // Checked above: the created challenge is not archived, whatever the node had before.
           challengeUnavailable: false,
+          title: challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });

@@ -93,6 +93,9 @@
           [hidePracticalFields]="isEditing()"
           [readOnly]="isReadOnly()"
           [titleError]="titleError()"
+          [titleFromNode]="
+            !isEditing() && !!authoringContext().nodeUnitId && !!authoringContext().title
+          "
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"

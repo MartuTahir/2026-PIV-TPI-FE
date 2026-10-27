@@ -46,6 +46,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
@@ -61,6 +62,7 @@ import { ContentPreviewComponent } from '../../../courses/ui/content-preview/con
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -184,6 +186,7 @@ const TAB_PREFIX = 'node-editor';
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 export interface EditorResult {
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   title: string;
   description: string;
   color?: string;
@@ -295,6 +298,7 @@ interface PublishedResource {
     GenericTextarea,
     GenericToast,
     GenericTooltip,
+    HelpHintComponent,
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
@@ -307,6 +311,7 @@ interface PublishedResource {
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent implements OnInit {
+  protected readonly help = ROADMAP_HELP_TOPICS;
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -406,8 +411,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly retryChallengePool = output<void>();
   /**
    * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title, description and node type); the entry URL locks that modality. The node
-   * name is not required here: it is only asked for when the node is saved.
+   * already holds (node name, description and node type); the entry URL locks that modality.
+   * A non-empty node name becomes the Motor challenge title.
    */
   readonly createChallenge = output<EditorResult>();
   /** The teacher asks to edit the challenge chosen on the node, at the Motor. */
@@ -420,7 +425,9 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
+  /** Name students see on the roadmap node. */
   readonly title = signal('');
+  private lastInitialTitle = '';
   readonly description = signal('');
   readonly color = signal('#6366f1');
   readonly biome = signal<Biome>('meadow');
@@ -428,6 +435,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  readonly existingChallengeNameLocked = computed(
+    () => this.kind() === 'node' && this.isChallengeType() && !!this.challengeId().trim(),
+  );
   readonly isMandatory = signal(true);
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
@@ -854,7 +864,14 @@ export class EntityEditorDialogComponent implements OnInit {
     }
   }
 
-  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
+  /** Motor title remains authoritative while a newly authored challenge is absent from the pool. */
+  readonly selectedChallengeTitle = computed(() => {
+    const id = this.challengeId();
+    const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    if (match?.title?.trim()) return match.title;
+    return id && id === this.initialChallengeId() ? this.initialChallengeTitle().trim() : '';
+  });
+
   /** The teacher asked to pick another challenge instead of the one chosen. */
   private readonly choosingAnotherChallenge = signal(false);
 
@@ -902,10 +919,10 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   readonly selectedChallengeLabel = computed(() => {
+    const selectedTitle = this.selectedChallengeTitle();
     this.i18n.lang();
     const id = this.challengeId();
-    const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
-    if (match?.title) return match.title;
+    if (selectedTitle) return selectedTitle;
     const label = this.challengeOptions().find(o => o.value === id)?.label;
     return label !== undefined && label !== ''
       ? label
@@ -979,6 +996,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Portal creation may precede input binding; initialize only once Angular bound the inputs. */
   ngOnInit(): void {
     this.title.set(this.initialTitle());
+    this.lastInitialTitle = this.initialTitle();
     this.description.set(this.initialDescription());
     this.color.set(this.initialColor());
     this.biome.set(this.initialBiome());
@@ -1032,6 +1050,20 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
+    effect(() => {
+      if (!this.initialized() || !this.existingChallengeNameLocked()) return;
+      const selectedTitle = this.selectedChallengeTitle();
+      if (selectedTitle) this.title.set(selectedTitle.trim().slice(0, NAME_MAX_LENGTH));
+    });
+    // The parent can change the title while the dialog stays open after challenge authoring.
+    effect(() => {
+      const title = this.initialTitle();
+      if (!this.initialized() || title === this.lastInitialTitle) return;
+      this.lastInitialTitle = title;
+      untracked(() => {
+        if (this.title() !== title) this.title.set(title);
+      });
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -1460,7 +1492,10 @@ export class EntityEditorDialogComponent implements OnInit {
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,
     );
-    if (match) this.difficulty.set(match.difficulty);
+    if (match) {
+      this.difficulty.set(match.difficulty);
+      if (match.title) this.title.set(match.title.trim().slice(0, NAME_MAX_LENGTH));
+    }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
   }
@@ -2003,9 +2038,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
   /**
-   * Hands the current choices to the challenge creation form; nothing is saved here. The node name
-   * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
-   * the challenge first and name the node afterwards.
+   * Hands the current choices to challenge creation without saving the node. A blank node name
+   * leaves the challenge title blank even when the same-name option is checked.
    */
   readonly canAuthorChallenge = computed(
     () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),

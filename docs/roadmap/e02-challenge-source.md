@@ -17,8 +17,15 @@ implement a second challenge editor or change Challenges/Motor contracts.
   explanation and can still choose an existing challenge.
 - Saving is disabled in new mode so a previously selected, now hidden challenge
   cannot accidentally be saved. Switch back to existing to keep that selection.
-- The node title is never passed to challenge creation. A challenge has its own
-  title; returning does not rename the node (E-13).
+- For a theoretical or practical challenge node, the node name is always the challenge
+  title (E-13). In new mode, a non-empty trimmed node name is passed as the
+  authoring title (at most 100 characters), shown prefilled and editable. On return,
+  the node takes the created challenge's final title from Motor, including any change
+  made during authoring. With an empty name, the title starts free and the node also
+  takes the created challenge title. In existing mode, selecting a catalog challenge copies its trimmed
+  title into the locked node name (at most 80 characters); changing selection
+  updates it. Opening a saved challenge node also syncs its title. Saving the
+  node never renames the catalog challenge. Non-challenge node names stay editable.
 - A pending navigation disables repeated authoring and saving. A cancelled or
   rejected navigation leaves the mounted form intact and reports how to recover.
 - Storage refusal prevents navigation instead of losing the node draft.
@@ -35,8 +42,8 @@ implement a second challenge editor or change Challenges/Motor contracts.
   existing feedback explains the failure. The teacher can retry the catalog or
   choose another existing challenge.
 
-Only Roadmap source, its documentation and its es/en keys change. No Courses,
-Challenges, core/shared, UI kit, backend or cerebro files are modified. New draft
+Only Roadmap and Challenges frontend source, its documentation and es/en keys change. No Courses,
+core/shared, UI kit, backend or cerebro files are modified. New draft
 fields are local browser session state, not HTTP/Kafka payload aliases.
 
 ## Validation

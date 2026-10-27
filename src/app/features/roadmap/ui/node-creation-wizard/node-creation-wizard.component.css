@@ -2,6 +2,23 @@
   display: block;
 }
 
+.name-help-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.name-help-row generic-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-help-row app-help-hint {
+  flex-shrink: 0;
+}
+
 .pane {
   display: grid;
   gap: var(--space-3);
@@ -90,4 +107,24 @@
   margin: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* Challenge source fills the row with equally sized choices. */
+.challenge-source-field {
+  display: block;
+  min-width: 0;
+}
+
+.challenge-source-field > generic-segmented {
+  display: block;
+  width: 100%;
+}
+
+.challenge-source-field ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.challenge-source-field ::ng-deep .tpi-seg button {
+  flex: 1 1 50%;
+  justify-content: center;
 }

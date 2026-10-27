@@ -264,11 +264,25 @@
 }
 
 /* the definition card heading follows the typed title; a long one is cut, never wrapped */
+.create-page .board .cardh > generic-tooltip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+}
+
 .create-page .board .cardh .card-title {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.create-page .board .cardh > .ch-ic,
+.create-page .board .cardh > app-field-help,
+.create-page .board .cardh > .rt-plain,
+.create-page .board .cardh > .rt-mode {
+  flex: none;
 }
 
 /* The import/export drawer (kit size md: 520px) has no backdrop and covers the right of the board,

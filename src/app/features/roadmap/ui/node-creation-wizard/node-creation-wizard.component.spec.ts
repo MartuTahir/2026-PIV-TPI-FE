@@ -71,6 +71,16 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('places node-name help beside the detail field, outside its label', async () => {
+    const fixture = await create(UNITS, 'u1');
+    fixture.componentInstance.goToStep('detail');
+    fixture.detectChanges();
+    const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint');
+    const button = help?.querySelector('button');
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Nombre del nodo');
+    expect(button?.closest('label, legend, h1, h2, h3')).toBeNull();
+  });
+
   it('switches challenge source without creating anything and keeps the existing choice', async () => {
     const fixture = await create(UNITS, 'u1');
     const component = fixture.componentInstance;
@@ -251,6 +261,20 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       '22222222-2222-2222-2222-222222222222',
     ]);
     expect(text(fixture)).toContain('Quiz de memoria');
+  });
+
+  it('uses the selected existing challenge title for the locked node name', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Quiz de memoria');
+    expect(component.existingChallengeNameLocked()).toBe(true);
+    expect(text(fixture)).toContain(es.entityEditor.existingChallengeNameHint);
   });
 
   it('drops the chosen challenge when the modality changes', async () => {
