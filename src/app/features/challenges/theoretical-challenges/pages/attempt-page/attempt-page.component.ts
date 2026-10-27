@@ -407,6 +407,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasRoadmap]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
+              [reward]="reward()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"

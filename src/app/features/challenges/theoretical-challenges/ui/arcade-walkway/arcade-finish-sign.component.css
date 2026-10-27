@@ -83,6 +83,24 @@
   font-size: 2.4cqh;
 }
 
+.finish-reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh 2cqh;
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.4cqh;
+}
+
+.reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqh;
+  font-variant-numeric: tabular-nums;
+}
+
 .finish-actions {
   display: flex;
   flex-wrap: wrap;

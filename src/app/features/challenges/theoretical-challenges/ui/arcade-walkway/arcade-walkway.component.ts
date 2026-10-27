@@ -99,6 +99,8 @@ import {
   Terrain,
 } from './walkway-terrain';
 import { petArt } from './pet-art';
+import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
@@ -327,6 +329,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
+    ArcadeCoinRainComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -443,6 +446,15 @@ export class ArcadeWalkwayComponent {
 
   /** The grade already formatted for the sign, such as `60,00 / 100`; null while it is not known. */
   readonly gradeLabel = input<string | null>(null);
+
+  /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
+  readonly reward = input<AttemptSettlementStep | null>(null);
+
+  /** The coins won, once the sign is up: they drive the rain over the scene. */
+  protected readonly rainCoins = computed(() => {
+    const step = this.reward();
+    return this.tourDone() && step?.kind === 'settled' && step.coins > 0 ? step.coins : 0;
+  });
 
   /**
    * Whether the attempt waits for the professor to grade some answers: the tour still shows
