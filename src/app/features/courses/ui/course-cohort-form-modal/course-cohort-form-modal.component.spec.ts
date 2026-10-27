@@ -671,6 +671,23 @@ describe('CourseCohortFormModalComponent', () => {
     });
   });
 
+  it('does not send the professors chosen in "Nuevo" with a clone that inherits the staff', () => {
+    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    component.cloneSubmitted.subscribe(value => (clonePayload = value));
+    component.assignedProfessors.set([{ id: 'prof-9', name: 'Ana Gómez' }]);
+
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('2026 - Programación IV Comisión B');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(component.inheritProfessors()).toBe(true);
+    expect(clonePayload?.payload.professors).toBeUndefined();
+  });
+
   it('includes gitOrganization in payload when creating a cohort', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));

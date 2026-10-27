@@ -2288,7 +2288,9 @@ export class CourseCohortFormModalComponent {
         return;
       }
 
-      const assigned = this.assignedProfessors();
+      // The clone has no professor picker: the ones chosen in "Nuevo" travel only when the
+      // staff is not inherited, which is when the summary lists them.
+      const assigned = this.inheritProfessors() ? [] : this.assignedProfessors();
       const profsList =
         assigned.length > 0
           ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
