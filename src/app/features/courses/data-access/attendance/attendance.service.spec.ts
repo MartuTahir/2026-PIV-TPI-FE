@@ -96,6 +96,8 @@ describe('AttendanceService', () => {
 
     expect(http.captured[0].method).toBe('PUT');
     expect(http.captured[0].endpoint).toBe(`${base}/settings`);
+    // The settings page shows every failure in its own callout.
+    expect(http.quiet.get(`${base}/settings`)).toBe(true);
   });
 
   it('manages statuses under the cohort', () => {
@@ -110,6 +112,13 @@ describe('AttendanceService', () => {
       `DELETE ${base}/statuses/s%201`,
       `DELETE ${base}/statuses/s%201?force=true`,
     ]);
+    for (const url of [
+      `${base}/statuses`,
+      `${base}/statuses/s%201`,
+      `${base}/statuses/s%201?force=true`,
+    ]) {
+      expect(http.quiet.get(url)).toBe(true);
+    }
   });
 
   it('looks for the classes of one day and creates classes', () => {
