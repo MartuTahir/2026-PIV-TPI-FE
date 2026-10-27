@@ -142,7 +142,7 @@ describe('AttendanceService', () => {
   it('reads a class without a cohort in the path and saves records in bulk', () => {
     service.classDetail(() => 'class-1');
     service.saveRecords('class-1', [{ studentId: 'st-1', statusId: 'present' }]);
-    service.history(() => 'cohort-1');
+    service.history(() => 'cohort-1', { quiet: true });
 
     expect(http.resourceUrls).toEqual(['/course/attendance/classes/class-1', `${base}/history`]);
     expect(http.quiet.get('/course/attendance/classes/class-1')).toBe(true);
@@ -177,9 +177,18 @@ describe('AttendanceService', () => {
     service.ranking(() => undefined);
 
     expect(http.resourceUrls).toEqual([`${base}/me`, `${base}/ranking`, undefined]);
-    // The student's progress page, its attendance page and the home row show their own error.
+    // The student's progress page and its attendance page show their own error.
     expect(http.quiet.get(`${base}/me`)).toBe(true);
     expect(http.quiet.get(`${base}/ranking`)).toBe(true);
+  });
+
+  it('leaves a failed history read to the global toast unless the reader asks for quiet', () => {
+    const other = base.replace('cohort-1', 'cohort-2');
+    service.history(() => 'cohort-2');
+    service.myHistory(() => 'cohort-2');
+
+    expect(http.quiet.get(`${other}/history`)).toBe(false);
+    expect(http.quiet.get(`${other}/me`)).toBe(false);
   });
 
   it('closes and reopens a QR class and asks for its code', () => {
