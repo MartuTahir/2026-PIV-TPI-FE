@@ -289,12 +289,15 @@ export class CourseGoldenSetsService {
     );
   }
 
-  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  /**
+   * A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). Every
+   * Golden Set write below is explained by the screen that sends it, so none is toasted.
+   */
   create(courseId: string, name: string, idempotencyKey?: string): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets`,
       { name },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -306,7 +309,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -364,7 +367,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/next-version`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -372,7 +375,7 @@ export class CourseGoldenSetsService {
   remove(courseId: string, versionId: string): Observable<void> {
     return this.http.delete<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }

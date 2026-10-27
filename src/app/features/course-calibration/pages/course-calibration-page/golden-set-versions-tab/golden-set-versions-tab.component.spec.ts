@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -180,6 +181,28 @@ describe('GoldenSetVersionsTabComponent', () => {
     component.confirmDelete();
 
     expect(component.error()).toBe('courses.calibration.goldenSet.deleteInUse');
+  });
+
+  it('aFailedDeletionSaysWhyWhenTheErrorHasAnAgreedText', () => {
+    render();
+    const denied = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'raw backend text',
+        instance: '/api/llm/courses/c1/golden-sets/d1',
+        requestId: 'request-1',
+      },
+      'access-denied',
+      'No tenés permisos para hacer esto.',
+    );
+    api['remove'].mockReturnValue(throwError(() => denied));
+    component.askDelete(component.rows()[1]);
+
+    component.confirmDelete();
+
+    expect(component.error()).toBe('No tenés permisos para hacer esto.');
   });
 
   it('cancellingTheDeletionTouchesNothing', () => {
