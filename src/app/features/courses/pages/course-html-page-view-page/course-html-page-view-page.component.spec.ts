@@ -31,7 +31,11 @@ describe('CourseHtmlPageViewPageComponent', () => {
   let fixture: ComponentFixture<CourseHtmlPageViewPageComponent>;
   let items: CourseContent[];
   let render: () => Observable<string>;
-  let listed: { section?: () => string | undefined; all?: () => boolean };
+  let listed: {
+    section?: () => string | undefined;
+    all?: () => boolean;
+    options?: { quiet?: boolean };
+  };
   const rendered: string[] = [];
 
   beforeEach(async () => {
@@ -55,8 +59,9 @@ describe('CourseHtmlPageViewPageComponent', () => {
               _cohort: () => string | undefined,
               section: () => string | undefined,
               all: () => boolean,
+              options?: { quiet?: boolean },
             ) => {
-              listed = { section, all };
+              listed = { section, all, options };
               return {
                 hasValue: () => true,
                 value: () => items,
@@ -113,6 +118,8 @@ describe('CourseHtmlPageViewPageComponent', () => {
     await open('k1');
     expect(listed.section?.()).toBeUndefined();
     expect(listed.all?.()).toBe(true);
+    // The page shows its own error state when the list fails: no global toast.
+    expect(listed.options).toEqual({ quiet: true });
   });
 
   it('does not show a material that is not an HTML page', async () => {
