@@ -53,7 +53,13 @@ function stubResource<T>(state: {
   const resourceLoading = signal(state.isLoading ?? false);
   const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => resourceValue(),
+    // As a real httpResource: value() throws while the resource is in error and not reloading.
+    value: (): T | undefined => {
+      if (fake.error() && !resourceLoading()) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return resourceValue();
+    },
     isLoading: (): boolean => resourceLoading(),
     status: (): string =>
       resourceError()
@@ -742,6 +748,18 @@ describe('ParameterCatalogPageComponent', () => {
     element().querySelector<HTMLElement>('.error-state generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
+  });
+
+  it('should show the error branch, with nothing to export, when a loaded catalog fails to reload', async () => {
+    await createFixture();
+    expect(element().querySelector('.page-head generic-dropdown')).not.toBeNull();
+
+    resource.setError(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(element().querySelector('.error-state generic-callout')).not.toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
   });
 
   it('should keep the edit button disabled for a non-admin role', async () => {

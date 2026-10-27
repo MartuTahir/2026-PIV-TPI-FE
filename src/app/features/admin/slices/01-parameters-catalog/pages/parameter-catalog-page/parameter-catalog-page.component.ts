@@ -30,6 +30,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -158,10 +159,11 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice.
+   * (PAR-26 and PAR-27): they are shown there, not listed twice. None while the read failed:
+   * value() throws then, and the header reads this before the error branch.
    */
   private readonly registryParameters = computed(() =>
-    (this.parametersResource.value() ?? []).filter(
+    (valueOr(this.parametersResource, undefined) ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
