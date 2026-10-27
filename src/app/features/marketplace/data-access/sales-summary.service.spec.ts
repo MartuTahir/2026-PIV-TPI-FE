@@ -7,6 +7,7 @@ import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
 } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { SalesPeriod } from './sales-summary.models';
 import { SalesSummaryService } from './sales-summary.service';
 
@@ -44,6 +45,8 @@ describe('SalesSummaryService', () => {
 
     const req = http.expectOne(SUMMARY_URL);
     expect(req.request.urlWithParams).toBe(SUMMARY_URL);
+    // The screen shows its own error state.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({});
   });
 

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 import { SalesPeriod, SalesSummary } from './sales-summary.models';
 
@@ -19,7 +19,7 @@ export class SalesSummaryService {
   /**
    * Reactive query for the summary of `courseId()` in `period()`. Stays idle
    * while there is no course id, and re-fetches whenever either changes. `from`
-   * and `to` are sent only when set.
+   * and `to` are sent only when set. Quiet on failure: the screen shows its own error state.
    */
   salesSummaryResource(
     courseId: () => string | undefined,
@@ -38,7 +38,11 @@ export class SalesSummaryService {
       if (to) {
         params['to'] = to;
       }
-      return { url: `/api/market/courses/${encodeURIComponent(id)}/sales/summary`, params };
+      return {
+        url: `/api/market/courses/${encodeURIComponent(id)}/sales/summary`,
+        params,
+        context: skipErrorToast(),
+      };
     });
   }
 }
