@@ -1,0 +1,81 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ChangePasswordPageComponent } from './change-password-page.component';
+
+@Component({ standalone: true, template: '' })
+class LoginRouteStub {}
+
+describe('ChangePasswordPageComponent way out', () => {
+  let fixture: ComponentFixture<ChangePasswordPageComponent>;
+  let host: HTMLElement;
+  let logout: ReturnType<typeof vi.fn<() => Observable<void>>>;
+  const mustChangePassword = signal(true);
+
+  function render(forced: boolean): void {
+    mustChangePassword.set(forced);
+    logout = vi.fn(() => of(undefined));
+    TestBed.configureTestingModule({
+      imports: [ChangePasswordPageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        { provide: TokenStoreService, useValue: { mustChangePassword } },
+        { provide: AuthService, useValue: { logout, currentUser: signal(null) } },
+      ],
+    });
+    fixture = TestBed.createComponent(ChangePasswordPageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => TestBed.resetTestingModule());
+
+  function findButton(text: string, root: ParentNode = host): HTMLButtonElement | undefined {
+    return Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  it('offers signing out from the forced change, after a confirmation', async () => {
+    render(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    findButton('Cerrar sesión')?.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain('te vamos a pedir que la cambies');
+    expect(logout).not.toHaveBeenCalled();
+
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('keeps the session when the confirmation is cancelled', () => {
+    render(true);
+
+    findButton('Cerrar sesión')?.click();
+    fixture.detectChanges();
+    findButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    expect(logout).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('shows no sign-out when the change was not forced', () => {
+    render(false);
+
+    expect(findButton('Cerrar sesión')).toBeUndefined();
+  });
+});
