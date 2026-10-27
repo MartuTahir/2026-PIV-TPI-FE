@@ -12456,7 +12456,13 @@
         "back": "Back to the version",
         "title": "Institutional golden set case",
         "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version."
+        "readOnlyBody": "This version is already published. To change a case, create the next version.",
+        "leave": {
+          "title": "Leave without saving the case?",
+          "message": "The conversation, the scores and their justifications you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       },
       "help": {
         "institutionalGoldenSet": {

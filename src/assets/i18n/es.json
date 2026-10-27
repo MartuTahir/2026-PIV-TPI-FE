@@ -12456,7 +12456,13 @@
         "back": "Volver a la versión",
         "title": "Caso del golden set institucional",
         "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
-        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente."
+        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente.",
+        "leave": {
+          "title": "¿Salir sin guardar el caso?",
+          "message": "La conversación, las notas y sus justificaciones que no guardaste se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
