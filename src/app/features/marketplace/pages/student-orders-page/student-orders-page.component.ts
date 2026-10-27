@@ -31,6 +31,7 @@ import {
 import type { ItemKind } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -173,7 +174,7 @@ interface OrderRow {
 
             <!-- Measured: the rows that fit, then the pager pinned to the foot. -->
             <div #area class="area" aria-live="polite" [attr.aria-busy]="history.isLoading()">
-              @if (history.isLoading()) {
+              @if (history.isLoading() && !history.hasValue()) {
                 <div class="rows" aria-hidden="true">
                   @for (placeholder of loadingPlaceholders; track placeholder) {
                     <generic-skeleton variant="card" />
@@ -325,8 +326,7 @@ export class StudentOrdersPageComponent {
     this.pageSize,
   );
   readonly rows = computed((): readonly OrderRow[] => {
-    if (this.history.error()) return [];
-    return (this.history.value()?.content ?? []).map(order => {
+    return (valueOr(this.history, undefined)?.content ?? []).map(order => {
       const event = toOrderStatusEvent(order, this.courseId());
       const bucket = bucketOf(event.status);
       return {
@@ -346,14 +346,17 @@ export class StudentOrdersPageComponent {
   readonly offerKindsById = computed(
     () =>
       new Map(
-        (this.iconCatalog.value() ?? []).map(offer => [offer.id, ORDER_ITEM_KINDS[offer.itemType]]),
+        (valueOr(this.iconCatalog, undefined) ?? []).map(offer => [
+          offer.id,
+          ORDER_ITEM_KINDS[offer.itemType],
+        ]),
       ),
   );
   /** Server total of purchases in the course (not only the loaded ones). */
-  readonly total = computed(() => this.history.value()?.page.totalElements ?? 0);
+  readonly total = computed(() => valueOr(this.history, undefined)?.page.totalElements ?? 0);
   /** True when every purchase of the course is loaded, so counts and totals are not partial. */
   private readonly complete = computed(
-    () => this.history.value() !== undefined && this.total() <= this.rows().length,
+    () => this.history.hasValue() && this.total() <= this.rows().length,
   );
   /** Coins taken: confirmed purchases only (a charged-but-uncredited one is confirmed too). */
   readonly spent = computed(() =>
