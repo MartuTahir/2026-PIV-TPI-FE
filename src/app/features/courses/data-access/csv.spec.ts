@@ -17,6 +17,14 @@ describe('csv', () => {
     expect(csvField('fin\r')).toBe('"fin\r"');
   });
 
+  it('keeps a field that starts like a formula as text', () => {
+    expect(csvField('=HYPERLINK("http://x","clic")')).toBe('"\'=HYPERLINK(""http://x"",""clic"")"');
+    expect(csvField('+54 11 5555')).toBe("'+54 11 5555");
+    expect(csvField('-2+3')).toBe("'-2+3");
+    expect(csvField('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvField('Ana = Bea')).toBe('Ana = Bea');
+  });
+
   it('builds the file with a BOM, one line per row and CRLF line ends', () => {
     const file = csvDocument([
       ['Nombre', 'Email'],

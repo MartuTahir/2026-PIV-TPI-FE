@@ -314,10 +314,11 @@ class MockCohortParticipantsService {
 
   resourceOptions?: { quiet?: boolean };
 
-  getCohortParticipantsResource(
-    ..._args: [unknown?, unknown?, unknown?, unknown?, unknown?, { quiet?: boolean }?]
+  getAllCohortParticipantsResource(
+    _cohortId: unknown,
+    options?: { quiet?: boolean },
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
-    this.resourceOptions = _args[5];
+    this.resourceOptions = options;
     return {
       value: this.mockData,
       isLoading: this.loading,
@@ -800,6 +801,26 @@ describe('CohortParticipantsPageComponent', () => {
 
     component.selectSort('anything-else');
     expect(component.sortBy()).toBe('DEFAULT');
+  });
+
+  it('reloads the roster after a CSV upload and leaves its outcome to the summary, with no toast', () => {
+    component.onUploadCompleted({
+      channel: 'CSV',
+      result: {
+        processedCount: 3,
+        addedCount: 0,
+        duplicateCount: 1,
+        rejectedCount: 2,
+        errors: [],
+      },
+    });
+
+    expect(participantsService.reloaded).toBe(true);
+    expect(toastService.lastMessage).toBe('');
+  });
+
+  it('reads the whole roster quietly, every page of it', () => {
+    expect(participantsService.resourceOptions).toEqual({ quiet: true });
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {

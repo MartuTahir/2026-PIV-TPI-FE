@@ -1,6 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
@@ -12,6 +15,13 @@ class HttpGenericServiceStub {
   putEndpoint = '';
   putBody: unknown;
   resourceEndpoint = '';
+  getCalls: { endpoint: string; context?: HttpContext }[] = [];
+  getResponses = new Map<string, unknown>();
+
+  get<T>(endpoint: string, options?: { context?: HttpContext }): import('rxjs').Observable<T> {
+    this.getCalls.push({ endpoint, context: options?.context });
+    return of(this.getResponses.get(endpoint) as T);
+  }
 
   resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
@@ -87,6 +97,39 @@ describe('CohortParticipantsService', () => {
       );
 
       expect(httpStub.resourceEndpoint).toBe('');
+    });
+  });
+
+  describe('getAllCohortParticipantsResource', () => {
+    it('reads every page of the roster as one page, quietly when asked', async () => {
+      const base = '/course/course-cohorts/cohort-1/participants';
+      httpStub.getResponses.set(`${base}?page=0&size=100`, {
+        content: [{ id: 'p1' }],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      httpStub.getResponses.set(`${base}?page=1&size=100`, {
+        content: [{ id: 'p2' }],
+        page: 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+
+      const roster = TestBed.runInInjectionContext(() =>
+        service.getAllCohortParticipantsResource(() => 'cohort-1', { quiet: true }),
+      );
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(roster.value()?.content.map(participant => participant.id)).toEqual(['p1', 'p2']);
+      expect(httpStub.getCalls.map(call => call.endpoint)).toEqual([
+        `${base}?page=0&size=100`,
+        `${base}?page=1&size=100`,
+      ]);
+      expect(httpStub.getCalls[0].context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 

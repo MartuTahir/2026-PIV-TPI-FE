@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { Observable, throwError } from 'rxjs';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
@@ -61,6 +62,54 @@ export class CohortParticipantsService {
       const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
       const url = `${endpoint}?${params.toString()}`;
       return options.quiet ? { url, context: skipErrorToast() } : url;
+    });
+  }
+
+  /**
+   * Every participant of a cohort as one page, walking all the pages of the participants
+   * endpoint (`page`, `size`). The participants screen searches, filters, counts, paginates and
+   * exports on the client, so it needs the whole roster and not only the first page. Must be called
+   * in an injection context.
+   */
+  getAllCohortParticipantsResource(
+    cohortId: () => string | null | undefined,
+    options: { quiet?: boolean } = {},
+  ): ResourceRef<CohortParticipantPageResponse | undefined> {
+    return rxResource({
+      params: () => {
+        const id = cohortId();
+        if (!id) return undefined;
+        return id;
+      },
+      stream: ({ params: id }) => {
+        const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
+        const page = (index: number): Observable<CohortParticipantPageResponse> =>
+          this.httpService
+            .get<unknown>(
+              `${endpoint}?page=${index}&size=${PARTICIPANTS_PAGE_SIZE}`,
+              options.quiet ? { context: skipErrorToast() } : undefined,
+            )
+            .pipe(map(raw => participantPage(raw, index)));
+        return page(0).pipe(
+          expand(response =>
+            response.page + 1 < response.totalPages ? page(response.page + 1) : EMPTY,
+          ),
+          reduce(
+            (all, response): CohortParticipantPageResponse => ({
+              ...response,
+              page: 0,
+              content: [...all.content, ...response.content],
+            }),
+            {
+              content: [],
+              page: 0,
+              size: PARTICIPANTS_PAGE_SIZE,
+              totalElements: 0,
+              totalPages: 0,
+            } as CohortParticipantPageResponse,
+          ),
+        );
+      },
     });
   }
 
@@ -144,4 +193,30 @@ export class CohortParticipantsService {
 
     return this.httpService.put<CohortParticipant>(endpoint, payload);
   }
+}
+
+/** Participants asked for per page when the whole roster is read. */
+const PARTICIPANTS_PAGE_SIZE = 100;
+
+/**
+ * One page of participants, whatever envelope the answer came in (a page, a bare list or a
+ * `data` wrapper). Without page numbers it counts as the only page.
+ */
+function participantPage(raw: unknown, index: number): CohortParticipantPageResponse {
+  const record = (raw ?? {}) as Partial<CohortParticipantPageResponse> & { data?: unknown };
+  const content = Array.isArray(raw)
+    ? (raw as CohortParticipant[])
+    : Array.isArray(record.content)
+      ? record.content
+      : Array.isArray(record.data)
+        ? (record.data as CohortParticipant[])
+        : [];
+  return {
+    ...record,
+    content,
+    page: typeof record.page === 'number' ? record.page : index,
+    size: typeof record.size === 'number' ? record.size : PARTICIPANTS_PAGE_SIZE,
+    totalElements: typeof record.totalElements === 'number' ? record.totalElements : content.length,
+    totalPages: typeof record.totalPages === 'number' ? record.totalPages : index + 1,
+  };
 }
