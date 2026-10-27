@@ -246,43 +246,12 @@ describe('NotificationChannelsComponent', () => {
   });
 
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
-    it('calls updatePreferences on web category toggle and notifies success', () => {
-      component.setWebCategory('CHAT', false);
-
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenCalledWith('MENSAJES', false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
-        categories: { MENSAJES: false },
-      });
-      expect(toast.success).toHaveBeenCalled();
-    });
-
-    it('reverts web category and shows error toast when API fails (CA6 / BR-01)', () => {
-      mockWebPreferences.isCategoryEnabled.mockReturnValueOnce(true);
-      mockWebPreferences.updatePreferences.mockReturnValueOnce(
-        throwError(() => new Error('HTTP 500 Server Error')),
-      );
-
-      component.setWebCategory('CHAT', false);
-
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(1, 'MENSAJES', false);
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(2, 'MENSAJES', true);
-      expect(toast.error).toHaveBeenCalled();
-    });
-
-    it('saves the chat sound apart from the global sound', () => {
-      component.setChatSoundEnabled(false);
-      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenCalledWith(false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
-        chat_sound_enabled: false,
-      });
-      expect(mockWebPreferences.setSoundEnabled).not.toHaveBeenCalled();
-    });
-
-    it('puts the chat sound back when it cannot be saved', () => {
-      mockWebPreferences.updatePreferences.mockReturnValueOnce(throwError(() => new Error('down')));
-      component.setChatSoundEnabled(false);
-      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenLastCalledWith(true);
-      expect(toast.error).toHaveBeenCalled();
+    it('renders the web column as always active for each category', () => {
+      const alwaysActiveCells = host().querySelectorAll('.prefs-always');
+      expect(alwaysActiveCells.length).toBe(ALL_NOTIFICATION_CATEGORIES.length);
+      for (const cell of alwaysActiveCells) {
+        expect(cell.textContent).toContain('Siempre activa');
+      }
     });
 
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {
