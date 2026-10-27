@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -68,12 +69,24 @@ class MockCohortGroupsService {
   lastAdded?: { cohortId: string; participantId: string; cohortGroupId: string };
   lastRemoved?: { cohortId: string; participantId: string; cohortGroupId: string };
 
-  listGroups(_cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
+  readonly groupsError = signal<unknown>(null);
+  lastListOptions?: { quiet?: boolean };
+
+  // Like Angular's httpResource, `value()` throws while the request is in error.
+  listGroups(
+    _cohortId: () => string | undefined,
+    options?: { quiet?: boolean },
+  ): HttpResourceRef<CohortGroup[] | undefined> {
+    this.lastListOptions = options;
     return {
-      value: this.groupsData,
+      value: () => {
+        if (this.groupsError()) throw new Error('Resource is currently in an error state');
+        return this.groupsData();
+      },
+      hasValue: () => !this.groupsError(),
       isLoading: signal(false),
-      error: signal(null),
-      status: () => 'resolved',
+      error: this.groupsError,
+      status: () => (this.groupsError() ? 'error' : 'resolved'),
       reload: () => true,
     } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
   }
@@ -1025,7 +1038,9 @@ describe('CohortParticipantsPageComponent', () => {
       totalElements: 0,
       totalPages: 0,
     });
-    participantsService.error.set({ status: 401, message: 'Unauthorized' });
+    participantsService.error.set(
+      new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' }),
+    );
     fixture.detectChanges();
 
     expect(component.hasError()).toBe(true);
@@ -1047,6 +1062,50 @@ describe('CohortParticipantsPageComponent', () => {
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
     expect(emptyEl.textContent).toContain('No hay participantes registrados en este curso.');
+  });
+
+  it('reads the status of a problem+json error, which arrives as an ApiError', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.error.set(
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Any wording the backend chooses',
+          instance: '/api/course/course-cohorts/cohort-100/participants',
+          requestId: 'request-1',
+        },
+        null,
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(component.errorTitle()).toBe('Acceso no autorizado');
+    expect(component.errorMessage()).toBe(
+      'No tenés permisos para ver la nómina de participantes de este curso.',
+    );
+  });
+
+  it('keeps the page and flags the group filter when the cohort groups fail to load', () => {
+    cohortGroupsService.groupsError.set(new Error('GET /groups failed'));
+    fixture.detectChanges();
+
+    expect(cohortGroupsService.lastListOptions).toEqual({ quiet: true });
+    expect(component.availableGroups()).toEqual([]);
+    expect(component.groupFilterOptions().map(option => option.value)).toEqual(['', 'UNASSIGNED']);
+    expect(component.groupsLoadError()).toContain('No se pudieron cargar los grupos del curso');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-cohort-participants-table'),
+    ).not.toBeNull();
   });
 
   it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {

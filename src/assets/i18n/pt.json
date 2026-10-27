@@ -15655,7 +15655,8 @@
         "group": "Não foi possível atualizar o grupo.",
         "export": "Erro ao exportar participantes para CSV.",
         "reactivate": "O participante não pôde ser reativado.",
-        "reloadWarning": "A lista de participantes não pôde ser atualizada. Os dados exibidos podem não estar atualizados."
+        "reloadWarning": "A lista de participantes não pôde ser atualizada. Os dados exibidos podem não estar atualizados.",
+        "groupsUnavailable": "Não foi possível carregar os grupos do curso, então por enquanto você não pode filtrar por grupo. Recarregue a página para tentar de novo."
       },
       "toasts": {
         "withdrawn": "Participante desligado com sucesso.",

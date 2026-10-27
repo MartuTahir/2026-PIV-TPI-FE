@@ -15695,7 +15695,8 @@
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
         "reactivate": "Could not reactivate participant.",
-        "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
+        "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated.",
+        "groupsUnavailable": "Couldn't load the course groups, so you can't filter by group for now. Reload the page to try again."
       },
       "toasts": {
         "withdrawn": "Participant withdrawn successfully.",

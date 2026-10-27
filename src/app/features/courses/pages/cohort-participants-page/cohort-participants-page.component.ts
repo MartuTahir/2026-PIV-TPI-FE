@@ -36,7 +36,9 @@ import {
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ExportService } from '../../../../core/services/export.service';
@@ -375,15 +377,25 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort groups.
    * Loads groups directly from GET /course/course-cohorts/{cohortId}/groups.
    */
-  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(() =>
-    this.effectiveCohortId(),
+  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(
+    () => this.effectiveCohortId(),
+    { quiet: true },
   );
 
   /**
-   * Available groups in the cohort, loaded from the cohort groups endpoint.
+   * Available groups in the cohort, loaded from the cohort groups endpoint; empty while they have
+   * not loaded or failed (`value()` throws then).
    */
-  readonly availableGroups = computed<CohortGroup[]>(() => {
-    return this.cohortGroupsResource.value() ?? [];
+  readonly availableGroups = computed<CohortGroup[]>(
+    () => valueOr(this.cohortGroupsResource, undefined) ?? [],
+  );
+
+  /** Why the group filter has no groups: the cohort groups failed to load. */
+  readonly groupsLoadError = computed(() => {
+    this.i18n.lang();
+    return this.cohortGroupsResource.error()
+      ? this.i18n.t('courses.participants.errors.groupsUnavailable')
+      : '';
   });
 
   /** Options of the group filter: every group, the unassigned students, or all of them. */
@@ -689,8 +701,8 @@ export class CohortParticipantsPageComponent {
   readonly errorTitle = computed<string>(() => {
     this.i18n.lang();
     const err = this.participantsResource.error();
-    if (err && typeof err === 'object') {
-      const status = (err as { status?: number }).status;
+    if (err) {
+      const status = httpStatusOf(err);
       if (status === 401 || status === 403) {
         return this.i18n.t('courses.participants.errors.unauthorizedTitle');
       }
@@ -705,8 +717,8 @@ export class CohortParticipantsPageComponent {
   readonly errorMessage = computed<string>(() => {
     this.i18n.lang();
     const err = this.participantsResource.error();
-    if (err && typeof err === 'object') {
-      const status = (err as { status?: number }).status;
+    if (err) {
+      const status = httpStatusOf(err);
       if (status === 401) {
         return this.i18n.t('courses.participants.errors.sessionExpired');
       }
