@@ -119,7 +119,40 @@
   gap: 0.6rem;
 }
 
-.course-description,
+.course-description-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: calc(2 * 1.45em);
+  min-height: calc(2 * 1.45em);
+  max-height: calc(2 * 1.45em);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.course-description-slot generic-popover {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.course-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .course-desc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -131,6 +164,20 @@
   line-height: 1.45;
   color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
+}
+
+.course-popover-panel {
+  max-width: 20rem;
+}
+
+.course-popover-text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--text-primary);
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .tile-period {

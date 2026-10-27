@@ -13990,6 +13990,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Descripción completa: {{ name }}",
       "currentCohort": "Estás acá",
       "inProgress": "En curso",
       "active": "Activo",
