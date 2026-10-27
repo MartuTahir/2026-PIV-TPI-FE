@@ -253,6 +253,7 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Teacher panel of the course, where Backoffice publishes the risk of each student. */
+  // The risk section shows its own callout when the panel fails: no global toast.
   readonly panel = this.teacherPanel.panelResource(() => this.readCohortId());
 
   /** Row of the student in the teacher panel. */

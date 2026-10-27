@@ -320,6 +320,11 @@ describe('StaffStudentProgressPageComponent', () => {
 
     expect(page.view().riskState).toBe('error');
     expect(page.view().states.attendance).toBe('ready');
+    // The risk section shows the failure itself: the panel is read without the global toast.
+    const panelService = TestBed.inject(TeacherPanelService) as unknown as {
+      panelResource: ReturnType<typeof vi.fn>;
+    };
+    expect(panelService.panelResource.mock.calls[0][1]).toEqual({ quiet: true });
   });
 
   it('survives every source failing, as a staff member without permission would see', async () => {

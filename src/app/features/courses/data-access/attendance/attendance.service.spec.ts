@@ -79,6 +79,7 @@ describe('AttendanceService', () => {
     service.settings(() => undefined);
 
     expect(http.resourceUrls).toEqual([`${base}/settings`, undefined]);
+    expect(http.quiet.get(`${base}/settings`)).toBe(true);
   });
 
   it('replaces the settings with a PUT', () => {
@@ -131,6 +132,7 @@ describe('AttendanceService', () => {
     service.history(() => 'cohort-1');
 
     expect(http.resourceUrls).toEqual(['/course/attendance/classes/class-1', `${base}/history`]);
+    expect(http.quiet.get(`${base}/history`)).toBe(true);
     expect(http.captured[0]).toEqual({
       method: 'PUT',
       endpoint: '/course/attendance/classes/class-1/records',
