@@ -180,7 +180,11 @@ export class ChatPanelPageComponent {
   readonly newGroupError = signal<string | null>(null);
 
   /** Person a first message is being written to; null while that form is closed. */
-  readonly firstMessageTo = signal<{ readonly userId: string; readonly name: string } | null>(null);
+  readonly firstMessageTo = signal<{
+    readonly userId: string;
+    readonly name: string;
+    readonly courseId: string | null;
+  } | null>(null);
   /** Why the last first message could not be sent; null when nothing failed. */
   readonly firstMessageError = signal<string | null>(null);
 
@@ -607,14 +611,18 @@ export class ChatPanelPageComponent {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
-    this.startFirstMessage(result);
+    this.startFirstMessage(result, this.state.courseId());
   }
 
   /** Opens the first-message form for someone the caller has never written to. */
-  private startFirstMessage(person: PanelDirectoryPerson): void {
+  private startFirstMessage(person: PanelDirectoryPerson, fallbackCourseId: string | null): void {
     this.newGroupOpen.set(false);
     this.firstMessageError.set(null);
-    this.firstMessageTo.set({ userId: person.userId, name: person.name });
+    this.firstMessageTo.set({
+      userId: person.userId,
+      name: person.name,
+      courseId: person.courseId ?? fallbackCourseId,
+    });
   }
 
   /** Leaves the first-message form without sending anything. */
@@ -636,7 +644,7 @@ export class ChatPanelPageComponent {
     this.chat
       .createMessageRequest({
         peerId: person.userId,
-        courseId: null,
+        courseId: person.courseId,
         preview: content,
         clientMessageId: crypto.randomUUID(),
       })
@@ -792,7 +800,7 @@ export class ChatPanelPageComponent {
       this.state.openTarget({ kind: 'direct', conversationId: existing });
       return;
     }
-    this.startFirstMessage(person);
+    this.startFirstMessage(person, null);
   }
 
   /** Leaves the form without creating anything. */

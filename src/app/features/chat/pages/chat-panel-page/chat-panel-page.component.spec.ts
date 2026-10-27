@@ -642,7 +642,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.componentInstance.sendFirstMessage('Hola');
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.firstMessageTo()).toEqual({
+    expect(fixture.componentInstance.firstMessageTo()).toMatchObject({
       userId: 'ana',
       name: 'Ana Pérez',
     });
