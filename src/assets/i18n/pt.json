@@ -13600,8 +13600,10 @@
       "jsonHint": "Use JSON válido.",
       "selectHint": "Escolha um parâmetro para editar.",
       "save": "Salvar alteração",
+      "saveSuccessToast": "O parâmetro foi atualizado com sucesso.",
       "saving": "Salvando...",
       "restore": "Restaurar padrão",
+      "restoreSuccessToast": "O valor padrão do parâmetro foi restaurado.",
       "invalidTitle": "Verifique o valor",
       "invalidJson": "O valor deve ser JSON válido.",
       "dynamicValue": {
