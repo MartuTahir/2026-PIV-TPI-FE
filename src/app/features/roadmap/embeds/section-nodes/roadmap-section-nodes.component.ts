@@ -1563,12 +1563,20 @@ export class RoadmapSectionNodesComponent {
       );
   }
 
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
+  /**
+   * Retries of a foreign challenge, read from the published catalogue instead of its history. A
+   * failure only leaves the preview without retries, so it raises no toast.
+   */
   private catalogRetriesOf(challengeId: string): Observable<number | null> {
-    return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
-      catchError(() => of(null)),
-    );
+    return this.challenges
+      .getOwnChallenges(
+        { status: 'PUBLISHED', size: CATALOG_PAGE_SIZE },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
+        catchError(() => of(null)),
+      );
   }
 
   /**
@@ -1585,70 +1593,77 @@ export class RoadmapSectionNodesComponent {
     this.location.replaceState(this.location.path(true), '', rest);
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === created.challengeId);
-        if (!challenge || challenge.status === 'ARCHIVED') {
-          missing();
-          return;
-        }
-        const type =
-          challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
-        const waiting = this.drafts.peek(unitId);
-        if (waiting?.intent === 'challenge') {
-          this.drafts.save({
-            ...waiting,
-            form: {
-              ...waiting.form,
-              challengeId: challenge.id,
-              challengeTitle: challenge.title,
+    // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
+    this.challenges
+      .getOwnChallenges(
+        { size: CATALOG_PAGE_SIZE },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .subscribe({
+        next: page => {
+          const challenge = page.content.find(c => c.id === created.challengeId);
+          if (!challenge || challenge.status === 'ARCHIVED') {
+            missing();
+            return;
+          }
+          const type =
+            challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
+          const waiting = this.drafts.peek(unitId);
+          if (waiting?.intent === 'challenge') {
+            this.drafts.save({
+              ...waiting,
+              form: {
+                ...waiting.form,
+                challengeId: challenge.id,
+                challengeTitle: challenge.title,
+                nodeType: type,
+                difficulty: challenge.difficulty,
+                available:
+                  challenge.status === 'PUBLISHED' ? (waiting.form.available ?? true) : false,
+              },
+              ...(waiting.wizard
+                ? {
+                    wizard: {
+                      ...waiting.wizard,
+                      challengeId: challenge.id,
+                      nodeType: type,
+                      difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
+                      available:
+                        challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
+                    },
+                  }
+                : {}),
+            });
+          }
+          const wizard = this.wizardDraft();
+          if (wizard && this.wizardSectionId() === unitId) {
+            this.wizardDraft.set({
+              ...wizard,
               nodeType: type,
-              difficulty: challenge.difficulty,
-              available:
-                challenge.status === 'PUBLISHED' ? (waiting.form.available ?? true) : false,
-            },
-            ...(waiting.wizard
-              ? {
-                  wizard: {
-                    ...waiting.wizard,
-                    challengeId: challenge.id,
-                    nodeType: type,
-                    difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
-                    available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
-                  },
-                }
-              : {}),
-          });
-        }
-        const wizard = this.wizardDraft();
-        if (wizard && this.wizardSectionId() === unitId) {
-          this.wizardDraft.set({
-            ...wizard,
+              challengeId: challenge.id,
+              difficulty: challenge.difficulty ?? wizard.difficulty,
+              available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            });
+            this.challengePoolStore.reload();
+            return;
+          }
+          if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
+          const current = this.editing();
+          if (!current) return;
+          this.challengePoolStore.reload();
+          this.editing.set({
+            ...current,
             nodeType: type,
             challengeId: challenge.id,
-            difficulty: challenge.difficulty ?? wizard.difficulty,
-            available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            challengeTitle: challenge.title,
+            difficulty: challenge.difficulty,
+            available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
           });
-          this.challengePoolStore.reload();
-          return;
-        }
-        if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
-        const current = this.editing();
-        if (!current) return;
-        this.challengePoolStore.reload();
-        this.editing.set({
-          ...current,
-          nodeType: type,
-          challengeId: challenge.id,
-          challengeTitle: challenge.title,
-          difficulty: challenge.difficulty,
-          available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
-        });
-        // The new challenge decides the retries an empty field inherits.
-        this.loadRetriesFromMotor(challenge.id);
-      },
-      error: missing,
-    });
+          // The new challenge decides the retries an empty field inherits.
+          this.loadRetriesFromMotor(challenge.id);
+        },
+        error: missing,
+      });
   }
 
   /** Closes the editor discarding the Motor retries preview. */
