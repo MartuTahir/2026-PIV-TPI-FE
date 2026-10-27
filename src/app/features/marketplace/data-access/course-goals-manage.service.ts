@@ -317,7 +317,8 @@ export class CourseGoalsManageService {
   }
 
   /**
-   * Updates an existing collective goal (PATCH).
+   * Updates an existing collective goal (PATCH). Quiet on failure: the edit form shows the
+   * refusal above the form and on its fields.
    */
   update(
     courseId: string,
@@ -327,6 +328,7 @@ export class CourseGoalsManageService {
     return this.httpService.patch<GoalMutationResponse, GoalUpdateRequest>(
       `${this.goalsBasePath(courseId)}/${goalId}`,
       payload,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
