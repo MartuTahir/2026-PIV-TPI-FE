@@ -591,6 +591,10 @@ export class AccountingPageComponent {
 
   /** Unit written after the amount of a movement, in singular or plural. */
   protected movementUnit(movement: WalletMovement): string {
+    // XP is XP, one or many; the other two have a singular and a plural.
+    if (movement.resource === 'xp') {
+      return this.label('accounting.movements.units.xp');
+    }
     const one = Math.abs(movement.amount) === 1;
     const unit = movement.resource === 'lives' ? 'life' : 'coin';
     return this.label(`accounting.movements.units.${unit}${one ? 'One' : 'Other'}`);

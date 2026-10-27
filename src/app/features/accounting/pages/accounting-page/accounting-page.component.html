@@ -133,10 +133,15 @@
                 @for (movement of rows; track movement.id) {
                   <li class="recent-row">
                     <span class="ico" [class]="movement.resource" aria-hidden="true">
-                      <generic-item-icon
-                        [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
-                        [size]="22"
-                      />
+                      <!-- The XP has no item sprite: it is the same star its cell uses. -->
+                      @if (movement.resource === 'xp') {
+                        <generic-icon name="star" [size]="22" />
+                      } @else {
+                        <generic-item-icon
+                          [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
+                          [size]="22"
+                        />
+                      }
                     </span>
                     <div class="recent-main">
                       <p class="recent-name">{{ movement.title }}</p>

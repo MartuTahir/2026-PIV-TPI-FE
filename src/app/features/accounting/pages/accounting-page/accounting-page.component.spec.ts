@@ -516,6 +516,17 @@ describe('AccountingPageComponent', () => {
       expect(recent.length).toBe(2);
       expect(recent.some(row => row.includes('Desafío aprobado'))).toBe(true);
     });
+
+    it('reads an XP row of the wallet as XP, not as coins', async () => {
+      const { host } = await open('/accounting', { xp: [xpRow('a-1')] });
+      const row = host.querySelector('.recent-row');
+
+      // It used to take the coin sprite and the "monedas" unit of the other ledger.
+      expect(row?.querySelector('.ico.xp generic-icon')).not.toBeNull();
+      expect(row?.querySelector('.ico generic-item-icon')).toBeNull();
+      expect(row?.textContent?.replace(/\s+/g, ' ')).toContain('XP');
+      expect(row?.textContent).not.toContain('monedas');
+    });
   });
 
   describe('sections and states', () => {

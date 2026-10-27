@@ -138,6 +138,13 @@ generic-page-loading {
   --cf: var(--accent-danger-fill);
 }
 
+/* The XP is Roadmap's, and its row reads with the same accent as its cell of the row above. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
+}
+
 .recent-main {
   min-width: 0;
 }
