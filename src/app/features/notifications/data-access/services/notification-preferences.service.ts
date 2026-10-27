@@ -4,7 +4,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { onSessionReset } from '../../../../core/auth/session-reset';
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import {
@@ -13,9 +13,15 @@ import {
   UpdateNotificationPreferencesPayload,
 } from '../models/notification-preferences.model';
 
-const PREFERENCES_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
+/**
+ * Context of a preferences call: bodies keep the snake_case of the wire. `quiet` skips the global
+ * toast for a caller that reports the failure itself. A new context per call, because the
+ * interceptor writes to it.
+ */
+function preferencesContext(quiet = false): HttpContext {
+  const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
+  return quiet ? skipErrorToast(context) : context;
+}
 
 const DEFAULT_CATEGORIES: Record<NotificationPreferenceCategoryCode, boolean> = {
   MENSAJES: true,
@@ -93,10 +99,9 @@ export class NotificationPreferencesService {
   loadPreferences(): Observable<NotificationPreferencesResponse> {
     this.isLoadingState.set(true);
     return this.http
-      .get<NotificationPreferencesResponse>(
-        '/notifications/preferences',
-        PREFERENCES_REQUEST_OPTIONS,
-      )
+      .get<NotificationPreferencesResponse>('/notifications/preferences', {
+        context: preferencesContext(),
+      })
       .pipe(
         tap({
           next: response => {
@@ -112,18 +117,18 @@ export class NotificationPreferencesService {
   }
 
   /**
-   * Directly updates category and/or sound preferences in the backend.
+   * Directly updates category and/or sound preferences in the backend. `quiet` skips the global
+   * toast for a caller that reports the failure itself.
    */
   updatePreferences(
     payload: UpdateNotificationPreferencesPayload,
+    options: { quiet?: boolean } = {},
   ): Observable<NotificationPreferencesResponse> {
     this.isLoadingState.set(true);
     return this.http
-      .put<NotificationPreferencesResponse>(
-        '/notifications/preferences',
-        payload,
-        PREFERENCES_REQUEST_OPTIONS,
-      )
+      .put<NotificationPreferencesResponse>('/notifications/preferences', payload, {
+        context: preferencesContext(options.quiet),
+      })
       .pipe(
         tap({
           next: response => {

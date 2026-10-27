@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   DiscordUserOAuthResponse,
@@ -96,10 +97,11 @@ describe('PersonalPreferencesService', () => {
 
     expect(httpStub.lastGetEndpoint).toBe('/notifications/users/me/external-account');
     expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result?.telegram_linked).toBe(true);
   });
 
-  it('creates a preferences resource that skips case conversion', () => {
+  it('creates a preferences resource that skips case conversion and the global toast', () => {
     service.createPreferencesResource();
     const req = httpStub.capturedRequestFns[0]();
 
@@ -107,6 +109,8 @@ describe('PersonalPreferencesService', () => {
     const watched = req as HttpResourceRequest;
     expect(watched.url).toBe('/notifications/users/me/external-account');
     expect(watched.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The channels tab shows its own load error.
+    expect(watched.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('requests Telegram 1:1 bind code with POST', () => {
@@ -119,6 +123,7 @@ describe('PersonalPreferencesService', () => {
       '/notifications/users/me/external-account/telegram/bind-code',
     );
     expect(code?.deep_link).toBe('https://t.me/UTN2026Bot?start=PERSONAL-1');
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('issues Discord OAuth and confirms the identify callback', () => {
@@ -136,6 +141,7 @@ describe('PersonalPreferencesService', () => {
       '/notifications/users/me/external-account/discord/callback',
     );
     expect(httpStub.lastPutBody).toEqual({ state: 'u1', code: 'auth' });
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('updates personal preferences with PUT', () => {
@@ -150,6 +156,7 @@ describe('PersonalPreferencesService', () => {
     expect(httpStub.lastPutEndpoint).toBe('/notifications/users/me/external-account/preferences');
     expect(httpStub.lastPutBody).toEqual(payload);
     expect(updated?.telegram_categories).toEqual(['GRADES', 'CHALLENGES']);
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('unlinks Telegram and Discord with DELETE', () => {
@@ -157,5 +164,6 @@ describe('PersonalPreferencesService', () => {
     expect(httpStub.lastDeleteEndpoint).toBe('/notifications/users/me/external-account/telegram');
     service.unlinkDiscord().subscribe();
     expect(httpStub.lastDeleteEndpoint).toBe('/notifications/users/me/external-account/discord');
+    expect(httpStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
