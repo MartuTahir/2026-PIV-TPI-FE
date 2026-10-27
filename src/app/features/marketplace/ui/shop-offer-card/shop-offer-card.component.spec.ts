@@ -266,6 +266,19 @@ describe('ShopOfferCardComponent', () => {
       },
     );
 
+    it.each([
+      [{ maxLivesReached: true }, 'Ya tenés el máximo de vidas de este curso', 'Máximo de vidas'],
+      [{ livesRoom: 1 }, 'Solo te falta 1 vida para el máximo', 'Supera el máximo'],
+    ])('says why the lives cap blocks the row: %j', (inputs, reason, label) => {
+      const root = render({ view: 'list', ...inputs });
+      const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
+
+      expect(state).toContain(reason);
+      expect(state).not.toContain('Disponible');
+      expect(buyButton(root).textContent?.trim()).toBe(label);
+      expect(buyButton(root).disabled).toBe(true);
+    });
+
     it('keeps the full long name accessible and the expiry beside the price', () => {
       const name = 'Escudo protector con un nombre extraordinariamente largo '.repeat(2);
       const root = render(

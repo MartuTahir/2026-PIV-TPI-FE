@@ -151,7 +151,18 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
                 {{ 'marketplace.shop.available' | t }}
               </generic-badge>
             }
-            @if (offer().stock.text) {
+            @if (maxLivesReached()) {
+              <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+            } @else if (livesRoom(); as count) {
+              <p class="info">
+                {{
+                  (count === 1
+                    ? 'marketplace.shop.livesRoomNoticeOne'
+                    : 'marketplace.shop.livesRoomNoticeMany'
+                  ) | t: { count }
+                }}
+              </p>
+            } @else if (offer().stock.text) {
               <p class="info">{{ offer().stock.text }}</p>
             }
             @if (urgentDeal(); as deal) {
