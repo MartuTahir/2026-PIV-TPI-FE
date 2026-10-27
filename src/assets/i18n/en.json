@@ -22946,6 +22946,44 @@
     }
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Add component",
+      "description": "Choose the function of the component and the technology it is written in. The request is added to the draft; nothing is saved until you save the challenge.",
+      "function": {
+        "label": "Function",
+        "BACKEND": "Backend",
+        "BACKENDHint": "A service that runs on the server.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "An interface that runs in the browser.",
+        "none": "No technologies are available for this function."
+      },
+      "technology": {
+        "label": "Technology",
+        "unavailable": "{{ name }} (unavailable)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "it is not available right now."
+      },
+      "name": {
+        "label": "Identifier",
+        "hint": "Lowercase letters, numbers and hyphens. It cannot repeat the identifier of another component."
+      },
+      "rootPath": {
+        "label": "Root folder",
+        "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
+      },
+      "noTechnology": "Components cannot be added right now: no technologies are available.",
+      "add": "Add",
+      "adding": "Adding…",
+      "errors": {
+        "required": "Fill in this field.",
+        "invalidName": "Use only lowercase letters, numbers and hyphens, for example “java-backend”.",
+        "invalidRoot": "Use a relative folder of letters, numbers, dots, hyphens and slashes, without “..”.",
+        "nameTaken": "A component with this identifier already exists. Choose another one.",
+        "rootTaken": "Another component already uses this folder or one inside it. Choose another one.",
+        "functionUnsupported": "The chosen technology does not support this function. Choose another combination.",
+        "generic": "The component could not be added with these values. Check them and try again."
+      }
+    },
     "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "bugFixBaseline": {

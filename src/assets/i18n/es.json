@@ -22946,6 +22946,44 @@
     }
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Agregar componente",
+      "description": "Elegí qué función cumple el componente y con qué tecnología se escribe. Ese pedido se agrega al borrador; no se guarda nada hasta que guardes el desafío.",
+      "function": {
+        "label": "Función",
+        "BACKEND": "Backend",
+        "BACKENDHint": "Servicio que corre en el servidor.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "Interfaz que corre en el navegador.",
+        "none": "No hay tecnologías disponibles para esta función."
+      },
+      "technology": {
+        "label": "Tecnología",
+        "unavailable": "{{ name }} (no disponible)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "no está disponible por ahora."
+      },
+      "name": {
+        "label": "Identificador",
+        "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
+      },
+      "rootPath": {
+        "label": "Carpeta raíz",
+        "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
+      },
+      "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
+      "add": "Agregar",
+      "adding": "Agregando…",
+      "errors": {
+        "required": "Completá este campo.",
+        "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
+        "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
+        "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
+        "functionUnsupported": "La tecnología elegida no admite esta función. Elegí otra combinación.",
+        "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
+      }
+    },
     "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {

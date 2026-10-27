@@ -22944,6 +22944,44 @@
     }
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Adicionar componente",
+      "description": "Escolha a função do componente e a tecnologia em que ele é escrito. O pedido é adicionado ao rascunho; nada é salvo até você salvar o desafio.",
+      "function": {
+        "label": "Função",
+        "BACKEND": "Backend",
+        "BACKENDHint": "Serviço que roda no servidor.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "Interface que roda no navegador.",
+        "none": "Não há tecnologias disponíveis para esta função."
+      },
+      "technology": {
+        "label": "Tecnologia",
+        "unavailable": "{{ name }} (indisponível)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "não está disponível no momento."
+      },
+      "name": {
+        "label": "Identificador",
+        "hint": "Letras minúsculas, números e hifens. Não pode repetir o identificador de outro componente."
+      },
+      "rootPath": {
+        "label": "Pasta raiz",
+        "hint": "Pasta relativa, sem “..”. Não pode coincidir com a de outro componente nem ficar dentro dela."
+      },
+      "noTechnology": "No momento não é possível adicionar componentes: não há tecnologias disponíveis.",
+      "add": "Adicionar",
+      "adding": "Adicionando…",
+      "errors": {
+        "required": "Preencha este campo.",
+        "invalidName": "Use apenas letras minúsculas, números e hifens, por exemplo “java-backend”.",
+        "invalidRoot": "Use uma pasta relativa com letras, números, pontos, hifens e barras, sem “..”.",
+        "nameTaken": "Já existe um componente com este identificador. Escolha outro.",
+        "rootTaken": "Outro componente já usa esta pasta ou uma dentro dela. Escolha outra.",
+        "functionUnsupported": "A tecnologia escolhida não aceita esta função. Escolha outra combinação.",
+        "generic": "Não foi possível adicionar o componente com estes valores. Revise-os e tente novamente."
+      }
+    },
     "validatingSave": "Validando e salvando…",
     "invalidLanguageTestPath": "Coloque os testes na pasta pública ou privada da linguagem e use um nome .test.js ou .spec.js.",
     "bugFixBaseline": {

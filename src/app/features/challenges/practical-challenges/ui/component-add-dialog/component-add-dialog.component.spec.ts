@@ -1,0 +1,186 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { ComponentAddIntent, ComponentAddTechnology } from '../../data-access/component-add.models';
+
+import { ComponentAddDialogComponent } from './component-add-dialog.component';
+
+const TECHNOLOGIES: readonly ComponentAddTechnology[] = [
+  { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
+  { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: false, reason: 'En preparación.' },
+  { id: 'angular', name: 'Angular', functions: ['FRONTEND'], available: true, reason: null },
+];
+
+describe('ComponentAddDialogComponent', () => {
+  let fixture: ComponentFixture<ComponentAddDialogComponent>;
+  let intents: ComponentAddIntent[];
+  let closed: number;
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => root().textContent ?? '';
+  const inputs = (): HTMLInputElement[] =>
+    [...root().querySelectorAll('input[type="text"], input:not([type])')] as HTMLInputElement[];
+  const set = (name: string, value: unknown): void => {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+  };
+  const button = (label: string): HTMLButtonElement => {
+    const found = [...root().querySelectorAll('button')].find(candidate =>
+      candidate.textContent?.includes(label),
+    );
+    if (!found) throw new Error(`no button "${label}"`);
+    return found;
+  };
+  const type = (input: HTMLInputElement, value: string): void => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    intents = [];
+    closed = 0;
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    fixture = TestBed.createComponent(ComponentAddDialogComponent);
+    fixture.componentInstance.add.subscribe(intent => intents.push(intent));
+    fixture.componentInstance.closed.subscribe(() => closed++);
+    fixture.componentRef.setInput('technologies', TECHNOLOGIES);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+  });
+
+  it('offers the catalog technologies of the chosen function and names the unavailable ones', () => {
+    const options = [...root().querySelectorAll('option')].map(option =>
+      option.textContent?.trim(),
+    );
+    expect(options).toEqual(['Java', 'C# (no disponible)']);
+    expect(text()).toContain('C#: En preparación.');
+    expect(text()).toContain('Backend');
+    expect(text()).toContain('Frontend');
+  });
+
+  it('suggests an id and a root and emits only the intent', () => {
+    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api']);
+
+    button('Agregar').click();
+
+    expect(intents).toEqual([
+      { technologyId: 'java', function: 'BACKEND', name: 'java-backend', rootPath: 'api' },
+    ]);
+  });
+
+  it('switches to the frontend function with its own technologies and defaults', () => {
+    const frontend = [...root().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+      radio => radio.value === 'FRONTEND',
+    );
+    frontend?.click();
+    fixture.detectChanges();
+
+    expect(inputs().map(input => input.value)).toEqual(['angular-frontend', 'web']);
+    button('Agregar').click();
+    expect(intents[0]).toEqual({
+      technologyId: 'angular',
+      function: 'FRONTEND',
+      name: 'angular-frontend',
+      rootPath: 'web',
+    });
+  });
+
+  it('suggests ids and roots that never overwrite an existing component', () => {
+    set('existingComponents', [{ id: 'java-backend', rootPath: 'api' }]);
+
+    expect(inputs().map(input => input.value)).toEqual(['java-backend-2', 'api-2']);
+  });
+
+  it('blocks a duplicate id and a root that nests an existing one, and sends nothing', () => {
+    set('existingComponents', [{ id: 'java-backend', rootPath: 'api' }]);
+    type(inputs()[0], 'java-backend');
+    type(inputs()[1], 'api/v2');
+
+    button('Agregar').click();
+    fixture.detectChanges();
+
+    expect(intents).toEqual([]);
+    expect(text()).toContain('Ya existe un componente con este identificador');
+    expect(text()).toContain('Otro componente ya usa esta carpeta');
+  });
+
+  it('rejects malformed ids and absolute or parent paths', () => {
+    type(inputs()[0], 'Bad Name');
+    type(inputs()[1], '../escape');
+    button('Agregar').click();
+    fixture.detectChanges();
+
+    expect(intents).toEqual([]);
+    expect(text()).toContain('Usá solo minúsculas');
+    expect(text()).toContain('sin “..”');
+    expect(inputs()[0].getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('shows the conflicts the owner of the composition reports, next to their field', () => {
+    set('diagnostics', [
+      { code: 'COMPONENT_ID_CONFLICT', field: 'name' },
+      { code: 'SOMETHING_NEW', field: null },
+    ]);
+
+    expect(text()).toContain('Ya existe un componente con este identificador');
+    expect(text()).toContain('No se pudo agregar el componente con estos datos');
+    expect(text()).not.toContain('SOMETHING_NEW');
+  });
+
+  it('tells the owner a field changed so stale diagnostics can be cleared', () => {
+    let edits = 0;
+    fixture.componentInstance.edited.subscribe(() => edits++);
+    type(inputs()[0], 'java-api');
+    expect(edits).toBe(1);
+  });
+
+  it('cannot add anything while the capability is unavailable, and says why', () => {
+    set('unavailableReason', 'La edición de la composición está bloqueada.');
+
+    expect(text()).toContain('La edición de la composición está bloqueada.');
+    expect(button('Agregar').disabled).toBe(true);
+    expect(inputs().every(input => input.disabled)).toBe(true);
+    expect(intents).toEqual([]);
+  });
+
+  it('says there is nothing to add when no technology is available', () => {
+    set('technologies', [TECHNOLOGIES[1]]);
+
+    expect(text()).toContain('no hay tecnologías disponibles');
+    expect(button('Agregar').disabled).toBe(true);
+  });
+
+  it('cannot be edited, sent or dismissed while the intent is being resolved', () => {
+    set('busy', true);
+
+    expect(button('Agregando').disabled).toBe(true);
+    expect(button('Cancelar').disabled).toBe(true);
+    expect(root().querySelector('[aria-label="Cerrar"]')).toBeNull();
+  });
+
+  it('cancels with the button and with Escape without emitting an intent', () => {
+    button('Cancelar').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(closed).toBe(2);
+    expect(intents).toEqual([]);
+  });
+
+  it('moves the focus into the dialog on open and gives it back to the trigger on close', async () => {
+    const trigger = document.createElement('button');
+    document.body.append(trigger);
+    set('open', false);
+    trigger.focus();
+
+    set('open', true);
+    await fixture.whenStable();
+    expect(document.activeElement).not.toBe(trigger);
+    expect(root().contains(document.activeElement)).toBe(true);
+
+    set('open', false);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+});
