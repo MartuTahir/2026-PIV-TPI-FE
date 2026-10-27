@@ -13559,8 +13559,10 @@
       "jsonHint": "Use JSON válido.",
       "selectHint": "Escolha um parâmetro para editar.",
       "save": "Salvar alteração",
+      "saveSuccessToast": "O parâmetro foi atualizado com sucesso.",
       "saving": "Salvando...",
       "restore": "Restaurar padrão",
+      "restoreSuccessToast": "O valor padrão do parâmetro foi restaurado.",
       "invalidTitle": "Verifique o valor",
       "invalidJson": "O valor deve ser JSON válido.",
       "dynamicValue": {
@@ -14764,7 +14766,7 @@
       "hiddenAria": "Visibilidade: oculta para os alunos"
     },
     "contentActions": {
-      "add": "+ Adicionar conteúdo",
+      "add": "+ Adicionar à seção",
       "resource": "Atividade ou recurso",
       "repository": "Repositório do GitHub",
       "challenge": "Desafio",
@@ -20099,6 +20101,8 @@
     "moveRejected": "Não é possível mover o nó: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Desafio criado com sucesso",
+    "challengeCreatedBody": "O desafio foi criado com sucesso e foi selecionado para esta atividade.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -20110,6 +20114,8 @@
       "search": "Pesquisar por nome",
       "searchPlaceholder": "Nome do desafio…",
       "type": "Tipo de desafio",
+      "title": "Lista completa",
+
       "selected": "Desafio escolhido: {{ title }}",
       "untitled": "Desafio sem título",
       "emptyBody": "Não há desafios publicados disponíveis para escolher. Os rascunhos não aparecem neste catálogo.",
@@ -20119,7 +20125,7 @@
         "PRACTICAL": "Prático"
       }
     },
-    "createChallenge": "Criar um novo desafio",
+    "createChallenge": "Criar novo desafio",
     "createChallengeHint": "Não está na lista? Crie com o que você já escolheu aqui; ao salvá-lo, ele é atribuído somente a este nó.",
     "difficultyFromChallenge": "A dificuldade é definida pelo desafio escolhido: {{ label }}. Ao superá-lo, dá {{ xp }} XP.",
     "difficultyPending": "A dificuldade é definida pelo desafio que você escolher.",
@@ -20156,6 +20162,7 @@
     "title": "Título",
     "titlePlaceholder": "Nome ou título...",
     "titleLength": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
+    "titleRequired": "Escreva um título para poder salvar.",
     "description": "Descrição",
     "descriptionOptional": "Descrição (opcional)",
     "descriptionPlaceholder": "Descrição ou objetivos...",
@@ -20248,7 +20255,7 @@
       "rules": "Regras de desbloqueio"
     },
     "tabs": {
-      "identity": "Identidade",
+      "identity": "Informações",
       "availability": "Configurações",
       "rules": "Regras",
       "appearance": "Aparência"
@@ -20278,6 +20285,7 @@
     "rulesPicker": {
       "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
       "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "newHint": "Se você não escolher nada aqui, o nó é liberado ao concluir o anterior da unidade.",
       "startSelection": "Elegir prerrequisitos",
       "finishSelection": "Terminar selección",
       "cancelSelection": "Descartar la selección",
@@ -20291,6 +20299,13 @@
     "challengeTabs": {
       "existing": "Desafio existente",
       "new": "Desafio novo"
+    },
+    "challengeSummary": {
+      "chosen": "Desafio escolhido",
+      "type": "Tipo: {{ value }}",
+      "difficulty": "Dificuldade: {{ value }}",
+      "edit": "Editar desafio",
+      "change": "Alterar"
     },
     "newChallengeTitle": "O novo desafio é criado no Motor",
     "newChallengeBody": "Levamos você ao Motor com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
@@ -20583,6 +20598,8 @@
     "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
+    "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso no Motor",
+    "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso no Motor",
     "removeResourceConfirmTitle": "Excluir este material?",
     "removeResourceConfirmLead": "O material é excluído do curso: os alunos deixam de vê-lo e não é possível recuperá-lo daqui.",
     "removeResourceConfirmAria": "Confirmar a exclusão do material {{ name }}",

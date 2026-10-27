@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   Injector,
   afterNextRender,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -68,6 +70,9 @@ const PRIVATE_REPOSITORY_CODES: readonly string[] = [
 
 type BoardTab = 'chosen' | 'student';
 
+/** Marks, in the pending exit, that the way out is closing the drawer, not a route. */
+const EMBEDDED_EXIT = '#embedded';
+
 /**
  * "Repositorio de GitHub" of a section: the professor points to a repository, sees its whole tree,
  * checks what students may see and publishes only that. With `contentId` it changes what a
@@ -86,13 +91,17 @@ type BoardTab = 'chosen' | 'student';
     GenericPageLoading,
     GenericTabs,
     HelpHintComponent,
+    NgTemplateOutlet,
     PageComponent,
     RepositoryTreePickerComponent,
     TPipe,
   ],
   templateUrl: './repository-selection-page.component.html',
   styleUrl: './repository-selection-page.component.css',
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    '[class.embedded]': 'embedded()',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RepositorySelectionPageComponent implements LeaveConfirmable {
@@ -110,6 +119,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
   readonly returnUrl = input<string>();
+  /** Shown inside a drawer of the course page: it closes itself instead of navigating away. */
+  readonly embedded = input(false);
+  /** The panel is done (published, saved or discarded): the host closes the drawer. */
+  readonly finished = output<void>();
 
   /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
   protected readonly helpTopic: HelpTopic = {
@@ -368,7 +381,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
           { tone: 'success' },
         );
         this.leaveAllowed = true;
-        void this.router.navigateByUrl(this.exitUrl());
+        this.exit();
       },
       error: (error: unknown) =>
         this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError')),
@@ -376,6 +389,28 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   }
 
   cancel(): void {
+    this.requestClose();
+  }
+
+  /**
+   * Leaves the panel. A drawer asks first when there is unsaved work (the route guard does it for
+   * the page); either way it ends by going back to where the professor came from.
+   */
+  requestClose(): void {
+    if (this.embedded() && !this.leaveAllowed && this.hasUnsavedChanges()) {
+      this.pendingLeaveUrl = EMBEDDED_EXIT;
+      this.isLeaveConfirmationOpen.set(true);
+      return;
+    }
+    this.exit();
+  }
+
+  /** The panel is done: close the drawer, or navigate back when it is a page. */
+  private exit(): void {
+    if (this.embedded()) {
+      this.finished.emit();
+      return;
+    }
     void this.router.navigateByUrl(this.exitUrl());
   }
 
@@ -393,6 +428,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     this.isLeaveConfirmationOpen.set(false);
     if (target === null) return;
     this.leaveAllowed = true;
+    if (target === EMBEDDED_EXIT) {
+      this.finished.emit();
+      return;
+    }
     void this.router.navigateByUrl(target).then(navigated => {
       if (!navigated) this.leaveAllowed = false;
     });

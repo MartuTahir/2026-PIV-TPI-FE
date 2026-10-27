@@ -14766,7 +14766,7 @@
       "hiddenAria": "Visibilidad: oculta para los estudiantes"
     },
     "contentActions": {
-      "add": "+ Añadir contenido",
+      "add": "+ Añadir a la sección",
       "resource": "Actividad o recurso",
       "repository": "Repositorio de GitHub",
       "challenge": "Desafío",
@@ -20101,6 +20101,8 @@
     "moveRejected": "No se puede mover el nodo: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Desafío creado correctamente",
+    "challengeCreatedBody": "El desafío fue creado con éxito y quedó seleccionado para esta actividad.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -20112,6 +20114,8 @@
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
+      "title": "Lista completa",
+
       "selected": "Desafío elegido: {{ title }}",
       "untitled": "Desafío sin título",
       "emptyBody": "No hay desafíos publicados disponibles para elegir. Los borradores no aparecen en este catálogo.",
@@ -20121,7 +20125,7 @@
         "PRACTICAL": "Práctico"
       }
     },
-    "createChallenge": "Crear un desafío nuevo",
+    "createChallenge": "Crear desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
@@ -20158,6 +20162,7 @@
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
+    "titleRequired": "Escribí un título para poder guardar.",
     "description": "Descripción",
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Descripción u objetivos...",
@@ -20250,7 +20255,7 @@
       "rules": "Reglas de desbloqueo"
     },
     "tabs": {
-      "identity": "Identidad",
+      "identity": "Información",
       "availability": "Configuración",
       "rules": "Reglas",
       "appearance": "Apariencia"
@@ -20280,6 +20285,7 @@
     "rulesPicker": {
       "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
       "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "newHint": "Si no elegís nada acá, el nodo se desbloquea al completar el anterior de su unidad.",
       "startSelection": "Elegir prerrequisitos",
       "finishSelection": "Terminar selección",
       "cancelSelection": "Descartar la selección",
@@ -20293,6 +20299,13 @@
     "challengeTabs": {
       "existing": "Desafío existente",
       "new": "Desafío nuevo"
+    },
+    "challengeSummary": {
+      "chosen": "Desafío elegido",
+      "type": "Tipo: {{ value }}",
+      "difficulty": "Dificultad: {{ value }}",
+      "edit": "Editar desafío",
+      "change": "Cambiar"
     },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
@@ -20585,6 +20598,8 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito en el Motor",
+    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito en el Motor",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
