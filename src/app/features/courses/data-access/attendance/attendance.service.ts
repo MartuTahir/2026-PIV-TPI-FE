@@ -169,9 +169,10 @@ export class AttendanceService {
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */
   ranking(cohortId: () => string | undefined): HttpResourceRef<AttendanceRanking | undefined> {
+    // The ranking page (staff and student) shows its own error state.
     return this.http.resource<AttendanceRanking>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/ranking` : undefined;
+      return id ? { url: `${this.cohortUrl(id)}/ranking`, context: quiet() } : undefined;
     });
   }
 
