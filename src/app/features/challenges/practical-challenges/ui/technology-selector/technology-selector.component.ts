@@ -62,7 +62,11 @@ const KIND_TONE = {
       }
     </fieldset>
     <ng-template #entry let-option>
-      <li class="option" [attr.data-kind]="option.kind">
+      <li
+        class="option"
+        [class.with-reason]="reasonText(option) !== ''"
+        [attr.data-kind]="option.kind"
+      >
         <generic-checkbox
           class="box"
           [label]="option.name"
@@ -78,6 +82,10 @@ const KIND_TONE = {
     </ng-template>
   `,
   styles: `
+    :host {
+      display: block;
+      container-type: inline-size;
+    }
     .selector {
       display: grid;
       gap: var(--space-2);
@@ -132,6 +140,12 @@ const KIND_TONE = {
     .box {
       flex: 1 1 auto;
       min-width: 0;
+    }
+    /* An entry with the catalog's reason takes two columns when there is room, so the sentence stays short. */
+    @container (min-width: 26rem) {
+      .with-reason {
+        grid-column: span 2;
+      }
     }
     .option[data-kind='frontend'] {
       border-inline-start-color: var(--accent-primary);

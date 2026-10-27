@@ -33,44 +33,45 @@
       [titleError]="titleError()"
       [descriptionError]="descriptionError()"
     />
-    <div class="field nochg">
-      <div class="lbl">
-        {{ 'challengeCreate.ui.definition.type' | t }}
-        <span class="req">*</span>
-        <app-field-help placement="right" field="type" />
+    <!-- Type, difficulty and modality: a column beside the description on wide cards. -->
+    <div class="def-side">
+      <div class="field nochg">
+        <div class="lbl">
+          {{ 'challengeCreate.ui.definition.type' | t }}
+          <span class="req">*</span>
+          <app-field-help placement="right" field="type" />
+        </div>
+        <generic-segmented
+          class="type-seg"
+          [label]="'challengeCreate.ui.definition.type' | t"
+          [options]="typeOptions()"
+          [value]="type()"
+          (valueChange)="onTypeChange($event)"
+        />
+        @if (typeError()) {
+          <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
+        }
       </div>
-      <generic-segmented
-        class="type-seg"
-        [label]="'challengeCreate.ui.definition.type' | t"
-        [options]="typeOptions()"
-        [value]="type()"
-        (valueChange)="onTypeChange($event)"
-      />
-      @if (typeError()) {
-        <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
-      }
-    </div>
-    <div class="field">
-      <div class="lbl">
-        {{ 'challengeCreate.ui.definition.difficulty' | t }}
-        <span class="req">*</span>
-        <app-field-help placement="right" field="difficulty" />
+      <div class="field">
+        <div class="lbl">
+          {{ 'challengeCreate.ui.definition.difficulty' | t }}
+          <span class="req">*</span>
+          <app-field-help placement="right" field="difficulty" />
+        </div>
+        <generic-carousel
+          [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
+          [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+          [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
+          [options]="difficultyOptions()"
+          [value]="difficulty()"
+          [disabled]="disabled() || readOnly()"
+          (valueChange)="onDifficultyChange($event)"
+        />
+        @if (difficultyError()) {
+          <div class="err" role="alert">{{ difficultyError() }}</div>
+        }
       </div>
-      <generic-carousel
-        [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
-        [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
-        [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
-        [options]="difficultyOptions()"
-        [value]="difficulty()"
-        [disabled]="disabled() || readOnly()"
-        (valueChange)="onDifficultyChange($event)"
-      />
-      @if (difficultyError()) {
-        <div class="err" role="alert">{{ difficultyError() }}</div>
-      }
-    </div>
-    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
-      @if (asksModality()) {
+      @if (type() === 'PRACTICAL' && !hidePracticalFields() && asksModality()) {
         <div class="field nochg practical-only">
           <div class="lbl">
             <label for="modality">
@@ -92,6 +93,8 @@
           />
         </div>
       }
+    </div>
+    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
       <div class="field practical-only full">
         <app-technology-selector
           [options]="selection.options()"

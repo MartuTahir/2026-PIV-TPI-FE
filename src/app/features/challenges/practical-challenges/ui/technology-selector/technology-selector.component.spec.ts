@@ -101,6 +101,18 @@ describe('TechnologySelectorComponent', () => {
     expect(boxOf(items()[0])?.disabled).toBe(false);
   });
 
+  it('marks only the entries that carry a catalog reason, so they can take two columns', () => {
+    fixture.componentRef.setInput('reasons', { angular: 'Angular is not configured' });
+    fixture.detectChanges();
+
+    expect(items().map(item => item.classList.contains('with-reason'))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it('keeps a ticked entry untickable even when it became unavailable', () => {
     fixture.componentRef.setInput('selection', ['angular']);
     fixture.componentRef.setInput('reasons', { angular: 'Not wired' });

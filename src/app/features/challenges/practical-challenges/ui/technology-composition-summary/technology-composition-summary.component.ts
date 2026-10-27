@@ -119,8 +119,9 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
       color: var(--tpi-text-secondary);
     }
     .components {
-      display: grid;
-      gap: 0.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.5rem;
       margin: 0;
       padding: 0;
       list-style: none;

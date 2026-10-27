@@ -140,6 +140,24 @@ describe('ChallengeDefinitionCardComponent', () => {
       ).toBeTruthy();
     });
 
+    it('stacks type, difficulty and modality in one side column, apart from the full-width technologies', () => {
+      fakeLanguageCatalog().options.set([option('java')]);
+      fixture.detectChanges();
+
+      const root = elementOf(fixture);
+      const side = root.querySelector('.def-side');
+      expect(side?.querySelector('.type-seg')).not.toBeNull();
+      expect(side?.querySelector('generic-carousel')).not.toBeNull();
+      expect(side?.querySelector('#modality')).not.toBeNull();
+      // The technologies stay a sibling cell of the grid, never squeezed into the side column.
+      expect(side?.querySelector('app-technology-selector')).toBeNull();
+      const technologies = root.querySelector('.field.practical-only.full');
+      expect(technologies?.parentElement).toBe(side?.parentElement);
+      expect(
+        side!.compareDocumentPosition(technologies!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it('lists SQL in its own named group inside the same card, found without leaving it', () => {
       fakeLanguageCatalog().options.set([option('java'), option('sql', { kind: 'neutral' })]);
       fixture.detectChanges();

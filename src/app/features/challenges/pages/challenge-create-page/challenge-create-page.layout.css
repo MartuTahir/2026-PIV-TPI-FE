@@ -375,8 +375,11 @@
 .create-page .rt-doc {
   position: relative;
 
-  /* Takes the height the form leaves free so the whole form fits on screen, up to the mockup's 300px. */
-  height: clamp(120px, calc(100dvh - 683px), 300px);
+  /* A fixed box while the card is narrow (the page scrolls then). On a wide card the definition card
+   sets the three custom properties so the editor fills the column beside it, above its reserve. */
+  height: var(--rt-doc-height, 200px);
+  min-height: var(--rt-doc-min, 0);
+  flex-grow: var(--rt-doc-grow, 0);
   display: flex;
   flex-direction: column;
   background: var(--tpi-surface-2);

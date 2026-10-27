@@ -109,3 +109,17 @@ selector: a published composition cannot be replaced, and a legacy challenge wit
 Not available yet: persistence (H2 or any database next to a Java application) is **pending in the
 backend**. The catalog and the resolver publish no such capability, so the form shows none and no
 combination with persistence is offered or advertised.
+
+### First screen layout
+
+The first authoring step has to show the whole definition (title, description, type, difficulty,
+modality, the technology grid with its SQL and persistence group, and the composition summary) on one
+1920x1080 screen at 100% without scrolling. On a definition card at least 48rem wide the title and
+description sit at the left and type, difficulty and modality stack in a column beside them; the
+technologies keep the full card width below. A technology that carries a catalog reason takes two
+columns of the grid, and the composition summary lists its components in a wrapping row. The editor
+is a floor of `clamp(120px, 100dvh - 943px, 300px)` that grows into the side column, so no height of
+the old single-column stack is reserved any more. Narrower cards, smaller screens and zoom keep the
+single column and scroll naturally; nothing is clipped, hidden or shrunk to fit. Pinned by
+`scripts/harness/challenge-create-layout.spec.mjs` and the card specs. The measured fit in the running
+app is a browser check made with the platform deployed.
