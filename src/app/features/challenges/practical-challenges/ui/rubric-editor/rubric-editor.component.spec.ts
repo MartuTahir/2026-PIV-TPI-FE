@@ -133,6 +133,25 @@ describe('RubricEditorComponent', () => {
     expect(editor().presetKey()).toBe('custom');
   });
 
+  it('asks before a ready-made level replaces an edited rubric', () => {
+    render(TEST_DOCUMENT);
+    editor().changeArea('correctness', 10);
+    const edited = editor().builtDocument();
+
+    editor().requestPreset('introductory');
+    expect(editor().pendingPreset()).toBe('introductory');
+    expect(editor().builtDocument()).toEqual(edited);
+
+    editor().cancelPreset();
+    expect(editor().pendingPreset()).toBeNull();
+    expect(editor().presetChoice()).toBe('custom');
+    expect(editor().builtDocument()).toEqual(edited);
+
+    editor().requestPreset('introductory');
+    editor().confirmPreset();
+    expect(editor().presetKey()).toBe('introductory');
+  });
+
   it('goes back to the stored rubric when reset', () => {
     render();
     editor().changeArea('correctness', 10);

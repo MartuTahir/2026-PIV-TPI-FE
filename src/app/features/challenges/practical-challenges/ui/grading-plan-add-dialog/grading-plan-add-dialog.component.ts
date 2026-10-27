@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -239,14 +240,12 @@ export class GradingPlanAddDialogComponent {
     source: this.open,
     computation: () => 'dimension',
   });
-  protected readonly aiLabel = linkedSignal<boolean, string>({
-    source: this.open,
-    computation: () => '',
-  });
-  protected readonly aiDescription = linkedSignal<boolean, string>({
-    source: this.open,
-    computation: () => '',
-  });
+  /**
+   * The AI criterion being written. It survives closing the drawer without adding it (Cancel, X,
+   * Escape), so reopening it gives the text back; it starts over once the criterion is added.
+   */
+  readonly aiLabel = signal('');
+  readonly aiDescription = signal('');
   protected readonly aiReady = computed(
     () => this.aiLabel().trim() !== '' && this.aiDescription().trim() !== '',
   );
@@ -262,9 +261,11 @@ export class GradingPlanAddDialogComponent {
     }));
   });
 
-  protected submitAi(): void {
+  submitAi(): void {
     if (!this.aiReady()) return;
     this.addAi.emit({ label: this.aiLabel().trim(), description: this.aiDescription().trim() });
+    this.aiLabel.set('');
+    this.aiDescription.set('');
   }
 
   protected onOpenChange(open: boolean): void {

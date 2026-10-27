@@ -8,7 +8,12 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericCallout,
+  GenericConfirmModal,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -71,6 +76,7 @@ interface SummaryIssue {
   selector: 'app-rubric-editor',
   imports: [
     GenericCallout,
+    GenericConfirmModal,
     GenericSelect,
     HelpHintComponent,
     PlanAreaPanelComponent,
@@ -107,10 +113,10 @@ interface SummaryIssue {
               [label]="'rubricAuthoring.preset.label' | t"
               [placeholder]="'rubricAuthoring.preset.placeholder' | t"
               [options]="presetOptions()"
-              [value]="presetKey()"
+              [(value)]="presetChoice"
               [disabled]="saving()"
               [inline]="true"
-              (valueChange)="choosePreset($event)"
+              (valueChange)="requestPreset($event)"
             />
             <app-help-hint
               [title]="'rubricAuthoring.preset.label' | t"
@@ -189,6 +195,16 @@ interface SummaryIssue {
         }
       </div>
     </form>
+    <generic-confirm-modal
+      destructive
+      [open]="pendingPreset() !== null"
+      [title]="'rubricAuthoring.preset.replaceConfirm.title' | t"
+      [message]="'rubricAuthoring.preset.replaceConfirm.message' | t"
+      [confirmLabel]="'rubricAuthoring.preset.replaceConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="confirmPreset()"
+      (cancelled)="cancelPreset()"
+    />
   `,
   styleUrl: './rubric-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -435,6 +451,32 @@ export class RubricEditorComponent {
       .filter(warning => warning.code !== 'RUBRIC_INERT_CRITERIA')
       .map(warning => this.issueText(warning));
   });
+
+  /** What the "Starting point" select shows: back to the level in force when a change is cancelled. */
+  readonly presetChoice = linkedSignal(() => this.presetKey());
+  /** The level that would replace the edited rubric, until it is confirmed. */
+  readonly pendingPreset = signal<string | null>(null);
+
+  /**
+   * A level replaces the whole draft: with unsaved edits it is asked first.
+   * @param key the level picked
+   */
+  requestPreset(key: string): void {
+    if (key === this.presetKey()) return;
+    if (this.pendingChanges() > 0) this.pendingPreset.set(key);
+    else this.choosePreset(key);
+  }
+
+  confirmPreset(): void {
+    const key = this.pendingPreset();
+    this.pendingPreset.set(null);
+    if (key !== null) this.choosePreset(key);
+  }
+
+  cancelPreset(): void {
+    this.pendingPreset.set(null);
+    this.presetChoice.set(this.presetKey());
+  }
 
   choosePreset(key: string): void {
     const preset = this.presetDrafts().find(candidate => candidate.id === key);

@@ -504,14 +504,24 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
-    it('reads the stored rubric again and warns when it changed meanwhile', () => {
+    it('lets the teacher choose between the current rubric and the edits when it changed meanwhile', () => {
       edit();
       api.saveDocument.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
 
       fixture.componentInstance.saveChanges();
+      fixture.detectChanges();
+
+      // The edits are not dropped by reading the rubric again on its own.
+      expect(api.document.reload.mock.calls.length).toBe(0);
+      expect(fixture.componentInstance.conflictNotice()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'La rúbrica cambió mientras la editabas',
+      );
+
+      fixture.componentInstance.loadCurrentRubric();
 
       expect(api.document.reload.mock.calls.length).toBe(1);
-      expect(toast.warning.mock.calls.length).toBe(1);
+      expect(fixture.componentInstance.conflictNotice()).toBe(false);
     });
 
     describe('save errors never show the backend text (UUID-010)', () => {
