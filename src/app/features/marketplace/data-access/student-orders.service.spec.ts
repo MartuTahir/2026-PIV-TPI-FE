@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { StudentOrdersService } from './student-orders.service';
 
 /** Verify the raw Spring contract rather than an invented API envelope. */
@@ -55,7 +56,10 @@ describe('StudentOrdersService', () => {
     const id = signal<string | undefined>('order /1');
     TestBed.runInInjectionContext(() => service.detail(id));
     TestBed.tick();
-    http.expectOne('/api/market/orders/order%20%2F1').flush({ orderId: 'order /1' });
+    const request = http.expectOne('/api/market/orders/order%20%2F1');
+    // Polled in the background: a failed read must not toast on every tick.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ orderId: 'order /1' });
     id.set(undefined);
     TestBed.tick();
     http.expectNone(() => true);

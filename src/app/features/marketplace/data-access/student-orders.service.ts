@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 import { StudentOrderDetail, StudentOrdersPage } from './student-orders.models';
 
@@ -29,10 +29,16 @@ export class StudentOrdersService {
     });
   }
 
+  /**
+   * One order, polled by the purchase tracker. Quiet on failure: a read the student did not ask
+   * for, retried on the next tick; the tracker says so only when it gives up (`interrupted`).
+   */
   detail(orderId: Signal<string | undefined>): HttpResourceRef<StudentOrderDetail | undefined> {
     return this.http.resource<StudentOrderDetail>(() => {
       const id = orderId();
-      return id ? `/market/orders/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `/market/orders/${encodeURIComponent(id)}`, context: skipErrorToast() }
+        : undefined;
     });
   }
 }
