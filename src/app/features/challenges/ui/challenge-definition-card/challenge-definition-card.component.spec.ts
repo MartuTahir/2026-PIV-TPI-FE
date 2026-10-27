@@ -123,6 +123,31 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(boxes().every(box => box.checked)).toBe(true);
     });
 
+    it('keeps difficulty, modality and the full-width technologies together on one practical card', () => {
+      fakeLanguageCatalog().options.set([option('java'), option('sql', { kind: 'neutral' })]);
+      fixture.detectChanges();
+
+      const root = elementOf(fixture);
+      const difficulty = root.querySelector('generic-carousel');
+      const technologies = root.querySelector('.field.practical-only.full');
+      expect(difficulty).not.toBeNull();
+      expect(root.querySelector('#modality')).not.toBeNull();
+      expect(technologies?.querySelector('app-technology-selector')).not.toBeNull();
+      // Difficulty is a half-width cell above the full-width technologies, never pushed below them.
+      expect(difficulty?.closest('.field')?.classList.contains('full')).toBe(false);
+      expect(
+        difficulty!.compareDocumentPosition(technologies!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('lists SQL in its own named group inside the same card, found without leaving it', () => {
+      fakeLanguageCatalog().options.set([option('java'), option('sql', { kind: 'neutral' })]);
+      fixture.detectChanges();
+
+      const group = elementOf(fixture).querySelector('app-technology-selector .query-group');
+      expect(group?.querySelector('input[type="checkbox"]')).not.toBeNull();
+    });
+
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
       fakeLanguageCatalog().options.set([
         option('java'),

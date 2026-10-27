@@ -1697,6 +1697,23 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
+  it('sends the difficulty picked next to the technologies together with the resolved composition', () => {
+    catalogWith('JAVASCRIPT');
+    fakeSelection().resolveAs(
+      resolvedSelection(['javascript'], { language: 'JAVASCRIPT', executionFunction: 'BACKEND' }),
+    );
+    settle();
+    fillRequired();
+    component.difficulty.set('ADVANCED');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(serviceStub.lastPayload).toMatchObject({ type: 'PRACTICAL', difficulty: 'ADVANCED' });
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+  });
+
   it('asks the resolver again for the modality the author picks', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     settle();
