@@ -8668,6 +8668,8 @@
         "loadingLabel": "Identificando os alunos afetados…",
         "loadingDescription": "Identificando alunos em risco no curso…",
         "studentsListAria": "Lista de alunos afetados",
+        "studentsLoadErrorTitle": "Não foi possível carregar os alunos afetados",
+        "studentsLoadError": "Sem a lista não sabemos quem avisar, e a notificação chegaria a todos os alunos ativos da coorte. Tente novamente antes de enviá-la.",
         "noIndividualStudents": "Nenhum aluno individual foi identificado com transgressão de limite. Os alunos ativos da coorte serão notificados.",
         "reasonLabel": "Motivo ou mensagem pedagógica (opcional)",
         "reasonPlaceholder": "Ex.: Entramos em contato para lembrar os canais de tutoria e o prazo de entrega...",

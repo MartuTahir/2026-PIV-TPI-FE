@@ -8696,6 +8696,8 @@
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
         "studentsListAria": "List of affected students",
+        "studentsLoadErrorTitle": "Could not load the affected students",
+        "studentsLoadError": "Without the list we cannot tell whom to notify, and the notification would reach every active student of the cohort. Retry before sending it.",
         "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
         "reasonLabel": "Pedagogical reason or message (optional)",
         "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",

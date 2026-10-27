@@ -8696,6 +8696,8 @@
         "loadingLabel": "Identificando alumnos afectados…",
         "loadingDescription": "Identificando alumnos en riesgo en el curso…",
         "studentsListAria": "Lista de alumnos afectados",
+        "studentsLoadErrorTitle": "No se pudieron cargar los alumnos afectados",
+        "studentsLoadError": "Sin la lista no sabemos a quién avisar, y la notificación les llegaría a todos los alumnos activos de la cohorte. Reintentá antes de enviarla.",
         "noIndividualStudents": "No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los alumnos activos de la cohorte.",
         "reasonLabel": "Motivo o mensaje pedagógico (opcional)",
         "reasonPlaceholder": "Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega...",

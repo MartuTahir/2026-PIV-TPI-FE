@@ -489,7 +489,7 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       expect(cardOf('Programación IV')?.querySelector('.notify-button')).not.toBeNull();
     });
 
-    it('notifies the whole cohort, with no student ids, when the teacher panel cannot be read', async () => {
+    it('never notifies the whole cohort just because the teacher panel cannot be read', async () => {
       // GIVEN
       await openAlertsTab();
       await openNotice();
@@ -500,22 +500,16 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
           { status: 503, statusText: 'Service Unavailable' },
         );
       await settle();
-      const fallback = dialog()?.textContent ?? '';
+      const shown = dialog()?.textContent ?? '';
 
       // WHEN
       dialogButton('Enviar notificación')?.click();
-      const notice = httpTesting.expectOne(`${ALERTS_URL}/al-course/notify`);
-      const body: unknown = notice.request.body;
-      notice.flush(wireAlert({ notified_at: '2026-10-23T12:00:00Z' }));
-      TestBed.tick();
-      httpTesting
-        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
-        .flush(pagePayload(WIRE_ALERTS));
       await settle();
 
-      // THEN
-      expect(fallback).toContain('Se notificará a los alumnos activos de la cohorte.');
-      expect(body).toEqual({});
+      // THEN: without the students nothing is sent (no body would mean "the whole cohort")
+      expect(shown).toContain('No se pudieron cargar los alumnos afectados');
+      expect(shown).not.toContain('Se notificará a los alumnos activos de la cohorte.');
+      httpTesting.expectNone(`${ALERTS_URL}/al-course/notify`);
     });
   });
 });

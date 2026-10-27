@@ -42,6 +42,16 @@
             <generic-spinner size="sm" [label]="'admin.alerts.notifyModal.loadingLabel' | t" />
             <span>{{ 'admin.alerts.notifyModal.loadingDescription' | t }}</span>
           </div>
+        } @else if (studentsLoadFailed()) {
+          <generic-callout
+            tone="danger"
+            [title]="'admin.alerts.notifyModal.studentsLoadErrorTitle' | t"
+          >
+            <p>{{ 'admin.alerts.notifyModal.studentsLoadError' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="retryStudents()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
         } @else if (affectedStudentsList().length > 0) {
           <ul
             class="students-list"
@@ -93,7 +103,7 @@
       variant="primary"
       size="sm"
       type="button"
-      [disabled]="sending()"
+      [disabled]="!canSend()"
       (click)="submit()"
     >
       @if (sending()) {
