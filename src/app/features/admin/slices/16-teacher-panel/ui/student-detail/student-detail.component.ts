@@ -66,9 +66,6 @@ export class TeacherPanelStudentDetailComponent {
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
 
-  /** Emitted when the teacher asks to send a manual reminder for this student. */
-  readonly remind = output<StudentRowView>();
-
   /** Whether a notice is currently being dispatched through the backend outbox. */
   readonly sendingNotice = input<boolean>(false);
 
