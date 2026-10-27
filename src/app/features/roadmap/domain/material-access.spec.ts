@@ -8,6 +8,7 @@ import {
   isOpenableMaterialUrl,
   isSameOriginUrl,
   openableUrlOf,
+  probeStorageFile,
 } from './material-access';
 
 describe('material-access', () => {
@@ -137,6 +138,44 @@ describe('material-access', () => {
       expect(isSameOriginUrl('https://uvs.frc.utn.edu.ar/a.pdf', APP)).toBe(false);
       expect(isSameOriginUrl('javascript:alert(1)', APP)).toBe(false);
       expect(isSameOriginUrl(undefined, APP)).toBe(false);
+    });
+  });
+
+  describe('probeStorageFile', () => {
+    const answer =
+      (body: string, headers: Record<string, string>, status = 206) =>
+      () =>
+        Promise.resolve(new Response(body, { status, headers }));
+
+    it('reads the MIME type and the name the storage sends', async () => {
+      const info = await probeStorageFile(
+        'https://s3/key',
+        undefined,
+        answer('# Hi', {
+          'content-type': 'text/markdown; charset=utf-8',
+          'content-disposition': 'attachment; filename="guide.md"',
+        }),
+      );
+      expect(info).toEqual({ contentType: 'text/markdown', fileName: 'guide.md' });
+    });
+
+    it('recognizes a PDF served as a generic binary by its signature', async () => {
+      const info = await probeStorageFile(
+        'https://s3/key',
+        undefined,
+        answer('%PDF-', { 'content-type': 'application/octet-stream' }),
+      );
+      expect(info.contentType).toBe('application/pdf');
+    });
+
+    it('reads nothing when the storage refuses or fails', async () => {
+      const empty = { contentType: null, fileName: null };
+      expect(await probeStorageFile('https://s3/key', undefined, answer('', {}, 403))).toEqual(
+        empty,
+      );
+      expect(
+        await probeStorageFile('https://s3/key', undefined, () => Promise.reject(new Error('x'))),
+      ).toEqual(empty);
     });
   });
 });

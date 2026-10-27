@@ -40,6 +40,8 @@ import {
   isMaterialUrlExpired,
   loadMaterialHtml,
   openableUrlOf,
+  probeStorageFile,
+  type StorageFileInfo,
 } from '../../domain/material-access';
 import { materialTypeLabel } from '../labels';
 
@@ -229,6 +231,10 @@ export class MaterialAccessComponent {
   readonly failed = input(false);
   /** Clock used to tell whether the URL expired; replaceable in tests. */
   readonly now = input<() => number>(() => Date.now());
+  /** Asks the storage what a file is when Courses does not say; replaceable in tests. */
+  readonly probe = input<(url: string, signal: AbortSignal) => Promise<StorageFileInfo>>(
+    (url, signal) => probeStorageFile(url, signal),
+  );
 
   /** The student opened the material (viewer, download or new tab). */
   readonly opened = output<void>();
@@ -244,14 +250,40 @@ export class MaterialAccessComponent {
   );
 
   private readonly courseContent = computed(() =>
-    this.contents.value()?.find(content => content.id === this.material()?.contentId),
+    this.contents.hasValue()
+      ? this.contents.value()?.find(content => content.id === this.material()?.contentId)
+      : undefined,
   );
 
-  /** Viewer kind uses Courses metadata first; old URL-extension classification is a fallback. */
+  /** Viewer from the URL extension, for mocks and older nodes whose URL still has one. */
+  private readonly urlViewer = computed(() =>
+    embeddedViewerOf(this.url(), this.document.location.origin),
+  );
+
+  /**
+   * What the storage says about a file Courses did not describe (the list failed or does not hold
+   * it) and whose URL has no extension: asked only once the list settled.
+   */
+  private readonly storageFile = resource({
+    params: () =>
+      this.material()?.type === 'FILE' &&
+      !this.contents.isLoading() &&
+      !this.courseContent() &&
+      !this.urlViewer()
+        ? this.url()
+        : undefined,
+    loader: ({ params, abortSignal }) => this.probe()(params, abortSignal),
+  });
+
+  /** Viewer kind: Courses metadata first, then the URL extension, then what the storage says. */
   protected readonly viewer = computed((): ContentPreviewKind | 'html' | undefined => {
-    const content = this.courseContent();
+    const content =
+      this.courseContent() ??
+      (this.storageFile.hasValue()
+        ? { type: 'FILE' as const, externalUrl: null, ...this.storageFile.value() }
+        : undefined);
     if (content) return isHtmlPage(content) ? 'html' : contentPreviewKindOf(content);
-    return embeddedViewerOf(this.url(), this.document.location.origin);
+    return this.urlViewer();
   });
 
   /** Files with a supported preview are viewable regardless of URL origin or response headers. */

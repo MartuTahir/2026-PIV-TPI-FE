@@ -46,6 +46,9 @@ function setup(
   fixture.componentRef.setInput('material', material);
   fixture.componentRef.setInput('courseCohortId', 'cohort-1');
   fixture.componentRef.setInput('now', () => NOW);
+  fixture.componentRef.setInput('probe', () =>
+    Promise.resolve({ contentType: null, fileName: null }),
+  );
   fixture.detectChanges();
   return { fixture, root: fixture.nativeElement as HTMLElement };
 }
@@ -81,7 +84,12 @@ describe('MaterialAccessComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
-        { provide: CourseContentService, useValue: { listContents: () => ({ value: contents }) } },
+        {
+          provide: CourseContentService,
+          useValue: {
+            listContents: () => ({ value: contents, hasValue: () => true, isLoading: () => false }),
+          },
+        },
         { provide: CONTENT_PREVIEW_LOADER, useValue: loadPreview },
       ],
     });
@@ -154,6 +162,19 @@ describe('MaterialAccessComponent', () => {
     expect(document.querySelector('app-html-page-frame iframe')?.getAttribute('srcdoc')).toContain(
       'Fallback',
     );
+  });
+
+  it('asks the storage what a file is when Courses does not list it', async () => {
+    const { fixture, root } = setup(PUBLISHED, undefined);
+    fixture.componentRef.setInput('probe', () =>
+      Promise.resolve({ contentType: 'application/pdf', fileName: null }),
+    );
+    await settle(fixture);
+    expect(viewButton(root)).not.toBeNull();
+    expect(root.querySelector('a[download]')).toBeNull();
+    clickView(root);
+    await settle(fixture);
+    expect(loadPreview).toHaveBeenCalledWith('pdf', PUBLISHED.accessUrl, expect.any(AbortSignal));
   });
 
   it('requests renewal without opening the viewer for an expired URL', () => {

@@ -86,6 +86,44 @@ export function isSameOriginUrl(url: string | undefined, appOrigin: string): boo
 /** The part of `fetch` the material readers need, so tests can pass a fake. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+/** What the storage tells about a file when Courses metadata is missing. */
+export interface StorageFileInfo {
+  contentType: string | null;
+  fileName: string | null;
+}
+
+/**
+ * Asks the storage what a file is, for a material whose Courses metadata could not be read and
+ * whose signed URL has no extension. It reads the first bytes only (`Range`; a presigned URL is
+ * signed for GET) and takes the MIME type, the name in `Content-Disposition`, or the `%PDF-`
+ * signature when the storage serves it as a generic binary. Never throws: unknown reads as nulls.
+ */
+export async function probeStorageFile(
+  url: string,
+  signal?: AbortSignal,
+  fetchFn: FetchLike = (u, init) => fetch(u, init),
+): Promise<StorageFileInfo> {
+  try {
+    const response = await fetchFn(url, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-4' },
+      credentials: 'omit',
+      signal,
+    });
+    if (!response.ok) return { contentType: null, fileName: null };
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
+    const head = (await response.text()).slice(0, 5);
+    const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    return {
+      contentType: head === '%PDF-' ? 'application/pdf' : type || null,
+      fileName: name ? decodeURIComponent(name) : null,
+    };
+  } catch {
+    return { contentType: null, fileName: null };
+  }
+}
+
 /**
  * Reads the text of an HTML page material for its sandboxed viewer, without the app's cookies.
  * @throws when the storage does not answer the page
