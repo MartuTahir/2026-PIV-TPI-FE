@@ -106,9 +106,16 @@ export class IntegrityFlagActionsComponent {
   /** Whether a decision was sent and its outcome has not come back yet. */
   private awaitingOutcome = false;
 
+  /**
+   * The decision whose call failed last, with the reason typed for it: asking for it again brings
+   * the reason back, so a required reason is never lost to a failed call. Cleared on success.
+   */
+  private failed: { action: IntegrityResolutionAction; reason: string } | null = null;
+
   constructor() {
     // When the page finishes the call without an error, the decision is over: close the dialog. A failed
-    // call keeps the dialog closed too, and the page's `errorKey` explains it below the actions.
+    // call keeps the dialog closed too, and the page's `errorKey` explains it below the actions; the
+    // reason is kept for the next try.
     effect(() => {
       if (this.busy()) {
         this.awaitingOutcome = true;
@@ -116,6 +123,9 @@ export class IntegrityFlagActionsComponent {
       }
       if (this.awaitingOutcome) {
         this.awaitingOutcome = false;
+        const action = this.pending();
+        this.failed =
+          this.errorKey() !== null && action !== null ? { action, reason: this.reason() } : null;
         this.pending.set(null);
         this.open.set(false);
       }
@@ -123,12 +133,12 @@ export class IntegrityFlagActionsComponent {
   }
 
   /**
-   * Opens the confirmation for one decision, with an empty reason.
+   * Opens the confirmation for one decision: with the reason of its last failed try, else empty.
    * @param action the decision the professor picked
    */
   ask(action: IntegrityResolutionAction): void {
     this.pending.set(action);
-    this.reason.set('');
+    this.reason.set(this.failed?.action === action ? this.failed.reason : '');
     this.reasonInvalid.set(false);
     this.open.set(true);
   }
