@@ -36,7 +36,10 @@ describe('authInterceptor', () => {
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
-  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: {
+    patchClaims: ReturnType<typeof vi.fn>;
+    termsReacceptanceRequired: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -52,6 +55,7 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      termsReacceptanceRequired: vi.fn().mockReturnValue(false),
     };
 
     TestBed.configureTestingModule({
@@ -250,6 +254,41 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('sends an account that also owes the terms to them, not to the onboarding', () => {
+      routerSpy.url = '/dashboard';
+      tokenStoreSpy.termsReacceptanceRequired.mockReturnValue(true);
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
+    });
+
+    it('sends an account with no terms owed to the onboarding', () => {
+      routerSpy.url = '/dashboard';
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/onboarding');
     });
 
     it('does not leave /accept-terms for /onboarding: the terms come first', () => {
@@ -1157,7 +1196,10 @@ describe('authInterceptor gate notices', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: router },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), termsReacceptanceRequired: () => false },
+        },
         provideFakeI18n(Object.fromEntries(gates.map(([, , key]) => [key, `notice ${key}`]))),
       ],
     });
@@ -1215,7 +1257,10 @@ describe('authInterceptor with the case converter', () => {
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
         { provide: ToastService, useValue: toast },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), termsReacceptanceRequired: () => false },
+        },
         provideFakeI18n(),
       ],
     });

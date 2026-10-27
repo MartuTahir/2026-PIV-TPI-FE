@@ -4,7 +4,11 @@ import { UrlTree, provideRouter } from '@angular/router';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { onboardingGuard } from './onboarding.guard';
 
-function setup(claims: Record<string, unknown> | null, onboardingPending: boolean): void {
+function setup(
+  claims: Record<string, unknown> | null,
+  onboardingPending: boolean,
+  termsOwed = false,
+): void {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -13,6 +17,7 @@ function setup(claims: Record<string, unknown> | null, onboardingPending: boolea
         useValue: {
           claims: (): Record<string, unknown> | null => claims,
           onboardingPending: (): boolean => onboardingPending,
+          termsReacceptanceRequired: (): boolean => termsOwed,
         },
       },
     ],
@@ -30,6 +35,15 @@ describe('onboardingGuard', () => {
     setup({ onb: true }, true);
 
     expect(run('/onboarding/github')).toBe(true);
+  });
+
+  it('sends an account that still owes the terms to them first', () => {
+    setup({ onb: true }, true, true);
+
+    const result = run('/onboarding');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/accept-terms');
   });
 
   it('lets an unknown session through: the backend is the real gate', () => {

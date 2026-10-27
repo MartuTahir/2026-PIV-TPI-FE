@@ -365,8 +365,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           router.url !== '/accept-terms' &&
           !onLinkCallback
         ) {
-          announceGate('/onboarding', toast, i18n);
-          void router.navigateByUrl('/onboarding');
+          // The gateway refuses everything while the onboarding is open, terms included, so the
+          // first refused call of an account that also owes the terms lands here: send it to the
+          // terms, which come first, not to the onboarding.
+          const target = tokenStore.termsReacceptanceRequired() ? '/accept-terms' : '/onboarding';
+          announceGate(target, toast, i18n);
+          void router.navigateByUrl(target);
         }
         return throwError(() => apiError);
       }
