@@ -71,7 +71,7 @@ describe('ExternalGroupsFormComponent', () => {
     expect(Object.hasOwn(emitted ?? {}, 'discordWebhookUrl')).toBe(false);
   });
 
-  it('converts empty or invalid thread fields to null', async () => {
+  it('converts empty thread fields to null', async () => {
     let emitted: UpdateExternalGroupRequest | undefined;
     component.saved.subscribe(payload => {
       emitted = payload;
@@ -83,7 +83,7 @@ describe('ExternalGroupsFormComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    component.telegramThreadId.set('not-a-number');
+    component.telegramThreadId.set('  ');
     component.discordThreadId.set('   ');
     component.discordThreadName.set('');
     component.submit();
@@ -91,6 +91,45 @@ describe('ExternalGroupsFormComponent', () => {
     expect(emitted?.telegram_thread_id).toBeNull();
     expect(emitted?.discord_thread_id).toBeNull();
     expect(emitted?.discord_thread_name).toBeNull();
+  });
+
+  it('does not save a Telegram topic that is not a number, so the saved one is kept', async () => {
+    let emitted: UpdateExternalGroupRequest | undefined;
+    component.saved.subscribe(payload => {
+      emitted = payload;
+    });
+    fixture.componentRef.setInput('initialTelegramThreadId', 42);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.telegramThreadId.set('tema-42');
+    component.submit();
+    fixture.detectChanges();
+
+    expect(emitted).toBeUndefined();
+    expect(component.telegramThreadIdError()).toBe(
+      'notifications.externalGroups.telegramThreadIdInvalid',
+    );
+    expect(host().textContent).toContain('Escribí solo el número del tema');
+
+    component.telegramThreadId.set('43');
+    component.submit();
+    expect(emitted?.telegram_thread_id).toBe(43);
+  });
+
+  it('keeps what the person typed when the saved groups are read again', async () => {
+    fixture.componentRef.setInput('initialTelegramUrl', 'https://t.me/course');
+    fixture.componentRef.setInput('initialDiscordUrl', 'https://discord.gg/course');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.telegramInviteUrl.set('https://t.me/new-course');
+    fixture.componentRef.setInput('initialTelegramUrl', 'https://t.me/course-2');
+    fixture.componentRef.setInput('initialDiscordUrl', 'https://discord.gg/course-2');
+    fixture.detectChanges();
+
+    expect(component.telegramInviteUrl()).toBe('https://t.me/new-course');
+    expect(component.discordInviteUrl()).toBe('https://discord.gg/course-2');
   });
 
   it('emits requestDiscordInvite when clicking invite bot', async () => {

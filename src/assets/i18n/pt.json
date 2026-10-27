@@ -24647,7 +24647,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando a instalação do bot no Discord…",
       "inviteBotCancelled": "Você cancelou a instalação do bot no Discord.",
-      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios."
+      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios.",
+      "telegramThreadIdInvalid": "Digite apenas o número do tópico ou deixe vazio para usar o tema Geral."
     },
     "courseAlerts": {
       "title": "Alertas antecipados de inatividade",

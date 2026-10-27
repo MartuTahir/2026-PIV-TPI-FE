@@ -54,7 +54,9 @@
       </generic-callout>
     }
 
-    @if (groupsResource.isLoading()) {
+    <!-- A reload keeps what is on screen (and what the person is typing); only the first load
+         shows the spinner. -->
+    @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
       <generic-spinner [label]="'notifications.loading' | t" />
     } @else if (groupsResource.error()) {
       <generic-callout tone="danger" [title]="'notifications.externalGroups.title' | t">
@@ -65,6 +67,7 @@
 
       @if (canConfigure()) {
         <app-external-groups-form
+          [attr.aria-busy]="groupsResource.isLoading()"
           [saving]="saving()"
           [disabled]="isCampaignClosed()"
           [bind]="bindResult()"

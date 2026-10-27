@@ -24574,7 +24574,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando la instalación del bot en Discord…",
       "inviteBotCancelled": "Cancelaste la instalación del bot en Discord.",
-      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos."
+      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos.",
+      "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
       "openButton": "Guía interactiva",

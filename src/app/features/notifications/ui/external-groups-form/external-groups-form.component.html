@@ -18,8 +18,10 @@
     />
     <div class="field-with-hint">
       <generic-input
+        #telegramThreadField
         [label]="'notifications.externalGroups.telegramThreadId' | t"
         [placeholder]="'notifications.externalGroups.telegramThreadIdPlaceholder' | t"
+        [error]="telegramThreadIdError() ? (telegramThreadIdError() | t) : ''"
         [value]="telegramThreadId()"
         (valueChange)="telegramThreadId.set($event)"
         [disabled]="disabled() || saving()"

@@ -24574,7 +24574,8 @@
       "cancel": "Cancel",
       "inviteBotConfirming": "Confirming the Discord bot installation…",
       "inviteBotCancelled": "You cancelled the Discord bot installation.",
-      "inviteBotInvalid": "The bot invitation expired or is missing required parameters."
+      "inviteBotInvalid": "The bot invitation expired or is missing required parameters.",
+      "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
       "openButton": "Interactive guide",
