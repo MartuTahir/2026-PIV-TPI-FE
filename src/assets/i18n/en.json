@@ -20115,6 +20115,8 @@
     "difficultyXp": "Awards {{ xp }} XP.",
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
+    "allowedItemsSelectAll": "Select all",
+    "allowedItemsSelectNone": "Select none",
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",

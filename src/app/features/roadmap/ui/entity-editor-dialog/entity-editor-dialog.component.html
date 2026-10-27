@@ -758,6 +758,21 @@
               </generic-tooltip>
             </legend>
             <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
+            <div class="item-offers-bulk">
+              @if (allItemEffectsSelected()) {
+                <generic-checkbox
+                  [label]="'entityEditor.allowedItemsSelectNone' | t"
+                  [checked]="false"
+                  (checkedChange)="clearItemEffects()"
+                />
+              } @else {
+                <generic-checkbox
+                  [label]="'entityEditor.allowedItemsSelectAll' | t"
+                  [checked]="false"
+                  (checkedChange)="selectAllItemEffects()"
+                />
+              }
+            </div>
             @if (selectableItemOffers().length) {
               <div class="item-offers">
                 @for (offer of selectableItemOffers(); track offer.id) {

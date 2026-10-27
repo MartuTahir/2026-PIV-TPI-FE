@@ -20115,6 +20115,8 @@
     "difficultyXp": "Otorga {{ xp }} XP.",
     "allowedItems": "Ítems permitidos en el desafío",
     "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío.",
+    "allowedItemsSelectAll": "Seleccionar todos",
+    "allowedItemsSelectNone": "No seleccionar ninguno",
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorbe un fallo",

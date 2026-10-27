@@ -892,7 +892,14 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-    this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
+    // A new challenge allows every item until the teacher opts out; a saved or restored list
+    // (even an empty one) is kept as it is.
+    const initialEffects = this.initialItemEffects();
+    this.itemEffects.set(
+      initialEffects === undefined && this.isNew()
+        ? [...ITEM_EFFECTS]
+        : [...(initialEffects ?? [])],
+    );
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1609,6 +1616,28 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
     ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
   );
+
+  /** Effects behind the checkboxes on screen: the course offers, or the whole catalog. */
+  readonly visibleItemEffects = computed<ItemEffect[]>(() => {
+    const offers = this.selectableItemOffers();
+    if (!offers.length) return [...ITEM_EFFECTS];
+    return [...new Set(offers.flatMap(offer => this.itemEffectOf(offer) ?? []))];
+  });
+
+  /** Drives the bulk checkbox: "select none" while every visible item is on, "select all" otherwise. */
+  readonly allItemEffectsSelected = computed(() => {
+    const selected = this.itemEffects();
+    return this.visibleItemEffects().every(effect => selected.includes(effect));
+  });
+
+  selectAllItemEffects(): void {
+    this.itemEffects.update(current => [...new Set([...current, ...this.visibleItemEffects()])]);
+  }
+
+  /** Clears the whole list, so no effect hidden from the current catalog stays allowed. */
+  clearItemEffects(): void {
+    this.itemEffects.set([]);
+  }
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
