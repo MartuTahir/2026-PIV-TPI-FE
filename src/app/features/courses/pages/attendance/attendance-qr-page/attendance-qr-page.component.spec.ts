@@ -130,6 +130,7 @@ describe('AttendanceQrPageComponent', () => {
           useValue: {
             classDetail: () => ({
               value: signal(detail(status)),
+              hasValue: () => true,
               isLoading: signal(false),
               error: signal(undefined),
               reload: vi.fn(),
@@ -505,6 +506,40 @@ describe('AttendanceQrPageComponent', () => {
       tagIds: ['late'],
       observation: 'Salió a las 21',
     });
+  });
+
+  it('opens the note again with what was typed when its save fails', async () => {
+    create();
+    await advance(0);
+    saveRecords.mockReturnValueOnce(throwError(() => new Error('rejected')));
+    const page = fixture.componentInstance as unknown as PageWithMarks & {
+      noteDrafts: () => Record<string, string>;
+    };
+
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { present: false, tagIds: [], observation: 'Llegó tarde por el colectivo' },
+    });
+    await advance(0);
+
+    expect(page.noteDrafts()['s2']).toBe('Llegó tarde por el colectivo');
+  });
+
+  it('announces a saved mark in the status region instead of a toast per student', async () => {
+    create();
+    await advance(0);
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const page = fixture.componentInstance as unknown as PageWithMarks;
+
+    page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });
+    await advance(0);
+    fixture.detectChanges();
+
+    expect(success).not.toHaveBeenCalled();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('p.tpi-sr-only[role="status"]')
+        ?.textContent,
+    ).toContain('Asistencia guardada.');
   });
 
   it('goes back to what the server has when a save fails, and the queue keeps working', async () => {
