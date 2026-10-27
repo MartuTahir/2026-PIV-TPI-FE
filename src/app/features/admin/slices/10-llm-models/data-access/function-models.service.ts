@@ -1,9 +1,16 @@
-import { HttpContext, HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpEventType, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+  parseSse,
+} from './chat-stream';
 import {
   BackupEntry,
   ChatModerationChain,
@@ -225,8 +232,41 @@ export class FunctionModelsService {
   }
 
   /**
+   * Read when an evaluator is proposed, to find its slot or a free one; the screen explains a
+   * failure, so it raises no toast.
+   *
+   * @returns the evaluator candidates that hold a slot, the one in use included
+   */
+  listEvaluatorCandidates(): Observable<readonly EvaluatorDeployment[]> {
+    return this.http
+      .get<unknown>(EVALUATOR_MODELS_BASE, { context: quiet() })
+      .pipe(map(itemsOf<EvaluatorDeployment>));
+  }
+
+  /**
+   * Registers a model as an evaluator candidate in a slot. A held slot archives its candidate, so
+   * the caller must pass a free one (see `freeEvaluatorSlot`).
+   *
+   * @param credentialId the provider
+   * @param modelId the provider's model id
+   * @param slot the candidate slot (1..3), always explicit
+   * @returns the new candidate, with its `candidateSlot`
+   */
+  createEvaluatorCandidate(
+    credentialId: string,
+    modelId: string,
+    slot: number,
+  ): Observable<EvaluatorDeployment> {
+    return this.http.post<EvaluatorDeployment>(
+      `/llm/admin/provider-credentials/${encodeURIComponent(credentialId)}/deployments`,
+      { modelId, slot },
+      { context: quiet() },
+    );
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
-   * the calibration.
+   * the calibration. llm-service only accepts a deployment that holds a candidate slot.
    *
    * @param deploymentId the model
    * @returns the candidate
@@ -248,6 +288,104 @@ export class FunctionModelsService {
   dropEvaluatorCandidate(deploymentId: string): Observable<void> {
     return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`, {
       context: quiet(),
+    });
+  }
+
+  /**
+   * Streams an administrator test prompt to any registered model deployment. The route says
+   * `evaluator-models`, but llm-service resolves any deployment id; a successful stream also marks
+   * the model as verified by chat.
+   *
+   * `done` and `error` end the turn: the request is closed there, so a late chunk cannot change an
+   * answer the screen already showed as finished.
+   *
+   * @param deploymentId the registered model
+   * @param message what to ask it; an empty or over-long message never reaches llm-service
+   * @returns the provider text as it arrives, then `done` (with token usage if the stream sends it)
+   *          or `error` when the provider fails
+   */
+  chatStream(deploymentId: string, message: string): Observable<ChatStreamEvent> {
+    const text = message.trim();
+    if (!text) {
+      return throwError(() => new EmptyChatMessageError());
+    }
+    if (text.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return throwError(() => new LongChatMessageError(MAX_CHAT_MESSAGE_LENGTH));
+    }
+    return new Observable<ChatStreamEvent>(subscriber => {
+      let pending = '';
+      let consumed = 0;
+      let lastType: ChatStreamEvent['type'] | null = null;
+      let finished = false;
+      /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+      const completeTurn = (): void => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        subscriber.complete();
+      };
+      const emit = (): void => {
+        const parsed = parseSse(pending, lastType);
+        pending = parsed.rest;
+        lastType = parsed.lastType;
+        for (const event of parsed.events) {
+          if (finished) {
+            return;
+          }
+          subscriber.next(event);
+          if (event.type !== 'delta') {
+            completeTurn();
+            return;
+          }
+        }
+      };
+      const subscription = this.http
+        .postTextStream(
+          `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/chat/stream`,
+          { message: text },
+          { context: quiet(), headers: { Accept: 'text/event-stream' } },
+        )
+        .subscribe({
+          next: event => {
+            if (finished) {
+              return;
+            }
+            if (event.type === HttpEventType.DownloadProgress) {
+              // The progress carries the whole text decoded so far: only the new tail is parsed.
+              // A shorter report (a redirection, a re-decode) must not move the offset backwards,
+              // or the bytes in between would be read twice.
+              if (event.partialText !== undefined && event.partialText.length > consumed) {
+                pending += event.partialText.slice(consumed);
+                consumed = event.partialText.length;
+                emit();
+              }
+              return;
+            }
+            if (event.type === HttpEventType.Response) {
+              if (typeof event.body === 'string') {
+                const tail = event.body.slice(consumed);
+                consumed = event.body.length;
+                if (tail) {
+                  pending += tail;
+                }
+              }
+              // The last event may arrive without its closing blank line.
+              if (pending.trim()) {
+                pending += '\n\n';
+                emit();
+              }
+            }
+          },
+          error: error => {
+            if (!finished) {
+              finished = true;
+              subscriber.error(error);
+            }
+          },
+          complete: () => completeTurn(),
+        });
+      return () => subscription.unsubscribe();
     });
   }
 

@@ -1,5 +1,6 @@
 import {
   Component,
+  type OnInit,
   computed,
   DestroyRef,
   effect,
@@ -33,10 +34,12 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericStatusIcon,
   GenericSwitch,
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -73,7 +76,42 @@ import {
   type MaterialChoices,
   type NodeType,
   type PrerequisiteMode,
+  type RuleGroup,
+  type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import {
+  addDraftLeaf,
+  draftFromRule,
+  draftLeafIds,
+  draftToRule,
+  dissolveDraftGroup,
+  groupMarkedOperands,
+  lastGroupId,
+  removeDraftLeaf,
+  requirementLeaf,
+  requirementSummary,
+  setDraftOp,
+  type RequirementDraft,
+  type RequirementGroupDraft,
+  type RequirementRef,
+} from '../../domain/requirement-picker';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import {
+  NO_PREREQUISITE_OPTIONS,
+  optionIdsOf,
+  ruleNamesSection,
+  type PrerequisiteOption,
+  type PrerequisiteOptions,
+  type PrerequisiteSection,
+} from '../../domain/prerequisite-options';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
+import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
+import {
+  RequirementsRulePanelComponent,
+  requirementOperandRows,
+  ruleOperandRowId,
+  type RequirementsRuleOperand,
+} from '../requirements-rule-panel/requirements-rule-panel.component';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
@@ -82,6 +120,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import {
   countIsInvalid,
   countOf,
+  dateTimeFieldValue,
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
@@ -152,6 +191,8 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  /** Full rule when it says more than the flat fields (groups or a minimum XP). */
+  rule?: RuleGroup;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
   /** Effects of the items the node allows; absent means no override, [] means none. */
@@ -192,6 +233,7 @@ type MaterialSource = 'new' | 'link' | 'video' | 'html';
 type ExternalResourceType = 'LINK' | 'VIDEO_EXTERNAL';
 type RichContentFormat = 'html' | 'markdown';
 type RichContentEditorTab = 'edit' | 'preview';
+type RichContentExit = 'editor' | 'dialog';
 
 interface PublishedResource {
   readonly id: string;
@@ -203,6 +245,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    AllowedItemsPickerComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -222,19 +265,23 @@ interface PublishedResource {
     GenericSegmented,
     GenericSelect,
     GenericSpinner,
+    GenericStatusIcon,
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    GenericTooltip,
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
     Icon3dComponent,
+    PrerequisitePickerComponent,
+    RequirementsRulePanelComponent,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
-export class EntityEditorDialogComponent {
+export class EntityEditorDialogComponent implements OnInit {
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -278,6 +325,7 @@ export class EntityEditorDialogComponent {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
+  readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
 
@@ -298,6 +346,10 @@ export class EntityEditorDialogComponent {
    * left alone and the teacher is sent to the rules editor.
    */
   readonly rulesCombined = input(false);
+  /** Full tree the host offers to the picker; the map builds it from every mandatory node. */
+  readonly ruleOptions = input<PrerequisiteOptions>(NO_PREREQUISITE_OPTIONS);
+  /** Saved rule when it has groups (HU-59); absent leaves the flat fields as the whole rule. */
+  readonly initialRule = input<RuleGroup | undefined>(undefined);
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
@@ -357,6 +409,10 @@ export class EntityEditorDialogComponent {
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
+  readonly selecting = signal(false);
+  private readonly ruleDraft = signal<RequirementDraft | null>(null);
+  readonly ruleMarked = signal<readonly string[]>([]);
+  readonly ruleAnnouncement = signal('');
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
 
@@ -407,7 +463,18 @@ export class EntityEditorDialogComponent {
     html: '',
     markdown: '',
   });
+  private readonly richContentBaseline = signal<Record<RichContentFormat, string>>({
+    html: '',
+    markdown: '',
+  });
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  readonly hasUnsavedRichContent = computed(() => {
+    const sources = this.richContentSources();
+    const baseline = this.richContentBaseline();
+    return sources.html !== baseline.html || sources.markdown !== baseline.markdown;
+  });
+  readonly richContentLeaveConfirmationOpen = signal(false);
+  private pendingRichContentExit: RichContentExit | null = null;
   readonly htmlLoading = signal(false);
   readonly htmlSaving = signal(false);
   readonly htmlSaveError = signal('');
@@ -514,7 +581,7 @@ export class EntityEditorDialogComponent {
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericOptionCard[] = [
       {
         value: 'new',
         icon: 'upload',
@@ -544,6 +611,18 @@ export class EntityEditorDialogComponent {
           ]
         : []),
     ];
+
+    const titleMissing = !this.title().trim();
+    const resourceAlreadyAssociated = this.hasAssociatedResource();
+    if (!titleMissing && !resourceAlreadyAssociated) return options;
+
+    return options.map(option => ({
+      ...option,
+      disabled: true,
+      ...(resourceAlreadyAssociated
+        ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
+        : {}),
+    }));
   });
 
   /**
@@ -628,6 +707,9 @@ export class EntityEditorDialogComponent {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
+    if (this.challengeTab() === 'new') {
+      return read('entityEditor.newChallengeTitle', 'entityEditor.newChallengeBody');
+    }
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -760,40 +842,62 @@ export class EntityEditorDialogComponent {
     return `${TAB_PREFIX}-tab-${tab}`;
   }
 
+  /** Portal creation may precede input binding; initialize only once Angular bound the inputs. */
+  ngOnInit(): void {
+    this.title.set(this.initialTitle());
+    this.description.set(this.initialDescription());
+    this.color.set(this.initialColor());
+    this.biome.set(this.initialBiome());
+    this.type.set(this.initialType());
+    this.url.set(this.initialUrl());
+    this.nodeType.set(this.initialNodeType());
+    this.challengeId.set(this.initialChallengeId());
+    this.isMandatory.set(this.initialIsMandatory());
+    // The editor never shows nor saves the LLM policy: a node saved with it falls back to
+    // consuming a life, which is the explicit choice the teacher sees here.
+    this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
+    this.available.set(this.initialAvailable());
+    this.iconKey.set(this.initialIconKey());
+    this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+    this.materialTouched.set(false);
+    this.ruleIds.set([...this.initialRuleIds()]);
+    this.ruleMode.set(this.initialRuleMode());
+
+    this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+    if (this.isNew()) {
+      // Every new node opens now and closes a week later; each bound is editable and a value
+      // already provided by the host wins.
+      const now = new Date();
+      this.availableFromField.set(
+        this.initialAvailableFrom()
+          ? isoToLocalDateTime(this.initialAvailableFrom())
+          : dateTimeFieldValue(now),
+      );
+      this.availableUntilField.set(
+        this.initialAvailableUntil()
+          ? isoToLocalDateTime(this.initialAvailableUntil())
+          : dateTimeFieldValue(now, 7),
+      );
+    } else {
+      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
+      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+    }
+    this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
+    this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
+    // No list means no override, which the Motor reads as every item allowed: a new challenge
+    // and a node saved without one open with everything ticked. A saved or restored list (even an
+    // empty one) is kept as it is.
+    const initialEffects = this.initialItemEffects();
+    this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    this.initialized.set(true);
+    const richContentFormat = this.openRichContentFormat();
+    if (richContentFormat) this.openHtmlEditor(richContentFormat);
+  }
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
-    });
-    queueMicrotask(() => {
-      this.title.set(this.initialTitle());
-      this.description.set(this.initialDescription());
-      this.color.set(this.initialColor());
-      this.biome.set(this.initialBiome());
-      this.type.set(this.initialType());
-      this.url.set(this.initialUrl());
-      this.nodeType.set(this.initialNodeType());
-      this.challengeId.set(this.initialChallengeId());
-      this.isMandatory.set(this.initialIsMandatory());
-      // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-      // consuming a life, which is the explicit choice the teacher sees here.
-      this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-      this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
-      this.available.set(this.initialAvailable());
-      this.iconKey.set(this.initialIconKey());
-      this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
-      const richContentFormat = this.openRichContentFormat();
-      if (richContentFormat) this.openHtmlEditor(richContentFormat);
-      this.materialTouched.set(false);
-      this.ruleIds.set([...this.initialRuleIds()]);
-      this.ruleMode.set(this.initialRuleMode());
-
-      this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
-      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
-      this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
-      this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-      this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
-      this.initialized.set(true);
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -839,11 +943,17 @@ export class EntityEditorDialogComponent {
 
   /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
+    if (value !== 'new' && value !== 'link' && value !== 'video' && value !== 'html') return;
     if (this.hasAssociatedResource()) {
+      this.materialSource.set(undefined);
       this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
       return;
     }
+    if (!this.title().trim()) return;
     this.resourceLimitError.set('');
+    // Keep the card selection in sync with the kit while its flow is open.
+    // The close/cancel handlers clear it, which lets the same card emit again.
+    this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
       return;
@@ -864,6 +974,7 @@ export class EntityEditorDialogComponent {
   openHtmlEditor(format: RichContentFormat): void {
     this.htmlSaveError.set('');
     this.htmlFileError.set('');
+    this.richContentBaseline.set({ ...this.richContentSources() });
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
@@ -875,7 +986,7 @@ export class EntityEditorDialogComponent {
       .source(contentId)
       .pipe(finalize(() => this.htmlLoading.set(false)))
       .subscribe({
-        next: source => this.setRichContentSource(source, format),
+        next: source => this.loadRichContentSource(source, format),
         error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
       });
   }
@@ -892,8 +1003,50 @@ export class EntityEditorDialogComponent {
     this.richContentSources.update(sources => ({ ...sources, [format]: source }));
   }
 
-  closeHtmlEditor(): void {
+  /** Keeps the editor open until the teacher confirms discarding written code. */
+  requestCloseHtmlEditor(): void {
     if (this.htmlSaving()) return;
+    if (this.requestRichContentExit('editor')) return;
+    this.closeHtmlEditor();
+  }
+
+  /** Handles the drawer close button, backdrop, Escape and the regular cancel action. */
+  requestCancel(): void {
+    if (this.htmlSaving()) return;
+    if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
+    this.cancelled.emit();
+  }
+
+  confirmDiscardRichContent(): void {
+    const exit = this.pendingRichContentExit;
+    this.pendingRichContentExit = null;
+    this.richContentLeaveConfirmationOpen.set(false);
+    this.richContentSources.set({ ...this.richContentBaseline() });
+    if (exit === 'dialog') {
+      this.cancelled.emit();
+      return;
+    }
+    if (exit === 'editor') this.closeHtmlEditor();
+  }
+
+  keepEditingRichContent(): void {
+    this.pendingRichContentExit = null;
+    this.richContentLeaveConfirmationOpen.set(false);
+  }
+
+  private requestRichContentExit(exit: RichContentExit): boolean {
+    if (!this.hasUnsavedRichContent()) return false;
+    this.pendingRichContentExit = exit;
+    this.richContentLeaveConfirmationOpen.set(true);
+    return true;
+  }
+
+  private loadRichContentSource(source: string, format: RichContentFormat): void {
+    this.setRichContentSource(source, format);
+    this.richContentBaseline.update(baseline => ({ ...baseline, [format]: source }));
+  }
+
+  private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.clearMaterialSourceSelection();
   }
@@ -968,8 +1121,8 @@ export class EntityEditorDialogComponent {
       next: content => {
         this.contentId.set(content.id);
         this.recordPublishedResource(content.id, content.title);
-        this.htmlEditorOpen.set(false);
-        this.clearMaterialSourceSelection();
+        this.richContentBaseline.set({ ...this.richContentSources() });
+        this.closeHtmlEditor();
       },
       error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.errors.generic')),
     });
@@ -1184,11 +1337,11 @@ export class EntityEditorDialogComponent {
    * node needs its material too: there are no nodes without content.
    */
   readonly canSave = computed(() => {
-    if (this.uploadingResource()) return false;
+    if (this.challengeAuthoring() || this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
-    if (this.isChallengeType()) return !!this.challengeId();
+    if (this.isChallengeType()) return this.challengeTab() === 'existing' && !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
   });
 
@@ -1408,42 +1561,6 @@ export class EntityEditorDialogComponent {
     if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  /**
-   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
-   * any moment, so it is not offered as an item the challenge allows.
-   */
-  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
-    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
-    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
-    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
-    return undefined;
-  }
-
-  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
-    const effect = this.itemEffectOf(offer);
-    return effect !== undefined && this.itemEffects().includes(effect);
-  }
-
-  toggleItemOffer(offer: CourseCatalogManageOffer): void {
-    const effect = this.itemEffectOf(offer);
-    if (effect) this.toggleItemEffect(effect);
-  }
-
-  hasItemEffect(effect: ItemEffect): boolean {
-    return this.itemEffects().includes(effect);
-  }
-
-  toggleItemEffect(effect: ItemEffect): void {
-    this.itemEffects.update(current =>
-      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
-    );
-  }
-
-  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
-  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
-    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
-  );
-
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
     return (e.target as HTMLInputElement | null)?.value ?? '';
@@ -1470,6 +1587,236 @@ export class EntityEditorDialogComponent {
   readonly showRules = computed(
     () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
   );
+
+  /** The full picker options, or a flat list built from the host's candidates. */
+  readonly rulePickerOptions = computed<PrerequisiteOptions>(() => {
+    const provided = this.ruleOptions();
+    if (provided.elements.length > 0) return provided;
+    const elements: PrerequisiteOption[] = this.ruleCandidates().map(candidate => ({
+      id: candidate.id,
+      kind: 'node',
+      name: candidate.name,
+      path: candidate.detail ?? '',
+      blocked: candidate.blocked,
+    }));
+    const sections: PrerequisiteSection[] = elements.map(element => ({
+      element,
+      nodes: [],
+      sections: [],
+    }));
+    return { sections, elements };
+  });
+
+  /** The picker can edit the rule unless a saved tree arrived without its options. */
+  readonly showsRulePicker = computed(
+    () => this.showRules() && (!this.rulesCombined() || this.initialRule() !== undefined),
+  );
+
+  private readonly ruleNames = computed(
+    () => new Map(this.rulePickerOptions().elements.map(element => [element.id, element.name])),
+  );
+
+  private readonly rulePositions = computed(
+    () => new Map(this.rulePickerOptions().elements.map((element, index) => [element.id, index])),
+  );
+
+  private readonly ruleKinds = computed(
+    () =>
+      new Map(
+        this.rulePickerOptions().elements.map(element => [
+          element.id,
+          element.kind === 'section' ? ('unit' as const) : ('node' as const),
+        ]),
+      ),
+  );
+
+  private readonly ruleKnownIds = computed(() => optionIdsOf(this.rulePickerOptions()));
+
+  private readonly savedRuleDraft = computed<RequirementDraft>(() => {
+    const tree = this.initialRule();
+    if (tree) return draftFromRule(tree, this.ruleKnownIds()).draft;
+    return {
+      op: this.initialRuleMode(),
+      minXpText: '',
+      operands: [...new Set(this.initialRuleIds())].map(id => requirementLeaf(id)),
+    };
+  });
+
+  private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
+
+  readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+
+  readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
+    this.i18n.lang();
+    return requirementOperandRows(
+      this.currentRuleDraft(),
+      id => this.ruleNameOf(id),
+      n => this.i18n.t('requirementsPicker.groupLabel', { n }),
+      id => this.ruleKindOf(id),
+    );
+  });
+
+  readonly draftRuleMode = computed(() => this.currentRuleDraft().op);
+
+  readonly ruleSummary = computed(() => {
+    this.i18n.lang();
+    return requirementSummary(this.currentRuleDraft(), id => this.ruleNameOf(id), {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
+    });
+  });
+
+  private ruleNameOf(id: string): string {
+    return this.ruleNames().get(id) ?? id;
+  }
+
+  private ruleKindOf(id: string): 'node' | 'unit' {
+    return this.ruleKinds().get(id) ?? 'node';
+  }
+
+  startRuleSelection(): void {
+    this.startRulePicking();
+    this.selecting.set(true);
+    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionMode'));
+  }
+
+  toggleRuleSelection(): void {
+    if (this.selecting()) this.finishRuleSelection();
+    else this.startRuleSelection();
+  }
+
+  finishRuleSelection(): void {
+    if (!this.selecting()) return;
+    this.selecting.set(false);
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionKept'));
+  }
+
+  toggleRuleLeaf(id: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const wasRequired = draftLeafIds(draft).includes(id);
+    this.writeRuleDraft(wasRequired ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id));
+    this.ruleAnnouncement.set(
+      this.i18n.t(
+        wasRequired ? 'entityEditor.rulesPicker.removed' : 'entityEditor.rulesPicker.added',
+        { name: this.ruleNameOf(id) },
+      ),
+    );
+  }
+
+  markRuleOperand(rowId: string): void {
+    const marked = this.ruleMarked();
+    this.ruleMarked.set(
+      marked.includes(rowId) ? marked.filter(id => id !== rowId) : [...marked, rowId],
+    );
+  }
+
+  groupRuleOperands(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    const refs = this.markedRuleRefs();
+    if (refs.length === 0) return;
+    const draft = this.currentRuleDraft();
+    const groupId = lastGroupId(draft) + 1;
+    this.writeRuleDraft(groupMarkedOperands(draft, refs, op, groupId));
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(
+      this.i18n.t('requirementsPicker.announce.grouped', { n: groupId, count: refs.length }),
+    );
+  }
+
+  removeRuleOperand(rowId: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const group = draft.operands.find(
+      (operand): operand is RequirementGroupDraft =>
+        operand.kind === 'group' && ruleOperandRowId(operand) === rowId,
+    );
+    this.writeRuleDraft(
+      group ? dissolveDraftGroup(draft, group.id) : removeDraftLeaf(draft, rowId),
+    );
+    this.ruleMarked.set(this.ruleMarked().filter(id => id !== rowId));
+    this.ruleAnnouncement.set(
+      this.i18n.t('entityEditor.rulesPicker.removed', {
+        name: group
+          ? this.i18n.t('requirementsPicker.groupLabel', { n: group.id })
+          : this.ruleNameOf(rowId),
+      }),
+    );
+  }
+
+  setRuleMode(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    this.writeRuleDraft(setDraftOp(this.currentRuleDraft(), 0, op));
+  }
+
+  cancelRuleSelection(): void {
+    const wasSelecting = this.selecting();
+    this.ruleDraft.set(null);
+    this.selecting.set(false);
+    this.ruleMarked.set([]);
+    if (wasSelecting) {
+      this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionCleared'));
+    }
+  }
+
+  private startRulePicking(): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    if (!this.selecting()) {
+      this.selecting.set(true);
+      this.ruleMarked.set([]);
+    }
+  }
+
+  private writeRuleDraft(draft: RequirementDraft): void {
+    this.ruleDraft.set(draft);
+    this.ruleIds.set(draftLeafIds(draft));
+    this.ruleMode.set(draft.op);
+    const rows = new Set(draft.operands.map(ruleOperandRowId));
+    this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
+  }
+
+  private markedRuleRefs(): RequirementRef[] {
+    const draft = this.currentRuleDraft();
+    const marked = this.ruleMarked();
+    return draft.operands.flatMap<RequirementRef>(operand => {
+      if (!marked.includes(ruleOperandRowId(operand))) return [];
+      return operand.kind === 'leaf'
+        ? [{ kind: 'leaf', itemId: operand.itemId }]
+        : [{ kind: 'group', groupId: operand.id }];
+    });
+  }
+
+  private ruleTree(): RuleGroup | undefined {
+    const positions = this.rulePositions();
+    const tree = draftToRule(
+      this.currentRuleDraft(),
+      id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
+    );
+    const typed = this.withSectionTypes(tree);
+    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeaves(typed));
+    return needsRuleTree(typed) || namesSection ? typed : undefined;
+  }
+
+  private withSectionTypes(rule: RuleGroup): RuleGroup {
+    const sections = new Set(
+      this.rulePickerOptions()
+        .elements.filter(element => element.kind === 'section')
+        .map(element => element.id),
+    );
+    const walk = (node: RuleNode): RuleNode =>
+      isRuleGroup(node)
+        ? { ...node, operands: node.operands.map(walk) }
+        : sections.has(node.elementId)
+          ? { ...node, elementType: 'SECTION' }
+          : node;
+    return walk(rule) as RuleGroup;
+  }
+
+  private ruleModeOfSave(): PrerequisiteMode {
+    return this.ruleRows().length >= 2 ? this.draftRuleMode() : 'AND';
+  }
 
   /** All/any only means something with two or more prerequisites. */
   readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
@@ -1509,8 +1856,24 @@ export class EntityEditorDialogComponent {
    * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
    * the challenge first and name the node afterwards.
    */
+  readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
+      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
+    ];
+  });
+  readonly canAuthorChallenge = computed(
+    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
+  );
+
+  setChallengeTab(value: string): void {
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+  }
+
   requestNewChallenge(): void {
-    if (!this.isChallengeType() || !this.canCreateChallenge()) return;
+    if (!this.canAuthorChallenge() || this.challengeAuthoring()) return;
     this.createChallenge.emit(this.snapshot());
   }
 
@@ -1554,19 +1917,15 @@ export class EntityEditorDialogComponent {
           : this.materials().status === 'ready'
             ? null
             : undefined,
-      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
-      ruleMode:
-        this.showRules() && !this.rulesCombined()
-          ? this.ruleModeApplies()
-            ? this.ruleMode()
-            : 'AND'
-          : undefined,
+      ruleIds: this.showsRulePicker() ? this.ruleLeafIds() : undefined,
+      ruleMode: this.showsRulePicker() ? this.ruleModeOfSave() : undefined,
+      rule: this.showsRulePicker() ? this.ruleTree() : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
       allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
       timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: [...this.itemEffects()],
+      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };

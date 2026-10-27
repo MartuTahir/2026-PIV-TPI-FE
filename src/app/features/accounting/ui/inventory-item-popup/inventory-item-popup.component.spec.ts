@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { InventoryItemPopupComponent } from './inventory-item-popup.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -12,6 +13,7 @@ const SHIELD: AccountingItem = {
   art: { kind: 'shield', tier: 3 },
   quantity: 2,
 };
+const THEORY = ITEM_SCOPE_SECTIONS.find(section => section.scope === 'THEORETICAL_ONLY')!;
 
 describe('InventoryItemPopupComponent', () => {
   let fixture: ComponentFixture<InventoryItemPopupComponent>;
@@ -19,7 +21,7 @@ describe('InventoryItemPopupComponent', () => {
 
   const open = (inputs: Record<string, unknown>): void => {
     fixture.componentRef.setInput('item', SHIELD);
-    fixture.componentRef.setInput('scopeKey', 'accounting.inventory.scopes.all.label');
+    fixture.componentRef.setInput('section', THEORY);
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -69,6 +71,14 @@ describe('InventoryItemPopupComponent', () => {
 
     expect(remove).toHaveBeenCalledTimes(1);
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the kind of challenge of the item as its badge', () => {
+    open({ from: 'pool', free: 2 });
+    const badge = host.querySelector('.scope-row generic-badge');
+
+    expect(badge?.textContent?.trim()).toBe('Teóricos');
+    expect(host.querySelector('.scope-row .muted')?.textContent).toContain('2 libres');
   });
 
   it('points its arrow down when it opens above the tile', () => {

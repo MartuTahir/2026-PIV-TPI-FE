@@ -11,20 +11,16 @@ import {
 import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
 import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
-import { spareUnits } from '../../data-access/item-use';
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
-import type {
-  AccountingItem,
-  CourseAccounting,
-  ItemScopeSection,
-} from '../../data-access/accounting.models';
+import { tileScope } from '../../data-access/item-art';
+import { sectionOfScope } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Glance at what the student has equipped in one course, for the wallet view: the backpack
- * with its practical, theoretical and accessory rows (free slots included, as the inventory
+ * with its practical, theoretical and exercises-only rows (free slots included, as the inventory
  * draws them) and how many a challenge in progress reserved. The available items and the detail
  * of each one live in the inventory tab.
  */
@@ -41,9 +37,9 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
   ],
   template: `
     <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
-    <generic-card>
+    <generic-card [stack]="true">
       <section class="panel" aria-labelledby="wallet-inventory-title">
-        <header class="head">
+        <header>
           <div class="title-row">
             <h2 id="wallet-inventory-title" class="title">
               <generic-icon name="bag" [size]="18" />
@@ -51,9 +47,6 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
             </h2>
             <app-help-hint [topic]="help.items" />
           </div>
-          <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
-            {{ 'accounting.panel.items' | t: { count: totalItems() } }}
-          </generic-badge>
         </header>
 
         <div class="block">
@@ -74,9 +67,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                   >
                     {{ row.section.labelKey | t }}
                   </generic-badge>
-                  <small>
-                    {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
-                  </small>
+                  <small>{{ row.section.descriptionKey | t }}</small>
                 </div>
                 <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
                      button when filled) and generic-item-tile a pressable tile; this glance only
@@ -84,9 +75,13 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                 <div class="bag-slots">
                   @for (cell of row.cells; track $index) {
                     @if (cell.item; as item) {
-                      <div class="tpi-slot tpi-filled" role="img" [attr.aria-label]="cell.label">
+                      <div
+                        class="tpi-slot tpi-filled glow"
+                        role="img"
+                        [attr.data-glow]="cell.glow"
+                        [attr.aria-label]="cell.label"
+                      >
                         <generic-item-icon
-                          [class.spare]="cell.spare"
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
                           [size]="36"
@@ -137,16 +132,10 @@ export class WalletInventoryPanelComponent {
   /** A computed so the row preferences are only read again when the course changes. */
   private readonly courseId = computed(() => this.course().courseId);
 
-  /** Every unit the student owns in the course, in any state but consumed. */
-  protected readonly totalItems = computed(() => {
-    const { unlockedItems, equippedItems, reservedItems } = this.course();
-    return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
-  });
-
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (same row
-   * preferences), so a free slot shows as free and every equipped unit as its item, greyed out
-   * when it is a spare, as the inventory marks it.
+   * preferences), so a free slot shows as free and every equipped unit as its item, glowing in
+   * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
     const { equippedItems } = this.course();
@@ -155,10 +144,9 @@ export class WalletInventoryPanelComponent {
     for (const item of equippedItems) {
       for (const id of unitIds(item)) byUnit.set(id, item);
     }
-    const spare = spareUnits(layout, byUnit);
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = this.sectionOfScope(row);
+      const section = sectionOfScope(row);
       return {
         row,
         section,
@@ -167,24 +155,11 @@ export class WalletInventoryPanelComponent {
         }),
         cells: layout[row].map(id => {
           const item = id === null ? null : (byUnit.get(id) ?? null);
-          const isSpare = id !== null && spare.has(id);
-          const name = item?.name ?? '';
-          const label = isSpare
-            ? this.i18n.t('accounting.inventory.spareSlot', { slot: name })
-            : name;
-          return { item, spare: isSpare, label };
+          return { item, label: item?.name ?? '', glow: item ? tileScope(item.scope) : null };
         }),
       };
     });
   });
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
-
-  /** How a scope is named; an unknown scope reads as the last, "other" one. */
-  private sectionOfScope(scope: string): ItemScopeSection {
-    return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
-      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
-    );
-  }
 }

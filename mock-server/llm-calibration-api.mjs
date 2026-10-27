@@ -495,14 +495,21 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     })),
     created_at: version.created_at,
   });
-  const detail = version => ({ ...summary(version), cases: structuredClone(version.cases) });
+  const detail = version => ({
+    ...summary(version),
+    cases: structuredClone(version.cases),
+    prepared_for_rubric_version_id: version.prepared_for_rubric_version_id ?? null,
+    prepared_dimension_keys: version.prepared_dimension_keys ?? null,
+  });
   const findSet = (state, id) => state.goldenSets.find(item => item.id === id);
 
-  function validScores(scores) {
-    return DIMENSIONS.every(
-      key => Number.isInteger(scores?.[key]) && scores[key] >= 0 && scores[key] <= 100,
-    );
+  const inRange = value => Number.isInteger(value) && value >= 0 && value <= 100;
+  function validScores(scores, keys = DIMENSIONS) {
+    return keys.every(key => inRange(scores?.[key])) && Object.values(scores ?? {}).every(inRange);
   }
+  // A Golden Set derived for a rubric pack is scored on the pack's keys, like llm-service.
+  const caseKeys = version =>
+    version?.prepared_dimension_keys?.length ? version.prepared_dimension_keys : DIMENSIONS;
 
   // ---- Institutional golden set (OpenAPI 4.19.0): platform scope, no course owner ------------
   // The published base every course copies starts here; the admin versions it from the Backoffice.
@@ -807,7 +814,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         );
       if (version.cases.length >= 5)
         return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
-      if (!validScores(req.body?.reference_scores))
+      if (!validScores(req.body?.reference_scores, caseKeys(version)))
         return problem(
           res,
           400,
@@ -848,7 +855,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
           'conflict',
           'El caso sólo puede editarse en un Golden Set borrador del curso',
         );
-      if (!validScores(req.body?.reference_scores))
+      if (!validScores(req.body?.reference_scores, caseKeys(version)))
         return problem(
           res,
           400,

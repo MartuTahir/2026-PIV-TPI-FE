@@ -442,6 +442,28 @@ describe('AccountingPageComponent', () => {
       expect(crumbText(host)).toContain('Movimientos');
     });
 
+    it('starts the full list of movements at the top, not at the scroll of the wallet', async () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      try {
+        const { harness } = await open(`/accounting?course=${first.courseId}`);
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        await harness.navigateByUrl(`/accounting/movements?course=${first.courseId}`);
+
+        expect(scrollTo.mock.calls as unknown[][]).toEqual([[{ top: 0 }]]);
+      } finally {
+        scrollTo.mockRestore();
+      }
+    });
+
+    it('lets the pointer through the unseen title to the way back that shares its cell', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}`);
+      const title = host.querySelector<HTMLElement>('.title-slot generic-title');
+
+      expect(title?.classList).toContain('unseen');
+      expect(getComputedStyle(title!).pointerEvents).toBe('none');
+    });
+
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
@@ -487,6 +509,15 @@ describe('AccountingPageComponent', () => {
       const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
 
       expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
+    });
+
+    it('has a button beside the title of the latest auctions to the active auctions of its course in the Mercado', async () => {
+      const { host } = await open(`/accounting?course=${first.courseId}`);
+      const [auctions] = Array.from(host.querySelectorAll('generic-section-card'));
+      const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
+
+      expect(link?.textContent?.trim()).toBe('Ver subastas activas');
+      expect(link?.getAttribute('href')).toBe(`/marketplace/course/${first.courseId}/auctions`);
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {

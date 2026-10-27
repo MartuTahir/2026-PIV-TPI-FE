@@ -1,0 +1,65 @@
+<div class="criteria-panel">
+  <p class="intro">{{ 'rubricAuthoring.style.dialog.intro' | t }}</p>
+
+  @if (blocked()) {
+    <generic-callout
+      tone="warning"
+      [live]="false"
+      [title]="'rubricAuthoring.style.blockedTitle' | t"
+    >
+      <p class="callout-text">
+        {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeight() } }}
+      </p>
+    </generic-callout>
+  }
+
+  @for (group of groups(); track group.id) {
+    <section class="group" [attr.aria-labelledby]="'style-group-' + group.id">
+      <h3 class="group-title" [id]="'style-group-' + group.id">
+        {{ 'rubricAuthoring.style.groups.' + group.id + '.title' | t }}
+      </h3>
+      <p class="group-hint">{{ 'rubricAuthoring.style.groups.' + group.id + '.hint' | t }}</p>
+
+      <ul class="criteria">
+        @for (check of group.checks; track check) {
+          <li class="criterion">
+            <generic-checkbox
+              [label]="'rubricAuthoring.style.criteria.' + check + '.title' | t"
+              [description]="'rubricAuthoring.style.criteria.' + check + '.description' | t"
+              [checked]="isActive(check)"
+              [disabled]="disabled()"
+              (checkedChange)="toggle(check, $event)"
+            />
+            <p class="penalty">
+              {{ 'rubricAuthoring.style.criteria.' + check + '.penalty' | t }}
+            </p>
+            <div class="examples">
+              <figure class="example">
+                <figcaption class="example-caption">
+                  {{ 'rubricAuthoring.style.avoid' | t }}
+                </figcaption>
+                <generic-code-block
+                  [code]="'rubricAuthoring.style.criteria.' + check + '.bad' | t"
+                  language="java"
+                  [showCopyButton]="false"
+                />
+              </figure>
+              <figure class="example">
+                <figcaption class="example-caption">
+                  {{ 'rubricAuthoring.style.prefer' | t }}
+                </figcaption>
+                <generic-code-block
+                  [code]="'rubricAuthoring.style.criteria.' + check + '.good' | t"
+                  language="java"
+                  [showCopyButton]="false"
+                />
+              </figure>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <p class="note">{{ 'rubricAuthoring.style.note' | t }}</p>
+</div>

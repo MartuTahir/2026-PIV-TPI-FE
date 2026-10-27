@@ -237,6 +237,8 @@ export class CohortParametersEditorComponent {
   readonly error = input<string | null>(null);
   readonly readOnly = input(false);
   readonly saving = input(false);
+  /** Incremented by the page after a successful save or restore so this drawer can close. */
+  readonly mutationSuccessVersion = input(0);
   readonly saveRequested = output<CohortParametersPatchRequest>();
   readonly restoreRequested = output<string>();
   readonly retryRequested = output<void>();
@@ -249,7 +251,15 @@ export class CohortParametersEditorComponent {
   private readonly editSource = computed<ParameterValueSource>(() => {
     const key = this.selectedKey();
     const parameter = key ? this.configuration()?.parameters[key] : undefined;
-    return { key: key ?? '', value: parameter?.value };
+    const name = parameter?.name?.trim();
+    return {
+      key: key ?? '',
+      value: parameter?.value,
+      name: name === undefined || name === '' ? (key ?? '') : name,
+      isDynamic: key !== null && !key.startsWith('PAR-') && !key.startsWith('SYS-'),
+      valueType: parameter?.valueType,
+      constraints: parameter?.constraints,
+    };
   });
   readonly valueDraft: ParameterValueDraft = createParameterValueDraft(
     this.editSource,
@@ -284,6 +294,9 @@ export class CohortParametersEditorComponent {
       this.selectedKey();
       this.showDraftErrors.set(false);
       this.saveError.set('');
+    });
+    effect(() => {
+      if (this.mutationSuccessVersion() > 0) this.selectedKey.set(null);
     });
   }
 
@@ -372,7 +385,7 @@ export class CohortParametersEditorComponent {
     const parameter = this.selectedParameter();
     if (!key || !parameter || this.readOnly()) return;
     this.showDraftErrors.set(true);
-    if (this.valueDraft.valueError() || this.valueDraft.extrasError()) return;
+    if (this.valueDraft.hasValueError() || this.valueDraft.extrasError()) return;
     this.saveError.set('');
     this.saveRequested.emit({ parameters: { [key]: this.valueDraft.finalValue() } });
   }

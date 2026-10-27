@@ -2,7 +2,9 @@ import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
@@ -34,6 +36,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -42,6 +45,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
  */
 function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
   return {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
@@ -73,6 +77,7 @@ function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
 
 async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
   const mockWorld3d = {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     setView: vi.fn(),
     applyTheme: vi.fn(),
@@ -196,6 +201,7 @@ describe('PlayComponent', () => {
     init: MockInstance;
   }> {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -322,6 +328,7 @@ describe('PlayComponent', () => {
 
   it('says that the challenge is opening while the attempt service is busy', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -498,6 +505,7 @@ describe('PlayComponent', () => {
 
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -553,6 +561,7 @@ describe('PlayComponent', () => {
 
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -610,6 +619,7 @@ describe('PlayComponent', () => {
 
   it('rebuilds the world when the biome input changes (component input binding)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -670,6 +680,7 @@ describe('PlayComponent', () => {
 
   it('retries a failed world build in place without reloading the document', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi
         .fn()
         .mockRejectedValueOnce(new Error('WebGL context lost'))
@@ -731,6 +742,7 @@ describe('PlayComponent', () => {
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -810,6 +822,7 @@ describe('PlayComponent', () => {
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -890,6 +903,15 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
+    // With the contents list open the box makes room for it instead of covering it
+    const talkHost = (): Element => el.querySelector('app-npc-dialogue')!;
+    component.contentsOpen.set(false);
+    fixture.detectChanges();
+    expect(talkHost().classList).not.toContain('hud-dialogue-beside-contents');
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(talkHost().classList).toContain('hud-dialogue-beside-contents');
+
     // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
@@ -906,6 +928,7 @@ describe('PlayComponent', () => {
 
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -963,6 +986,7 @@ describe('PlayComponent', () => {
 
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1028,6 +1052,7 @@ describe('PlayComponent', () => {
 
   it('the way back from the world points to My courses, not to the 3D city', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1085,6 +1110,7 @@ describe('PlayComponent', () => {
 
   it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1146,6 +1172,7 @@ describe('PlayComponent', () => {
 
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -1267,6 +1294,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -1464,8 +1492,8 @@ describe('PlayComponent', () => {
       accessUrlExpiresAt: '2099-01-01T00:00:00Z',
     });
 
-    function externalLinks(html: HTMLElement): string[] {
-      return Array.from(html.querySelectorAll('a[target="_blank"]')).map(
+    function materialLinks(html: HTMLElement): string[] {
+      return Array.from(html.querySelectorAll('app-material-access a[href]')).map(
         link => link.getAttribute('href') ?? '',
       );
     }
@@ -1493,13 +1521,13 @@ describe('PlayComponent', () => {
 
       // The card has a single action, "Leer"; the material opens from the reading panel (T-33.4).
       expect(card.textContent).toContain('Leer');
-      expect(externalLinks(card)).toEqual([]);
+      expect(materialLinks(card)).toEqual([]);
 
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
       expect(html.textContent).toContain('Guía de Courses');
-      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      expect(materialLinks(html)).toEqual(['https://files.example/courses-guide']);
       expect(html.innerHTML).not.toContain('local.example');
     });
 
@@ -1510,7 +1538,7 @@ describe('PlayComponent', () => {
 
       expect(html.textContent).toContain('Pendiente');
       expect(html.querySelector('app-material-access section')).toBeNull();
-      expect(externalLinks(html)).toEqual([]);
+      expect(materialLinks(html)).toEqual([]);
     });
 
     it('does not break on a material the front does not know', async () => {
@@ -1538,7 +1566,7 @@ describe('PlayComponent', () => {
       );
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
@@ -1584,7 +1612,7 @@ describe('PlayComponent', () => {
         const fixture = await openSection('u1', slowRenewalAdapter(release, state));
         const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
         state.armed = true;
-        html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+        html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
         fixture.detectChanges();
         await settle();
         return { fixture, html };
@@ -1595,7 +1623,7 @@ describe('PlayComponent', () => {
         const release = new Subject<void>();
         const { fixture, html } = await startRenewal(release);
 
-        expect(html.querySelector('a[target="_blank"]')).not.toBeNull();
+        expect(html.querySelector('app-material-access a[href]')).not.toBeNull();
 
         release.next();
         await settle();
@@ -1638,7 +1666,7 @@ describe('PlayComponent', () => {
       const fixture = await openSection('u1', adapterServing([expired]));
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
@@ -1722,6 +1750,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
@@ -1884,6 +1913,9 @@ describe('PlayComponent', () => {
       await settle();
 
       expect(goToNode).toHaveBeenCalledWith('u1-a1');
+      expect(
+        fixture.debugElement.injector.get(World3dService).setSelectedNode,
+      ).toHaveBeenCalledWith('u1-a1');
     });
 
     it('takes the character to a challenge too, not only to chests', async () => {
@@ -1997,7 +2029,13 @@ describe('PlayComponent', () => {
       // Its tooltip opens toward the inside of the panel, which clips what leaves it.
       close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(heading.querySelector('[role="tooltip"]')?.classList).toContain('pos-left');
+      // The bubble lives in the CDK overlay and its side is resolved from real geometry (jsdom has
+      // none), so the requested side is what the page controls.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === heading.lastElementChild);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
+      expect(tooltipOf(close)).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2045,6 +2083,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -2065,6 +2104,7 @@ describe('PlayComponent', () => {
               {
                 provide: DungeonShop3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   resize: vi.fn(),
                   destroy: vi.fn(),
@@ -2467,7 +2507,12 @@ describe('PlayComponent', () => {
       tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(tip.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
+      // The side the bubble ends on is resolved by the CDK from real geometry, which jsdom lacks.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === tip);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('bottom');
+      expect(tooltipOf(tip)).not.toBeNull();
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
@@ -3239,6 +3284,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
   describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
     it('opens RoadmapStore with roadmapId from query param and computes unitQuery', async () => {
       const mockWorld3d = {
+        setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
         setView: vi.fn(),
         applyTheme: vi.fn(),
@@ -3303,6 +3349,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
     it('defaults to primary roadmap (null) when ?roadmap is absent', async () => {
       const mockWorld3d = {
+        setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
         setView: vi.fn(),
         applyTheme: vi.fn(),

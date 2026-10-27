@@ -181,7 +181,7 @@ function scrollBehavior(): ScrollBehavior {
 })
 export class CohortGradeBreakdownComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly regional = inject(RegionalFormatService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -393,15 +393,11 @@ export class CohortGradeBreakdownComponent {
     };
   }
 
-  /** Submission date and time of the attempt, with the system format and time zone; null when unknown. */
+  /** Submission date and time of the attempt, in the platform format (SYS-02/03/04); null when unknown. */
   private formatSubmittedAt(submittedAt: string | null): string | null {
-    if (!submittedAt) {
+    if (!submittedAt || Number.isNaN(new Date(submittedAt).getTime())) {
       return null;
     }
-    const submitted = new Date(submittedAt);
-    if (Number.isNaN(submitted.getTime())) {
-      return null;
-    }
-    return this.regional.dateTime(submitted);
+    return this.regionalFormat.dateTime(submittedAt);
   }
 }

@@ -76,7 +76,10 @@ export class LevelHudComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly xpFormat = computed(
-    () => new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR'),
+    () =>
+      new Intl.NumberFormat(
+        this.i18n.lang() === 'en' ? 'en-US' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
+      ),
   );
 
   protected readonly fallbackXp = computed(() => {

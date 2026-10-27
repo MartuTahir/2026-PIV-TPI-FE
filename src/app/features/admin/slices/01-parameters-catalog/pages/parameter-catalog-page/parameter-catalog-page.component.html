@@ -73,17 +73,14 @@
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
               </generic-badge>
             }
-            @if (row['origin'] === 'MANUAL') {
+            @if (row.dynamic && row['origin'] === 'MANUAL') {
               <generic-badge tone="neutral" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.noMicroBadge' | t }}
               </generic-badge>
             }
             @if (row['readiness'] === 'PLANNED') {
               <generic-badge tone="gold" size="sm">
-                {{
-                  'admin.backoffice.parameters.catalog.plannedBadge'
-                    | t: { micro: row['ownerMicroservice'] || '' }
-                }}
+                {{ row['plannedLabel'] }}
               </generic-badge>
             }
             @if (row['drift']) {
@@ -139,8 +136,11 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
+    defaultClassification="COURSE"
+    [lockClassification]="true"
     [(ownerMicroservice)]="capabilityOwner"
     [capabilities]="capabilities()"
+    [catalogVersion]="capabilityCatalogVersion()"
     [rejectedCapabilities]="rejectedCapabilities()"
     [capabilitiesLoading]="capabilitiesLoading()"
     [capabilitiesFailed]="capabilitiesFailed()"

@@ -42,7 +42,8 @@ export interface DiscordBotInviteResponse {
 /** Discord OAuth return after the professor invited the bot. */
 export interface DiscordBotCallbackRequest {
   readonly state: string;
-  readonly guild_id: string;
+  readonly code: string;
+  readonly guild_id?: string | null;
 }
 
 export interface DiscordGuildChannelView {

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import {
   GenericAvatar,
@@ -12,6 +20,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPanelTab, PanelPersonRow } from '../../data-access/chat-panel.models';
+import { ChatPeopleNamesService } from '../../data-access/chat-people-names.service';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { PanelRow } from '../../data-access/chat-panel.logic';
@@ -71,6 +80,7 @@ export class ChatPanelListComponent {
   readonly retry = output<void>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly peopleNames = inject(ChatPeopleNamesService);
 
   private readonly groupRoomLabel = this.i18n.translate('chat.panel.groupRoom');
   private readonly unknownPersonLabel = this.i18n.translate('chat.panel.unknownPerson');
@@ -122,6 +132,16 @@ export class ChatPanelListComponent {
     return statusFor(this.presence(), userId);
   }
 
+  constructor() {
+    // Rows whose counterpart the course roster does not name ask the chat directory instead.
+    effect(() => {
+      const ids = this.individualRows().flatMap(row =>
+        !row.isGroup && row.peerId && isPlaceholderPersonName(row.title ?? '') ? [row.peerId] : [],
+      );
+      this.peopleNames.request(ids);
+    });
+  }
+
   /** Label of a role, shown under the person's name. */
   protected readonly roleLabelKey = chatRoleLabelKey;
 
@@ -137,6 +157,8 @@ export class ChatPanelListComponent {
     if (row.isGroup) {
       return row.title ?? this.groupRoomLabel();
     }
-    return row.title ?? this.unknownPersonLabel();
+    if (row.title && !isPlaceholderPersonName(row.title)) return row.title;
+    const known = row.peerId ? this.peopleNames.nameOf(row.peerId) : null;
+    return known ?? row.title ?? this.unknownPersonLabel();
   }
 }

@@ -201,7 +201,7 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Desafío teórico');
     expect(text).toContain('Disponible');
     expect(text).toContain('Ejercicio');
-    expect(text).toContain('Completado');
+    expect(text).toContain('Aprobado');
     expect(text).not.toContain('Motivo');
   });
 
@@ -383,7 +383,9 @@ describe('UnitNodeListComponent', () => {
 
       expect(items).toHaveLength(3);
       for (const item of items) {
-        expect(item.textContent).toMatch(/Leído|Pendiente|Disponible|Completado|Fallido|Bloqueado/);
+        expect(item.textContent).toMatch(
+          /Leído|Pendiente|Disponible|Completado|Aprobado|Fallido|Rehacer|Para corregir|Visto|Bloqueado/,
+        );
       }
     });
 

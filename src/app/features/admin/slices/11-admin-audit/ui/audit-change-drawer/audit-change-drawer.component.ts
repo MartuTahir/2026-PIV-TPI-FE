@@ -24,6 +24,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { auditReasonLabel } from '../../data-access/audit-diff.labels';
 import { hasChange } from '../../data-access/audit-diff.view';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
@@ -176,10 +177,16 @@ export class AuditChangeDrawerComponent {
     return entry !== null && hasChange(entry);
   });
 
-  /** Reason the ADMIN typed for the change, when the backend recorded one. */
+  /**
+   * Reason of the change, when the backend recorded one. The ones the backend writes itself come
+   * translated; a reason an ADMIN typed is shown as typed.
+   */
   readonly reason = computed(() => {
+    this.i18n.lang();
     const reason = this.entry()?.payload?.['reason'];
-    return typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null;
+    return typeof reason === 'string' && reason.trim() !== ''
+      ? auditReasonLabel(this.i18n, reason.trim())
+      : null;
   });
 
   /**

@@ -15,6 +15,7 @@ import {
   importFailureOf,
   importFileProblem,
   normalizeImportResult,
+  questionImportSource,
   rowReasonKey,
 } from './question-file-import.models';
 import {
@@ -35,6 +36,16 @@ const IMPORT_ROW_RULES = [
   'item_import.number.ambiguous',
   'item_import.cell.error',
   'item_import.row.rejected',
+  // HU109: what the bank cannot represent as Moodle has it, and a question the format cannot read.
+  'item_import.moodle.multiple_correct',
+  'item_import.moodle.multiple_answer_mode',
+  'item_import.moodle.partial_credit',
+  'item_import.moodle.multiple_numeric',
+  'item_import.moodle.embedded_file',
+  'item_import.moodle.case_sensitive',
+  'item_import.moodle.wildcard',
+  'item_import.moodle.malformed',
+  'item_import.gift.malformed',
 ];
 
 /** A file of the given name and size, without reading anything from disk. */
@@ -91,13 +102,50 @@ describe('HU108 - question file import rules', () => {
     ['PREGUNTAS.CSV', 10, undefined],
     ['preguntas.xlsx', 10, undefined],
     ['PREGUNTAS.XLSX', 10, undefined],
+    ['respaldo.json', 10, undefined],
+    ['RESPALDO.JSON', 10, undefined],
+    ['banco.xml', 10, undefined],
+    ['banco.gift', 10, undefined],
+    ['banco.txt', 10, undefined],
+    ['BANCO.GIFT', 10, undefined],
     ['preguntas.xls', 10, 'extension'],
+    ['preguntas.docx', 10, 'extension'],
     ['preguntas', 10, 'extension'],
     ['vacio.csv', 0, 'empty'],
     ['grande.csv', QUESTION_IMPORT_MAX_BYTES + 1, 'size'],
     ['justo.csv', QUESTION_IMPORT_MAX_BYTES, undefined],
   ])('checks %s (%i bytes) before sending: %s', (name, size, expected) => {
     expect(importFileProblem(fileOf(name, size))).toBe(expected);
+  });
+
+  it('HU109 CA7 - keeps the Moodle name of a question, and leaves it out in a spreadsheet', () => {
+    const result = normalizeImportResult({
+      errors: [
+        {
+          rowNumber: 2,
+          field: 'criterion.correct_index',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'item_import.moodle.multiple_correct' },
+          questionName: 'Pila LIFO',
+        },
+        { rowNumber: 3, field: 'type', code: 'VALIDATION_INVALID_VALUE', questionName: null },
+        { rowNumber: 4, field: 'type', code: 'VALIDATION_INVALID_VALUE', questionName: '  ' },
+      ],
+    });
+
+    expect(result.errors[0].questionName).toBe('Pila LIFO');
+    expect('questionName' in result.errors[1]).toBe(false);
+    expect('questionName' in result.errors[2]).toBe(false);
+  });
+
+  it.each([
+    ['banco.xml', 'moodle'],
+    ['banco.gift', 'moodle'],
+    ['Exportado de Moodle.TXT', 'moodle'],
+    ['preguntas.csv', 'sheet'],
+    ['preguntas.xlsx', 'sheet'],
+  ] as const)('HU109 - reads %s as a %s import', (name, source) => {
+    expect(questionImportSource(name)).toBe(source);
   });
 
   it.each([
@@ -252,6 +300,14 @@ describe('HU108 - question file import wire contract', () => {
           field: 'correct_option',
           code: 'VALIDATION_REQUIRED',
           params: { rule: 'item.criterion.multiple_choice.correct_index_required' },
+          question_name: null,
+        },
+        {
+          row_number: 5,
+          field: 'criterion.correct_index',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'item_import.moodle.multiple_correct' },
+          question_name: 'Pila LIFO',
         },
       ],
     });
@@ -269,6 +325,13 @@ describe('HU108 - question file import wire contract', () => {
           field: 'correct_option',
           code: 'VALIDATION_REQUIRED',
           rule: 'item.criterion.multiple_choice.correct_index_required',
+        },
+        {
+          rowNumber: 5,
+          field: 'criterion.correct_index',
+          code: 'VALIDATION_INVALID_VALUE',
+          rule: 'item_import.moodle.multiple_correct',
+          questionName: 'Pila LIFO',
         },
       ],
     });

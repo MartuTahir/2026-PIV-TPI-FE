@@ -83,71 +83,218 @@
     </section>
 
     <div class="grid">
-      <generic-card padding="md">
-        <section
-          aria-labelledby="attention-title"
-          [attr.aria-busy]="attentionState() === 'loading'"
-        >
-          <div class="panel-head">
-            <div class="title-row">
-              <h3 id="attention-title">{{ 'admin.backoffice.home.attention.title' | t }}</h3>
-              <app-help-hint [topic]="help.attentionQueue" />
+      <div class="left-stack">
+        <generic-card padding="md">
+          <section
+            aria-labelledby="attention-title"
+            [attr.aria-busy]="attentionState() === 'loading'"
+          >
+            <div class="panel-head">
+              <div class="title-row">
+                <h3 id="attention-title">{{ 'admin.backoffice.home.attention.title' | t }}</h3>
+                <app-help-hint [topic]="help.attentionQueue" />
+              </div>
+              <span class="meta">{{ 'admin.backoffice.home.attention.sub' | t }}</span>
             </div>
-            <span class="meta">{{ 'admin.backoffice.home.attention.sub' | t }}</span>
-          </div>
-          @switch (attentionState()) {
-            @case ('loading') {
-              <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
-            }
-            @case ('error') {
-              <ng-container
-                *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
-              />
-            }
-            @default {
-              <app-attention-queue [items]="attention().items" [hidden]="attention().hidden" />
-            }
-          }
-        </section>
-
-        <section class="changes" aria-labelledby="changes-title">
-          <div class="panel-head">
-            <div class="title-row">
-              <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-              <app-help-hint [topic]="help.recentChanges" />
-            </div>
-            <a genericButton variant="secondary" size="sm" routerLink="/admin/audit">
-              {{ 'admin.backoffice.home.changes.link' | t }}
-            </a>
-          </div>
-          @switch (changesState()) {
-            @case ('loading') {
-              <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-            }
-            @case ('error') {
-              <ng-container
-                *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
-              />
-            }
-            @default {
-              @if (recentChanges().length === 0) {
-                <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
-              } @else {
-                <ul class="feed">
-                  @for (entry of recentChanges(); track entry.eventId) {
-                    <li>
-                      <time [attr.datetime]="entry.occurredAt">
-                        {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
-                      </time>
-                      <span>{{ entry.label }}</span>
-                    </li>
-                  }
-                </ul>
+            @switch (attentionState()) {
+              @case ('loading') {
+                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
+              }
+              @case ('error') {
+                <ng-container
+                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
+                />
+              }
+              @default {
+                <app-attention-queue [items]="attention().items" [hidden]="attention().hidden" />
               }
             }
-          }
-        </section>
-      </generic-card>
+          </section>
+
+          <section class="changes" aria-labelledby="changes-title">
+            <div class="panel-head">
+              <div class="title-row">
+                <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+                <app-help-hint [topic]="help.recentChanges" />
+              </div>
+              <a genericButton variant="secondary" size="sm" routerLink="/admin/audit">
+                {{ 'admin.backoffice.home.changes.link' | t }}
+              </a>
+            </div>
+            @switch (changesState()) {
+              @case ('loading') {
+                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+              }
+              @case ('error') {
+                <ng-container
+                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+                />
+              }
+              @default {
+                @if (recentChanges().length === 0) {
+                  <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+                } @else {
+                  <ul class="feed">
+                    @for (entry of recentChanges(); track entry.eventId) {
+                      <li>
+                        <time [attr.datetime]="entry.occurredAt">
+                          {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
+                        </time>
+                        <span>{{ entry.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            }
+          </section>
+        </generic-card>
+
+        <generic-card padding="md">
+          <section class="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-title">
+            <div class="panel-head">
+              <div>
+                <h3 id="dashboard-shortcuts-title">
+                  {{ 'admin.backoffice.home.dashboards.title' | t }}
+                </h3>
+                <p class="meta dashboard-subtitle">
+                  {{ 'admin.backoffice.home.dashboards.subtitle' | t }}
+                </p>
+              </div>
+              <a genericButton variant="secondary" size="sm" routerLink="/admin/dashboards">
+                {{ 'admin.backoffice.home.dashboards.all' | t }}
+              </a>
+            </div>
+
+            <nav [attr.aria-label]="'admin.backoffice.home.dashboards.title' | t">
+              <ul class="dashboard-grid">
+                <li>
+                  <a
+                    class="dashboard-shortcut"
+                    aria-labelledby="dashboard-users-title"
+                    routerLink="/admin/dashboards"
+                    [queryParams]="{ tab: 'users' }"
+                  >
+                    <generic-card class="dashboard-tile" padding="sm">
+                      <div class="dashboard-tile-content">
+                        <div class="dashboard-tile-head">
+                          <span class="dashboard-icon" aria-hidden="true">
+                            <generic-icon name="users" [size]="22" />
+                          </span>
+                          <span class="dashboard-tile-title">
+                            <h4 id="dashboard-users-title" class="dashboard-name">
+                              {{ 'admin.dashboards.tabs.users' | t }}
+                            </h4>
+                          </span>
+                        </div>
+                        <div
+                          class="dashboard-preview dashboard-preview-chart-only"
+                          [attr.aria-busy]="dashboardUserPreviewState() === 'loading'"
+                        >
+                          @if (dashboardUserPreviewState() === 'loading') {
+                            <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 2 }" />
+                          } @else if (dashboardUserPoints().length > 0) {
+                            <generic-chart
+                              type="donut"
+                              [data]="dashboardUserPoints()"
+                              [height]="112"
+                              aria-hidden="true"
+                            />
+                          } @else {
+                            <p class="preview-empty">
+                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
+                            </p>
+                          }
+                        </div>
+                        <span class="dashboard-action">
+                          {{ 'admin.backoffice.home.dashboards.view' | t }}
+                          <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+                        </span>
+                      </div>
+                    </generic-card>
+                  </a>
+                </li>
+
+                <li>
+                  <a
+                    class="dashboard-shortcut"
+                    aria-labelledby="dashboard-courses-title"
+                    routerLink="/admin/dashboards"
+                    [queryParams]="{ tab: 'courses' }"
+                  >
+                    <generic-card class="dashboard-tile" padding="sm">
+                      <div class="dashboard-tile-content">
+                        <div class="dashboard-tile-head">
+                          <span class="dashboard-icon" aria-hidden="true">
+                            <generic-icon name="book" [size]="22" />
+                          </span>
+                          <span class="dashboard-tile-title">
+                            <h4 id="dashboard-courses-title" class="dashboard-name">
+                              {{ 'admin.dashboards.tabs.courses' | t }}
+                            </h4>
+                          </span>
+                        </div>
+                        <div
+                          class="dashboard-preview dashboard-preview-chart-only"
+                          [attr.aria-busy]="dashboardCoursePreviewState() === 'loading'"
+                        >
+                          @if (dashboardCoursePreviewState() === 'loading') {
+                            <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 2 }" />
+                          } @else if (dashboardCoursePoints().length > 0) {
+                            <generic-chart
+                              type="bar"
+                              [data]="dashboardCoursePoints()"
+                              [height]="112"
+                              [showValues]="true"
+                              aria-hidden="true"
+                            />
+                          } @else {
+                            <p class="preview-empty">
+                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
+                            </p>
+                          }
+                        </div>
+                        <span class="dashboard-action">
+                          {{ 'admin.backoffice.home.dashboards.view' | t }}
+                          <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+                        </span>
+                      </div>
+                    </generic-card>
+                  </a>
+                </li>
+
+                <li>
+                  <a
+                    class="dashboard-shortcut"
+                    aria-labelledby="dashboard-accounting-title"
+                    routerLink="/admin/dashboards"
+                    [queryParams]="{ tab: 'accounting' }"
+                  >
+                    <generic-card class="dashboard-tile" padding="sm">
+                      <div class="dashboard-tile-content">
+                        <div class="dashboard-tile-head">
+                          <span class="dashboard-icon" aria-hidden="true">
+                            <generic-icon name="calculator" [size]="22" />
+                          </span>
+                          <span class="dashboard-tile-title">
+                            <h4 id="dashboard-accounting-title" class="dashboard-name">
+                              {{ 'admin.dashboards.tabs.accounting' | t }}
+                            </h4>
+                          </span>
+                        </div>
+                        <span class="dashboard-action">
+                          {{ 'admin.backoffice.home.dashboards.view' | t }}
+                          <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+                        </span>
+                      </div>
+                    </generic-card>
+                  </a>
+                </li>
+              </ul>
+            </nav>
+          </section>
+        </generic-card>
+      </div>
 
       <div class="stack">
         <generic-card padding="md">
@@ -160,11 +307,8 @@
               <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
-              @if (selectedCourse() && riskState() === 'ready') {
-                <span class="meta sub">{{ riskCaption() }}</span>
-                @if (riskFacts()) {
-                  <span class="meta sub">{{ riskFacts() }}</span>
-                }
+              @if (selectedCourse() && riskState() === 'ready' && riskFacts()) {
+                <span class="meta sub">{{ riskFacts() }}</span>
               }
             </div>
             @if (!selectedCourse()) {

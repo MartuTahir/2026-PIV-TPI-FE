@@ -5,7 +5,10 @@ import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuctionListItem } from './auction-manage.models';
 import {
   AUCTION_OPEN_NOW_AVAILABLE,
+  auctionActionsFor,
+  auctionIsOver,
   auctionLotSummary,
+  auctionMenuItems,
   auctionStatusFamily,
   auctionStatusGroup,
   compareAuctionsBySchedule,
@@ -31,6 +34,14 @@ function auction(partial: Partial<AuctionListItem>): AuctionListItem {
 }
 
 describe('auction-manage-view', () => {
+  it('counts the ended and the cancelled auctions as over', () => {
+    expect(auctionIsOver('ENDED')).toBe(true);
+    expect(auctionIsOver('CANCELLED')).toBe(true);
+    expect(auctionIsOver('DRAFT')).toBe(false);
+    expect(auctionIsOver('SCHEDULED')).toBe(false);
+    expect(auctionIsOver('OPEN')).toBe(false);
+  });
+
   it('groups the settlement steps with the closed and deserted auctions as ended', () => {
     expect(auctionStatusGroup('DRAFT')).toBe('DRAFT');
     expect(auctionStatusGroup('SCHEDULED')).toBe('SCHEDULED');
@@ -154,6 +165,20 @@ describe('auction-manage-view', () => {
       i18n = TestBed.inject(I18nPort);
     });
 
+    it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
+      const stored = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', iconShape: 4, iconVariant: 'amber' } }),
+      );
+      const legacy = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', configuration: { charges: 2 } } }),
+      );
+
+      expect(stored.itemIcon).toEqual({ shape: 4, variant: 'amber' });
+      expect(legacy.itemIcon).toEqual({ shape: 2, variant: 'default' });
+    });
+
     it('says a duration in days and hours', () => {
       expect(formatAuctionDuration(i18n, 1440)).toBe('1 día');
       expect(formatAuctionDuration(i18n, 4320)).toBe('3 días');
@@ -176,6 +201,31 @@ describe('auction-manage-view', () => {
       expect(actions('OPEN')).toEqual(['canCancel']);
       expect(actions('CLOSED')).toEqual([]);
       expect(actions('CANCELLED')).toEqual([]);
+    });
+
+    it('gives the card and the row the same buttons and menu for each state', () => {
+      const of = (status: AuctionListItem['status'], readOnly = false): object =>
+        auctionActionsFor(toAuctionCardView(i18n, auction({ status })), readOnly);
+
+      expect(of('DRAFT')).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
+      expect(of('SCHEDULED')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
+      expect(of('OPEN')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
+      expect(of('CLOSED')).toEqual({ buttons: ['detail'], menu: [] });
+      expect(of('CANCELLED')).toEqual({ buttons: ['detail'], menu: [] });
+      // A read-only professor only opens the detail, even of a draft.
+      expect(of('DRAFT', true)).toEqual({ buttons: ['detail'], menu: [] });
+      // Once tpi-market can open a draft right away, "Abrir ahora" comes first.
+      expect(
+        auctionActionsFor({ canOpenNow: true, canSchedule: true, canCancel: false }, false),
+      ).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
+    });
+
+    it('names the menu entries, the discard one as destructive', () => {
+      expect(auctionMenuItems(i18n, ['edit', 'discard'])).toEqual([
+        { id: 'edit', label: 'Editar' },
+        { id: 'discard', label: 'Descartar borrador', danger: true },
+      ]);
+      expect(auctionMenuItems(i18n, [])).toEqual([]);
     });
 
     it('hides the bids of a blind auction until it ends', () => {
@@ -258,10 +308,14 @@ describe('auction-manage-view', () => {
         i18n,
         auction({ mode: 'VISIBLE', baseAmount: 1200, minIncrement: 50 }),
       );
+      expect(visible.baseAmount).toBe(1200);
+      expect(visible.minIncrement).toBe(50);
       expect(visible.baseText).toBe('Base: 1.200');
       expect(visible.incrementText).toBe('+50 por puja');
 
       const blind = toAuctionCardView(i18n, auction({ mode: 'BLIND', minIncrement: 50 }));
+      expect(blind.baseAmount).toBeNull();
+      expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
     });

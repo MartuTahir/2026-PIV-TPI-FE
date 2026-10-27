@@ -4,6 +4,7 @@ import { it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import {
   JAVA_LANGUAGE,
   LanguageDescriptor,
@@ -20,7 +21,11 @@ describe('ChallengeDefinitionCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeDefinitionCardComponent],
-      providers: [provideSpanishI18n(), provideFakeLanguageCatalog()],
+      providers: [
+        provideSpanishI18n(),
+        provideFakeLanguageCatalog(),
+        provideFakeAuthoringParameters(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeDefinitionCardComponent);
     component = fixture.componentInstance;
@@ -36,11 +41,32 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(root.querySelector('#dueMode')).toBeNull();
   });
 
+  it('keeps the full challenge title available when the heading is visually shortened', () => {
+    component.title.set('A very long challenge title that does not fit in the card header');
+    fixture.detectChanges();
+
+    const heading = elementOf(fixture).querySelector<HTMLHeadingElement>('#hChallenge');
+    expect(heading?.textContent?.trim()).toBe(component.title());
+    expect(heading?.closest('generic-tooltip')).not.toBeNull();
+    expect(heading?.hasAttribute('title')).toBe(false);
+  });
+
   it('hides practical fields for theoretical challenges', () => {
     component.type.set('THEORETICAL');
     fixture.detectChanges();
 
     expect(elementOf(fixture).querySelector('.practical-only')).toBeNull();
+  });
+
+  it('does not ask for the modality of an SQL challenge, which the SQL setup picks', () => {
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
+
+    component.programmingLanguage.set('SQL');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('#modality')).toBeNull();
+    expect(elementOf(fixture).querySelector('#language')).not.toBeNull();
   });
 
   it('disables both type options when the type is locked', () => {
@@ -94,6 +120,35 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(root.querySelector('#challenge-editor-errors')?.getAttribute('role')).toBe('alert');
     expect(root.textContent).toContain('Completá el título.');
     expect(root.textContent).toContain('La descripción es demasiado larga.');
+  });
+
+  it('picks the difficulty with the carousel, from its arrows and from the keyboard', () => {
+    const root = elementOf(fixture);
+    const carousel = root.querySelector<HTMLElement>('generic-carousel [role="listbox"]')!;
+    const selected = (): string | undefined =>
+      carousel.querySelector('[aria-selected="true"]')?.textContent?.trim();
+    expect(carousel.getAttribute('aria-label')).toBe('Dificultad');
+    expect(selected()).toBe('Medio');
+
+    root.querySelector<HTMLButtonElement>('generic-carousel .arrow.next')!.click();
+    fixture.detectChanges();
+    expect(component.difficulty()).toBe('ADVANCED');
+    expect(selected()).toBe('Difícil');
+
+    carousel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    fixture.detectChanges();
+    expect(component.difficulty()).toBe('BASIC');
+  });
+
+  it('keeps the difficulty carousel out of reach while the card is read only', () => {
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const next = elementOf(fixture).querySelector<HTMLButtonElement>(
+      'generic-carousel .arrow.next',
+    )!;
+    expect(next.disabled).toBe(true);
+    expect(component.difficulty()).toBe('MEDIUM');
   });
 
   it('renders type and difficulty errors in accessible danger callouts', () => {

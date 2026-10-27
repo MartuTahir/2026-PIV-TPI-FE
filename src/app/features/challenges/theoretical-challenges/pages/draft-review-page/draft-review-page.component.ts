@@ -31,6 +31,9 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
+
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -207,7 +210,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   <!-- ui-review: the only primary of an approved version; "Aprobar el conjunto" shows in review only. -->
                   <generic-button
                     variant="primary"
-                    [disabled]="importing() || importable().length === 0"
+                    [disabled]="importing() || courseLoading() || importable().length === 0"
                     (click)="confirming.set('import')"
                   >
                     {{
@@ -402,8 +405,11 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       [editable]="current.status === 'IN_REVIEW'"
                       [selectable]="current.status === 'IN_REVIEW'"
                       [selected]="selectedIds().has(question.id)"
-                      [busy]="busyIds().has(question.id) || working()"
+                      [busy]="busyIds().has(question.id) || working() || importing()"
                       [highlighted]="highlightedIds().has(question.id)"
+                      [courseHasAi]="courseHasAi()"
+                      [aiCorrection]="aiCorrectionOf(question.id)"
+                      (aiCorrectionChange)="setAiCorrection(question.id, $event)"
                       (selectedChange)="select(question.id, $event)"
                       (action)="act(question, $event)"
                     />
@@ -591,11 +597,30 @@ export class DraftReviewPageComponent {
 
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
+  private readonly course = inject(CohortContextFacade);
 
   /** The cohort of the request, from the route. */
   readonly cohortId = input.required<string>();
   /** The generation request, from the route. */
   readonly requestId = input.required<string>();
+
+  /**
+   * HU123: whether the request's course has AI, which an open question needs to ask the AI
+   * correction. The route's `cohortProfessorGuard` puts the course in context; it is not read again
+   * here, like the other pages of a course.
+   */
+  private readonly courseAi = computed(() =>
+    cohortContextAiPermission(this.cohortId(), this.course),
+  );
+
+  protected readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
+
+  /**
+   * Whether the course is still being read: the import waits for it, so an open question never goes
+   * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
+   * it: the questions then go without the AI correction.
+   */
+  protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -733,6 +758,43 @@ export class DraftReviewPageComponent {
     const current = this.draft();
     return current ? importableQuestions(current) : [];
   });
+
+  /**
+   * Open questions the professor imports without the AI correction, by question id. The draft does
+   * not store the choice, so a reload goes back to asking it for all of them, and so does another
+   * version of the draft: its ids belong to other questions.
+   */
+  private readonly aiCorrectionOff = linkedSignal<number | undefined, ReadonlySet<string>>({
+    source: () => this.draft()?.version,
+    computation: () => new Set(),
+  });
+
+  /**
+   * Whether an open question is imported asking the AI correction: on unless the professor turned
+   * it off.
+   * @param questionId the question of the draft
+   * @returns the choice for that question
+   */
+  protected aiCorrectionOf(questionId: string): boolean {
+    return !this.aiCorrectionOff().has(questionId);
+  }
+
+  /**
+   * Keeps the professor's choice of the AI correction of a question for the import.
+   * @param questionId the question of the draft
+   * @param enabled whether it is imported asking the AI correction
+   */
+  protected setAiCorrection(questionId: string, enabled: boolean): void {
+    this.aiCorrectionOff.update(off => {
+      const next = new Set(off);
+      if (enabled) {
+        next.delete(questionId);
+      } else {
+        next.add(questionId);
+      }
+      return next;
+    });
+  }
 
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
@@ -872,6 +934,10 @@ export class DraftReviewPageComponent {
       next: updated => {
         this.setBusy(question.id, false);
         this.draft.update(current => (current ? withQuestion(current, updated) : current));
+        if (action.kind === 'regenerate') {
+          // A new question takes the place of the old one: it starts with the AI correction on again.
+          this.setAiCorrection(question.id, true);
+        }
         this.unhighlight(question.id);
         this.announcement.set(done);
       },
@@ -993,7 +1059,10 @@ export class DraftReviewPageComponent {
     const questions = this.importable();
     const generationRequestId = this.requestId();
     const courseCohortId = this.cohortId();
-    if (questions.length === 0 || this.importing()) {
+    // HU123: only a course known to have AI asks the AI correction. Otherwise the field says `false`
+    // outright: left out, the backend would turn it on for generated questions, even without AI.
+    const courseHasAi = this.courseHasAi();
+    if (questions.length === 0 || this.importing() || this.courseLoading()) {
       return;
     }
     this.importing.set(true);
@@ -1003,7 +1072,10 @@ export class DraftReviewPageComponent {
       .pipe(
         concatMap(question => {
           // The questions arrive without a category: the professor sorts them from the bank.
-          const request = toImportedItem(question, generationRequestId, courseCohortId);
+          const request = toImportedItem(question, generationRequestId, {
+            courseCohortId,
+            aiCorrection: courseHasAi && this.aiCorrectionOf(question.id),
+          });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(
                 map(({ created, outsideCourse }): ImportResult => ({

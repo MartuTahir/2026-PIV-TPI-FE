@@ -71,7 +71,7 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedParameter()?.overridden).toBe(true);
   });
 
-  it('opens the drawer from the edit button of a row', () => {
+  it('opens the drawer from a row and closes it when the save succeeds', () => {
     const rendered = fixture.nativeElement as HTMLElement;
     const editButton = Array.from(
       rendered.querySelectorAll<HTMLElement>('tbody generic-button'),
@@ -81,6 +81,12 @@ describe('CohortParametersEditorComponent', () => {
 
     expect(component.selectedKey()).toBe('PAR-03');
     expect(rendered.querySelector('generic-drawer')).toBeTruthy();
+
+    fixture.componentRef.setInput('mutationSuccessVersion', 1);
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+    expect(rendered.querySelector('generic-drawer')).toBeNull();
   });
 
   it('emits saveRequested when saveCurrent is invoked with valid value', () => {
@@ -148,6 +154,41 @@ describe('CohortParametersEditorComponent', () => {
     component.runRowAction('t10.unit.characters_limit', 'edit');
     fixture.detectChanges();
     expect(component.selectedKey()).toBe('t10.unit.characters_limit');
+  });
+
+  it('does not emit an invalid dynamic override outside the constraints returned by Courses', () => {
+    const parameterKey = 't10.unit.characters_limit';
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        [parameterKey]: {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          valueType: 'INTEGER',
+          constraints: { min: 1, max: 12 },
+        },
+      },
+    };
+    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
+    fixture.componentRef.setInput('configuration', dynamicConfig);
+    fixture.detectChanges();
+
+    component.runRowAction(parameterKey, 'edit');
+    fixture.detectChanges();
+    component.valueDraft.setValue(13);
+    component.saveCurrent();
+
+    expect(component.valueDraft.valueErrorKey()).toBe(
+      'courses.parameters.dynamicValue.errors.numberRange',
+    );
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('displays dynamic parameters without metadata using the key as the name', () => {

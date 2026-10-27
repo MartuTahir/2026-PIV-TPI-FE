@@ -44,55 +44,7 @@
   min-width: 0;
 }
 
-/* The panel takes the table's height and scrolls inside: its content never makes the row
-   taller. The floor covers short neighbours such as an empty state. */
-.side-panel-area {
-  position: relative;
-  flex: 0 0 26rem;
-  max-width: 100%;
-  min-height: 20rem;
-  animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.side-panel-area > * {
-  position: absolute;
-  inset: 0;
-}
-
-@keyframes panel-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .side-panel-area {
-    animation: none;
-  }
-}
-
-@media (width <= 1024px) {
-  .users-layout {
-    flex-direction: column;
-  }
-
-  .side-panel-area {
-    flex-basis: auto;
-    min-height: 0;
-  }
-
-  .side-panel-area > * {
-    position: static;
-  }
-}
-
-/* Tints the row whose role is open in the side panel. */
+/* Tints the row whose role is open in the drawer. */
 tbody tr.is-editing {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
 }

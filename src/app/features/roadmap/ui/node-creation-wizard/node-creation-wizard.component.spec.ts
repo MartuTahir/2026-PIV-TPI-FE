@@ -13,7 +13,9 @@ import {
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
+import { dateTimeFieldValue } from '../entity-editor-dialog/editor-mappers';
 
 const UNITS: Section[] = [
   { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
@@ -69,6 +71,111 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('switches challenge source without creating anything and keeps the existing choice', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('theoretical-challenge');
+    component.name.set('Prueba');
+    component.challengeId.set(POOL.THEORETICAL.challenges[0].challengeId);
+    component.goToStep('detail');
+    let emissions = 0;
+    component.completed.subscribe(() => emissions++);
+    component.createChallenge.subscribe(() => emissions++);
+    component.setChallengeTab('new');
+    fixture.detectChanges();
+    expect(text(fixture)).toContain(es.entityEditor.newChallengeTitle);
+    expect(component.canCreate()).toBe(false);
+    component.create();
+    expect(emissions).toBe(0);
+    component.setChallengeTab('existing');
+    expect(component.canCreate()).toBe(true);
+    expect(component.challengeId()).toBe(POOL.THEORETICAL.challenges[0].challengeId);
+  });
+
+  it('hands off the complete assistant draft without requiring a name or valid limit first', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    component.nodeType.set('practical-challenge');
+    component.position.set('__start');
+    component.description.set('Enunciado independiente');
+    component.allowedRetriesField.set('valor pendiente');
+    component.availableFromField.set('2026-10-24T10:30');
+    component.timeLimitField.set('30');
+    component.ruleIds.set(['u2']);
+    component.ruleMode.set('OR');
+    component.livesPolicy.set('RECOVERY');
+    component.usesAi.set(true);
+    let draft: NodeWizardDraft | undefined;
+    component.createChallenge.subscribe(value => (draft = value));
+    component.requestNewChallenge();
+    expect(draft).toMatchObject({
+      sectionId: 'u1',
+      nodeType: 'practical-challenge',
+      name: '',
+      description: 'Enunciado independiente',
+      position: '__start',
+      allowedRetriesField: 'valor pendiente',
+      timeLimitField: '30',
+      availableFromField: '2026-10-24T10:30',
+      ruleIds: ['u2'],
+      ruleMode: 'OR',
+      livesPolicy: 'RECOVERY',
+      usesAi: true,
+    });
+    fixture.destroy();
+    const restored = TestBed.createComponent(NodeCreationWizardComponent);
+    restored.componentRef.setInput('sections', UNITS);
+    restored.componentRef.setInput('initialDraft', draft);
+    restored.detectChanges();
+    expect(restored.componentInstance.activeStepId()).toBe('detail');
+    expect(restored.componentInstance.allowedRetriesField()).toBe('valor pendiente');
+    expect(restored.componentInstance.ruleIds()).toEqual(['u2']);
+    expect(restored.componentInstance.position()).toBe('__start');
+    expect(restored.componentInstance.name()).toBe('');
+  });
+
+  it('does not author without permission, while saving or during pending navigation', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('practical-challenge');
+    let emissions = 0;
+    component.createChallenge.subscribe(() => emissions++);
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('saving', true);
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('saving', false);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    component.requestNewChallenge();
+    expect(emissions).toBe(0);
+  });
+
+  it('updates the returned challenge without renaming the node and keeps draft challenges unavailable', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    component.nodeType.set('theoretical-challenge');
+    component.name.set('Prueba');
+    let draft: NodeWizardDraft | undefined;
+    component.createChallenge.subscribe(value => (draft = value));
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('initialDraft', {
+      ...draft,
+      challengeId: 'new-challenge',
+      available: false,
+    });
+    fixture.detectChanges();
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(value => (result = value));
+    component.create();
+    expect(result?.node).toMatchObject({
+      name: 'Prueba',
+      challengeId: 'new-challenge',
+      available: false,
+    });
+  });
+
   it('starts on the kind step and shows the node steps', async () => {
     const fixture = await create();
     const body = text(fixture);
@@ -78,7 +185,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(body).toContain('2. Unidad');
     expect(body).toContain('3. Tipo');
     expect(body).toContain('4. Detalle');
-    expect(body).toContain('5. Revisión');
+    expect(body).toContain('5. Prerrequisitos');
+    expect(body).toContain('6. Revisión');
     expect(body).toContain('¿Qué querés crear?');
   });
 
@@ -465,6 +573,40 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.create();
 
     expect(count).toBe(0);
+  });
+
+  it('starts a new node available now and closes it a week later', async () => {
+    const fixture = await create();
+
+    expect(fixture.componentInstance.availableFromField()).toBe(dateTimeFieldValue());
+    expect(fixture.componentInstance.availableUntilField()).toBe(dateTimeFieldValue(undefined, 7));
+  });
+
+  it('explains on the detail step that the changes apply only to this node', async () => {
+    const fixture = await readingOfU1();
+
+    expect(text(fixture)).toContain(es.entityEditor.scopeBody);
+  });
+
+  it('sends the retries and the time limit absent when the teacher leaves them empty', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => {
+      result = r;
+    });
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.name.set('Quiz de punteros');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    component.create();
+
+    // Absent leaves the Motor deciding; null would read as «sin cambio» on the wire.
+    expect(result?.node.allowedRetries).toBeUndefined();
+    expect(result?.node.timeLimitMinutes).toBeUndefined();
   });
 
   /** Unit 1 with two nodes, so the review asks where the new one goes. */

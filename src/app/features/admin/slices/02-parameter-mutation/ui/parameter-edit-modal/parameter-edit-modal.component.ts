@@ -213,6 +213,7 @@ export class ParameterEditModalComponent {
   private readonly drawer = viewChild.required(GenericDrawer);
   private readonly valueEditor = viewChild(ParameterValueEditorComponent);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
 
   // The form state is linked to the parameter: when the container reuses this
   // instance for another parameter, the value is preloaded again and the
@@ -241,11 +242,7 @@ export class ParameterEditModalComponent {
   });
 
   /** Editing state of the new value (`ParameterValueDraft`); it starts over with each parameter. */
-  readonly valueDraft = createParameterValueDraft(
-    this.parameter,
-    this.hasSubmitted,
-    inject(I18nPort),
-  );
+  readonly valueDraft = createParameterValueDraft(this.parameter, this.hasSubmitted, this.i18n);
   /** Help beside the new value, for the parameters whose options grow (HC-05). */
   protected readonly help = PARAMETER_MUTATION_HELP_TOPICS;
   /**
@@ -268,12 +265,13 @@ export class ParameterEditModalComponent {
   });
 
   readonly reasonError = computed(() => {
+    this.i18n.lang();
     const kinds = this.reasonForm
       .reason()
       .errors()
       .map(error => error.kind);
     if (kinds.includes('maxLength')) {
-      return `El motivo no puede superar los ${REASON_MAX_LENGTH} caracteres.`;
+      return this.i18n.t('admin.parameterEditor.reasonTooLong', { max: REASON_MAX_LENGTH });
     }
     return '';
   });
@@ -289,6 +287,7 @@ export class ParameterEditModalComponent {
   /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
     const pending = this.dialog();
+    this.i18n.lang();
     if (pending?.kind !== 'low-xp') return [];
     const draft = this.valueDraft;
     const name = (key: string): string => draft.labelOf(key);
@@ -296,15 +295,19 @@ export class ParameterEditModalComponent {
       `${draft.prefixLabel()}${xp} ${draft.unitLabel()}`.trim();
     return pending.items.map(item => {
       const bases = item.lowerThan.map(base => `“${name(base.key)}” (${amount(base.xp)})`);
-      return `“${name(item.key)}” otorga ${amount(item.xp)}, menos que ${joinNames(bases)}.`;
+      return this.i18n.t('admin.parameterEditor.lowXpLine', {
+        name: name(item.key),
+        xp: amount(item.xp),
+        bases: joinNames(bases, this.i18n.locale()),
+      });
     });
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
-  readonly discardMessage = computed(
-    () =>
-      'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.',
-  );
+  readonly discardMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('admin.parameterEditor.discardMessage');
+  });
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -392,10 +395,7 @@ export class ParameterEditModalComponent {
   }
 }
 
-/** Joins names the Spanish way: "A", "A y B", "A, B y C". */
-function joinNames(names: readonly string[]): string {
-  if (names.length <= 1) {
-    return names.join('');
-  }
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+/** Joins names the way the language does: "A", "A y B", "A, B y C" / "A, B, and C". */
+function joinNames(names: readonly string[], locale: string): string {
+  return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
 }

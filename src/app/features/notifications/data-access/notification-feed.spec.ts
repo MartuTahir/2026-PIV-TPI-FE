@@ -98,4 +98,19 @@ describe('NotificationFeed', () => {
     expect(feed.items().map(entry => entry.id)).toEqual(['b']);
     expect(feed.total()).toBe(25);
   });
+
+  it('keeps the inactivity alerts the server files as grades out of Calificaciones', () => {
+    const alert = { ...item('alert', 'NOTAS'), title: 'Alerta de inactividad en la campaña' };
+    const grade = { ...item('grade', 'NOTAS'), title: 'Nueva calificación' };
+    const feed = feedWith(() => of(page([alert, grade])));
+
+    feed.setFilters({ ...EMPTY_NOTIFICATION_FILTERS, categories: ['GRADES', 'COURSES'] }, 10);
+    expect(feed.items().map(entry => entry.id)).toEqual(['grade']);
+
+    feed.setFilters({ ...EMPTY_NOTIFICATION_FILTERS, categories: ['ALERTS'] }, 10);
+    expect(feed.items().map(entry => entry.id)).toEqual(['alert']);
+
+    feed.setFilters(EMPTY_NOTIFICATION_FILTERS, 10);
+    expect(feed.items().map(entry => entry.id)).toEqual(['alert', 'grade']);
+  });
 });

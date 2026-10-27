@@ -59,11 +59,13 @@ generic-page-loading {
 
 /*
  * Kept in place and for screen readers, only not painted, so the header does not change size. Not
- * selectable either, so a drag over the back link does not pick up the hidden text.
+ * selectable either, so a drag over the back link does not pick up the hidden text. Its opacity
+ * paints it over the back link that shares its cell, so it lets the pointer through to the link.
  */
 .unseen {
   opacity: 0;
   user-select: none;
+  pointer-events: none;
 }
 
 /* Room kept and nothing else: not seen, not focused, not read. */
@@ -166,10 +168,25 @@ generic-page-loading {
   margin-top: var(--space-3);
 }
 
+/* The foot of the latest auctions: "Ver más" on the left and the button to the active auctions on
+   the right, pinned to the bottom like the buttons of the equipment card beside it. */
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
 .see-more {
   display: flex;
   width: fit-content;
   margin: var(--space-2) 0 0 auto;
+}
+
+.card-foot .see-more {
+  margin: 0;
 }
 
 /* Held at the bottom of the screen, centered on the page, while the second row is below it. */

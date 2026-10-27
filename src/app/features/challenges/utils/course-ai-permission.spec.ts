@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
-import { courseAiPermission } from './course-ai-permission';
+import {
+  CohortContextAiState,
+  cohortContextAiPermission,
+  courseAiPermission,
+} from './course-ai-permission';
 
 describe('courseAiPermission', () => {
   const dummyCohort = (id: string, aiEnabled?: boolean): CourseCohortDetail => ({
@@ -114,5 +118,43 @@ describe('courseAiPermission', () => {
         value: dummyCohort('cohort-1', false),
       }),
     ).toBe('denied');
+  });
+
+  describe('cohortContextAiPermission (HU123)', () => {
+    const context = (
+      cohort: CourseCohortDetail | null,
+      loading = false,
+      error: unknown = null,
+    ): CohortContextAiState => ({
+      cohort: () => cohort,
+      isLoading: () => loading,
+      error: () => error,
+    });
+
+    it('allows only an explicit true of the same course', () => {
+      expect(cohortContextAiPermission('cohort-1', context(dummyCohort('cohort-1', true)))).toBe(
+        'allowed',
+      );
+      expect(cohortContextAiPermission('cohort-1', context(dummyCohort('cohort-1', false)))).toBe(
+        'denied',
+      );
+      expect(cohortContextAiPermission('cohort-1', context(dummyCohort('cohort-2', true)))).toBe(
+        'unknown',
+      );
+      expect(cohortContextAiPermission('cohort-1', context(dummyCohort('cohort-1')))).toBe(
+        'unknown',
+      );
+    });
+
+    it('is checking while the context loads, and unknown without a course or after an error', () => {
+      expect(cohortContextAiPermission('cohort-1', context(null, true))).toBe('checking');
+      expect(cohortContextAiPermission('cohort-1', context(null))).toBe('unknown');
+      expect(
+        cohortContextAiPermission('cohort-1', context(dummyCohort('cohort-1', true), false, 'x')),
+      ).toBe('unknown');
+      expect(cohortContextAiPermission(undefined, context(dummyCohort('cohort-1', true)))).toBe(
+        'none',
+      );
+    });
   });
 });

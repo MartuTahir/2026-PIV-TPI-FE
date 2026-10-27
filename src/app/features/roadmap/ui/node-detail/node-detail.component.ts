@@ -7,7 +7,7 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
 
 /**
  * Detail of a content node for the student (HU-05). Every state is written in text, never only
- * as an icon or color: "Leído"/"Pendiente" and the obligation go inside a badge, so the panel
+ * as an icon or color: "Leído"/"Pendiente de lectura" and the obligation go inside a badge, so the panel
  * keeps only what the student needs at a glance.
  * A locked node only says that it exists — it never receives a title to show (CA2).
  */
@@ -21,11 +21,15 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
       <section class="node-detail">
         <p class="node-detail-title">{{ displayTitle(d.title) }}</p>
         <div class="node-detail-badges">
-          <generic-badge [tone]="d.readByMe ? 'success' : 'neutral'" size="sm">
-            {{ (d.readByMe ? 'nodeDetail.read' : 'nodeDetail.pending') | t }}
-          </generic-badge>
           <generic-badge [tone]="d.isMandatory ? 'gold' : 'neutral'" size="sm">
             {{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}
+          </generic-badge>
+          <generic-badge
+            [tone]="d.readByMe ? 'success' : 'neutral'"
+            size="sm"
+            class="node-status-badge"
+          >
+            {{ (d.readByMe ? 'studentNodeStatus.read' : 'studentNodeStatus.pendingReading') | t }}
           </generic-badge>
         </div>
       </section>
