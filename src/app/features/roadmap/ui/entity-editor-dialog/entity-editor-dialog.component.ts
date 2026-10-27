@@ -885,14 +885,11 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-    // A new challenge allows every item until the teacher opts out; a saved or restored list
-    // (even an empty one) is kept as it is.
+    // No list means no override, which the Motor reads as every item allowed: a new challenge
+    // and a node saved without one open with everything ticked. A saved or restored list (even an
+    // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
-    this.itemEffects.set(
-      initialEffects === undefined && this.isNew()
-        ? [...ITEM_EFFECTS]
-        : [...(initialEffects ?? [])],
-    );
+    this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1928,7 +1925,7 @@ export class EntityEditorDialogComponent implements OnInit {
       availableUntil: this.availableUntilIso(),
       allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
       timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: [...this.itemEffects()],
+      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };

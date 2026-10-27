@@ -47,7 +47,7 @@ import {
   prerequisiteModeOf,
   withSubsections,
 } from '../../data-access/roadmap/roadmap.models';
-import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
+import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import {
   CatalogManageService,
   mapOffer,
@@ -3481,7 +3481,11 @@ export class CourseMapPageComponent {
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
-    const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
+    // A node without an override allows every item, so only a different list is a change; an
+    // empty one is not the same as no override.
+    const effectsChanged =
+      r.allowedItemEffects !== undefined &&
+      !sameEffects(r.allowedItemEffects, current.allowedItemEffects ?? ITEM_EFFECTS);
     const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
       // The AI flag travels on its own endpoint, last: a backend without it yet says so without
@@ -4021,12 +4025,9 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   return parts.join(' — ');
 }
 
-/** Whether both lists allow the same item effects; absent and empty both mean no listed effects. */
-function sameEffects(
-  next: readonly ItemEffect[] | undefined,
-  current: readonly ItemEffect[] | undefined,
-): boolean {
-  const nextSet = new Set(next ?? []);
-  const currentSet = new Set(current ?? []);
+/** Whether both lists allow the same item effects, in any order. */
+function sameEffects(next: readonly ItemEffect[], current: readonly ItemEffect[]): boolean {
+  const nextSet = new Set(next);
+  const currentSet = new Set(current);
   return nextSet.size === currentSet.size && [...nextSet].every(effect => currentSet.has(effect));
 }
