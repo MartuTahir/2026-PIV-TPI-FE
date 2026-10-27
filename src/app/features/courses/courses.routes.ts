@@ -103,6 +103,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [leaveConfirmationGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,

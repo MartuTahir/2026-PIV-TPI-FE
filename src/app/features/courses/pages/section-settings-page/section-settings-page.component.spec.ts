@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
@@ -32,6 +32,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
+import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { SectionSettingsPageComponent } from './section-settings-page.component';
 
 const SECTION: SectionResponse = {
@@ -337,6 +338,20 @@ describe('SectionSettingsPageComponent', () => {
     );
     expect(service.invalidateListingCache).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
+  });
+
+  it('leaves at once without changes and asks with changes in the editor', async () => {
+    const page = fixture.componentInstance;
+    expect(page.canLeave()).toBe(true);
+
+    const editor = fixture.debugElement.query(By.directive(SectionSettingsEditorComponent))
+      .componentInstance as SectionSettingsEditorComponent;
+    editor.title.set('Unidad renombrada');
+
+    const stay = page.canLeave();
+    expect(page.leaveConfirmOpen()).toBe(true);
+    page.decideLeave(false);
+    await expect(stay).resolves.toBe(false);
   });
 
   it('returns to the cohort general page', () => {

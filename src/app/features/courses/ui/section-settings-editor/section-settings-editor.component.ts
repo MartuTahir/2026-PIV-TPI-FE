@@ -393,6 +393,30 @@ export class SectionSettingsEditorComponent {
     () => this.section().settings.presentation.showActivityCount,
   );
 
+  /**
+   * Something differs from the section the form opened with, so leaving would lose it. The rich
+   * body is compared without whitespace, so the editor reformatting it is not a change.
+   */
+  readonly dirty = computed(() => {
+    const section = this.section();
+    const presentation = section.settings.presentation;
+    return (
+      this.title() !== section.title ||
+      this.description() !== toPlainSummary(section.description ?? '') ||
+      collapseWhitespace(this.contentHtml()) !==
+        collapseWhitespace(section.settings.content.html || section.description || '') ||
+      this.contentFormat() !== (section.settings.content.format ?? 'HTML') ||
+      this.isVisible() !== section.isVisible ||
+      this.displayStyle() !== presentation.displayStyle ||
+      this.accentColor() !== presentation.accentColor ||
+      this.icon() !== presentation.icon ||
+      this.collapsedByDefault() !== presentation.collapsedByDefault ||
+      this.collapsible() !== presentation.collapsible ||
+      this.showDescription() !== presentation.showDescription ||
+      this.showActivityCount() !== presentation.showActivityCount
+    );
+  });
+
   readonly addContentItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     return contentActionItems(true, key => this.i18n.t(key), true);
@@ -566,4 +590,9 @@ export class SectionSettingsEditorComponent {
       studentExperience: this.section().settings.studentExperience,
     };
   }
+}
+
+/** Text with its whitespace collapsed, so reformatting alone is not a change. */
+function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
 }
