@@ -284,7 +284,7 @@ export class ChallengeImportExportDrawerComponent {
   }
 
   async copyInstructions(target?: EventTarget | null): Promise<void> {
-    let copied = false;
+    let copied: boolean;
     try {
       const prompt = await this.promptText();
       await navigator.clipboard.writeText(prompt);
