@@ -4,7 +4,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** A browser the person chose to remember after the second factor. */
@@ -32,7 +32,10 @@ export interface TrustedDevicesList {
   items: TrustedDevice[];
 }
 
-/** Trusted-device calls. The card does not use this; the panel does. */
+/**
+ * Trusted-device calls. The card does not use this; the panel does, and it explains every failed
+ * command itself (next to the name field, or in its own toast), so none is toasted here.
+ */
 @Injectable({ providedIn: 'root' })
 export class TrustedDevicesApi {
   private readonly http = inject(HttpGenericService);
@@ -46,16 +49,20 @@ export class TrustedDevicesApi {
 
   /** Sends the name unchanged; the server trims it, clears null/empty/blank names and returns the updated item. */
   rename(id: string, name: string | null): Observable<TrustedDevice> {
-    return this.http.patch<TrustedDevice, { name: string | null }>(API.trustedDevice(id), { name });
+    return this.http.patch<TrustedDevice, { name: string | null }>(
+      API.trustedDevice(id),
+      { name },
+      { context: skipErrorToast() },
+    );
   }
 
   /** Stops trusting one device. It will ask for the second factor at its next login. */
   revoke(id: string): Observable<void> {
-    return this.http.delete<void>(API.trustedDevice(id));
+    return this.http.delete<void>(API.trustedDevice(id), { context: skipErrorToast() });
   }
 
   /** Stops trusting every device, including this one. */
   revokeAll(): Observable<void> {
-    return this.http.delete<void>(API.trustedDevices);
+    return this.http.delete<void>(API.trustedDevices, { context: skipErrorToast() });
   }
 }
