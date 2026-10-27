@@ -13,6 +13,12 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
+/**
+ * Endpoint of the teacher panel of every course together (ADMIN only). Each student row keeps its
+ * course, and a student enrolled in two courses has a row in each.
+ */
+export const PLATFORM_TEACHER_PANEL_ENDPOINT = '/backoffice/reports/platform/teacher';
+
 /** Endpoint to post manual pedagogical notices (S3-31 / S3-33). */
 export const NOTICES_ENDPOINT = '/backoffice/reports/notices';
 

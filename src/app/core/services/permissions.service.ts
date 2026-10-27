@@ -43,6 +43,8 @@ const RULES = {
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /** The teacher panel of a course. ADMIN only until T02 membership lets a PROFESSOR in (C3). */
   viewTeacherPanel: ['ADMIN'],
+  /** The teacher panel of every course together; a PROFESSOR only ever sees their own courses. */
+  viewPlatformTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */

@@ -162,7 +162,8 @@ export interface LivesConfig {
 
 /** Teacher panel of one course; it never contains data from other courses. */
 export interface TeacherPanelResponse {
-  courseId: string;
+  /** Null for the panel of the whole platform, which has no course. */
+  courseId: string | null;
   students: StudentActivitySummary[];
   riskDistribution: Partial<Record<RiskLevel, number>>;
   courseApprovalRate: number | null;

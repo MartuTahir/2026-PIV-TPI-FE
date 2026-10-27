@@ -11807,7 +11807,8 @@
         "student": "Student",
         "challenges": "Attempts",
         "status": "Academic status",
-        "gamification": "Gamification"
+        "gamification": "Gamification",
+        "course": "Course"
       },
       "notice": {
         "open": "Send reminder",
@@ -11902,7 +11903,9 @@
         "noMatchHint": "Try another name or adjust the filters.",
         "noFilterMatchTitle": "No student with those filters",
         "noFilterMatchBody": "Pick other options or go back to seeing all students.",
-        "compare": "Compare students"
+        "compare": "Compare students",
+        "platformTitle": "Whole platform",
+        "platformDetail": "The students of every course. A student enrolled in two courses shows up once per course."
       },
       "courseForm": {
         "course": "Course",

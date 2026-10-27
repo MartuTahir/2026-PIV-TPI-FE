@@ -69,6 +69,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
+    'viewPlatformTeacherPanel',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'followSourcesFreshness',

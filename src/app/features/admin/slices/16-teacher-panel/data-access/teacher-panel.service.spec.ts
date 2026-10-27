@@ -71,6 +71,31 @@ describe('TeacherPanelService', () => {
     );
   });
 
+  it('panelResource_platform_queriesThePanelOfEveryCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>(undefined);
+    const platform = signal(true);
+
+    // WHEN
+    service.panelResource(courseId, platform);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/platform/teacher');
+  });
+
+  it('panelResource_platformTurnedOff_goesBackToTheCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('CURS-A');
+    const platform = signal(true);
+    service.panelResource(courseId, platform);
+
+    // WHEN
+    platform.set(false);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/courses/CURS-A/teacher');
+  });
+
   it('panelResource_courseChanges_queriesTheNewCourse', () => {
     // GIVEN
     const courseId = signal<string | undefined>('CURS-A');
