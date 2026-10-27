@@ -174,7 +174,10 @@ export class CourseRubricsService {
     );
   }
 
-  /** Every rubric write carries the Idempotency-Key the contract requires. */
+  /**
+   * Every rubric write carries the Idempotency-Key the contract requires. The rubric tab explains
+   * a failed create itself.
+   */
   createFromTemplate(
     courseId: string,
     templateVersionId: string,
@@ -184,7 +187,7 @@ export class CourseRubricsService {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics`,
       { template_version_id: templateVersionId, name },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -216,6 +219,7 @@ export class CourseRubricsService {
     );
   }
 
+  /** Both callers (the rubric tab and the rubric editor) explain a failure themselves. */
   nextVersion(
     courseId: string,
     versionId: string,
@@ -224,7 +228,7 @@ export class CourseRubricsService {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 }

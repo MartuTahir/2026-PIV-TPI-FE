@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
 import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/course-calibration-api';
@@ -181,7 +182,13 @@ export class RubricVersionsTabComponent {
         this.busy.set(false);
         const conflict = failureAnswer(failure)?.status === 409;
         this.error.set(
-          this.i18n.t(conflict && conflictKey ? conflictKey : 'courses.calibration.errors.generic'),
+          conflict && conflictKey
+            ? this.i18n.t(conflictKey)
+            : userErrorMessage(
+                failure,
+                this.i18n,
+                this.i18n.t('courses.calibration.errors.generic'),
+              ),
         );
       },
     });
