@@ -239,8 +239,100 @@
       [description]="'badges.catalog.emptyDescription' | t"
     />
   } @else {
+    <div class="catalog-toolbar" role="search" [attr.aria-label]="'badges.catalog.searchLabel' | t">
+      <generic-search-field
+        class="catalog-search"
+        [label]="'badges.catalog.searchLabel' | t"
+        [placeholder]="'badges.catalog.searchPlaceholder' | t"
+        [clearLabel]="'badges.catalog.clearSearch' | t"
+        [(value)]="query"
+      />
+      <p class="catalog-results" role="status">{{ resultsLabel() }}</p>
+      <generic-view-toggle
+        size="control"
+        [groupLabel]="'badges.catalog.viewLabel' | t"
+        [cardsLabel]="'badges.catalog.viewCards' | t"
+        [cardsTitle]="'badges.catalog.viewCardsTitle' | t"
+        [listLabel]="'badges.catalog.viewList' | t"
+        [listTitle]="'badges.catalog.viewListTitle' | t"
+        [mode]="view()"
+        (modeChange)="onViewChange($event)"
+      />
+    </div>
+  }
+
+  @if (!loading() && !loadError() && badges().length > 0 && visibleBadges().length === 0) {
+    <generic-empty-state
+      [title]="'common.states.filtered.title' | t"
+      [description]="'common.states.filtered.description' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="query.set('')">
+        {{ 'common.actions.clearFilters' | t }}
+      </generic-button>
+    </generic-empty-state>
+  }
+
+  @if (!loading() && !loadError() && visibleBadges().length > 0 && view() === 'list') {
+    <generic-table
+      class="catalog-table"
+      rowKey="badgeId"
+      [searchable]="false"
+      [caption]="'badges.catalog.tableCaption' | t"
+      [columns]="tableColumns()"
+      [rows]="tableRows()"
+      [emptyMessage]="'badges.catalog.emptyTitle' | t"
+    >
+      <ng-template genericTableCell="name" let-row>
+        @if (badgeOf(row); as i) {
+          <div class="catalog-row-name">
+            @if (insigniaImage(i.code); as imageUrl) {
+              <img class="catalog-row-insignia" [src]="imageUrl" alt="" />
+            } @else {
+              <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="40" />
+            }
+            <span>{{ i.name }}</span>
+            @if (isTeacher() && i.origin === 'TEACHER' && isBadgeEditable(i)) {
+              <app-help-hint [topic]="help.teacherBadge" />
+            }
+          </div>
+        }
+      </ng-template>
+      <ng-template genericTableCell="actions" let-row>
+        @if (badgeOf(row); as i) {
+          @if (i.origin === 'TEACHER') {
+            <div class="catalog-card-actions">
+              @if (isBadgeEditable(i)) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving() || deleting()"
+                  [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
+                  (click)="startEdit(i)"
+                >
+                  {{ 'badges.catalog.edit' | t }}
+                </generic-button>
+              } @else {
+                <generic-text [muted]="true">{{ 'badges.catalog.editBlocked' | t }}</generic-text>
+              }
+              <generic-button
+                variant="danger"
+                size="sm"
+                [disabled]="saving() || deleting()"
+                [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
+                (click)="askRemove(i)"
+              >
+                {{ 'badges.catalog.delete' | t }}
+              </generic-button>
+            </div>
+          }
+        }
+      </ng-template>
+    </generic-table>
+  }
+
+  @if (!loading() && !loadError() && visibleBadges().length > 0 && view() === 'cards') {
     <ul class="catalog-grid">
-      @for (i of badges(); track i.badgeId) {
+      @for (i of visibleBadges(); track i.badgeId) {
         <li class="catalog-item">
           <app-badge-catalog-card
             [badge]="i"

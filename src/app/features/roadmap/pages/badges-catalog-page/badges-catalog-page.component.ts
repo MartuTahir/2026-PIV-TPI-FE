@@ -25,18 +25,31 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
   GenericSubtitle,
+  GenericTable,
+  type GenericTableColumn,
+  GenericTableCell,
+  type GenericTableRow,
+  GenericText,
   GenericTextarea,
   GenericTitle,
+  GenericViewToggle,
   ThemeService as UiThemeService,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -66,6 +79,16 @@ import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
+const VIEW_KEY = 'tpi.view.roadmap.badges';
+
+/** Lower case and no accents, so «insignia» finds «Insignía» and «constancia» finds «Constancía». */
+function normalizeSearch(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
 
 /** True when the badge is already gone: another tab or another teacher removed it (404). */
 function isNotFound(err: unknown): boolean {
@@ -125,11 +148,17 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
     GenericSubtitle,
+    GenericTable,
+    GenericTableCell,
+    GenericText,
     GenericTextarea,
     GenericTitle,
+    GenericViewToggle,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './badges-catalog-page.component.html',
@@ -191,6 +220,89 @@ export class BadgesCatalogPageComponent {
     });
   }
 
+  // ── layout (cards or list) ─────────────────────────────────
+  protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
+  protected readonly isTeacher = computed(() => this.roles.role() === 'TEACHER');
+
+  protected onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
+  }
+
+  /** Columns of the list; the actions column is the teacher's only. */
+  protected readonly tableColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const columns: GenericTableColumn[] = [
+      { key: 'name', header: this.i18n.t('badges.catalog.colName') },
+      {
+        key: 'description',
+        header: this.i18n.t('badges.catalog.colDescription'),
+        priority: 'secondary',
+      },
+      { key: 'type', header: this.i18n.t('badges.catalog.colType'), priority: 'secondary' },
+      { key: 'origin', header: this.i18n.t('badges.catalog.colOrigin'), priority: 'secondary' },
+    ];
+    if (this.isTeacher()) {
+      columns.push({ key: 'actions', header: this.i18n.t('badges.catalog.colActions') });
+    }
+    return columns;
+  });
+
+  /** Text typed in the search field; it filters the cards and the list alike. */
+  protected readonly query = signal('');
+
+  private typeText(b: BadgeCatalog): string {
+    return this.i18n.t(
+      b.type === 'PER_NODE' ? 'badges.catalog.typePerNodeLabel' : 'badges.catalog.typeCrossLabel',
+    );
+  }
+
+  private originText(b: BadgeCatalog): string {
+    return this.i18n.t(`badges.catalog.origin.${b.origin}`);
+  }
+
+  /** Badges that match the search in their name, description, type or origin (accents ignored). */
+  protected readonly visibleBadges = computed(() => {
+    this.i18n.lang();
+    const wanted = normalizeSearch(this.query());
+    if (!wanted) return this.badges();
+    return this.badges().filter(b =>
+      normalizeSearch(
+        [b.name, b.description, this.typeText(b), this.originText(b)].join(' '),
+      ).includes(wanted),
+    );
+  });
+
+  protected readonly searching = computed(() => this.query().trim() !== '');
+
+  /** «n resultados», read by screen readers when the search narrows the catalog. */
+  protected readonly resultsLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.visibleBadges().length;
+    return count === 1
+      ? this.i18n.t('common.filters.resultsOne')
+      : this.i18n.t('common.filters.results', { count });
+  });
+
+  protected readonly tableRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.visibleBadges().map(b => ({
+      badgeId: b.badgeId,
+      name: b.name,
+      description: b.description ?? '',
+      type: this.typeText(b),
+      origin: this.originText(b),
+      actions: '',
+    }));
+  });
+
+  private readonly badgeById = computed(() => new Map(this.badges().map(b => [b.badgeId, b])));
+
+  /** Badge behind a table row; the cell templates need the full object, the row only has text. */
+  protected badgeOf(row: GenericTableRow): BadgeCatalog | undefined {
+    return this.badgeById().get(String(row['badgeId']));
+  }
+
   load(): void {
     this.catalog.reload();
   }
@@ -213,6 +325,7 @@ export class BadgesCatalogPageComponent {
   /** Description the teacher writes when editing; on create it is built from the rule. */
   protected readonly description = signal('');
   protected readonly descriptionMax = BADGE_DESCRIPTION_MAX_LENGTH;
+  protected readonly isBadgeEditable = isBadgeEditable;
   protected readonly saving = signal(false);
   /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
   private formAttempt = 0;

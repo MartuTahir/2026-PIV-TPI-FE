@@ -147,6 +147,46 @@
   opacity: 0.6;
 }
 
+/* One bar for both views: search on the left, result count and view toggle on the right. */
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.catalog-search {
+  display: block;
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.catalog-results {
+  margin: 0 0 0 auto;
+  color: var(--tpi-text-secondary);
+}
+
+.catalog-table {
+  display: block;
+}
+
+.catalog-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.catalog-row-insignia {
+  display: block;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
 .catalog-grid {
   display: grid;
   grid-template-columns: 1fr;

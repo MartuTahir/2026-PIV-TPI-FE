@@ -42,10 +42,11 @@ describe('BadgeCatalogCardComponent', () => {
 
   it('writes the type and the origin with a capital letter', () => {
     const { el } = render(TEACHER_BADGE, true);
-    const text = el.textContent ?? '';
-    expect(text).toContain('Por nodo');
-    expect(text).toContain('Propia');
-    expect(text).not.toContain('por nodo');
+    // Only the tags: the description is the badge's own text and may say "por nodo" in lower case.
+    const tags = [...el.querySelectorAll('generic-badge')].map(b => b.textContent?.trim() ?? '');
+    expect(tags).toContain('Por nodo');
+    expect(tags).toContain('Propia');
+    expect(tags).not.toContain('por nodo');
   });
 
   it('marks a system badge as such and offers no actions on it, even to a teacher', () => {
