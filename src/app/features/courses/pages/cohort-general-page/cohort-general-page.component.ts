@@ -342,7 +342,8 @@ function errorCode(error: unknown): string | undefined {
         size="xl"
         [title]="'courses.repositorySelection.title' | t"
         [closeLabel]="'common.actions.close' | t"
-        (closed)="closeRepositoryPanel()"
+        [confirmClose]="true"
+        (closeRequested)="closeRepositoryPanel()"
       >
         <app-repository-selection-page
           [embedded]="true"
@@ -1348,7 +1349,10 @@ export class CohortGeneralPageComponent {
   readonly repositorySection = signal<SectionResponse | null>(null);
   private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
 
-  /** The drawer was asked to close: the panel decides, since it may hold unsaved choices. */
+  /**
+   * The drawer was asked to close (X, Escape, backdrop): the panel decides, since it may hold unsaved
+   * choices. The drawer stays open (`confirmClose`) until the panel says it is `finished`.
+   */
   closeRepositoryPanel(): void {
     const panel = this.repositoryPanel();
     if (panel) panel.requestClose();
