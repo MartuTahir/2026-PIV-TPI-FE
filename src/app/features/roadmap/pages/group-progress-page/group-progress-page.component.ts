@@ -212,7 +212,9 @@ export class GroupProgressPageComponent {
   protected readonly page = signal(0);
 
   /** Groups of the cohort, from Courses. */
-  protected readonly groups = this.courses.listGroups(() => this.courseId || undefined);
+  protected readonly groups = this.courses.listGroups(() => this.courseId || undefined, {
+    quiet: true,
+  });
 
   /** Names of the whole cohort, only to label the rows: Roadmap answers with student ids. */
   private readonly namesByStudent = cohortRosterNames(

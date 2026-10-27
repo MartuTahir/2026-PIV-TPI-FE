@@ -1310,7 +1310,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.removingResourceId.set(resource.id);
     this.resourceRemovalError.set('');
     service
-      .deleteContent(resource.id)
+      .deleteContent(resource.id, { quiet: true })
       .pipe(finalize(() => this.removingResourceId.set(null)))
       .subscribe({
         next: () => {

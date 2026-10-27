@@ -66,9 +66,9 @@ export class RoadmapSetupPageComponent {
     initialValue: this.courseRoute.snapshot.paramMap,
   });
   readonly id = computed(() => this.courseId().get('id') ?? '');
-  readonly list = this.service.listResource(this.id);
+  readonly list = this.service.listResource(this.id, { quiet: true });
   readonly settings = this.service.settingsResource(this.id);
-  readonly groups = this.groupService.listGroups(() => this.id());
+  readonly groups = this.groupService.listGroups(() => this.id(), { quiet: true });
   readonly mode = signal('shared');
   readonly drafts = signal<Draft[]>([{ name: '', all: true, groupIds: [] }]);
   readonly confirmOpen = signal(false);
