@@ -18,6 +18,7 @@ import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -88,6 +89,14 @@ export class CourseAiPanelComponent {
   readonly activations = this.models.personalKeysResource(() => this.courseId());
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);
+  /**
+   * The lists the panel reads, empty while a resource has no value: `value()` throws while it is in
+   * error, which would stop the render before the failed states below are shown.
+   */
+  readonly assignmentList = computed(() => valueOr(this.assignments, []));
+  readonly deploymentList = computed(() => valueOr(this.deployments, []));
+  readonly activationList = computed(() => valueOr(this.activations, []));
+  private readonly cardList = computed(() => valueOr(this.cards, []));
   /** Models each of my keys offers, from one quiet connection test per key. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   /** Picked model per use, before turning it on. */
@@ -99,7 +108,7 @@ export class CourseAiPanelComponent {
 
   /** My keys that can answer chat: the local ONNX one only runs embeddings. */
   private readonly chatCards = computed(() =>
-    this.cards.value().filter(card => card.providerKey !== LOCAL_EMBEDDINGS),
+    this.cardList().filter(card => card.providerKey !== LOCAL_EMBEDDINGS),
   );
   /** Chat models of my keys, registered or only offered by the provider. */
   readonly choices = computed<ModelChoice[]>(() =>
@@ -141,15 +150,15 @@ export class CourseAiPanelComponent {
     if (!this.courseModelsLoaded()) {
       return null;
     }
-    const id = this.assignments
-      .value()
-      .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
-    return this.deployments.value().find(item => item.id === id)?.modelId ?? null;
+    const id = this.assignmentList().find(
+      item => item.function === 'EVALUATOR',
+    )?.principalModelDeploymentId;
+    return this.deploymentList().find(item => item.id === id)?.modelId ?? null;
   });
-  readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
+  readonly hasKeys = computed(() => this.cardList().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
-    () => this.assignments.isLoading() && this.assignments.value().length === 0,
+    () => this.assignments.isLoading() && this.assignmentList().length === 0,
   );
   /** Only the assignments feed the cards; each key drawer shows the errors of the keys itself. */
   readonly failed = computed(() => !!this.assignments.error());
@@ -158,9 +167,7 @@ export class CourseAiPanelComponent {
 
   /** What the course runs for the tutor when the personal key fails: principal, then backups. */
   readonly tutorFallback = computed(() =>
-    this.courseModelsLoaded()
-      ? tutorFallbackOf(this.assignments.value(), this.deployments.value())
-      : [],
+    this.courseModelsLoaded() ? tutorFallbackOf(this.assignmentList(), this.deploymentList()) : [],
   );
 
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */
@@ -171,7 +178,7 @@ export class CourseAiPanelComponent {
   }
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
-    USES.map(use => this.rowOf(use, this.activations.value())),
+    USES.map(use => this.rowOf(use, this.activationList())),
   );
 
   /** One drawer content per use, in the order of `USES` (the order they are declared in). */
