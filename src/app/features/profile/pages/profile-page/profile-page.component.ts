@@ -70,7 +70,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
-import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
+import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
@@ -159,7 +159,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsSectionChangeComponent,
     MyTermsHistoryComponent,
     NoticeDotComponent,
-    BannerCropDialogComponent,
+    ImageCropDialogComponent,
     ChangePasswordFormComponent,
     WhitelistRequestDrawerComponent,
   ],
@@ -227,6 +227,9 @@ export class ProfilePageComponent {
 
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
+  protected readonly photoUploadError = signal<string | null>(null);
+  /** Image picked for the profile photo, waiting for the user to choose which part to show. */
+  protected readonly photoDraft = signal<File | null>(null);
   protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
   protected readonly bannerBusy = signal(false);
   protected readonly bannerError = signal<string | null>(null);
@@ -526,15 +529,31 @@ export class ProfilePageComponent {
       this.toast.error(this.i18n.t('profile.photo.errors.size'));
       return;
     }
+    this.photoUploadError.set(null);
+    this.photoDraft.set(file);
+  }
+
+  /** Uploads the photo the user adjusted in the crop dialog. */
+  protected applyPhoto(file: File): void {
+    if (this.photoBusy()) return;
     this.runPhoto(
       this.profileService.uploadAvatar(file),
       'profile.photo.updated',
       'profile.photo.errors.failed',
+      this.photoUploadError,
     );
+  }
+
+  protected cancelPhotoAdjust(): void {
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
   }
 
   protected removePhoto(): void {
     if (this.photoBusy()) return;
+    // A pending crop must not upload later and bring the removed photo back.
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
     this.runPhoto(
       this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
       'profile.photo.removed',
@@ -605,18 +624,28 @@ export class ProfilePageComponent {
     });
   }
 
-  private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
+  /** A failure is shown in `errorTarget` (the crop dialog on upload) or, without one, as a toast. */
+  private runPhoto(
+    request: Observable<MeResponse>,
+    doneKey: string,
+    fallbackKey: string,
+    errorTarget?: WritableSignal<string | null>,
+  ): void {
     this.photoBusy.set(true);
+    errorTarget?.set(null);
     request.subscribe({
       next: me => {
         this.photoBusy.set(false);
+        this.photoDraft.set(null);
         this.me.set(me);
         this.authService.setAvatarUrl(me.avatarUrl ?? null);
         this.toast.success(this.i18n.t(doneKey));
       },
       error: (error: unknown) => {
         this.photoBusy.set(false);
-        this.toast.error(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
+        const message = this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey);
+        if (errorTarget) errorTarget.set(message);
+        else this.toast.error(message);
       },
     });
   }
