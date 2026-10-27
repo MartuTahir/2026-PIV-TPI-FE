@@ -99,6 +99,7 @@
           [saving]="mentorSaving()"
           [error]="mentorError()"
           (save)="saveMentor($event)"
+          (dirtyChange)="guideDirty.set($event)"
         />
       } @else if (mentorResource.error()) {
         <generic-callout tone="danger" [title]="'mentorEditor.loadErrorTitle' | t">
@@ -115,3 +116,14 @@
     </section>
   }
 </div>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmGuideDiscard()"
+  [title]="'courseEditor.guideDiscard.title' | t"
+  [message]="'courseEditor.guideDiscard.message' | t"
+  [confirmLabel]="'courseEditor.guideDiscard.discard' | t"
+  [cancelLabel]="'courseEditor.guideDiscard.stay' | t"
+  (confirmed)="resolveGuideDiscard(true)"
+  (cancelled)="resolveGuideDiscard(false)"
+/>

@@ -22833,6 +22833,12 @@
     "noRoadmapDescription": "Ainda não há um roteiro visível para você nesta disciplina.",
     "loadErrorTitle": "Não conseguimos ler o roteiro da disciplina",
     "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
+    "guideDiscard": {
+      "title": "Descartar as alterações do guia?",
+      "message": "Você mudou o nome ou a aparência do guia e não salvou. Se continuar, as alterações serão perdidas.",
+      "discard": "Descartar alterações",
+      "stay": "Continuar editando"
+    },
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
     "retiredTitle": "Unidades desativadas em Disciplinas",
