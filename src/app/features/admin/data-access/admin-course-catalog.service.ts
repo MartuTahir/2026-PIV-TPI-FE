@@ -1,5 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import {
+  DestroyRef,
   Injectable,
   LOCALE_ID,
   Signal,
@@ -72,6 +73,10 @@ export class AdminCourseCatalogService {
   private readonly i18n = inject(I18nPort, { optional: true });
 
   private readonly requested = signal(false);
+  /** Bumped by `reload`, so the read runs again after a failure. */
+  private readonly attempt = signal(0);
+  /** Screens on display that explain a failed read themselves; while any is, no toast repeats it. */
+  private readonly explainers = signal(0);
   private readonly loadState = signal<CourseCatalogState>('idle');
   private readonly loaded = signal<readonly MyCohortSummary[]>([]);
 
@@ -111,6 +116,7 @@ export class AdminCourseCatalogService {
   constructor() {
     effect(onCleanup => {
       const owner = this.owner();
+      this.attempt();
       if (!this.requested() || owner === null) {
         untracked(() => this.reset());
         return;
@@ -125,7 +131,10 @@ export class AdminCourseCatalogService {
           this.loaded.set([]);
           this.loadState.set('error');
           // Every course picker would read as 'no courses yet': say it failed, and what to do.
-          this.toast.error(this.i18n?.t(LOAD_ERROR_KEY) ?? LOAD_ERROR_MESSAGE);
+          // A screen that explains it itself is on display: the toast would only repeat it.
+          if (untracked(this.explainers) === 0) {
+            this.toast.error(this.i18n?.t(LOAD_ERROR_KEY) ?? LOAD_ERROR_MESSAGE);
+          }
         },
       });
       onCleanup(() => subscription.unsubscribe());
@@ -135,6 +144,24 @@ export class AdminCourseCatalogService {
   /** Asks for the courses the first time a screen needs them; later calls change nothing. */
   ensureLoaded(): void {
     this.requested.set(true);
+  }
+
+  /** Reads the courses again, e.g. from the retry of a screen whose read failed. */
+  reload(): void {
+    if (this.requested()) {
+      this.attempt.update(attempt => attempt + 1);
+    }
+  }
+
+  /**
+   * For a screen that shows a failed read itself (its own error state with a retry): while it is
+   * on display, the failure raises no toast on top of it.
+   *
+   * @param destroyRef the screen's, which ends it
+   */
+  explainFailuresWhileOnDisplay(destroyRef: DestroyRef): void {
+    this.explainers.update(count => count + 1);
+    destroyRef.onDestroy(() => this.explainers.update(count => count - 1));
   }
 
   private reset(): void {

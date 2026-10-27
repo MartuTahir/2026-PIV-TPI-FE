@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
@@ -245,6 +245,34 @@ describe('AdminCourseCatalogService', () => {
     expect(toastError).toHaveBeenCalledWith(
       'No se pudieron cargar los cursos. Revisá tu conexión y recargá la página.',
     );
+  });
+
+  it('failure_withAScreenThatExplainsIt_raisesNoToastOnTopOfIt', () => {
+    get.mockReturnValue(throwError(() => new Error('Http failure response for /course: 500')));
+    const service = create();
+    const screen = TestBed.inject(DestroyRef);
+    service.explainFailuresWhileOnDisplay(screen);
+
+    service.ensureLoaded();
+    TestBed.tick();
+
+    expect(service.state()).toBe('error');
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('reload_afterAFailure_readsTheCoursesAgain', () => {
+    get.mockReturnValue(throwError(() => new Error('Http failure response for /course: 500')));
+    const service = create();
+    service.ensureLoaded();
+    TestBed.tick();
+    expect(service.state()).toBe('error');
+
+    get.mockReturnValue(of(page([cohort({ id: 'c1' })])));
+    service.reload();
+    TestBed.tick();
+
+    expect(service.state()).toBe('ready');
+    expect(service.entries().map(entry => entry.id)).toEqual(['c1']);
   });
 
   it('success_raisesNoNotice', () => {
