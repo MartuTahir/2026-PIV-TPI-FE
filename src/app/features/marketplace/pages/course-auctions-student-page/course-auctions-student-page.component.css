@@ -171,6 +171,14 @@
     align-items: stretch;
   }
 
+  .filters {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
   .results {
     display: flex;
     flex-direction: column;
