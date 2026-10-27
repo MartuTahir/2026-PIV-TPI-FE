@@ -653,6 +653,11 @@ describe('AuthService commands with their own error message', () => {
       API.passwordResetSecondary,
       (service): Observable<unknown> => service.requestSecondaryPasswordReset({ email: 'a@b.c' }),
     ],
+    [
+      'resendActivation',
+      API.resendActivation,
+      (service): Observable<unknown> => service.resendActivation({ email: 'a@b.c' }),
+    ],
   ];
 
   it.each(commands)('%s skips the error toast', (_name, url, call) => {
