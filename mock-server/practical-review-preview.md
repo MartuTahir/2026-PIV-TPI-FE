@@ -27,11 +27,11 @@ Sign in with:
 
 Then open a scenario (the review mock selects the data from the attempt id):
 
-| Scenario                                                      | URL                                                                         |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Approved (83/100), XP item x2; final award 80 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-boost-80/review` |
-| Approved (83/100), no item; final award 70 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-no-item-80/review` |
-| Approved (83/100), XP item x2; high award 10,000 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-high-xp/review` |
+| Scenario                                            | URL                                                                           |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Approved (83/100), XP item x2; final award 80 XP    | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-boost-80/review`   |
+| Approved (83/100), no item; final award 70 XP       | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-no-item-80/review` |
+| Approved (83/100), XP item x2; high award 10,000 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-high-xp/review`           |
 
 Each URL changes only the mock attempt result. Both examples have 70 XP before the boost. The boosted example adds 10 XP from the item and reaches 80/100 XP; the no-item example stays at 70/100.
 

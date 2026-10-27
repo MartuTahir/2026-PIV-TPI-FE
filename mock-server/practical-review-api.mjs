@@ -34,7 +34,8 @@ const aiEvaluationFor = attemptId => ({
       label: 'Autonomía',
       weight: 20,
       score: 80,
-      justification: 'La solución final integra cambios propios y no copia literalmente las respuestas.',
+      justification:
+        'La solución final integra cambios propios y no copia literalmente las respuestas.',
     },
     {
       key: 'compliance',
@@ -55,7 +56,8 @@ const aiEvaluationFor = attemptId => ({
       label: 'Progresión',
       weight: 20,
       score: 85,
-      justification: 'Las preguntas avanzan desde la comprensión del problema hasta el ajuste final.',
+      justification:
+        'Las preguntas avanzan desde la comprensión del problema hasta el ajuste final.',
     },
   ],
 });
