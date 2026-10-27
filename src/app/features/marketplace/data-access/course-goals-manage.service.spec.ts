@@ -391,6 +391,8 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(BASE_URL);
     expect(req.request.method).toBe('POST');
+    // The new-goal form shows the refusal itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       title: 'Nueva meta',
       target_amount: 500,
