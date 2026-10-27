@@ -46,9 +46,12 @@ export class AttendanceService {
     cohortId: string,
     request: UpdateAttendanceSettingsRequest,
   ): Observable<AttendanceSettings> {
+    // The settings and their statuses are only changed in the attendance settings page, which
+    // shows every failure in its own callout: none of these writes raises the global toast.
     return this.http.put<AttendanceSettings, UpdateAttendanceSettingsRequest>(
       `${this.cohortUrl(cohortId)}/settings`,
       request,
+      { context: quiet() },
     );
   }
 
@@ -59,6 +62,7 @@ export class AttendanceService {
     return this.http.post<AttendanceStatus, CreateAttendanceStatusRequest>(
       `${this.cohortUrl(cohortId)}/statuses`,
       request,
+      { context: quiet() },
     );
   }
 
@@ -70,17 +74,18 @@ export class AttendanceService {
     return this.http.patch<AttendanceStatus, UpdateAttendanceStatusRequest>(
       `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}`,
       request,
+      { context: quiet() },
     );
   }
 
   /**
    * Deletes a status; `force` removes it even if records carry it. Without it the page asks the
-   * professor first when records carry the status, so the rejection shows no toast of its own.
+   * professor first when records carry the status. The page shows every failure itself.
    */
   deleteStatus(cohortId: string, statusId: string, force = false): Observable<void> {
     return this.http.delete<void>(
       `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}${force ? '?force=true' : ''}`,
-      force ? undefined : { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: quiet() },
     );
   }
 
