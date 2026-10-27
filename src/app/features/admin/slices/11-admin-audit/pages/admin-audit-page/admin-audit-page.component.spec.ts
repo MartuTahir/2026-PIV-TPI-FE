@@ -453,6 +453,47 @@ describe('AdminAuditPageComponent', () => {
     });
   });
 
+  describe('audit sources as tabs', () => {
+    it('init_showsTheParametersTabAndDoesNotAskForTheUsersHistory', async () => {
+      // GIVEN / WHEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // THEN
+      const tabs = Array.from(element().querySelectorAll('generic-tabs [role="tab"]'), tab =>
+        tab.textContent?.trim(),
+      );
+      expect(tabs).toEqual(['Parámetros', 'Usuarios y accesos']);
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      expect(element().querySelector('app-users-audit-panel')).toBeNull();
+    });
+
+    it('selectTab_users_showsItsPanelAndKeepsTheParametersOneForLater', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      fixture.componentInstance.selectTab('users');
+      fixture.detectChanges();
+
+      // THEN: hidden, not destroyed, so its filters and page are kept
+      expect(element().querySelector('app-users-audit-panel')).not.toBeNull();
+      const parameters = element().querySelector<HTMLElement>('#audit-tabs-panel-parameters');
+      expect(parameters?.hidden).toBe(true);
+      expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
+    });
+
+    it('selectTab_unknownId_isIgnored', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      fixture.componentInstance.selectTab('grades');
+
+      // THEN
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+    });
+  });
+
   it('init_pageLoaded_rendersTableAndRange', async () => {
     // GIVEN / WHEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });

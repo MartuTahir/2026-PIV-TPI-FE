@@ -5,100 +5,133 @@
     <app-help-hint [topic]="help.overview" />
   </header>
 
-  <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
-    <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
-    <app-admin-audit-export
-      filtersAction
-      [disabled]="exportDisabled()"
-      [exporting]="exporting()"
-      (exportRequested)="exportHistory($event)"
-    />
-  </app-admin-audit-filters>
+  <!-- One tab per audit source: each pages, filters and counts its whole history on the server. -->
+  <generic-tabs
+    idPrefix="audit-tabs"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
 
-  <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
-  <p class="tpi-sr-only" role="status">
+  <!-- Hidden, not destroyed: switching tabs keeps the filters and the page of each one. -->
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    id="audit-tabs-panel-parameters"
+    aria-labelledby="audit-tabs-tab-parameters"
+    [hidden]="activeTab() !== 'parameters'"
+  >
+    <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
+      <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
+      <app-admin-audit-export
+        filtersAction
+        [disabled]="exportDisabled()"
+        [exporting]="exporting()"
+        (exportRequested)="exportHistory($event)"
+      />
+    </app-admin-audit-filters>
+
+    <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
+    <p class="tpi-sr-only" role="status">
+      @if (loading()) {
+        {{ 'admin.backoffice.audit.table.loading' | t }}
+      }
+    </p>
+
     @if (loading()) {
-      {{ 'admin.backoffice.audit.table.loading' | t }}
-    }
-  </p>
-
-  @if (loading()) {
-    <div class="table-card tpi-table-wrap" aria-busy="true">
-      <div aria-hidden="true">
-        <div class="skeleton-row skeleton-head">
-          @for (column of skeletonColumns; track column) {
-            <span>{{ column | t }}</span>
-          }
-        </div>
-        @for (row of skeletonRows; track row) {
-          <div class="skeleton-row">
+      <div class="table-card tpi-table-wrap" aria-busy="true">
+        <div aria-hidden="true">
+          <div class="skeleton-row skeleton-head">
             @for (column of skeletonColumns; track column) {
-              <generic-skeleton variant="text" [lines]="1" />
+              <span>{{ column | t }}</span>
             }
           </div>
-        }
+          @for (row of skeletonRows; track row) {
+            <div class="skeleton-row">
+              @for (column of skeletonColumns; track column) {
+                <generic-skeleton variant="text" [lines]="1" />
+              }
+            </div>
+          }
+        </div>
       </div>
-    </div>
-  } @else {
-    @if (failure(); as error) {
-      <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
-           (a partial error). -->
-      <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
-        <p>{{ error.message }}</p>
-        @if (error.retryable) {
-          <generic-button action variant="ghost" size="sm" (click)="retry()">
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        }
-      </generic-callout>
     } @else {
-      @if (exportNotice(); as notice) {
-        <generic-callout
-          tone="warning"
-          [title]="'admin.backoffice.audit.page.exportPartialTitle' | t"
-        >
-          <p>{{ notice }}</p>
-        </generic-callout>
-      }
-      @if (exportFailure(); as error) {
-        <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
+      @if (failure(); as error) {
+        <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
+           (a partial error). -->
+        <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
           <p>{{ error.message }}</p>
+          @if (error.retryable) {
+            <generic-button action variant="ghost" size="sm" (click)="retry()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
-      }
-      <app-admin-audit-table
-        [entries]="entries()"
-        [names]="personNames()"
-        [resolving]="userLookup.pending()"
-        (changeRequested)="showChange($event)"
-      />
-      <!-- The kit pager summary is plain text, so this hidden line is the only live announcement of
+      } @else {
+        @if (exportNotice(); as notice) {
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.audit.page.exportPartialTitle' | t"
+          >
+            <p>{{ notice }}</p>
+          </generic-callout>
+        }
+        @if (exportFailure(); as error) {
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.audit.page.exportErrorTitle' | t"
+          >
+            <p>{{ error.message }}</p>
+          </generic-callout>
+        }
+        <app-admin-audit-table
+          [entries]="entries()"
+          [names]="personNames()"
+          [resolving]="userLookup.pending()"
+          (changeRequested)="showChange($event)"
+        />
+        <!-- The kit pager summary is plain text, so this hidden line is the only live announcement of
            the range: it stays outside the pager branch so a page or filter change is always read. -->
-      <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
-      <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
+        <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
+        <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
            summary left and the page numbers centred in one row, and stacks them only when its own
            box is narrow. The summary is the page's own, since the backend may not send a total. -->
-      @if (pagerTotal() > pageSize) {
-        <div class="pager-row">
-          <generic-pagination
-            appAnnouncePagination
-            [noun]="'admin.backoffice.audit.page.noun' | t"
-            [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [pageSizeLabel]="'common.pagination.pageSize' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-            [summaryText]="rangeLabel()"
-            [page]="pageIndex()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="pagerTotal()"
-            (pageChange)="goToPage($event)"
-          />
-        </div>
+        @if (pagerTotal() > pageSize) {
+          <div class="pager-row">
+            <generic-pagination
+              appAnnouncePagination
+              [noun]="'admin.backoffice.audit.page.noun' | t"
+              [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [summaryText]="rangeLabel()"
+              [page]="pageIndex()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="pagerTotal()"
+              (pageChange)="goToPage($event)"
+            />
+          </div>
+        }
       }
     }
+  </section>
+
+  <!-- Mounted the first time the tab opens, so the users history is asked only when wanted. -->
+  @if (usersTabOpened()) {
+    <section
+      class="tab-panel"
+      role="tabpanel"
+      id="audit-tabs-panel-users"
+      aria-labelledby="audit-tabs-tab-users"
+      [hidden]="activeTab() !== 'users'"
+    >
+      <app-users-audit-panel />
+    </section>
   }
 
   <!-- Before/after of one change (S3-15): a drawer, so the history stays in sight -->

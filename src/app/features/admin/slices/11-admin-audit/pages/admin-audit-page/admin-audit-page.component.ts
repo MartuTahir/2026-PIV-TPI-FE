@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericPagination,
   GenericSkeleton,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -56,6 +58,10 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
+import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel.component';
+
+/** The audit sources the screen shows, one tab each. */
+export type AuditTab = 'parameters' | 'users';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 
@@ -95,11 +101,13 @@ export class AuditPdfJobError extends Error {
     GenericCallout,
     GenericButton,
     GenericPagination,
+    GenericTabs,
     GenericTitle,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    UsersAuditPanelComponent,
     TPipe,
     HelpHintComponent,
   ],
@@ -122,6 +130,31 @@ export class AdminAuditPageComponent {
   protected readonly userLookup = inject(UserLookupService);
 
   protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
+
+  /** The tab on screen: the Backoffice parameters, or users and access (users-service). */
+  readonly activeTab = signal<AuditTab>('parameters');
+  /** Whether the users tab was ever opened: its history is asked for only once it is wanted. */
+  readonly usersTabOpened = signal(false);
+
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    // t() does not read the language signal: reading it here re-labels the tabs on a switch.
+    this.i18n.lang();
+    return [
+      { id: 'parameters', label: this.i18n.t('admin.backoffice.audit.tabs.parameters') },
+      { id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') },
+    ];
+  });
+
+  selectTab(id: string): void {
+    if (id !== 'parameters' && id !== 'users') {
+      return;
+    }
+    this.closeChange();
+    this.activeTab.set(id);
+    if (id === 'users') {
+      this.usersTabOpened.set(true);
+    }
+  }
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   /** The headers of the loaded table, in its order, so the skeleton has its shape. */
