@@ -723,7 +723,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   });
 
   it('names an untitled challenge with a fixed label, never with its id', async () => {
-    const id = '22222222-2222-2222-2222-222222222222';
+    const id = '44444444-4444-4444-4444-444444444444';
     await openChallenge(
       {
         ...CHALLENGE_POOL,
@@ -1621,6 +1621,9 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
 
     expect(component.titleError()).toBe('El nombre tiene que tener entre 2 y 80 caracteres.');
     expect(component.canSave()).toBe(false);
+    // The reason shows after the first attempt to save.
+    component.save();
+    fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'El nombre tiene que tener entre 2 y 80 caracteres.',
     );
@@ -1777,6 +1780,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   it('lets the teacher author the challenge before naming the node', async () => {
     await openChallenge();
     component.title.set('');
+    // The list is folded while a challenge is chosen: the button lives in the list.'
+    component.challengeId.set('');
     let handed: EditorResult | undefined;
     component.createChallenge.subscribe(r => (handed = r));
     fixture.detectChanges();

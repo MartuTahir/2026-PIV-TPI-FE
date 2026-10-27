@@ -845,10 +845,10 @@ export class EntityEditorDialogComponent implements OnInit {
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title) return match.title;
-    return (
-      this.challengeOptions().find(o => o.value === id)?.label ??
-      this.i18n.t('entityEditor.challengeList.untitled')
-    );
+    const label = this.challengeOptions().find(o => o.value === id)?.label;
+    return label !== undefined && label !== ''
+      ? label
+      : this.i18n.t('entityEditor.challengeList.untitled');
   });
 
   /**
