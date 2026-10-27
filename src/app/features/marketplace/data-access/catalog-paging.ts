@@ -82,10 +82,15 @@ export function lastLoaded<T>(
 
 /**
  * The trimmed search term, a moment after the person stopped typing. Clearing the term applies at
- * once. Needs an injection context.
+ * once. Needs an injection context. `initial` stands in for the first term when `term` cannot be
+ * read yet (it depends on a required input).
  */
-export function debouncedTerm(term: () => string, delayMs = SEARCH_DEBOUNCE_MS): Signal<string> {
-  const applied = signal(untracked(term).trim());
+export function debouncedTerm(
+  term: () => string,
+  delayMs = SEARCH_DEBOUNCE_MS,
+  initial?: string,
+): Signal<string> {
+  const applied = signal(initial ?? untracked(term).trim());
   effect(onCleanup => {
     const next = term().trim();
     if (next === untracked(applied)) return;

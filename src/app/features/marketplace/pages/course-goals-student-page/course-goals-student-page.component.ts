@@ -39,6 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { SEARCH_DEBOUNCE_MS, debouncedTerm } from '../../data-access/catalog-paging';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalBenefitType,
@@ -324,6 +325,11 @@ export class CourseGoalsStudentPageComponent {
   /** Contribution modes to keep; none checked keeps every goal. */
   readonly modeFilter = perCourseState<readonly GoalContributionMode[]>(this.courseId, []);
   readonly searchQuery = perCourseState(this.courseId, '');
+  /**
+   * The search term the server is asked for: the typed one, once the person stops typing. It
+   * starts empty, as the search does: the course input is not set yet while the page is built.
+   */
+  private readonly appliedSearch = debouncedTerm(() => this.searchQuery(), SEARCH_DEBOUNCE_MS, '');
   readonly sort = perCourseState<GoalSort>(this.courseId, 'closesAt');
 
   /** The first page again whenever the course, the status, a filter, the search or the order change. */
@@ -334,7 +340,7 @@ export class CourseGoalsStudentPageComponent {
         this.statusFilter(),
         this.benefitFilter(),
         this.modeFilter().join(','),
-        this.searchQuery(),
+        this.appliedSearch(),
         this.sort(),
       ].join('|'),
     computation: () => 0,
@@ -365,7 +371,7 @@ export class CourseGoalsStudentPageComponent {
     benefitType:
       this.benefitFilter() === ALL_BENEFITS ? undefined : (this.benefitFilter() as GoalBenefitType),
     contributionModes: this.modeFilter(),
-    search: this.searchQuery(),
+    search: this.appliedSearch(),
     sort:
       this.sort() === 'closesAt' ? 'CLOSES_AT' : this.sort() === 'progress' ? 'PROGRESS' : 'NAME',
   }));
