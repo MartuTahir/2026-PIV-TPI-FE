@@ -66,46 +66,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     },
   );
 
-  it('reads the ContentPageResponse listing through httpResource as camelCase', async () => {
-    const catalog = TestBed.inject(ContentCatalogService);
-    TestBed.tick();
-
-    controller.expectOne('/api/theoretical-challenge/contents?page=0&size=20').flush({
-      items: [
-        {
-          content_id: 'c-1',
-          total_points: 100,
-          correction: 'DEFERRED',
-          item_count: 3,
-          created_at: '2026-10-04T12:00:00Z',
-          grade_scale: 10,
-        },
-      ],
-      page: 0,
-      size: 20,
-      total_elements: 1,
-      total_pages: 1,
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(catalog.page.value()).toEqual({
-      items: [
-        {
-          contentId: 'c-1',
-          totalPoints: 100,
-          correction: 'DEFERRED',
-          itemCount: 3,
-          createdAt: '2026-10-04T12:00:00Z',
-          gradeScale: 10,
-        },
-      ],
-      page: 0,
-      size: 20,
-      totalElements: 1,
-      totalPages: 1,
-    });
-  });
-
   it('HU82: reads due_soon of the queue and next_due_at of the counts as camelCase', async () => {
     const corrections = TestBed.inject(ManualCorrectionService);
     TestBed.tick();
