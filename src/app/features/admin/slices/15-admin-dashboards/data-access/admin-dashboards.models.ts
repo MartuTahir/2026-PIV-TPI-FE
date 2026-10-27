@@ -1,5 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 
 export interface DashboardMetricSummary {
   readonly label: string;
@@ -40,17 +40,15 @@ export interface AdminAccountingSource {
   getAccountingData(from?: string, to?: string): Observable<AccountingMetricsData>;
 }
 
-export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(
+/**
+ * The platform's accounting totals. No service publishes them yet, so there is no source by
+ * default (null) and the dashboards hide their accounting tab: showing zeros would read as an
+ * economy where nothing moved. Providing a real implementation shows the tab again.
+ */
+export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource | null>(
   'ADMIN_ACCOUNTING_SOURCE',
   {
     providedIn: 'root',
-    factory: (): AdminAccountingSource => ({
-      getAccountingData: (_from?: string, _to?: string): Observable<AccountingMetricsData> =>
-        of({
-          totalCoins: 0,
-          totalLives: 0,
-          courseBalances: [],
-        }),
-    }),
+    factory: (): AdminAccountingSource | null => null,
   },
 );

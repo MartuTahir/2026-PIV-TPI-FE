@@ -182,10 +182,13 @@ export class AdminDashboardsPageComponent {
     },
   );
 
+  /** The accounting tab shows only with a real source: no zeros stand in for missing data. */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
     { id: 'users', label: this.i18n.t('admin.dashboards.tabs.users') },
-    { id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') },
+    ...(this.dashboardsService.hasAccountingSource
+      ? [{ id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') }]
+      : []),
   ]);
 
   readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
@@ -225,7 +228,9 @@ export class AdminDashboardsPageComponent {
   }
 
   onTabSelected(tabId: string): void {
-    this.selectedTab.set(tabId as DashboardTab);
+    if (this.tabs().some(tab => tab.id === tabId)) {
+      this.selectedTab.set(tabId as DashboardTab);
+    }
   }
 
   /** "Reintentar" of the courses tab. */
@@ -235,7 +240,10 @@ export class AdminDashboardsPageComponent {
 
   private initialTab(): DashboardTab {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    return tab === 'users' || tab === 'accounting' ? tab : 'courses';
+    if (tab === 'accounting' && this.dashboardsService.hasAccountingSource) {
+      return tab;
+    }
+    return tab === 'users' ? tab : 'courses';
   }
 
   setFromDate(value: string): void {
