@@ -462,23 +462,27 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
                 <div #detail class="attempt-detail" tabindex="-1">
-                  @if (reward(); as step) {
+                  <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
+                  @if (attempt.status !== 'GRADED' && reward(); as step) {
                     <app-attempt-reward [step]="step" />
                   }
                   <app-attempt-result
                     [result]="attempt"
+                    [reward]="reward()"
                     [questions]="view()?.questions ?? []"
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
-                  @if (attempt.submitted && !showDetail()) {
+                  @if (attempt.submitted) {
                     <div class="detail-actions">
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
-                      <generic-button variant="ghost" (click)="openDetail()">
-                        {{ 'theoretical.attempt.result.showDetail' | t }}
-                      </generic-button>
+                      @if (!showDetail()) {
+                        <generic-button variant="ghost" (click)="openDetail()">
+                          {{ 'theoretical.attempt.result.showDetail' | t }}
+                        </generic-button>
+                      }
                     </div>
                   }
                   @if (dev() && attempt.submitted) {
@@ -1910,6 +1914,8 @@ export class AttemptPageComponent {
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
     if (!tourNext) {
+      // Classic: the grade and the detail per question come at once, with no extra click.
+      this.showDetail.set(true);
       this.revealDetail();
     }
   }

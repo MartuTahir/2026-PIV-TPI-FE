@@ -606,7 +606,7 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('idle');
   });
 
-  it('PR475: exposes inline detail through a visible result action', () => {
+  it('PR475: opens the inline detail at once after a delivery, with the answers one click away', () => {
     service.submit.mockReturnValue(
       of({
         ...open,
@@ -618,16 +618,10 @@ describe('AttemptPageComponent', () => {
     render().submit();
     vi.advanceTimersByTime(ANIMATION_MS);
     fixture.detectChanges();
-    const buttons = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
-    );
-    const detail = buttons.find(button =>
-      button.textContent?.includes('theoretical.attempt.result.showDetail'),
-    );
-    expect(detail).toBeDefined();
-    detail?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
     expect(fixture.componentInstance.showDetail()).toBe(true);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.result-row')).not.toBeNull();
+    expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
   });
 
   it('PR475: ignores the previous attempt delivery and its animation after navigation', () => {
@@ -2197,30 +2191,27 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('idle');
       });
 
-      it('"Ver detalle" shows what went right and wrong, in the page', () => {
+      it('the delivery shows what went right and wrong at once, in the page', () => {
         service.submit.mockReturnValue(of(graded(100)));
         const page = render();
         page.submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
-        expect(host().querySelector('.result-row')).toBeNull();
 
-        page.openDetail();
-        fixture.detectChanges();
-
+        // The detail comes with the grade, with no click in between.
         expect(page.delivery()).toBe('idle');
         expect(host().querySelector('.result-row .outcome-label')?.textContent?.trim()).toBe(
           'Correcta',
         );
       });
 
-      it('once delivered, shows the grade in the page and a button to see the answers', () => {
+      it('once delivered, shows the grade with the detail below and a button to see the answers', () => {
         service.submit.mockReturnValue(of(graded(100)));
         render().submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        expect(host().querySelector('.result-row')).toBeNull();
+        expect(host().querySelector('.result-row')).not.toBeNull();
         expect(pageText()).toContain('Tu nota');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });

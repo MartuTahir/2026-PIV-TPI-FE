@@ -21968,6 +21968,7 @@
   "attemptResult": {
     "reward": {
       "title": "Recompensa del intento",
+      "heading": "Recompensas",
       "correcting": "Corrigiendo tu entrega…",
       "settling": "Calculando tus monedas y tus vidas…",
       "coinsLabel": "Monedas",
@@ -21976,7 +21977,7 @@
       "adjusted": "Ajuste por cambio de nota",
       "nothing": "Tu entrega no cambió tus monedas ni tus vidas.",
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
-      "timeout": "Todavía estamos calculando tus monedas y tus vidas. Las vas a ver en tu cuenta en unos minutos."
+      "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen."
     },
     "outcome": {
       "pending": "Pendiente de corrección",

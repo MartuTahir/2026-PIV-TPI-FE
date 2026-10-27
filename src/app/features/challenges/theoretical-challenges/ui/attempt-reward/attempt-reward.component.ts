@@ -18,6 +18,7 @@ import { TPipe } from '../../../../../core/i18n';
     @if (step(); as current) {
       <section
         class="reward"
+        [class.inline]="inline()"
         [attr.aria-label]="'attemptResult.reward.title' | t"
         [attr.aria-busy]="busy()"
         aria-live="polite"
@@ -40,6 +41,9 @@ import { TPipe } from '../../../../../core/i18n';
           }
         }
         @if (current.kind === 'settled') {
+          @if (inline()) {
+            <span class="heading">{{ 'attemptResult.reward.heading' | t }}:</span>
+          }
           <ul class="chips">
             @if (current.coins !== 0) {
               <li class="chip chip-coins" [class.is-debit]="current.coins < 0">
@@ -76,6 +80,21 @@ import { TPipe } from '../../../../../core/i18n';
         padding: 0.75rem 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
         border-radius: 0.5rem;
+      }
+
+      /* Next to the grade: no box of its own, the card around it is the frame. */
+      .reward.inline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .heading {
+        font-weight: 600;
       }
 
       .status,
@@ -166,6 +185,9 @@ import { TPipe } from '../../../../../core/i18n';
 export class AttemptRewardComponent {
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
+
+  /** Whether it sits next to the grade, without a box of its own and with a "Recompensas:" heading. */
+  readonly inline = input(false);
 
   /** Whether the settlement is still running, so assistive technology waits for the answer. */
   readonly busy = computed(() => {

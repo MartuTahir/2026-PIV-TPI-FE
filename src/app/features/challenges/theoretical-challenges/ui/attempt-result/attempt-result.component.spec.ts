@@ -71,6 +71,29 @@ describe('AttemptResultComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the rewards beside the grade, with the coins and a heading', () => {
+    const el = render(GRADED);
+    fixture.componentRef.setInput('reward', {
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      adjusted: false,
+    });
+    fixture.detectChanges();
+
+    const row = el.querySelector('.grade-row');
+    expect(row?.querySelector('.grade')).not.toBeNull();
+    expect(row?.querySelector('.heading')?.textContent?.trim()).toBe('Recompensas:');
+    expect(row?.querySelector('.chip-coins strong')?.textContent?.trim()).toBe('+50');
+    expect(row?.querySelector('.chip-coins generic-icon')).not.toBeNull();
+  });
+
+  it('shows no reward box when there is no settlement step yet', () => {
+    const el = render(GRADED);
+
+    expect(el.querySelector('.grade-row .reward')).toBeNull();
+  });
+
   it('shows the code of a question as a code block in the detail, never as a raw fence', () => {
     fixture = TestBed.createComponent(AttemptResultComponent);
     fixture.componentRef.setInput('result', GRADED);
