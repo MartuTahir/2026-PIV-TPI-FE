@@ -21568,6 +21568,12 @@
         }
       },
       "content": {
+        "points": {
+          "has_attempts": "Hay intentos abiertos: sus puntajes ya vistos quedan congelados. Cerrá esos intentos antes de cambiar los puntajes. Las entregas existentes se recalculan y su nota puede subir o bajar."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Hay intentos abiertos: no se puede cambiar el tipo de una pregunta hasta que se cierren. Podés corregir la clave sin cambiar el tipo."
+        },
         "wizard": {
           "multiple_choice_only": "La pregunta está en un cuestionario del mago y tiene que seguir siendo de opción múltiple",
           "min_options": "La pregunta está en un cuestionario del mago y necesita al menos 4 opciones",
@@ -21855,11 +21861,14 @@
       "failedToPassedOne": "Pasa de desaprobado a aprobado: 1.",
       "incompatible": "{{ count }} entregas no se pueden recalcular.",
       "incompatibleOne": "1 entrega no se puede recalcular.",
+      "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas.",
       "studentsCaption": "Notas por entrega",
       "studentsDelivery": "Entrega",
       "studentsPrevious": "Nota anterior",
       "studentsNext": "Nota nueva",
       "studentsNoGrade": "Sin nota",
+      "studentsManualTotal": "Se conserva la nota manual",
       "studentsMore": "Y {{ count }} más, que no se listan."
     },
     "categories": {
@@ -28839,8 +28848,6 @@
       "pending": "Cambios sin aplicar",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "Con estos puntajes la nota total quedaría en {{ to }}.",
-      "passingGained": "Con este cambio la nota pasa a aprobado.",
-      "passingLost": "Con este cambio la nota pasa a desaprobado.",
       "noChanges": "Sin cambios en los puntajes.",
       "manualTitle": "La nota la ajustó el profesor",
       "manualNote": "Cambiar una pregunta no modifica la nota ajustada. Esta vista previa no cambia la nota hasta que la corrijas."

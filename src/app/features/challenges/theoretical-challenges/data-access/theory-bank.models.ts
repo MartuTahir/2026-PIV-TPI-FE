@@ -626,11 +626,13 @@ export function summarizeImpacts(
 }
 
 /**
- * Body of `POST /items/{id}/impact-preview`: the proposed edit, the same body the PUT would send, and the
- * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes).
+ * Body of `POST /items/impact-preview`: every edit of one save, the same bodies the PUT would send, and the
+ * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes). They are
+ * simulated together, so a delivery that answers two edited questions is counted once with the grade it ends up
+ * with, not once per edit.
  */
-export interface EditImpactRequest {
-  item: TheoryItemRequest;
+export interface EditsImpactRequest {
+  questionEdits: { itemId: number; question: TheoryItemRequest }[];
   passThreshold?: number;
 }
 
@@ -644,13 +646,16 @@ export interface EditImpactStudent {
   previousGrade: number;
   /** The grade after the edit, on 100; null when the delivery gets none. */
   newGrade: number | null;
-  /** TODO-WIRE: the values of `status` are not confirmed by the front; the screen does not read them. */
+  /**
+   * `READY` (the grade would be set), `INCOMPATIBLE`, `PENDING`, or `MANUAL_TOTAL`: the professor fixed the total
+   * by hand, so the recalculation does not change it and `newGrade` is only what the answers would give.
+   */
   status: string;
 }
 
 /**
  * What a recalculating edit would do to the deliveries already graded, from
- * `POST /items/{id}/impact-preview`. Nothing is saved. The pass counts are null when the request did not
+ * `POST /items/impact-preview`. Nothing is saved. The pass counts are null when the request did not
  * send `passThreshold`.
  */
 export interface EditImpactPreview {
@@ -661,29 +666,9 @@ export interface EditImpactPreview {
   failedToPassed: number | null;
   /** TODO-WIRE: the meaning of "incompatible" (deliveries the edit cannot re-grade) is not confirmed by the front. */
   incompatibleCount: number;
+  /** Deliveries whose total grade the professor fixed by hand: the recalculation leaves them in conflict. */
+  manualTotalCount: number;
   students: EditImpactStudent[];
-}
-
-/**
- * Adds up the impact previews of several recalculating edits saved together. A pass count stays null when
- * any of them has none, since the total would then be partial.
- * @param previews the preview of each recalculating edit
- * @returns the totals and the deliveries of all of them, in order
- */
-export function summarizeEditImpacts(previews: readonly EditImpactPreview[]): EditImpactPreview {
-  const total = (values: readonly (number | null)[]): number | null =>
-    values.some(value => value === null)
-      ? null
-      : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  return {
-    increased: total(previews.map(preview => preview.increased)) ?? 0,
-    decreased: total(previews.map(preview => preview.decreased)) ?? 0,
-    unchanged: total(previews.map(preview => preview.unchanged)) ?? 0,
-    passedToFailed: total(previews.map(preview => preview.passedToFailed)),
-    failedToPassed: total(previews.map(preview => preview.failedToPassed)),
-    incompatibleCount: total(previews.map(preview => preview.incompatibleCount)) ?? 0,
-    students: previews.flatMap(preview => preview.students),
-  };
 }
 
 /**
@@ -845,6 +830,8 @@ export const ERROR_CODES: readonly string[] = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   'item.category.name.required',
   'item.category.name.too_long',
   'item.category.name_taken',

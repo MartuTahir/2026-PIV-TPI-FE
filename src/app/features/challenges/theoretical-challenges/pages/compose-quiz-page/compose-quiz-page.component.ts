@@ -108,7 +108,6 @@ import {
   needsConfirmation,
   parseBackendError,
   requestLevelErrors,
-  summarizeEditImpacts,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -1374,11 +1373,15 @@ export class ComposeQuizPageComponent {
         switchMap(previews => {
           const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
           if (recalculating.length === 0) return of({ previews, students: null });
-          return forkJoin(
-            recalculating.map(preview =>
-              this.bankService.previewEditImpact(preview.itemId, { item: preview.request }),
-            ),
-          ).pipe(map(details => ({ previews, students: summarizeEditImpacts(details) })));
+          // One simulation for all the edits of the save: asking one by one would count a delivery twice.
+          return this.bankService
+            .previewEditsImpact({
+              questionEdits: recalculating.map(preview => ({
+                itemId: preview.itemId,
+                question: preview.request,
+              })),
+            })
+            .pipe(map(students => ({ previews, students })));
         }),
       )
       .subscribe({

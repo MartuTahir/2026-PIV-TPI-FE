@@ -8,13 +8,11 @@ import {
   alignRowsToTypedBlanks,
   countClozeBlanks,
   countTypedBlanks,
-  EditImpactPreview,
   ERROR_CODES,
   needsConfirmation,
   normalizeTypedBlanks,
   parseBackendError,
   splitClozeText,
-  summarizeEditImpacts,
   summarizeImpacts,
   TheoryItemImpact,
 } from './theory-bank.models';
@@ -140,6 +138,9 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  // Un cambio de puntos o de tipo con intentos abiertos se rechaza con 409.
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   // HU110: the categories of the bank.
   'item.category.name.required',
   'item.category.name.too_long',
@@ -158,9 +159,9 @@ describe('ERROR_CODES', () => {
     }
   });
 
-  it('uses snake_case for every wizard quiz (HU52) and course cohort (HU51) error code segment', () => {
+  it('uses snake_case for every wizard quiz (HU52), course cohort (HU51) and open-attempts guard error code segment', () => {
     for (const key of [...ERROR_CODES].filter(key => key.startsWith('content.'))) {
-      expect(key).toMatch(/^content\.(wizard|course_cohort)(\.[a-z0-9_]+)+$/);
+      expect(key).toMatch(/^content\.(wizard|course_cohort|points|edit)(\.[a-z0-9_]+)+$/);
     }
   });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
@@ -523,45 +524,5 @@ describe('HU122: rows that follow their own blank when the text changes', () => 
       'nuevo',
       'nuevo',
     ]);
-  });
-});
-
-describe('summarizeEditImpacts (fase 5.3.6)', () => {
-  const one = (overrides: Partial<EditImpactPreview> = {}): EditImpactPreview => ({
-    increased: 1,
-    decreased: 0,
-    unchanged: 2,
-    passedToFailed: 0,
-    failedToPassed: 1,
-    incompatibleCount: 0,
-    students: [{ deliveryId: 'd-1', previousGrade: 40, newGrade: 65, status: 'INCREASED' }],
-    ...overrides,
-  });
-
-  it('adds up the counts and keeps the deliveries of every edit, in order', () => {
-    const total = summarizeEditImpacts([one(), one({ decreased: 2, students: [] })]);
-
-    expect(total.increased).toBe(2);
-    expect(total.decreased).toBe(2);
-    expect(total.unchanged).toBe(4);
-    expect(total.incompatibleCount).toBe(0);
-    expect(total.students.map(student => student.deliveryId)).toEqual(['d-1']);
-  });
-
-  it('keeps a pass count null when one of the edits did not send the passing grade', () => {
-    const total = summarizeEditImpacts([
-      one(),
-      one({ passedToFailed: null, failedToPassed: null }),
-    ]);
-
-    expect(total.passedToFailed).toBeNull();
-    expect(total.failedToPassed).toBeNull();
-  });
-
-  it('adds up the pass counts when every edit sent the passing grade', () => {
-    const total = summarizeEditImpacts([one({ passedToFailed: 1 }), one({ passedToFailed: 2 })]);
-
-    expect(total.passedToFailed).toBe(3);
-    expect(total.failedToPassed).toBe(2);
   });
 });

@@ -236,7 +236,7 @@ describe('TheoryBankService', () => {
   });
 });
 
-describe('TheoryBankService.previewEditImpact (HttpTestingController)', () => {
+describe('TheoryBankService.previewEditsImpact (HttpTestingController)', () => {
   let controller: HttpTestingController;
   let service: TheoryBankService;
 
@@ -253,6 +253,7 @@ describe('TheoryBankService.previewEditImpact (HttpTestingController)', () => {
     passedToFailed: null,
     failedToPassed: null,
     incompatibleCount: 0,
+    manualTotalCount: 0,
     students: [{ deliveryId: 'delivery-1', previousGrade: 40, newGrade: 65, status: 'INCREASED' }],
   };
 
@@ -266,13 +267,25 @@ describe('TheoryBankService.previewEditImpact (HttpTestingController)', () => {
 
   afterEach(() => controller.verify());
 
-  it('posts the proposed edit to impact-preview and reads the deliveries it would change', () => {
+  it('posts every edit of the save together to impact-preview and reads the deliveries they would change', () => {
     let result: EditImpactPreview | undefined;
-    service.previewEditImpact(42, { item: request }).subscribe(value => (result = value));
+    service
+      .previewEditsImpact({
+        questionEdits: [
+          { itemId: 42, question: request },
+          { itemId: 43, question: request },
+        ],
+      })
+      .subscribe(value => (result = value));
 
-    const pending = controller.expectOne('/api/theoretical-challenge/items/42/impact-preview');
+    const pending = controller.expectOne('/api/theoretical-challenge/items/impact-preview');
     expect(pending.request.method).toBe('POST');
-    expect(pending.request.body).toEqual({ item: request });
+    expect(pending.request.body).toEqual({
+      questionEdits: [
+        { itemId: 42, question: request },
+        { itemId: 43, question: request },
+      ],
+    });
     // The page explains a failure itself, so the global toast stays quiet.
     expect(pending.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     pending.flush(preview);
@@ -281,10 +294,15 @@ describe('TheoryBankService.previewEditImpact (HttpTestingController)', () => {
   });
 
   it('sends the passing grade only when the screen knows it', () => {
-    service.previewEditImpact(42, { item: request, passThreshold: 60 }).subscribe();
+    service
+      .previewEditsImpact({ questionEdits: [{ itemId: 42, question: request }], passThreshold: 60 })
+      .subscribe();
 
-    const pending = controller.expectOne('/api/theoretical-challenge/items/42/impact-preview');
-    expect(pending.request.body).toEqual({ item: request, passThreshold: 60 });
+    const pending = controller.expectOne('/api/theoretical-challenge/items/impact-preview');
+    expect(pending.request.body).toEqual({
+      questionEdits: [{ itemId: 42, question: request }],
+      passThreshold: 60,
+    });
     pending.flush(preview);
   });
 });

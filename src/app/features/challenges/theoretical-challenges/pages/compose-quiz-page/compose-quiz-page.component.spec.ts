@@ -103,7 +103,7 @@ describe('ComposeQuizPageComponent', () => {
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
   let previewImpact: ReturnType<typeof vi.fn>;
-  let previewEditImpact: ReturnType<typeof vi.fn>;
+  let previewEditsImpact: ReturnType<typeof vi.fn>;
   /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
   const route = {
     snapshot: { queryParamMap: convertToParamMap({}) },
@@ -125,6 +125,7 @@ describe('ComposeQuizPageComponent', () => {
     passedToFailed: null,
     failedToPassed: null,
     incompatibleCount: 0,
+    manualTotalCount: 0,
     students: [],
   };
   let fetchAll: ReturnType<typeof vi.fn>;
@@ -144,7 +145,7 @@ describe('ComposeQuizPageComponent', () => {
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
-    previewEditImpact = vi.fn().mockReturnValue(of(noStudents));
+    previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
     await TestBed.configureTestingModule({
@@ -166,7 +167,7 @@ describe('ComposeQuizPageComponent', () => {
             updateItem,
             fetchAll,
             previewImpact,
-            previewEditImpact,
+            previewEditsImpact,
           },
         },
         { provide: ActivatedRoute, useValue: route },
@@ -1199,19 +1200,22 @@ describe('ComposeQuizPageComponent', () => {
         ],
       };
       previewImpact.mockReturnValue(of(recalculationImpact()));
-      previewEditImpact.mockReturnValue(of(students));
+      previewEditsImpact.mockReturnValue(of(students));
       await start();
       editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
 
       page.save();
       fixture.detectChanges();
 
-      const [previewedId, previewed] = previewEditImpact.mock.calls[0] as [
-        number,
-        { item: TheoryItemRequest },
+      expect(previewEditsImpact).toHaveBeenCalledTimes(1);
+      const [previewed] = previewEditsImpact.mock.calls[0] as [
+        { questionEdits: { itemId: number; question: TheoryItemRequest }[] },
       ];
-      expect(previewedId).toBe(1);
-      expect(previewed.item.statement).toBe('¿Complejidad de la búsqueda binaria?');
+      expect(previewed.questionEdits).toHaveLength(1);
+      expect(previewed.questionEdits[0].itemId).toBe(1);
+      expect(previewed.questionEdits[0].question.statement).toBe(
+        '¿Complejidad de la búsqueda binaria?',
+      );
       expect(page.studentImpact()).toEqual(students);
       expect(page.isConfirmOpen()).toBe(true);
       expect(updateItem).not.toHaveBeenCalled();
@@ -1230,13 +1234,13 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(previewEditImpact).not.toHaveBeenCalled();
+      expect(previewEditsImpact).not.toHaveBeenCalled();
       expect(page.studentImpact()).toBeNull();
     });
 
     it('writes nothing when the deliveries of a recalculation cannot be read', async () => {
       previewImpact.mockReturnValue(of(recalculationImpact()));
-      previewEditImpact.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      previewEditsImpact.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       await start();
       editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
 

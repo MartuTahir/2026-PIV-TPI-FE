@@ -21568,6 +21568,12 @@
         }
       },
       "content": {
+        "points": {
+          "has_attempts": "There are open attempts: the scores they have already seen stay frozen. Close those attempts before changing the scores. Existing submissions are recalculated and their grade may go up or down."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "There are open attempts: the type of a question cannot change until they close. You can fix the key without changing the type."
+        },
         "wizard": {
           "multiple_choice_only": "The question is in a wizard quiz and has to stay multiple choice",
           "min_options": "The question is in a wizard quiz and needs at least 4 options",
@@ -21855,11 +21861,14 @@
       "failedToPassedOne": "Fail to pass: 1.",
       "incompatible": "{{ count }} submissions cannot be recalculated.",
       "incompatibleOne": "1 submission cannot be recalculated.",
+      "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
       "studentsCaption": "Grades per submission",
       "studentsDelivery": "Submission",
       "studentsPrevious": "Previous grade",
       "studentsNext": "New grade",
       "studentsNoGrade": "No grade",
+      "studentsManualTotal": "Manual grade kept",
       "studentsMore": "{{ count }} more, not listed."
     },
     "categories": {
@@ -28839,8 +28848,6 @@
       "pending": "Unapplied changes",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "With these points the total grade would be {{ to }}.",
-      "passingGained": "With this change the grade becomes passing.",
-      "passingLost": "With this change the grade becomes failing.",
       "noChanges": "No changes to the points.",
       "manualTitle": "The professor adjusted the grade",
       "manualNote": "Changing a question does not modify the adjusted grade. This preview does not change the grade until you correct it."

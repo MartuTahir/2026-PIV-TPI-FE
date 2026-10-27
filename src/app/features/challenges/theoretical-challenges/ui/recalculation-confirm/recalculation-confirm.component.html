@@ -75,6 +75,9 @@
         @if (preview.incompatibleCount > 0) {
           <li>{{ impactCount('incompatible', preview.incompatibleCount) }}</li>
         }
+        @if (preview.manualTotalCount > 0) {
+          <li>{{ impactCount('manualTotal', preview.manualTotalCount) }}</li>
+        }
       </ul>
       @if (preview.students.length > 0) {
         <generic-table

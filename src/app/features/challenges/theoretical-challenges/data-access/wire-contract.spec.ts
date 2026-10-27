@@ -877,30 +877,39 @@ describe('HU51 wire contract (snake_case)', () => {
     });
   });
 
-  it('asks for the deliveries an edit changes with POST /items/{id}/impact-preview in snake_case (fase 5.3.6)', () => {
+  it('asks for the deliveries the edits of a save change with POST /items/impact-preview in snake_case (fase 5.3.6)', () => {
     let preview: EditImpactPreview | undefined;
     TestBed.inject(TheoryBankService)
-      .previewEditImpact(7, {
-        item: {
-          statement: 'S',
-          type: 'TRUE_FALSE',
-          payload: {},
-          criterion: { correctValue: true },
-        },
+      .previewEditsImpact({
+        questionEdits: [
+          {
+            itemId: 7,
+            question: {
+              statement: 'S',
+              type: 'TRUE_FALSE',
+              payload: {},
+              criterion: { correctValue: true },
+            },
+          },
+        ],
         passThreshold: 60,
       })
       .subscribe(value => (preview = value));
 
-    // TODO-WIRE: the `status` values are illustrative; the front does not read them yet.
-    const request = controller.expectOne('/api/theoretical-challenge/items/7/impact-preview');
+    const request = controller.expectOne('/api/theoretical-challenge/items/impact-preview');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
-      item: {
-        statement: 'S',
-        type: 'TRUE_FALSE',
-        payload: {},
-        criterion: { correct_value: true },
-      },
+      question_edits: [
+        {
+          item_id: 7,
+          question: {
+            statement: 'S',
+            type: 'TRUE_FALSE',
+            payload: {},
+            criterion: { correct_value: true },
+          },
+        },
+      ],
       pass_threshold: 60,
     });
     request.flush({
@@ -910,6 +919,7 @@ describe('HU51 wire contract (snake_case)', () => {
       passed_to_failed: 1,
       failed_to_passed: null,
       incompatible_count: 0,
+      manual_total_count: 1,
       students: [
         { delivery_id: 'delivery-7f3a', previous_grade: 60, new_grade: 40, status: 'DECREASED' },
         { delivery_id: 'delivery-9c1e', previous_grade: 30, new_grade: null, status: 'NO_GRADE' },
@@ -923,6 +933,7 @@ describe('HU51 wire contract (snake_case)', () => {
       passedToFailed: 1,
       failedToPassed: null,
       incompatibleCount: 0,
+      manualTotalCount: 1,
       students: [
         { deliveryId: 'delivery-7f3a', previousGrade: 60, newGrade: 40, status: 'DECREASED' },
         { deliveryId: 'delivery-9c1e', previousGrade: 30, newGrade: null, status: 'NO_GRADE' },

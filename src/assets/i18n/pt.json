@@ -21567,6 +21567,12 @@
         }
       },
       "content": {
+        "points": {
+          "has_attempts": "Há tentativas abertas: as pontuações que elas já viram ficam congeladas. Feche essas tentativas antes de alterar as pontuações. As entregas existentes são recalculadas e a nota pode subir ou descer."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Há tentativas abertas: o tipo de uma pergunta não pode mudar até que elas sejam fechadas. Você pode corrigir a chave sem mudar o tipo."
+        },
         "wizard": {
           "multiple_choice_only": "A pergunta está em um questionário do assistente de criação e precisa continuar sendo de múltipla escolha",
           "min_options": "A pergunta está em um questionário do assistente de criação e precisa de pelo menos 4 opções",
@@ -21854,11 +21860,14 @@
       "failedToPassedOne": "Passa de reprovado a aprovado: 1.",
       "incompatible": "{{ count }} entregas não podem ser recalculadas.",
       "incompatibleOne": "1 entrega não pode ser recalculada.",
+      "manualTotal": "{{ count }} entregas têm a nota total fixada à mão: ela é mantida e fica para você decidir.",
+      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir.",
       "studentsCaption": "Notas por entrega",
       "studentsDelivery": "Entrega",
       "studentsPrevious": "Nota anterior",
       "studentsNext": "Nota nova",
       "studentsNoGrade": "Sem nota",
+      "studentsManualTotal": "Nota manual mantida",
       "studentsMore": "Mais {{ count }}, que não são listadas."
     },
     "categories": {
@@ -28823,8 +28832,6 @@
       "pending": "Alterações não aplicadas",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "Com estas pontuações a nota total ficaria em {{ to }}.",
-      "passingGained": "Com esta alteração a nota passa a aprovado.",
-      "passingLost": "Com esta alteração a nota passa a reprovado.",
       "noChanges": "Sem alterações nas pontuações.",
       "manualTitle": "A nota foi ajustada pelo professor",
       "manualNote": "Alterar uma pergunta não modifica a nota ajustada. Esta prévia não muda a nota até que você corrija."

@@ -205,6 +205,7 @@ describe('RecalculationConfirmComponent (HU51)', () => {
       passedToFailed: null,
       failedToPassed: null,
       incompatibleCount: 0,
+      manualTotalCount: 0,
       students: [],
       ...overrides,
     });
@@ -234,6 +235,27 @@ describe('RecalculationConfirmComponent (HU51)', () => {
       expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
         'Quedan igual 4 entregas.',
       );
+    });
+
+    it('counts apart the deliveries with a total grade set by hand and says the grade is kept', () => {
+      const host = renderWith(
+        preview({
+          manualTotalCount: 1,
+          students: [
+            {
+              deliveryId: 'delivery-7f3a9c10-aaaa',
+              previousGrade: 90,
+              newGrade: 40,
+              status: 'MANUAL_TOTAL',
+            },
+          ],
+        }),
+      );
+
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        '1 entrega tiene la nota total fijada a mano',
+      );
+      expect(host.textContent).toContain('Se conserva la nota manual');
     });
 
     it('shows the pass changes only when the request sent a passing grade', () => {

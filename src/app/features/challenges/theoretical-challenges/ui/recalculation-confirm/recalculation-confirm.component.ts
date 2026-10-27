@@ -33,9 +33,18 @@ export const MAX_IMPACT_STUDENT_ROWS = 10;
 /** Characters of the delivery id shown in the impact table: enough to tell deliveries apart, never a student. */
 const SHORT_DELIVERY_ID_LENGTH = 8;
 
+/** The status of a delivery whose total grade the professor fixed by hand: the recalculation keeps it. */
+const MANUAL_TOTAL_STATUS = 'MANUAL_TOTAL';
+
 /** The counts of the impact preview, each with its singular key (`*One`). */
 export type ImpactCountKey =
-  'increased' | 'decreased' | 'unchanged' | 'passedToFailed' | 'failedToPassed' | 'incompatible';
+  | 'increased'
+  | 'decreased'
+  | 'unchanged'
+  | 'passedToFailed'
+  | 'failedToPassed'
+  | 'incompatible'
+  | 'manualTotal';
 
 /**
  * HU51 (CI-66, CI-72): asks the professor to confirm an edit that recalculates grades, saying how many
@@ -128,9 +137,11 @@ export class RecalculationConfirmComponent {
       delivery: student.deliveryId.slice(0, SHORT_DELIVERY_ID_LENGTH),
       previous: formatInScale(student.previousGrade, scale, locale),
       next:
-        student.newGrade === null
-          ? this.i18n.t('theoryBankUi.impact.studentsNoGrade')
-          : formatInScale(student.newGrade, scale, locale),
+        student.status === MANUAL_TOTAL_STATUS
+          ? this.i18n.t('theoryBankUi.impact.studentsManualTotal')
+          : student.newGrade === null
+            ? this.i18n.t('theoryBankUi.impact.studentsNoGrade')
+            : formatInScale(student.newGrade, scale, locale),
     }));
   });
 
