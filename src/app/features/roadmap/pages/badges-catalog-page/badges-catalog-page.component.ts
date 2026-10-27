@@ -18,6 +18,7 @@ import { ActivatedRoute } from '@angular/router';
 import { type Observable, defer } from 'rxjs';
 
 import {
+  AccentService,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -27,17 +28,16 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSelect,
-  type GenericSelectOption,
   GenericSpinner,
   GenericSubtitle,
   GenericText,
   GenericTextarea,
   GenericTitle,
   ThemeService as UiThemeService,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { VisionService } from '../../../../core/a11y/vision.service';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 

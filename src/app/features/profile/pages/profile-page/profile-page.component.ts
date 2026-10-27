@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
+  AccentService,
   AppearanceName,
   AppearanceService,
   GenericBadge,
@@ -29,6 +30,7 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
@@ -38,10 +40,8 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
-  GenericIcon,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';

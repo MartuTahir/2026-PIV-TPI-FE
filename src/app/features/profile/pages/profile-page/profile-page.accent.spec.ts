@@ -1,11 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AppearanceService } from '@2026-p4-fe/ui';
+import { AccentService, AppearanceService } from '@2026-p4-fe/ui';
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';

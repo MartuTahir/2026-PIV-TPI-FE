@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
+  AccentService,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
@@ -17,7 +18,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { VisionService } from '../../../../core/a11y/vision.service';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
