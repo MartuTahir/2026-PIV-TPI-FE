@@ -145,14 +145,17 @@ export class ChatService {
     });
   }
 
-  /** Whether the signed-in person may read and write this room. */
+  /**
+   * Whether the signed-in person may read and write this room. The room shows its own load
+   * error, so there is no global toast.
+   */
   access(channelId: () => string | undefined): HttpResourceRef<Conversation | undefined> {
     return this.http.resource<Conversation>(() => {
       const id = channelId();
       if (!id) {
         return undefined;
       }
-      return { url: `${CHAT_API}/conversations/${id}/access` };
+      return { url: `${CHAT_API}/conversations/${id}/access`, context: skipErrorToast() };
     });
   }
 
@@ -505,17 +508,23 @@ export class ChatService {
     });
   }
 
-  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  /**
+   * Invites more people to a friend group the caller belongs to. Members are skipped. The picker
+   * shows why it failed, so there is no global toast.
+   */
   inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
     return this.http.post<Conversation, { memberIds: readonly string[] }>(
       `${CHAT_API}/groups/${groupId}/members`,
       { memberIds },
+      { context: skipErrorToast() },
     );
   }
 
-  /** The caller leaves a friend group. */
+  /** The caller leaves a friend group. The room reports a failure itself. */
   leaveFriendGroup(groupId: string): Observable<void> {
-    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`, {
+      context: skipErrorToast(),
+    });
   }
 }
 

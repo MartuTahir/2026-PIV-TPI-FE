@@ -18,6 +18,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import {
@@ -55,11 +56,14 @@ function room(muted: boolean): Conversation {
 }
 
 class MockChatService {
-  readonly accessValue = signal<Conversation | undefined>(room(false));
-  readonly historyValue = signal<ChannelMessagePage | undefined>({
+  /** Like `httpResource`, `value()` throws while `error()` is set. */
+  readonly accessRef = fakeHttpResource<Conversation | undefined>(room(false));
+  readonly accessValue = this.accessRef.value;
+  readonly historyRef = fakeHttpResource<ChannelMessagePage | undefined>({
     messages: [],
     nextCursor: null,
   });
+  readonly historyValue = this.historyRef.value;
   readonly conversationRows = signal<readonly Conversation[]>([]);
   readonly conversations = {
     value: this.conversationRows.asReadonly(),
@@ -78,21 +82,15 @@ class MockChatService {
   ): Observable<ChannelMuteState> => of({ channelId, muted });
 
   access(): HttpResourceRef<Conversation | undefined> {
-    return {
-      value: this.accessValue,
-      isLoading: signal(false),
-      error: signal(null),
-      reload: this.reload,
-    } as unknown as HttpResourceRef<Conversation | undefined>;
+    return { ...this.accessRef, reload: this.reload } as unknown as HttpResourceRef<
+      Conversation | undefined
+    >;
   }
 
   history(): HttpResourceRef<ChannelMessagePage | undefined> {
-    return {
-      value: this.historyValue,
-      isLoading: signal(false),
-      error: signal(null),
-      reload: this.reload,
-    } as unknown as HttpResourceRef<ChannelMessagePage | undefined>;
+    return { ...this.historyRef, reload: this.reload } as unknown as HttpResourceRef<
+      ChannelMessagePage | undefined
+    >;
   }
 
   setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
@@ -252,6 +250,23 @@ describe('DirectConversationPageComponent', () => {
       'app-chat-mute-toggle button.chat-mute',
     );
   }
+
+  it('shows the load error, not a frozen view, when the access of the room fails', () => {
+    chatService.accessRef.error.set(new Error('access down'));
+    fixture.detectChanges();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar la conversación.');
+    expect(fixture.componentInstance.readOnly()).toBe(false);
+  });
+
+  it('shows the load error when the history of the room fails', () => {
+    chatService.historyRef.error.set(new Error('history down'));
+    fixture.detectChanges();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar la conversación.');
+  });
 
   it('leaves the channel when the view goes away, so the server stops counting it as open', () => {
     expect(channelState.leaveChannel).not.toHaveBeenCalled();

@@ -16,6 +16,7 @@ import { finalize, switchMap } from 'rxjs';
 import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -282,7 +283,9 @@ export class DirectConversationPageComponent {
   /** True while the clear request is in flight. */
   readonly clearing = signal(false);
 
-  readonly institutional = computed(() => this.accessResource.value()?.kind === 'STUDENT_TEACHER');
+  readonly institutional = computed(
+    () => valueOr(this.accessResource, undefined)?.kind === 'STUDENT_TEACHER',
+  );
 
   /**
    * The other member of the room. Null while the room is unknown or the two
@@ -364,7 +367,7 @@ export class DirectConversationPageComponent {
   readonly blockBusy = computed(() => this.blocks.isPending(this.peerId()));
 
   readonly readOnly = computed(
-    () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),
+    () => valueOr(this.accessResource, undefined)?.canWrite === false || this.forcedReadOnly(),
   );
 
   readonly isLoading = computed(
@@ -384,7 +387,7 @@ export class DirectConversationPageComponent {
    * stored flag, so the control is right even before the conversation list has loaded.
    */
   readonly muted = computed(() =>
-    this.mute.isMuted(this.roomId(), this.accessResource.value()?.muted ?? false),
+    this.mute.isMuted(this.roomId(), valueOr(this.accessResource, undefined)?.muted ?? false),
   );
   /** True while a mute change of this conversation is in flight. */
   readonly muteBusy = computed(() => this.mute.isPending(this.roomId()));
@@ -418,7 +421,7 @@ export class DirectConversationPageComponent {
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR'
-          ? courseAccent(this.accessResource.value()?.courseId ?? this.roomId() ?? '')
+          ? courseAccent(valueOr(this.accessResource, undefined)?.courseId ?? this.roomId() ?? '')
           : null,
       status: message.status,
       createdAt: message.createdAt,
@@ -475,7 +478,7 @@ export class DirectConversationPageComponent {
     effect(() => {
       const id = this.roomId();
       const viewerId = this.actorId();
-      const page = this.historyResource.value();
+      const page = valueOr(this.historyResource, undefined);
       if (id && viewerId && page) {
         this.channelState.seedDelivered(page.messages, viewerId);
       }
@@ -724,7 +727,7 @@ export class DirectConversationPageComponent {
     if (remembered) {
       return remembered;
     }
-    const kind = this.accessResource.value()?.kind;
+    const kind = valueOr(this.accessResource, undefined)?.kind;
     if (kind === 'STUDENT_PAIR') {
       return 'STUDENT';
     }
