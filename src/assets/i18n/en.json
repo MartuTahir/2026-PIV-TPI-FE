@@ -3191,6 +3191,7 @@
     "detailNotice": "Changes in {{ version }}",
     "loading": "Loading version history…",
     "error": "We could not load the version history.",
+    "errorDescription": "It may be a connection problem. Try again in a few seconds.",
     "retry": "Retry",
     "empty": "No versions recorded",
     "emptyDescription": "There is no version history for this challenge yet.",

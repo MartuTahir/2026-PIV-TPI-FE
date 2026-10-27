@@ -3186,6 +3186,7 @@
     "detailNotice": "Detalhe das alterações {{ version }}",
     "loading": "Carregando histórico de versões…",
     "error": "Não foi possível carregar o histórico de versões.",
+    "errorDescription": "Pode ser um problema de conexão. Tente novamente em alguns segundos.",
     "retry": "Tentar novamente",
     "empty": "Nenhuma versão registrada",
     "emptyDescription": "Ainda não há histórico de versões para este desafio.",
