@@ -48,14 +48,13 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
 
-  it('shows the latest XP as the kit empty state, with its icon', () => {
+  it('shows no "latest XP" section it has no data for', () => {
     fixture.componentRef.setInput('parts', 'xp');
     fixture.detectChanges();
-    const empty = host.querySelector('.xp-recent generic-empty-state');
 
-    expect(empty?.querySelector('generic-icon')).not.toBeNull();
-    expect(empty?.textContent).toContain('Sin detalle de XP');
-    expect(empty?.textContent).toContain('Por ahora Roadmap solo informa tu XP total del curso');
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+    expect(text()).not.toContain('Sin detalle de XP');
+    expect(text()).not.toContain('Roadmap');
   });
 
   describe('help', () => {

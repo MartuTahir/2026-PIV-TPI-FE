@@ -13118,9 +13118,6 @@
       "clearFilter": "Remover filtro",
       "xpBar": "XP do nível",
       "xpUnavailable": "XP indisponível por enquanto.",
-      "xpRecentTitle": "Últimos movimentos",
-      "xpRecentEmptyTitle": "Sem detalhe de XP",
-      "xpRecentUnavailable": "Por enquanto o Roadmap informa apenas o seu XP total do curso, não cada movimento que o somou.",
       "levelProgress": "Nível {{ level }} · faltam {{ missing }} XP para o {{ next }}",
       "levelMax": "Nível {{ level }} · nível máximo"
     },
