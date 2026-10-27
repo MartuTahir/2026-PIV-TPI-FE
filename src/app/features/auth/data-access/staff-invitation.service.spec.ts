@@ -68,7 +68,7 @@ describe('StaffInvitationService', () => {
         body: { token: 'secret' },
       },
     ]);
-    // The page shows peek, registration and verification errors inline; resend stays generic.
-    expect(http.skipsToast).toEqual([true, true, true, false]);
+    // The page shows every error inline, the resend one included.
+    expect(http.skipsToast).toEqual([true, true, true, true]);
   });
 });
