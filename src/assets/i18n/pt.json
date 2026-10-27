@@ -8900,7 +8900,8 @@
         "emptyTitle": "Nenhum resultado",
         "emptyBody": "Não há dados do período e dos filtros escolhidos.",
         "allCourses": "Todos os cursos",
-        "unnamedCourse": "Curso sem nome"
+        "unnamedCourse": "Curso sem nome",
+        "unknownChallenge": "Desafio não identificado"
       },
       "form": {
         "label": "Definição de relatório",
