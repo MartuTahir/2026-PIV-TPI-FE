@@ -658,6 +658,11 @@ describe('AuthService commands with their own error message', () => {
       API.resendActivation,
       (service): Observable<unknown> => service.resendActivation({ email: 'a@b.c' }),
     ],
+    [
+      'activate',
+      API.activate,
+      (service): Observable<unknown> => service.activate({ token: 'link-token' }),
+    ],
   ];
 
   it.each(commands)('%s skips the error toast', (_name, url, call) => {
