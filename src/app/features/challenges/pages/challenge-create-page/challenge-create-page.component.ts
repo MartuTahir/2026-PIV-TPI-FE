@@ -36,6 +36,8 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
+import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
 import { challengeEndpoint } from '../../practical-challenges/data-access/practical-challenges.service';
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
@@ -355,14 +357,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   readonly aiEvaluator = signal(false);
 
-  /** Whether the Tutor was already on when the challenge was loaded; null until it is loaded. */
-  private readonly loadedLlmAllowed = signal<boolean | null>(null);
-  /**
-   * AI that is already in use cannot be changed by an edit. A challenge saved without it can still
-   * turn it on (Tutor and Evaluator), so the lock holds only for what was active, and until the
-   * challenge is loaded.
-   */
-  readonly aiLocked = computed(() => this.isEditing() && this.loadedLlmAllowed() !== false);
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  /** The saved plan of a challenge being edited: its AI criteria say whether the Evaluator is in use. */
+  private readonly savedPlan = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled && this.isEditing() ? this.activeChallengeId() : undefined,
+  );
+  private evaluatorSeeded = false;
 
   readonly evaluatorAvailable = computed(
     () =>
@@ -881,7 +881,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
       this.settings.set(challenge.settings);
-      this.loadedLlmAllowed.set(challenge.settings?.llmAllowed === true);
       this.loadedChallengeId.set(id);
       this.isFormInitialized.set(true);
       this.loadedSnapshot.set(this.formSnapshot());
@@ -913,6 +912,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
         });
       }
+    });
+
+    // Editing starts the Evaluator from the saved plan, once: AI criteria already there mean it is on.
+    effect(() => {
+      if (this.evaluatorSeeded || !this.savedPlan.hasValue()) return;
+      this.evaluatorSeeded = true;
+      const plan = this.savedPlan.value();
+      const version = plan?.candidate ?? plan?.active;
+      const usesAi = version?.document.items.some(item => item.source === 'NON_DETERMINISTIC');
+      if (usesAi) untracked(() => this.aiEvaluator.set(true));
     });
 
     // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
