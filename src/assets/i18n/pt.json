@@ -30771,6 +30771,8 @@
     "done": "atribuído",
     "pendingAssignment": "pendente de atribuição",
     "pendingCreate": "criação pendente",
+    "remove": "Remover",
+    "removeAria": "Remover o roteiro {{ n }}",
     "add": "Adicionar roteiro",
     "saving": "Salvando…",
     "confirm": "Confirmar",

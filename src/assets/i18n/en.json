@@ -30638,6 +30638,8 @@
     "done": "assigned",
     "pendingAssignment": "assignment pending",
     "pendingCreate": "creation pending",
+    "remove": "Remove",
+    "removeAria": "Remove roadmap {{ n }}",
     "add": "Add roadmap",
     "saving": "Saving…",
     "confirm": "Confirm",

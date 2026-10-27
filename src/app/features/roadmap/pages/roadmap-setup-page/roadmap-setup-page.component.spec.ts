@@ -189,6 +189,41 @@ describe('RoadmapSetupPageComponent', () => {
     expect(mutations.assignGroups).toHaveBeenCalledTimes(4);
   });
 
+  it('takes out a draft added by mistake, never the last one nor one already created', async () => {
+    const page = await open([], []);
+    page.add();
+    page.update(1, 'Por error');
+    harness.detectChanges();
+
+    page.remove(1);
+    expect(page.drafts().map(draft => draft.name)).toEqual(['']);
+
+    // The only draft left stays: there is always one roadmap to create.
+    page.remove(0);
+    expect(page.drafts()).toHaveLength(1);
+  });
+
+  it('asks for a name before confirming, instead of failing the creation', async () => {
+    const page = await open([], []);
+    const mutations = mockMutations();
+    page.add();
+    page.update(0, 'Compartido');
+    harness.detectChanges();
+
+    page.askConfirm();
+    harness.detectChanges();
+
+    expect(page.confirmOpen()).toBe(false);
+    expect(page.nameErrors()).toEqual(['', 'Escribí un nombre para el roadmap.']);
+    expect(harness.routeNativeElement?.textContent).toContain('Escribí un nombre para el roadmap.');
+    expect(mutations.create).not.toHaveBeenCalled();
+
+    page.update(1, 'Segundo');
+    page.askConfirm();
+    expect(page.nameErrors()).toEqual(['', '']);
+    expect(page.confirmOpen()).toBe(true);
+  });
+
   it('does not offer mode selection once roadmaps exist and includes their audiences in coverage', async () => {
     const page = await open([roadmap('r-1', 'Existing', false, ['g-1'])], groups, true);
     expect(harness.routeNativeElement?.textContent).not.toContain('Uno por comisión');
