@@ -3593,7 +3593,11 @@ export class CourseMapPageComponent {
     const first = dependents.reduceRight<UrlTree>(
       (next, dependent) =>
         this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-          queryParams: { owner: 'node', id: dependent.id, returnUrl: this.router.serializeUrl(next) },
+          queryParams: {
+            owner: 'node',
+            id: dependent.id,
+            returnUrl: this.router.serializeUrl(next),
+          },
         }),
       back,
     );

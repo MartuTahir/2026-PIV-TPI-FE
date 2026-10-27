@@ -578,8 +578,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       component.requestRemoveSelected();
       fixture.detectChanges();
 
-      const text = (fixture.nativeElement as HTMLElement).querySelector('generic-modal')
-        ?.textContent;
+      const text = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-modal',
+      )?.textContent;
       for (const name of dependentNames) expect(text).toContain(name);
       expect(actionsOf(fixture).map(b => b.textContent?.trim())).toEqual([
         'Cancelar',
