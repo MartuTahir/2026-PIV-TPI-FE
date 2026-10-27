@@ -80,8 +80,11 @@ class HttpGenericServiceStub {
 
   deleteEndpoint = '';
 
-  delete<T>(endpoint: string): Observable<T> {
+  deleteOptions: RequestOptions | undefined;
+
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.deleteEndpoint = endpoint;
+    this.deleteOptions = options;
     return of(undefined as T);
   }
 }
@@ -130,7 +133,7 @@ describe('ChatService', () => {
 
     expect(request.url).toBe('/notifications/chat/conversations/room-1/access');
     expect(request.headers).toBeUndefined();
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries the course group channel by courseId', () => {
@@ -236,8 +239,11 @@ describe('ChatService', () => {
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/group-1/members');
     expect(httpStub.postBody).toEqual({ memberIds: ['carla'] });
 
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
     service.leaveFriendGroup('group-1').subscribe();
     expect(httpStub.deleteEndpoint).toBe('/notifications/chat/groups/group-1/members/me');
+    expect(httpStub.deleteOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {
