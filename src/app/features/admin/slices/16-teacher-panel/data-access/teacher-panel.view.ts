@@ -1,7 +1,7 @@
 import { formatDate } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 
 import {
   ArcadeTone,
@@ -742,7 +742,7 @@ export function describePanelFailure(error: unknown, i18n?: I18nPort): PanelFail
 
 /** Which of the four messages a failed panel request gets. */
 function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 'generic' {
-  const status = error instanceof HttpErrorResponse ? error.status : null;
+  const status = httpStatusOf(error);
   if (status === HTTP_FORBIDDEN) {
     return 'forbidden';
   }
@@ -754,7 +754,7 @@ function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 
 
 /** The Spanish message of a failed panel request, for callers without the port. */
 function panelFailureOf(error: unknown): PanelFailure {
-  const status = error instanceof HttpErrorResponse ? error.status : null;
+  const status = httpStatusOf(error);
   switch (status) {
     case HTTP_FORBIDDEN:
       return {
@@ -789,5 +789,5 @@ function panelFailureOf(error: unknown): PanelFailure {
  * not kept.
  */
 export function isAccessDenied(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === HTTP_FORBIDDEN;
+  return httpStatusOf(error) === HTTP_FORBIDDEN;
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
 import { FakeI18nPort, englishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import {
   LivesConfig,
@@ -1287,6 +1288,30 @@ describe('describePanelFailure', () => {
 
     // THEN
     expect(result.message).not.toContain('teacher not assigned');
+  });
+
+  it('describePanelFailure_problemDetailsFromTheInterceptor_readsItsStatus', () => {
+    // GIVEN: the interceptor turns every problem+json answer into an ApiError
+    const apiError = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'x',
+          status,
+          detail: 'denied by rule X',
+          instance: '/x',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    // WHEN / THEN
+    expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
+    expect(describePanelFailure(apiError(403)).retryable).toBe(false);
+    expect(describePanelFailure(apiError(404)).title).toBe('Curso no encontrado');
+    expect(describePanelFailure(apiError(400)).retryable).toBe(false);
+    expect(isAccessDenied(apiError(403))).toBe(true);
+    expect(isAccessDenied(apiError(500))).toBe(false);
   });
 
   for (const status of [401, 503]) {
