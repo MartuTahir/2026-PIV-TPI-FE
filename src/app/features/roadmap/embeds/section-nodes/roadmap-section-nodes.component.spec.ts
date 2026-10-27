@@ -1963,12 +1963,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const dialog = fixture.debugElement.query(By.directive(EntityEditorDialogComponent))
-      .componentInstance as EntityEditorDialogComponent;
-    dialog.setChallengeTab('new');
-    fixture.detectChanges();
-
-    expect(buttonLabels().some(label => label.includes('Crear un desafío nuevo'))).toBe(true);
+    expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(true);
   });
 
   it('assigns the pool but does not offer challenge authoring to a GESTOR', async () => {
@@ -1980,7 +1975,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(buttonLabels().some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
+    expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(false);
   });
 
   it('passes sectionId in queryParams when courseSectionId is provided', () => {
