@@ -32,7 +32,11 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
-import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/course-calibration-api';
+import {
+  CourseRubricsService,
+  IdempotencyKeys,
+  QUIET_WIRE,
+} from '../../../data-access/course-calibration-api';
 import { RubricTemplatePreviewComponent } from '../../../ui/rubric-template-preview/rubric-template-preview.component';
 
 /** @param state a version state @returns the badge tone that goes with its text */
@@ -79,7 +83,8 @@ export class RubricVersionsTabComponent {
   readonly courseId = input.required<string>();
   readonly canWrite = input(false);
 
-  readonly rubrics = this.api.rubricsResource(() => this.courseId());
+  /** The tab shows a failed read itself, with a retry. */
+  readonly rubrics = this.api.rubricsResource(() => this.courseId(), QUIET_WIRE);
   readonly templates = this.api.templatesResource(() => this.canWrite());
 
   readonly templateOptions = computed<GenericSelectOption[]>(() =>

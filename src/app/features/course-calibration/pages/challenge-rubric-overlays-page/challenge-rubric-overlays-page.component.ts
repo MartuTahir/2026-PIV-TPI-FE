@@ -27,7 +27,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CourseRubricsService, IdempotencyKeys } from '../../data-access/course-calibration-api';
+import {
+  CourseRubricsService,
+  IdempotencyKeys,
+  QUIET_WIRE,
+} from '../../data-access/course-calibration-api';
 import { ChallengeRubricOverlaysService } from '../../data-access/overlays-api';
 import { OVERLAY_NAME_MAX } from '../../data-access/overlays.models';
 
@@ -82,7 +86,8 @@ export class ChallengeRubricOverlaysPageComponent {
   readonly items = computed(() =>
     [...(this.list.value()?.items ?? [])].sort((a, b) => b.version - a.version),
   );
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
+  /** The page shows a failed read itself. */
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
 
   readonly baselineOptions = computed<GenericSelectOption[]>(() =>
     (this.rubrics.value()?.items ?? [])

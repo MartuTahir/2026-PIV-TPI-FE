@@ -333,11 +333,20 @@ describe('course calibration services (wire contract)', () => {
 
   it('reads without the global toast only when the screen asks for the quiet wire', () => {
     const runs = TestBed.inject(CourseCalibrationRunsService);
+    const ids = { courseId: COURSE, versionId: 'v1' };
     TestBed.runInInjectionContext(() => {
       runs.groupsResource(() => COURSE, QUIET_WIRE);
       runs.activeResource(() => COURSE);
+      TestBed.inject(CourseRubricsService).rubricResource(() => ids, QUIET_WIRE);
+      TestBed.inject(CourseGoldenSetsService).detailResource(() => ids, QUIET_WIRE);
     });
     TestBed.tick();
+
+    for (const url of ['/api/llm/courses/c1/rubrics/v1', '/api/llm/courses/c1/golden-sets/v1']) {
+      const read = http.expectOne(url);
+      expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      read.flush({});
+    }
 
     const groups = http.expectOne('/api/llm/courses/c1/calibrations/stability-groups');
     const active = http.expectOne('/api/llm/courses/c1/active-calibration');

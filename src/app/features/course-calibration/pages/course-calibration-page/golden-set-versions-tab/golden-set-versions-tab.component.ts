@@ -41,6 +41,7 @@ import {
 import {
   CourseGoldenSetsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../../data-access/course-calibration-api';
 import { versionTone } from '../rubric-versions-tab/rubric-versions-tab.component';
 
@@ -89,7 +90,8 @@ export class GoldenSetVersionsTabComponent {
   readonly minCases = MIN_CASES;
   readonly maxCases = MAX_CASES;
 
-  readonly goldenSets = this.api.goldenSetsResource(() => this.courseId());
+  /** The tab shows a failed read itself, with a retry. */
+  readonly goldenSets = this.api.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
   readonly baseVersions = this.api.baseVersionsResource(() =>
     this.canWrite() ? this.courseId() : undefined,
   );
