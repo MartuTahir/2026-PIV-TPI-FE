@@ -117,9 +117,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Keeps the existing `?tab=publish` catalog link focused on the publication section. */
   readonly tab = input<string>();
 
-  /** Background resources */
-  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
-  readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
+  /** Background resources; the page shows their failure, so they raise no global toast. */
+  readonly catalogResource = this.service.getChallengeResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
 
   /** Form field signals */
   readonly title = signal<string>('');
