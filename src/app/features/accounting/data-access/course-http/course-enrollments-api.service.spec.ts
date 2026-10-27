@@ -65,7 +65,10 @@ describe('CourseEnrollmentsApiService', () => {
 
     enabled.set(true);
     TestBed.tick();
-    http.expectOne('/api/course/enrollments/me').flush([ENROLLMENT]);
+    const request = http.expectOne('/api/course/enrollments/me');
+    // The economy screens show their own load error.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush([ENROLLMENT]);
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
 
