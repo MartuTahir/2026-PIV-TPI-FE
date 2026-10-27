@@ -55,7 +55,7 @@ once and nothing is repeated:
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header              | Back action, title, and the quiz settings: presentation (classic/arcade), navigation, level (arcade only) and the multiple choice rule of the quiz. |
 | Bank panel (left)   | Search as you type (debounced), type filter, preview in place, add one question or mark several and add them together, pagination.                  |
-| Quiz panel (right)  | Drag or keyboard reordering, scale 0–10 / 0–100, progress towards the full score, "Repartir parejo" and "Nueva pregunta".                           |
+| Quiz panel (right)  | Drag or keyboard reordering, scale 0–10 / 0–100, progress towards the full score, "Repartir equitativamente" and "Nueva pregunta".                  |
 | Footer              | What still blocks the save, with a link to that question, the student view and **Guardar cuestionario**.                                            |
 | Editor drawer       | New question (type chosen first with option cards) or edit of a chosen one, reusing `TheoryItemFormComponent` and its validation.                   |
 | Student view drawer | The quiz as the student answers it, with the points of each question and without the correct answers.                                               |
@@ -72,7 +72,7 @@ Points split themselves (`data-access/quiz-points.ts`): the full score is shared
 evenly among the questions whose points the professor did not type, and the
 leftover cents go to the first one, so the sum always matches the scale. Typing a
 value fixes it; the toggle on each row gives it back to the automatic split, and
-"Repartir parejo" drops every fixed value. Changing the scale converts the fixed
+"Repartir equitativamente" drops every fixed value. Changing the scale converts the fixed
 values and splits the rest again. The stored contract does not change: points are
 still sent on the 0–100 scale through `toStoredCents`.
 

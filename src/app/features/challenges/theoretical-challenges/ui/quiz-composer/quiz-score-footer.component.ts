@@ -32,7 +32,7 @@ export function scoreTone(totalCents: number, fullScoreCents: number): ScoreTone
 
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
- * through the quiz, whether the questions come in a random order, the score bar, "Repartir parejo"
+ * through the quiz, whether the questions come in a random order, the score bar, "Repartir equitativamente"
  * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({

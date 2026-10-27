@@ -4606,7 +4606,7 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Repartir parejo",
+      "splitEvenly": "Repartir equitativamente",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
       "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
@@ -4702,8 +4702,8 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
-      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
+      "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
+      "splitEvenlyHelp": "¿Qué hace «Repartir equitativamente»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -4899,15 +4899,15 @@
     "mode": {
       "navigation": "Navegación",
       "navigationFree": "Libre",
-      "navigationForward": "Solo avanzar",
+      "navigationForward": "Secuencial",
       "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
       "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
       "randomOrder": "Orden aleatorio",
       "randomOrderOnHint": "Cada intento ve su propio orden, que queda guardado.",
-      "randomOrderOffHint": "Todos ven el orden en que las armaste.",
+      "randomOrderOffHint": "Todos ven el orden de carga.",
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
-      "randomOrderOff": "El que armaste",
+      "randomOrderOff": "Predeterminado",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -7367,7 +7367,7 @@
         "sequentialHint": "Se avanza en orden con «Siguiente»."
       },
       "errors": {
-        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "forwardOnly": "Este cuestionario es secuencial: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No pudimos guardar tus respuestas. Revisá tu conexión y volvé a intentar.",
         "submit": "No pudimos entregar el intento. Revisá tu conexión y volvé a intentar; lo que ya guardaste no se pierde.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",

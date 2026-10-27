@@ -140,7 +140,11 @@
   @if (addAllFailed()) {
     <p class="add-all-error" role="alert">{{ 'myQuiz.bank.addAllFailed' | t }}</p>
   }
+  <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
+    {{ 'myQuiz.composer.closeBankBack' | t }}
+  </generic-button>
   <generic-button
+    class="add-checked-button"
     variant="primary"
     size="sm"
     [disabled]="checkedCount() === 0"
@@ -170,7 +174,4 @@
       [pageLabel]="'myQuiz.composer.pagination.page' | t"
     />
   }
-  <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
-    {{ 'myQuiz.composer.closeBankBack' | t }}
-  </generic-button>
 </footer>

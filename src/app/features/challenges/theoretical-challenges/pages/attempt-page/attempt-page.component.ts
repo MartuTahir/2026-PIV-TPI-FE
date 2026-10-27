@@ -265,7 +265,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #modeControl>
         @if (canSwitchMode()) {
           <span class="mode-tool">
-            <!-- The same small "?" as "Repartir parejo" in the composer, left of the control: what
+            <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
               [text]="'theoretical.attempt.modeSwitch.helpText' | t"
@@ -745,7 +745,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
-      /* Clásico / Arcade with its small "?", as "Repartir parejo" in the composer. */
+      /* Clásico / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
       .mode-tool {
         display: inline-flex;
         gap: 0.35rem;
