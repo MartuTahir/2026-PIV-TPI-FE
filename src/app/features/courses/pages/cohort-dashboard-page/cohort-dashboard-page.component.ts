@@ -14,12 +14,16 @@ import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import { lastIsoWeeksRange, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
+
+/** Status Community answers while the community of the cohort is not provisioned yet. */
+const NOT_FOUND = 404;
 
 /** What a block of the tab needs from its request to be drawn. */
 interface DashboardBlock<T> {
@@ -38,6 +42,7 @@ interface DashboardBlock<T> {
 @Component({
   selector: 'app-cohort-dashboard-page',
   imports: [
+    CohortCommunitySummaryComponent,
     CohortCoursesSummaryComponent,
     CohortProgressSummaryComponent,
     CohortXpTimelineComponent,
@@ -93,6 +98,16 @@ export class CohortDashboardPageComponent {
   protected readonly xpTimeline = this.blockOf(
     this.dashboard.xpTimelineResource(this.cohortId, () => this.xpRange),
     timeline => timeline.courseId,
+  );
+
+  /** Posts, questions, reports and activity of the community of the cohort: Community. */
+  private readonly communityStats = this.dashboard.communityStatsResource(this.cohortId);
+  protected readonly community = this.blockOf(this.communityStats, stats => stats.cohortId);
+
+  /** A 404 means the cohort was not activated yet: a notice, not a failure to retry. */
+  protected readonly communityNotProvisioned = computed(
+    () =>
+      this.community.state() === 'error' && errorStatus(this.communityStats.error()) === NOT_FOUND,
   );
 
   /**

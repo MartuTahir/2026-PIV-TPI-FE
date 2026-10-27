@@ -1,12 +1,19 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpResourceRef,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { CohortCommunityStats } from './cohort-community-stats.models';
 import {
   CohortDashboardService,
+  cohortCommunityStatsEndpoint,
   cohortProgressEndpoint,
   cohortSummaryEndpoint,
   cohortXpTimelineEndpoint,
@@ -424,5 +431,172 @@ describe('CohortDashboardService (Roadmap)', () => {
 
     // THEN
     expect((timeline.error() as HttpErrorResponse).status).toBe(403);
+  });
+});
+
+/** The answer of Community as it travels: snake_case, no envelope. */
+const WIRE_COMMUNITY = {
+  cohort_id: 'cohort-1',
+  status: 'OK',
+  generated_at: '2026-10-26T12:00:00Z',
+  posts: 42,
+  questions_unanswered: 5,
+  answers_validated_by_teacher: 12,
+  open_reports: 1,
+  active_participants_7d: 17,
+  median_first_response_seconds: 5400,
+};
+
+describe('cohortCommunityStatsEndpoint', () => {
+  it('cohortCommunityStatsEndpoint_cohortId_pointsAtTheCommunityStatsAndIsEncoded', () => {
+    // GIVEN / WHEN / THEN
+    expect(cohortCommunityStatsEndpoint('c-1')).toBe('/community/cohorts/c-1/stats');
+    expect(cohortCommunityStatsEndpoint('c/1')).toBe('/community/cohorts/c%2F1/stats');
+  });
+});
+
+describe('CohortDashboardService (Community)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+  const url = '/api/community/cohorts/cohort-1/stats';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  /** Reads the stats of cohort-1 and answers them with `body`. */
+  async function answered(
+    body: Record<string, unknown>,
+  ): Promise<HttpResourceRef<CohortCommunityStats | undefined>> {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const stats = TestBed.runInInjectionContext(() => service.communityStatsResource(cohortId));
+    TestBed.tick();
+    http.expectOne(url).flush(body);
+    await settle();
+    return stats;
+  }
+
+  it('communityStatsResource_noCohortYet_sendsNoRequest', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.communityStatsResource(cohortId));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('communityStatsResource_cohortKnown_readsTheStatsWithoutTheGlobalToast', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() => service.communityStatsResource(cohortId));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(WIRE_COMMUNITY);
+  });
+
+  it('communityStatsResource_wireBody_isReadAsCamelCaseWithTheSevenDayKeySettled', async () => {
+    // GIVEN / WHEN: `active_participants_7d` reaches the service as `activeParticipants_7d`
+    const stats = await answered(WIRE_COMMUNITY);
+
+    // THEN
+    expect(stats.value()).toEqual({
+      cohortId: 'cohort-1',
+      status: 'OK',
+      generatedAt: '2026-10-26T12:00:00Z',
+      posts: 42,
+      questionsUnanswered: 5,
+      answersValidatedByTeacher: 12,
+      openReports: 1,
+      activeParticipants7d: 17,
+      medianFirstResponseSeconds: 5400,
+    });
+  });
+
+  it('communityStatsResource_keyAlreadyInCamelCase_givesTheSameActiveParticipants', async () => {
+    // GIVEN
+    const { active_participants_7d: _removed, ...withoutKey } = WIRE_COMMUNITY;
+
+    // WHEN
+    const stats = await answered({ ...withoutKey, activeParticipants7d: 17 });
+
+    // THEN
+    expect(stats.value()?.activeParticipants7d).toBe(17);
+  });
+
+  it('communityStatsResource_noData_keepsEveryCountNullNeverZero', async () => {
+    // GIVEN / WHEN
+    const stats = await answered({
+      ...WIRE_COMMUNITY,
+      status: 'NO_DATA',
+      posts: null,
+      questions_unanswered: null,
+      answers_validated_by_teacher: null,
+      open_reports: null,
+      active_participants_7d: null,
+      median_first_response_seconds: null,
+    });
+
+    // THEN
+    const value = stats.value();
+    expect(value?.status).toBe('NO_DATA');
+    expect(value?.posts).toBeNull();
+    expect(value?.questionsUnanswered).toBeNull();
+    expect(value?.answersValidatedByTeacher).toBeNull();
+    expect(value?.openReports).toBeNull();
+    expect(value?.activeParticipants7d).toBeNull();
+    expect(value?.medianFirstResponseSeconds).toBeNull();
+  });
+
+  it('communityStatsResource_missingOrNonNumericCount_isNull', async () => {
+    // GIVEN
+    const { open_reports: _removed, ...withoutReports } = WIRE_COMMUNITY;
+
+    // WHEN
+    const stats = await answered({ ...withoutReports, posts: '42' });
+
+    // THEN
+    expect(stats.value()?.openReports).toBeNull();
+    expect(stats.value()?.posts).toBeNull();
+    expect(stats.value()?.questionsUnanswered).toBe(5);
+  });
+
+  it('communityStatsResource_bodyWithoutCohortOrKnownStatus_isAFailedRead', async () => {
+    // GIVEN / WHEN
+    const stats = await answered({ ...WIRE_COMMUNITY, status: 'SOMETHING_ELSE' });
+
+    // THEN
+    expect(stats.error()).toBeTruthy();
+  });
+
+  it('communityStatsResource_communityNotProvisioned_reportsThe404', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const stats = TestBed.runInInjectionContext(() => service.communityStatsResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http.expectOne(url).flush({ code: 'NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    // THEN
+    expect((stats.error() as HttpErrorResponse).status).toBe(404);
   });
 });

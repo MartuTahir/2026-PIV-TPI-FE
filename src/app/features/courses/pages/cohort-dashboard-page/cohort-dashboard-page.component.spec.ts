@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -19,6 +19,7 @@ const summaryUrl = (cohortId: string): string => `/api/course/course-cohorts/${c
 const progressUrl = (cohortId: string): string =>
   `/api/roadmap/courses/${cohortId}/progress/summary`;
 const timelineUrl = (cohortId: string): string => `/api/roadmap/courses/${cohortId}/xp-timeline`;
+const communityUrl = (cohortId: string): string => `/api/community/cohorts/${cohortId}/stats`;
 
 const wireSummary = (cohortId: string, validated = 38): Record<string, unknown> => ({
   cohort_id: cohortId,
@@ -78,6 +79,18 @@ const wireTimeline = (cohortId: string): Record<string, unknown> =>
     ],
   });
 
+const wireCommunity = (cohortId: string): Record<string, unknown> => ({
+  cohort_id: cohortId,
+  status: 'OK',
+  generated_at: '2026-10-26T12:00:00Z',
+  posts: 64,
+  questions_unanswered: 5,
+  answers_validated_by_teacher: 12,
+  open_reports: 1,
+  active_participants_7d: 17,
+  median_first_response_seconds: 5400,
+});
+
 describe('CohortDashboardPageComponent', () => {
   let fixture: ComponentFixture<CohortDashboardPageComponent>;
   let http: HttpTestingController;
@@ -100,25 +113,28 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
   }
 
-  /** The three reads of a cohort, in the order the page makes them. */
+  /** The reads of a cohort, in the order the page makes them. */
   function reads(cohortId: string): {
     summary: TestRequest;
     progress: TestRequest;
     xp: TestRequest;
+    community: TestRequest;
   } {
     return {
       summary: http.expectOne(summaryUrl(cohortId)),
       progress: http.expectOne(progressUrl(cohortId)),
       xp: http.expectOne(req => req.url === timelineUrl(cohortId)),
+      community: http.expectOne(communityUrl(cohortId)),
     };
   }
 
-  /** Answers the three reads of a cohort with good data. */
+  /** Answers the reads of a cohort with good data. */
   function answerAll(cohortId: string): void {
-    const { summary, progress, xp } = reads(cohortId);
+    const { summary, progress, xp, community } = reads(cohortId);
     summary.flush(wireSummary(cohortId));
     progress.flush(wireProgress(cohortId));
     xp.flush(wireTimeline(cohortId));
+    community.flush(wireCommunity(cohortId));
   }
 
   beforeEach(async () => {
@@ -132,6 +148,7 @@ describe('CohortDashboardPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: ActivatedRoute, useValue: { parent: { paramMap: routeCohort } } },
         {
           provide: CohortContextFacade,
@@ -146,7 +163,7 @@ describe('CohortDashboardPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('page_cohortLoadedAndReadable_readsTheThreeBlocksAndDrawsThem', async () => {
+  it('page_cohortLoadedAndReadable_readsEveryBlockAndDrawsThem', async () => {
     // GIVEN / WHEN
     fixture.detectChanges();
     answerAll('cohort-a');
@@ -200,7 +217,7 @@ describe('CohortDashboardPageComponent', () => {
 
     // THEN
     http.expectNone(() => true);
-    expect(el().querySelectorAll('[role="status"]').length).toBe(3);
+    expect(el().querySelectorAll('[role="status"]').length).toBe(4);
   });
 
   it('page_userCannotReadTheSummary_sendsNothing', () => {
@@ -359,5 +376,78 @@ describe('CohortDashboardPageComponent', () => {
     // THEN
     expect(text()).toContain('Inscripciones validadas');
     expect(text()).not.toContain('No pudimos cargar el resumen');
+  });
+
+  it('page_communityAnswers_drawsItsBlockLastWithTheNumbersOfTheCohort', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    const sections = el().querySelector('.sections')?.children;
+    expect(sections?.[sections.length - 1]?.tagName.toLowerCase()).toBe(
+      'app-cohort-community-summary',
+    );
+    const block = el().querySelector('app-cohort-community-summary');
+    expect(block?.textContent).toContain('Publicaciones: 64 · Preguntas sin responder: 5');
+    expect(block?.textContent).toContain('2 h');
+  });
+
+  it('page_communityNotProvisioned_isANeutralNoticeAndTheOtherBlocksStayUsable', async () => {
+    // GIVEN / WHEN: the community of the cohort was not provisioned yet
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ code: 'NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    // THEN
+    const block = el().querySelector('app-cohort-community-summary');
+    expect(block?.querySelector('app-error-state')).toBeNull();
+    expect(block?.textContent).toContain('La comunidad de esta cohorte todavía no está activa');
+    expect(el().querySelectorAll('app-error-state').length).toBe(0);
+    expect(text()).toContain('820,5');
+  });
+
+  it('page_communityForbidden_failsOnlyTheCommunityBlockWithoutRetry', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    expect(text()).toContain('No tenés acceso a la actividad de la comunidad');
+    expect(text()).toContain('Inscripciones validadas');
+    expect(el().querySelectorAll('app-error-state button').length).toBe(0);
+  });
+
+  it('page_communityUnavailable_retryReadsOnlyTheCommunityAgain', async () => {
+    // GIVEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+    expect(text()).toContain('No pudimos cargar la actividad de la comunidad');
+
+    // WHEN
+    el()
+      .querySelector<HTMLButtonElement>('app-cohort-community-summary app-error-state button')
+      ?.click();
+    fixture.detectChanges();
+
+    // THEN
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    await settle();
+    expect(text()).not.toContain('No pudimos cargar la actividad de la comunidad');
   });
 });

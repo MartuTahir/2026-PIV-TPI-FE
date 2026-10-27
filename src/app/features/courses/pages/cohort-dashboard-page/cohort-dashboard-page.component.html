@@ -25,5 +25,13 @@
       [forbidden]="xpTimeline.forbidden()"
       (retry)="xpTimeline.reload()"
     />
+    <app-cohort-community-summary
+      [state]="community.state()"
+      [stats]="community.data()"
+      [forbidden]="community.forbidden()"
+      [notProvisioned]="communityNotProvisioned()"
+      [cohortId]="cohortId()"
+      (retry)="community.reload()"
+    />
   </div>
 </section>
