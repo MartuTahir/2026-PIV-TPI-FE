@@ -105,6 +105,13 @@ export abstract class GoldenSetCaseEditor {
   readonly errors = signal<Readonly<Record<string, string>>>({});
   readonly saving = signal(false);
   readonly saveError = signal(false);
+  /** The form as it was filled from the server (or saved), to tell whether it holds edits. */
+  private readonly savedForm = signal<string | null>(null);
+  /** The form holds edits not saved yet. */
+  readonly dirty = computed(() => {
+    const saved = this.savedForm();
+    return this.editable() && saved !== null && this.formSnapshot() !== saved;
+  });
   /** What the failed save means: a 409 is a version that no longer takes the case. */
   readonly saveErrorKey = signal(GENERIC_ERROR);
 
@@ -237,6 +244,8 @@ export abstract class GoldenSetCaseEditor {
               : 'courses.calibration.caseEditor.toast.saved',
           ),
         );
+        // Saved: going back to the version is not leaving unsaved edits.
+        this.savedForm.set(this.formSnapshot());
         void this.router.navigateByUrl(this.goldenSetHref());
       },
       error: (failure: unknown) => {
@@ -337,6 +346,18 @@ export abstract class GoldenSetCaseEditor {
     );
     this.errors.set({});
     this.saveError.set(false);
+    this.savedForm.set(this.formSnapshot());
+  }
+
+  /** @returns what the teacher can edit in the form, as text */
+  private formSnapshot(): string {
+    return JSON.stringify({
+      messages: this.messages().map(item => [item.role, item.content]),
+      externalChallengeId: this.externalChallengeId(),
+      statement: this.statement(),
+      scores: this.scores(),
+      notes: this.notes(),
+    });
   }
 
   /**

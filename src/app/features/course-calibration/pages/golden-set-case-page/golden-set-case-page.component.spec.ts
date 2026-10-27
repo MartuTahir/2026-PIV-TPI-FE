@@ -398,4 +398,73 @@ describe('GoldenSetCasePageComponent', () => {
     expect(page.notFound()).toBe(true);
     expect(host.textContent).toContain('courses.calibration.caseEditor.notFound');
   });
+  describe('leaving with unsaved edits', () => {
+    it('leaves right away without edits, and a published version never asks', () => {
+      render('case-1');
+      expect(page.canLeave()).toBe(true);
+
+      TestBed.resetTestingModule();
+      render('case-1', version('PUBLISHED'));
+      page.setNote('AUTONOMY', 'Otra nota');
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with edits and stays when the teacher cancels', async () => {
+      const host = render('case-1');
+      page.setContent(0, 'Otra pregunta');
+
+      const answer = page.canLeave();
+      fixture.detectChanges();
+      expect(answer).toBeInstanceOf(Promise);
+      expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        'courses.calibration.leave.title',
+      );
+
+      page.stayOnPage();
+      await expect(answer).resolves.toBe(false);
+      expect(page.messages()[0].content).toBe('Otra pregunta');
+    });
+
+    it('leaves when the teacher confirms, also from a new case', async () => {
+      render('new');
+      page.setScore('AUTONOMY', '50');
+
+      const answer = page.canLeave();
+      page.leavePage();
+
+      await expect(answer).resolves.toBe(true);
+    });
+
+    it('goes back to the version after saving without asking', () => {
+      render('case-1');
+      page.setScore('CLARITY', '65');
+
+      page.save();
+
+      expect(navigate).toHaveBeenCalledWith('/courses/c1/settings/calibration/golden-sets/gs1');
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('offers Cancel next to Save, back to the version', () => {
+      const host = render('case-1');
+
+      const actions = host.querySelector('.actions');
+      const cancel = actions?.querySelector<HTMLAnchorElement>('a');
+      expect(cancel?.textContent).toContain('courses.calibration.cancel');
+      expect(cancel?.getAttribute('href')).toBe('/courses/c1/settings/calibration/golden-sets/gs1');
+      expect(actions?.firstElementChild).toBe(cancel);
+    });
+
+    it('asks the browser before closing the tab with edits', () => {
+      render('case-1');
+      const clean = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      page.statement.set('Otro enunciado');
+      const dirty = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
+  });
 });
