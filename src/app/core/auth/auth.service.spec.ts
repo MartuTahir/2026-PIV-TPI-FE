@@ -675,6 +675,11 @@ describe('AuthService commands with their own error message', () => {
       (service): Observable<unknown> =>
         service.changePassword({ currentPassword: 'Old-Secret1', newPassword: 'N3w-Secret!' }),
     ],
+    [
+      'confirmSecondaryEmailLink',
+      API.secondaryEmailConfirm,
+      (service): Observable<unknown> => service.confirmSecondaryEmailLink({ token: 'link-token' }),
+    ],
   ];
 
   it.each(commands)('%s skips the error toast', (_name, url, call) => {
