@@ -872,4 +872,29 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
     });
   });
+
+  it('requires a positive time limit for an exam node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeType.set('boss');
+
+    component.timeLimitField.set('');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('0');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('1');
+    expect(component.timeLimitError()).toBe('');
+  });
+
+  it('keeps zero allowed for a non-exam challenge node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeType.set('practical-challenge');
+
+    component.timeLimitField.set('0');
+
+    expect(component.timeLimitError()).toBe('');
+  });
 });

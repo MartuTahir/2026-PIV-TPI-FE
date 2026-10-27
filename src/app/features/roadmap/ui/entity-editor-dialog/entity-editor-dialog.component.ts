@@ -1586,13 +1586,16 @@ export class EntityEditorDialogComponent implements OnInit {
     return '';
   });
 
-  /** Time limit typed by the teacher; an exam always needs one. */
+  /** Time limit typed by the teacher; an exam always needs one greater than zero. */
   readonly timeLimitError = computed(() => {
     const invalid = this.countError(this.timeLimitField());
     if (invalid) return invalid;
-    if (this.isExam() && !this.timeLimitField().trim()) {
-      this.i18n.lang();
-      return this.i18n.t('entityEditor.examTimeRequired');
+    if (this.isExam()) {
+      const minutes = countOf(this.timeLimitField());
+      if (minutes === null || minutes <= 0) {
+        this.i18n.lang();
+        return this.i18n.t('entityEditor.examTimeRequired');
+      }
     }
     return '';
   });

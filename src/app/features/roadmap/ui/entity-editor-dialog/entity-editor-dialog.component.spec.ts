@@ -2091,3 +2091,47 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
     expect(actions()).toContain(es.entityEditor.challengeSummary.edit);
   });
 });
+
+describe('EntityEditorDialogComponent — exam time limit', () => {
+  async function open(
+    initialNodeType: 'boss' | 'practical-challenge',
+    initialTimeLimitMinutes?: number,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Examen 1');
+    fixture.componentRef.setInput('initialNodeType', initialNodeType);
+    if (initialTimeLimitMinutes !== undefined) {
+      fixture.componentRef.setInput('initialTimeLimitMinutes', initialTimeLimitMinutes);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('requires a positive time limit for an exam', async () => {
+    const fixture = await open('boss');
+    const component = fixture.componentInstance;
+
+    component.timeLimitField.set('');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('0');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('1');
+    expect(component.timeLimitError()).toBe('');
+  });
+
+  it('keeps zero allowed for a non-exam challenge', async () => {
+    const fixture = await open('practical-challenge');
+
+    fixture.componentInstance.timeLimitField.set('0');
+
+    expect(fixture.componentInstance.timeLimitError()).toBe('');
+  });
+});

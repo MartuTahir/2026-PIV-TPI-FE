@@ -983,9 +983,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly timeLimitError = computed(() => {
     const invalid = this.countError(this.timeLimitField());
     if (invalid) return invalid;
-    if (this.nodeType() === 'boss' && !this.timeLimitField().trim()) {
-      this.i18n.lang();
-      return this.i18n.t('entityEditor.examTimeRequired');
+    if (this.nodeType() === 'boss') {
+      const minutes = countOf(this.timeLimitField());
+      if (minutes === null || minutes <= 0) {
+        this.i18n.lang();
+        return this.i18n.t('entityEditor.examTimeRequired');
+      }
     }
     return '';
   });
