@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -9,6 +9,7 @@ import { expect, vi } from 'vitest';
 
 import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -53,6 +54,7 @@ describe('ChallengeListPageComponent', () => {
   const isLoading = signal(false);
   let readFilters: () => ChallengeQueryFilters;
   let readVersionIdFn: (() => string | undefined) | undefined;
+  let readVersionContext: HttpContext | undefined;
   const publish = vi.fn<(id: string) => Observable<unknown>>();
   const withdraw = vi.fn<(id: string) => Observable<void>>();
   const updateChallenge =
@@ -137,6 +139,7 @@ describe('ChallengeListPageComponent', () => {
             getOwnChallenges,
             getChallengeVersionsResource: (
               idFn?: () => string | undefined,
+              context?: HttpContext,
             ): {
               reload: typeof versionsReload;
               value: typeof versionsValue;
@@ -144,6 +147,7 @@ describe('ChallengeListPageComponent', () => {
               isLoading: () => boolean;
             } => {
               readVersionIdFn = idFn;
+              readVersionContext = context;
               return {
                 reload: versionsReload,
                 value: versionsValue,
@@ -188,6 +192,10 @@ describe('ChallengeListPageComponent', () => {
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+  });
+
+  it('reads the version history without the global toast, since the History tab shows it', () => {
+    expect(readVersionContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('opens filters from a labelled button and shows the active count', async () => {

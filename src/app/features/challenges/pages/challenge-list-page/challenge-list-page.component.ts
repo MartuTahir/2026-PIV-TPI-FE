@@ -221,8 +221,10 @@ export class ChallengeListPageComponent {
   /** Challenge of the tracking back link, waiting for its row to reach the loaded page. */
   private readonly pendingRestoreId = signal<string | null>(null);
 
+  /** The History tab shows its own failure, so the read raises no global toast. */
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
+    inlineErrors(),
   );
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
