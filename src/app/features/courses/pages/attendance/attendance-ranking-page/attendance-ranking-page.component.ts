@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import {
   GenericAvatar,
   GenericBadge,
-  GenericButton,
   GenericCallout,
   GenericEmptyState,
   GenericSearchField,
@@ -16,6 +15,7 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
@@ -41,9 +41,9 @@ function normalize(text: string): string {
   selector: 'app-attendance-ranking-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     GenericAvatar,
     GenericBadge,
-    GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSearchField,
@@ -57,20 +57,21 @@ function normalize(text: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="ranking" [attr.aria-label]="'courses.attendance.ranking.aria' | t">
-      @let loadingRanking = ranking.isLoading() && !ranking.value();
+      @let loadingRanking = ranking.isLoading() && !ranking.hasValue();
       <p class="tpi-sr-only" role="status">
         {{ loadingRanking ? ('courses.attendance.loading' | t) : '' }}
       </p>
-      @if (ranking.isLoading() && !ranking.value()) {
+      @if (loadingRanking) {
         <div class="loading">
           <generic-skeleton variant="card" aria-hidden="true" />
         </div>
       } @else if (ranking.error()) {
-        <generic-callout tone="danger" [title]="'courses.attendance.ranking.loadError' | t">
-          <generic-button variant="secondary" size="sm" (click)="ranking.reload()">
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        </generic-callout>
+        <app-error-state
+          [title]="'courses.attendance.ranking.loadError' | t"
+          [description]="'common.states.loadError.description' | t"
+          [retryLabel]="'common.actions.retry' | t"
+          (retry)="ranking.reload()"
+        />
       } @else if (ranking.value(); as data) {
         @if (data.entries.length === 0) {
           <generic-empty-state

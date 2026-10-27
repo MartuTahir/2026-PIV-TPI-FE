@@ -179,6 +179,7 @@ describe('AttendanceService', () => {
     expect(http.resourceUrls).toEqual([`${base}/me`, `${base}/ranking`, undefined]);
     // The student's progress page, its attendance page and the home row show their own error.
     expect(http.quiet.get(`${base}/me`)).toBe(true);
+    expect(http.quiet.get(`${base}/ranking`)).toBe(true);
   });
 
   it('closes and reopens a QR class and asks for its code', () => {
