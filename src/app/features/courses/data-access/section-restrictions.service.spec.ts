@@ -1,4 +1,5 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -42,13 +43,31 @@ describe('SectionRestrictionsService', () => {
     service = TestBed.inject(SectionRestrictionsService);
   });
 
-  it('builds the section list query from the cohort id signal', () => {
-    service.listSections(() => 'cohort-1');
-    const requestFactory = http.resource.mock.calls[0][0];
+  it('reads every page of sections, quietly, so a condition may point at any of them', async () => {
+    const page = (index: number, id: string): unknown => ({
+      content: [{ id }],
+      page: index,
+      size: 50,
+      totalElements: 2,
+      totalPages: 2,
+    });
+    http.get.mockImplementation((endpoint: string) =>
+      of(endpoint.includes('page=0') ? page(0, 'section-a') : page(1, 'section-b')),
+    );
 
-    const request = requestFactory() as HttpResourceRequest;
-    expect(request.url).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
-    expect(isQuiet(request)).toBe(true);
+    const sections = TestBed.runInInjectionContext(() => service.listSections(() => 'cohort-1'));
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(sections.value()?.content.map(section => section.id)).toEqual([
+      'section-a',
+      'section-b',
+    ]);
+    expect(http.get.mock.calls.map(call => call[0])).toEqual([
+      '/course/course-cohorts/cohort-1/sections?page=0&size=50',
+      '/course/course-cohorts/cohort-1/sections?page=1&size=50',
+    ]);
+    expect(isQuiet(http.get.mock.calls[0][1])).toBe(true);
   });
 
   it('builds the restriction query from the section id signal', () => {

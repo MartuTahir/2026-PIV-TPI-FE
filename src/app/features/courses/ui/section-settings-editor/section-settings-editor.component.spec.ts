@@ -170,6 +170,17 @@ describe('SectionSettingsEditorComponent', () => {
     expect(compiled.querySelector('.json-preview')).toBeNull();
   });
 
+  it('is dirty only while a field differs from the section, not for reformatted HTML', () => {
+    const component = fixture.componentInstance;
+    expect(component.dirty()).toBe(false);
+
+    component.contentHtml.set(`  ${component.contentHtml()}  `);
+    expect(component.dirty()).toBe(false);
+
+    component.title.set('Otro título');
+    expect(component.dirty()).toBe(true);
+  });
+
   it('preserves hidden navigation and student experience settings when saving', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();

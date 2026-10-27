@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -21,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
@@ -92,6 +94,16 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     TPipe,
   ],
   template: `
+    <generic-confirm-modal
+      [open]="leaveConfirmOpen()"
+      [title]="'courses.common.leaveTitle' | t"
+      [message]="'courses.common.leaveBody' | t"
+      [confirmLabel]="'courses.common.leaveConfirm' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="decideLeave(true)"
+      (cancelled)="decideLeave(false)"
+    />
     <section class="settings-page">
       <header class="page-header">
         <div>
@@ -315,8 +327,14 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    // A typed or picked value outside the rich editor (restrictions included) counts as a change.
+    '(input)': 'edited.set(true)',
+    '(change)': 'edited.set(true)',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
-export class SectionSettingsPageComponent {
+export class SectionSettingsPageComponent implements LeaveConfirmable {
   protected readonly help = COURSES_HELP_TOPICS;
   private readonly sectionsService = inject(SectionsService);
   private readonly contentService = inject(CourseContentService);
@@ -381,6 +399,16 @@ export class SectionSettingsPageComponent {
   }
   readonly isSaving = signal(false);
   readonly saveError = signal('');
+
+  private readonly settingsEditor = viewChild(SectionSettingsEditorComponent);
+  /** Set once something is typed or picked on the page outside the rich editor. */
+  readonly edited = signal(false);
+  readonly leaveConfirmOpen = signal(false);
+  private leaveDecision: ((leave: boolean) => void) | null = null;
+  private leaveAllowed = false;
+  private readonly hasUnsavedChanges = computed(
+    () => this.edited() || (this.settingsEditor()?.dirty() ?? false),
+  );
   readonly isPublishingContent = signal(false);
   readonly contentRequestError = signal('');
   readonly contentFeedback = computed(() => {
@@ -483,6 +511,7 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.sectionsService.invalidateListingCache();
+          this.leaveAllowed = true;
           this.goBack();
         },
         error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),
@@ -613,11 +642,32 @@ export class SectionSettingsPageComponent {
         next: persistedConfiguration => {
           this.persistedRestrictions.set(persistedConfiguration);
           this.isRestrictionsOpen.set(false);
+          // The restrictions are saved; only the editor's own changes are left to ask about.
+          this.edited.set(false);
           this.successMessage.set(this.i18n.t('courses.sectionSettings.restrictionsSaved'));
         },
         error: (error: unknown) =>
           this.restrictionSaveError.set(settingsErrorMessage(error, this.i18n)),
       });
+  }
+
+  /** Holds Cancel, the breadcrumb, "Añadir contenido" or Back while there are unsaved changes. */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.leaveAllowed || !this.hasUnsavedChanges()) return true;
+    this.leaveDecision?.(false);
+    this.leaveConfirmOpen.set(true);
+    return new Promise(resolve => (this.leaveDecision = resolve));
+  }
+
+  decideLeave(leave: boolean): void {
+    this.leaveConfirmOpen.set(false);
+    this.leaveDecision?.(leave);
+    this.leaveDecision = null;
+  }
+
+  /** Asks the browser to confirm closing or reloading the tab with unsaved changes. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.leaveAllowed && this.hasUnsavedChanges()) event.preventDefault();
   }
 
   /** Back to the new reading the teacher left to upload its resource; it opens again there. */
