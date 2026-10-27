@@ -26,13 +26,6 @@ export const ONBOARDING_ROUTES: Routes = [
       ),
   },
   {
-    path: 'avatar',
-    loadComponent: () =>
-      import('./pages/avatar-selection-page/avatar-selection-page.component').then(
-        m => m.AvatarSelectionPageComponent,
-      ),
-  },
-  {
     path: 'tour',
     loadComponent: () =>
       import('./pages/guided-tour-page/guided-tour-page.component').then(
