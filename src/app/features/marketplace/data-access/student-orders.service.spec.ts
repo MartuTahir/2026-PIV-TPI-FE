@@ -27,6 +27,8 @@ describe('StudentOrdersService', () => {
     expect(request.request.params.get('page')).toBe('0');
     expect(request.request.params.get('size')).toBe('10');
     expect(request.request.headers.has('X-User-Id')).toBe(false);
+    // The page shows its own error state.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } });
     page.set(2);
     TestBed.tick();

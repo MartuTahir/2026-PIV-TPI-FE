@@ -9,7 +9,10 @@ import { StudentOrderDetail, StudentOrdersPage } from './student-orders.models';
 export class StudentOrdersService {
   private readonly http = inject(HttpGenericService);
 
-  /** The UI uses page one; Spring uses page zero. Identity comes from gateway cookies. */
+  /**
+   * The UI uses page one; Spring uses page zero. Identity comes from gateway cookies. Quiet on
+   * failure: the purchases page shows its own error or "unavailable" state.
+   */
   history(
     courseId: Signal<string | undefined>,
     page: Signal<number>,
@@ -25,6 +28,7 @@ export class StudentOrdersService {
           page: Math.max(0, page() - 1),
           size: typeof size === 'number' ? size : size(),
         },
+        context: skipErrorToast(),
       };
     });
   }
