@@ -22847,7 +22847,6 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
-    "saveInvalid": "The rubric has errors. Review the marked notices and save again.",
     "gradingPlan": {
       "title": "Evaluation plan",
       "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
@@ -23374,6 +23373,7 @@
     "saveError": "Could not save changes",
     "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
+    "rubricNotSaved": "The rubric was not saved: it has problems marked in the Rubric tab.",
     "saveErrorTitle": "Could not save changes",
     "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
     "newFile": "Create file",

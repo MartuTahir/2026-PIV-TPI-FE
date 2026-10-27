@@ -71,7 +71,10 @@ import {
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
-import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import {
+  RubricAuthoringService,
+  RubricWriteError,
+} from '../../data-access/rubric-authoring.service';
 import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
@@ -3710,6 +3713,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
         // The danger callout next to the editor is the one message: no toast repeats it.
         expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
         expect(toast.error).not.toHaveBeenCalled();
+      });
+
+      it('points to the Rubric tab when its refused save is only marked there', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        rubricApi.saveDocument.mockReturnValueOnce(
+          throwError(
+            () =>
+              new RubricWriteError(422, 'invalid', undefined, [
+                { field: 'criteria.pending_policy', code: 'RUBRIC_UNKNOWN_VALUE' },
+              ]),
+          ),
+        );
+
+        saveFromHeader(host);
+
+        expect(fixture.componentInstance.rubricDirty()).toBe(true);
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledWith(
+          'La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.',
+        );
       });
 
       it('keeps the rubric dirty and the files saved when the rubric save fails', () => {

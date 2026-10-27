@@ -22789,7 +22789,6 @@
       "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
       "generic": "Verifique esta informação."
     },
-    "saveInvalid": "A rubrica tem erros. Revise os avisos marcados e salve de novo.",
     "gradingPlan": {
       "title": "Plano de avaliação",
       "intro": "Um só plano com o que o sistema corrige e o que a IA corrige. Os pesos são percentuais da nota final e precisam somar exatamente 100%. Ao salvar, é criada uma versão candidata: ela é ativada sozinha se nenhuma avaliação de IA estiver esperando que você aprove o prompt dela.",
@@ -23461,6 +23460,7 @@
     "saveError": "Não foi possível salvar as alterações",
     "rubricSaveBlocked": "Corrija os problemas com a rubrica para poder salvá-la.",
     "savedFilesRubricPending": "Os arquivos foram salvos. A rubrica continua com alterações pendentes.",
+    "rubricNotSaved": "A rubrica não foi salva: ela tem problemas marcados na aba Rubrica.",
     "saveErrorTitle": "Não foi possível salvar as alterações",
     "draftOutdated": "O template mudou no servidor. Descartamos o rascunho local para evitar perder arquivos.",
     "newFile": "Criar arquivo",

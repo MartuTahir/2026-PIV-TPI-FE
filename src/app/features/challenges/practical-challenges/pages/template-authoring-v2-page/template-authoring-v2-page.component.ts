@@ -3550,7 +3550,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         if (filesSaved && this.rubricDirty()) this.reportPartialSave(true);
       });
     } else if (rubric) {
-      this.rubricTab()?.saveChanges();
+      this.rubricTab()?.saveChanges({
+        onSettled: rubricSaved => {
+          if (!rubricSaved) this.reportRubricNotSaved();
+        },
+      });
     } else if (this.headerHint()) {
       // Nothing can be saved: announce why, since the button stays focusable.
       this.saveMessage.set(this.headerHint() ?? '');
@@ -3647,6 +3651,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private reportCombinedSave(filesSaved: boolean, rubricSaved: boolean): void {
     if (filesSaved && rubricSaved) this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
     else if (!filesSaved && rubricSaved) this.reportFilesNotSaved();
+    if (!rubricSaved) this.reportRubricNotSaved();
+  }
+
+  /**
+   * The rubric explains a refused save on its own form only. Seen from another tab that form is
+   * hidden, so one warning points to it.
+   */
+  private reportRubricNotSaved(): void {
+    if (this.activeTab() !== 'rubric' && this.rubricTab()?.saveFailureInline()) {
+      this.toast.warning(this.i18n.t('practicalAuthoringV2.rubricNotSaved'));
+    }
   }
 
   /**

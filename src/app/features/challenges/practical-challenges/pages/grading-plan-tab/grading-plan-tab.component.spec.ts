@@ -336,7 +336,9 @@ describe('GradingPlanTabComponent', () => {
     ).toEqual(['minimum']);
     expect(tab().aiItems()[0].hasIssues).toBe(true);
     expect(tab().systemItems()[0].hasIssues).toBe(false);
-    expect(toast.error).toHaveBeenCalled();
+    // The summary callout and the marked field say it: no toast repeats them.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
 
     // Editing clears what the backend said about the previous draft.
     tab().changeItem(1, { minimum: 40 });
@@ -361,6 +363,9 @@ describe('GradingPlanTabComponent', () => {
     tab().saveChanges();
 
     expect(tab().rejectedAsWhole()).toBe(true);
+    // The callout of the rejected plan is the one message.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
   });
 
   it('loads the prompts of a candidate that waits and approves one, then reads the plan again', () => {

@@ -22847,7 +22847,6 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
@@ -23374,6 +23373,7 @@
     "saveError": "No se pudieron guardar los cambios",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
+    "rubricNotSaved": "La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
     "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
     "newFile": "Crear archivo",

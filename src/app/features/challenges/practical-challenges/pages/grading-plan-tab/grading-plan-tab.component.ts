@@ -202,6 +202,10 @@ export class GradingPlanTabComponent {
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
   readonly rejectedAsWhole = signal(false);
+  /** The last save failure is shown only on the form (marked problems or a rejected plan). */
+  readonly saveFailureInline = computed(
+    () => this.rejectedAsWhole() || this.serverIssues().length > 0,
+  );
   /**
    * The plan the backend holds now, after a save answered 409. The teacher's draft is kept: the next
    * save starts from this candidate, unless they choose to load it instead of their edits.
@@ -1058,17 +1062,14 @@ export class GradingPlanTabComponent {
       });
       return;
     }
+    // A refused plan is explained once, on the form: the summary callout and the marked fields,
+    // or the callout of a plan rejected as a whole. No toast repeats them.
     if (error instanceof GradingPlanWriteError && error.issues.length > 0) {
       this.serverIssues.set(locateServerIssues(error.issues));
-      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
     if (error instanceof GradingPlanWriteError && error.isSemantic) {
       this.rejectedAsWhole.set(true);
-      this.toast.error(
-        this.i18n.t('rubricAuthoring.invalid'),
-        this.i18n.t('rubricAuthoring.gradingPlan.invalidDetail'),
-      );
       return;
     }
     // The backend text never reaches the toast: say it in our own words.

@@ -428,6 +428,15 @@ export class RubricAuthoringTabComponent {
   );
   /** Whether there is something to save or discard. */
   readonly isDirty = computed(() => this.pendingChanges() > 0);
+  /**
+   * The last save failure is shown only inside the tab (marked problems or a rejected plan), so a
+   * save started from another tab has to point here.
+   */
+  readonly saveFailureInline = computed(() =>
+    this.planMode
+      ? (this.planTab()?.saveFailureInline() ?? false)
+      : !this.showLlm() && this.validation().status === 'invalid',
+  );
   /** Shares the active editor's validation, including the problems the backend already found. */
   readonly canSaveChanges = computed(
     () =>
@@ -676,9 +685,9 @@ export class RubricAuthoringTabComponent {
       return;
     }
     if (error instanceof RubricWriteError && error.issues.length > 0) {
-      // The problems are marked on the rubric itself, next to what has to change.
+      // The problems are marked on the rubric itself, next to what has to change: no toast
+      // repeats the summary callout.
       this.validation.set(this.failedCheck(document, error));
-      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
     // The backend text never reaches the toast (UUID-010). A 400 rejects the rubric itself (an
