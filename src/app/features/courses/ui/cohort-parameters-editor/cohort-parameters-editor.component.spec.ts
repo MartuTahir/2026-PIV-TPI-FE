@@ -89,6 +89,35 @@ describe('CohortParametersEditorComponent', () => {
     expect(rendered.querySelector('generic-drawer')).toBeNull();
   });
 
+  it('closes right away from X, Escape or the backdrop when the value was not edited', () => {
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    expect(component.isDirty()).toBe(false);
+    component.requestClose();
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+  });
+
+  it('asks before closing the drawer with an edited value', () => {
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+    component.valueDraft.draftValue.set({ optional: 70, mandatory: 100 });
+    fixture.detectChanges();
+
+    component.requestClose();
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBe('PAR-03');
+    expect(document.body.textContent).toContain('¿Descartar lo que cargaste?');
+
+    component.confirmDiscard();
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+  });
+
   it('emits saveRequested when saveCurrent is invoked with valid value', () => {
     const saveSpy = vi.spyOn(component.saveRequested, 'emit');
     component.runRowAction('PAR-03', 'edit');

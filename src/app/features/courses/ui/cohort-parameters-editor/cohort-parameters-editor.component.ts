@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericBadge,
   GenericCallout,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericSpinner,
@@ -53,6 +54,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericButton,
     GenericBadge,
     GenericCallout,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericSpinner,
@@ -155,7 +157,8 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           [subtitle]="key"
           [closeLabel]="'courses.common.close' | t"
           [dismissable]="!saving()"
-          (closed)="closeEditor()"
+          [confirmClose]="true"
+          (closeRequested)="requestClose()"
         >
           <div class="drawer-content">
             @if (saveError()) {
@@ -222,6 +225,17 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
             </generic-button>
           </div>
         </generic-drawer>
+
+        <generic-confirm-modal
+          [open]="discardConfirmationOpen()"
+          [title]="'courses.common.discardTitle' | t"
+          [message]="'courses.common.discardBody' | t"
+          [confirmLabel]="'courses.common.discardConfirm' | t"
+          [cancelLabel]="'courses.common.keepEditing' | t"
+          [destructive]="true"
+          (confirmed)="confirmDiscard()"
+          (cancelled)="discardConfirmationOpen.set(false)"
+        />
       }
     }
   `,
@@ -287,6 +301,16 @@ export class CohortParametersEditorComponent {
     const key = this.selectedKey();
     return key ? this.configuration()?.parameters[key] : undefined;
   });
+
+  /** Whether the value in the drawer differs from the one the course has. */
+  readonly isDirty = computed(() => {
+    const parameter = this.selectedParameter();
+    return (
+      parameter !== undefined &&
+      canonicalJson(this.valueDraft.finalValue()) !== canonicalJson(parameter.value)
+    );
+  });
+  protected readonly discardConfirmationOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -380,6 +404,21 @@ export class CohortParametersEditorComponent {
     if (!this.saving()) this.selectedKey.set(null);
   }
 
+  /** X, Escape or the backdrop: an edited value asks before it is thrown away. */
+  requestClose(): void {
+    if (this.saving()) return;
+    if (this.isDirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
+    this.closeEditor();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.closeEditor();
+  }
+
   saveCurrent(): void {
     const key = this.selectedKey();
     const parameter = this.selectedParameter();
@@ -389,4 +428,15 @@ export class CohortParametersEditorComponent {
     this.saveError.set('');
     this.saveRequested.emit({ parameters: { [key]: this.valueDraft.finalValue() } });
   }
+}
+
+/** JSON with the keys of every object sorted, so two equal values compare equal. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item !== null && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : item,
+  );
 }
