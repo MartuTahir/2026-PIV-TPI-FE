@@ -298,8 +298,15 @@ class MockCohortParticipantsService {
   readonly loading = signal(false);
   readonly error = signal<unknown>(null);
   reloaded = false;
+  requestedPage: () => number = () => 0;
 
-  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  getCohortParticipantsResource(
+    _cohortId?: () => string | null | undefined,
+    _search?: () => string,
+    _role?: () => string,
+    page: () => number = () => 0,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    this.requestedPage = page;
     return {
       value: this.mockData,
       isLoading: this.loading,
@@ -731,7 +738,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('sorts participants by last connection date', () => {
-    // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
+    // Only Román Riquelme has a recorded connection; Mario Santos has enrollment only.
     component.sortBy.set('NEWEST_CONNECTION');
     fixture.detectChanges();
     let sorted = component.filteredParticipants();
@@ -740,7 +747,7 @@ describe('CohortParticipantsPageComponent', () => {
     component.sortBy.set('OLDEST_CONNECTION');
     fixture.detectChanges();
     sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Mario Santos');
+    expect(sorted[0].fullName).toBe('Román Riquelme');
   });
 
   it('applies the picked sort option and resets the page', () => {
@@ -751,6 +758,72 @@ describe('CohortParticipantsPageComponent', () => {
 
     component.selectSort('anything-else');
     expect(component.sortBy()).toBe('DEFAULT');
+  });
+
+  it('collects later backend pages before searching, counting and keeping the current page on refresh', () => {
+    const firstPage = Array.from({ length: 100 }, (_, index): CohortParticipant => ({
+      id: `part-${index}`,
+      userId: `user-${index}`,
+      email: `student-${index}@example.edu`,
+      fullName: `Student ${index}`,
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    }));
+    const lastParticipant: CohortParticipant = {
+      id: 'part-100',
+      userId: 'user-100',
+      email: 'faraway@example.edu',
+      fullName: 'Faraway Student',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    };
+    participantsService.mockData.set({
+      content: firstPage,
+      page: 0,
+      size: 100,
+      totalElements: 101,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+    expect(participantsService.requestedPage()).toBe(1);
+    expect(component.totalElements()).toBe(2);
+
+    participantsService.mockData.set({
+      content: [lastParticipant],
+      page: 1,
+      size: 100,
+      totalElements: 101,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+    expect(component.totalElements()).toBe(101);
+    component.onSearchChange('Faraway');
+    expect(component.filteredParticipants().map(participant => participant.id)).toEqual([
+      'part-100',
+    ]);
+
+    component.onSearchChange('');
+    component.page.set(5);
+    component.reloadParticipants();
+    expect(participantsService.requestedPage()).toBe(0);
+    participantsService.mockData.set({
+      content: firstPage,
+      page: 0,
+      size: 100,
+      totalElements: 101,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+    participantsService.mockData.set({
+      content: [lastParticipant],
+      page: 1,
+      size: 100,
+      totalElements: 101,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+    expect(component.page()).toBe(5);
+    expect(component.paginatedParticipants().length).toBe(10);
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
@@ -764,12 +837,13 @@ describe('CohortParticipantsPageComponent', () => {
       totalPages: 0,
     });
     participantsService.loading.set(true);
+    fixture.componentRef.setInput('cohortId', 'cohort-loading');
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const loading = host.querySelector<HTMLElement>('.loading-skeleton');
     expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(loading?.querySelector('[aria-busy]')).toBeNull();
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
     expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
       'Cargando nómina de participantes...',
     );
@@ -787,6 +861,7 @@ describe('CohortParticipantsPageComponent', () => {
       totalPages: 0,
     });
     participantsService.loading.set(true);
+    fixture.componentRef.setInput('cohortId', 'cohort-loading');
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const status = host.querySelector<HTMLElement>('[role="status"].tpi-sr-only');
@@ -869,7 +944,7 @@ describe('CohortParticipantsPageComponent', () => {
       pageSize: 15,
       total: 15,
       totalElements: 15,
-      totalPages: 2,
+      totalPages: 1,
     });
     fixture.detectChanges();
 
@@ -884,6 +959,13 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.page()).toBe(1);
     expect(component.paginatedParticipants().length).toBe(5);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+  });
+
+  it('keeps the current page when valid and clamps it when refreshed results no longer contain it', () => {
+    component.page.set(5);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(0);
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {

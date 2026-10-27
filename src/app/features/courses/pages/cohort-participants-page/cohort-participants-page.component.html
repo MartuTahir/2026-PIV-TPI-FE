@@ -182,7 +182,7 @@
       }
 
       @if (initialLoading) {
-        <div class="loading-skeleton">
+        <div class="loading-skeleton" aria-busy="true">
           <generic-skeleton variant="title" aria-hidden="true" />
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>

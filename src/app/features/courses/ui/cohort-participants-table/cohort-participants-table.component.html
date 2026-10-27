@@ -3,7 +3,7 @@
     <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t" />
   } @else {
     <div class="table-wrapper">
-      <table class="participants-table">
+      <table class="participants-table" [attr.aria-label]="'courses.participantsTable.aria' | t">
         <colgroup>
           <col class="name-col" />
           <col class="role-col" />

@@ -281,7 +281,7 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(getParticipantLastConnection(raw)).toBe('2026-10-11T09:30:00Z');
     });
 
-    it('falls back to enrolledDatetime for active participant when explicit connection is null', () => {
+    it('does not present enrollment as a connection', () => {
       const p: CohortParticipant = {
         id: 'p-2',
         userId: 'u-2',
@@ -291,10 +291,10 @@ describe('Cohort Participant Models & Helpers', () => {
         lastConnectionDatetime: null,
         enrolledDatetime: '2026-10-01T12:00:00Z',
       };
-      expect(getParticipantLastConnection(p)).toBe('2026-10-01T12:00:00Z');
+      expect(getParticipantLastConnection(p)).toBeNull();
     });
 
-    it('falls back to createdAt or joinedAt when enrolledDatetime is absent for active participant', () => {
+    it('does not present account creation as a connection', () => {
       const raw = {
         id: 'p-3',
         userId: 'u-3',
@@ -303,10 +303,10 @@ describe('Cohort Participant Models & Helpers', () => {
         status: 'ACTIVE',
         created_datetime: '2026-09-20T08:00:00Z',
       } as unknown as CohortParticipant;
-      expect(getParticipantLastConnection(raw)).toBe('2026-09-20T08:00:00Z');
+      expect(getParticipantLastConnection(raw)).toBeNull();
     });
 
-    it('returns an ISO date for explicitly active participant even if no dates are present', () => {
+    it('returns no connection date when an active participant has no session record', () => {
       const p: CohortParticipant = {
         id: 'p-4',
         userId: 'u-4',
@@ -314,9 +314,7 @@ describe('Cohort Participant Models & Helpers', () => {
         role: 'PROFESSOR',
         status: 'ACTIVE',
       };
-      const res = getParticipantLastConnection(p);
-      expect(res).toBeTruthy();
-      expect(Number.isNaN(Date.parse(res!))).toBe(false);
+      expect(getParticipantLastConnection(p)).toBeNull();
     });
 
     it('returns null for inactive participant without explicit connection', () => {

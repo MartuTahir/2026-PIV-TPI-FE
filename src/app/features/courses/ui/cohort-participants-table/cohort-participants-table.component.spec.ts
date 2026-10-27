@@ -110,12 +110,15 @@ describe('CohortParticipantsTableComponent', () => {
     const headers = Array.from(element.querySelectorAll('thead th')).map(
       th => th.textContent?.trim() ?? '',
     );
+    expect(element.querySelector('table')?.getAttribute('aria-label')).toBe(
+      'Nómina de participantes',
+    );
     expect(headers).toEqual([
       'Participante',
       'Rol',
       'Grupo',
       'Estado',
-      'Última actividad',
+      'Última conexión',
       'Acciones',
     ]);
     // The actions header is only for screen readers.
@@ -149,6 +152,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(text).toContain('Comisión 2K1');
     expect(text).toContain('Hace 5 minutos');
     expect(text).toContain('Hace 2 horas');
+    expect(text).toContain('Sin registro');
   });
 
   it('renders appropriate badges for status and role', () => {

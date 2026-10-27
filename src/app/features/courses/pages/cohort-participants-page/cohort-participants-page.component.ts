@@ -1,5 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
@@ -227,6 +236,11 @@ export class CohortParticipantsPageComponent {
   /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
   readonly statusFilter = signal<string>('');
 
+  /** Backend page being fetched; local filters and sorting need the complete roster. */
+  private readonly rosterQueryPage = signal(0);
+  private readonly rosterPending = signal<CohortParticipant[]>([]);
+  private readonly rosterComplete = signal<CohortParticipant[] | null>(null);
+
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
@@ -387,15 +401,52 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() =>
-    this.effectiveCohortId(),
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    () => '',
+    () => '',
+    () => this.rosterQueryPage(),
   );
+
+  private readonly resetRosterOnCohortChange = effect(() => {
+    this.effectiveCohortId();
+    untracked(() => {
+      this.rosterPending.set([]);
+      this.rosterComplete.set(null);
+      this.rosterQueryPage.set(0);
+      this.page.set(0);
+    });
+  });
+
+  /** Assemble every backend page before exposing totals, filters or export to the UI. */
+  private readonly collectRoster = effect(() => {
+    const response = this.participantsResource.value();
+    const requestedPage = this.rosterQueryPage();
+    if (response?.page !== requestedPage || this.participantsResource.isLoading()) {
+      return;
+    }
+    untracked(() => {
+      const collected =
+        requestedPage === 0 ? response.content : [...this.rosterPending(), ...response.content];
+      if (requestedPage + 1 < response.totalPages) {
+        this.rosterPending.set(collected);
+        this.rosterQueryPage.set(requestedPage + 1);
+      } else {
+        this.rosterPending.set([]);
+        this.rosterComplete.set(collected);
+      }
+    });
+  });
 
   /**
    * Participants list from the official participants endpoint, with optimistic local overrides applied.
    */
   readonly combinedParticipants = computed<CohortParticipant[]>(() => {
-    const raw = safeResourceContent(this.participantsResource);
+    const raw =
+      this.rosterComplete() ??
+      (this.participantsResource.value()?.totalPages === 1
+        ? safeResourceContent(this.participantsResource)
+        : []);
     const roleOverrides = this.localRoleOverrides();
     const groupOverrides = this.localGroupOverrides();
     const statusOverrides = this.localStatusOverrides();
@@ -643,6 +694,16 @@ export class CohortParticipantsPageComponent {
     Math.max(1, Math.ceil(this.totalElements() / this.pageSize())),
   );
 
+  /** Keep context after a refresh while preventing a page that no longer exists. */
+  private readonly clampPageToAvailableResults = effect(() => {
+    const currentPage = this.page();
+    const lastPage = this.totalPages() - 1;
+    const nextPage = Math.min(Math.max(currentPage, 0), lastPage);
+    if (nextPage !== currentPage) {
+      untracked(() => this.page.set(nextPage));
+    }
+  });
+
   /** Active slice of participants displayed in the table. */
   readonly paginatedParticipants = computed<CohortParticipant[]>(() => {
     const list = this.filteredParticipants();
@@ -651,7 +712,13 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Loading state indicator. */
-  readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
+  readonly isLoading = computed<boolean>(
+    () =>
+      this.rosterComplete() === null &&
+      (this.participantsResource.isLoading() ||
+        ((this.participantsResource.value()?.totalPages ?? 0) > 1 &&
+          !this.participantsResource.error())),
+  );
 
   /** Error state flag (only if query failed and no participants are present). */
   /** Error state flag when reloading failed while previously cached participants exist. */
@@ -663,7 +730,12 @@ export class CohortParticipantsPageComponent {
 
   /** Retries reloading the participants resource. */
   reloadParticipants(): void {
-    this.participantsResource.reload();
+    this.rosterPending.set([]);
+    if (this.rosterQueryPage() === 0) {
+      this.participantsResource.reload();
+    } else {
+      this.rosterQueryPage.set(0);
+    }
   }
 
   readonly hasError = computed<boolean>(() => {
@@ -851,7 +923,7 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        this.participantsResource.reload();
+        this.reloadParticipants();
         this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'green' });
       },
       error: (err: unknown) => {
@@ -928,7 +1000,7 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        this.participantsResource.reload();
+        this.reloadParticipants();
         this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
       },
       error: (err: unknown) => {
@@ -994,7 +1066,7 @@ export class CohortParticipantsPageComponent {
       .changeParticipantRole(cohortId, participant.id, { newRole })
       .subscribe({
         next: () => {
-          this.participantsResource.reload();
+          this.reloadParticipants();
           this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
             tone: 'green',
           });
@@ -1056,7 +1128,7 @@ export class CohortParticipantsPageComponent {
 
     mutation$.subscribe({
       next: () => {
-        this.participantsResource.reload();
+        this.reloadParticipants();
         const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
         this.toast.show(actionLabel, { tone: 'green' });
       },
@@ -1248,11 +1320,11 @@ export class CohortParticipantsPageComponent {
 
   onUploadCompleted(outcome: RosterUploadOutcome): void {
     if (outcome.channel === 'CSV') {
-      this.participantsResource.reload();
+      this.reloadParticipants();
       this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'green' });
     } else {
       if (outcome.result.addedCount > 0) {
-        this.participantsResource.reload();
+        this.reloadParticipants();
         this.toast.show(
           this.i18n.t('courses.participants.toasts.added', { email: outcome.email }),
           {
