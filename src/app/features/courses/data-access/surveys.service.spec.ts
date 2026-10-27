@@ -53,6 +53,8 @@ describe('SurveysService', () => {
 
     const req = httpMock.expectOne('/api/course/students/me/pending-surveys');
     expect(req.request.method).toBe('GET');
+    // Every caller shows (or deliberately absorbs) the failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     // Flush wire response in snake_case
     req.flush([

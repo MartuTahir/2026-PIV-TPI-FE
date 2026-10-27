@@ -26,10 +26,13 @@ export class SurveysService {
   readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
 
   /**
-   * Retrieves the list of pending surveys for the authenticated student.
+   * Retrieves the list of pending surveys for the authenticated student. Quiet: "Mis cursos" and
+   * the surveys list show their own error, and the guard lets the student through on a failure.
    */
   getPendingSurveys(): Observable<PendingSurvey[]> {
-    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys');
+    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys', {
+      context: screenHandledErrors(),
+    });
   }
 
   /**
