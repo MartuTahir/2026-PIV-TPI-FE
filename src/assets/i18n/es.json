@@ -24966,8 +24966,8 @@
     "limitsEdit": {
       "title": "Perfil y límites",
       "cancel": "Cancelar",
-      "save": "Guardar",
-      "dirty": "Tenés cambios sin guardar",
+      "save": "Aplicar",
+      "dirty": "Tenés cambios sin aplicar. Se guardan con el Guardar de la página.",
       "discardTitle": "¿Descartar los cambios?",
       "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
       "discard": "Descartar",

@@ -24966,8 +24966,8 @@
     "limitsEdit": {
       "title": "Profile and limits",
       "cancel": "Cancel",
-      "save": "Save",
-      "dirty": "You have unsaved changes",
+      "save": "Apply",
+      "dirty": "You have changes not applied yet. They are saved with the page Save.",
       "discardTitle": "Discard the changes?",
       "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
       "discard": "Discard",

@@ -25065,8 +25065,8 @@
     "limitsEdit": {
       "title": "Perfil e limites",
       "cancel": "Cancelar",
-      "save": "Salvar",
-      "dirty": "Você tem alterações não salvas",
+      "save": "Aplicar",
+      "dirty": "Você tem alterações não aplicadas. Elas são salvas com o Salvar da página.",
       "discardTitle": "Descartar as alterações?",
       "discardMessage": "Voltam o perfil e os limites que você tinha antes de abrir esta seção.",
       "discard": "Descartar",
