@@ -3,10 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericButton, GenericIcon, GenericPopover, GenericTextarea } from '@2026-p4-fe/ui';
@@ -133,12 +135,30 @@ export class AttendanceObservationComponent {
   readonly maxLength = input<number>(MAX_ATTENDANCE_OBSERVATION_LENGTH);
   /** Shows only the icon, for the cells of a table that already shows the note elsewhere. */
   readonly compact = input<boolean>(false);
+  /**
+   * A note the parent could not save: the window opens again with it, so what was typed is not
+   * lost. `null` when there is none.
+   */
+  readonly restoreDraft = input<string | null>(null);
 
   /** The note the professor saved, without the spaces around it. */
   readonly saved = output<string>();
 
   protected readonly open = signal(false);
   protected readonly draft = signal('');
+
+  /** The note to show when the window opens again after a failed save, instead of the saved one. */
+  private pendingRestore: string | null = null;
+
+  private readonly reopenWithDraft = effect(() => {
+    const text = this.restoreDraft();
+    if (text === null) return;
+    untracked(() => {
+      this.pendingRestore = text;
+      this.draft.set(text);
+      this.open.set(this.editable());
+    });
+  });
 
   protected readonly triggerLabel = computed(() =>
     this.value() ? `${this.label()}: ${this.value()}` : this.label(),
@@ -172,7 +192,8 @@ export class AttendanceObservationComponent {
   );
 
   protected onOpened(): void {
-    this.draft.set(this.value());
+    this.draft.set(this.pendingRestore ?? this.value());
+    this.pendingRestore = null;
     // Right after the page loads the window can be placed before its content has a size, and it
     // lands in the corner of the screen. A resize makes the overlay place it again, now measured.
     const view = this.document.defaultView;

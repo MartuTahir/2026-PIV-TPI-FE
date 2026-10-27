@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -249,6 +249,20 @@ describe('AttendanceHistoryPageComponent', () => {
     expect(saveStudentObservation).toHaveBeenCalledWith('cohort-1', 's2', 'Justificó por salud');
   });
 
+  it('gives the general note back to its field when its save fails', () => {
+    saveStudentObservation.mockReturnValue(throwError(() => new Error('rejected')));
+    const alerts = openAlerts();
+    const noteWindow = fixture.debugElement
+      .queryAll(By.directive(AttendanceInlineNoteComponent))
+      .find(element => alerts.contains(element.nativeElement as Node))!
+      .componentInstance as AttendanceInlineNoteComponent;
+
+    noteWindow.saved.emit('Justificó por salud');
+    fixture.detectChanges();
+
+    expect(noteWindow.restoreDraft()).toBe('Justificó por salud');
+  });
+
   it('explains the absence alert next to the title of the alerts, not inside it', () => {
     const alerts = openAlerts();
     const labels = [...alerts.querySelectorAll('.title-row app-help-hint button')].map(button =>
@@ -396,6 +410,19 @@ describe('AttendanceHistoryPageComponent', () => {
       [{ studentId: 's1', statusId: 'present', tagIds: [], observation: 'Se retiró a las 21' }],
       { quiet: true },
     );
+  });
+
+  it('gives the note back to the window of the cell when its save fails', () => {
+    saveRecords.mockReturnValue(throwError(() => new Error('rejected')));
+    cellButtons()[0].click();
+    fixture.detectChanges();
+
+    const noteWindow = fixture.debugElement.query(By.directive(AttendanceObservationComponent))
+      .componentInstance as AttendanceObservationComponent;
+    noteWindow.saved.emit('Se retiró a las 21');
+    fixture.detectChanges();
+
+    expect(noteWindow.restoreDraft()).toBe('Se retiró a las 21');
   });
 
   it('shows every class of the cohort, with no date filter', () => {
