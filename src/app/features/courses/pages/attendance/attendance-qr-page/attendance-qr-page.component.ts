@@ -33,10 +33,10 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { pollEvery } from '../../../../../core/utils/poll-every';
-import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceMark,
   markOfRosterStudent,
@@ -84,6 +84,7 @@ interface PollKey {
   standalone: true,
   imports: [
     RouterLink,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -104,27 +105,25 @@ interface PollKey {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @let loadingDetail = detail.isLoading() && !detail.value();
+    @let loadingDetail = detail.isLoading() && !detail.hasValue();
     <p class="tpi-sr-only" role="status">
       {{ loadingDetail ? ('courses.attendance.loading' | t) : '' }}
     </p>
-    @if (detail.isLoading() && !detail.value()) {
+    @if (loadingDetail) {
       <div class="loading">
         <generic-skeleton variant="card" aria-hidden="true" />
       </div>
     } @else if (detail.error()) {
-      <generic-empty-state
-        role="status"
+      <app-error-state
         [title]="'courses.attendance.qr.loadErrorTitle' | t"
         [description]="'courses.attendance.qr.loadErrorBody' | t"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="detail.reload()"
       >
-        <generic-button action variant="secondary" size="sm" (click)="detail.reload()">
-          {{ 'common.actions.retry' | t }}
-        </generic-button>
-        <a action genericButton variant="primary" size="sm" [routerLink]="startLink()">
+        <a stateAction genericButton variant="primary" size="sm" [routerLink]="startLink()">
           {{ 'courses.attendance.manual.backToStart' | t }}
         </a>
-      </generic-empty-state>
+      </app-error-state>
     } @else if (!detail.value()) {
       <generic-empty-state
         role="status"
@@ -865,7 +864,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
-      error: (error: unknown) => this.showError(error),
+      // A one-off action: the global toast reports the failure, the page adds nothing.
+      error: () => undefined,
     });
   }
 
@@ -892,9 +892,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
       this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
       this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
       this.detail.set(saved);
-    } else {
-      this.showError(outcome.error);
     }
+    // A refused save is reported by the global toast; the page adds nothing.
     // What this save carried is now the server's (or was refused): a newer edit of the same
     // student stays pending until its own answer.
     this.dropPendingMark(change);
@@ -943,9 +942,9 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.leaveAnswer?.(true);
         this.leaveAnswer = undefined;
       },
-      error: (error: unknown) => {
+      // The global toast reports the failure; the page only stays.
+      error: () => {
         this.isChangingStatus.set(false);
-        this.showError(error);
         this.cancelLeave();
       },
     });
@@ -964,10 +963,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.classStatus.set(updated.status);
         this.refreshLive();
       },
-      error: (error: unknown) => {
-        this.isChangingStatus.set(false);
-        this.showError(error);
-      },
+      // A one-off action: the global toast reports the failure, the page adds nothing.
+      error: () => this.isChangingStatus.set(false),
     });
   }
 
@@ -1007,9 +1004,5 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     if (!this.isOpen() || this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING) {
       this.liveSyncError.set(true);
     }
-  }
-
-  private showError(error: unknown): void {
-    this.toast.error(attendanceErrorMessage(error, this.i18n));
   }
 }
