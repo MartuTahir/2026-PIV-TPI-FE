@@ -257,20 +257,26 @@ export class AttendanceService {
 
   /** Anonymous: validates the scanned code and makes the server set the ticket cookie. */
   claim(classId: string, token: string): Observable<void> {
+    // The scan page shows every failure of the claim flow itself (or the expired code).
     return this.http.post<void, { classId: string; token: string }>(
       '/course/public/attendance/claims',
       { classId, token },
+      { context: quiet() },
     );
   }
 
   /** Class of the ticket cookie, for the confirmation screen. It registers nothing. */
   currentClaim(): Observable<AttendanceClaim> {
-    return this.http.get<AttendanceClaim>('/course/attendance/claim');
+    return this.http.get<AttendanceClaim>('/course/attendance/claim', { context: quiet() });
   }
 
   /** Registers the attendance of the signed-in student. */
   confirm(): Observable<AttendanceClaim> {
-    return this.http.post<AttendanceClaim, Record<string, never>>('/course/attendance/confirm', {});
+    return this.http.post<AttendanceClaim, Record<string, never>>(
+      '/course/attendance/confirm',
+      {},
+      { context: quiet() },
+    );
   }
 
   private classUrl(classId: string): string {
