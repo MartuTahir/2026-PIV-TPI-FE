@@ -30,6 +30,7 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
@@ -284,7 +285,7 @@ export class SectionEditorDrawerComponent implements OnInit {
   ngOnInit(): void {
     this.groupResource.set(
       runInInjectionContext(this.injector, () =>
-        this.groups.listGroups(() => this.section().courseCohortId),
+        this.groups.listGroups(() => this.section().courseCohortId, { quiet: true }),
       ),
     );
     this.loadVisibility();
@@ -478,12 +479,18 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   readonly groupSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const groups = this.groupResource()?.value() ?? [];
+    const resource = this.groupResource();
+    const groups = (resource ? valueOr(resource, undefined) : undefined) ?? [];
     return [
       { value: '', label: this.i18n.t('sectionDrawer.visibility.anyGroup') },
       ...groups.map(group => ({ value: group.id, label: group.name })),
     ];
   });
+
+  /** Error of the group field when the cohort groups could not be loaded. */
+  readonly groupLoadError = computed(() =>
+    this.groupResource()?.error() ? this.i18n.t('courses.sectionSettings.groupsLoadError') : '',
+  );
 
   // --- Save ----------------------------------------------------------------------------------
 

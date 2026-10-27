@@ -13,7 +13,7 @@ import {
   GenericButton,
   GenericCheckbox,
   GenericIcon,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -61,15 +61,19 @@ export interface ResourceEntry {
     GenericButton,
     GenericCheckbox,
     GenericIcon,
-    GenericSpinner,
+    GenericSkeleton,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
     TPipe,
   ],
   template: `
+    <p class="tpi-sr-only" role="status">
+      {{ isLoading() ? ('courses.resourceList.loading' | t) : '' }}
+    </p>
     @if (isLoading()) {
-      <div class="resource-loading">
-        <generic-spinner [label]="'courses.resourceList.loading' | t" />
+      <div class="resource-loading" aria-busy="true">
+        <generic-skeleton variant="text" [lines]="1" />
+        <generic-skeleton variant="text" [lines]="1" />
       </div>
     } @else if (rows().length > 0 || showCompletion()) {
       <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
@@ -201,8 +205,8 @@ export interface ResourceEntry {
   `,
   styles: `
     .resource-loading {
-      display: flex;
-      justify-content: flex-start;
+      display: grid;
+      gap: 0.5rem;
       padding-block: 0.75rem;
     }
     .resources {

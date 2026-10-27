@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 import {
   AssignParticipantGroupRequest,
@@ -22,11 +22,19 @@ export const PARTICIPANTS_PAGE_SIZE = 100;
 export class CohortGroupsService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Lists the active groups of the selected cohort. */
-  listGroups(cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
+  /**
+   * Lists the active groups of the selected cohort. `quiet` skips the global toast, for a screen
+   * that shows the failure itself.
+   */
+  listGroups(
+    cohortId: () => string | undefined,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<CohortGroup[] | undefined> {
     return this.httpService.resource<CohortGroup[]>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/groups` : undefined;
+      if (!id) return undefined;
+      const url = `/course/course-cohorts/${encodeURIComponent(id)}/groups`;
+      return options.quiet ? { url, context: skipErrorToast() } : url;
     });
   }
 

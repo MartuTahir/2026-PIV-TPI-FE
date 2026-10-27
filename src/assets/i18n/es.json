@@ -14845,6 +14845,7 @@
       "completionUpdateError": "No pudimos actualizar la completitud. Intentá nuevamente.",
       "restrictions": {
         "deletedGroup": "grupo eliminado",
+        "unknownGroup": "indicado",
         "group": "Bloqueada para quienes no pertenezcan al grupo {{ name }}.",
         "fallbackSection": "la sección indicada",
         "section": "Bloqueada hasta que el alumno complete {{ name }}.",
