@@ -4,6 +4,11 @@
 import { Lexer, Marked, type Token, type Tokens } from 'marked';
 import DOMPurify, { type Config } from 'dompurify';
 
+/** Four spaces per leading tab, as marked did before 18: the indentation reads the same everywhere. */
+function expandLeadingTabs(code: string): string {
+  return code.replace(/^\t+/gm, tabs => '    '.repeat(tabs.length));
+}
+
 /**
  * Level a Markdown `#` takes in the page. Never 1: the page title keeps the only `h1`, and the
  * caller picks the level that follows its own headings so none is skipped.
@@ -93,7 +98,8 @@ const markdown = new Marked({
   },
   renderer: {
     // A task remains read-only but is recognizable without inserting a native control in sanitized HTML.
-    checkbox: ({ checked }): string => (checked ? '☑' : '☐'),
+    // marked 18 no longer puts a space between the box and the text, so the box brings its own.
+    checkbox: ({ checked }): string => (checked ? '☑ ' : '☐ '),
     // An image becomes a link to it: loading it would tell its server who reads the post and when.
     // marked already escapes the description; the URL is used only when there is none.
     image({ href, title, text }): string {
@@ -196,7 +202,11 @@ function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSeg
   for (const token of tokens) {
     if (isCode(token)) {
       flushPending();
-      segments.push({ kind: 'code', code: token.text, language: firstWord(token.lang) });
+      segments.push({
+        kind: 'code',
+        code: expandLeadingTabs(token.text),
+        language: firstWord(token.lang),
+      });
     } else {
       pending.push(token);
     }
