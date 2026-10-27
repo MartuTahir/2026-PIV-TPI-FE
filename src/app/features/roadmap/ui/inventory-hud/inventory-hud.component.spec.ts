@@ -1,8 +1,12 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryItemCardComponent } from '../inventory-item-card/inventory-item-card.component';
 import { LivesComponent } from '../lives/lives.component';
@@ -15,10 +19,22 @@ function view(over: Partial<InventoryView> = {}): InventoryView {
 }
 
 describe('InventoryHudComponent', () => {
+  it('updates the stale timestamp when Backoffice changes the clock or zone', () => {
+    const fixture = render(view({ stale: true, retrievedAt: '2026-10-17T01:30:00Z' }));
+    expect(text(fixture)).toContain('16/10/2026 22:30');
+    const settings = TestBed.inject(SystemSettingsService);
+    settings.update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-16 10:30');
+    expect(text(fixture)).not.toContain('22:30');
+    settings.update('SYS-02', 'UTC').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-17 01:30');
+  });
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InventoryHudComponent],
-      providers: [provideSpanishI18n(), provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
   });
 
@@ -143,3 +159,6 @@ describe('InventoryHudComponent', () => {
     expect(buttons.some(b => b.includes('desequipar'))).toBe(false);
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

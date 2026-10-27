@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -12,6 +14,7 @@ try {
   // Already initialized
 }
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
@@ -141,7 +144,7 @@ describe('CohortGradeBreakdownComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
   });
@@ -435,3 +438,6 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(host())).not.toContain('Ver telemetría');
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));
