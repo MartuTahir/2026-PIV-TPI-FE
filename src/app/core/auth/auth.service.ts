@@ -333,12 +333,15 @@ export class AuthService {
     return this.http.post<void>(API.resendActivation, body);
   }
 
+  /** Both password recovery requests: the recovery screen explains their failures. */
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
-    return this.http.post<void>(API.passwordReset, body);
+    return this.http.post<void>(API.passwordReset, body, { context: skipErrorToast() });
   }
 
   requestSecondaryPasswordReset(body: PasswordResetRequest): Observable<SecondaryResetResponse> {
-    return this.http.post<SecondaryResetResponse>(API.passwordResetSecondary, body);
+    return this.http.post<SecondaryResetResponse>(API.passwordResetSecondary, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Sends the live login code to another mailbox; the code screen explains its failure. */
