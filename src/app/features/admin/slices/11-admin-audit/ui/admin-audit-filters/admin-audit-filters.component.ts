@@ -90,6 +90,8 @@ export class AdminAuditFiltersComponent {
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
+  /** The theme select offers a real choice only when there is more than one theme. */
+  readonly showsEntity = GROUPED_EVENT_CATEGORIES.length > 1;
   readonly entity = signal('all');
 
   readonly entityOptions = computed<GenericSelectOption[]>(() => {

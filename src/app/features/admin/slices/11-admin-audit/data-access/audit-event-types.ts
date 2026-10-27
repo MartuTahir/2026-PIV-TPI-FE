@@ -53,28 +53,15 @@ export interface EventCategoryGroup {
   events: { value: string; labelKey: string }[];
 }
 
-/** Event types of each group of the filter, in the order they are offered. */
+/**
+ * Event types of each group of the filter, in the order they are offered. Only the types
+ * `GET /backoffice/audit` answers: any other type alone returns an empty page
+ * (`AuditHistoryFilter.canMatch`), which would read as "nothing happened" when the event is simply
+ * not recorded. A name in {@link EVENT_TYPES} is not a reason to offer it: add a type here only
+ * once the backend serves it.
+ */
 const EVENT_GROUPS: { group: string; types: string[] }[] = [
-  {
-    group: 'parameters',
-    types: ['PARAMETER_CHANGED', 'PARAMETER_CONFIRMED', 'PARAMETER_DEFINITION_CREATED'],
-  },
-  {
-    group: 'security',
-    types: [
-      'ADMIN_ASSIGNED',
-      'ADMIN_REVOKED',
-      'ACCESS_APPROVED',
-      'ACCESS_REJECTED',
-      'EMAIL_ENABLED',
-      'EMAIL_REMOVED',
-    ],
-  },
-  {
-    group: 'credentials',
-    types: ['CREDENTIAL_CREATED', 'CREDENTIAL_ENABLED', 'CREDENTIAL_DISABLED'],
-  },
-  { group: 'system', types: ['MODELS_DISCOVERED', 'DLT_REPLAYED'] },
+  { group: 'parameters', types: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED'] },
 ];
 
 export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = EVENT_GROUPS.map(

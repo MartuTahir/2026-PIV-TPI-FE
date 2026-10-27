@@ -9,13 +9,15 @@
       (valueChange)="search.set($event)"
     />
 
-    <!-- 2. Entity / Theme Select -->
-    <generic-select
-      [label]="'admin.backoffice.audit.filters.entity' | t"
-      [options]="entityOptions()"
-      [value]="entity()"
-      (valueChange)="setEntity($event)"
-    />
+    <!-- 2. Entity / Theme Select: only when there is more than one theme to choose -->
+    @if (showsEntity) {
+      <generic-select
+        [label]="'admin.backoffice.audit.filters.entity' | t"
+        [options]="entityOptions()"
+        [value]="entity()"
+        (valueChange)="setEntity($event)"
+      />
+    }
 
     <!-- 3. Event Type Multi-Select Dropdown -->
     <div class="field-container event-field tpi-field">

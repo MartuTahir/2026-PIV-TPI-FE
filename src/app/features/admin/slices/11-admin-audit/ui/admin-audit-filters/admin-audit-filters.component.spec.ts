@@ -66,7 +66,8 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    expect(element.querySelectorAll('generic-select').length).toBe(2);
+    // Only the period: with a single theme, a theme select would offer no real choice
+    expect(element.querySelectorAll('generic-select').length).toBe(1);
     // No "Aplicar": the filters apply as they change, and "Limpiar filtros" waits for a filter;
     // "Actualizar" is always there to ask again for what is on screen
     expect(buttons().map(button => button.textContent?.trim())).toEqual(['Actualizar']);
@@ -236,13 +237,13 @@ describe('AdminAuditFiltersComponent', () => {
     // GIVEN / WHEN
     component.toggleEvent('PARAMETER_CHANGED');
     settle();
-    component.toggleEvent('ADMIN_ASSIGNED');
+    component.toggleEvent('PARAMETER_DEFINITION_CREATED');
     settle();
 
     // THEN
     expect(emitted.map(filters => filters.eventType)).toEqual([
       'PARAMETER_CHANGED',
-      'PARAMETER_CHANGED,ADMIN_ASSIGNED',
+      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
     ]);
   });
 
@@ -277,7 +278,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.selectedEvents.set(['PARAMETER_CHANGED']);
 
     // WHEN
-    component.toggleEvent('ADMIN_ASSIGNED');
+    component.toggleEvent('PARAMETER_DEFINITION_CREATED');
 
     // THEN
     expect(component.eventTriggerLabel()).toBe('2 seleccionados');
@@ -285,7 +286,7 @@ describe('AdminAuditFiltersComponent', () => {
 
   it('eventMenu_clearSelectedEvents_resetsTriggerLabelToAllEvents', () => {
     // GIVEN
-    component.selectedEvents.set(['PARAMETER_CHANGED', 'ADMIN_ASSIGNED']);
+    component.selectedEvents.set(['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED']);
 
     // WHEN
     component.clearSelectedEvents();
@@ -550,13 +551,7 @@ describe('AdminAuditFiltersComponent', () => {
     const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
-    expect(labels).toEqual([
-      'Todos los temas',
-      'Parámetros',
-      'Seguridad y accesos',
-      'Credenciales',
-      'Sistema y DLT',
-    ]);
+    expect(labels).toEqual(['Todos los temas', 'Parámetros']);
   });
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
@@ -573,7 +568,7 @@ describe('AdminAuditFiltersComponent', () => {
       {
         resource: '',
         actorId: '',
-        eventType: 'PARAMETER_CHANGED,PARAMETER_CONFIRMED,PARAMETER_DEFINITION_CREATED',
+        eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
         entity: 'parameters',
         from: '',
         to: '',
@@ -594,23 +589,22 @@ describe('AdminAuditFiltersComponent', () => {
 
   it('entity_toggleAll_onlySelectsEventsOfVisibleEntity', () => {
     // GIVEN
-    component.setEntity('credentials');
+    component.setEntity('parameters');
 
     // WHEN
     component.toggleAllEvents();
 
     // THEN
     expect(component.selectedEvents()).toEqual([
-      'CREDENTIAL_CREATED',
-      'CREDENTIAL_ENABLED',
-      'CREDENTIAL_DISABLED',
+      'PARAMETER_CHANGED',
+      'PARAMETER_DEFINITION_CREATED',
     ]);
     expect(component.isAllEventsSelected()).toBe(true);
   });
 
   it('entity_toggleAll_whenAlreadyAllSelected_deselectsAllEvents', () => {
     // GIVEN
-    component.setEntity('credentials');
+    component.setEntity('parameters');
     component.toggleAllEvents();
 
     // WHEN
@@ -626,7 +620,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.entity.set('all');
 
     // WHEN
-    component.setEntity('security');
+    component.setEntity('parameters');
 
     // THEN
     expect(component.hasFilters()).toBe(true);
