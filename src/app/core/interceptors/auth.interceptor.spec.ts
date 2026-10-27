@@ -274,6 +274,26 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
     });
 
+    it.each(['/login', '/verify-code'])(
+      'stays on %s while signing in: the claims are not loaded to pick between terms and onboarding',
+      url => {
+        routerSpy.url = url;
+
+        httpClient.get('/api/backoffice/system-settings').subscribe({ error: () => undefined });
+
+        httpTestingController.expectOne('/api/backoffice/system-settings').flush(
+          {
+            type: 'https://api.example.com/errors/onboarding-pending',
+            status: 403,
+            title: 'Onboarding Pending',
+          },
+          { status: 403, statusText: 'Forbidden' },
+        );
+
+        expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      },
+    );
+
     it('sends an account with no terms owed to the onboarding', () => {
       routerSpy.url = '/dashboard';
 

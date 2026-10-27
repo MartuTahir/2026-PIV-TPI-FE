@@ -363,6 +363,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         if (
           !router.url.startsWith('/onboarding') &&
           router.url !== '/accept-terms' &&
+          // Still signing in: the claims of the account are not loaded yet, so it is not known
+          // whether the terms or the onboarding come first. The sign-in screen goes on to the
+          // dashboard when it finishes, and gatesGuard decides there with the claims in hand.
+          !router.url.startsWith('/login') &&
+          !onSignInFlowPage(router.url) &&
           !onLinkCallback
         ) {
           // The gateway refuses everything while the onboarding is open, terms included, so the
