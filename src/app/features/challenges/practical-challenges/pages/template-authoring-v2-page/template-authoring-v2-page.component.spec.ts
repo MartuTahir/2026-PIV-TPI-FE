@@ -4246,7 +4246,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
-      const tooltipHost = host.querySelector<HTMLElement>('.action-group-save generic-tooltip');
+      // The group also holds the "exit without saving" tooltip: take the one around Save.
+      const tooltipHost = host.querySelector<HTMLElement>(
+        '.action-group-save generic-tooltip:has(.save-button)',
+      );
 
       expect(tooltipHost).not.toBeNull();
       expect(save.closest('generic-tooltip')).toBe(tooltipHost);
