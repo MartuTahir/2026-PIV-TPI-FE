@@ -228,6 +228,19 @@ describe('AttendanceManualPageComponent', () => {
     );
   });
 
+  it('asks with the shared confirmation before leaving unsaved marks', () => {
+    press('p');
+    const page = fixture.componentInstance;
+
+    const answer = page.canLeave();
+    fixture.detectChanges();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    expect(modal).not.toBeNull();
+    expect(document.body.textContent).toContain('Salir sin guardar');
+    expect(answer).toBeInstanceOf(Promise);
+  });
+
   it('does not send a student who is still absent as the class says', () => {
     press('a');
 
