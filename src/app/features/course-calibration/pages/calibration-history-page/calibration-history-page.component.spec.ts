@@ -26,6 +26,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { CalibrationHistoryPageComponent } from './calibration-history-page.component';
 
@@ -60,6 +61,7 @@ describe('CalibrationHistoryPageComponent', () => {
   let page: CalibrationHistoryPageComponent;
   let resource: FakeResource<HistoryPage | undefined>;
   let asked: () => unknown;
+  let askedOptions: unknown;
   let active: FakeResource<ActiveCalibration | undefined>;
   let verification: { reactivate: Mock };
   let toast: { success: Mock; error: Mock };
@@ -82,8 +84,12 @@ describe('CalibrationHistoryPageComponent', () => {
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            historyResource: (query: () => unknown): FakeResource<HistoryPage | undefined> => {
+            historyResource: (
+              query: () => unknown,
+              options?: unknown,
+            ): FakeResource<HistoryPage | undefined> => {
               asked = query;
+              askedOptions = options;
               return resource;
             },
             activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
@@ -160,6 +166,8 @@ describe('CalibrationHistoryPageComponent', () => {
     const element = render(PAGE);
 
     expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
+    // The page shows a failed read itself: no global toast on top.
+    expect(askedOptions).toBe(QUIET_WIRE);
     expect(page.rows()).toHaveLength(3);
     expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
     expect(page.runLink(page.rows()[0])).toBe('/courses/c1/settings/calibration/runs/run-aaaa1111');
