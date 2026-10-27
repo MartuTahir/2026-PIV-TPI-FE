@@ -10779,7 +10779,6 @@
             "label": "Alunos em alto risco",
             "of": "de {{ total }}",
             "hint": "Curso {{ course }}",
-            "noCourse": "Nenhum curso escolhido",
             "platform": "Toda a plataforma (matrículas)"
           },
           "csat": {
@@ -10859,8 +10858,6 @@
           "chartCaption": "Alunos com risco calculado",
           "levelLink": "{{ level }}: ver {{ count }} no painel docente",
           "share": "{{ share }} % de alunos com risco calculado",
-          "emptyTitle": "Sem cursos com dados",
-          "emptyDescription": "Escolha um curso para ver o risco de seus alunos.",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
           "approval": "Aprovação do curso {{ rate }} %",

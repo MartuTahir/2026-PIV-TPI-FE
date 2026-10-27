@@ -307,46 +307,34 @@ export class AdminDashboardHomeComponent {
 
   /** Courses the admin can look at: the ones that already show up in the surveys or in the alerts. */
   private readonly courseChoice = computed(() => {
-    const alertsPerCourse = new Map<string, number>();
+    const ids = new Set<string>();
     for (const alert of this.status.alerts()) {
       if (alert.courseId && alert.courseId !== PLATFORM_COURSE) {
-        alertsPerCourse.set(alert.courseId, (alertsPerCourse.get(alert.courseId) ?? 0) + 1);
+        ids.add(alert.courseId);
       }
     }
-    const ids = new Set<string>(alertsPerCourse.keys());
     for (const kpi of this.kpiList()) {
       if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
         ids.add(kpi.courseId);
       }
     }
-    const busiest = [...alertsPerCourse].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    return { ids: [...ids].sort(), busiest };
+    return { ids: [...ids].sort() };
   });
 
   /** Ids of the courses that already show up in the surveys or in the alerts. */
   readonly seenCourseIds = computed(() => this.courseChoice().ids);
 
   /**
-   * What the admin picked: null until they pick, a course id, or an empty text for the whole
-   * platform (the value of the "whole platform" option of the picker).
+   * What the admin picked: a course id, or an empty text for the whole platform (the value of the
+   * "whole platform" option of the picker). The overview opens on the whole platform.
    */
-  private readonly pickedCourse = signal<string | null>(null);
+  private readonly pickedCourse = signal('');
 
   /** Whether the admin asked for the whole platform instead of one course. */
   readonly isPlatformView = computed(() => this.pickedCourse() === '');
 
-  /**
-   * Course whose risk is shown: the one the admin picked or, until then, the one with most alerts.
-   * Null for the whole platform, which has no course.
-   */
-  readonly selectedCourse = computed<string | null>(() => {
-    const picked = this.pickedCourse();
-    if (picked === '') {
-      return null;
-    }
-    const { ids, busiest } = this.courseChoice();
-    return picked ?? busiest ?? ids[0] ?? null;
-  });
+  /** Course whose risk is shown, or null for the whole platform, which has no course. */
+  readonly selectedCourse = computed<string | null>(() => this.pickedCourse() || null);
 
   /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
   readonly selectedCourseName = computed(() => {
@@ -747,6 +735,7 @@ export class AdminDashboardHomeComponent {
       this.status.loading() ||
       (this.satisfaction?.isLoading() ?? false) ||
       (this.panel?.isLoading() ?? false) ||
+      (this.overview?.isLoading() ?? false) ||
       (this.audit?.isLoading() ?? false),
   );
 

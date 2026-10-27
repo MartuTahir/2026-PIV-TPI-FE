@@ -118,6 +118,8 @@ const overview = (
 type Responses = Record<string, unknown>;
 
 const HEALTHY: Responses = {
+  // First: its url also contains the one of the satisfaction list.
+  [OVERVIEW]: overview(),
   [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
@@ -237,6 +239,14 @@ describe('AdminDashboardHomeComponent', () => {
         }
       }
     }
+  }
+
+  /** Lets the overview load on the whole platform and then opens one course with the picker. */
+  async function openCourse(course: string, responses: Responses = HEALTHY): Promise<void> {
+    await settle(responses);
+    fixture.componentInstance.selectCourse(course);
+    fixture.detectChanges();
+    await settle(responses);
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -442,8 +452,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(stats[0]).toContain('Alertas abiertas');
       expect(stats[0]).toContain('3');
       expect(stats[1]).toContain('Alumnos en riesgo alto');
-      expect(stats[1]).toContain('6');
-      expect(stats[1]).toContain('de 120');
+      expect(stats[1]).toContain('4');
+      expect(stats[1]).toContain('de 30');
+      expect(stats[1]).toContain('Toda la plataforma (matrículas)');
       expect(stats[2]).toContain('82%');
       expect(stats[2]).toContain('312 respuestas');
       expect(stats[3]).toContain('1');
@@ -452,22 +463,25 @@ describe('AdminDashboardHomeComponent', () => {
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
         '/admin/alerts',
-        '/admin/reports/teacher/C-1',
+        '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',
       ]);
     });
 
-    it('asks for the panel of the course with the most open alerts', async () => {
+    it('opens on the whole platform, without asking for the panel of any course', async () => {
       create('all');
       await settle();
 
-      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/teacher'))).toBe(false);
     });
 
     it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
       create('all');
-      await settle({
+      await openCourse('C-1', {
         ...HEALTHY,
         '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
         '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
@@ -502,7 +516,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
 
       expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
@@ -560,6 +574,7 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [],
         [FRESHNESS]: [source('T02', false, 5)],
         [PLATFORM]: [kpi(null, 90)],
+        [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
       });
 
       expect(text()).toContain('Todo en orden');
@@ -626,7 +641,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('draws the risk of the course in a donut by default, without the cards beside it', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
 
       const section = host().querySelector('#risk-title')?.closest('section');
       expect(section?.querySelector('generic-chart')).not.toBeNull();
@@ -638,7 +653,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('switches to one card per level, with its count and share in text, and back to the donut', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
       const section = (): Element | null | undefined =>
         host().querySelector('#risk-title')?.closest('section');
       const pick = (label: string): void => {
@@ -673,7 +688,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('opens the risk block in the view the admin left it in', async () => {
       localStorage.setItem(RISK_VIEW_KEY, 'levels');
       create('all');
-      await settle();
+      await openCourse('C-1');
 
       expect(host().querySelectorAll('a.risk-level').length).toBe(3);
       expect(
@@ -756,7 +771,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('opens the teacher panel filtered by the level that was touched', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
       showRiskLevels();
 
       const links = Array.from(host().querySelectorAll('a.risk-level'));
@@ -770,7 +785,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('says the course has no risk computed yet instead of drawing an empty donut', async () => {
       create('all');
-      await settle({ ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
+      await openCourse('C-1', { ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
 
       const risk = host().querySelector('#risk-title')?.closest('section');
       expect(risk?.textContent).toContain('Sin alumnos con riesgo calculado');
@@ -825,7 +840,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('separates students without a computed risk from the classified population', async () => {
         create('all');
-        await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
+        await openCourse(
+          'C-1',
+          withStudents([student('RED', null, null), student(null, null, null)], null),
+        );
 
         expect(statTexts()[1]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
@@ -845,7 +863,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('keeps the total students when nobody has a computed risk', async () => {
         create('all');
-        await settle(withStudents([student(null, null, null), student(null, null, null)], null));
+        await openCourse(
+          'C-1',
+          withStudents([student(null, null, null), student(null, null, null)], null),
+        );
 
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
@@ -856,14 +877,15 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('tells the approval of the course and when its risk was computed', async () => {
         create('all');
-        await settle(withStudents([student('GREEN', 'GREEN', null)], 72.4));
+        await openCourse('C-1', withStudents([student('GREEN', 'GREEN', null)], 72.4));
 
         expect(riskText()).toContain('Aprobación del curso 72 % · Calculado hace 2 h');
       });
 
       it('says how many students got worse and how many better since the previous computation', async () => {
         create('all');
-        await settle(
+        await openCourse(
+          'C-1',
           withStudents(
             [
               student('RED', 'YELLOW', null),
@@ -882,14 +904,15 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('says nothing about the evolution before there is a previous computation', async () => {
         create('all');
-        await settle(withStudents([student('RED', null, null)], null));
+        await openCourse('C-1', withStudents([student('RED', null, null)], null));
 
         expect(riskText()).not.toContain('desde el cálculo anterior');
       });
 
       it('lists the most frequent reasons among the students at high or medium risk', async () => {
         create('all');
-        await settle(
+        await openCourse(
+          'C-1',
           withStudents(
             [
               student('RED', null, 'INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED'),
@@ -913,7 +936,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('lists no reasons when nobody is at risk', async () => {
         create('all');
-        await settle(withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null));
+        await openCourse(
+          'C-1',
+          withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null),
+        );
 
         expect(host().querySelector('.risk-reasons')).toBeNull();
       });
@@ -1026,7 +1052,7 @@ describe('AdminDashboardHomeComponent', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         create('all');
-        await settle();
+        await openCourse('C-1');
         expect(host().querySelector('generic-callout')).toBeNull();
 
         // WHEN every request of the next read fails
@@ -1119,24 +1145,12 @@ describe('AdminDashboardHomeComponent', () => {
         remove.mockRestore();
       }
     });
-
-    it('asks to pick a course instead of drawing an empty chart while none is selected', async () => {
-      create('all');
-      await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
-
-      expect(fixture.componentInstance.selectedCourse()).toBeNull();
-      expect(text()).toContain('Elegí un curso');
-      expect(
-        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
-      ).toBeNull();
-    });
   });
 
   describe('for the whole platform', () => {
-    /** Answers with the snapshot first: its url also contains the one of the satisfaction list. */
     const withOverview = (value: unknown = overview()): Responses => ({
-      [OVERVIEW]: value,
       ...HEALTHY,
+      [OVERVIEW]: value,
     });
 
     async function pickWholePlatform(responses: Responses): Promise<void> {
@@ -1156,7 +1170,7 @@ describe('AdminDashboardHomeComponent', () => {
       // GIVEN
       const responses = withOverview();
       create('all');
-      await settle(responses);
+      await openCourse('C-1', responses);
       requested = [];
 
       // WHEN
@@ -1266,14 +1280,33 @@ describe('AdminDashboardHomeComponent', () => {
       expect(statTexts()[1]).toContain('de 33');
     });
 
-    it('create_withoutPickingThePlatform_neverReadsTheSnapshot', async () => {
-      // WHEN
+    it('selectCourse_aCourse_stopsReadingTheSnapshot', async () => {
+      // GIVEN
       create('all');
       await settle(withOverview());
 
-      // THEN: a course is shown by default, as before
-      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      // WHEN
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      requested = [];
+      await settle(withOverview());
+
+      // THEN
+      expect(requested.some(url => url.includes(panelOf('C-2')))).toBe(true);
       expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+    });
+
+    it('showRiskLevels_platform_listsTheLevelsWithoutLinkingToACoursePanel', async () => {
+      // GIVEN
+      create('all');
+      await settle(withOverview());
+
+      // WHEN
+      showRiskLevels();
+
+      // THEN: the platform has no panel of its own to open by level
+      expect(host().querySelectorAll('.risk-levels .risk-level').length).toBe(3);
+      expect(host().querySelector('a.risk-level')).toBeNull();
     });
   });
 

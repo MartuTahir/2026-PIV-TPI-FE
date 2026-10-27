@@ -10779,7 +10779,6 @@
             "label": "High-risk students",
             "of": "of {{ total }}",
             "hint": "Course {{ course }}",
-            "noCourse": "No course selected",
             "platform": "Whole platform (enrollments)"
           },
           "csat": {
@@ -10859,8 +10858,6 @@
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk.",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
           "approval": "Course approval {{ rate }}%",
