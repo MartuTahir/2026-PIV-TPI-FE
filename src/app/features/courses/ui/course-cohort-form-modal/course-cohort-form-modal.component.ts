@@ -18,6 +18,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericDrawer,
   GenericSelect,
@@ -77,6 +78,7 @@ function cohortYear(startDate: string): number {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericDrawer,
     GenericSelect,
@@ -93,7 +95,8 @@ function cohortYear(startDate: string): number {
       [subtitle]="'courses.cohortForm.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
+      [confirmClose]="true"
+      (closeRequested)="requestClose()"
     >
       <div class="stepper-header">
         <generic-stepper
@@ -103,7 +106,13 @@ function cohortYear(startDate: string): number {
         />
       </div>
 
-      <form class="modal-form" (submit)="submit($event)" novalidate>
+      <form
+        class="modal-form"
+        (submit)="submit($event)"
+        (input)="markEdited()"
+        (change)="markEdited()"
+        novalidate
+      >
         <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
@@ -1090,6 +1099,17 @@ function cohortYear(startDate: string): number {
         </div>
       </form>
     </generic-drawer>
+
+    <generic-confirm-modal
+      [open]="discardConfirmOpen()"
+      [title]="'courses.common.discardTitle' | t"
+      [message]="'courses.common.discardBody' | t"
+      [confirmLabel]="'courses.common.discardConfirm' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmOpen.set(false)"
+    />
   `,
   styles: `
     :host {
@@ -1436,6 +1456,30 @@ export class CourseCohortFormModalComponent {
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();
+
+  /** Set once the person types or picks something in the form; nothing to lose before that. */
+  readonly hasEdits = signal(false);
+  /** The "discard what you entered?" confirmation is open. */
+  readonly discardConfirmOpen = signal(false);
+
+  markEdited(): void {
+    this.hasEdits.set(true);
+  }
+
+  /** X, Escape, the backdrop or Cancel: asks first when something was entered. */
+  requestClose(): void {
+    if (this.submitting()) return;
+    if (this.hasEdits()) {
+      this.discardConfirmOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmOpen.set(false);
+    this.cancelled.emit();
+  }
 
   readonly creationMode = signal<'NEW' | 'CLONE'>('NEW');
 
@@ -2198,7 +2242,7 @@ export class CourseCohortFormModalComponent {
 
   onCancelOrBack(): void {
     if (this.currentStep() === 0) {
-      this.cancelled.emit();
+      this.requestClose();
     } else {
       this.currentStep.update(s => s - 1);
     }

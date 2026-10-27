@@ -11,6 +11,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericDrawer,
   GenericTextarea,
@@ -31,6 +32,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericDrawer,
     GenericTextarea,
@@ -44,9 +46,16 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       [subtitle]="'courses.baseForm.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
+      [confirmClose]="true"
+      (closeRequested)="requestClose()"
     >
-      <form class="form" (submit)="submit($event)" novalidate>
+      <form
+        class="form"
+        (submit)="submit($event)"
+        (input)="markEdited()"
+        (change)="markEdited()"
+        novalidate
+      >
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.baseForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
@@ -94,7 +103,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             type="button"
             variant="ghost"
             [disabled]="submitting()"
-            (click)="cancelled.emit()"
+            (click)="requestClose()"
           >
             {{ 'courses.common.cancel' | t }}
           </generic-button>
@@ -104,6 +113,17 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         </div>
       </form>
     </generic-drawer>
+
+    <generic-confirm-modal
+      [open]="discardConfirmOpen()"
+      [title]="'courses.common.discardTitle' | t"
+      [message]="'courses.common.discardBody' | t"
+      [confirmLabel]="'courses.common.discardConfirm' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmOpen.set(false)"
+    />
   `,
   styles: `
     .form {
@@ -138,6 +158,30 @@ export class CourseBaseFormModalComponent {
   readonly requestError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
+
+  /** Set once the person types or picks something in the form; nothing to lose before that. */
+  readonly hasEdits = signal(false);
+  /** The "discard what you entered?" confirmation is open. */
+  readonly discardConfirmOpen = signal(false);
+
+  markEdited(): void {
+    this.hasEdits.set(true);
+  }
+
+  /** X, Escape, the backdrop or Cancel: asks first when something was entered. */
+  requestClose(): void {
+    if (this.submitting()) return;
+    if (this.hasEdits()) {
+      this.discardConfirmOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmOpen.set(false);
+    this.cancelled.emit();
+  }
 
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
