@@ -102,13 +102,15 @@ describe('AllowedItemsPickerComponent', () => {
       ]);
     });
 
-    it('shows the columns icon, name, type and effect, in that order', () => {
+    it('shows the columns check, icon, name, type and effect, in that order', () => {
       render({ offers: COURSE_OFFERS });
 
       const titles = Array.from(host().querySelectorAll('.item-columns span')).map(span =>
         span.textContent?.trim(),
       );
+      // The check column has no title, like the box column of any selectable table.
       expect(titles).toEqual([
+        '',
         LIST.columns.icon,
         LIST.columns.name,
         LIST.columns.type,
@@ -238,6 +240,27 @@ describe('AllowedItemsPickerComponent', () => {
       expect(option('Poción de XP').getAttribute('aria-selected')).toBe('true');
       expect(option('Poción de XP').classList).toContain('selected');
       expect(option('Bolsa de monedas').getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('paints a tick in the first column of the ticked rows only', () => {
+      render({ offers: COURSE_OFFERS, selected: ['XP_MULTIPLIER'] });
+
+      const first = option('Poción de XP').firstElementChild;
+      expect(first?.classList).toContain('item-check');
+      expect(first?.querySelector('generic-icon')).not.toBeNull();
+      expect(option('Bolsa de monedas').querySelector('.item-check generic-icon')).toBeNull();
+    });
+
+    it('moves the tick when the teacher clicks a row', () => {
+      render({ offers: COURSE_OFFERS });
+
+      click(option('Bolsa de monedas'));
+
+      expect(option('Bolsa de monedas').querySelector('.item-check generic-icon')).not.toBeNull();
+
+      click(option('Bolsa de monedas'));
+
+      expect(option('Bolsa de monedas').querySelector('.item-check generic-icon')).toBeNull();
     });
 
     it('announces a list where several items can be chosen', () => {
