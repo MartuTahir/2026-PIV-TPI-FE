@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -299,6 +300,8 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
     // HU111: the question lands in the bank of the course of the generation request.
     const request = http.expectOne('/api/theoretical-challenge/items?cohortId=course-1');
     expect(request.request.method).toBe('POST');
+    // Each failed question is listed in the import summary: no toast per question.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       statement: '¿Qué política sigue una pila?',
       type: 'MULTIPLE_CHOICE',

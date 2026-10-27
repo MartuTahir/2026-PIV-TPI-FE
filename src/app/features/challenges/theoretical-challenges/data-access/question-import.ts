@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
@@ -322,7 +322,8 @@ export class QuestionImportService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Imports one question.
+   * Imports one question. The review page lists each failed question in its import summary, so a
+   * failure raises no global toast (one per question would pile up).
    * @param request the converted question with its origin
    * @param cohortId HU111: the course of the generation request, where the question lands
    * @returns the item and whether it was created now
@@ -331,6 +332,7 @@ export class QuestionImportService {
     return this.http
       .postResponse<ImportedTheoryItem>(ITEMS_PATH, request, {
         params: { [COHORT_PARAM]: cohortId },
+        context: skipErrorToast(),
       })
       .pipe(
         switchMap(response => {
@@ -367,9 +369,16 @@ export class QuestionImportService {
     if (wanted.length === current.length) {
       return of(true);
     }
-    return this.http.put(`${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted }).pipe(
-      map(() => true),
-      catchError(() => of(false)),
-    );
+    // A failure is absorbed (the summary says the categories were not applied): no toast.
+    return this.http
+      .put(
+        `${ITEMS_PATH}/${item.itemId}/categories`,
+        { categoryIds: wanted },
+        { context: skipErrorToast() },
+      )
+      .pipe(
+        map(() => true),
+        catchError(() => of(false)),
+      );
   }
 }

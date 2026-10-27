@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import { DraftQuestion } from './question-generator.models';
@@ -136,6 +137,34 @@ describe('QuestionGeneratorService draft wire (HU86)', () => {
     const request = http.expectOne(`${BASE}/approval`);
     expect(request.request.body).toEqual({ acknowledge_retired_sources: true });
     request.flush({});
+  });
+
+  it('reads the draft and runs every action without the global toast: the page explains them', () => {
+    TestBed.runInInjectionContext(() =>
+      service.draftResource(
+        () => 'cohort-1',
+        () => 'req-1',
+      ),
+    );
+    TestBed.tick();
+    service.editQuestion('cohort-1', 'req-1', 'q-1', { statement: 'Enunciado' }).subscribe();
+    service.reviewQuestion('cohort-1', 'req-1', 'q-1', 'APPROVED').subscribe();
+    service.regenerateQuestion('cohort-1', 'req-1', 'q-1').subscribe();
+    service.approveDraft('cohort-1', 'req-1').subscribe();
+    service.openDraftVersion('cohort-1', 'req-1').subscribe();
+
+    const requests = [
+      http.expectOne(candidate => candidate.method === 'GET' && candidate.url === BASE),
+      http.expectOne(`${BASE}/questions/q-1`),
+      http.expectOne(`${BASE}/questions/q-1/review`),
+      http.expectOne(`${BASE}/questions/q-1/regeneration`),
+      http.expectOne(`${BASE}/approval`),
+      http.expectOne(`${BASE}/versions`),
+    ];
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({});
+    }
   });
 
   it('CA6 - opens a new version (E9)', () => {
