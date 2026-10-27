@@ -186,7 +186,7 @@ describe('ChallengeCreatePageComponent', () => {
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
         { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-        { provide: Router, useValue: { navigate, navigateByUrl } },
+        { provide: Router, useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' } },
         provideSpanishI18n({
           'challengeCreate.ui.validation.descriptionHtmlTooLong':
             'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -1205,7 +1205,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':
               'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -1627,7 +1630,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           provideSpanishI18n(),
           {
             provide: ActivatedRoute,
@@ -1662,6 +1668,7 @@ describe('ChallengeCreatePageComponent', () => {
         });
       }
       fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
@@ -1696,7 +1703,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           provideSpanishI18n(),
           {
             provide: ActivatedRoute,
@@ -1721,6 +1731,7 @@ describe('ChallengeCreatePageComponent', () => {
         req.error(new ProgressEvent('Network error'), { status: 500, statusText: 'Server Error' });
       }
       fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
@@ -1978,7 +1989,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':
               'La descripción HTML no puede superar los 20.000 caracteres.',

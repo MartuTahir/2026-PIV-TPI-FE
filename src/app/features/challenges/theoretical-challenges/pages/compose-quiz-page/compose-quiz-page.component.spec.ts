@@ -2129,13 +2129,14 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   describe('breadcrumb hierarchy', () => {
-    it('binds course hierarchy when opened from course context', () => {
+    it('binds course hierarchy when opened from course context', async () => {
       let bound: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         bound = factory;
       });
 
       fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      await fixture.whenStable();
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([

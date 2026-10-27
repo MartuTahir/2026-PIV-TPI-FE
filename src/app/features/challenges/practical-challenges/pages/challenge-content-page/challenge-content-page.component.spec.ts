@@ -40,10 +40,6 @@ import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
-import {
-  BreadcrumbService,
-  ParentCrumb,
-} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -2475,17 +2471,11 @@ describe('ChallengeContentPageComponent', () => {
 
   describe('breadcrumb hierarchy', () => {
     it('binds course hierarchy when opened from course context', () => {
-      let bound: (() => ParentCrumb) | undefined;
-      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
-        bound = factory;
-      });
-
       setChallenge();
       useContext();
       fixture.detectChanges();
 
-      expect(bound).toBeDefined();
-      const crumbs = bound?.();
+      const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
         { label: 'Cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
@@ -2494,19 +2484,13 @@ describe('ChallengeContentPageComponent', () => {
     });
 
     it('returns null when standalone without course context', () => {
-      let bound: (() => ParentCrumb) | undefined;
-      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
-        bound = factory;
-      });
-
       fixture.componentRef.setInput('challengeId', 'challenge-1');
       fixture.componentRef.setInput('courseId', undefined);
       fixture.componentRef.setInput('cohortId', undefined);
       params.next(convertToParamMap({}));
       fixture.detectChanges();
 
-      expect(bound).toBeDefined();
-      const crumbs = bound?.();
+      const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toBeNull();
     });
   });

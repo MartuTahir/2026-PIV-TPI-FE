@@ -552,7 +552,7 @@ describe('SubmissionTrackingPageComponent', () => {
       const crumbs = bound?.();
       expect(crumbs).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Course', path: '/courses/cohort-1/general' },
         { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
