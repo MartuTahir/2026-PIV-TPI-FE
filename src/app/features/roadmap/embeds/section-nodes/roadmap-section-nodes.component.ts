@@ -1451,8 +1451,12 @@ export class RoadmapSectionNodesComponent {
         }
       : edit.type === 'PRACTICAL'
         ? {
-            commands: ['/challenges', 'practical', 'edit', edit.challengeId],
-            queryParams: context,
+            // The challenge data first; from there the professor continues to its content.
+            commands: ['/challenges', edit.challengeId, 'edit'],
+            queryParams: {
+              ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+              ...context,
+            },
           }
         : {
             commands: ['/challenges', 'theoretical', 'authoring', edit.challengeId],

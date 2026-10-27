@@ -159,13 +159,27 @@
       {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
     </button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
+      @if (canContinueToContent()) {
+        <button
+          genericButton
+          variant="secondary"
+          class="btn"
+          type="button"
+          data-testid="save-and-return"
+          [disabled]="submitting()"
+          (click)="submitEdit(false)"
+        >
+          {{ 'challengeForm.saveAndReturn' | t }}
+        </button>
+      }
       <button
         genericButton
         variant="primary"
         class="btn btn-primary"
         type="button"
+        data-testid="submit-challenge"
         [disabled]="submitting()"
-        (click)="onSubmit()"
+        (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{
           (submitting()
@@ -177,7 +191,9 @@
             : createdChallenge()
               ? 'challengeForm.practical.retry'
               : isEditing()
-                ? 'challengeForm.save'
+                ? canContinueToContent()
+                  ? 'challengeForm.saveAndContinue'
+                  : 'challengeForm.save'
                 : 'challengeCreate.ui.page.continue'
           ) | t
         }}

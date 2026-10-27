@@ -1990,6 +1990,103 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('allowed');
     });
 
+    describe('editing a challenge from a roadmap node', () => {
+      const RETURN_URL = '/courses/12/general';
+      const nodeParams = {
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        nodeUnitId: 'unit-1',
+        returnUrl: RETURN_URL,
+      };
+
+      const openEdit = async (
+        id: string,
+        queryParams: Record<string, string>,
+      ): Promise<HttpTestingController> => {
+        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
+        const { httpMock } = await setupAiTest(queryParams, id);
+        if (queryParams['courseCohortId']) {
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        } else {
+          // Without a course in the URL the edit reads the practical challenge to learn it.
+          httpMock
+            .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+            .flush({});
+        }
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+        serviceStub.catalog.value.set(editChallenge);
+        serviceStub.versions.value.set([
+          {
+            ...editChallenge,
+            versionNumber: 1,
+            changedFields: [],
+            createdBy: editChallenge.authorId,
+          },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        return httpMock;
+      };
+
+      it('offers to save and continue to the content, or to save and go back to the node', async () => {
+        await openEdit('challenge-node-1', nodeParams);
+
+        expect(component.canContinueToContent()).toBe(true);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="submit-challenge"]')?.textContent).toContain(
+          'continuar al contenido',
+        );
+      });
+
+      it('goes back to the node, handing the challenge back, when saved with "volver"', async () => {
+        await openEdit('challenge-node-2', nodeParams);
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+          state: {
+            createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId: 'challenge-node-2' },
+          },
+        });
+      });
+
+      it('continues to the content editor with the same course context when saved with "continuar"', async () => {
+        await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
+
+        component.submitEdit(true);
+        await fixture.whenStable();
+
+        const call = navigate.mock.calls.at(-1);
+        expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', 'challenge-node-3']);
+        expect(call?.[1]?.queryParams).toMatchObject({
+          origin: 'course',
+          courseCohortId: COHORT_A,
+          nodeUnitId: 'unit-1',
+          returnUrl: RETURN_URL,
+          usesAi: true,
+          aiEvaluator: 'INTERNAL',
+        });
+      });
+
+      it('keeps the plain save to the list when the edit did not come from a node', async () => {
+        await openEdit('challenge-plain-1', {});
+
+        expect(component.canContinueToContent()).toBe(false);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).toBeNull();
+
+        component.onSubmit();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+    });
+
     it('9) Import does not change llmAllowed', () => {
       expect(component.settings().llmAllowed).toBe(false);
       component.applyImportedValues({

@@ -1370,6 +1370,8 @@
     "creating": "Criando...",
     "saving": "Salvando...",
     "save": "Salvar alterações",
+    "saveAndContinue": "Salvar e continuar para o conteúdo",
+    "saveAndReturn": "Salvar e voltar ao nó",
     "createError": "Não foi possível criar o desafio",
     "saveError": "Não foi possível salvar as alterações",
     "saved": "Alterações salvas",

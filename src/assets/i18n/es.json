@@ -1370,6 +1370,8 @@
     "creating": "Creando...",
     "saving": "Guardando...",
     "save": "Guardar cambios",
+    "saveAndContinue": "Guardar y continuar al contenido",
+    "saveAndReturn": "Guardar y volver al nodo",
     "createError": "No se pudo crear el desafío",
     "saveError": "No se pudieron guardar los cambios",
     "saved": "Cambios guardados",

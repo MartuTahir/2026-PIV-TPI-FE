@@ -1370,6 +1370,8 @@
     "creating": "Creating...",
     "saving": "Saving...",
     "save": "Save changes",
+    "saveAndContinue": "Save and continue to the content",
+    "saveAndReturn": "Save and go back to the node",
     "createError": "Could not create challenge",
     "saveError": "Could not save changes",
     "saved": "Changes saved",
