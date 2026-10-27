@@ -55,11 +55,13 @@ export class CourseContentService {
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    * @param courseSectionId Signal returning the section identifier, or undefined for the cohort's own.
    * @param includeSections Signal returning true to list the cohort and all its sections.
+   * @param options `quiet` skips the global toast, for a screen that shows the failure itself.
    */
   listContents(
     courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined = () => undefined,
     includeSections: () => boolean = () => false,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
@@ -73,7 +75,8 @@ export class CourseContentService {
       } else if (includeSections()) {
         query = '?include_sections=true';
       }
-      return `/course/course-cohorts/${cohortId}/contents${query}`;
+      const url = `/course/course-cohorts/${cohortId}/contents${query}`;
+      return options.quiet ? { url, context: QUIET() } : url;
     });
   }
 
@@ -82,10 +85,12 @@ export class CourseContentService {
    * while the cohort or section identifier is unavailable.
    *
    * @param courseSectionId Signal returning the section identifier (or undefined).
+   * @param options `quiet` skips the global toast, for a screen that shows the failure itself.
    */
   listSectionContents(
     courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
@@ -93,7 +98,8 @@ export class CourseContentService {
       if (!cohortId || !sectionId) {
         return undefined;
       }
-      return `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`;
+      const url = `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`;
+      return options.quiet ? { url, context: QUIET() } : url;
     });
   }
 
@@ -239,7 +245,7 @@ export class CourseContentService {
           switchMap(nodes =>
             relink.link(nodes, replacement.id).pipe(
               switchMap(() =>
-                this.deleteContent(previousContentId).pipe(
+                this.deleteContent(previousContentId, { quiet: true }).pipe(
                   map(() => replacement),
                   // The new content is already linked; keep it if cleanup of the old object fails.
                   catchError(() => of(replacement)),
@@ -248,7 +254,7 @@ export class CourseContentService {
               catchError((error: unknown) =>
                 relink.link(nodes, previousContentId).pipe(
                   catchError(() => of([])),
-                  switchMap(() => this.deleteContent(replacement.id)),
+                  switchMap(() => this.deleteContent(replacement.id, { quiet: true })),
                   catchError(() => of(undefined)),
                   switchMap(() => throwError(() => error)),
                 ),
@@ -256,7 +262,7 @@ export class CourseContentService {
             ),
           ),
           catchError((error: unknown) =>
-            this.deleteContent(replacement.id).pipe(
+            this.deleteContent(replacement.id, { quiet: true }).pipe(
               catchError(() => of(undefined)),
               switchMap(() => throwError(() => error)),
             ),
@@ -267,7 +273,9 @@ export class CourseContentService {
   }
 
   /**
-   * Asks for a short-lived URL to read a file. Never store it: ask again each time.
+   * Asks for a short-lived URL to read a file. Never store it: ask again each time. Quiet: every
+   * screen that reads a file (the file viewer, the HTML page editor and reader, the node dialog)
+   * shows the failure itself.
    *
    * @param courseContentId Identifier of the file.
    * @param inline True to show it in the page, false to download it.
@@ -276,6 +284,7 @@ export class CourseContentService {
     const disposition = inline ? 'inline' : 'attachment';
     return this.httpService.get<CourseContentDownload>(
       `/course/course-contents/${courseContentId}/download-url?disposition=${disposition}`,
+      { context: QUIET() },
     );
   }
 
@@ -285,8 +294,11 @@ export class CourseContentService {
    *
    * @param courseContentId Identifier of the content.
    */
-  deleteContent(courseContentId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+  deleteContent(courseContentId: string, options: { quiet?: boolean } = {}): Observable<void> {
+    return this.httpService.delete<void>(
+      `/course/course-contents/${courseContentId}`,
+      options.quiet ? { context: QUIET() } : undefined,
+    );
   }
 
   /**
@@ -446,7 +458,7 @@ export class CourseContentService {
   // Best effort: the original error is what the caller needs, not the cleanup's. The
   // cleanup always emits once (its own failure becomes a value) so the error is rethrown.
   private discardAndFail(courseContentId: string, error: unknown): Observable<never> {
-    return this.deleteContent(courseContentId).pipe(
+    return this.deleteContent(courseContentId, { quiet: true }).pipe(
       catchError(() => of(undefined)),
       switchMap(() => throwError(() => error)),
     );

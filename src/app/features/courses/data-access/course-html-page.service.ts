@@ -61,7 +61,7 @@ export class CourseHtmlPageService {
           const id = created.content.id;
           return this.contents.uploadBytes(upload.uploadUrl, file, upload.contentType).pipe(
             catchError((error: unknown) =>
-              this.contents.deleteContent(id).pipe(
+              this.contents.deleteContent(id, { quiet: true }).pipe(
                 catchError(() => of(undefined)),
                 switchMap(() => throwError(() => error)),
               ),
@@ -101,7 +101,8 @@ export class CourseHtmlPageService {
               ),
           ),
           switchMap(moved =>
-            this.contents.deleteContent(previousContentId).pipe(
+            // A failure here is reported in the result (`previousRemoved: false`).
+            this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
               map((): HtmlPageReplacement => ({
                 content,
                 relinkedNodes: moved.length,
@@ -134,7 +135,7 @@ export class CourseHtmlPageService {
   ): Observable<never> {
     return this.relink.link(nodes, previousContentId).pipe(
       switchMap(() =>
-        this.contents.deleteContent(newContentId).pipe(
+        this.contents.deleteContent(newContentId, { quiet: true }).pipe(
           map(() => true),
           catchError(() => of(false)),
         ),
