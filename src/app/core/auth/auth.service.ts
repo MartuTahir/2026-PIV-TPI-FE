@@ -413,8 +413,9 @@ export class AuthService {
     });
   }
 
+  /** The change-password form (gate page and profile drawer) explains its failure. */
   changePassword(body: PasswordChangeRequest): Observable<void> {
-    return this.http.post<void>(API.passwordChange, body);
+    return this.http.post<void>(API.passwordChange, body, { context: skipErrorToast() });
   }
 
   /** Refreshes a platform session through its dedicated Users contract. */

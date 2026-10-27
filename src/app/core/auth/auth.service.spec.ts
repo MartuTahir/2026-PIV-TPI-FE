@@ -669,6 +669,12 @@ describe('AuthService commands with their own error message', () => {
       (service): Observable<unknown> =>
         service.confirmPasswordReset({ token: 'link-token', newPassword: 'N3w-Secret!' }),
     ],
+    [
+      'changePassword',
+      API.passwordChange,
+      (service): Observable<unknown> =>
+        service.changePassword({ currentPassword: 'Old-Secret1', newPassword: 'N3w-Secret!' }),
+    ],
   ];
 
   it.each(commands)('%s skips the error toast', (_name, url, call) => {
