@@ -296,10 +296,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
   );
   readonly cancelButtonKey = computed(() => {
-    if (!this.isReadOnly()) return 'challengeForm.cancel';
-    return this.authoringContext().origin === 'course'
-      ? 'challengeForm.backToCourse'
-      : 'challengeForm.backToCatalog';
+    return this.isReadOnly() ? 'challengeForm.backToCourse' : 'challengeForm.cancel';
   });
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
@@ -1180,7 +1177,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       next: () => {
         this.submitting.set(false);
         this.leaveConfirmed = true;
-        void this.router.navigate(['/challenges']).finally(() => {
+        void this.leaveAuthoring().finally(() => {
           this.leaveConfirmed = false;
         });
       },
@@ -1221,12 +1218,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Leaves for the course section that opened the page, or for the catalog when
-   * the entry carried no safe return path.
+   * Leaves for the course section that opened the page, or for the course itself when the entry
+   * carried no safe return path.
    */
   private leaveAuthoring(): Promise<boolean> {
-    const { returnUrl } = this.authoringContext();
-    return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
+    const { returnUrl, courseCohortId } = this.authoringContext();
+    return this.router.navigateByUrl(
+      returnUrl ??
+        (courseCohortId ? `/courses/${encodeURIComponent(courseCohortId)}/general` : '/courses'),
+    );
   }
 
   /**

@@ -1327,7 +1327,6 @@
     "settings": "Configurações",
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
-    "backToCatalog": "Voltar ao catálogo",
     "backToCourse": "Voltar ao curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
@@ -4708,7 +4707,7 @@
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
-      "backToCatalog": "Voltar aos desafios"
+      "backToChallenge": "Voltar à edição do desafio"
     },
     "information": {
       "title": "Informações do questionário",
@@ -22146,7 +22145,7 @@
     "pendingChange": "{{ count }} alteração pendente de salvamento.",
     "pendingChanges": "{{ count }} alterações pendentes de salvamento.",
     "unchanged": "Sem alterações",
-    "backToChallenges": "Voltar",
+    "backToChallenge": "Voltar à edição",
     "cancel": "Cancelar",
     "saving": "Salvando…",
     "save": "Salvar alterações",

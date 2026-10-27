@@ -1883,7 +1883,7 @@ describe('ComposeQuizPageComponent', () => {
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
       loadForEdit.mockReturnValue(loaded());
       route.snapshot = {
-        queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/challenges' }),
+        queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/courses' }),
       };
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       await startEditing();
@@ -1910,7 +1910,7 @@ describe('ComposeQuizPageComponent', () => {
         },
         questionEdits: [],
       });
-      expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {

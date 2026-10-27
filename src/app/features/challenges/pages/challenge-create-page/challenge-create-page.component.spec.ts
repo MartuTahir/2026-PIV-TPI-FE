@@ -1130,7 +1130,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.confirmLeave();
     await fixture.whenStable();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     expect(component.title()).toBe('');
   });
 
@@ -1474,7 +1474,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('falls back to the catalog when the entry return URL is unsafe', async () => {
+    it('falls back to the courses when the entry return URL is unsafe', async () => {
       await openWithContext({ origin: 'course', returnUrl: 'https://evil.example/steal' });
       component.title.set('Borrador');
 
@@ -1482,8 +1482,7 @@ describe('ChallengeCreatePageComponent', () => {
       component.confirmLeave();
       await fixture.whenStable();
 
-      expect(navigateByUrl).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(['/challenges']);
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     });
 
     it('resolves the course cohort automatically and propagates context directly to the editor', async () => {
@@ -1755,14 +1754,14 @@ describe('ChallengeCreatePageComponent', () => {
       expect(cancelBtn?.textContent).toContain('Volver al curso');
     });
 
-    it('displays backToCatalog on cancel button when viewing read-only without course origin', async () => {
+    it('displays backToCourse on cancel button when viewing read-only without course origin', async () => {
       await openWithContext({}, 'challenge-existing-1');
       fixture.componentRef.setInput('readOnly', true);
       fixture.detectChanges();
 
-      expect(component.cancelButtonKey()).toBe('challengeForm.backToCatalog');
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
       const cancelBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
-      expect(cancelBtn?.textContent).toContain('Volver al catálogo');
+      expect(cancelBtn?.textContent).toContain('Volver al curso');
     });
 
     it('keeps the modality of the edited challenge over the one in the URL', async () => {

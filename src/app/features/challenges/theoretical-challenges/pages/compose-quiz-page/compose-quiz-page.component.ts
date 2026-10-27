@@ -891,15 +891,23 @@ export class ComposeQuizPageComponent {
     this.openForEdit(this.challengeId()?.trim());
   }
 
-  /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
+  /**
+   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
+   * context. Without a challenge it returns to the course that opened the composer.
+   */
   leaveEdit(): void {
     const context = this.authoringContext();
-    const target =
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) {
+      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
+      return;
+    }
+    void this.router.navigateByUrl(
       context.returnUrl ??
-      (context.courseCohortId
-        ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
-        : '/challenges');
-    void this.router.navigateByUrl(target);
+        (context.courseCohortId
+          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
+          : '/courses'),
+    );
   }
 
   // ── Bank ────────────────────────────────────────────────────────────

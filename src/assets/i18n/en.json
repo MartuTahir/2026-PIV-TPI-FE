@@ -1327,7 +1327,6 @@
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
-    "backToCatalog": "Back to catalog",
     "backToCourse": "Back to course",
     "backToList": "Back to list",
     "close": "Close",
@@ -4711,7 +4710,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges"
+      "backToChallenge": "Back to challenge editing"
     },
     "information": {
       "title": "Quiz information",
@@ -22149,7 +22148,7 @@
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
     "unchanged": "No changes",
-    "backToChallenges": "Back",
+    "backToChallenge": "Back to editing",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",

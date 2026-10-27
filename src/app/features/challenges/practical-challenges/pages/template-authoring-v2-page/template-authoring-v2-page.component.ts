@@ -1010,15 +1010,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
-  /** Back destination: the safe course return URL, or the catalog standalone. */
+  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) return this.router.parseUrl(returnUrl);
+    const id = this.challengeId();
+    return id ? ['/challenges', id, 'edit'] : ['/courses'];
   });
   readonly backLabelKey = computed(() =>
     this.authoringContext().returnUrl
       ? 'challengeForm.backToCourse'
-      : 'practicalAuthoringV2.backToChallenges',
+      : 'practicalAuthoringV2.backToChallenge',
   );
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');

@@ -734,8 +734,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       '.challenge-heading a',
     );
 
-    expect(back?.getAttribute('href')).toBe('/challenges');
-    expect(back?.textContent?.trim()).toBe('Regresar');
+    expect(back?.getAttribute('href')).toBe('/courses');
+    expect(back?.textContent?.trim()).toBe('Volver a la edición');
 
     params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
     await fixture.whenStable();
