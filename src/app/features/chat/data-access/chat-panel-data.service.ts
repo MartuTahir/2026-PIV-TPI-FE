@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -602,11 +603,15 @@ export class ChatPanelDataService {
       .subscribe(() => this.statusState.set('ready'));
   }
 
-  /** One role of a course roster, tolerating a failing request. */
+  /**
+   * One role of a course roster, tolerating a failing request. The panel reads it on its own and a
+   * refusal (a roster this role may not list) only leaves those names out, so it raises no toast.
+   */
   private roster$(cohortId: string, role: RosterRole): Observable<CohortParticipantPageResponse> {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants?role=${role}&page=0&size=100`,
+        { context: skipErrorToast() },
       )
       .pipe(
         catchError(() => of<CohortParticipantPageResponse>({ content: [] })),

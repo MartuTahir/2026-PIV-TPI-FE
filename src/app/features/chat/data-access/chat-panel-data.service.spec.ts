@@ -5,7 +5,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -47,11 +48,13 @@ class CoursesServiceStub {
 
 class HttpGenericServiceStub {
   readonly calls: string[] = [];
+  readonly options: (RequestOptions | undefined)[] = [];
   handler: (endpoint: string) => Observable<unknown> = (): Observable<unknown> =>
     of({ content: [] });
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push(endpoint);
+    this.options.push(options);
     return this.handler(endpoint) as Observable<T>;
   }
 }
@@ -348,6 +351,13 @@ describe('ChatPanelDataService', () => {
     ).not.toThrow();
 
     expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('reads the rosters without the global toast, since a refused one only leaves names out', () => {
+    loadOneCourse();
+
+    expect(httpStub.options.length).toBeGreaterThan(0);
+    expect(httpStub.options.every(options => options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
   it('tolerates one roster failing and still ends ready', () => {
