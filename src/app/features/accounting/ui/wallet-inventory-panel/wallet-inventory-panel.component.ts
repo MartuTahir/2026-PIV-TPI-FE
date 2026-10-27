@@ -9,27 +9,17 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { countUnits } from '../../data-access/accounting-stock';
-import {
-  BAG_ROWS,
-  buildLayout,
-  rowHintKey,
-  scopeOfRow,
-  unitIds,
-} from '../../data-access/equip-layout';
+import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
-import type {
-  AccountingItem,
-  CourseAccounting,
-  ItemScopeSection,
-} from '../../data-access/accounting.models';
+import { sectionOfScope } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Glance at what the student has equipped in one course, for the wallet view: the backpack
- * with its practical, theoretical and accessory rows (free slots included, as the inventory
+ * with its practical, theoretical and exercises-only rows (free slots included, as the inventory
  * draws them) and how many a challenge in progress reserved. The available items and the detail
  * of each one live in the inventory tab.
  */
@@ -46,9 +36,9 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
   ],
   template: `
     <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
-    <generic-card>
+    <generic-card [stack]="true">
       <section class="panel" aria-labelledby="wallet-inventory-title">
-        <header class="head">
+        <header>
           <div class="title-row">
             <h2 id="wallet-inventory-title" class="title">
               <generic-icon name="bag" [size]="18" />
@@ -56,9 +46,6 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
             </h2>
             <app-help-hint [topic]="help.items" />
           </div>
-          <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
-            {{ 'accounting.panel.items' | t: { count: totalItems() } }}
-          </generic-badge>
         </header>
 
         <div class="block">
@@ -79,9 +66,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                   >
                     {{ row.section.labelKey | t }}
                   </generic-badge>
-                  <small>
-                    {{ row.hintKey | t: { scope: (row.section.labelKey | t) } }}
-                  </small>
+                  <small>{{ row.section.descriptionKey | t }}</small>
                 </div>
                 <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
                      button when filled) and generic-item-tile a pressable tile; this glance only
@@ -144,12 +129,6 @@ export class WalletInventoryPanelComponent {
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
-  /** Every unit the student owns in the course, in any state but consumed. */
-  protected readonly totalItems = computed(() => {
-    const { unlockedItems, equippedItems, reservedItems } = this.course();
-    return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
-  });
-
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (the row
    * Accounting keeps for each unit), so a free slot shows as free and every equipped unit as its item, glowing in
@@ -164,11 +143,10 @@ export class WalletInventoryPanelComponent {
     }
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = this.sectionOfScope(scopeOfRow(row));
+      const section = sectionOfScope(scopeOfRow(row));
       return {
         row,
         section,
-        hintKey: rowHintKey(row),
         freeLabel: this.i18n.t('accounting.inventory.emptySlot', {
           scope: this.i18n.t(section.labelKey),
         }),
@@ -181,12 +159,4 @@ export class WalletInventoryPanelComponent {
   });
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
-
-  /** How a scope is named; an unknown scope reads as the last, "other" one. */
-  private sectionOfScope(scope: string): ItemScopeSection {
-    return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
-      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
-    );
-  }
 }

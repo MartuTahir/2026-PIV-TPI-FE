@@ -260,41 +260,6 @@ describe('InventoryHudComponent', () => {
       expect(text(fixture)).toContain('Tu equipo está lleno');
     });
 
-    it('can take out an equipped unit that the backpack cannot list', () => {
-      const stray = {
-        ...generalItems(1)[0],
-        itemInstanceId: 'stray-1',
-        catalogItemId: 'stray',
-        itemName: 'Ítem raro',
-        applicableChallengeScope: 'SOMETHING_NEW',
-        status: 'EQUIPPED',
-      };
-      const fixture = render(view({ items: [stray, ...generalItems(1)] }));
-      const emitted: (readonly string[])[] = [];
-      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
-      expect(text(fixture)).toContain('Otro alcance');
-      expect(text(fixture)).toContain('Tu equipo · 1');
-      press(fixture, teamTiles(fixture)[0]);
-      equipButton(fixture).click();
-      expect(emitted).toEqual([[]]);
-    });
-
-    it('does not count an equipped unit that the backpack cannot list against the room left', () => {
-      const stray = {
-        ...generalItems(1)[0],
-        itemInstanceId: 'stray-1',
-        catalogItemId: 'stray',
-        itemName: 'Ítem raro',
-        applicableChallengeScope: 'SOMETHING_NEW',
-        status: 'EQUIPPED',
-      };
-      const fixture = render(view({ items: [stray, ...generalItems(9)] }));
-      for (const tile of tiles(fixture)) press(fixture, tile);
-      // The team lists the stray one too, but the button and the limit count the backpack only.
-      expect(text(fixture)).toContain('Tu equipo · 7');
-      expect(equipButton(fixture).textContent).toContain('Equipar (6)');
-    });
-
     it('ignores presses and the button while the data is out of date', () => {
       const fixture = render(view({ stale: true, notice: 'Accounting no respondió' }));
       const emitted: (readonly string[])[] = [];

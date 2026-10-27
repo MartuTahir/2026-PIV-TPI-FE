@@ -12968,7 +12968,7 @@
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
-      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
       "wallet": "Inventory",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
@@ -12990,7 +12990,8 @@
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
       "moreBelow": "Further down: movements and XP",
-      "seeMoreAuctions": "See all auctions"
+      "seeMoreAuctions": "See all auctions",
+      "seeActiveAuctions": "View active auctions"
     },
     "errors": {
       "session-expired": {
@@ -13038,23 +13039,19 @@
     "scopes": {
       "ALL": {
         "label": "All challenges",
-        "description": "Work in any challenge"
+        "description": "They work in any challenge, even in exams."
       },
       "PRACTICAL_ONLY": {
         "label": "Practical",
-        "description": "Only in practical challenges"
+        "description": "Practical challenges, even in exams."
       },
       "THEORETICAL_ONLY": {
         "label": "Theoretical",
-        "description": "Only in theoretical challenges"
+        "description": "Theoretical challenges, even in exams."
       },
       "NO_EXAMS": {
-        "label": "Accessories",
-        "description": "Work in any challenge that is not an exam"
-      },
-      "OTHER": {
-        "label": "Other scope",
-        "description": "Accounting reports a scope this screen does not know yet"
+        "label": "Exercises only",
+        "description": "Practical and theoretical exercises, but NOT in exams."
       }
     },
     "itemStatus": {
@@ -13086,15 +13083,18 @@
       "emptySlot": "No items equipped in {{ scope }}",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
-      "rowHint": "{{ scope }} items or general items",
-      "rowHintOnly": "{{ scope }} items only",
+      "scopeHints": {
+        "ALL": "They work in any challenge, even in exams.",
+        "PRACTICAL_ONLY": "Even in exams.",
+        "THEORETICAL_ONLY": "Even in exams.",
+        "NO_EXAMS": "Practical and theoretical, but NOT in exams."
+      },
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
-      "notEquippable": "This item has no row in the backpack yet.",
       "saving": "Saving your equipment...",
       "saveFailed": "We could not save your equipment. We reloaded the one you have.",
       "saveRejected": "Some items could not be equipped.",
@@ -13109,50 +13109,41 @@
       "filters": {
         "title": "Available items",
         "search": "Search items by name",
-        "scopes": "Filter by scope",
-        "kinds": "Filter by type",
-        "fitsNow": "Only what fits the backpack now",
-        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "scopes": "Where it works",
+        "kinds": "Type",
         "sort": {
           "name": "Name",
           "units": "Most units",
           "usesLeft": "Fewest uses left",
           "scope": "Challenge type"
         },
-        "results": "{{ count }} of {{ total }} available items",
         "clear": "Clear filters",
         "noMatchTitle": "No item matches your filters",
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
         "noun": "items",
-        "anyScope": "All scopes",
-        "anyKind": "All types",
-        "option": "{{ label }} ({{ count }})",
-        "menu": "Filters and order",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "No filters",
-        "active": "{{ count }} filters",
-        "sortLabel": "Sort by"
+        "sortLabel": "Sort by",
+        "bar": "Inventory filters",
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Selected item",
       "detailClose": "Close the selected item",
       "kindDescriptions": {
         "SHIELD": "Absorbs failures in challenges.",
-        "LIFE": "Gives back lost lives.",
         "BOOST_XP": "Multiplies the XP you earn for a while.",
         "BOOST_COINS": "Multiplies the coins you earn."
       },
       "kinds": {
         "SHIELD": "Shields",
-        "LIFE": "Lives",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Coins",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coins boost",
         "STREAK_FREEZE": "Streaks",
         "LOOT_CHEST": "Chests",
         "OTHER": "Other"
       },
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
-      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose."
+      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "equippedTitle": "Equipped items"
     },
     "slot": {
       "units": "units",
@@ -13281,14 +13272,14 @@
       },
       "items": {
         "title": "Items",
-        "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
-        "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
-        "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+        "step1": "Items give you advantages in challenges, such as absorbing a failure or earning more coins.",
+        "step2": "Each item can be available, equipped or in use by a challenge.",
+        "step3": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use."
       },
       "available": {
         "title": "Available items",
-        "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "The row decides which challenges use the item: Practical in practical challenges, Theoretical in theoretical ones and Accessories in any challenge that is not an exam. General items, which work in every challenge, go in Practical or Theoretical.",
+        "step1": "These are the items you have in this course and have not equipped yet.",
+        "step2": "The border colour shows the type of challenge they work in: red for practical and green for theoretical.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -13298,9 +13289,10 @@
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
       },
       "itemUse": {
-        "title": "Which ones a challenge uses",
-        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
-        "step2": "One item of each effect is used, starting with the one you have had the longest."
+        "title": "Which items does a challenge use?",
+        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step2": "Each challenge sets how many of your equipped items you can use: the professor decides the maximum per challenge.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
     "carousel": {}

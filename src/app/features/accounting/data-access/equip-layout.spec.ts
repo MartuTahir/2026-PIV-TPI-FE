@@ -11,7 +11,6 @@ import {
   layoutSelection,
   placeUnit,
   removeUnit,
-  rowHintKey,
   scopeOfRow,
   selectionWithRows,
   slotOf,
@@ -70,7 +69,6 @@ describe('equip layout', () => {
       ['PRACTICAL_ONLY', ['PRACTICAL']],
       ['THEORETICAL_ONLY', ['THEORETICAL']],
       ['NO_EXAMS', ['EXERCISES_ONLY']],
-      ['OTHER', []],
     ];
 
     for (const [scope, rows] of admitted) {
@@ -82,14 +80,6 @@ describe('equip layout', () => {
 
     it('never lets a general item into the third row', () => {
       expect(canEquipIn('ALL', 'EXERCISES_ONLY')).toBe(false);
-    });
-
-    it('hints that the third row takes only its own items', () => {
-      expect(BAG_ROWS.map(rowHintKey)).toEqual([
-        'accounting.inventory.rowHint',
-        'accounting.inventory.rowHint',
-        'accounting.inventory.rowHintOnly',
-      ]);
     });
 
     it('names each row after the scope of its section', () => {
@@ -138,10 +128,6 @@ describe('equip layout', () => {
       expect(fitsBackpack([...equipped, 'ALL'])).toBe(true);
       expect(fitsBackpack([...equipped, 'ALL', 'ALL'])).toBe(false);
       expect(fitsBackpack([...equipped, 'ALL', 'NO_EXAMS'])).toBe(true);
-    });
-
-    it('fits no unit of a scope that has no row', () => {
-      expect(fitsBackpack(['OTHER'])).toBe(false);
     });
   });
 
@@ -211,7 +197,7 @@ describe('equip layout', () => {
     expect(firstFreeSlot(layout, 'PRACTICAL_ONLY')).toEqual({ row: 'PRACTICAL', index: 0 });
   });
 
-  it('finds no free slot for a scope that has no row, or a full row', () => {
+  it('finds no free slot in a full row, and never sends a general item to the third row', () => {
     const full = buildLayout([
       item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
       item('t', 'THEORETICAL_ONLY', ['d', 'e', 'f'], rowsFor(3, 'THEORETICAL')),
@@ -220,7 +206,6 @@ describe('equip layout', () => {
     expect(firstFreeSlot(full, 'PRACTICAL_ONLY')).toBe(null);
     expect(firstFreeSlot(full, 'ALL')).toBe(null);
     expect(firstFreeSlot(full, 'NO_EXAMS')).toEqual({ row: 'EXERCISES_ONLY', index: 0 });
-    expect(firstFreeSlot(full, 'OTHER')).toBe(null);
   });
 
   describe('selectionWithRows', () => {

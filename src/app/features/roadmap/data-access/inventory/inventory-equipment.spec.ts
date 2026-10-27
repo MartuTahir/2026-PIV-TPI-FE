@@ -105,7 +105,7 @@ describe('inventory equipment', () => {
   });
 
   describe('equippedStrays', () => {
-    it('lists only the equipped units whose scope has no row in the backpack', () => {
+    it('lists no stray: a unit of a scope the backpack does not know is left out, as Accounting does', () => {
       const strays = equippedStrays([
         unit('ok', { status: 'EQUIPPED' }),
         unit('odd', { catalogItemId: 'odd', status: 'EQUIPPED', applicableChallengeScope: 'NEW' }),
@@ -116,7 +116,7 @@ describe('inventory equipment', () => {
         }),
       ]);
 
-      expect(strays.flatMap(stack => stack.instanceIds ?? [])).toEqual(['odd']);
+      expect(strays).toEqual([]);
     });
   });
 

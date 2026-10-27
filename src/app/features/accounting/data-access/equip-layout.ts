@@ -17,14 +17,13 @@ export const BAG_ROWS: readonly BagRow[] = BACKEND_EQUIPMENT_ROWS;
 /**
  * Rows each scope admits, the same rule as Accounting `EquipmentRow.admits`: a general item goes
  * to Prácticos or Teóricos, a scoped one only to its row, and the third row takes only the items
- * of any challenge that is not an exam. An unknown scope (`OTHER`) has no row.
+ * of any challenge that is not an exam.
  */
 const ROWS_OF_SCOPE: Readonly<Record<ItemScope, readonly BagRow[]>> = {
   ALL: ['PRACTICAL', 'THEORETICAL'],
   PRACTICAL_ONLY: ['PRACTICAL'],
   THEORETICAL_ONLY: ['THEORETICAL'],
   NO_EXAMS: ['EXERCISES_ONLY'],
-  OTHER: [],
 };
 
 /**
@@ -72,7 +71,8 @@ export function unitIds(item: AccountingItem): string[] {
 
 /** Rows an item of `scope` can go in, in the order a free slot is looked for. */
 export function rowsOf(scope: ItemScope): readonly BagRow[] {
-  return ROWS_OF_SCOPE[scope];
+  // The scope comes from the wire: one this screen does not know yet has no row.
+  return (ROWS_OF_SCOPE as Partial<Record<string, readonly BagRow[]>>)[scope] ?? [];
 }
 
 /** Scope whose section names `row` on screen. */
@@ -80,37 +80,27 @@ export function scopeOfRow(row: BagRow): ItemScope {
   return SCOPE_OF_ROW[row];
 }
 
-/**
- * Message key of the hint under a row: Prácticos and Teóricos take the items of their kind and the
- * general ones, the third row takes only its own.
- */
-export function rowHintKey(row: BagRow): string {
-  return canEquipIn('ALL', row)
-    ? 'accounting.inventory.rowHint'
-    : 'accounting.inventory.rowHintOnly';
-}
-
 /** True when an item of `scope` can go in `row`. */
 export function canEquipIn(scope: ItemScope, row: BagRow): boolean {
-  return ROWS_OF_SCOPE[scope].includes(row);
+  return rowsOf(scope).includes(row);
 }
 
 /** True when an item of `scope` has some row of the backpack. */
 export function isEquippable(scope: ItemScope): boolean {
-  return ROWS_OF_SCOPE[scope].length > 0;
+  return rowsOf(scope).length > 0;
 }
 
 /**
  * True when units of these scopes fit the backpack at once: a row holds `SLOTS_PER_ROW` units, a
  * unit with a single row goes only in it and a general one takes any slot left in Prácticos or
- * Teóricos, never in the third row. A unit whose scope has no row (`OTHER`) fits nowhere. It only
+ * Teóricos, never in the third row. A unit whose scope has no row fits nowhere. It only
  * asks whether some arrangement exists: where the student put each unit does not matter.
  */
 export function fitsBackpack(scopes: readonly ItemScope[]): boolean {
   const perRow = new Map<BagRow, number>(BAG_ROWS.map(row => [row, 0]));
   let general = 0;
   for (const scope of scopes) {
-    const rows = ROWS_OF_SCOPE[scope];
+    const rows = rowsOf(scope);
     if (rows.length === 0) return false;
     if (rows.length > 1) {
       general++;
@@ -194,7 +184,7 @@ export function slotOf(layout: BagLayout, instanceId: string): BagSlot | null {
 
 /** First free slot an item of `scope` fits in, in the order of its rows; `null` when there is none. */
 export function firstFreeSlot(layout: BagLayout, scope: ItemScope): BagSlot | null {
-  for (const row of ROWS_OF_SCOPE[scope]) {
+  for (const row of rowsOf(scope)) {
     const index = layout[row].indexOf(null);
     if (index >= 0) return { row, index };
   }

@@ -39,12 +39,6 @@ describe('accounting stock', () => {
     ]);
   });
 
-  it('keeps the items of an unknown scope in a group of their own, last', () => {
-    const other: AccountingItem = { ...mystery, id: 'other', scope: 'OTHER' };
-
-    expect(groupByScope([other, shield]).map(g => g.section.scope)).toEqual(['ALL', 'OTHER']);
-  });
-
   it('filters by name ignoring case and spaces', () => {
     expect(filterByName([shield, book], '  esc ').map(i => i.id)).toEqual(['shield']);
     expect(filterByName([shield, book], '').map(i => i.id)).toEqual(['shield', 'book']);
