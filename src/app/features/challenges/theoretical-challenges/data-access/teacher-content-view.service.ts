@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { CONTENTS_PATH } from './content-catalog.service';
 import { TeacherContent } from './content-catalog.models';
@@ -24,10 +24,13 @@ export class TeacherContentViewService {
   private readonly httpService = inject(HttpGenericService);
   private readonly contentId = signal<string | undefined>(undefined);
 
-  /** The previewed content, or undefined until {@link view} is called. */
+  /**
+   * The previewed content, or undefined until {@link view} is called. The preview page shows a
+   * failure in its own callout, so the read raises no global toast.
+   */
   readonly content = this.httpService.resource<TeacherContent>(() => {
     const id = this.contentId();
-    return id ? teacherViewEndpoint(id) : undefined;
+    return id ? { url: teacherViewEndpoint(id), context: skipErrorToast() } : undefined;
   });
 
   /**
