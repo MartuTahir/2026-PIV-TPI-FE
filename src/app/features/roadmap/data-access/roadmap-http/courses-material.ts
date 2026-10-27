@@ -27,8 +27,8 @@ export interface CoursesContent {
 /** Largest page the sections listing accepts; a cohort is not expected to exceed it. */
 export const COURSES_SECTIONS_PAGE_SIZE = 50;
 
-/** Files, links and external videos can be linked: Courses' material batch lists all three. */
-const LINKABLE_CONTENT_TYPES: readonly string[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
+/** Files, links, external videos and GitHub repositories can be linked: Courses' material batch lists them all. */
+const LINKABLE_CONTENT_TYPES: readonly string[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'];
 
 function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();

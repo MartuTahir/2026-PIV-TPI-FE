@@ -101,7 +101,10 @@ generic-callout {
   background: color-mix(in srgb, var(--tpi-danger) 10%, var(--tpi-surface));
 }
 
-.submit {
-  width: 100%;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
   margin-top: 0.5rem;
 }

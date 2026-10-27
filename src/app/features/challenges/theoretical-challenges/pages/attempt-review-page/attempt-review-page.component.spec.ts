@@ -147,6 +147,21 @@ describe('AttemptReviewPageComponent', () => {
     expect(text()).toContain('1 de 4 correctas');
   });
 
+  it('puts the score in the header of its card, and the answer in a box of its own', () => {
+    render();
+
+    const head = questionAt(0).querySelector<HTMLElement>('.question-head');
+    expect(head?.querySelector('.status')?.textContent).toContain('Correcta');
+    expect(head?.querySelector('.status')?.textContent).toContain('25,00 de 25,00 pts');
+    expect([...(head?.children ?? [])].map(child => child.tagName)).toEqual([
+      'H2',
+      'APP-STATEMENT-VIEW',
+      'DIV',
+    ]);
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(questionAt(0).querySelector('.answer-box li')).not.toBeNull();
+  });
+
   it('marks a question a professor still has to grade as pending (HU30-CA2)', () => {
     render();
 
@@ -160,7 +175,9 @@ describe('AttemptReviewPageComponent', () => {
     service.load.mockReturnValue(of({ view: { ...view, draft: null }, result: result() }));
     render();
 
-    expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain(
+      'No respondiste esta pregunta.',
+    );
   });
 
   it('explains the state of an attempt a professor is still grading', () => {

@@ -36,6 +36,7 @@ export const API = {
   registerGestor: `${API_BASE}/api/users/public/registration/gestor`,
   staffInvitationPeek: `${API_BASE}/api/users/public/staff-invitations/peek`,
   staffInvitationRegister: `${API_BASE}/api/users/public/staff-invitations/register`,
+  staffInvitationAvatarUpload: `${API_BASE}/api/users/public/staff-invitations/avatar-upload`,
   staffInvitationVerifyOtp: `${API_BASE}/api/users/public/staff-invitations/verify-otp`,
   staffInvitationResendOtp: `${API_BASE}/api/users/public/staff-invitations/resend-otp`,
   notificationPreferences: `${API_BASE}/api/users/me/notification-preferences`,

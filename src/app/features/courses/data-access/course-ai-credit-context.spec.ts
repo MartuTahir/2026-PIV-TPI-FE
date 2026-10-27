@@ -119,7 +119,7 @@ describe('professor credit query context', () => {
     expect(ordered.map(domain => domain.key)).toEqual(['tutor', 'practical_grader', 'moderation']);
   });
 
-  it('flags debt, a limiting availability or an uninitialized account, nothing else', () => {
+  it('names overspending and the states of a limiting course, never a course without limits', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const i18n = TestBed.inject(I18nPort);
     const student = (
@@ -131,14 +131,31 @@ describe('professor credit query context', () => {
         balance: { debt: { exactCredits: debt } },
         availability: { status, initializationStatus },
       }) as unknown as ProfessorCreditStudent;
+    // Without limits the back never initializes accounts, even with credits: nothing to say.
     expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.000', 'UNINITIALIZED'), i18n)).toBe(
-      'Cuenta sin inicializar',
+      '',
     );
     expect(courseCreditStudentAlert(student('NOT_ENFORCED'), i18n)).toBe('');
     expect(courseCreditStudentAlert(student('CHECK_ON_REQUEST'), i18n)).toBe('');
+    expect(
+      courseCreditStudentAlert(student('INITIALIZATION_REQUIRED', '0.000', 'UNINITIALIZED'), i18n),
+    ).toBe('Se activa en el primer uso');
+    expect(
+      courseCreditStudentAlert(student('PENDING_COURSE_POOL', '0.000', 'PENDING_POOL'), i18n),
+    ).toBe('Bloqueado: falta presupuesto del curso');
     expect(courseCreditStudentAlert(student('INSUFFICIENT_BUDGET'), i18n)).toBe(
-      'Saldo insuficiente',
+      'Bloqueado: sin créditos',
     );
-    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.100'), i18n)).toBe('Deuda');
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.100'), i18n)).toBe(
+      'Gastó más de lo asignado',
+    );
+    // A block is what stops the student, so it wins over spending above the allocation.
+    expect(courseCreditStudentAlert(student('INSUFFICIENT_BUDGET', '0.100'), i18n)).toBe(
+      'Bloqueado: sin créditos',
+    );
+    expect(
+      courseCreditStudentAlert(student('INITIALIZATION_REQUIRED', '0.100', 'UNINITIALIZED'), i18n),
+    ).toBe('Gastó más de lo asignado');
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.000', 'READY'), i18n)).toBe('');
   });
 });

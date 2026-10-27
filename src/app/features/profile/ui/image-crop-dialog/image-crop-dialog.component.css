@@ -1,13 +1,17 @@
 .frame {
   position: relative;
   width: 100%;
-  aspect-ratio: 6 / 1;
+  margin-inline: auto;
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
   cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+.frame.round {
+  border-radius: 50%;
 }
 
 .frame.dragging {
