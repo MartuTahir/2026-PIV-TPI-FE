@@ -30,6 +30,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  QUIET_WIRE,
 } from '../../../data-access/course-calibration-api';
 import { CourseEvaluatorSkillsService } from '../../../data-access/evaluator-skills-api';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab.component';
@@ -102,6 +103,9 @@ describe('CalibrationRunsTabComponent', () => {
   /** The metrics resource handed to the run whose disclosure opens. */
   let metrics: FakeResource<RunMetrics | undefined>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let rubricsApi: { rubricsResource: ReturnType<typeof vi.fn> };
+  let goldenSetsApi: { goldenSetsResource: ReturnType<typeof vi.fn> };
+  let rubrics: FakeResource<Page<RubricVersion>>;
 
   function render(
     options: {
@@ -109,8 +113,21 @@ describe('CalibrationRunsTabComponent', () => {
       active?: ActiveCalibration | 'none';
       rubrics?: RubricVersion[];
       goldenSets?: GoldenSetVersion[];
+      rubricsFail?: boolean;
     } = {},
   ): HTMLElement {
+    rubrics = fakeResource<Page<RubricVersion>>({
+      items: options.rubrics ?? [rubric('r-draft', 'DRAFT'), rubric('r-pub', 'PUBLISHED')],
+    });
+    if (options.rubricsFail) rubrics.error.set(new HttpErrorResponse({ status: 503 }));
+    rubricsApi = { rubricsResource: vi.fn(() => rubrics) };
+    goldenSetsApi = {
+      goldenSetsResource: vi.fn(() =>
+        fakeResource<Page<GoldenSetVersion>>({
+          items: options.goldenSets ?? [goldenSet('g-small', 2), goldenSet('g-ok', 3)],
+        }),
+      ),
+    };
     groups = fakeResource<Page<StabilityGroup> | undefined>({ items: options.groups ?? [] });
     metrics = fakeResource<RunMetrics | undefined>(undefined);
     active = fakeResource<ActiveCalibration | undefined>(
@@ -146,27 +163,8 @@ describe('CalibrationRunsTabComponent', () => {
         provideFakeI18n(),
         provideRouter([]),
         { provide: CourseCalibrationRunsService, useValue: runs },
-        {
-          provide: CourseRubricsService,
-          useValue: {
-            rubricsResource: (): FakeResource<Page<RubricVersion>> =>
-              fakeResource({
-                items: options.rubrics ?? [
-                  rubric('r-draft', 'DRAFT'),
-                  rubric('r-pub', 'PUBLISHED'),
-                ],
-              }),
-          },
-        },
-        {
-          provide: CourseGoldenSetsService,
-          useValue: {
-            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion>> =>
-              fakeResource({
-                items: options.goldenSets ?? [goldenSet('g-small', 2), goldenSet('g-ok', 3)],
-              }),
-          },
-        },
+        { provide: CourseRubricsService, useValue: rubricsApi },
+        { provide: CourseGoldenSetsService, useValue: goldenSetsApi },
         { provide: ToastService, useValue: toast },
         {
           provide: CourseEvaluatorSkillsService,
@@ -185,6 +183,25 @@ describe('CalibrationRunsTabComponent', () => {
   }
 
   afterEach(() => vi.useRealTimers());
+
+  it('readsEverythingWithoutTheGlobalToastBecauseTheTabExplainsEachFailure', () => {
+    render();
+
+    expect(runs['groupsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+    expect(runs['activeResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+    expect(rubricsApi.rubricsResource).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+    expect(goldenSetsApi.goldenSetsResource).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+  });
+
+  it('aFailedVersionsReadIsExplainedInTheReadinessInsteadOfShowingThemPending', () => {
+    const host = render({ rubricsFail: true });
+
+    const readiness = host.querySelector('[aria-labelledby="calibration-ready-title"]');
+    const callout = readiness?.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('courses.calibration.errors.load');
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(rubrics.reload).toHaveBeenCalledOnce();
+  });
 
   it('aChallengeToActivateIsNamedByItsPlaceNeverByAPieceOfItsId', () => {
     render();
@@ -677,6 +694,8 @@ describe('CalibrationRunsTabComponent', () => {
     component.toggleMetrics(run, true);
 
     expect(runs['metricsResource']).toHaveBeenCalledTimes(1);
+    // The disclosure shows a failed read itself.
+    expect(runs['metricsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
     expect(component.metricsStatus(run.id)).toBe('ready');
     expect(component.metricRows(run.id)[0]).toMatchObject({
       case: 1,

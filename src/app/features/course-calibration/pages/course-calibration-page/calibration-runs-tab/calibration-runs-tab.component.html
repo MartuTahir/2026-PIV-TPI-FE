@@ -65,6 +65,15 @@
       }
     </li>
   </ul>
+  <!-- Without the versions, "pending" above is not known: say so instead of guessing. -->
+  @if (rubrics.error() || goldenSets.error()) {
+    <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
+      {{ 'courses.calibration.errors.load' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="retryReadiness()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
 </section>
 
 @if (canWrite()) {

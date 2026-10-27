@@ -38,6 +38,9 @@ export const safe = safeResource;
 /** All these endpoints keep their wire casing (see `calibration.models.ts`). */
 const WIRE = { context: skipCaseConversion() };
 
+/** How a request goes out: `WIRE`, or `QUIET_WIRE` when its screen explains its own failure. */
+export type WireOptions = typeof WIRE;
+
 /**
  * The wire casing, without the global error toast: for requests whose screen explains its own
  * failures (otherwise the same failure shows twice).
@@ -129,12 +132,18 @@ export function mayRetry(failure: unknown): boolean {
 export class CourseRubricsService {
   private readonly http = inject(HttpGenericService);
 
-  /** @param courseId course cohort, or undefined to stay idle */
-  rubricsResource(courseId: () => string | undefined): CalibrationResource<Page<RubricVersion>> {
+  /**
+   * @param courseId course cohort, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  rubricsResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<RubricVersion>> {
     return safe(
       this.http.resource<Page<RubricVersion>>(() => {
         const id = courseId();
-        return id ? { url: `${coursePath(id)}/rubrics`, context: WIRE.context } : undefined;
+        return id ? { url: `${coursePath(id)}/rubrics`, context: options.context } : undefined;
       }),
     );
   }
@@ -225,13 +234,15 @@ export class CourseRubricsService {
 export class CourseGoldenSetsService {
   private readonly http = inject(HttpGenericService);
 
+  /** @param options `QUIET_WIRE` when the screen shows a failed read itself */
   goldenSetsResource(
     courseId: () => string | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<Page<GoldenSetVersion>> {
     return safe(
       this.http.resource<Page<GoldenSetVersion>>(() => {
         const id = courseId();
-        return id ? { url: `${coursePath(id)}/golden-sets`, context: WIRE.context } : undefined;
+        return id ? { url: `${coursePath(id)}/golden-sets`, context: options.context } : undefined;
       }),
     );
   }
@@ -367,13 +378,20 @@ export class CourseGoldenSetsService {
 export class CourseCalibrationRunsService {
   private readonly http = inject(HttpGenericService);
 
-  /** One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated. */
-  groupsResource(courseId: () => string | undefined): CalibrationResource<Page<StabilityGroup>> {
+  /**
+   * One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  groupsResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<StabilityGroup>> {
     return safe(
       this.http.resource<Page<StabilityGroup>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: options.context }
           : undefined;
       }),
     );
@@ -397,21 +415,33 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** A 404 error means the course has no active calibration yet: check it with `isNotFound`. */
-  activeResource(courseId: () => string | undefined): CalibrationResource<ActiveCalibration> {
+  /**
+   * A 404 error means the course has no active calibration yet: check it with `isNotFound`.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  activeResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<ActiveCalibration> {
     return safe(
       this.http.resource<ActiveCalibration>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/active-calibration`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/active-calibration`, context: options.context }
           : undefined;
       }),
     );
   }
 
-  /** The per-case PAR-14 numbers of a finished run. */
+  /**
+   * The per-case PAR-14 numbers of a finished run.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   metricsResource(
     ids: () => { courseId: string; runId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<RunMetrics> {
     return safe(
       this.http.resource<RunMetrics>(() => {
@@ -419,7 +449,7 @@ export class CourseCalibrationRunsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}/metrics`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),

@@ -23,6 +23,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from './course-calibration-api';
 
 const COURSE = 'c1';
@@ -219,6 +220,22 @@ describe('course calibration services (wire contract)', () => {
     expect(activate.request.body).toEqual({ preview_token: 'token', challenge_ids: ['d-1'] });
     starts.forEach(request => request.flush({}));
     activate.flush({});
+  });
+
+  it('reads without the global toast only when the screen asks for the quiet wire', () => {
+    const runs = TestBed.inject(CourseCalibrationRunsService);
+    TestBed.runInInjectionContext(() => {
+      runs.groupsResource(() => COURSE, QUIET_WIRE);
+      runs.activeResource(() => COURSE);
+    });
+    TestBed.tick();
+
+    const groups = http.expectOne('/api/llm/courses/c1/calibrations/stability-groups');
+    const active = http.expectOne('/api/llm/courses/c1/active-calibration');
+    expect(groups.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(active.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    groups.flush({ items: [] });
+    active.flush({});
   });
 
   it('starts a calibration without the global toast: the tab explains its own failures', () => {
