@@ -329,12 +329,14 @@ export class CourseGoalsManageService {
   }
 
   /**
-   * Publishes a draft collective goal to OPEN status.
+   * Publishes a draft collective goal to OPEN status. Quiet on failure, like `cancel` and
+   * `discard`: the goals list and the goal detail show their own message.
    */
   publish(courseId: string, goalId: number | string): Observable<GoalMutationResponse> {
     return this.httpService.post<GoalMutationResponse, void>(
       `${this.goalsBasePath(courseId)}/${goalId}/publish`,
       undefined,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -345,6 +347,7 @@ export class CourseGoalsManageService {
     return this.httpService.post<GoalMutationResponse, void>(
       `${this.goalsBasePath(courseId)}/${goalId}/cancel`,
       undefined,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -352,6 +355,8 @@ export class CourseGoalsManageService {
    * Discards a draft collective goal (DELETE).
    */
   discard(courseId: string, goalId: number | string): Observable<void> {
-    return this.httpService.delete<void>(`${this.goalsBasePath(courseId)}/${goalId}`);
+    return this.httpService.delete<void>(`${this.goalsBasePath(courseId)}/${goalId}`, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 }
