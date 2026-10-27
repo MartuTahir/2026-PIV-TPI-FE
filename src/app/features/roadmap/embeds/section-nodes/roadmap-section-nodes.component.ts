@@ -657,7 +657,7 @@ export class RoadmapSectionNodesComponent {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     if (!this.canWrite() || !this.unit()) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('.move-menu, [role="menu"]')) return;
+    if (target?.closest('.row-menu, [role="menu"]')) return;
     const activeRow = this.rowOf(this.document.activeElement);
     // Reordering can leave focus on <body> for a frame, including after the request has already
     // completed. Keep using the last focused node during that gap instead of requiring a request
@@ -684,42 +684,61 @@ export class RoadmapSectionNodesComponent {
     this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
   }
 
+  /** A node can go up only if another node precedes it (pending resource rows do not count). */
+  canMoveUp(row: NodeRow): boolean {
+    return this.nodePosition(row) > 0;
+  }
+
+  /** A node can go down only if another node follows it (pending resource rows do not count). */
+  canMoveDown(row: NodeRow): boolean {
+    const position = this.nodePosition(row);
+    return position >= 0 && position < this.nodeRows().length - 1;
+  }
+
   /**
-   * Single-pointer alternative to dragging (WCAG 2.5.7): the «Subir» / «Bajar» entries of a node's
-   * actions menu. The focus goes back to the menu trigger of the row once it is redrawn.
+   * Single-pointer alternative to dragging (WCAG 2.5.7): the small arrows of a node row, beside its
+   * ⋮ menu. The focus goes back to the same arrow once the row is redrawn in its new place; when the
+   * move takes the node to an end of the unit that arrow turns disabled, which cannot hold the
+   * focus, so the row takes it instead, as with Alt + ↑ / Alt + ↓.
    */
-  onMoveMenuPick(item: GenericMenuItem, row: NodeRow): void {
-    if (item.id !== 'up' && item.id !== 'down') return;
+  onMoveClick(row: NodeRow, direction: 'up' | 'down'): void {
     const key = this.rowKey(row);
-    this.moveRow(row, item.id, () =>
+    const target = this.nodePosition(row) + (direction === 'up' ? -1 : 1);
+    const reachesEnd = direction === 'up' ? target === 0 : target === this.nodeRows().length - 1;
+    const selector = `li[data-row-key="${CSS.escape(key)}"]`;
+    this.moveRow(row, direction, () =>
       this.host.nativeElement.querySelector<HTMLElement>(
-        `li[data-row-key="${CSS.escape(key)}"] .move-menu button`,
+        reachesEnd ? selector : `${selector} .move-${direction} button`,
       ),
     );
   }
 
-  /** «Subir» and «Bajar» of each node row, disabled at the ends of the unit and while moving. */
-  readonly moveMenus = computed(() => {
+  /**
+   * «Editar nodo» and «Eliminar» of each row's ⋮ menu. Editing needs the unit in the roadmap, like
+   * removing a node; a material not linked yet can always be removed.
+   */
+  readonly rowMenus = computed(() => {
     this.i18n.lang();
-    const nodes = this.nodeRows();
-    const dropping = this.isDropping();
+    const inRoadmap = !!this.unit();
     const menus = new Map<string, GenericMenuItem[]>();
-    nodes.forEach((row, index) => {
+    for (const row of this.rows()) {
       menus.set(this.rowKey(row), [
+        { id: 'edit', label: this.i18n.t('roadmapNodes.editNode'), disabled: !inRoadmap },
         {
-          id: 'up',
-          label: this.i18n.t('common.actions.moveUp'),
-          disabled: dropping || index === 0,
-        },
-        {
-          id: 'down',
-          label: this.i18n.t('common.actions.moveDown'),
-          disabled: dropping || index === nodes.length - 1,
+          id: 'delete',
+          label: this.i18n.t('common.actions.delete'),
+          danger: true,
+          disabled: row.kind === 'node' && !inRoadmap,
         },
       ]);
-    });
+    }
     return menus;
   });
+
+  onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
+    if (item.id === 'edit') this.edit(row);
+    else if (item.id === 'delete') this.removeRow(row);
+  }
 
   /**
    * Moves a node one place among the nodes of the unit, announces its new position and, once the
