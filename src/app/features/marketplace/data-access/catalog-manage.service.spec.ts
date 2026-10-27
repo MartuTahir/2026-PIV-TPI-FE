@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApiError,
@@ -689,6 +690,8 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     service.update('C1', 7, togglePayload(offer, false)).subscribe();
     const request = http.expectOne(`${CATALOG_URL}/7`);
     expect(request.request.method).toBe('PATCH');
+    // The toggle and the edit form show their own message.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({ custom_name: 'Legacy', active: false });
     request.flush({ ...offer, active: false });
   });
