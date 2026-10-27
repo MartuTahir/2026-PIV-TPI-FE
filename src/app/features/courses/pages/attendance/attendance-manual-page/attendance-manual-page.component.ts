@@ -14,13 +14,12 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericModal,
+  GenericConfirmModal,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -83,13 +82,12 @@ function todayIso(): string {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericModal,
+    GenericConfirmModal,
     GenericSegmented,
     GenericSkeleton,
     AttendanceHelpComponent,
     AttendanceManualTableComponent,
     AttendanceStatusChipComponent,
-    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -204,39 +202,20 @@ function todayIso(): string {
       </div>
     }
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="leaving()"
       [title]="'courses.attendance.manual.leave.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="stayOnPage()"
-    >
-      <p>{{ 'courses.attendance.manual.leave.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button block variant="secondary" cdkFocusInitial (click)="stayOnPage()">
-          {{ 'courses.attendance.manual.leave.stay' | t }}
-        </generic-button>
-        <generic-button block variant="danger" (click)="leavePage()">
-          {{ 'courses.attendance.manual.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.manual.leave.body' | t"
+      [confirmLabel]="'courses.attendance.manual.leave.confirm' | t"
+      [cancelLabel]="'courses.attendance.manual.leave.stay' | t"
+      [destructive]="true"
+      (confirmed)="leavePage()"
+      (cancelled)="stayOnPage()"
+    />
   `,
   styles: `
     .loading {
       display: grid;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 1rem;
-    }
-
-    .modal-actions generic-button {
-      flex: 1 1 0;
-      min-width: 0;
     }
 
     .manual {
