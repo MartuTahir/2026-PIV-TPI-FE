@@ -1376,6 +1376,8 @@ export class RoadmapSectionNodesComponent {
           ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
           ...(courseSectionId ? { sectionId: courseSectionId } : {}),
           nodeUnitId: draft.unitId,
+          // The node's own "uses AI" switch decides which AI options the next screens offer.
+          ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
           ...(draft.nodeId
             ? { type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }
             : {}),

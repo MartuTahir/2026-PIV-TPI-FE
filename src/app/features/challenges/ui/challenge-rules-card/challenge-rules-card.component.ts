@@ -87,6 +87,8 @@ export class ChallengeRulesCardComponent {
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
   readonly aiPermission = input<CourseAiPermission>('none');
+  /** The challenge cannot use AI at all (its node or its course says no): the field is not offered. */
+  readonly aiHidden = input(false);
   readonly aiLocked = input(false);
   readonly evaluatorAvailable = input(false);
   readonly evaluatorReason = input('');
