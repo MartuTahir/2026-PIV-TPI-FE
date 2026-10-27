@@ -16,7 +16,7 @@ import {
 import { javaAuthoringTemplate } from './java-authoring-templates';
 import type { AuthoringTemplate } from './authoring-file-templates';
 
-/** Camel-case projection of GET /languages, converted by the shared interceptor. */
+/** Authoring metadata of one available language in GET /technology-catalog, read by `parseTechnologyCatalog`. */
 export interface LanguageDescriptor {
   readonly code: string;
   readonly name: string;

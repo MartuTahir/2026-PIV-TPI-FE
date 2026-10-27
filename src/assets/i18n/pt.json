@@ -7961,6 +7961,18 @@
       "select": "Selecionar a pergunta {{ number }}"
     }
   },
+  "languageCatalog": {
+    "loading": "Carregando as linguagens disponíveis…",
+    "failed": "Não foi possível carregar as linguagens disponíveis",
+    "failedHint": "Nada foi alterado. Tente de novo antes de escolher uma linguagem ou salvar.",
+    "notReady": "Aguarde as linguagens disponíveis carregarem, ou tente de novo, antes de criar o desafio.",
+    "retry": "Tentar de novo",
+    "empty": "Nenhuma linguagem está habilitada por enquanto",
+    "emptyHint": "Tente mais tarde ou consulte a equipe da plataforma.",
+    "unavailableTitle": "Indisponíveis por enquanto",
+    "unavailable": "{{ name }}: indisponível",
+    "unavailableWithReason": "{{ name }}: indisponível ({{ reason }})"
+  },
   "teachingDestination": {
     "title": "Destino do template",
     "loading": "Carregando cursos e comissões…",

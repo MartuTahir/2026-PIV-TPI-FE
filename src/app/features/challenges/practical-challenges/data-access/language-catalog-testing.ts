@@ -1,17 +1,47 @@
-import { Provider, signal } from '@angular/core';
+import { Provider, Signal, WritableSignal, computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
-import { LanguageCatalogService } from './language-catalog.service';
+import {
+  LanguageCatalogService,
+  LanguageCatalogState,
+  UnavailableLanguage,
+} from './language-catalog.service';
 import { JAVA_LANGUAGE, LanguageDescriptor, languageDefinition } from './language-registry';
 
-/** Java-only baseline; tests can expose additional enabled catalog entries explicitly. */
+export interface FakeLanguageCatalogOptions {
+  readonly state?: LanguageCatalogState;
+  readonly unavailable?: readonly UnavailableLanguage[];
+}
+
+/** What `provideFakeLanguageCatalog` registers: the service surface plus signals a spec can drive. */
+export interface FakeLanguageCatalog {
+  readonly languages: WritableSignal<readonly LanguageDescriptor[]>;
+  readonly unavailable: WritableSignal<readonly UnavailableLanguage[]>;
+  readonly state: WritableSignal<LanguageCatalogState>;
+  /** How many times a consumer asked for a retry. */
+  readonly reloads: Signal<number>;
+}
+
+/** Ready catalog with Java only; tests expose other enabled, unavailable or failed catalogs explicitly. */
 export function provideFakeLanguageCatalog(
   entries: readonly LanguageDescriptor[] = [JAVA_LANGUAGE],
+  options: FakeLanguageCatalogOptions = {},
 ): Provider {
   const languages = signal(entries);
+  const unavailable = signal(options.unavailable ?? []);
+  const state = signal<LanguageCatalogState>(options.state ?? 'ready');
+  const reloads = signal(0);
   return {
     provide: LanguageCatalogService,
     useValue: {
       languages,
+      unavailable,
+      state,
+      reloads: reloads.asReadonly(),
+      ready: computed(() => state() === 'ready'),
+      failed: computed(() => state() === 'error'),
+      loading: computed(() => state() === 'loading'),
+      reload: () => reloads.update(count => count + 1),
       descriptor: (code: string) => languages().find(entry => entry.code === code),
       definition: (code: string) =>
         languageDefinition(
@@ -20,4 +50,9 @@ export function provideFakeLanguageCatalog(
         ),
     },
   };
+}
+
+/** The fake registered by `provideFakeLanguageCatalog`, typed for the signals a spec drives. */
+export function fakeLanguageCatalog(): FakeLanguageCatalog {
+  return TestBed.inject(LanguageCatalogService) as unknown as FakeLanguageCatalog;
 }

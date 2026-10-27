@@ -7961,6 +7961,18 @@
       "select": "Select question {{ number }}"
     }
   },
+  "languageCatalog": {
+    "loading": "Loading the available languages…",
+    "failed": "The available languages could not be loaded",
+    "failedHint": "Nothing was changed. Try again before choosing a language or saving.",
+    "notReady": "Wait for the available languages to load, or try again, before creating the challenge.",
+    "retry": "Try again",
+    "empty": "No language is enabled right now",
+    "emptyHint": "Try again later or contact the platform team.",
+    "unavailableTitle": "Not available right now",
+    "unavailable": "{{ name }}: unavailable",
+    "unavailableWithReason": "{{ name }}: unavailable ({{ reason }})"
+  },
   "teachingDestination": {
     "title": "Template destination",
     "loading": "Loading courses and cohorts…",
