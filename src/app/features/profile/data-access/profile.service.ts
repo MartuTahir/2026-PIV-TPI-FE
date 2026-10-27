@@ -145,10 +145,13 @@ export class ProfileService {
    * NOTE: the call lives here, duplicated from `AdminUsersService`, because
    * this is the self-service request (any professor/gestor asking for an
    * email), not the admin review of it — different roles, different vertical
-   * slice, per the Container/Presentational + feature-slice convention.
+   * slice, per the Container/Presentational + feature-slice convention. The drawer explains a
+   * failure in its own callout.
    */
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body);
+    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Step 1: ask users-service for a presigned PUT url. */
