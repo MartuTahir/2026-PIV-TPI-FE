@@ -214,8 +214,10 @@ describe('walkway machines (typewriter and calculator)', () => {
         );
       }
 
+      // It sends this answer only: "Entregar" is kept for handing in the whole attempt.
+      expect(tools.textContent).not.toContain('Entregar');
       const deliver = Array.from(tools.querySelectorAll('button')).find(button =>
-        button.textContent?.includes('Entregar'),
+        button.textContent?.includes('Enviar respuesta'),
       );
       deliver!.click();
       fixture.detectChanges();
