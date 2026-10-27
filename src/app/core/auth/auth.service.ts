@@ -366,9 +366,12 @@ export class AuthService {
     return this.http.post<void>(API.resendActivation, this.withOrganizationSlug(body));
   }
 
+  /** Both password recovery requests: the recovery screen explains their failures. */
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
     const url = isPlatformNamespace(this.router) ? API.platformPasswordReset : API.passwordReset;
-    return this.http.post<void>(url, this.withOrganizationSlug(body));
+    return this.http.post<void>(url, this.withOrganizationSlug(body), {
+      context: skipErrorToast(),
+    });
   }
 
   requestSecondaryPasswordReset(body: PasswordResetRequest): Observable<SecondaryResetResponse> {
@@ -377,6 +380,7 @@ export class AuthService {
         ? API.platformPasswordResetSecondary
         : API.passwordResetSecondary,
       this.withOrganizationSlug(body),
+      { context: skipErrorToast() },
     );
   }
 
