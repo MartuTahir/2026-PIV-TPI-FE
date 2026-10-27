@@ -33,9 +33,9 @@ const challenge = (overrides: Partial<Challenge> = {}): Challenge => ({
 const pageOf = (content: Challenge[], totalElements = content.length): ChallengeResponse => ({
   content,
   page: 0,
-  size: 20,
+  size: 10,
   totalElements,
-  totalPages: Math.max(1, Math.ceil(totalElements / 20)),
+  totalPages: Math.max(1, Math.ceil(totalElements / 10)),
 });
 
 describe('MyQuizzesPageComponent', () => {
@@ -104,7 +104,7 @@ describe('MyQuizzesPageComponent', () => {
   it('asks the engine only for theoretical challenges', () => {
     render();
 
-    expect(filters?.()).toMatchObject({ type: 'THEORETICAL', page: 0 });
+    expect(filters?.()).toMatchObject({ type: 'THEORETICAL', page: 0, size: 10 });
   });
 
   it('renders skeleton rows and a status text while the quizzes load', () => {

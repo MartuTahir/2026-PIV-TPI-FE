@@ -24,8 +24,8 @@ import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
-/** Page size of the professor's theoretical challenges. */
-const PAGE_SIZE = 20;
+/** Page size of the professor's theoretical challenges: the standard list page of 10. */
+const PAGE_SIZE = 10;
 
 /**
  * Professor-facing listing of the professor's own theoretical challenges,
