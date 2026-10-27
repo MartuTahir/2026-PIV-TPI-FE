@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -514,8 +515,11 @@ describe('ParameterCreateDrawerComponent', () => {
     component.minItems.set('1');
     component.maxItems.set('2');
 
-    // WHEN
+    // WHEN: cancel asks first, and leaving without saving drops the rules
     component.onCancel();
+    expect(component.confirmingDiscard()).toBe(true);
+    expect(component.minLength()).toBe('1');
+    component.discard();
 
     // THEN
     expect(component.minLength()).toBe('');
@@ -568,7 +572,20 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(callout?.textContent).toContain('Server validation failed');
   });
 
-  it('emits cancelled and resets form on cancel', () => {
+  it('closes at once on cancel when nothing was typed', () => {
+    // GIVEN
+    const cancelSpy = vi.fn();
+    component.cancelled.subscribe(cancelSpy);
+
+    // WHEN
+    component.onCancel();
+
+    // THEN
+    expect(component.confirmingDiscard()).toBe(false);
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('asks before discarding what was typed, and keeps it when the admin goes back', () => {
     // GIVEN
     const cancelSpy = vi.fn();
     component.cancelled.subscribe(cancelSpy);
@@ -577,6 +594,47 @@ describe('ParameterCreateDrawerComponent', () => {
 
     // WHEN
     component.onCancel();
+    fixture.detectChanges();
+
+    // THEN: the question opens and nothing is dropped
+    expect(component.confirmingDiscard()).toBe(true);
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Hay cambios sin guardar');
+
+    // WHEN the admin goes back
+    component.keepEditing();
+
+    // THEN
+    expect(component.confirmingDiscard()).toBe(false);
+    expect(component.paramKey()).toBe('temp.key');
+    expect(cancelSpy).not.toHaveBeenCalled();
+  });
+
+  it('asks too when the drawer is closed by its X, Esc or the backdrop with something typed', () => {
+    // GIVEN
+    const cancelSpy = vi.fn();
+    component.cancelled.subscribe(cancelSpy);
+    component.name.set('Límite de caracteres');
+
+    // WHEN
+    fixture.debugElement.query(By.css('generic-drawer')).triggerEventHandler('closed');
+
+    // THEN
+    expect(component.confirmingDiscard()).toBe(true);
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(component.name()).toBe('Límite de caracteres');
+  });
+
+  it('emits cancelled and resets form when the admin leaves without saving', () => {
+    // GIVEN
+    const cancelSpy = vi.fn();
+    component.cancelled.subscribe(cancelSpy);
+    component.paramKey.set('temp.key');
+    component.defaultValue.set('123');
+    component.onCancel();
+
+    // WHEN
+    component.discard();
 
     // THEN
     expect(cancelSpy).toHaveBeenCalled();
