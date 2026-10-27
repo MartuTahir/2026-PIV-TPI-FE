@@ -3,14 +3,18 @@ import { rxResource, toObservable } from '@angular/core/rxjs-interop';
 
 import { EMPTY, Observable, expand, filter, last, map, takeUntil } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import {
   COHORT_PARTICIPANTS_ENDPOINT,
   CohortParticipant,
   CohortParticipantPageResponse,
 } from '../../../../courses/data-access/cohort-participant.models';
 
-/** Resolves only the authorized attempt owner, including cohorts larger than one page. */
+/**
+ * Resolves only the authorized attempt owner, including cohorts larger than one page. The roster
+ * depends on the teacher's role in the cohort (a 403 is an expected answer): the screens fall back
+ * to "name not available", so no failure is toasted.
+ */
 @Injectable({ providedIn: 'root' })
 export class EvidenceStudentService {
   private readonly http = inject(HttpGenericService);
@@ -29,7 +33,9 @@ export class EvidenceStudentService {
         );
         const page = (index: number): Observable<CohortParticipantPageResponse> =>
           this.http
-            .get<CohortParticipantPageResponse>(`${endpoint}?page=${index}&size=100&role=STUDENT`)
+            .get<CohortParticipantPageResponse>(`${endpoint}?page=${index}&size=100&role=STUDENT`, {
+              context: skipErrorToast(),
+            })
             .pipe(
               map(result => {
                 if (

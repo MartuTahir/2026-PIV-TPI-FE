@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
+
 import { EvidenceStudentService } from './evidence-student.service';
 
 describe('EvidenceStudentService', () => {
@@ -52,6 +54,8 @@ describe('EvidenceStudentService', () => {
     identity.set({ attemptId: 'a1', cohortId: 'cohort-1', studentId: 'owner' });
     await settle();
     const pending = http.expectOne(url(0));
+    // The roster depends on the teacher's role: a 403 is expected and never toasted.
+    expect(pending.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     identity.set(undefined);
     await settle();
     expect(pending.cancelled).toBe(true);
