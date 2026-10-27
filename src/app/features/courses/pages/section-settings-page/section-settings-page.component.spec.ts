@@ -177,7 +177,8 @@ class CohortGroupsServiceStub {
     },
   ]);
   readonly listGroups = vi.fn(
-    () => this.groupListResource as unknown as HttpResourceRef<CohortGroup[] | undefined>,
+    (_cohortId: () => string | undefined, _options?: { quiet?: boolean }) =>
+      this.groupListResource as unknown as HttpResourceRef<CohortGroup[] | undefined>,
   );
 }
 
@@ -383,6 +384,10 @@ describe('SectionSettingsPageComponent', () => {
     expect(fixture.componentInstance.restrictionLoadError()).toBe(
       'No tenés permisos para modificar esta sección.',
     );
+  });
+
+  it('reads the groups of the restriction editor without the global toast', () => {
+    expect(groupsService.listGroups.mock.calls[0][1]).toEqual({ quiet: true });
   });
 
   it('keeps the restrictions editor and shows why groups and sections are missing', () => {
