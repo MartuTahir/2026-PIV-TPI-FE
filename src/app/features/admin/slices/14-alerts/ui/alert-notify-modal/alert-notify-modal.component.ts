@@ -84,6 +84,9 @@ export class AlertNotifyModalComponent {
   /** Whether the notification dispatch is currently in flight. */
   readonly sending = input<boolean>(false);
 
+  /** Why the last send failed; the modal stays open and says it, with what was typed kept. */
+  readonly error = input<string | null>(null);
+
   /** Optional explicit list of affected students (e.g. from tests or parent). */
   readonly affectedStudents = input<AffectedStudentItem[] | null>(null);
 

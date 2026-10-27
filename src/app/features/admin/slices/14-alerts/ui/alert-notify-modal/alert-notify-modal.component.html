@@ -86,6 +86,10 @@
           (valueChange)="reason.set($event)"
         />
       </form>
+
+      @if (error(); as message) {
+        <generic-callout tone="danger">{{ message }}</generic-callout>
+      }
     }
   </div>
 
