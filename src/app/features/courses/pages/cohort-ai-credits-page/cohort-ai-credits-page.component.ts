@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditQuery,
@@ -143,9 +144,9 @@ export class CohortAiCreditsPageComponent {
   readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
   readonly pool = this.service.poolResource(this.context.query);
   readonly poolReady = computed(() => {
-    const pool = this.pool.value();
+    // value() throws while the pool GET is in error, which would stop the whole page.
+    const pool = valueOr(this.pool, undefined);
     return (
-      !this.pool.error() &&
       !this.pool.isLoading() &&
       pool?.configured === true &&
       pool.courseCohortId === this.context.query()?.cohortId &&
