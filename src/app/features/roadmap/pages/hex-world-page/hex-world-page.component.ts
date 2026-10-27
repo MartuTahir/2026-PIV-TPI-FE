@@ -331,6 +331,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
+  /** Course of the route when its unit was not found: the way out goes to its archipelago. */
+  readonly missingCourseId = signal('');
   /** The unit could not be looked up (network or server failure): not the same as «not found». */
   readonly lookupFailed = signal(false);
   readonly loading = signal(true);
@@ -1275,6 +1277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.worldReady.set(false);
     this.lookupFailed.set(false);
     this.missing.set(false);
+    this.missingCourseId.set('');
     const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
     const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
     const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
@@ -1303,6 +1306,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     if (!found) {
       this.stageMusic.stop();
+      this.missingCourseId.set(id);
       this.missing.set(true);
       return;
     }
@@ -2552,9 +2556,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Finds the section to play (phase 4b: in the node model) and translates it to towers and
-   * chests. Same fallbacks as before the move: the section in the given course, then in any
-   * course; else, in the given course (or the first one), by number ("u2") or by id prefix, or
-   * its first section.
+   * chests: the section in the given course, then in any course. A section that is in none of the
+   * readable roadmaps is not found; it is never swapped for another unit.
    */
   private async findSection(
     courseCohortId: string,
@@ -2623,19 +2626,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             : worldZoneOf(section, path.slice(0, -1), { connections: exact.connections }),
       };
     }
-    const fallback = roadmaps.find(r => r.sections.length > 0);
-    if (!fallback) return null;
-    const num = parseInt(sectionId.replace(/\D/g, ''), 10);
-    const sections = fallback.sections;
-    const section =
-      !isNaN(num) && num >= 1 && num <= sections.length
-        ? sections[num - 1]
-        : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
-          sections[0]);
-    return {
-      courseCohortId: fallback.courseCohortId,
-      section: this.worldUnitOf(section, fallback.connections),
-    };
+    // Opening another unit instead (by its number, an id prefix or the first one) would show the
+    // student a world they did not ask for, without a word.
+    return null;
   }
 
   /**
