@@ -63,6 +63,7 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
+  isSamePrompt,
   GradingPlanSimulationResponse,
   PlanSimulationCaseInput,
   adjustPlanWeights,
@@ -74,7 +75,6 @@ import {
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
-import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
 import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
@@ -85,7 +85,6 @@ import {
   GradingPlanAddDialogComponent,
   NewAiCriterion,
 } from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
-import { GradingPlanInstructionsComponent } from '../../ui/grading-plan-instructions/grading-plan-instructions.component';
 import {
   GradingPlanItemPanelComponent,
   PlanItemChange,
@@ -105,6 +104,9 @@ interface SummaryLine {
   readonly where: string;
   readonly text: string;
 }
+
+/** Pause after the last edit before the draft prompts are asked for again. */
+const DRAFT_PROMPT_DEBOUNCE_MS = 600;
 
 /**
  * Container of the rubric tab when the hybrid grading plan is on. One plan holds the items the
@@ -129,7 +131,6 @@ interface SummaryLine {
     GenericSkeleton,
     GenericTabs,
     GradingPlanAddDialogComponent,
-    GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
@@ -148,6 +149,8 @@ export class GradingPlanTabComponent {
   readonly challengeId = input.required<string>();
   /** Whether the course lets the AI grade: without it no AI criterion can be added. */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /** Whether an AI criterion can be added: the course (and the node) allow the AI. */
+  readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
 
@@ -280,6 +283,10 @@ export class GradingPlanTabComponent {
   readonly activeVersion = computed(() => this.stored()?.active?.version ?? null);
   readonly candidateVersion = computed(() => this.stored()?.candidate?.version ?? null);
   readonly pendingItemIds = computed(() => this.stored()?.pendingPromptItemIds ?? []);
+  /** The saved plan was read, so `promptPending` is an answer and not a blank. */
+  readonly promptKnown = computed(() => this.state.hasValue());
+  /** A saved AI prompt still waits for the teacher: leaving now would strand the plan half-approved. */
+  readonly promptPending = computed(() => this.pendingItemIds().length > 0);
   readonly waiting = computed(
     () =>
       !!this.stored()?.candidate &&
@@ -472,8 +479,21 @@ export class GradingPlanTabComponent {
     this.destroyRef.onDestroy(() => {
       this.promptRequest?.unsubscribe();
       this.simulationRequest?.unsubscribe();
+      this.draftRequest?.unsubscribe();
+      if (this.draftTimer) clearTimeout(this.draftTimer);
     });
     effect(() => this.templates.language.set(this.language()));
+    // The preview follows the draft once the teacher pauses typing.
+    effect(() => {
+      this.draft();
+      const shown = this.showDraftPreview();
+      untracked(() => {
+        if (this.draftTimer) clearTimeout(this.draftTimer);
+        this.draftTimer = shown
+          ? setTimeout(() => this.refreshDraftPrompts(), DRAFT_PROMPT_DEBOUNCE_MS)
+          : null;
+      });
+    });
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -493,6 +513,7 @@ export class GradingPlanTabComponent {
     this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
       next: saved => {
         this.state.set(saved);
+        this.approveShownPrompts(saved);
         this.clearConflict();
         this.saving.set(false);
         this.serverIssues.set([]);
@@ -605,10 +626,12 @@ export class GradingPlanTabComponent {
     this.edit({ ...draft, items: remaining });
     if (this.activeKey() !== planItemKey(gone.itemId)) return;
     const neighbour = remaining[index] ?? remaining[index - 1];
-    const key = neighbour ? planItemKey(neighbour.itemId) : 'instructions';
-    this.selectedKey.set(key);
+    this.selectedKey.set(neighbour ? planItemKey(neighbour.itemId) : null);
     // The button that had the focus went with its row: hand the focus to the open one.
-    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    if (neighbour) {
+      const key = planItemKey(neighbour.itemId);
+      afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    }
   }
 
   addDimension(dimension: PlanDimension): void {
@@ -648,11 +671,6 @@ export class GradingPlanTabComponent {
 
   addAi(criterion: NewAiCriterion): void {
     this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
-  }
-
-  changeSections(sections: readonly LlmGradingInstructionSection[]): void {
-    const draft = this.draft();
-    if (draft) this.edit({ ...draft, instructionSections: sections });
   }
 
   changeThreshold(text: string): void {
@@ -817,6 +835,65 @@ export class GradingPlanTabComponent {
     () => new Map(this.reviewItems().map(item => [item.itemId, item.weight])),
   );
 
+  // Live preview of the prompts of the plan being edited, before anything is saved.
+  readonly draftPrompts = signal<readonly PlanPromptEntry[]>([]);
+  readonly draftLoading = signal(false);
+  readonly draftFailed = signal(false);
+  private draftRequest: Subscription | null = null;
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The prompt of the plan being edited is shown while there is no saved prompt to approve. */
+  readonly showDraftPreview = computed(
+    () => this.activeView() === 'edit' && this.reviewItems().length > 0 && !this.showReview(),
+  );
+
+  /** Asks for the prompts of the draft now. */
+  refreshDraftPrompts(): void {
+    const draft = this.draft();
+    this.draftRequest?.unsubscribe();
+    if (!draft || this.reviewItems().length === 0) {
+      this.draftPrompts.set([]);
+      this.draftLoading.set(false);
+      this.draftFailed.set(false);
+      return;
+    }
+    this.draftLoading.set(true);
+    this.draftFailed.set(false);
+    this.draftRequest = this.service.previewPrompts(this.challengeId(), draft).subscribe({
+      next: entries => {
+        this.draftPrompts.set(entries);
+        this.draftLoading.set(false);
+      },
+      error: () => {
+        this.draftLoading.set(false);
+        this.draftFailed.set(true);
+      },
+    });
+  }
+
+  /**
+   * After a save that left prompts to approve: approves the ones identical to the prompt the teacher
+   * was reading, so saving and approving is one step. Any prompt that differs stays pending, to be
+   * read and approved by hand.
+   */
+  approveShownPrompts(saved: GradingPlanState): void {
+    const version = saved.candidate?.planVersionId;
+    const read = this.draftPrompts();
+    if (!version || saved.pendingPromptItemIds.length === 0 || read.length === 0) return;
+    this.service.prompts(this.challengeId(), version).subscribe({
+      next: entries => {
+        const seen = entries.filter(
+          entry =>
+            entry.prompt.approvalStatus !== 'APPROVED' &&
+            read.some(
+              shown => shown.itemId === entry.itemId && isSamePrompt(shown.prompt, entry.prompt),
+            ),
+        );
+        this.approvePrompts(seen);
+      },
+    });
+  }
+
   retryPrompts(): void {
     this.loadPrompts(this.challengeId(), this.stored());
   }
@@ -875,10 +952,6 @@ export class GradingPlanTabComponent {
 
   issuesOfItem(index: number): readonly PlanIssue[] {
     return this.issues().filter(issue => issue.target === 'item' && issue.index === index);
-  }
-
-  sectionIssues(): readonly PlanIssue[] {
-    return this.issues().filter(issue => issue.target === 'section');
   }
 
   thresholdError(): string {

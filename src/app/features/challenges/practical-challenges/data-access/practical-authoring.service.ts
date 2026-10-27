@@ -439,7 +439,10 @@ export class PracticalAuthoringService {
       baseRevision: input.baseRevision,
       ...(input.draftFiles === undefined ? {} : { draftFiles: input.draftFiles }),
     };
-    if (body.instruction.length > PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS) {
+    if (
+      input.instruction.length > PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS ||
+      body.instruction.length > PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS
+    ) {
       return throwError(
         () =>
           new PracticalAuthoringError(400, 'The instruction exceeds the enriched request limit', {

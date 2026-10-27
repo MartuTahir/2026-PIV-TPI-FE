@@ -17,7 +17,11 @@ export interface PrerequisiteOption {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. A saved one stays pickable. */
   readonly blocked: boolean;
-  /** The section that holds the node being edited: shown, never picked nor expanded. */
+  /**
+   * A row the picker shows but never opens nor picks. Not used for the unit of the node: a node
+   * can require another node of its own unit, so that unit is `blocked` as a whole (it would ask
+   * the node to wait for itself) but stays open, with its nodes pickable.
+   */
   readonly self?: boolean;
 }
 
@@ -72,7 +76,6 @@ export function prerequisiteOptionsOf(
           sectionHoldsNode(section, ownerNodeId) ||
             closesRequiresCycle(section.id, ownerNodeId, links),
         ),
-        self: sectionHoldsNode(section, ownerNodeId),
       };
       elements.push(element);
       const nodes = section.activities
@@ -97,6 +100,46 @@ export function prerequisiteOptionsOf(
     });
 
   return { sections: build(sections, ''), elements };
+}
+
+/**
+ * What the rule of a node that does not exist yet can require. Same offer as for a saved node,
+ * except that the unit (and every unit above it) the node is going to live in is blocked as a whole:
+ * requiring the section that holds the node would ask it to be completed before itself. Its nodes
+ * stay pickable, as a node may require another one of its own unit.
+ */
+export function prerequisiteOptionsForNewNode(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+  targetSectionId: string,
+): PrerequisiteOptions {
+  const options = prerequisiteOptionsOf(sections, connections, '');
+  const holders = sectionChainTo(sections, targetSectionId);
+  const block = (option: PrerequisiteOption): PrerequisiteOption =>
+    holders.has(option.id) ? { ...option, blocked: true } : option;
+  const walk = (list: readonly PrerequisiteSection[]): PrerequisiteSection[] =>
+    list.map(section => ({
+      element: block(section.element),
+      nodes: section.nodes,
+      sections: walk(section.sections),
+    }));
+  return { sections: walk(options.sections), elements: options.elements.map(block) };
+}
+
+/** Ids of the section with this id and of every section above it; empty when it is not there. */
+function sectionChainTo(sections: readonly Section[], targetId: string): Set<string> {
+  const chain = new Set<string>();
+  const visit = (list: readonly Section[], path: readonly string[]): boolean =>
+    list.some(section => {
+      const here = [...path, section.id];
+      if (section.id === targetId || visit(section.subsections ?? [], here)) {
+        here.forEach(id => chain.add(id));
+        return true;
+      }
+      return false;
+    });
+  visit(sections, []);
+  return chain;
 }
 
 /** Name of the given element among the offered ones, or its id when the roadmap no longer has it. */

@@ -169,15 +169,16 @@ import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-auth
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
-type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'calibration';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
 
 const STATEMENT_FILE_NAME = 'consigna.md';
 const PREVIEW_DEBOUNCE_MS = 400;
@@ -243,7 +244,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericTabs,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
-    ChallengeCalibrationPanelComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -267,34 +267,32 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <div class="challenge-heading">
               <div class="title-line">
                 <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
-                @if (activeTab() !== 'calibration') {
-                  <div class="action-group action-group-status" data-testid="action-group-status">
-                    @if (frontendBadgeText(); as badge) {
-                      <generic-badge
-                        class="frontend-badge"
-                        tone="neutral"
-                        appearance="outline"
-                        data-testid="frontend-badge"
-                      >
-                        {{ badge }}
-                      </generic-badge>
-                    }
-                    <span class="status" [class.status-dirty]="headerDirty()">
-                      <span class="status-dot" aria-hidden="true"></span>
-                      {{
-                        (headerDirty()
-                          ? headerPending() === 1
-                            ? 'practicalAuthoringV2.pendingChange'
-                            : 'practicalAuthoringV2.pendingChanges'
-                          : 'practicalAuthoringV2.unchanged'
-                        ) | t: { count: headerPending() }
-                      }}
-                    </span>
-                  </div>
-                }
+                <div class="action-group action-group-status" data-testid="action-group-status">
+                  @if (frontendBadgeText(); as badge) {
+                    <generic-badge
+                      class="frontend-badge"
+                      tone="neutral"
+                      appearance="outline"
+                      data-testid="frontend-badge"
+                    >
+                      {{ badge }}
+                    </generic-badge>
+                  }
+                  <span class="status" [class.status-dirty]="headerDirty()">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{
+                      (headerDirty()
+                        ? headerPending() === 1
+                          ? 'practicalAuthoringV2.pendingChange'
+                          : 'practicalAuthoringV2.pendingChanges'
+                        : 'practicalAuthoringV2.unchanged'
+                      ) | t: { count: headerPending() }
+                    }}
+                  </span>
+                </div>
               </div>
             </div>
-            <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
+            <div class="challenge-actions">
               @if (isBugFixing()) {
                 <div class="action-group action-group-tests" data-testid="action-group-tests">
                   <generic-badge
@@ -473,12 +471,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <div class="save-block">
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
-                    <generic-tooltip position="bottom" [text]="exitHint()">
+                    <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
                       <generic-button
                         data-testid="exit-without-saving"
                         variant="ghost"
                         size="md"
-                        [disabled]="headerSaving()"
+                        [disabled]="headerSaving() || exitBlocked()"
                         (click)="cancelHeader()"
                       >
                         {{ exitLabel() }}
@@ -513,18 +511,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 }
               </div>
             </div>
-            @if (activeTab() === 'calibration') {
-              <generic-button
-                class="calibration-exit"
-                data-testid="calibration-exit"
-                variant="ghost"
-                size="sm"
-                [disabled]="headerSaving()"
-                (click)="cancelHeader()"
-              >
-                {{ exitLabel() }}
-              </generic-button>
-            }
           </div>
           <generic-tabs
             #authoringTabs
@@ -537,27 +523,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        @if (calibrationVisited()) {
-          <section
-            class="tab-panel calibration-panel"
-            role="tabpanel"
-            [hidden]="activeTab() !== 'calibration'"
-            [id]="authoringTabs.panelId('calibration')"
-            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
-          >
-            @if (calibrationCourseId(); as courseId) {
-              <app-challenge-calibration-panel
-                [courseId]="courseId"
-                [challengeId]="challengeId()"
-                [canWrite]="calibrationCanWrite()"
-              />
-            } @else {
-              <p class="calibration-no-course">
-                {{ 'courses.calibration.challenge.noCourse' | t }}
-              </p>
-            }
-          </section>
-        }
         @if (previewTabEnabled()) {
           <section
             class="tab-panel statement-preview"
@@ -808,19 +773,21 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     (closed)="closeFile($event)"
                     (explorerToggled)="toggleExplorer()"
                   />
-                  <button
-                    genericButton
-                    type="button"
-                    class="copilot-toggle"
-                    variant="ghost"
-                    size="sm"
-                    [attr.aria-expanded]="copilotOpen()"
-                    aria-controls="authoring-copilot"
-                    (click)="toggleCopilotPanel()"
-                  >
-                    <i class="codicon codicon-hubot" aria-hidden="true"></i>
-                    {{ 'practicalAuthoringCopilot.activator' | t }}
-                  </button>
+                  @if (copilotOffered()) {
+                    <button
+                      genericButton
+                      type="button"
+                      class="copilot-toggle"
+                      variant="ghost"
+                      size="sm"
+                      [attr.aria-expanded]="copilotOpen()"
+                      aria-controls="authoring-copilot"
+                      (click)="toggleCopilotPanel()"
+                    >
+                      <i class="codicon codicon-hubot" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringCopilot.activator' | t }}
+                    </button>
+                  }
                 </div>
                 @if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
@@ -1187,6 +1154,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return value ? value.toUpperCase() : undefined;
   });
 
+  /**
+   * Whether the node this challenge was made for lets it use the AI. `false` takes every AI option
+   * away (the copilot and the AI criteria). Without an answer (opened from the list) the course's
+   * own AI setting decides, as before.
+   */
+  private readonly nodeAllowsAi = computed(() => this.authoringContext().usesAi !== false);
+  /** The course read up front only to know whether its AI is off, which hides the copilot. */
+  private readonly courseAi = rxResource({
+    params: () => this.calibrationCourseId() ?? undefined,
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
+  readonly copilotOffered = computed(
+    () =>
+      this.nodeAllowsAi() &&
+      !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
+  );
+
   /** Course context carried by the entry link (`origin=course`). */
   private readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParams()),
@@ -1215,6 +1200,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.exitCourse'
         : 'practicalAuthoringV2.exitChallenges',
     );
+  });
+  /**
+   * A saved prompt waits for the teacher's approval: the editor cannot be left until it is
+   * approved, so the plan is never abandoned half-activated.
+   */
+  readonly exitBlocked = computed(() => {
+    const tab = this.rubricTab();
+    // The tab mounts only once opened: until it has read the plan, the page's own read answers.
+    return tab?.promptKnown() ? tab.promptPending() : this.savedPromptPending();
+  });
+  /**
+   * The saved plan's pending prompts, read here because the rubric tab may never mount (leaving
+   * straight from Content must not skip the guard). While it is being read the exit is held; if it
+   * cannot be read the professor is not trapped in the editor. Only the hybrid plan has this state.
+   */
+  private readonly savedPromptPending = computed(() => {
+    if (!this.gradingPlanEnabled || !this.challengeId()) return false;
+    if (this.planState.error()) return false;
+    if (this.planState.isLoading()) return true;
+    return (this.planState.value()?.pendingPromptItemIds.length ?? 0) > 0;
+  });
+  readonly exitBlockedHint = computed(() => {
+    this.i18n.lang();
+    return this.exitBlocked() ? this.i18n.t('practicalAuthoringV2.exitBlockedPrompt') : null;
   });
   readonly exitHint = computed(() => {
     this.i18n.lang();
@@ -1251,11 +1260,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the leave guard lets that navigation through.
    */
   private leaveConfirmed = false;
-  /**
-   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
-   * so a run being followed and the draft survive switching tabs.
-   */
-  readonly calibrationVisited = signal(false);
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
   /** The live statement preview tab exists only for the challenge types that support it. */
@@ -1283,7 +1287,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
     tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
-    tabs.push({ id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') });
     return tabs;
   });
 
@@ -1298,6 +1301,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   private readonly memberships = inject(CohortMembershipService);
   private readonly courses = inject(CoursesService);
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  private readonly planState = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled ? this.challengeId() || undefined : undefined,
+  );
   private readonly auth = inject(AuthService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
@@ -1477,11 +1484,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotSnapshotRequestKey: string | null = null;
   private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
-  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  /** The course whose permission the copilot needs, once it has been opened. */
   private readonly calibrationPermissionCourse = computed(() =>
-    this.calibrationVisited() || this.copilotOpen()
-      ? (this.calibrationCourseId() ?? undefined)
-      : undefined,
+    this.copilotOpen() ? (this.calibrationCourseId() ?? undefined) : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not
@@ -1635,6 +1640,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * field or a stored `false` keep the institutional editor exactly as before.
    */
   readonly rubricAiEnabled = computed<boolean | undefined>(() => {
+    // The Evaluator was left unchecked when the challenge was created: no AI criterion to write.
+    if (!this.nodeAllowsAi() || this.evaluatorIntention() === 'INTERNAL') return false;
     const courseId = this.calibrationCourseId();
     if (!courseId) {
       // The course comes with the challenge: until it answers there is no way to know.
@@ -3356,14 +3363,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric' || id === 'calibration') {
+    if (id === 'content' || id === 'rubric') {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);
     }
-    if (id === 'calibration') this.calibrationVisited.set(true);
     if (id === 'rubric') this.rubricVisited.set(true);
     this.shownTab.set(this.activeTab());
   }
@@ -3373,7 +3379,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
    */
   cancelHeader(): void {
-    if (this.headerSaving()) return;
+    if (this.headerSaving() || this.exitBlocked()) return;
     if (!this.headerDirty()) {
       this.leaveToBackTarget();
       return;
@@ -3468,7 +3474,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (this.leaveConfirmed) return true;
+    if (this.exitBlocked()) return false;
+    if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
     return false;
   }

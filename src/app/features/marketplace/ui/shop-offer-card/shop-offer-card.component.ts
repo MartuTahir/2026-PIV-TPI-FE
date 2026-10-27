@@ -100,7 +100,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           isCompact() &&
           (discount() ||
             maxLivesReached() ||
-            partialLives() ||
+            livesRoom() !== null ||
             offer().stock.text ||
             urgentDeal() ||
             missing() > 0)
@@ -113,12 +113,12 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             }
             @if (maxLivesReached()) {
               <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-            } @else if (partialLives(); as count) {
+            } @else if (livesRoom(); as count) {
               <p class="info">
                 {{
                   (count === 1
-                    ? 'marketplace.shop.partialLivesNoticeOne'
-                    : 'marketplace.shop.partialLivesNoticeMany'
+                    ? 'marketplace.shop.livesRoomNoticeOne'
+                    : 'marketplace.shop.livesRoomNoticeMany'
                   ) | t: { count }
                 }}
               </p>
@@ -151,7 +151,18 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
                 {{ 'marketplace.shop.available' | t }}
               </generic-badge>
             }
-            @if (offer().stock.text) {
+            @if (maxLivesReached()) {
+              <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+            } @else if (livesRoom(); as count) {
+              <p class="info">
+                {{
+                  (count === 1
+                    ? 'marketplace.shop.livesRoomNoticeOne'
+                    : 'marketplace.shop.livesRoomNoticeMany'
+                  ) | t: { count }
+                }}
+              </p>
+            } @else if (offer().stock.text) {
               <p class="info">{{ offer().stock.text }}</p>
             }
             @if (urgentDeal(); as deal) {
@@ -211,12 +222,12 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             <div class="notes">
               @if (maxLivesReached()) {
                 <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-              } @else if (partialLives(); as count) {
+              } @else if (livesRoom(); as count) {
                 <p class="info">
                   {{
                     (count === 1
-                      ? 'marketplace.shop.partialLivesNoticeOne'
-                      : 'marketplace.shop.partialLivesNoticeMany'
+                      ? 'marketplace.shop.livesRoomNoticeOne'
+                      : 'marketplace.shop.livesRoomNoticeMany'
                     ) | t: { count }
                   }}
                 </p>
@@ -282,8 +293,11 @@ export class ShopOfferCardComponent {
   readonly courseClosed = input(false);
   /** Student already reached maximum lives in this course (for LIFE offers). */
   readonly maxLivesReached = input(false);
-  /** Partial credit warning: lives that will actually be credited. */
-  readonly partialLives = input<number | null>(null);
+  /**
+   * Lives left to the maximum when this LIFE offer grants more: Mercado rejects that purchase,
+   * so the offer is blocked too.
+   */
+  readonly livesRoom = input<number | null>(null);
   /** Route of the offer's detail page; without it the name is plain text. */
   readonly detailLink = input<readonly (string | number)[] | null>(null);
   readonly buy = output();
@@ -294,6 +308,7 @@ export class ShopOfferCardComponent {
     if (this.courseClosed()) return 'courseClosed';
     if (this.soldOut()) return 'soldOut';
     if (this.maxLivesReached()) return 'maxLivesBlocked';
+    if (this.livesRoom() !== null) return 'livesExceedBlocked';
     return this.unavailable() ? 'notAvailable' : null;
   });
   /** Coins missing only count while the offer could be bought. */
