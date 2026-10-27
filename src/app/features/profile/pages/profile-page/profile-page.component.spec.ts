@@ -1205,7 +1205,12 @@ describe('ProfilePageComponent cancelled launch notice', () => {
 
   function createFixture(
     meResponse: MeResponse,
-    options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
+    options: {
+      dismissFails?: boolean;
+      current?: TermsOfServiceDocument;
+      currentFails?: boolean;
+      reloadCurrent?: () => boolean;
+    } = {},
   ): void {
     termsCheck = vi.fn();
     dismissCancelledTermsNotice = vi.fn(() =>
@@ -1218,6 +1223,15 @@ describe('ProfilePageComponent cancelled launch notice', () => {
         value: (): TermsOfServiceDocument => current,
         isLoading: (): boolean => false,
         error: (): unknown => undefined,
+      });
+    }
+    if (options.currentFails) {
+      // The service hands out a resource whose value() never throws: undefined while in error.
+      termsStub['currentTermsResource'] = (): unknown => ({
+        value: (): undefined => undefined,
+        isLoading: (): boolean => false,
+        error: (): unknown => new Error('terms unavailable'),
+        reload: options.reloadCurrent ?? ((): boolean => true),
       });
     }
 
@@ -1352,6 +1366,16 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     expect(host.textContent).toContain('v2');
     expect(host.textContent).not.toContain('Seguís con la versión actual');
     expect(host.textContent).not.toContain('()');
+  });
+
+  it('explains on the terms card that the version in force could not be read, with a retry', () => {
+    const reloadCurrent = vi.fn(() => true);
+    createFixture({ ...me, termsVersion: 'v1' }, { currentFails: true, reloadCurrent });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('No pudimos cargar los términos vigentes');
+    findButton('Reintentar')?.click();
+    expect(reloadCurrent).toHaveBeenCalledOnce();
   });
 
   describe('grace period callout', () => {
