@@ -1547,7 +1547,9 @@ describe('ParameterCatalogPageComponent', () => {
       // THEN
       expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
       expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
-      expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual(['T03']);
+      expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
+        'Desafíos de Código (T03)',
+      ]);
     });
 
     it('cancels delete and closes confirm modal without calling mutation service', async () => {

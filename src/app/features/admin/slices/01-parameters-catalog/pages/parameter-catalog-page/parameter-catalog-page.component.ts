@@ -67,6 +67,7 @@ import { historyLoadErrorMessage } from '../../../04-parameter-history/data-acce
 import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
+import { formatMicroserviceList } from '../../data-access/format-microservice';
 import {
   OWNER_MICROSERVICE_KEYS,
   ParameterCapability,
@@ -240,18 +241,14 @@ export class ParameterCatalogPageComponent {
   readonly affectedMicroservicesForDelete = computed<string[]>(() => {
     const param = this.paramToDelete();
     if (!param) return [];
-    const result: string[] = [];
+    const rawServices: string[] = [];
     if (param.ownerMicroservice) {
-      result.push(param.ownerMicroservice);
+      rawServices.push(param.ownerMicroservice);
     }
     if (param.consumers && param.consumers.length > 0) {
-      for (const consumer of param.consumers) {
-        if (!result.includes(consumer)) {
-          result.push(consumer);
-        }
-      }
+      rawServices.push(...param.consumers);
     }
-    return result;
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
   });
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
