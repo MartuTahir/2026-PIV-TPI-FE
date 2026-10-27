@@ -15,6 +15,7 @@ import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
   authInterceptor,
+  skipErrorToast,
 } from './auth.interceptor';
 import { caseConverterInterceptor } from './case-converter.interceptor';
 import { AuthService } from '../auth/auth.service';
@@ -500,9 +501,44 @@ describe('authInterceptor', () => {
     });
 
     it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('toasts %s when the screen did not say it shows it', (slug, status) => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('leaves %s to a screen that skips the toast', (slug, status) => {
+      httpClient
+        .get('/api/data', { context: skipErrorToast() })
+        .subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it.each([
       ['invalid-password', 400],
       ['invalid-code', 400],
-      ['too-many-attempts', 429],
       ['totp-already-active', 409],
       ['totp-not-active', 409],
       ['totp-setup-required', 409],
