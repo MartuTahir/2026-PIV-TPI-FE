@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -121,9 +122,12 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     const review = http.expectOne(REVIEW('a1'));
     expect(review.request.headers.get('Accept-Language')).toBe('es-AR');
+    // The page explains a failed read itself: no toast.
+    expect(review.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     review.flush({});
     const submission = http.expectOne('/api/practical-challenge/attempts/a1/submission');
     expect(submission.request.headers.has('Accept-Language')).toBe(false);
+    expect(submission.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     submission.flush({});
   });
 
@@ -228,7 +232,9 @@ describe('AttemptFeedbackService', () => {
     http.expectNone(() => true);
     attempt.set('a1');
     TestBed.tick();
-    http.expectOne('/api/practical-challenge/attempts/a1/submission/diff').flush({
+    const diff = http.expectOne('/api/practical-challenge/attempts/a1/submission/diff');
+    expect(diff.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    diff.flush({
       attempt_id: 'a1',
       base_sha: 'a'.repeat(40),
       submitted_sha: 'b'.repeat(40),
@@ -265,6 +271,7 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     const first = http.expectOne('/api/practical-challenge/attempts/a1/ai-evaluation');
     expect(first.request.headers.has('X-Delegated-User')).toBe(false);
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     attempt.set('a2');
     TestBed.tick();
     expect(first.cancelled).toBe(true);

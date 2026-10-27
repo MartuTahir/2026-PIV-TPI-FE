@@ -100,11 +100,14 @@ export function toReviewError(action: ReviewAction, error: unknown): ReviewError
 export class CodeReviewService {
   private readonly http = inject(HttpGenericService);
 
-  /** Published rounds and the caller's draft of the attempt. `undefined` while there is no id. */
+  /**
+   * Published rounds and the caller's draft of the attempt. `undefined` while there is no id. Not
+   * toasted: the review shows "could not load the breakdown" itself.
+   */
   review(attemptId: () => string | undefined): HttpResourceRef<CodeReviewList | undefined> {
     return this.http.resource<CodeReviewList>(() => {
       const id = attemptId();
-      return id ? this.base(id) : undefined;
+      return id ? { url: this.base(id), context: inlineErrors() } : undefined;
     });
   }
 

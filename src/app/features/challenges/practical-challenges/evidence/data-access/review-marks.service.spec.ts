@@ -74,6 +74,8 @@ describe('ReviewMarksService', () => {
     const resource = TestBed.runInInjectionContext(() => service.myMark(attempt));
     TestBed.tick();
     const previous = http.expectOne(`${base}/attempts/a1/review-mark`);
+    // The review shows "could not check the teacher review" itself: no toast.
+    expect(previous.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     attempt.set('a2');
     TestBed.tick();
     expect(previous.cancelled).toBe(true);

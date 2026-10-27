@@ -37,6 +37,12 @@ const MAX_CACHED_READS = 48;
 const encode = (value: string): string => encodeURIComponent(value);
 
 /**
+ * The review page explains every failure of its reads itself (the review states, the AI
+ * evaluation callout, the code viewer with Retry), so the global toast stays off.
+ */
+const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/**
  * Data source of the practical review screen. The page talks only to this service.
  *
  * Sources (issue #316 of the engine):
@@ -77,7 +83,10 @@ export class AttemptFeedbackService {
     return this.http.resource<AiEvaluation>(() => {
       const id = attemptId();
       return id
-        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`,
+            context: quiet(),
+          }
         : undefined;
     });
   }
@@ -123,6 +132,7 @@ export class AttemptFeedbackService {
               `/engine-challenge/attempts/${encode(params.id)}/review`,
               {
                 headers: { 'Accept-Language': params.locale },
+                context: quiet(),
               },
             ),
           value => value.feedbackState === 'AVAILABLE',
@@ -221,6 +231,7 @@ export class AttemptFeedbackService {
         this.remember(`submission:${params}`, () =>
           this.http.get<SubmissionMetadata>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission`,
+            { context: quiet() },
           ),
         ),
     });
@@ -234,6 +245,7 @@ export class AttemptFeedbackService {
         this.remember(`files:${params}`, () =>
           this.http.get<SubmissionFiles>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+            { context: quiet() },
           ),
         ),
     });
@@ -247,6 +259,7 @@ export class AttemptFeedbackService {
         this.remember(`diff:${params}`, () =>
           this.http.get<SubmissionDiff>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/diff`,
+            { context: quiet() },
           ),
         ),
     });
