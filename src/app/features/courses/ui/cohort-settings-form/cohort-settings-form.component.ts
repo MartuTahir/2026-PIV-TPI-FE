@@ -12,6 +12,7 @@ import {
   output,
   signal,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 
 import {
@@ -611,32 +612,34 @@ export class CohortSettingsFormComponent {
   /** The only open section; all of them start closed so the screen opens on the summaries. */
   readonly openSection = signal<CohortSettingsSection | null>(null);
 
-  readonly displayName = linkedSignal(() => this.settings().displayName);
-  readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
-  readonly longDescription = linkedSignal(() => this.settings().longDescription);
-  readonly generalLinks = linkedSignal<CourseGeneralLink[]>(
+  // Each field follows the saved settings but keeps what the user edited when the same saved
+  // value arrives again (the page reloads the cohort on entry): see `followSaved`.
+  readonly displayName = followSaved(() => this.settings().displayName);
+  readonly shortDescription = followSaved(() => this.settings().shortDescription);
+  readonly longDescription = followSaved(() => this.settings().longDescription);
+  readonly generalLinks = followSaved<CourseGeneralLink[]>(
     () => this.settings().generalLinks ?? [],
   );
-  readonly color = linkedSignal(() => this.settings().color);
-  readonly visibility = linkedSignal<'PUBLIC' | 'PRIVATE'>(
+  readonly color = followSaved(() => this.settings().color);
+  readonly visibility = followSaved<'PUBLIC' | 'PRIVATE'>(
     () => this.settings().visibility || 'PRIVATE',
   );
-  readonly tags = linkedSignal(() => this.settings().tags.join(', '));
-  readonly modality = linkedSignal<string>(() => this.settings().modality);
-  readonly startDate = linkedSignal(() => this.initialStartDate());
-  readonly endDate = linkedSignal(() => this.initialEndDate());
-  readonly startTime = linkedSignal(() => this.settings().startTime);
-  readonly endTime = linkedSignal(() => this.settings().endTime);
-  readonly classroom = linkedSignal(() => this.settings().classroom);
-  readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
-  readonly enrollmentDeadline = linkedSignal(() => this.settings().enrollmentDeadline);
-  readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
-  readonly invitationLinkTtlHours = linkedSignal(() =>
+  readonly tags = followSaved(() => this.settings().tags.join(', '));
+  readonly modality = followSaved<string>(() => this.settings().modality);
+  readonly startDate = followSaved(() => this.initialStartDate());
+  readonly endDate = followSaved(() => this.initialEndDate());
+  readonly startTime = followSaved(() => this.settings().startTime);
+  readonly endTime = followSaved(() => this.settings().endTime);
+  readonly classroom = followSaved(() => this.settings().classroom);
+  readonly enrollmentStartDate = followSaved(() => this.settings().enrollmentStartDate);
+  readonly enrollmentDeadline = followSaved(() => this.settings().enrollmentDeadline);
+  readonly maxStudents = followSaved(() => this.settings().maxStudents?.toString() ?? '');
+  readonly invitationLinkTtlHours = followSaved(() =>
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
-  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
-  readonly authoringSwitch = linkedSignal(() => this.authoringEnabled());
-  readonly registrationAlertDays = linkedSignal(() =>
+  readonly aiSwitch = followSaved(() => this.aiEnabled());
+  readonly authoringSwitch = followSaved(() => this.authoringEnabled());
+  readonly registrationAlertDays = followSaved(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
 
@@ -1145,4 +1148,24 @@ function parseOptionalInteger(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+}
+
+/**
+ * A field that follows a saved value. When the saved value arrives again unchanged (a reload
+ * of the cohort while the user edits) the edit stays; when the saved value really changes (a
+ * save, or a change made elsewhere) the field takes it. Must run in an injection context.
+ */
+function followSaved<T>(saved: () => T): WritableSignal<T> {
+  return linkedSignal<T, T>({
+    source: saved,
+    computation: (next, previous) => {
+      const edited = previous !== undefined && !sameJson(previous.value, previous.source);
+      return edited && sameJson(next, previous.source) ? previous.value : next;
+    },
+  });
+}
+
+/** Whether two saved values hold the same data. */
+function sameJson(left: unknown, right: unknown): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
