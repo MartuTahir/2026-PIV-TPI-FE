@@ -42,8 +42,6 @@
       />
     </fieldset>
   }
-  <!-- What the page adds after the statement (the editor puts the categories there). -->
-  <ng-content select="[formTrail]" />
 </div>
 
 <div class="item-form-answer">
@@ -634,3 +632,6 @@
     </fieldset>
   }
 </div>
+
+<!-- What the page adds after the answer (the bank puts the categories here, with little weight). -->
+<ng-content select="[formTrail]" />

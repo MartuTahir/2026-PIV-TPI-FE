@@ -127,26 +127,21 @@
   resize: none;
 }
 
-/* True or false: two big choices side by side, right in the middle of the card. */
+/* True or false: two moderate squares side by side, in the flow under the heading. */
 .tf-choices {
-  position: absolute;
-
-  /* Half the card's footer lower, so it sits in the middle of the card and not of the column. */
-  top: calc(50% + var(--space-4));
-  left: 0;
-  right: 0;
-  transform: translateY(-50%);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: center;
   gap: var(--space-4);
+  padding-block: var(--space-4);
 }
 
 /* Element and kit classes: the kit sizes its buttons with a more specific rule. */
 button.tf-choice.tpi-btn {
-  height: 9rem;
+  width: 7rem;
+  height: 7rem;
   flex-direction: column;
   gap: var(--space-2);
-  font-size: var(--fs-title-2);
+  font-size: var(--fs-body, 1rem);
 }
 
 /* The one not chosen keeps the color of its answer in the border and the text. */
