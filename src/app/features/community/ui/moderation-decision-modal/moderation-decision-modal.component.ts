@@ -76,7 +76,7 @@ import type { ModerationDecision } from '../../data-access/community.view';
       </div>
 
       <div footer class="decision-actions">
-        <button genericButton type="button" variant="secondary" (click)="open.set(false)">
+        <button genericButton type="button" variant="ghost" (click)="open.set(false)">
           {{ 'community.decision.cancel' | t }}
         </button>
         <button
