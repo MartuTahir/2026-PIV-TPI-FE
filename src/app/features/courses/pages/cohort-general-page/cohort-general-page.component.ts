@@ -236,8 +236,8 @@ function errorCode(error: unknown): string | undefined {
 
       @if (hasNoVisibleRoadmaps()) {
         <generic-empty-state
-          [title]="'courses.general.noRoadmapTitle' | t"
-          [description]="'courses.general.noRoadmapDescription' | t"
+          [title]="'courseEditor.noRoadmapTitle' | t"
+          [description]="'courseEditor.noRoadmapDescription' | t"
         />
       } @else if (isContentLoading()) {
         <div class="loading-state">

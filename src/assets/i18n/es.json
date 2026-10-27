@@ -15593,7 +15593,8 @@
         "forbidden": "No tenés permisos para administrar grupos en este curso.",
         "notFound": "El curso, el grupo o el estudiante ya no está disponible.",
         "conflict": "Ya existe un grupo activo con ese nombre.",
-        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar."
+        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar.",
+        "hasMembers": "Este grupo tiene {{ n }} alumno(s) asignado(s). Antes de eliminarlo, movelos a otro grupo."
       },
       "singleGroupBadge": "Grupo en visualización",
       "edit": "Editar grupo",
