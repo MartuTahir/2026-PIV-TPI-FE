@@ -277,6 +277,100 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(text(fixture)).toContain(es.entityEditor.existingChallengeNameHint);
   });
 
+  it('keeps the node name editable when the challenge title is too short, prefilling it as a starting point', async () => {
+    const shortPool: ChallengePoolCatalog = {
+      ...POOL,
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'short-chal',
+            type: 'THEORETICAL',
+            title: 'R',
+            difficulty: 'BASIC',
+            authorId: 'author-1',
+          },
+          ...POOL.THEORETICAL.challenges,
+        ],
+      },
+    };
+    const fixture = await create(UNITS, 'u1', shortPool);
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('short-chal');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('R');
+    expect(component.existingChallengeNameLocked()).toBe(false);
+    expect(component.canLeaveDetail()).toBe(false);
+    expect(text(fixture)).toContain(
+      es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'),
+    );
+
+    component.name.set('Redes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canLeaveDetail()).toBe(true);
+
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Quiz de memoria');
+    expect(component.existingChallengeNameLocked()).toBe(true);
+    expect(component.canLeaveDetail()).toBe(true);
+    expect(text(fixture)).toContain(es.entityEditor.existingChallengeNameHint);
+  });
+
+  it('keeps the node name editable after returning from challenge creation when the title is too short', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    component.nodeType.set('theoretical-challenge');
+    let draft: NodeWizardDraft | undefined;
+    component.createChallenge.subscribe(value => (draft = value));
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('initialDraft', {
+      ...draft,
+      challengeId: 'new-short-challenge',
+      name: 'R',
+      available: false,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('R');
+    expect(component.existingChallengeNameLocked()).toBe(false);
+    expect(component.canLeaveDetail()).toBe(false);
+    expect(text(fixture)).toContain(
+      es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'),
+    );
+
+    component.name.set('Redes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canLeaveDetail()).toBe(true);
+  });
+
+  it('keeps the node name locked without showing too-short hint when challenge title is unknown', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('99999999-9999-9999-9999-999999999999');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.selectedChallengeTitle()).toBe('');
+    expect(component.existingChallengeNameLocked()).toBe(true);
+    expect(component.challengeTitleTooShort()).toBe(false);
+    expect(text(fixture)).not.toContain('El título del desafío es muy corto');
+  });
+
   it('drops the chosen challenge when the modality changes', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

@@ -20603,6 +20603,7 @@
     "nodeName": "Node name",
     "nodeNameHint": "Students see this name on the roadmap map.",
     "existingChallengeNameHint": "It is the selected challenge title.",
+    "challengeTitleTooShortHint": "The challenge title is too short for a node; enter a name of at least {{ min }} characters.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",

@@ -170,14 +170,7 @@
             <generic-input
               [label]="(kind() === 'node' ? 'entityEditor.nodeName' : 'entityEditor.title') | t"
               [placeholder]="'entityEditor.titlePlaceholder' | t"
-              [hint]="
-                kind() === 'node'
-                  ? ((existingChallengeNameLocked()
-                      ? 'entityEditor.existingChallengeNameHint'
-                      : 'entityEditor.nodeNameHint'
-                    ) | t)
-                  : ''
-              "
+              [hint]="titleHint()"
               [disabled]="existingChallengeNameLocked()"
               [required]="true"
               [maxlength]="nameMaxLength()"

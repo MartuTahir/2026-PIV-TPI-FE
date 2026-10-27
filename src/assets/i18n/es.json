@@ -20603,6 +20603,7 @@
     "nodeName": "Nombre del nodo",
     "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
     "existingChallengeNameHint": "Es el título del desafío seleccionado.",
+    "challengeTitleTooShortHint": "El título del desafío es muy corto para un nodo; escribí un nombre de al menos {{ min }} caracteres.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "titleRequired": "Escribí un título para poder guardar.",

@@ -20590,6 +20590,7 @@
     "nodeName": "Nome do nó",
     "nodeNameHint": "É o nome que os estudantes veem no mapa do roteiro.",
     "existingChallengeNameHint": "É o título do desafio selecionado.",
+    "challengeTitleTooShortHint": "O título do desafio é muito curto para um nó; digite um nome de pelo menos {{ min }} caracteres.",
     "titlePlaceholder": "Nome ou título...",
     "titleLength": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
     "titleRequired": "Escreva um título para poder salvar.",

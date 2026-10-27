@@ -800,6 +800,78 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.existingChallengeNameLocked()).toBe(true);
   });
 
+  it('keeps the node name editable when the challenge title is too short, prefilling it as a starting point', async () => {
+    const shortPool: ChallengePoolCatalog = {
+      ...CHALLENGE_POOL,
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'short-chal',
+            type: 'THEORETICAL',
+            title: 'R',
+            difficulty: 'BASIC',
+            authorId: 'author-1',
+          },
+          ...CHALLENGE_POOL.THEORETICAL.challenges,
+        ],
+      },
+    };
+    await openChallenge(shortPool);
+    component.selectChallenge(shortPool.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('R');
+    expect(component.existingChallengeNameLocked()).toBe(false);
+    expect(component.canSave()).toBe(false);
+    expect(text()).toContain(es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'));
+
+    component.title.set('Redes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(true);
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Quiz de memoria');
+    expect(component.existingChallengeNameLocked()).toBe(true);
+    expect(component.canSave()).toBe(true);
+    expect(text()).toContain(es.entityEditor.existingChallengeNameHint);
+  });
+
+  it('keeps the node name editable after hand-back when the created challenge title is too short', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    fixture.componentRef.setInput('initialChallengeId', 'new-draft-challenge');
+    fixture.componentRef.setInput('initialChallengeTitle', 'R');
+    fixture.componentRef.setInput('initialTitle', 'R');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.selectedChallengeLabel()).toBe('R');
+    expect(component.title()).toBe('R');
+    expect(component.existingChallengeNameLocked()).toBe(false);
+    expect(component.canSave()).toBe(false);
+    expect(text()).toContain(es.entityEditor.challengeTitleTooShortHint.replace('{{ min }}', '2'));
+
+    component.title.set('Redes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(true);
+  });
+
+  it('keeps the node name locked without showing too-short hint when challenge title is unknown', async () => {
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'unknown-challenge');
+    expect(component.selectedChallengeTitle()).toBe('');
+    expect(component.existingChallengeNameLocked()).toBe(true);
+    expect(component.challengeTitleTooShort()).toBe(false);
+    expect(text()).not.toContain('El título del desafío es muy corto');
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],

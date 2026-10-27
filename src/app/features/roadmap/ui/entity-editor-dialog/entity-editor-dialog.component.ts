@@ -428,6 +428,8 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Name students see on the roadmap node. */
   readonly title = signal('');
   private lastInitialTitle = '';
+  private lastHandledChallengeId = '';
+  private lastHandledChallengeTitle = '';
   readonly description = signal('');
   readonly color = signal('#6366f1');
   readonly biome = signal<Biome>('meadow');
@@ -435,9 +437,46 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  /**
+   * The backend accepts node names of at least 2 characters (`NODE_NAME_MIN_LENGTH`).
+   * A challenge title shorter than that cannot be locked nor satisfy `canSave`.
+   * An empty title means the challenge title is unknown (unloaded or missing): it stays locked
+   * without touching the node name.
+   */
+  readonly challengeTitleValidForNode = computed(() => {
+    const title = this.selectedChallengeTitle().trim().slice(0, NAME_MAX_LENGTH);
+    return (
+      title.length === 0 ||
+      (title.length >= NODE_NAME_MIN_LENGTH && title.length <= NAME_MAX_LENGTH)
+    );
+  });
   readonly existingChallengeNameLocked = computed(
-    () => this.kind() === 'node' && this.isChallengeType() && !!this.challengeId().trim(),
+    () =>
+      this.kind() === 'node' &&
+      this.isChallengeType() &&
+      !!this.challengeId().trim() &&
+      this.challengeTitleValidForNode(),
   );
+  readonly challengeTitleTooShort = computed(() => {
+    if (this.kind() !== 'node' || !this.isChallengeType() || !this.challengeId().trim()) {
+      return false;
+    }
+    const title = this.selectedChallengeTitle().trim().slice(0, NAME_MAX_LENGTH);
+    return title.length > 0 && title.length < NODE_NAME_MIN_LENGTH;
+  });
+  readonly titleHint = computed(() => {
+    this.i18n.lang();
+    if (this.kind() !== 'node') return '';
+    if (this.existingChallengeNameLocked()) {
+      return this.i18n.t('entityEditor.existingChallengeNameHint');
+    }
+    if (this.challengeTitleTooShort()) {
+      return this.i18n.t('entityEditor.challengeTitleTooShortHint', {
+        min: NODE_NAME_MIN_LENGTH,
+      });
+    }
+    return this.i18n.t('entityEditor.nodeNameHint');
+  });
   readonly isMandatory = signal(true);
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
@@ -1004,6 +1043,10 @@ export class EntityEditorDialogComponent implements OnInit {
     this.url.set(this.initialUrl());
     this.nodeType.set(this.initialNodeType());
     this.challengeId.set(this.initialChallengeId());
+    this.lastHandledChallengeId = this.initialChallengeId();
+    this.lastHandledChallengeTitle = this.initialChallengeTitle()
+      ? this.initialChallengeTitle().trim().slice(0, NAME_MAX_LENGTH)
+      : '';
     this.isMandatory.set(this.initialIsMandatory());
     // The editor never shows nor saves the LLM policy: a node saved with it falls back to
     // consuming a life, which is the explicit choice the teacher sees here.
@@ -1052,9 +1095,32 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
     effect(() => {
-      if (!this.initialized() || !this.existingChallengeNameLocked()) return;
+      if (!this.initialized() || this.kind() !== 'node' || !this.isChallengeType()) return;
+      const id = this.challengeId().trim();
+      if (!id) {
+        this.lastHandledChallengeId = '';
+        this.lastHandledChallengeTitle = '';
+        return;
+      }
       const selectedTitle = this.selectedChallengeTitle();
-      if (selectedTitle) this.title.set(selectedTitle.trim().slice(0, NAME_MAX_LENGTH));
+      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
+
+      if (this.existingChallengeNameLocked()) {
+        if (normalizedTitle) this.title.set(normalizedTitle);
+        this.lastHandledChallengeId = id;
+        this.lastHandledChallengeTitle = normalizedTitle;
+      } else if (
+        id !== this.lastHandledChallengeId ||
+        normalizedTitle !== this.lastHandledChallengeTitle
+      ) {
+        if (normalizedTitle) {
+          untracked(() => {
+            this.title.set(normalizedTitle);
+          });
+          this.lastHandledChallengeId = id;
+          this.lastHandledChallengeTitle = normalizedTitle;
+        }
+      }
     });
     // The parent can change the title while the dialog stays open after challenge authoring.
     effect(() => {
@@ -1494,7 +1560,10 @@ export class EntityEditorDialogComponent implements OnInit {
     );
     if (match) {
       this.difficulty.set(match.difficulty);
-      if (match.title) this.title.set(match.title.trim().slice(0, NAME_MAX_LENGTH));
+      const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
+      if (slicedTitle) this.title.set(slicedTitle);
+      this.lastHandledChallengeId = challenge.challengeId;
+      this.lastHandledChallengeTitle = slicedTitle;
     }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
