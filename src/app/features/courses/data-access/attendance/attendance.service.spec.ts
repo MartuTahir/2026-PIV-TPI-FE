@@ -1,19 +1,24 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { DEFAULT_ALERT_RULES } from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
 class HttpStub {
   resourceUrls: (string | undefined)[] = [];
+  resourceContexts: (HttpContext | undefined)[] = [];
   captured: { method: string; endpoint: string; body?: unknown }[] = [];
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
-    this.resourceUrls.push(urlFn());
+  resource<T>(
+    urlFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    const request = urlFn();
+    this.resourceUrls.push(typeof request === 'object' ? request.url : request);
+    this.resourceContexts.push(typeof request === 'object' ? request.context : undefined);
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -118,6 +123,17 @@ describe('AttendanceService', () => {
       endpoint: '/course/attendance/classes/class-1/records',
       body: { records: [{ studentId: 'st-1', statusId: 'present' }] },
     });
+  });
+
+  it('reads the histories quietly only when asked to', () => {
+    service.history(() => 'cohort-1');
+    service.history(() => 'cohort-1', { quiet: true });
+    service.myHistory(() => 'cohort-1', { quiet: true });
+
+    expect(http.resourceUrls).toEqual([`${base}/history`, `${base}/history`, `${base}/me`]);
+    expect(http.resourceContexts[0]).toBeUndefined();
+    expect(http.resourceContexts[1]?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(http.resourceContexts[2]?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads the history of the student and the ranking of the cohort', () => {

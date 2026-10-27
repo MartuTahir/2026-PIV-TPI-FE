@@ -1,7 +1,6 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,6 +10,7 @@ import {
   CourseCohortItem,
   CourseCohortPageResponse,
 } from '../../../courses/data-access/course-cohort.models';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
 import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
@@ -47,9 +47,11 @@ const PAGE: CourseCohortPageResponse = {
 describe('DashboardPageComponent', () => {
   let fixture: ComponentFixture<DashboardPageComponent>;
   let enabled: () => boolean;
-  const value = signal<CourseCohortPageResponse | undefined>(PAGE);
-  const isLoading = signal(false);
-  const error = signal<unknown>(undefined);
+  // Throws on value() while in error, like the real httpResource.
+  const cohorts = fakeHttpResource<CourseCohortPageResponse | undefined>(PAGE);
+  const value = cohorts.value;
+  const isLoading = cohorts.isLoading;
+  const error = cohorts.error;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -76,7 +78,7 @@ describe('DashboardPageComponent', () => {
           useValue: {
             activeCohorts: (isEnabled: () => boolean): unknown => {
               enabled = isEnabled;
-              return { value, isLoading, error, reload: vi.fn() };
+              return cohorts;
             },
           },
         },
@@ -125,6 +127,11 @@ describe('DashboardPageComponent', () => {
     isLoading.set(false);
     error.set(new Error('boom'));
     fixture.detectChanges();
-    expect(element().querySelector('generic-callout')).not.toBeNull();
+    const state = element().querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(element().querySelector('app-student-home')).toBeNull();
+
+    state?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(cohorts.reload).toHaveBeenCalledTimes(1);
   });
 });

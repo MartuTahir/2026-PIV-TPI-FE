@@ -1,4 +1,4 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
@@ -121,20 +121,34 @@ export class AttendanceService {
     );
   }
 
-  /** Students by classes matrix with the metrics of the cohort. */
-  history(cohortId: () => string | undefined): HttpResourceRef<AttendanceHistory | undefined> {
+  /**
+   * Students by classes matrix with the metrics of the cohort. `quiet` skips the global error
+   * toast, for screens that show the failure themselves.
+   */
+  history(
+    cohortId: () => string | undefined,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<AttendanceHistory | undefined> {
     return this.http.resource<AttendanceHistory>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/history` : undefined;
+      return id ? this.read(`${this.cohortUrl(id)}/history`, options) : undefined;
     });
   }
 
   /** Classes of the cohort with the mark of the signed-in student; for students only. */
-  myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
+  myHistory(
+    cohortId: () => string | undefined,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<AttendanceMyHistory | undefined> {
     return this.http.resource<AttendanceMyHistory>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/me` : undefined;
+      return id ? this.read(`${this.cohortUrl(id)}/me`, options) : undefined;
     });
+  }
+
+  /** A resource request, quiet when asked (a new context per request). */
+  private read(url: string, { quiet }: { quiet?: boolean }): string | HttpResourceRequest {
+    return quiet ? { url, context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : url;
   }
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */

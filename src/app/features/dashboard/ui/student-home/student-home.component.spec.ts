@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -5,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -114,6 +116,12 @@ describe('StudentHomeComponent', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('reads the results quietly: the card shows its own error with a retry', () => {
+    fixture.detectChanges();
+    const context = attemptsResourceSpy.mock.calls[0]?.[1] as () => HttpContext;
+    expect(context().get(SKIP_ERROR_TOAST)).toBe(true);
+  });
 
   it('render_whenThereAreCourses_doesNotShowProgressCardOnDashboard', () => {
     fixture.detectChanges();

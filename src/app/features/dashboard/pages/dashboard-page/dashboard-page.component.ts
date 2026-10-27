@@ -1,18 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericSkeleton,
-  GenericText,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSkeleton, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
 import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
@@ -22,8 +16,7 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
   selector: 'app-dashboard-page',
   standalone: true,
   imports: [
-    GenericButton,
-    GenericCallout,
+    ErrorStateComponent,
     GenericEmptyState,
     GenericSkeleton,
     GenericText,
@@ -54,12 +47,13 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
           <generic-skeleton variant="card" />
         </div>
       } @else if (cohortsResource.error()) {
-        <generic-callout tone="danger" [title]="'dashboard.loadErrorTitle' | t">
-          <p>{{ 'dashboard.loadErrorHint' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="cohortsResource.reload()">
-            {{ 'dashboard.retry' | t }}
-          </generic-button>
-        </generic-callout>
+        <!-- The whole home depends on the courses: nothing else is left to show. -->
+        <app-error-state
+          [title]="'dashboard.loadErrorTitle' | t"
+          [description]="'dashboard.loadErrorHint' | t"
+          [retryLabel]="'dashboard.retry' | t"
+          (retry)="cohortsResource.reload()"
+        />
       } @else if (role() === 'STUDENT') {
         <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
       } @else if (role() === 'PROFESSOR') {
