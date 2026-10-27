@@ -13838,7 +13838,9 @@
         "gradeNoScore": "Aprovados: {{ passed }} · Reprovados: {{ failed }}",
         "attendance": "Frequência: {{ percent }}% · Faltas: {{ absences }}",
         "attendanceNoPercent": "Aulas dadas: {{ classes }} · Faltas: {{ absences }}",
-        "ranking": "Posição: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
+        "ranking": "Posição: {{ position }} / {{ total }} · Percentil: {{ percentile }}",
+        "loading": "Carregando…",
+        "failed": "Não foi possível carregar esta seção"
       }
     }
   },

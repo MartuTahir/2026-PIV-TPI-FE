@@ -23,7 +23,11 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
+import {
+  AttendanceClassMark,
+  ProgressBlockState,
+  progressStateSummaryKey,
+} from '../../data-access/student-progress.view';
 import { AttendanceStatusChipComponent } from '../attendance/attendance-status-chip/attendance-status-chip.component';
 
 /** Classes per page of the table. */
@@ -70,6 +74,8 @@ export class StudentStaffAttendanceComponent {
   protected readonly summary = computed<string>(() => {
     this.i18n.lang();
     const classes = this.classes();
+    const pendingKey = progressStateSummaryKey(this.state());
+    if (pendingKey) return this.i18n.t(pendingKey);
     if (this.state() !== 'ready' || !classes || classes.length === 0) {
       return '';
     }

@@ -13878,7 +13878,9 @@
         "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
         "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
         "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
-        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
+        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}",
+        "loading": "Loading…",
+        "failed": "We could not load this section"
       }
     }
   },

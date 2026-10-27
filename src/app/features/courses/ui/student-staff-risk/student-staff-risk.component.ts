@@ -13,7 +13,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { RiskLevel } from '../../../admin/data-access/reports.models';
 import { RiskTrend } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
-import { ProgressBlockState, RiskProgress } from '../../data-access/student-progress.view';
+import {
+  ProgressBlockState,
+  RiskProgress,
+  progressStateSummaryKey,
+} from '../../data-access/student-progress.view';
 
 /** Tone of the badge of a risk level. The level is always spelled out too, never only a color. */
 type RiskTone = 'success' | 'gold' | 'danger';
@@ -54,6 +58,8 @@ export class StudentStaffRiskComponent {
   protected readonly summary = computed<string>(() => {
     this.i18n.lang();
     const risk = this.risk();
+    const pendingKey = progressStateSummaryKey(this.state());
+    if (pendingKey) return this.i18n.t(pendingKey);
     if (this.state() !== 'ready' || !risk?.level) {
       return '';
     }

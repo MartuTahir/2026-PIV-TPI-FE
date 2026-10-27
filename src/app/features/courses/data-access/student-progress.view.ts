@@ -34,6 +34,16 @@ export type StudentProgressBlock =
 /** State of one section: the shared request states plus "the request answered nothing". */
 export type ProgressBlockState = BlockState | 'empty';
 
+/**
+ * Key of the line under the title of a closed section while it loads or after it failed, so its
+ * state is seen without opening it. `null` when the section has its own data to sum up.
+ */
+export function progressStateSummaryKey(state: ProgressBlockState): string | null {
+  if (state === 'loading') return 'dashboard.studentProgress.summary.loading';
+  if (state === 'error') return 'dashboard.studentProgress.summary.failed';
+  return null;
+}
+
 /** XP, streak and map completion of one student in one course. */
 export interface RoadmapProgress {
   readonly xpTotal: number;

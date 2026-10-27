@@ -62,12 +62,14 @@ describe('StudentStaffRiskComponent', () => {
     expect(disclosure?.textContent).toContain('dashboard.studentProgress.staff.risk.summary');
   });
 
-  it('has no summary line while it loads', () => {
-    const root = render('loading', null);
+  it('says it is loading, or that it failed, in the line of the closed section', () => {
+    const loading = render('loading', null).querySelector('generic-disclosure')?.textContent;
 
-    expect(root.querySelector('generic-disclosure')?.textContent).not.toContain(
-      'dashboard.studentProgress.staff.risk.summary',
-    );
+    expect(loading).not.toContain('dashboard.studentProgress.staff.risk.summary');
+    expect(loading).toContain('dashboard.studentProgress.summary.loading');
+
+    const failed = render('error', null).querySelector('generic-disclosure')?.textContent;
+    expect(failed).toContain('dashboard.studentProgress.summary.failed');
   });
 
   it.each([
