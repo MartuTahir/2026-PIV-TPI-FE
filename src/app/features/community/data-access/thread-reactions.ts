@@ -270,14 +270,6 @@ export class ThreadReactionsCoordinator {
     });
   }
 
-  resolveAcceptError(error: unknown): string {
-    return resolveAcceptError(error, this.i18n);
-  }
-
-  resolveValidateError(error: unknown): string {
-    return resolveValidateError(error, this.i18n);
-  }
-
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
       source.pipe(takeUntilDestroyed<T>(this.destroyRef));

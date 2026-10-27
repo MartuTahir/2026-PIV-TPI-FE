@@ -35,7 +35,6 @@ import {
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -67,10 +66,12 @@ import {
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers } from '../../data-access/post-moderation';
 import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
-import { ThreadModerationCoordinator, parseTags } from '../../data-access/thread-moderation';
+import {
+  ThreadModerationCoordinator,
+  parseTags,
+  resolveDeleteError,
+} from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
-
-export { AGENT_MAX_CHECKS };
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -147,7 +148,6 @@ export class ThreadPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
-  private readonly logger = inject(LoggerService);
 
   readonly helpTopics = COMMUNITY_HELP_TOPICS;
 
@@ -383,7 +383,7 @@ export class ThreadPageComponent implements OnInit {
       issues.title = 'community.thread.edit.errors.titleLength';
     }
 
-    const tags = this.parseTags(this.editPostTags());
+    const tags = parseTags(this.editPostTags());
     if (tags.length === 0 || tags.length > 5) {
       issues.tags = 'community.thread.edit.errors.tagsCount';
     }
@@ -567,10 +567,6 @@ export class ThreadPageComponent implements OnInit {
 
   private countVisibleComments(comments: readonly PostComment[] | undefined): number {
     return comments?.filter(comment => !comment.isDeleted).length ?? 0;
-  }
-
-  private parseTags(tagsStr: string): string[] {
-    return parseTags(tagsStr);
   }
 
   private postEditTrigger: HTMLElement | null = null;
@@ -762,7 +758,7 @@ export class ThreadPageComponent implements OnInit {
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
-            message: this.resolveDeleteError(err),
+            message: resolveDeleteError(err, this.i18n),
           });
         },
       });
@@ -802,10 +798,6 @@ export class ThreadPageComponent implements OnInit {
     this.restorePostFocus();
   }
 
-  private closeModerationPanel(): void {
-    this.moderation.closeModerationPanel();
-  }
-
   onDuplicateSearch(query: string): void {
     this.moderation.onDuplicateSearch(this.cohortId(), query, this.post()?.id);
   }
@@ -825,7 +817,7 @@ export class ThreadPageComponent implements OnInit {
         this.refreshPostState(post.id);
         this.focusPostHeading();
       },
-      (key, is409) => {
+      is409 => {
         if (is409) {
           this.refreshPostState(post.id);
         }
@@ -1071,6 +1063,10 @@ export class ThreadPageComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
+      this.moderation.reset();
+      this.reactions.reset();
+      this.agent.reset();
+      this.attachments.reset();
     });
     // The tick does nothing unless a note of the agent may still arrive.
     pollEvery(
@@ -1173,6 +1169,10 @@ export class ThreadPageComponent implements OnInit {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
+        this.moderation.reset();
+        this.reactions.reset();
+        this.agent.reset();
+        this.attachments.reset();
         this.postId.set(id);
         this.loadThread(id);
       } else {
@@ -1387,27 +1387,6 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Resolves a user-facing error message for failed delete operations.
-   */
-  private resolveDeleteError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.deleteConfirm.error');
-  }
-
-  /**
    * Resolves the badge tone corresponding to the post status.
    */
   statusBadgeTone(status: PostStatus): 'success' | 'primary' | 'gold' | 'neutral' | 'danger' {
@@ -1466,31 +1445,35 @@ export class ThreadPageComponent implements OnInit {
     this.attachments.onAttachmentUploadRemoved(id, this.post()?.attachments.length ?? 0);
   }
 
+  private appendUploadedAttachment(attachment: PostAttachment): void {
+    this.post.update(post => {
+      if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+        return post;
+      }
+      return { ...post, attachments: [...post.attachments, attachment] };
+    });
+  }
+
+  private updateAttachmentPreviewUrl(attachmentId: string, previewUrl: string | null): void {
+    this.post.update(post =>
+      post
+        ? {
+            ...post,
+            attachments: post.attachments.map(item =>
+              item.id === attachmentId ? { ...item, previewUrl } : item,
+            ),
+          }
+        : post,
+    );
+  }
+
   /** Starts all valid queued files in order, leaving individual failures available for retry. */
   onUploadAttachments(): void {
     this.attachments.onUploadAttachments(
       this.postId(),
       this.canUploadAttachments(),
-      attachment => {
-        this.post.update(post => {
-          if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
-            return post;
-          }
-          return { ...post, attachments: [...post.attachments, attachment] };
-        });
-      },
-      (attachmentId, previewUrl) => {
-        this.post.update(post =>
-          post
-            ? {
-                ...post,
-                attachments: post.attachments.map(item =>
-                  item.id === attachmentId ? { ...item, previewUrl } : item,
-                ),
-              }
-            : post,
-        );
-      },
+      att => this.appendUploadedAttachment(att),
+      (id, url) => this.updateAttachmentPreviewUrl(id, url),
     );
   }
 
@@ -1500,26 +1483,8 @@ export class ThreadPageComponent implements OnInit {
       id,
       this.postId(),
       this.canUploadAttachments(),
-      attachment => {
-        this.post.update(post => {
-          if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
-            return post;
-          }
-          return { ...post, attachments: [...post.attachments, attachment] };
-        });
-      },
-      (attachmentId, previewUrl) => {
-        this.post.update(post =>
-          post
-            ? {
-                ...post,
-                attachments: post.attachments.map(item =>
-                  item.id === attachmentId ? { ...item, previewUrl } : item,
-                ),
-              }
-            : post,
-        );
-      },
+      att => this.appendUploadedAttachment(att),
+      (id, url) => this.updateAttachmentPreviewUrl(id, url),
     );
   }
 
@@ -1528,3 +1493,5 @@ export class ThreadPageComponent implements OnInit {
     this.pageToastIds.add(this.toastService[kind](message));
   }
 }
+
+export { AGENT_MAX_CHECKS };

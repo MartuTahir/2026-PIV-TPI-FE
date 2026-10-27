@@ -93,7 +93,7 @@ const markdown = new Marked({
   },
   renderer: {
     // A task remains read-only but is recognizable without inserting a native control in sanitized HTML.
-    checkbox: ({ checked }): string => (checked ? '☑ ' : '☐ '),
+    checkbox: ({ checked }): string => (checked ? '☑' : '☐'),
     // An image becomes a link to it: loading it would tell its server who reads the post and when.
     // marked already escapes the description; the URL is used only when there is none.
     image({ href, title, text }): string {
@@ -196,11 +196,7 @@ function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSeg
   for (const token of tokens) {
     if (isCode(token)) {
       flushPending();
-      segments.push({
-        kind: 'code',
-        code: token.text.replace(/^[ \t]+/gm, m => m.replace(/\t/g, '    ')),
-        language: firstWord(token.lang),
-      });
+      segments.push({ kind: 'code', code: token.text, language: firstWord(token.lang) });
     } else {
       pending.push(token);
     }

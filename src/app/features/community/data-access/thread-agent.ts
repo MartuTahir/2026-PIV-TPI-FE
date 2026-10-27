@@ -26,13 +26,17 @@ export class ThreadAgentCoordinator {
   readonly agentAnnouncement = signal('');
 
   /** Reads left while waiting for the agent, so a note that never arrives stops the polling. */
-  readonly agentChecksLeft = signal(0);
+  private readonly _agentChecksLeft = signal(0);
+  readonly agentChecksLeft = this._agentChecksLeft.asReadonly();
 
   /** True while the notes are being read again. */
   readonly refreshingAgent = signal(false);
 
   /** Answer that just mentioned the agent: its note may not exist yet on the first reads. */
-  expectedAgentTrigger: string | null = null;
+  private _expectedAgentTrigger: string | null = null;
+  get expectedAgentTrigger(): string | null {
+    return this._expectedAgentTrigger;
+  }
 
   /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
   readonly waitingForAgent = computed(() => this.agentChecksLeft() > 0);
@@ -45,9 +49,9 @@ export class ThreadAgentCoordinator {
   /** Resets agent state between threads. */
   reset(): void {
     this.agentAnnouncement.set('');
-    this.agentChecksLeft.set(0);
+    this._agentChecksLeft.set(0);
     this.refreshingAgent.set(false);
-    this.expectedAgentTrigger = null;
+    this._expectedAgentTrigger = null;
   }
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
@@ -77,8 +81,8 @@ export class ThreadAgentCoordinator {
 
   /** Starts waiting for a note of the agent and says so in the live region. */
   waitForAgent(triggerId: string | null = null): void {
-    this.expectedAgentTrigger = triggerId;
-    this.agentChecksLeft.set(AGENT_MAX_CHECKS);
+    this._expectedAgentTrigger = triggerId;
+    this._agentChecksLeft.set(AGENT_MAX_CHECKS);
     this.agentAnnouncement.set(this.i18n.t('community.agentNote.status.PENDING'));
   }
 
@@ -94,7 +98,7 @@ export class ThreadAgentCoordinator {
     if (!postId || this.agentChecksLeft() === 0) {
       return;
     }
-    this.agentChecksLeft.update(left => left - 1);
+    this._agentChecksLeft.update(left => left - 1);
     this.refreshingAgent.set(true);
     this.communityService
       .getPostThread(postId)
@@ -108,8 +112,8 @@ export class ThreadAgentCoordinator {
           const expected = this.expectedAgentTrigger;
           const noteCreated = !expected || notes.some(note => note.triggerId === expected);
           if (noteCreated && !notes.some(note => note.status === 'PENDING')) {
-            this.agentChecksLeft.set(0);
-            this.expectedAgentTrigger = null;
+            this._agentChecksLeft.set(0);
+            this._expectedAgentTrigger = null;
           }
         },
         error: (error: unknown) => {

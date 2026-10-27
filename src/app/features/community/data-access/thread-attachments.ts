@@ -39,6 +39,10 @@ export class ThreadAttachmentsCoordinator {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
+  constructor() {
+    this.destroyRef.onDestroy(() => this.dismissToasts());
+  }
+
   /** Resets state between threads or navigations. */
   reset(): void {
     this.attachmentUrls.set(new Map());

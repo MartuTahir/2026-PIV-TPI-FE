@@ -5,13 +5,11 @@ import { Observable, Subscription } from 'rxjs';
 import { I18nPort } from '../../../core/i18n/i18n.port';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { ToastService } from '../../../core/services/toast.service';
-import type {
-  ModerationSubmission,
-  PostModerationPanelAction,
-} from '../ui/post-moderation-panel/post-moderation-panel.component';
 import {
   FeedItem,
+  ModerationSubmission,
   PostDetail,
+  PostModerationPanelAction,
   ThreadAnswer,
   UpdateAnswerRequest,
   UpdatePostRequest,
@@ -181,7 +179,6 @@ export class ThreadModerationCoordinator {
     onSuccess: (updated: PostDetail) => void,
     onError: (msg: string) => void,
   ): void {
-    this.editPostSubmitted.set(true);
     this.isUpdatingPost.set(true);
 
     const tags = parseTags(this.editPostTags());
@@ -244,7 +241,6 @@ export class ThreadModerationCoordinator {
     onSuccess: (updated: Partial<ThreadAnswer>) => void,
     onError: (msg: string) => void,
   ): void {
-    this.editAnswerSubmitted.set(true);
     this.isUpdatingAnswer.set(true);
 
     const request: UpdateAnswerRequest = {
@@ -389,7 +385,7 @@ export class ThreadModerationCoordinator {
     post: PostDetail,
     submission: ModerationSubmission,
     onSuccess: (action: PostModerationPanelAction, isDuplicate: boolean) => void,
-    onError: (key: string, is409: boolean) => void,
+    onError: (is409: boolean) => void,
   ): void {
     const action = this.moderationAction();
     if (!action || !post || this.isModerating()) return;
@@ -420,17 +416,9 @@ export class ThreadModerationCoordinator {
           const key = moderationErrorKey(err, base);
           this.moderationErrorKey.set(key);
           const is409 = err instanceof ApiError && err.problem.status === 409;
-          onError(key, is409);
+          onError(is409);
         },
       });
-  }
-
-  resolveEditError(error: unknown): string {
-    return resolveEditError(error, this.i18n);
-  }
-
-  resolveDeleteError(error: unknown): string {
-    return resolveDeleteError(error, this.i18n);
   }
 
   private untilDestroyed<T>(): (source: Observable<T>) => Observable<T> {
