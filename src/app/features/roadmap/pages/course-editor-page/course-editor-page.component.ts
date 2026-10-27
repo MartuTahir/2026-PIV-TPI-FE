@@ -199,10 +199,13 @@ export class CourseEditorPageComponent {
   /** The guide is only asked for once its tab is opened. */
   private readonly guideOpened = computed(() => this.activeTab() === 'guide');
 
-  /** The course's guide (T-69.2): name and look its teacher chose. */
+  /**
+   * The course's guide (T-69.2): name and look its teacher chose. Read quietly: the tab shows a
+   * failed read as its own callout, with a retry.
+   */
   readonly mentorResource = rxResource({
     params: () => (this.guideOpened() && this.courseCohortId()) || undefined,
-    stream: ({ params }) => this.mentors.fetch(params),
+    stream: ({ params }) => this.mentors.fetch(params, true),
   });
 
   /**

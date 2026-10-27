@@ -141,7 +141,8 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     const nodes = page.querySelector<HTMLElement>('#course-editor-panel-nodes');
     expect(page.querySelector('app-mentor-editor')).not.toBeNull();
-    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID);
+    // Quiet: the tab shows a failed read in its own callout.
+    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID, true);
     expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
     // Hidden, not destroyed: back on the nodes view the map keeps its zoom and position
     expect(nodes?.hidden).toBe(true);
