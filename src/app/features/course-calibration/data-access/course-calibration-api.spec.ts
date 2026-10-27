@@ -371,6 +371,28 @@ describe('course calibration services (wire contract)', () => {
     request.flush({});
   });
 
+  it('drives a challenge calibration without the global toast: the panel explains each failure', () => {
+    const service = TestBed.inject(ChallengeCalibrationService);
+    service.createDraft(COURSE, 'd-1', 'run-1').subscribe();
+    service.useGoldenSet(COURSE, 'd-1', 'g1').subscribe();
+    service.rebase(COURSE, 'd-1', 'run-2', 3).subscribe();
+    service.start(COURSE, 'd-1').subscribe();
+    service.activate(COURSE, 'd-1', 'run-3').subscribe();
+    service.inherit(COURSE, 'd-1').subscribe();
+    TestBed.runInInjectionContext(() => {
+      service.governingResource(() => ({ courseId: COURSE, challengeId: 'd-1' }));
+      service.draftResource(() => ({ courseId: COURSE, challengeId: 'd-1' }));
+    });
+    TestBed.tick();
+
+    const requests = http.match(request => request.url.includes('/challenge-calibrations'));
+    expect(requests.length).toBe(8);
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({});
+    }
+  });
+
   it('drives a challenge calibration on its own resource', () => {
     const service = TestBed.inject(ChallengeCalibrationService);
     service.createDraft(COURSE, 'd-1', 'run-1').subscribe();

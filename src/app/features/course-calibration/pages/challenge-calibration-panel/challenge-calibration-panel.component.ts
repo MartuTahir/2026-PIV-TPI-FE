@@ -46,6 +46,7 @@ import {
   CourseGoldenSetsService,
   IdempotencyKeys,
   mayRetry,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 
 /** Where the teacher is in "use an own calibration". */
@@ -110,7 +111,8 @@ export class ChallengeCalibrationPanelComponent {
     courseId: this.courseId(),
     challengeId: this.challengeId(),
   }));
-  readonly active = this.runs.activeResource(() => this.courseId());
+  /** A failed read shows the panel's error state; a 404 only means "none yet". */
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
   readonly goldenSetVersions = this.goldenSets.goldenSetsResource(() => this.courseId());
 
   /** The challenge this panel works on; every step below starts over when it changes. */
@@ -164,11 +166,11 @@ export class ChallengeCalibrationPanelComponent {
     source: this.target,
     computation: () => null,
   });
-  /** The checks of the followed run. */
+  /** The checks of the followed run: polled, and a lost check says so in the panel. */
   readonly checkedRun = this.challenges.runResource(() => {
     const runId = this.checkedRunId();
     return runId ? { courseId: this.courseId(), runId } : undefined;
-  });
+  }, QUIET_WIRE);
   /**
    * The checks of the run fail in a way that asking again will not fix (a 403 or a 404): polling
    * stops, and the teacher can check again by hand.
