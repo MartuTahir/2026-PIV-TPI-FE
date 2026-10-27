@@ -20,8 +20,12 @@ export interface GitLinkSettings {
 export class GitLinkSettingsService {
   private readonly http = inject(HttpGenericService);
 
+  /** The settings screen shows a failed read beside the switch, with a retry: no global toast. */
   settingsResource(): HttpResourceRef<GitLinkSettings | undefined> {
-    return this.http.resource<GitLinkSettings>(() => API.adminGitLinkSettings);
+    return this.http.resource<GitLinkSettings>(() => ({
+      url: API.adminGitLinkSettings,
+      context: skipErrorToast(),
+    }));
   }
 
   /**
