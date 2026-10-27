@@ -191,7 +191,8 @@ interface GroupDeadline {
   ],
   template: `
     <section class="correction-page" [style.height.px]="pageHeight()">
-      @if (showTheoryNav()) {
+      <!-- The tabs move between the two lists; the answer workspace has its own way back. -->
+      @if (showTheoryNav() && !selectedGroup()) {
         <app-theory-nav />
       }
       @if (!selectedGroup()) {
@@ -199,8 +200,8 @@ interface GroupDeadline {
         <app-page
           class="page-header"
           [title]="'manualCorrection.title' | t"
-          [backLink]="listBackLink()"
-          [backLabel]="'courses.routes.grades.title' | t"
+          [backLink]="listBack().link"
+          [backLabel]="listBack().labelKey | t"
         >
           <div class="page-actions" actions>
             <app-help-hint [topic]="helpTopic" />
@@ -1226,7 +1227,11 @@ export class ManualCorrectionPageComponent {
    * The theoretical challenges menu (back to the catalog and the other tabs). The course
    * gradebook mounts this page inside the course and turns it off through route data.
    */
-  readonly showTheoryNav = input(true);
+  readonly showTheoryNav = input(true, {
+    // The router binds route data to inputs and passes `undefined` when a route has none, which
+    // would hide the tabs under /challenges: only an explicit `false` turns them off.
+    transform: (value: boolean | undefined) => value ?? true,
+  });
 
   protected readonly service = inject(ManualCorrectionService);
 
@@ -1388,16 +1393,17 @@ export class ManualCorrectionPageComponent {
    */
   /**
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
-   * route is the single segment `grades/corrections`, so the parent crumb would skip it: it is named
-   * here. Under `/challenges` the parent crumb (the theory challenges) is right, so none is given.
-   * @returns the gradebook of the course, or undefined to use the parent crumb
+   * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under
+   * `/challenges` the parent crumb (the theory challenges) redirects back to this list, so it goes
+   * one level up, to the challenge catalogue.
+   * @returns the destination and its name
    */
-  protected listBackLink(): string | undefined {
+  protected listBack(): { readonly link: string; readonly labelKey: string } {
     const path = this.router.url.split('?')[0];
     const suffix = '/grades/corrections';
     return path.startsWith('/courses/') && path.endsWith(suffix)
-      ? path.slice(0, -'/corrections'.length)
-      : undefined;
+      ? { link: path.slice(0, -'/corrections'.length), labelKey: 'courses.routes.grades.title' }
+      : { link: '/challenges', labelKey: 'navbar.items.challenges' };
   }
 
   protected backLink(): string {
