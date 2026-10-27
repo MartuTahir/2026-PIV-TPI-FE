@@ -1,0 +1,242 @@
+@if (forbidden()) {
+  <app-manage-forbidden-state />
+} @else {
+  <app-page
+    [title]="pageTitle()"
+    [subtitle]="courseName() ?? ''"
+    [backLink]="link(courseId(), 'chests')"
+    [backLabel]="'marketplace.chests.manage.backToSection' | t"
+  >
+    <div actions class="head-actions">
+      @if (chest(); as c) {
+        <generic-badge size="md" [tone]="statusTone()">
+          {{ 'marketplace.chests.manage.status.' + c.status | t }}
+        </generic-badge>
+      }
+
+      @if (canManage() && chest(); as c) {
+        <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
+          <generic-icon name="edit" [size]="16" />
+          {{ 'marketplace.chests.manage.detail.editAction' | t }}
+        </a>
+
+        @if (c.status === 'DRAFT' || c.status === 'DEACTIVATED') {
+          <generic-button
+            variant="primary"
+            size="sm"
+            (click)="publishModalOpen.set(true)"
+            [disabled]="actionInFlight()"
+          >
+            {{ 'marketplace.chests.manage.detail.publishAction' | t }}
+          </generic-button>
+        }
+
+        @if (c.status === 'PUBLISHED') {
+          <generic-button
+            variant="secondary"
+            destructive
+            size="sm"
+            (click)="deactivateModalOpen.set(true)"
+            [disabled]="actionInFlight()"
+          >
+            {{ 'marketplace.chests.manage.detail.deactivateAction' | t }}
+          </generic-button>
+        }
+
+        @if (c.status === 'DRAFT') {
+          <generic-button
+            variant="ghost"
+            destructive
+            size="sm"
+            (click)="deleteModalOpen.set(true)"
+            [disabled]="actionInFlight()"
+          >
+            <generic-icon name="trash" [size]="16" />
+            {{ 'marketplace.chests.manage.detail.deleteAction' | t }}
+          </generic-button>
+        }
+      }
+    </div>
+
+    @if (closed()) {
+      <app-course-closed-notice audience="professor" />
+    }
+
+    @if (chestResource.isLoading()) {
+      <div class="loading-state">
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (loadErrorMessage(); as message) {
+      <app-error-state
+        [title]="'marketplace.chests.manage.loadFailedTitle' | t"
+        [description]="message"
+        [retryLabel]="'marketplace.manage.retry' | t"
+        (retry)="chestResource.reload()"
+      />
+    } @else if (chest(); as c) {
+      @if (c.warnings.length > 0) {
+        <generic-callout
+          tone="warning"
+          [title]="'marketplace.chests.manage.form.warningsTitle' | t"
+        >
+          <ul class="warnings-list">
+            @for (w of c.warnings; track $index) {
+              <li>{{ w.message }}</li>
+            }
+          </ul>
+        </generic-callout>
+      }
+
+      <div class="summary-grid">
+        <generic-card>
+          <div class="card-inner">
+            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h3>
+            @if (c.description) {
+              <p class="description-text">{{ c.description }}</p>
+            }
+            <dl class="data-list">
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
+                <dd class="price-val">
+                  <generic-icon name="coin" [size]="16" />
+                  <strong>{{ c.coinPrice }}</strong>
+                </dd>
+              </div>
+
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.detail.limitTitle' | t }}</dt>
+                <dd>{{ limitText() }}</dd>
+              </div>
+
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.form.showProbabilitiesLabel' | t }}</dt>
+                <dd>
+                  {{
+                    c.showProbabilities
+                      ? ('marketplace.chests.manage.detail.showProbabilitiesOn' | t)
+                      : ('marketplace.chests.manage.detail.showProbabilitiesOff' | t)
+                  }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </generic-card>
+
+        <generic-card>
+          <div class="card-inner">
+            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.weightsTitle' | t }}</h3>
+            <div class="weights-grid">
+              <div class="weight-item rarity-common">
+                <span class="weight-name">{{ 'marketplace.chests.rarity.common' | t }}</span>
+                <span class="weight-val">{{ c.rarityWeights.common }}</span>
+              </div>
+              <div class="weight-item rarity-rare">
+                <span class="weight-name">{{ 'marketplace.chests.rarity.rare' | t }}</span>
+                <span class="weight-val">{{ c.rarityWeights.rare }}</span>
+              </div>
+              <div class="weight-item rarity-epic">
+                <span class="weight-name">{{ 'marketplace.chests.rarity.epic' | t }}</span>
+                <span class="weight-val">{{ c.rarityWeights.epic }}</span>
+              </div>
+              <div class="weight-item rarity-legendary">
+                <span class="weight-name">{{ 'marketplace.chests.rarity.legendary' | t }}</span>
+                <span class="weight-val">{{ c.rarityWeights.legendary }}</span>
+              </div>
+            </div>
+          </div>
+        </generic-card>
+      </div>
+
+      <div class="prizes-section">
+        <h2 class="section-title">{{ 'marketplace.chests.manage.detail.prizesTitle' | t }}</h2>
+
+        @if (c.status !== 'DRAFT') {
+          <generic-callout tone="info">
+            {{ 'marketplace.chests.manage.detail.prizesFrozenNotice' | t }}
+          </generic-callout>
+        }
+
+        <div class="prizes-table">
+          @for (prize of c.prizes; track prize.prizeId) {
+            <div [class]="'prize-row ' + rarityCss(prize.rarity)">
+              <div class="prize-info">
+                <generic-item-icon
+                  [kind]="prize.itemType === 'LIFE' ? 'heart' : 'shield'"
+                  [size]="32"
+                />
+                <div class="prize-texts">
+                  <span class="prize-name">{{ prize.name }}</span>
+                  @if (prize.description) {
+                    <span class="prize-desc">{{ prize.description }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="prize-badges">
+                <generic-badge size="sm" [tone]="rarityTone(prize.rarity)">
+                  {{ rarityLabel(prize.rarity) }}
+                </generic-badge>
+                @if (prize.suggestedRarity !== prize.rarity) {
+                  <span class="suggested-tag">
+                    {{
+                      'marketplace.chests.manage.form.prizeSuggestedRarity'
+                        | t: { rarity: rarityLabel(prize.suggestedRarity) }
+                    }}
+                  </span>
+                }
+              </div>
+
+              <div class="prize-meta">
+                <div class="prize-value">
+                  <generic-icon name="coin" [size]="14" />
+                  <span>{{ prize.itemValue }}</span>
+                </div>
+                <div class="prize-prob">
+                  <strong>{{ prize.probability }}%</strong>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </app-page>
+}
+
+@if (publishModalOpen()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.publishConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.publishConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmPublish' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onPublish()"
+    (cancelled)="publishModalOpen.set(false)"
+  />
+}
+
+@if (deactivateModalOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.deactivateConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.deactivateConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmDeactivate' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onDeactivate()"
+    (cancelled)="deactivateModalOpen.set(false)"
+  />
+}
+
+@if (deleteModalOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.deleteConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.deleteConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmDelete' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onDelete()"
+    (cancelled)="deleteModalOpen.set(false)"
+  />
+}
