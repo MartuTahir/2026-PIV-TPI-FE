@@ -22214,6 +22214,7 @@
       "noun": "categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
+      "loading": "Loading your categories…",
       "countOne": "1 question",
       "countMany": "{{ n }} questions",
       "rename": "Rename",

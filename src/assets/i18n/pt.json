@@ -22156,6 +22156,7 @@
       "noun": "categorias",
       "empty": "Você ainda não tem categorias. Crie a primeira para organizar o banco.",
       "loadFailed": "Não foi possível carregar as categorias",
+      "loading": "Carregando suas categorias…",
       "countOne": "1 pergunta",
       "countMany": "{{ n }} perguntas",
       "rename": "Renomear",

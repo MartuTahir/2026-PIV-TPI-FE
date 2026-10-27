@@ -5,14 +5,18 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
 } from '@angular/core';
 
 import {
+  GenericButton,
+  GenericCallout,
   GenericFilterChipOption,
   GenericFilterChips,
   GenericPopover,
   GenericSearchField,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -54,9 +58,39 @@ function normalize(text: string): string {
  */
 @Component({
   selector: 'app-item-category-picker',
-  imports: [GenericFilterChips, GenericPopover, GenericSearchField, HelpHintComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericFilterChips,
+    GenericPopover,
+    GenericSearchField,
+    GenericSpinner,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
-    @if (categories().length === 0) {
+    <!-- Until the categories are read (or when they could not be), it never says there are none. -->
+    @if (failed() || loading()) {
+      @if (heading()) {
+        <div class="picker-title">
+          <h2 class="picker-heading">{{ heading() }}</h2>
+          <app-help-hint [topic]="help.categories" [iconSize]="20" />
+        </div>
+      }
+      @if (failed()) {
+        <generic-callout
+          tone="danger"
+          density="compact"
+          [title]="'theoryBankUi.categories.loadFailed' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <generic-spinner size="sm" [label]="'theoryBankUi.categories.loading' | t" />
+      }
+    } @else if (categories().length === 0) {
       @if (heading()) {
         <!-- The help sits beside the heading, never inside it, so the heading keeps its name. -->
         <div class="picker-title">
@@ -279,6 +313,12 @@ export class ItemCategoryPickerComponent {
 
   /** The chosen category ids (two-way). */
   readonly selected = model<number[]>([]);
+  /** The categories are still being read: no "you have none" until they arrive. */
+  readonly loading = input(false);
+  /** The categories could not be read: the picker says so and offers to read them again. */
+  readonly failed = input(false);
+  /** The professor asked to read the categories again after a failure. */
+  readonly retry = output<void>();
 
   /** Most categories a question can be in. */
   protected readonly max = MAX_CATEGORIES_PER_ITEM;

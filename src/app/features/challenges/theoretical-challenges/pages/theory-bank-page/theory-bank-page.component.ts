@@ -534,8 +534,13 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
           <app-item-category-picker
             [categories]="categories()"
+            [loading]="
+              categoryService.categories.isLoading() && !categoryService.categories.hasValue()
+            "
+            [failed]="!!categoryService.categories.error()"
             [label]="'theoryBankUi.categories.pickerLabel' | t"
             [(selected)]="assignedIds"
+            (retry)="categoryService.reload()"
           />
           <div class="assign-actions">
             <generic-button variant="ghost" (click)="assigning.set(null)">
