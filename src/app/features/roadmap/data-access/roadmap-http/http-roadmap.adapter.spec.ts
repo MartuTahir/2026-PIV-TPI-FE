@@ -1321,6 +1321,8 @@ describe('HttpRoadmapAdapter', () => {
     adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/nodes/n-1');
+    // The reading panel says a 403 is not the student's content: no global toast on top.
+    expect(httpService.getOptions.at(-1)?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(detail).toEqual({
       id: 'n-1',
       status: 'unlocked',
