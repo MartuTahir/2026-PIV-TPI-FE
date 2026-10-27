@@ -277,6 +277,12 @@
   transform: translateY(var(--space-1));
 }
 
+/* The central character can use the free air above the neighboring steps for its pet. */
+.podium-card.gold app-ranking-own-character {
+  flex: 0 0 180%;
+  width: 180%;
+}
+
 .podium-card:not(:disabled, .me):hover .podium-character {
   transform: translateY(-4px);
 }
@@ -409,6 +415,11 @@
 }
 
 @media (width <= 40rem) {
+  .podium-card.gold app-ranking-own-character {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
   .podium-stage {
     padding-inline: var(--space-2);
   }

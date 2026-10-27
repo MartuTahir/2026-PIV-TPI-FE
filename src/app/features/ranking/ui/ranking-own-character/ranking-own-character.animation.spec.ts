@@ -52,6 +52,7 @@ describe('Ranking character idle animation', () => {
     frame: number;
     camera: THREE.Camera;
     frameBody(objects: THREE.Object3D[]): void;
+    viewAspect: number;
   };
 
   const clip = (name = 'Idle_A', value = 0.7): THREE.AnimationClip =>
@@ -121,6 +122,12 @@ describe('Ranking character idle animation', () => {
         return instance.camera;
       },
       frameBody: (objects: THREE.Object3D[]): void => instance.frameBody(objects),
+      get viewAspect(): number {
+        return instance.viewAspect;
+      },
+      set viewAspect(value: number) {
+        instance.viewAspect = value;
+      },
     };
   });
 
@@ -266,6 +273,22 @@ describe('Ranking character idle animation', () => {
     expect(oppositeEdge.x).toBeGreaterThan(-1);
     expect(oppositeEdge.y).toBeLessThan(1);
     const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    expect(feet.y).toBeCloseTo(-1, 4);
+  });
+
+  it('keeps the character prominent without reserving an inverted tractor beam above the pet', () => {
+    const pet = new THREE.Group();
+    pet.name = 'pet_ovni';
+    pet.position.set(1, 1.2, 0);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.8));
+    beam.position.y = -0.7;
+    pet.add(beam);
+    group.add(pet);
+    component.viewAspect = 1.8;
+    component.frameBody([group]);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    const head = new THREE.Vector3(0, 1, 0).project(component.camera);
+    expect(Math.round(((head.y - feet.y) / 2) * 100)).toBeGreaterThanOrEqual(65);
     expect(feet.y).toBeCloseTo(-1, 4);
   });
 });

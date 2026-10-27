@@ -184,16 +184,27 @@ export class RankingOwnCharacterComponent {
         const petBox = this.visibleBounds(child);
         if (petBox.isEmpty()) return;
         const position = child.getWorldPosition(new THREE.Vector3());
-        const sphere = petBox.getBoundingSphere(new THREE.Sphere());
-        // Reserve the whole orbit, including wobble, bob and rotation; never chase it per frame.
-        const petRadius = sphere.radius + sphere.center.distanceTo(position);
+        // Flight banks/tilts, but never inverts. A sphere around the root wrongly reserves the
+        // entire downward tractor beam above the saucer too, making the character miniature.
+        const horizontalRadius = Math.hypot(
+          Math.max(Math.abs(petBox.min.x - position.x), Math.abs(petBox.max.x - position.x)),
+          Math.max(Math.abs(petBox.min.z - position.z), Math.abs(petBox.max.z - position.z)),
+        );
+        const verticalReach = Math.max(
+          Math.abs(petBox.min.y - position.y),
+          Math.abs(petBox.max.y - position.y),
+        );
+        const bankSin = Math.sin(0.65);
         const orbitRadius = Math.hypot(position.x - origin.x, position.z - origin.z) * 1.25;
-        const extent = orbitRadius + petRadius;
+        const extent = orbitRadius + horizontalRadius + verticalReach * bankSin;
         box.min.x = Math.min(box.min.x, origin.x - extent);
         box.max.x = Math.max(box.max.x, origin.x + extent);
         box.min.z = Math.min(box.min.z, origin.z - extent);
         box.max.z = Math.max(box.max.z, origin.z + extent);
-        box.max.y = Math.max(box.max.y, position.y + petRadius + bodyHeight * 0.15);
+        box.max.y = Math.max(
+          box.max.y,
+          petBox.max.y + horizontalRadius * bankSin + bodyHeight * 0.1,
+        );
       });
     }
     // The body defines the floor, rather than the pet's initial beam or orbit position.

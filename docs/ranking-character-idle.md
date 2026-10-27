@@ -30,6 +30,8 @@ esas cajas podían conservar la extensión de la T-pose. La altura visible y el 
 la mascota determinan el encuadre, con un margen superior del 4 % y el piso en el borde inferior.
 
 El canvas ocupa todo el ancho del escalón y mide 280 px de alto en oro y 240 px en los otros escalones.
+En escritorio, el personaje de oro dispone del 180 % del ancho de su columna, centrado en el aire
+libre sobre los escalones vecinos. En pantallas angostas vuelve al ancho de su columna.
 Un `ResizeObserver` adapta la proyección al ancho disponible, sin deformar al personaje. El personaje
 propio no tiene separación inferior ni se eleva al pasar el mouse; baja un token de espacio para
 que los pies se apoyen sobre el borde del escalón.
@@ -74,6 +76,9 @@ También se comprueba la proyección de los pies en el borde inferior, que las p
 el tamaño del personaje y que la mascota conserve el mismo piso dentro del encuadre.
 Se verifica además que la mascota esté posicionada antes del primer render y que el encuadre deje
 espacio sobre su posición inicial y en el extremo opuesto de la órbita.
+El margen de vuelo contempla la inclinación real de la mascota, sin reservar un haz de abducción
+invertido encima del OVNI. Una regresión con un haz asimétrico comprueba que el cuerpo conserve
+aproximadamente el 65 % de la altura del encuadre ancho y los pies sigan en el borde inferior.
 
 ### Comprobación visual
 
@@ -89,7 +94,7 @@ espacio sobre su posición inicial y en el extremo opuesto de la órbita.
 - Confirmado en el GLB local: contiene `Idle_A` e `Idle_B`.
 - Regresión comprobada antes del ajuste: siete pruebas fallaban por ausencia de pose, mixer o
   control de cargas tardías; tres escenarios existentes pasaban.
-- Después del ajuste de pose y encuadre: dos archivos de pruebas, quince casos aprobados.
+- Después del ajuste de pose y encuadre: dos archivos de pruebas, dieciséis casos aprobados.
 - ESLint focalizado sobre el componente y las nuevas pruebas: aprobado.
 - El usuario confirmó la pose idle y revisó los ajustes de tamaño, apoyo y espacio de la mascota en
   el servidor local. Tras la última iteración solicitó actualizar la rama y la PR #1659.
