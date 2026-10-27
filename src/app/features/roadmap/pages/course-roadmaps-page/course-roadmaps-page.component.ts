@@ -143,7 +143,8 @@ export class CourseRoadmapsPageComponent {
   );
 
   readonly list = this.service.listResource(this.courseId);
-  readonly settings = this.service.settingsResource(this.courseId);
+  /** Quiet: the page shows a failed read of the settings next to the switch. */
+  readonly settings = this.service.settingsResource(this.courseId, { quiet: true });
 
   readonly roadmaps = computed<readonly CourseRoadmap[]>(() =>
     this.list.hasValue() ? this.list.value() : [],
