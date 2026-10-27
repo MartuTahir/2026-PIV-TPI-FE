@@ -181,6 +181,7 @@ interface SelectedCell {
                         'courses.attendance.history.alerts.noteOf' | t: { student: row['name'] }
                       "
                       [editable]="canWrite()"
+                      [restoreDraft]="studentNoteDrafts()['' + row['id']] ?? null"
                       (saved)="saveStudentObservation(row['id'], $event)"
                     />
                   </ng-template>
@@ -292,6 +293,7 @@ interface SelectedCell {
                               [label]="observationLabel(row['name'], item)"
                               [editable]="canWrite()"
                               [compact]="true"
+                              [restoreDraft]="cellNoteDraft(row['id'], item.id)"
                               (saved)="saveObservation(row['id'], item.id, $event)"
                             />
                           }
@@ -740,7 +742,9 @@ export class AttendanceHistoryPageComponent {
   protected saveStudentObservation(studentId: unknown, observation: string): void {
     const cohortId = this.activeCohortId();
     if (!cohortId) return;
-    this.service.saveStudentObservation(cohortId, String(studentId), observation).subscribe({
+    const id = String(studentId);
+    this.studentNoteDrafts.update(drafts => withoutKey(drafts, id));
+    this.service.saveStudentObservation(cohortId, id, observation).subscribe({
       next: () => {
         this.feedback.set('');
         this.toast.success(this.i18n.t('courses.attendance.history.alerts.noteSaved'));
@@ -749,6 +753,8 @@ export class AttendanceHistoryPageComponent {
       error: (error: unknown) => {
         this.feedbackIsError.set(true);
         this.feedback.set(attendanceErrorMessage(error, this.i18n));
+        // The note was not saved: its field opens again with what was typed.
+        this.studentNoteDrafts.update(drafts => ({ ...drafts, [id]: observation }));
       },
     });
   }
@@ -817,9 +823,19 @@ export class AttendanceHistoryPageComponent {
     this.afterSelectionChange();
   }
 
+  /** Notes whose save failed, by cell: their window opens again with what was typed. */
+  protected readonly cellNoteDrafts = signal<Readonly<Record<string, string>>>({});
+  /** General notes whose save failed, by student id: their field opens again with them. */
+  protected readonly studentNoteDrafts = signal<Readonly<Record<string, string>>>({});
+
+  protected cellNoteDraft(studentId: unknown, classId: string): string | null {
+    return this.cellNoteDrafts()[this.cellKey(String(studentId), classId)] ?? null;
+  }
+
   /** The professor saved the note of a cell in its window. */
   protected saveObservation(studentId: unknown, classId: string, observation: string): void {
     const cell = { studentId: String(studentId), classId };
+    this.cellNoteDrafts.update(drafts => withoutKey(drafts, this.cellKey(cell.studentId, classId)));
     this.changeMark(cell, { ...this.markAt(cell.studentId, classId), observation });
   }
 
@@ -933,6 +949,12 @@ export class AttendanceHistoryPageComponent {
             const { [key]: _undone, ...rest } = all;
             return rest;
           });
+          // A note that was not saved opens again in its window with what was typed.
+          if (
+            mark.observation.trim() !== this.markAt(cell.studentId, cell.classId).observation.trim()
+          ) {
+            this.cellNoteDrafts.update(drafts => ({ ...drafts, [key]: mark.observation }));
+          }
           this.feedbackIsError.set(true);
           this.feedback.set(attendanceErrorMessage(error, this.i18n));
         },
@@ -1016,4 +1038,11 @@ export class AttendanceHistoryPageComponent {
   protected formatNumber(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
   }
+}
+
+/** The record without one key. */
+function withoutKey(record: Readonly<Record<string, string>>, key: string): Record<string, string> {
+  const rest = { ...record };
+  delete rest[key];
+  return rest;
 }

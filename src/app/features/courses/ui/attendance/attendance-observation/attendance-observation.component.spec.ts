@@ -151,6 +151,18 @@ describe('AttendanceObservationComponent', () => {
     expect(saved).toEqual([]);
   });
 
+  it('opens again with the note the parent could not save', async () => {
+    render({ value: 'Nota', editable: true });
+
+    fixture.componentRef.setInput('restoreDraft', 'Nota que no se guardó');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(field().value).toBe('Nota que no se guardó');
+    expect(button('Guardar')!.disabled).toBe(false);
+  });
+
   it('uses the limit it is given', async () => {
     render({ editable: true, maxLength: 200 });
     await open();
