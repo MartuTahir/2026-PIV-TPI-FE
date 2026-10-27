@@ -20489,6 +20489,8 @@
     "challengeArchivedBody": "Os alunos já não podem fazê-lo. Escolha outro desafio e marque «Disponível» para que o nó volte a ficar habilitado.",
     "reenableHint": "Marque «Disponível» para que os alunos voltem a ver o nó com o desafio novo.",
     "retries": "Vazio = usa o do desafio ({{ n }})",
+    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)",
+    "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
     "cancel": "Cancelar",
     "save": "Salvar",
     "noMaterial": "Sem materiais",

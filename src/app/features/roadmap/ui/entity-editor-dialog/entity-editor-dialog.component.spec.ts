@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../../challenges/types/challenge-settings';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
@@ -1127,6 +1130,43 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(component.title()).toBe('Quiz de memoria');
+  });
+
+  it('hints the challenge values under the configuration fields and marks the overrides (T-37)', async () => {
+    const challenges = TestBed.inject(ChallengesService);
+    vi.spyOn(challenges, 'getChallengePreview').mockReturnValue(
+      of({
+        challengeId: '22222222-2222-2222-2222-222222222222',
+        title: 'Quiz de memoria',
+        description: null,
+        type: 'THEORETICAL',
+        difficulty: 'ADVANCED',
+        status: 'PUBLISHED',
+        currentVersion: 1,
+        contentReference: null,
+        dueDate: null,
+        approvalThreshold: 70,
+        mandatory: false,
+        retries: 3,
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 45 },
+        theoreticalContent: null,
+      } satisfies ChallengePreview),
+    );
+    await openChallenge(
+      CHALLENGE_POOL,
+      'theoretical-challenge',
+      '22222222-2222-2222-2222-222222222222',
+    );
+
+    // Empty fields say they use the challenge's own value.
+    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (3)');
+    expect(component.timeLimitHint()).toBe('Vacío = usa el del desafío (45 min)');
+
+    // A filled field that differs from the challenge says that it overrides it.
+    component.allowedRetriesField.set('5');
+    component.timeLimitField.set('10');
+    expect(component.retriesHint()).toBe('Sobreescribe el valor del desafío (3)');
+    expect(component.timeLimitHint()).toBe('Sobreescribe el valor del desafío (45 min)');
   });
 
   it('starts with the challenge difficulty, then allows editing it in configuration', async () => {

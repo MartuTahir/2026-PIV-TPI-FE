@@ -20489,6 +20489,8 @@
     "challengeArchivedBody": "Students can no longer take it. Pick another challenge and tick “Available” so the node is enabled again.",
     "reenableHint": "Tick “Available” so students see the node again with the new challenge.",
     "retries": "Empty = uses the challenge's ({{ n }})",
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
+    "challengeValueOverride": "Overrides the challenge value ({{ value }})",
     "cancel": "Cancel",
     "save": "Save",
     "noMaterial": "No material",

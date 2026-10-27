@@ -20489,6 +20489,8 @@
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "retries": "Vacío = usa el del desafío ({{ n }})",
+    "timeLimitInherited": "Vacío = usa el del desafío ({{ n }} min)",
+    "challengeValueOverride": "Sobreescribe el valor del desafío ({{ value }})",
     "cancel": "Cancelar",
     "save": "Guardar",
     "noMaterial": "Sin material",
