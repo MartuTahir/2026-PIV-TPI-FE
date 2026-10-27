@@ -329,8 +329,9 @@ export class AuthService {
     return this.http.post<void>(API.activate, body);
   }
 
+  /** The resend screen explains its failure. */
   resendActivation(body: ResendActivationRequest): Observable<void> {
-    return this.http.post<void>(API.resendActivation, body);
+    return this.http.post<void>(API.resendActivation, body, { context: skipErrorToast() });
   }
 
   /** Both password recovery requests: the recovery screen explains their failures. */
