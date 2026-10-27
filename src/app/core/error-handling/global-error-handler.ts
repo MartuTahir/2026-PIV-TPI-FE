@@ -22,13 +22,33 @@ function isBenignError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
+/** How deep the `cause` chain is followed: a resource error wraps the API error once or twice. */
+const MAX_CAUSE_DEPTH = 5;
+
+/**
+ * Whether the error is an `ApiError`, or wraps one in its `cause`. The auth interceptor and the
+ * screen already told the person about it: reading `value()` of a failed `httpResource` throws a
+ * `ResourceValueError` whose `cause` is that `ApiError`, and a toast here would be a third message.
+ * @param error The unhandled error
+ */
+function isSurfacedApiError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth++) {
+    if (current instanceof ApiError) {
+      return true;
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return false;
+}
+
 /**
  * Global application error handler.
  *
- * HTTP failures already surface through `authInterceptor` (inline or toast), so
- * this handler only reports errors nothing else claimed: it always logs and, at
- * most once per cooldown, tells the user the app itself failed. Benign
- * cancellations are logged without a toast.
+ * HTTP failures already surface through `authInterceptor` (inline or toast), also when
+ * a resource rethrows them wrapped, so this handler only reports errors nothing else
+ * claimed: it always logs and, at most once per cooldown, tells the user the app itself
+ * failed. Benign cancellations are logged without a toast.
  *
  * Its text is `errors.unhandled`, not the `errors.unexpected` that closes the
  * lookup of a backend error: what broke here is the app, and the person can act
@@ -49,7 +69,7 @@ export class GlobalErrorHandler implements ErrorHandler {
   handleError(error: unknown): void {
     this.logger.error('Unhandled application error', error);
 
-    if (error instanceof ApiError || isBenignError(error)) {
+    if (isSurfacedApiError(error) || isBenignError(error)) {
       return;
     }
 
