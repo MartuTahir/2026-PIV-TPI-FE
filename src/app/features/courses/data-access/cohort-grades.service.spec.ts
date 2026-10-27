@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { CourseGradeBreakdown, GradebookSnapshot } from './cohort-grades.models';
+import { CourseGradeBreakdown, GradebookColumn, GradebookSnapshot } from './cohort-grades.models';
 import { CohortGradesService } from './cohort-grades.service';
 
 const roadmapUrl = '/api/roadmap/courses/cohort-1';
@@ -76,6 +76,7 @@ describe('CohortGradesService', () => {
       '/api/engine-challenge/courses/cohort-1/students/me/grade/breakdown',
     );
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.method).toBe('GET');
     request.flush({ student_id: 'own-student', challenges: [] });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.studentId).toBe('own-student');
@@ -120,9 +121,12 @@ describe('CohortGradesService', () => {
     });
 
     const matrixRequest = http.expectOne(request => request.url === matrixUrl);
-    expect(matrixRequest.request.params.getAll('challenge_ids')).toEqual(['c1', 'c2']);
-    expect(matrixRequest.request.params.getAll('mandatory_challenge_ids')).toEqual(['c1']);
-    expect(matrixRequest.request.params.has('student_ids')).toBe(false);
+    expect(matrixRequest.request.method).toBe('POST');
+    expect(matrixRequest.request.params.keys()).toEqual([]);
+    expect(matrixRequest.request.body).toEqual({
+      challenge_ids: ['c1', 'c2'],
+      mandatory_challenge_ids: ['c1'],
+    });
     matrixRequest.flush({
       course_id: 'cohort-1',
       calculated_at: '2026-10-17T10:00:00',
@@ -238,8 +242,9 @@ describe('CohortGradesService', () => {
     const request = http.expectOne(
       req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
     );
-    expect(request.request.params.getAll('challenge_ids')).toEqual(['c1']);
-    expect(request.request.params.has('mandatory_challenge_ids')).toBe(false);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.params.keys()).toEqual([]);
+    expect(request.request.body).toEqual({ challenge_ids: ['c1'] });
     request.flush({
       student_id: 'u1',
       final_score: 80,
@@ -265,8 +270,13 @@ describe('CohortGradesService', () => {
     const request = http.expectOne(
       req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
     );
-    expect(request.request.params.getAll('challenge_ids')).toEqual(['c1', 'c2']);
-    expect(request.request.params.getAll('mandatory_challenge_ids')).toEqual(['c1']);
+    // The staff view goes through the same POST read, so its scope is in the body too.
+    expect(request.request.method).toBe('POST');
+    expect(request.request.params.keys()).toEqual([]);
+    expect(request.request.body).toEqual({
+      challenge_ids: ['c1', 'c2'],
+      mandatory_challenge_ids: ['c1'],
+    });
     request.flush({
       student_id: 'u1',
       final_score: 80,
@@ -292,5 +302,73 @@ describe('CohortGradesService', () => {
     http.expectNone(req => req.url.includes('/grade/breakdown'));
     expect(resource.value()).toBeUndefined();
     expect(resource.error()).toBeUndefined();
+  });
+
+  describe('scope in the request body (414 URI Too Long)', () => {
+    const columnsFor = (count: number, mandatoryEvery = 0): GradebookColumn[] =>
+      Array.from({ length: count }, (_, index) => ({
+        challengeId: 'challenge-' + index,
+        title: 'Challenge ' + index,
+        sectionId: 's1',
+        sectionName: 'Unit 1',
+        mandatory: mandatoryEvery > 0 && index % mandatoryEvery === 0,
+        approvalThreshold: null,
+      }));
+
+    it('sends the 37 challenges of a large commission in the body, keeping the URL short', () => {
+      service
+        .loadBreakdown({ cohortId: 'cohort-1', studentId: 'u1', columns: columnsFor(37, 2) })
+        .subscribe();
+
+      const request = http.expectOne(
+        req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
+      );
+      expect(request.request.method).toBe('POST');
+      expect(request.request.urlWithParams).toBe(
+        '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
+      );
+      const body = request.request.body as {
+        challenge_ids: string[];
+        mandatory_challenge_ids: string[];
+      };
+      expect(body.challenge_ids).toHaveLength(37);
+      expect(body.mandatory_challenge_ids).toHaveLength(19);
+      request.flush({ student_id: 'u1', challenges: [] });
+    });
+
+    it('omits the mandatory list when no challenge is mandatory', () => {
+      service
+        .loadBreakdown({ cohortId: 'cohort-1', studentId: 'u1', columns: columnsFor(3) })
+        .subscribe();
+
+      const request = http.expectOne(req => req.url.endsWith('/students/u1/grade/breakdown'));
+      expect(request.request.body).toEqual({
+        challenge_ids: ['challenge-0', 'challenge-1', 'challenge-2'],
+      });
+      expect(Object.keys(request.request.body as object)).not.toContain('mandatory_challenge_ids');
+      request.flush({ student_id: 'u1', challenges: [] });
+    });
+
+    it('never sends camelCase keys to Motor', () => {
+      service
+        .loadBreakdown({ cohortId: 'cohort-1', studentId: 'u1', columns: columnsFor(2, 1) })
+        .subscribe();
+
+      const request = http.expectOne(req => req.url.endsWith('/students/u1/grade/breakdown'));
+      const keys = Object.keys(request.request.body as object);
+      expect(keys).toEqual(['challenge_ids', 'mandatory_challenge_ids']);
+      expect(keys).not.toContain('challengeIds');
+      request.flush({ student_id: 'u1', challenges: [] });
+    });
+
+    it('keeps the error toast silenced on the POST read', () => {
+      service
+        .loadBreakdown({ cohortId: 'cohort-1', studentId: 'u1', columns: columnsFor(1) })
+        .subscribe();
+
+      const request = http.expectOne(req => req.url.endsWith('/students/u1/grade/breakdown'));
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ student_id: 'u1', challenges: [] });
+    });
   });
 });

@@ -144,8 +144,7 @@ export class CohortGradesService {
       '{cohortId}',
       encodeURIComponent(context.cohortId),
     ).replace('{studentId}', encodeURIComponent(context.studentId));
-    return this.http.get<CourseGradeBreakdown>(endpoint, {
-      params: this.scopeParams(context.columns),
+    return this.http.post<CourseGradeBreakdown>(endpoint, this.scopeBody(context.columns), {
       context: this.quiet(),
     });
   }
@@ -173,20 +172,21 @@ export class CohortGradesService {
       return of(null);
     }
     const endpoint = GRADEBOOK_MATRIX_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
-    return this.http.get<CourseGradeMatrix>(endpoint, {
-      params: this.scopeParams(columns),
+    return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns), {
       context: this.quiet(),
     });
   }
 
-  /** Motor reads snake_case query params, which the case converter leaves untouched. */
-  private scopeParams(columns: GradebookColumn[]): Record<string, string[]> {
+  /**
+   * The scope travels in a POST body: with a few dozen challenges the same ids in the query
+   * string build a URL the Gateway rejects with 414 URI Too Long. The case converter turns these
+   * keys into the snake_case Motor reads (`challenge_ids`, `mandatory_challenge_ids`).
+   */
+  private scopeBody(columns: GradebookColumn[]): GradebookScopeBody {
     const scope = gradebookScope(columns);
-    const params: Record<string, string[]> = { challenge_ids: scope.challengeIds };
-    if (scope.mandatoryChallengeIds.length) {
-      params['mandatory_challenge_ids'] = scope.mandatoryChallengeIds;
-    }
-    return params;
+    return scope.mandatoryChallengeIds.length
+      ? { challengeIds: scope.challengeIds, mandatoryChallengeIds: scope.mandatoryChallengeIds }
+      : { challengeIds: scope.challengeIds };
   }
 
   private students(cohortId: string): Observable<GradebookStudent[]> {
@@ -220,4 +220,10 @@ export class CohortGradesService {
       map(gradebookStudents),
     );
   }
+}
+
+/** Body of the Motor grade reads; the case converter sends it in snake_case. */
+interface GradebookScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
 }
