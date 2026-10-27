@@ -253,6 +253,50 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
     });
   });
 
+  describe('a roadmap that cannot be read (its read is quiet)', () => {
+    const FAILED = 'No pudimos leer el roadmap de la materia';
+
+    function failReadWith(status: number): void {
+      vi.spyOn(port(), 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('read failed'), { status })),
+      );
+    }
+
+    it('says so once, with a retry that reads it again', () => {
+      failReadWith(500);
+
+      open(COURSE_SEED_ID);
+
+      expect(text()).toContain(FAILED);
+      vi.mocked(port().getRoadmap).mockRestore();
+      click('Reintentar');
+
+      expect(text()).not.toContain(FAILED);
+      expect(store().roadmapStatus()).toBe('ready');
+    });
+
+    it('leaves it to a page that shows it in place (the course editor tabs)', () => {
+      failReadWith(500);
+
+      fixture = TestBed.createComponent(RoadmapCourseStatusComponent);
+      fixture.componentRef.setInput('courseCohortId', COURSE_SEED_ID);
+      fixture.componentRef.setInput('reportLoadError', false);
+      fixture.detectChanges();
+
+      expect(store().roadmapStatus()).toBe('error');
+      expect(text()).not.toContain(FAILED);
+    });
+
+    it('says nothing for a course without roadmap yet (404): the sync builds it', () => {
+      failReadWith(404);
+
+      open(NEW_COURSE);
+
+      expect(store().roadmapStatus()).not.toBe('error');
+      expect(text()).not.toContain(FAILED);
+    });
+  });
+
   it('reads the Courses materials once: changing the nodes does not ask again (T-04.3)', () => {
     open(COURSE_SEED_ID);
     const list = vi.spyOn(port(), 'listSectionMaterials');

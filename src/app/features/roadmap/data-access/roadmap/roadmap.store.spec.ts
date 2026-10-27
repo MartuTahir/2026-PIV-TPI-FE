@@ -107,6 +107,14 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+
+    store.open(OTHER_COURSE);
+
+    expect(getRoadmap).toHaveBeenCalledWith(OTHER_COURSE, undefined, { quiet: true });
+  });
+
   it('keeps the current roadmap visible while reopening the same course refreshes it', () => {
     store.open(COURSE_SEED_ID);
     const previous = store.roadmap();
