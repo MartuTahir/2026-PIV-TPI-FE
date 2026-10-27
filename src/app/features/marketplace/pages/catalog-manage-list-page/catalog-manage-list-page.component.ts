@@ -332,10 +332,12 @@ export class CatalogManageListPageComponent {
   /** Placeholder cards shown while the first page loads, one per card of a page. */
   readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
+  // Quiet: the page shows its own error state with a retry.
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.cohortStatus(),
     () => this.page(),
     () => PAGE_SIZE,
+    { quiet: true },
   );
 
   /**

@@ -99,6 +99,10 @@ describe('CatalogManageListPageComponent', () => {
     expect(statusArg()).toBe('ALL');
   });
 
+  it('asks for the cohorts quietly: the page shows its own error state', () => {
+    expect(getMyCohortsResource.mock.calls[0]?.[3]).toEqual({ quiet: true });
+  });
+
   it('respects an explicit status input when provided', () => {
     fixture.componentRef.setInput('status', 'ACTIVE');
     fixture.detectChanges();

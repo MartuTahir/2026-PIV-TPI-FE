@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 import { CohortCatalogSummary } from './catalog-summary.models';
 
@@ -23,7 +23,8 @@ export class CatalogSummaryService {
   /**
    * Reactive query for the summary of `courseIds()`. Stays idle while there
    * are no ids, and re-fetches whenever the set of ids changes. Ids beyond
-   * {@link MAX_SUMMARY_COURSE_IDS} are not requested.
+   * {@link MAX_SUMMARY_COURSE_IDS} are not requested. Quiet on failure: the picker never asked
+   * for it and each card shows a dash instead of its figures.
    */
   summaryResource(
     courseIds: () => readonly string[],
@@ -34,7 +35,10 @@ export class CatalogSummaryService {
         return undefined;
       }
       const query = ids.map(id => encodeURIComponent(id)).join(',');
-      return `/api/market/courses/catalog/summary?courseIds=${query}`;
+      return {
+        url: `/api/market/courses/catalog/summary?courseIds=${query}`,
+        context: skipErrorToast(),
+      };
     });
   }
 }

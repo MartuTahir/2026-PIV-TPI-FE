@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CatalogSummaryService, MAX_SUMMARY_COURSE_IDS } from './catalog-summary.service';
 
@@ -41,6 +42,7 @@ describe('CatalogSummaryService · summaryResource', () => {
     const req = http.expectOne(r => r.url.startsWith(SUMMARY_URL));
     expect(req.request.method).toBe('GET');
     expect(req.request.urlWithParams).toBe(`${SUMMARY_URL}?courseIds=c-1,c%202`);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush([]);
   });
 

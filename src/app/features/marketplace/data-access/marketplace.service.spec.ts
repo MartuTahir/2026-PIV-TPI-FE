@@ -250,13 +250,14 @@ describe('MarketplaceService · allOffers', () => {
     http.expectNone(() => true);
   });
 
-  it('reads a single page of 100 as the whole list', async () => {
+  it('reads a single page of 100 as the whole list, quiet on failure', async () => {
     const resource = TestBed.runInInjectionContext(() => service.allOffers(() => 'c-1'));
     TestBed.tick();
 
-    http
-      .expectOne(`${CATALOG_URL}?page=0&size=100`)
-      .flush(wireCatalogPage([wireOffer(1), wireOffer(2)]));
+    const request = http.expectOne(`${CATALOG_URL}?page=0&size=100`);
+    // Its readers absorb a failure: no global toast for a read nobody asked for.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(wireCatalogPage([wireOffer(1), wireOffer(2)]));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()?.map(offer => offer.id)).toEqual([1, 2]);

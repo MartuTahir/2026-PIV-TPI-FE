@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { SpringPagedModel } from '../../../core/pagination/pagination';
 
@@ -84,7 +84,8 @@ export class MarketplaceService {
 
   /**
    * Every published offer of a course, all pages walked. For the screens that need the whole
-   * list (look an offer up by id, count what a balance reaches), not the storefront.
+   * list (look an offer up by id, count what a balance reaches), not the storefront. Quiet on
+   * failure: its readers absorb it (a dash on each course card, the neutral icon in the purchases).
    */
   allOffers(courseId: () => string | undefined): ResourceRef<MarketplaceOffer[] | undefined> {
     return rxResource({
@@ -93,6 +94,7 @@ export class MarketplaceService {
         loadAllCatalogPages(page =>
           this.httpService.get<StorefrontPage>(
             this.catalogUrl(id, { page, size: CATALOG_MAX_PAGE_SIZE }),
+            { context: skipErrorToast() },
           ),
         ),
     });
