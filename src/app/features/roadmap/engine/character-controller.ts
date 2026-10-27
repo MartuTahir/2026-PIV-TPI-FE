@@ -195,11 +195,10 @@ export class CharacterController {
     const qf = x / this.sx - rf / 2;
     const yf = -qf - rf;
     let q = Math.round(qf);
-    let y = Math.round(yf);
+    const y = Math.round(yf);
     let r = Math.round(rf);
     if (Math.abs(q - qf) > Math.abs(y - yf) && Math.abs(q - qf) > Math.abs(r - rf)) q = -y - r;
-    else if (Math.abs(y - yf) > Math.abs(r - rf)) y = -q - r;
-    else r = -q - y;
+    else if (Math.abs(y - yf) <= Math.abs(r - rf)) r = -q - y;
     return `${q},${r}`;
   }
 
