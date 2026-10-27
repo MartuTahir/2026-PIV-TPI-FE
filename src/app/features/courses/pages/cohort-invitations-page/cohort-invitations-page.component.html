@@ -6,7 +6,18 @@
     </generic-callout>
   }
 
-  @if (summary(); as counters) {
+  @if (summaryError() && !error()) {
+    <!-- Partial failure: the roster below stays usable. -->
+    <generic-callout
+      tone="danger"
+      density="compact"
+      [title]="'cohort.invitations.summary.loadFailed' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reloadSummary()">
+        {{ 'cohort.invitations.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (summary(); as counters) {
     <!-- Context in one compact line, not a dashboard: numbers first, then what they count. -->
     <p class="summary-line">
       @for (stat of summaryStats(); track stat.id; let first = $first) {

@@ -12881,6 +12881,7 @@
       "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
+        "loadFailed": "Couldn't load the invitation summary.",
         "stats": {
           "total": "people",
           "enrolled": "enrolled",
