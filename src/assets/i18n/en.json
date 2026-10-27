@@ -9283,7 +9283,6 @@
           "accounts": "Initialized student accounts: {{ count }}",
           "noAccountsTitle": "No initialized accounts",
           "noAccounts": "No student of the course has a credit account yet.",
-          "backToCourses": "Back to course usage",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",

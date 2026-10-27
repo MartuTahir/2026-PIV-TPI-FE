@@ -9283,7 +9283,6 @@
           "accounts": "Cuentas de alumnos inicializadas: {{ count }}",
           "noAccountsTitle": "Sin cuentas inicializadas",
           "noAccounts": "Ningún alumno del curso tiene todavía una cuenta de créditos.",
-          "backToCourses": "Volver a Consumo por curso",
           "usageTitle": "Uso de IA en el período",
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",

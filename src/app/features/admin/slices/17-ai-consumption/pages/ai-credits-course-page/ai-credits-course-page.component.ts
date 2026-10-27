@@ -19,7 +19,6 @@ import { timeout } from 'rxjs';
 
 import {
   GenericButton,
-  GenericBackLink,
   GenericCallout,
   GenericConfirmModal,
   GenericDataItem,
@@ -37,6 +36,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
@@ -114,10 +114,9 @@ interface FeatureRow extends GenericTableRow {
 }
 
 /**
- * "Créditos" screen of the AI consumption group: the credits of one course, never of a student.
- * The admin picks the course; the screen shows its accounts added up by the service (balance and
- * quality) and the physical usage of the period, in total and by feature. The URL keeps the
- * course.
+ * Course Credits screen and the routed physical usage detail of Course Consumption.
+ * Credits shows the current course budget and student balances. The usage detail shows the
+ * physical usage of the selected period, in total and by feature. Both URLs keep the course.
  *
  * - The recorded totals of the answer are not shown: they are already inside the balance, and the
  *   admin supervises the course, not each settlement.
@@ -135,7 +134,7 @@ interface FeatureRow extends GenericTableRow {
     DatePipe,
     NgTemplateOutlet,
     GenericButton,
-    GenericBackLink,
+    PageComponent,
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
