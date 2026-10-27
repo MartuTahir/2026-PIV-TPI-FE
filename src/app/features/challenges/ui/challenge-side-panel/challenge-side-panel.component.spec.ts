@@ -246,6 +246,20 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).toContain('Profesor X');
   });
 
+  it('reads each version threshold against its own score scale, not as a percentage', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
+    fixture.componentRef.setInput('versions', [
+      { ...mockVersions[0], approvalThreshold: 6, settings: { maxScore: 10 } },
+    ] as ChallengeVersion[]);
+    await fixture.whenStable();
+
+    const values = [...element.querySelectorAll('.snapshot-value')].map(value =>
+      value.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(values).toContain('6 / 10');
+    expect(element.textContent).not.toContain('6%');
+  });
+
   it('renders spinner when versions are loading', async () => {
     fixture.componentRef.setInput('activeTab', 'history');
     fixture.componentRef.setInput('versionsLoading', true);
