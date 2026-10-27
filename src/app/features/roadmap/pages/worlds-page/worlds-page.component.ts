@@ -274,8 +274,8 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (student() && !roadmapChoicesResource.isLoading() && roadmapChoices().length === 0) {
       <generic-empty-state
-        [title]="'courses.general.noRoadmapTitle' | t"
-        [description]="'courses.general.noRoadmapDescription' | t"
+        [title]="'courseEditor.noRoadmapTitle' | t"
+        [description]="'courseEditor.noRoadmapDescription' | t"
       >
         <a action genericButton variant="primary" size="sm" [routerLink]="courseLink()">
           {{ 'worldsPage.backToClasses' | t }}

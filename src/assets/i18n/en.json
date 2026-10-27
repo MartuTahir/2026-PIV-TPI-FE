@@ -15593,7 +15593,8 @@
         "forbidden": "You don't have permission to manage groups in this course.",
         "notFound": "The course, group or student is no longer available.",
         "conflict": "There's already an active group with that name.",
-        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again."
+        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again.",
+        "hasMembers": "This group has {{ n }} student(s) assigned. Move them to another group before deleting it."
       },
       "singleGroupBadge": "Viewing group",
       "edit": "Edit group",
