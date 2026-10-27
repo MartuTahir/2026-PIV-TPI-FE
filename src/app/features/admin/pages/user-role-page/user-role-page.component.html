@@ -51,6 +51,6 @@
     [class.submit]="!embedded()"
     (click)="submit()"
   >
-    {{ loading() ? 'Guardando…' : 'Guardar rol' }}
+    {{ (loading() ? 'common.actions.saving' : 'admin.userRole.save') | t }}
   </generic-button>
 </ng-template>
