@@ -12,12 +12,12 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -76,6 +76,7 @@ export class CourseAiPanelComponent {
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
@@ -416,7 +417,7 @@ export class CourseAiPanelComponent {
     if (!iso || Number.isNaN(Date.parse(iso))) {
       return '';
     }
-    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+    return this.regionalFormat.dateTime(iso);
   }
 
   /** Deployment id of the picked model, registering it when it is only discovered. */

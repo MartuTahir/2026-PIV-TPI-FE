@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +27,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -113,6 +113,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   private readonly corrections = inject(GoldenSetCorrectionService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -355,9 +356,9 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
     return formatScore(value, this.i18n.locale());
   }
 
-  /** @param value an ISO date @returns it in the active language, or a dash */
+  /** @param value an ISO instant @returns it with the configured regional format, or a dash */
   date(value: string | undefined): string {
-    return value ? formatDate(value, 'short', this.i18n.locale()) : '—';
+    return value ? this.regionalFormat.dateTime(value) : '—';
   }
 
   /** @param row a metrics row @returns whether its score can be reviewed */

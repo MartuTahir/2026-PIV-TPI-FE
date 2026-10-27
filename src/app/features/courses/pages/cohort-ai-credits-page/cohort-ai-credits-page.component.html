@@ -61,8 +61,7 @@
         @if (displayed(); as data) {
           <p class="updated">
             {{
-              'courseAiCredits.summary.updated'
-                | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+              'courseAiCredits.summary.updated' | t: { date: (data.asOf | localDay: 'UTC') ?? '' }
             }}
           </p>
         }

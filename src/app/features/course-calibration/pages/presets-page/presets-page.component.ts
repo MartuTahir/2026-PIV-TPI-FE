@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +22,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -70,6 +70,7 @@ export class PresetsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly presets = inject(EvaluationPresetsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -209,8 +210,8 @@ export class PresetsPageComponent {
       });
   }
 
-  /** @param iso instant @returns the date in the active language */
+  /** @param iso instant @returns the calendar day with the configured regional format */
   date(iso: string): string {
-    return formatDate(iso, 'shortDate', this.i18n.locale());
+    return this.regionalFormat.date(iso);
   }
 }

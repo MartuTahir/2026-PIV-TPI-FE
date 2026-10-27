@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericBadge, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CreditPhysicalUsage } from '../../data-access/ai-credit.models';
 
@@ -23,27 +24,13 @@ export class CreditTokenUsageComponent {
    */
   readonly simple = input(false);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly labelPrefix = computed(() => (this.simple() ? 'aiCredits.usage.' : 'aiCredits.tokens.'));
   readonly period = computed(() => {
     const { from, to } = this.usage();
     if (!this.simple()) return this.i18n.t('aiCredits.tokens.period', { from, to });
     // The reported days are UTC calendar dates: format them in UTC so they never shift a day.
-    const format = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      timeZone: 'UTC',
-    });
-    // Some locales (es-AR) ignore '2-digit' for the day, so each part is padded explicitly.
-    const day = (value: string): string => {
-      const date = new Date(`${value}T00:00:00Z`);
-      if (Number.isNaN(date.getTime())) return value;
-      return format
-        .formatToParts(date)
-        .map(part =>
-          part.type === 'day' || part.type === 'month' ? part.value.padStart(2, '0') : part.value,
-        )
-        .join('');
-    };
+    const day = (value: string): string => this.regionalFormat.date(value, 'UTC');
     return this.i18n.t('aiCredits.usage.period', { from: day(from), to: day(to) });
   });
   readonly metrics = computed(() => {

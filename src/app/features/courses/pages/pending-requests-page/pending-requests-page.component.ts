@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Observable, finalize } from 'rxjs';
 
@@ -12,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AppDateTimePipe } from '../../../../core/format';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
@@ -32,7 +32,7 @@ import {
   selector: 'app-pending-requests-page',
   standalone: true,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     EnrollmentDecisionModalComponent,
     GenericBadge,
     GenericButton,
@@ -118,8 +118,7 @@ import {
                       'courses.enrollments.requestedAt'
                         | t
                           : {
-                              date:
-                                (request.createdAt | date: 'short' : undefined : locale()) ?? '',
+                              date: request.createdAt | appDateTime,
                             }
                     }}
                   </span>

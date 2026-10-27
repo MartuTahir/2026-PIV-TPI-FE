@@ -17,6 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
@@ -527,6 +528,7 @@ export class CourseListPageComponent {
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
   private readonly studentStatsService = inject(CourseStudentStatsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly surveysService = inject(SurveysService);
@@ -596,6 +598,7 @@ export class CourseListPageComponent {
         undefined,
         currentUser,
         this.i18n.locale(),
+        this.regionalFormat,
       );
     });
   });

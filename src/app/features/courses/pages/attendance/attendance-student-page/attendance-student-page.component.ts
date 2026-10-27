@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -297,6 +298,7 @@ export class AttendanceStudentPageComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly cohortId = input<string>();
 
@@ -415,11 +417,7 @@ export class AttendanceStudentPageComponent {
   }
 
   private classHeader(item: AttendanceClass): string {
-    const [year, month, day] = item.classDate.split('-').map(Number);
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    const date = this.regionalFormat.date(item.classDate, 'UTC');
     // A QR class without a label of the professor is labelled "QR", which the type column already says.
     const label = item.method === 'QR' && item.label === 'QR' ? '' : item.label;
     return label ? `${date} · ${label}` : date;
