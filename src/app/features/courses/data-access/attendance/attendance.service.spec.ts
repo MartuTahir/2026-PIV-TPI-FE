@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { DEFAULT_ALERT_RULES } from './attendance.models';
 import { AttendanceService } from './attendance.service';
@@ -12,38 +12,52 @@ class HttpStub {
   resourceUrls: (string | undefined)[] = [];
   resourceContexts: (HttpContext | undefined)[] = [];
   captured: { method: string; endpoint: string; body?: unknown }[] = [];
+  /** Whether each request skipped the global toast, by URL. */
+  readonly quiet = new Map<string, boolean>();
+
+  private note(url: string, context: HttpContext | undefined): void {
+    this.quiet.set(url, context?.get(SKIP_ERROR_TOAST) === true);
+  }
 
   resource<T>(
     urlFn: () => string | HttpResourceRequest | undefined,
   ): HttpResourceRef<T | undefined> {
     const request = urlFn();
-    this.resourceUrls.push(typeof request === 'object' ? request.url : request);
-    this.resourceContexts.push(typeof request === 'object' ? request.context : undefined);
+    const url = typeof request === 'object' ? request.url : request;
+    const context = typeof request === 'object' ? request.context : undefined;
+    this.resourceUrls.push(url);
+    this.resourceContexts.push(context);
+    if (url) this.note(url, context);
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.captured.push({ method: 'GET', endpoint });
+    this.note(endpoint, options?.context);
     return of([] as T);
   }
 
-  post<T>(endpoint: string, body: unknown): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.captured.push({ method: 'POST', endpoint, body });
+    this.note(endpoint, options?.context);
     return of({} as T);
   }
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.captured.push({ method: 'PUT', endpoint, body });
+    this.note(endpoint, options?.context);
     return of({} as T);
   }
 
-  patch<T>(endpoint: string, body: unknown): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.captured.push({ method: 'PATCH', endpoint, body });
+    this.note(endpoint, options?.context);
     return of({} as T);
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.captured.push({ method: 'DELETE', endpoint });
+    this.note(endpoint, options?.context);
     return of(undefined as T);
   }
 }
@@ -137,11 +151,13 @@ describe('AttendanceService', () => {
   });
 
   it('reads the history of the student and the ranking of the cohort', () => {
-    service.myHistory(() => 'cohort-1');
+    service.myHistory(() => 'cohort-1', { quiet: true });
     service.ranking(() => 'cohort-1');
     service.ranking(() => undefined);
 
     expect(http.resourceUrls).toEqual([`${base}/me`, `${base}/ranking`, undefined]);
+    // The student's progress page, its attendance page and the home row show their own error.
+    expect(http.quiet.get(`${base}/me`)).toBe(true);
   });
 
   it('closes and reopens a QR class and asks for its code', () => {
