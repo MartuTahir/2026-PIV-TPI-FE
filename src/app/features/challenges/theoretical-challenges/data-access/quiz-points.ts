@@ -1,4 +1,4 @@
-import { formatCents } from './grade-scale';
+import { formatCents, GradeScale } from './grade-scale';
 
 /**
  * Points of one question of a quiz being composed: what the professor sees in its field and
@@ -32,10 +32,43 @@ const fixedCents = (raw: string): number => {
   return cents > 0 ? cents : 0;
 };
 
+/** Most the points of a quiz may drift from the full score: 0,05, in cents. */
+const MAX_SUM_TOLERANCE_CENTS = 5;
+
+/** The full score the tolerance is measured on, in cents. */
+const FULL_SCORE_CENTS = 10000;
+
 /**
- * Splits what the fixed questions leave of the full score between the automatic ones, in
- * equal parts; the leftover cents go to the first ones so the total is exact. Fixed values
- * are never touched. With nothing left, the automatic questions get 0 and the quiz reports it.
+ * How far the points of N questions may stay from the full score, in cents on 100: 0,005 per
+ * question up to 0,05. Whole cents only, so N/2 cents become floor(N/2).
+ * @param questions how many questions the quiz has
+ * @returns the tolerance in cents on 100
+ */
+export const sumToleranceCents = (questions: number): number =>
+  Math.min(Math.floor(questions / 2), MAX_SUM_TOLERANCE_CENTS);
+
+/**
+ * Whether the points add up to the full score within the tolerance the backend accepts, which
+ * then normalises the grade. Compared on 100 in whole cents, so no float drift.
+ * @param totalCents the sum of the points, in cents of the scale
+ * @param fullScoreCents the full score, in cents of the scale
+ * @param questions how many questions the quiz has
+ * @param scale the scale the points are typed in
+ * @returns true when the difference is within the tolerance
+ */
+export const isWithinSumTolerance = (
+  totalCents: number,
+  fullScoreCents: number,
+  questions: number,
+  scale: GradeScale,
+): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
+
+/**
+ * Splits what the fixed questions leave of the full score between the automatic ones, each one
+ * getting the same amount rounded to the cent. The total is not forced to the full score: the
+ * rounding can leave it a cent or two off, which the tolerance accepts (33,33 x 3 is 99,99).
+ * Fixed values are never touched. With nothing left, the automatic questions get 0 and the quiz
+ * reports it.
  * @param entries the questions, in order
  * @param fullScore the full score of the quiz, in cents
  * @param locale the locale the filled-in points are written in
@@ -53,12 +86,20 @@ export function rebalancePoints<T extends QuizPointsEntry>(
     0,
   );
   const pool = Math.max(0, fullScore - fixed);
+  // Half up, in whole cents: (2 x pool + automatic) / (2 x automatic), rounded down.
+  const share = Math.floor((2 * pool + automatic) / (2 * automatic));
+  // With many questions the equal rounded shares can drift past what the backend accepts (22 x 4,55);
+  // only then the leftover cents are handed out one by one so the total stays exact.
+  const allowedDrift = Math.floor(
+    (fullScore * sumToleranceCents(entries.length)) / FULL_SCORE_CENTS,
+  );
+  const spread = Math.abs(share * automatic - pool) > allowedDrift;
   const base = Math.floor(pool / automatic);
   let leftover = pool - base * automatic;
   return entries.map(entry => {
     if (entry.locked) return entry;
-    const cents = base + (leftover > 0 ? 1 : 0);
-    if (leftover > 0) leftover--;
+    const cents = spread ? base + (leftover > 0 ? 1 : 0) : share;
+    if (spread && leftover > 0) leftover--;
     return { ...entry, pointsInput: formatCents(cents, locale) };
   });
 }

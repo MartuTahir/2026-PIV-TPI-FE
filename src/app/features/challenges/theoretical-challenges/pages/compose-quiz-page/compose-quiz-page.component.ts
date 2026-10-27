@@ -80,7 +80,12 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { POINTS_PATTERN, rebalancePoints, toCents } from '../../data-access/quiz-points';
+import {
+  isWithinSumTolerance,
+  POINTS_PATTERN,
+  rebalancePoints,
+  toCents,
+} from '../../data-access/quiz-points';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -659,6 +664,15 @@ export class ComposeQuizPageComponent {
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  /** Whether the points add up to the full score within the tolerance the backend accepts. */
+  readonly sumWithinTolerance = computed(() =>
+    isWithinSumTolerance(
+      this.totalCents(),
+      this.fullScore(),
+      this.selected().length,
+      this.gradeScale(),
+    ),
+  );
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {
@@ -708,6 +722,7 @@ export class ComposeQuizPageComponent {
         };
       }
     }
+    if (this.sumWithinTolerance()) return null;
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
@@ -717,8 +732,7 @@ export class ComposeQuizPageComponent {
         position: firstFixed,
       };
     }
-    if (this.totalCents() > this.fullScore()) return this.pointsOverProblem(firstFixed);
-    return null;
+    return this.pointsOverProblem(firstFixed);
   });
 
   /** The problem of the points passing the full score, pointing at the first fixed question. */
@@ -1004,10 +1018,14 @@ export class ComposeQuizPageComponent {
 
   /** The professor typed the points of a question: they stay fixed while the rest adjusts. */
   setSelectionPoints(key: string, value: string): void {
-    this.updateSelections(list =>
-      list.map(selection =>
-        selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
-      ),
+    // A text that is not a value yet ("40,", "") fixes nothing: the others keep the split of the
+    // last value instead of jumping on every keystroke.
+    this.updateSelections(
+      list =>
+        list.map(selection =>
+          selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
+        ),
+      pointsProblem(value) === null,
     );
   }
 
@@ -1532,11 +1550,15 @@ export class ComposeQuizPageComponent {
     ]);
   }
 
-  /** Changes the quiz and splits the points again, so they keep adding up to the full score. */
-  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[]): void {
-    this.selected.update(list =>
-      rebalancePoints(change(list), this.fullScore(), this.i18n.locale()),
-    );
+  /**
+   * Changes the quiz and splits the points again, so the automatic ones keep adding up to the
+   * full score. `split` is false when the change leaves the points as they are.
+   */
+  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[], split = true): void {
+    this.selected.update(list => {
+      const next = change(list);
+      return split ? rebalancePoints(next, this.fullScore(), this.i18n.locale()) : next;
+    });
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {

@@ -556,7 +556,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.canSave()).toBe(true);
 
       page.removeSelection('bank-20');
@@ -575,7 +575,76 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.questionRows()[0].locked).toBe(true);
 
       page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+    });
+
+    it('keeps a fixed score on screen while the others absorb the difference, through each edit', async () => {
+      const fourthQuestion: TheoryItemSummary = {
+        ...firstQuestion,
+        itemId: 5,
+        itemVersionId: 50,
+        statement: 'Dijkstra no admite pesos negativos.',
+        type: 'TRUE_FALSE',
+      };
+      await start([firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]);
+      for (const item of [firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]) {
+        page.addItem(item);
+      }
+      expect(points()).toEqual(['25,00', '25,00', '25,00', '25,00']);
+
+      // Typing "40" goes through "4"; the value that counts is the one the professor ends with.
+      page.setSelectionPoints('bank-10', '4');
+      page.setSelectionPoints('bank-10', '40');
+      expect(page.questionRows()[0].pointsInput).toBe('40');
+      expect(points()).toEqual(['40', '20,00', '20,00', '20,00']);
+
+      // An incomplete decimal ("40,") is not a value yet: the others keep their split.
+      page.setSelectionPoints('bank-10', '40,');
+      expect(points()).toEqual(['40,', '20,00', '20,00', '20,00']);
+      page.setSelectionPoints('bank-10', '40,5');
+      expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
+
+      // Editing the fixed score moves only the others; 35 + 3 x 21,67 is 100,01, inside the tolerance.
+      page.setSelectionPoints('bank-10', '35');
+      expect(points()).toEqual(['35', '21,67', '21,67', '21,67']);
+
+      // Removing a question keeps the fixed score as well.
+      page.removeSelection('bank-50');
+      expect(points()).toEqual(['35', '32,50', '32,50']);
+
+      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, which is accepted.
+      page.toggleLock('bank-10');
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.totalLabel()).toBe('99,99');
+      expect(page.canSave()).toBe(true);
+
+      // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
+      page.setSelectionPoints('bank-10', '70');
+      page.splitPointsEvenly();
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.questionRows().every(row => !row.locked)).toBe(true);
+    });
+
+    it('accepts a sum within the tolerance of the full score and refuses one outside it', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      page.setSelectionPoints('bank-10', '33,33');
+      page.setSelectionPoints('bank-20', '33,33');
+      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(page.canSave()).toBe(true);
+
+      // 3 questions tolerate a cent: 99,96 and 99,98 are refused, 99,99 is accepted.
+      page.setSelectionPoints('bank-40', '33,30');
+      expect(page.canSave()).toBe(false);
+      expect(page.problem()?.text).toContain('Faltan');
+      page.setSelectionPoints('bank-40', '33,32');
+      expect(page.canSave()).toBe(false);
+      page.setSelectionPoints('bank-40', '33,33');
+      expect(page.totalLabel()).toBe('99,99');
+      expect(page.sumWithinTolerance()).toBe(true);
+      expect(page.canSave()).toBe(true);
     });
 
     it('gives every question the same score again when asked to split evenly', async () => {
