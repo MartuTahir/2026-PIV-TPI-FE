@@ -102,3 +102,10 @@
   gap: var(--space-2);
   min-width: 0;
 }
+
+/* A general item carries its row picker under the tile, so the row reads as part of the item. */
+.entry {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}

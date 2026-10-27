@@ -21135,7 +21135,9 @@
       "stale": "Seus dados estão desatualizados. Toque em «tentar novamente» para atualizá-los e poder equipar.",
       "equip": "Equipar ({{ count }})",
       "saveTeam": "Salvar equipe",
-      "saving": "Salvando..."
+      "saving": "Salvando...",
+      "rowOf": "Fileira de {{ item }}",
+      "rowHint": "Um item geral só vale nos desafios da fileira onde você o equipa: escolha Práticos ou Teóricos."
     },
     "equipErrorTitle": "Não foi possível equipar",
     "equipSomeGone": "Alguma unidade não estava mais disponível (por exemplo, está em uso em um desafio) e não foi equipada. O restante foi salvo.",

@@ -278,6 +278,23 @@ describe('equip layout', () => {
       ]);
     });
 
+    it('puts a unit in the row the student chose, or in the other one when it is full', () => {
+      const fullPractical = ['p1', 'p2', 'p3'].map(instanceId => ({
+        instanceId,
+        scope: 'PRACTICAL_ONLY' as const,
+      }));
+
+      expect(
+        selectionWithRows([{ instanceId: 'g1', scope: 'ALL', preferred: 'THEORETICAL' }]),
+      ).toEqual([{ itemInstanceId: 'g1', row: 'THEORETICAL' }]);
+      expect(
+        selectionWithRows([
+          ...fullPractical,
+          { instanceId: 'g1', scope: 'ALL', preferred: 'PRACTICAL' },
+        ])?.at(-1),
+      ).toEqual({ itemInstanceId: 'g1', row: 'THEORETICAL' });
+    });
+
     it('answers null when the units do not fit the backpack', () => {
       const units = Array.from({ length: 7 }, (_, i) => ({
         instanceId: `g${i}`,

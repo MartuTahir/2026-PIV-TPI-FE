@@ -21135,7 +21135,9 @@
       "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
       "equip": "Equip ({{ count }})",
       "saveTeam": "Save team",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "rowOf": "Row of {{ item }}",
+      "rowHint": "A general item only works in the challenges of the row you equip it in: pick Practical or Theoretical."
     },
     "equipErrorTitle": "Could not equip",
     "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",

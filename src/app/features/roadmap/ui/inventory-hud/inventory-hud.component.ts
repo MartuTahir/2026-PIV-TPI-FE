@@ -13,8 +13,11 @@ import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
+import { rowsOf, type BagRow } from '../../../accounting/data-access/equip-layout';
 import {
+  canMoveTo,
   canPickMore,
+  chooseRow,
   differsFrom,
   dropUnit,
   equippableStacks,
@@ -22,19 +25,30 @@ import {
   equippedStrays,
   fitsFilter,
   isBackpackFull,
+  movesSomething,
   pickedUnits,
   pressRemoves,
   pressStack,
   sameSelection,
+  sharedRow,
+  teamRows,
   type EquipmentFilter,
   type EquipmentSelection,
+  type RowChoices,
 } from '../../data-access/inventory/inventory-equipment';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { InventoryBoardComponent } from '../inventory-board/inventory-board.component';
 import {
   InventoryDockComponent,
   type ChosenStack,
+  type RowMove,
 } from '../inventory-dock/inventory-dock.component';
+
+/** What the student asked to equip: the whole selection and the rows they chose here. */
+export interface EquipRequest {
+  readonly ids: readonly string[];
+  readonly choices: RowChoices;
+}
 
 /**
  * Inventory HUD (T-40.3): the backpack of the student and the team they equip from it.
@@ -82,11 +96,21 @@ export class InventoryHudComponent {
   /** Dictionary key of the reason the last save failed, or `null`. */
   readonly equipError = input<string | null>(null);
 
+  /**
+   * Row Accounting keeps for each equipped instance (`equipped_row`). The Roadmap read does not
+   * carry it, so the page reads it from Accounting; while it is unknown the team shows the rows
+   * a save would give.
+   */
+  readonly rows = input<ReadonlyMap<string, BagRow>>(new Map());
+
   /** Re-read the inventory, offered inside the stale notice. */
   readonly refresh = output<void>();
 
-  /** The student asked to equip exactly these instances: the whole selection, not a change. */
-  readonly equip = output<readonly string[]>();
+  /**
+   * The student asked to equip exactly these instances, the whole selection and not a change,
+   * with the rows they chose for the items they moved.
+   */
+  readonly equip = output<EquipRequest>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -114,6 +138,20 @@ export class InventoryHudComponent {
     source: () => ({ equipped: this.equipped(), saves: this.savesEnded() }),
     computation: source => source.equipped,
   });
+
+  /** Rows the student chose here; they start again with the selection. */
+  protected readonly choices = linkedSignal<
+    { equipped: EquipmentSelection; saves: number },
+    RowChoices
+  >({
+    source: () => ({ equipped: this.equipped(), saves: this.savesEnded() }),
+    computation: () => new Map(),
+  });
+
+  /** Row each picked unit would be saved in; empty when the team does not fit. */
+  private readonly placement = computed(
+    () => teamRows(this.stacks(), this.selection(), this.rows(), this.choices()) ?? new Map(),
+  );
 
   /** Out-of-date data cannot be the base of a save: the whole selection would replace the real one. */
   protected readonly locked = computed(() => this.view().stale);
@@ -164,7 +202,7 @@ export class InventoryHudComponent {
    */
   protected readonly chosen = computed<ChosenStack[]>(() =>
     [...this.stacks(), ...this.strays()]
-      .map(stack => ({ stack, count: pickedUnits(stack, this.selection()) }))
+      .map(stack => this.entryOf(stack))
       .filter(entry => entry.count > 0),
   );
 
@@ -176,7 +214,11 @@ export class InventoryHudComponent {
     this.stacks().reduce((sum, stack) => sum + pickedUnits(stack, this.selection()), 0),
   );
 
-  protected readonly dirty = computed(() => differsFrom(this.selection(), this.equipped()));
+  protected readonly dirty = computed(
+    () =>
+      differsFrom(this.selection(), this.equipped()) ||
+      movesSomething(this.selection(), this.rows(), this.choices()),
+  );
 
   protected readonly hasItems = computed(() => this.stacks().length > 0);
 
@@ -204,8 +246,34 @@ export class InventoryHudComponent {
     this.selection.set(dropUnit(stack, this.selection()));
   }
 
+  protected move({ stack, row }: RowMove): void {
+    if (this.locked() || this.saving()) return;
+    if (!canMoveTo(stack, this.selection(), this.placement(), row)) return;
+    this.choices.set(chooseRow(stack, this.selection(), this.choices(), row));
+  }
+
   protected save(): void {
     if (this.locked() || this.saving() || !this.dirty()) return;
-    this.equip.emit([...this.selection()]);
+    this.equip.emit({ ids: [...this.selection()], choices: this.choices() });
+  }
+
+  /**
+   * An item of the team with its picked units and the row they are in. A general item, which
+   * fits two rows, also gets the rows it can move to.
+   */
+  private entryOf(stack: AccountingItem): ChosenStack {
+    const rows = rowsOf(stack.scope);
+    return {
+      stack,
+      count: pickedUnits(stack, this.selection()),
+      row: sharedRow(stack, this.selection(), this.placement()),
+      moves:
+        rows.length > 1
+          ? rows.map(row => ({
+              row,
+              allowed: canMoveTo(stack, this.selection(), this.placement(), row),
+            }))
+          : [],
+    };
   }
 }

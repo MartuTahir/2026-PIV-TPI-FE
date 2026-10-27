@@ -109,6 +109,8 @@ describe('MyInventoryPageComponent', () => {
   let saves: { courseId: string; itemInstanceIds: string[]; items: BackendEquipSelectionItem[] }[];
   let freshAnswer: Observable<BackendInventory>;
   let freshReads: string[];
+  /** What Accounting answers to the read of the rows (its own inventory). */
+  let rowsAnswer: Observable<BackendInventory>;
 
   beforeEach(async () => {
     port = new StubPort();
@@ -120,6 +122,7 @@ describe('MyInventoryPageComponent', () => {
     saves = [];
     freshAnswer = of({ items: backendItems(view()) });
     freshReads = [];
+    rowsAnswer = of({ items: backendItems(view()) });
     queryParams = new BehaviorSubject(convertToParamMap({ course: ROUTED_COURSE_ID }));
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
@@ -141,6 +144,10 @@ describe('MyInventoryPageComponent', () => {
                   return accountAnswer;
                 },
               }),
+            myItemsResource: (
+              courseId: () => string | undefined,
+            ): ResourceRef<BackendInventory | undefined> =>
+              rxResource({ params: courseId, stream: () => rowsAnswer }),
             getMyItems: (courseId: string): Observable<BackendInventory> => {
               freshReads.push(courseId);
               return freshAnswer;

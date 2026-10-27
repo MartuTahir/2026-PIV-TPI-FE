@@ -1,27 +1,55 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericSegmented,
+  type GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ITEM_SCOPE_SECTIONS,
+  sectionOfScope,
   type AccountingItem,
   type ItemScopeSection,
 } from '../../../accounting/data-access/accounting.models';
+import { scopeOfRow, type BagRow } from '../../../accounting/data-access/equip-layout';
 import { AccountingItemSlotComponent } from '../../../accounting/ui/accounting-item-slot/accounting-item-slot.component';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { LivesComponent } from '../lives/lives.component';
+
+/** A row an item of the team can be moved to, and whether it has room for it. */
+export interface RowOption {
+  readonly row: BagRow;
+  readonly allowed: boolean;
+}
 
 /** An item of the team with the units of it that are picked. */
 export interface ChosenStack {
   readonly stack: AccountingItem;
   readonly count: number;
+  /** Row its picked units are in; `null` when they are split or unknown. */
+  readonly row?: BagRow | null;
+  /** Rows a general item can be moved to; empty for an item with a single row. */
+  readonly moves?: readonly RowOption[];
+}
+
+/** The student asked to move the picked units of an item to a row. */
+export interface RowMove {
+  readonly stack: AccountingItem;
+  readonly row: BagRow;
+}
+
+/** An item of the team as the dock draws it: with the options of its row picker, if any. */
+export interface TeamEntry extends ChosenStack {
+  readonly rowOptions: GenericSegmentedOption[];
 }
 
 /** The items of the team that apply to one kind of challenge, and how many units that makes. */
 export interface TeamGroup {
   readonly section: ItemScopeSection;
-  readonly entries: readonly ChosenStack[];
+  readonly entries: readonly TeamEntry[];
   readonly units: number;
 }
 
@@ -34,7 +62,14 @@ export interface TeamGroup {
 @Component({
   selector: 'app-inventory-dock',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccountingItemSlotComponent, GenericBadge, GenericButton, LivesComponent, TPipe],
+  imports: [
+    AccountingItemSlotComponent,
+    GenericBadge,
+    GenericButton,
+    GenericSegmented,
+    LivesComponent,
+    TPipe,
+  ],
   templateUrl: './inventory-dock.component.html',
   styleUrl: './inventory-dock.component.css',
 })
@@ -65,6 +100,9 @@ export class InventoryDockComponent {
   /** The student pressed an item of the team to take a unit out. */
   readonly dropped = output<AccountingItem>();
 
+  /** The student chose another row for a general item of the team. */
+  readonly moved = output<RowMove>();
+
   /** The student pressed the equip button. */
   readonly equip = output<void>();
 
@@ -76,10 +114,39 @@ export class InventoryDockComponent {
    */
   protected readonly groups = computed<TeamGroup[]>(() =>
     ITEM_SCOPE_SECTIONS.map(section => {
-      const entries = this.chosen().filter(entry => entry.stack.scope === section.scope);
+      const entries = this.chosen()
+        .filter(entry => entry.stack.scope === section.scope)
+        .map(entry => ({ ...entry, rowOptions: this.rowOptions(entry) }));
       return { section, entries, units: entries.reduce((sum, entry) => sum + entry.count, 0) };
     }).filter(group => group.entries.length > 0),
   );
+
+  /** True when some item of the team can be moved between rows, so the dock explains why. */
+  protected readonly hasMoves = computed(() =>
+    this.chosen().some(entry => (entry.moves?.length ?? 0) > 0),
+  );
+
+  protected pressRow(stack: AccountingItem, value: string): void {
+    const option = this.chosen()
+      .find(entry => entry.stack.id === stack.id)
+      ?.moves?.find(move => move.row === value);
+    if (option?.allowed && !this.saving() && !this.locked()) {
+      this.moved.emit({ stack, row: option.row });
+    }
+  }
+
+  /**
+   * Options of the row picker of a general item, named like the sections of the backpack
+   * (Prácticos, Teóricos). A row without room for its units is offered but disabled.
+   */
+  private rowOptions(entry: ChosenStack): GenericSegmentedOption[] {
+    this.i18n.lang();
+    return (entry.moves ?? []).map(move => ({
+      value: move.row,
+      label: this.i18n.t(sectionOfScope(scopeOfRow(move.row)).labelKey),
+      disabled: !move.allowed && move.row !== entry.row,
+    }));
+  }
 
   /** Every unit listed in the team, including equipped ones the backpack cannot list. */
   protected readonly teamUnits = computed(() =>

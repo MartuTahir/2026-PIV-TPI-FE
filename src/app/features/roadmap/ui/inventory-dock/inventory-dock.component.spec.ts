@@ -1,8 +1,12 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InventoryDockComponent, type ChosenStack } from './inventory-dock.component';
+import { GenericSegmented } from '@2026-p4-fe/ui';
+
+import { InventoryDockComponent, type ChosenStack, type RowMove } from './inventory-dock.component';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
@@ -172,5 +176,58 @@ describe('InventoryDockComponent', () => {
 
   it('says the team is full when no other unit fits', () => {
     expect(root(render({ full: true })).textContent).toContain('Tu equipo está lleno');
+  });
+
+  describe('row of a general item', () => {
+    const general = stacks.find(stack => stack.scope === 'ALL');
+    const moves = (theoretical: boolean): ChosenStack['moves'] => [
+      { row: 'PRACTICAL', allowed: true },
+      { row: 'THEORETICAL', allowed: theoretical },
+    ];
+    const picker = (fixture: ComponentFixture<InventoryDockComponent>): DebugElement | undefined =>
+      fixture.debugElement.query(By.directive(GenericSegmented)) ?? undefined;
+
+    it('shows Prácticos and Teóricos with the row it is in, and explains it', () => {
+      if (!general) throw new Error('the seed has no general item');
+      const fixture = render({
+        chosen: [{ stack: general, count: 1, row: 'PRACTICAL', moves: moves(true) }],
+        total: 1,
+      });
+      const segmented = picker(fixture)?.componentInstance as GenericSegmented | undefined;
+
+      expect(segmented?.options().map(option => option.label)).toEqual(['Prácticos', 'Teóricos']);
+      expect(segmented?.value()).toBe('PRACTICAL');
+      expect(root(fixture).textContent).toContain('Un ítem general sirve solo en los desafíos');
+    });
+
+    it('asks to move the item, and disables a row without room', () => {
+      if (!general) throw new Error('the seed has no general item');
+      const fixture = render({
+        chosen: [{ stack: general, count: 1, row: 'PRACTICAL', moves: moves(false) }],
+        total: 1,
+      });
+      const emitted: RowMove[] = [];
+      fixture.componentInstance.moved.subscribe(move => emitted.push(move));
+      const segmented = picker(fixture);
+
+      expect((segmented?.componentInstance as GenericSegmented).options()[1].disabled).toBe(true);
+      segmented?.triggerEventHandler('valueChange', 'THEORETICAL');
+      expect(emitted).toEqual([]);
+
+      fixture.componentRef.setInput('chosen', [
+        { stack: general, count: 1, row: 'PRACTICAL', moves: moves(true) },
+      ]);
+      fixture.detectChanges();
+      picker(fixture)?.triggerEventHandler('valueChange', 'THEORETICAL');
+      expect(emitted).toEqual([{ stack: general, row: 'THEORETICAL' }]);
+    });
+
+    it('has no row picker for an item with a single row', () => {
+      const scoped = stacks.find(stack => stack.scope !== 'ALL');
+      if (!scoped) throw new Error('the seed has no scoped item');
+      const fixture = render({ chosen: [{ stack: scoped, count: 1, moves: [] }], total: 1 });
+
+      expect(picker(fixture)).toBeUndefined();
+    });
   });
 });

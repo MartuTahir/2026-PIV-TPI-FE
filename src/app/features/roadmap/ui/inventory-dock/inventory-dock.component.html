@@ -51,18 +51,31 @@
         </div>
         <ul class="team" [class.saving]="saving()" [attr.inert]="saving() ? '' : null">
           @for (entry of group.entries; track entry.stack.id) {
-            <li>
+            <li class="entry">
               <app-accounting-item-slot
                 [item]="entry.stack"
                 [quantity]="entry.count"
                 (picked)="dropped.emit(entry.stack)"
               />
+              @if (entry.rowOptions.length > 0) {
+                <generic-segmented
+                  class="row-picker"
+                  size="sm"
+                  [label]="'inventoryRm.dock.rowOf' | t: { item: entry.stack.name }"
+                  [options]="entry.rowOptions"
+                  [value]="entry.row ?? ''"
+                  (valueChange)="pressRow(entry.stack, $event)"
+                />
+              }
             </li>
           }
         </ul>
       </div>
     }
     <p class="note ui-font">{{ 'inventoryRm.dock.teamHint' | t }}</p>
+    @if (hasMoves()) {
+      <p class="note ui-font">{{ 'inventoryRm.dock.rowHint' | t }}</p>
+    }
   } @else {
     <p class="note ui-font">{{ 'inventoryRm.dock.teamEmpty' | t }}</p>
   }

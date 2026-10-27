@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -19,6 +20,8 @@ import {
   equipmentSaveErrorKey,
 } from '../../../accounting/data-access/accounting-error';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import type { BackendEquipSelectionItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { BAG_ROWS, type BagRow } from '../../../accounting/data-access/equip-layout';
 import { roadmapFailureStatus } from '../../data-access/load-failure';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import {
@@ -31,7 +34,21 @@ import {
   inventoryErrorKindFor,
 } from '../../data-access/inventory/inventory-error';
 import { INVENTORY_ERROR_COPY } from '../../ui/inventory-hud/inventory-error-copy';
-import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
+import {
+  InventoryHudComponent,
+  type EquipRequest,
+} from '../../ui/inventory-hud/inventory-hud.component';
+
+/** Row of each instance of a selection, leaving out a row this screen does not know. */
+function rowsOfSelection(
+  items: readonly { itemInstanceId: string; row: BackendEquipSelectionItem['row'] | null }[],
+): ReadonlyMap<string, BagRow> {
+  return new Map(
+    items.flatMap(item =>
+      item.row && BAG_ROWS.includes(item.row) ? [[item.itemInstanceId, item.row] as const] : [],
+    ),
+  );
+}
 
 /**
  * Student inventory screen (T-40.3, HU-40). Container: owns the port call and
@@ -122,6 +139,26 @@ export class MyInventoryPageComponent {
     return typeof max === 'number' && Number.isInteger(max) && max > 0 ? max : null;
   });
 
+  /**
+   * The own inventory in Accounting, only for the row of each equipped unit: the Roadmap read does
+   * not carry it. Its failure is not shown either: the team then shows the rows a save would give.
+   */
+  private readonly accountingItems = this.accounting.myItemsResource(() =>
+    this.blocked() ? undefined : this.courseId(),
+  );
+
+  /** Row Accounting keeps for each equipped unit; a save sets it from what Accounting answers. */
+  protected readonly rows = linkedSignal(() => {
+    const items = this.accountingItems.hasValue()
+      ? (this.accountingItems.value()?.items ?? [])
+      : [];
+    return rowsOfSelection(
+      items
+        .filter(item => item.status === 'EQUIPPED')
+        .map(item => ({ itemInstanceId: item.itemInstanceId, row: item.equippedRow ?? null })),
+    );
+  });
+
   private readonly _saving = signal(false);
   private readonly _equipError = signal<string | null>(null);
 
@@ -138,6 +175,7 @@ export class MyInventoryPageComponent {
 
   protected load(): void {
     this.inventory.reload();
+    this.accountingItems.reload();
   }
 
   /**
@@ -146,19 +184,19 @@ export class MyInventoryPageComponent {
    * message and stay as Accounting has them; a failed save is never retried here, the student
    * decides.
    */
-  protected equip(itemInstanceIds: readonly string[]): void {
+  protected equip({ ids, choices }: EquipRequest): void {
     const courseId = this.courseId();
     const view = this.view();
     if (!courseId || this.blocked() || !view || this._saving()) return;
     const shown = equippedIds(view.items);
-    const selection = new Set(itemInstanceIds);
+    const selection = new Set(ids);
     this._saving.set(true);
     this._equipError.set(null);
     this.accounting
       .getMyItems(courseId)
       .pipe(
         switchMap(fresh => {
-          const next = onTopOfEquipped(fresh.items, shown, selection);
+          const next = onTopOfEquipped(fresh.items, shown, selection, choices);
           return next.fits
             ? this.accounting
                 .replaceMyEquipment(courseId, next.items)
@@ -190,6 +228,7 @@ export class MyInventoryPageComponent {
               ? { ...current, items: withEquipped(current.items, saved.result.items) }
               : current,
           );
+          this.rows.set(rowsOfSelection(saved.result.items));
         },
         error: (error: unknown) => {
           this._saving.set(false);

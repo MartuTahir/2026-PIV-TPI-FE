@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canMoveTo,
   canPickMore,
+  chooseRow,
   differsFrom,
   dropUnit,
   equippableStacks,
@@ -9,11 +11,14 @@ import {
   equippedStrays,
   fitsFilter,
   isBackpackFull,
+  movesSomething,
   onTopOfEquipped,
   pickedUnits,
   pressRemoves,
   pressStack,
   sameSelection,
+  sharedRow,
+  teamRows,
   withEquipped,
 } from './inventory-equipment';
 import type { InventoryItemView } from './inventory.models';
@@ -424,5 +429,70 @@ describe('inventory equipment', () => {
         ]),
       ).toEqual(items);
     });
+  });
+});
+
+describe('rows chosen on the Roadmap screen', () => {
+  const general = equippableStacks(units('g', 2));
+  const practical = equippableStacks(units('p', 3, { applicableChallengeScope: 'PRACTICAL_ONLY' }));
+  const stacks = [...general, ...practical];
+
+  it('moves a general unit to the row the student chose when saving', () => {
+    const result = onTopOfEquipped(
+      [fresh('a', 'EQUIPPED'), fresh('b', 'AVAILABLE')],
+      ids('a'),
+      ids('a', 'b'),
+      new Map([
+        ['a', 'THEORETICAL'],
+        ['b', 'THEORETICAL'],
+      ]),
+    );
+
+    expect(result.items).toEqual([
+      { itemInstanceId: 'a', row: 'THEORETICAL' },
+      { itemInstanceId: 'b', row: 'THEORETICAL' },
+    ]);
+  });
+
+  it('keeps the row Accounting has when the student did not choose another one', () => {
+    const result = onTopOfEquipped(
+      [fresh('a', 'EQUIPPED', { equippedRow: 'THEORETICAL' })],
+      ids('a'),
+      ids('a'),
+      new Map(),
+    );
+
+    expect(result.items).toEqual([{ itemInstanceId: 'a', row: 'THEORETICAL' }]);
+  });
+
+  it('shows the row each picked unit would be saved in, with the choices applied', () => {
+    const selection = ids('g-1', 'g-2');
+    const placement = teamRows(stacks, selection, new Map(), new Map([['g-2', 'THEORETICAL']]));
+
+    expect(placement?.get('g-1')).toBe('PRACTICAL');
+    expect(placement?.get('g-2')).toBe('THEORETICAL');
+    expect(sharedRow(general[0], selection, placement ?? new Map())).toBe(null);
+  });
+
+  it('does not let an item move to a row without room for all its units', () => {
+    const selection = ids('g-1', 'g-2', 'p-1', 'p-2', 'p-3');
+    const placement = teamRows(stacks, selection, new Map(), new Map()) ?? new Map();
+
+    expect(sharedRow(general[0], selection, placement)).toBe('THEORETICAL');
+    expect(canMoveTo(general[0], selection, placement, 'PRACTICAL')).toBe(false);
+    expect(canMoveTo(general[0], selection, placement, 'EXERCISES_ONLY')).toBe(false);
+    expect(canMoveTo(general[0], selection, placement, 'THEORETICAL')).toBe(true);
+  });
+
+  it('records a choice for every picked unit of the item and tells a real move apart', () => {
+    const selection = ids('g-1');
+    const rows = new Map([['g-1', 'PRACTICAL' as const]]);
+    const choices = chooseRow(general[0], selection, new Map(), 'THEORETICAL');
+
+    expect([...choices]).toEqual([['g-1', 'THEORETICAL']]);
+    expect(movesSomething(selection, rows, choices)).toBe(true);
+    expect(
+      movesSomething(selection, rows, chooseRow(general[0], selection, new Map(), 'PRACTICAL')),
+    ).toBe(false);
   });
 });

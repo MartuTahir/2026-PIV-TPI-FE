@@ -203,7 +203,7 @@ describe('InventoryHudComponent', () => {
     it('emits the whole selection, not only the change', () => {
       const fixture = render(view());
       const emitted: (readonly string[])[] = [];
-      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
+      fixture.componentInstance.equip.subscribe(request => emitted.push(request.ids));
       press(fixture, tiles(fixture)[0]);
       equipButton(fixture).click();
       expect(emitted).toHaveLength(1);
@@ -215,7 +215,7 @@ describe('InventoryHudComponent', () => {
     it('can equip nothing: it saves the team once the student has taken everything out', () => {
       const fixture = render(view());
       const emitted: (readonly string[])[] = [];
-      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
+      fixture.componentInstance.equip.subscribe(request => emitted.push(request.ids));
       press(fixture, teamTiles(fixture)[0]);
       expect(equipButton(fixture).textContent).toContain('Guardar equipo');
       equipButton(fixture).click();
@@ -263,7 +263,7 @@ describe('InventoryHudComponent', () => {
     it('ignores presses and the button while the data is out of date', () => {
       const fixture = render(view({ stale: true, notice: 'Accounting no respondió' }));
       const emitted: (readonly string[])[] = [];
-      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
+      fixture.componentInstance.equip.subscribe(request => emitted.push(request.ids));
       press(fixture, tiles(fixture)[0]);
       expect(text(fixture)).toContain('Tu equipo · 1');
       expect(text(fixture)).toContain(

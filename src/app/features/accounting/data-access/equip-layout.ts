@@ -244,14 +244,29 @@ export interface UnitToPlace {
   scope: ItemScope;
   /** Row Accounting already keeps for the unit; it stays there while the row admits it. */
   row?: BagRow | null;
+  /**
+   * Row the student chose for a unit without `row` (one added or moved on the screen). It is
+   * tried first while it admits the unit and has a free slot; otherwise the unit takes the first
+   * free slot of its rows, as if nothing had been chosen.
+   */
+  preferred?: BagRow | null;
+}
+
+function freeSlotFor(layout: BagLayout, unit: UnitToPlace): BagSlot | null {
+  if (unit.preferred && canEquipIn(unit.scope, unit.preferred)) {
+    const index = layout[unit.preferred].indexOf(null);
+    if (index >= 0) return { row: unit.preferred, index };
+  }
+  return firstFreeSlot(layout, unit.scope);
 }
 
 /**
  * Rows for a selection made on a screen that does not show rows (the Roadmap inventory). A unit
  * that already has a row its scope admits keeps it, even beyond the slots of that row: the save
  * must not move what the student did not touch, and taking units out must always go through. A
- * unit without one (added here) takes the first free slot of its rows, Prácticos before Teóricos
- * for a general item, after the units that keep theirs. Units with a single row are placed before
+ * unit without one (added here) takes the row the student chose for it when that row has room,
+ * else the first free slot of its rows, Prácticos before Teóricos for a general item, after the
+ * units that keep theirs. Units with a single row are placed before
  * the general ones, which take what is left, like `fitsBackpack` counts them: otherwise a general
  * item could take the last slot of a row a scoped item needs. Returns `null` when some unit
  * without a row finds no free slot.
@@ -281,7 +296,7 @@ export function selectionWithRows(
     ...pending.filter(unit => rowsOf(unit.scope).length !== 1),
   ];
   for (const unit of scopedFirst) {
-    const slot = firstFreeSlot(layout, unit.scope);
+    const slot = freeSlotFor(layout, unit);
     if (!slot) return null;
     layout[slot.row][slot.index] = unit.instanceId;
     rowOf.set(unit.instanceId, slot.row);

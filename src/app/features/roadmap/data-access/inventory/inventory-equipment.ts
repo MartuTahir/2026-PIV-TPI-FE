@@ -12,7 +12,9 @@ import {
   isEquippable,
   rowsOf,
   selectionWithRows,
+  SLOTS_PER_ROW,
   unitIds,
+  type BagRow,
   type UnitToPlace,
 } from '../../../accounting/data-access/equip-layout';
 import type { InventoryItemView } from './inventory.models';
@@ -22,8 +24,9 @@ import type { InventoryItemView } from './inventory.models';
  * (rows by scope, at most nine units), read from its own code so both screens always agree.
  *
  * The student picks units into a selection and the whole selection is saved at once: Accounting
- * keeps EQUIPPED exactly the instances it is given, each in its row. This screen does not show
- * rows, so a unit keeps the row Accounting has for it and a new one takes the first free row.
+ * keeps EQUIPPED exactly the instances it is given, each in its row. The team shows the row of
+ * each item and lets the student move a general one between Prácticos and Teóricos; a unit they
+ * did not move keeps the row Accounting has for it and a new one takes the first free row.
  */
 
 /** Type of challenge the student equips for, named after its scope; `ANY` shows every item. */
@@ -170,6 +173,105 @@ export function pressStack(
   };
 }
 
+/**
+ * Rows the student chose on this screen, by instance id. Only units they moved or added with a
+ * choice are listed: the rest keep the row Accounting has for them.
+ */
+export type RowChoices = ReadonlyMap<string, BagRow>;
+
+/** A unit to place: one the student moved loses its row and asks for the chosen one. */
+function toPlace(
+  instanceId: string,
+  scope: ItemScope,
+  row: BagRow | null,
+  choices: RowChoices,
+): UnitToPlace {
+  const chosen = choices.get(instanceId);
+  return chosen && chosen !== row
+    ? { instanceId, scope, row: null, preferred: chosen }
+    : { instanceId, scope, row };
+}
+
+/**
+ * Row each picked unit would be saved in, the same placement the save makes (`selectionWithRows`)
+ * from the rows Accounting keeps and the choices of the student, so the team can show it.
+ * `null` when the picked units do not fit.
+ *
+ * @param stacks items that can be equipped, with their units
+ * @param selection the picked instances
+ * @param rows row Accounting keeps for each equipped instance
+ * @param choices rows the student chose here
+ */
+export function teamRows(
+  stacks: readonly AccountingItem[],
+  selection: EquipmentSelection,
+  rows: ReadonlyMap<string, BagRow>,
+  choices: RowChoices,
+): ReadonlyMap<string, BagRow> | null {
+  const units = stacks.flatMap(stack =>
+    unitIds(stack)
+      .filter(id => selection.has(id))
+      .map(id => toPlace(id, stack.scope, rows.get(id) ?? null, choices)),
+  );
+  const placed = selectionWithRows(units);
+  return placed ? new Map(placed.map(item => [item.itemInstanceId, item.row])) : null;
+}
+
+/** Row all the picked units of an item share, or `null` when they are in different rows. */
+export function sharedRow(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  placement: ReadonlyMap<string, BagRow>,
+): BagRow | null {
+  const rows = new Set(
+    unitIds(stack)
+      .filter(id => selection.has(id))
+      .map(id => placement.get(id)),
+  );
+  const [only] = rows;
+  return rows.size === 1 && only ? only : null;
+}
+
+/**
+ * True when every picked unit of an item can move to `row`: the row admits the item and has a
+ * free slot for each of its units that is not there yet.
+ */
+export function canMoveTo(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  placement: ReadonlyMap<string, BagRow>,
+  row: BagRow,
+): boolean {
+  if (!canEquipIn(stack.scope, row)) return false;
+  const picked = unitIds(stack).filter(id => selection.has(id));
+  const moving = picked.filter(id => placement.get(id) !== row).length;
+  const used = [...placement.values()].filter(placed => placed === row).length;
+  return used + moving <= SLOTS_PER_ROW;
+}
+
+/** The choices with every picked unit of an item sent to `row`. */
+export function chooseRow(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  choices: RowChoices,
+  row: BagRow,
+): RowChoices {
+  const next = new Map(choices);
+  for (const id of unitIds(stack)) {
+    if (selection.has(id)) next.set(id, row);
+  }
+  return next;
+}
+
+/** True when some choice would move a unit away from the row Accounting keeps for it. */
+export function movesSomething(
+  selection: EquipmentSelection,
+  rows: ReadonlyMap<string, BagRow>,
+  choices: RowChoices,
+): boolean {
+  return [...choices].some(([id, row]) => selection.has(id) && rows.get(id) !== row);
+}
+
 /** Removes one unit of an item from the selection. */
 export function dropUnit(stack: AccountingItem, selection: EquipmentSelection): EquipmentSelection {
   const last = [...unitIds(stack)].reverse().find(id => selection.has(id));
@@ -206,11 +308,13 @@ export function sameSelection(a: EquipmentSelection, b: EquipmentSelection): boo
  * @param fresh every unit of the student as Accounting reports them now
  * @param shown the instances that were equipped when this screen read the inventory
  * @param selection the instances the student wants equipped
+ * @param choices rows the student chose here; a unit whose choice differs from its row moves
  */
 export function onTopOfEquipped(
   fresh: readonly BackendEquipSummaryItem[],
   shown: EquipmentSelection,
   selection: EquipmentSelection,
+  choices: RowChoices = new Map(),
 ): { items: BackendEquipSelectionItem[]; fits: boolean; gone: number } {
   const removed = new Set([...shown].filter(id => !selection.has(id)));
   const pickableNow = new Set(
@@ -237,7 +341,7 @@ export function onTopOfEquipped(
     const scope = scopeById.get(instanceId);
     const row = rowById.get(instanceId) ?? null;
     if (scope && isEquippable(scope)) {
-      units.push({ instanceId, scope, row });
+      units.push(toPlace(instanceId, scope, row, choices));
     } else if (row) {
       strays.push({ itemInstanceId: instanceId, row });
     }
