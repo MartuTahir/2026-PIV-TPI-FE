@@ -138,6 +138,25 @@ describe('CohortAiCreditsPageComponent', () => {
       },
     };
   }
+  it('shows the pool error and keeps the rest of the page when the pool fails', async () => {
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    for (const req of http.match(request => request.url.endsWith('/ai-budget/credits'))) {
+      req.flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+    }
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush(students);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.poolReady()).toBe(false);
+    const pool = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-labelledby="pool-title"]',
+    );
+    expect(pool?.querySelector('app-error-state')).not.toBeNull();
+    expect(text()).toContain('Ana Pérez');
+  });
+
   it('retries a failed roster without rereading credits and restores its names', async () => {
     const loadedRoster = roster.value();
     roster.value.set(undefined);
