@@ -22,6 +22,13 @@ describe('ContentCatalogService', () => {
 
   const ITEMS = [{ itemVersionId: 10, order: 1, points: 100 }];
 
+  it('opens no listing read of its own: nobody reads it, and a failure toasted after a save', () => {
+    httpStub.resource.mockClear();
+    service();
+
+    expect(httpStub.resource).not.toHaveBeenCalled();
+  });
+
   describe('compose (HU71)', () => {
     it('leaves the grade scale out, so the backend keeps 100, with the points on 100', () => {
       service().compose('challenge-1', ITEMS).subscribe();

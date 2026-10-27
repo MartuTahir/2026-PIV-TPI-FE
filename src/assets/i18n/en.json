@@ -4748,6 +4748,13 @@
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
       "removeQuestion": "Remove question {{ position }}",
+      "removeConfirm": {
+        "title": "Remove question {{ position }}?",
+        "draftMessage": "It is not saved in the bank yet: if you remove it, what you wrote is lost.",
+        "editedMessage": "Its changes are not saved yet: if you remove it, they are lost. The question stays in the bank.",
+        "confirm": "Remove question",
+        "stay": "Keep it"
+      },
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
       "closeBank": "Close the bank",

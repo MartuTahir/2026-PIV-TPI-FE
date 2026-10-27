@@ -1080,8 +1080,9 @@ describe('QuestionEditorPageComponent', () => {
     const conflict = (message: string): HttpErrorResponse =>
       new HttpErrorResponse({ status: 409, error: { status: 409, message } });
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    /** The open recalculation dialog, or null. */
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1182,6 +1183,31 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
       expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
+    it('keeps the confirmation open and busy while the confirmed save runs', () => {
+      const pending = new Subject<TheoryItem>();
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      typeInto(query('textarea', dialog()!), 'la correcta era la B');
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(dialog()).not.toBeNull();
+      expect(page.recalculating()).toBe(true);
+      const buttons = [...dialog()!.querySelectorAll<HTMLButtonElement>('.impact-actions button')];
+      expect(buttons.every(button => button.disabled)).toBe(true);
+      expect(dialog()!.textContent).toContain('Guardando…');
+
+      pending.error(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      // The failure shows in the editor; the reason stays typed for the next try.
+      expect(dialog()).toBeNull();
+      expect(page.recalculating()).toBe(false);
+      expect(page.reason()).toBe('la correcta era la B');
     });
 
     it('cancelling saves nothing and lets the professor save again', () => {

@@ -2,7 +2,9 @@
   <!-- One reserved line for the messages: the footer never changes height when one shows up. -->
   <div class="footer-message">
     @if (submitError(); as message) {
-      <p class="submit-error" role="alert">{{ message }}</p>
+      <generic-callout class="submit-error" tone="danger" density="compact">
+        {{ message }}
+      </generic-callout>
     } @else if (blockedReason(); as reason) {
       <p class="blocked-reason" aria-live="polite">
         @if (blockedPosition(); as position) {

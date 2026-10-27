@@ -37,15 +37,6 @@
   line-height: 1;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .compose-stepper {
   flex: none;
 }
@@ -94,6 +85,15 @@
 .question-count {
   color: var(--tpi-text-secondary);
   font-weight: 600;
+}
+
+/* HU111: why "Nueva pregunta" is off, right under the header it belongs to. */
+.new-question-blocked {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--tpi-border);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 /* The buttons of the header, flush right, with air between them. */

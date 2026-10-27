@@ -95,7 +95,6 @@ describe('ComposeQuizPageComponent', () => {
   let http: HttpTestingController;
   let router: Router;
   let compose: ReturnType<typeof vi.fn>;
-  let reload: ReturnType<typeof vi.fn>;
   let loadForEdit: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
@@ -123,7 +122,6 @@ describe('ComposeQuizPageComponent', () => {
     compose = vi
       .fn()
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
-    reload = vi.fn();
     loadForEdit = vi.fn();
     update = vi
       .fn()
@@ -144,7 +142,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         ...provideOpenAnswerRubricStub(),
-        { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
+        { provide: ContentCatalogService, useValue: { compose, loadForEdit, update } },
         {
           provide: TheoryBankService,
           useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
@@ -544,6 +542,49 @@ describe('ComposeQuizPageComponent', () => {
 
       page.dropQuestion({ previousIndex: 1, currentIndex: 0 } as never);
       expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+    });
+  });
+
+  describe('removing a question', () => {
+    it('asks before removing a new question, which is not in the bank yet', async () => {
+      await start();
+      await createOpenAnswer('HTTP no guarda estado.');
+      const key = page.selected()[0].key;
+
+      page.removeSelection(key);
+      fixture.detectChanges();
+
+      expect(page.selected().length).toBe(1);
+      expect(element.textContent).toContain('¿Quitar la pregunta 1?');
+      page.cancelRemove();
+      expect(page.selected().length).toBe(1);
+
+      page.removeSelection(key);
+      page.confirmRemove();
+      expect(page.selected()).toEqual([]);
+    });
+
+    it('asks before removing a bank question with unsaved edits, not one without them', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.editQuestion(`bank-${firstQuestion.itemVersionId}`);
+      editorForm().statement.set('¿Complejidad de la búsqueda binaria?');
+      page.confirmEditor();
+
+      page.removeSelection(`bank-${firstQuestion.itemVersionId}`);
+      expect(page.removeCandidate()).toEqual({
+        key: `bank-${firstQuestion.itemVersionId}`,
+        position: 1,
+        draft: false,
+      });
+      page.cancelRemove();
+
+      page.removeSelection(`bank-${secondQuestion.itemVersionId}`);
+      expect(page.removeCandidate()).toBeNull();
+      expect(page.selected().map(selection => selection.key)).toEqual([
+        `bank-${firstQuestion.itemVersionId}`,
+      ]);
     });
   });
 
@@ -1136,9 +1177,9 @@ describe('ComposeQuizPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
-      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
-      );
+      expect(
+        element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -1207,8 +1248,9 @@ describe('ComposeQuizPageComponent', () => {
       affectedContents: [{ contentId: 'c-1', courseCohortId: null, submissions: 3 }],
     };
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+    /** The open recalculation dialog, or null. */
+    const dialog = (): HTMLElement | null =>
+      element.querySelector('app-recalculation-confirm [role="dialog"]');
 
     /** Adds a bank question and changes its statement in the drawer, so saving updates it. */
     function editBankQuestion(question: TheoryItemSummary, statement: string): void {
@@ -1306,6 +1348,32 @@ describe('ComposeQuizPageComponent', () => {
       });
       expect(requestFor(2).recalculationConfirmed).toBeUndefined();
       expect(compose).toHaveBeenCalled();
+    });
+
+    it('keeps the confirmation open and busy until the confirmed save answers', async () => {
+      const pendingUpdate = new Subject<TheoryItem>();
+      previewImpact.mockReturnValue(of(recalculation));
+      updateItem.mockReturnValue(pendingUpdate);
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+      fixture.detectChanges();
+      page.reason.set('la correcta era O(log n)');
+      page.confirmRecalculation();
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(true);
+      expect(page.recalculating()).toBe(true);
+      expect(dialog()?.textContent).toContain('Guardando…');
+
+      pendingUpdate.error(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.recalculating()).toBe(false);
+      expect(page.reason()).toBe('la correcta era O(log n)');
+      expect(compose).not.toHaveBeenCalled();
     });
 
     it('with no bank edit there is nothing to preview and the composition is saved as before', async () => {
@@ -1538,7 +1606,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
       );
-      expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
     });
@@ -1569,20 +1636,30 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('HU111 - opened without a course, it creates no question and says why', async () => {
+    it('HU111 - opened without a course, it says from the start that new questions need one', async () => {
       await router.navigateByUrl('/challenges/theoretical/quizzes');
       route.snapshot = { queryParamMap: convertToParamMap({}) };
       fixture = TestBed.createComponent(ComposeQuizPageComponent);
       page = fixture.componentInstance;
+      element = fixture.nativeElement as HTMLElement;
       await start();
+
+      // Before anything is written, not when saving: "Nueva pregunta" is off, with the reason.
+      const newQuestion = [...element.querySelectorAll<HTMLElement>('.head-buttons generic-button')]
+        .find(button => button.textContent?.includes('Nueva pregunta'))
+        ?.querySelector('button');
+      expect(newQuestion?.disabled).toBe(true);
+      expect(element.querySelector('#new-question-blocked')?.textContent).toContain(
+        'abrí el desafío desde su curso',
+      );
+      page.openNewQuestion();
+      expect(page.editor()).toBeNull();
+
+      // The bank questions still compose a quiz without a course.
       page.addItem(firstQuestion);
-      await createOpenAnswer('HTTP no guarda estado.');
-
       page.save();
-
       expect(createItem).not.toHaveBeenCalled();
-      expect(compose).not.toHaveBeenCalled();
-      expect(page.submitError()).toContain('abrí el desafío desde su curso');
+      expect(compose).toHaveBeenCalled();
     });
 
     it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {
@@ -1702,7 +1779,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitting()).toBe(false);
       expect(page.selected()).toEqual([]);
       pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
-      expect(reload).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -1744,6 +1820,57 @@ describe('ComposeQuizPageComponent', () => {
       page.confirmNavigation();
       expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
       expect(leaveTo('/dashboard')).toBe(true);
+    });
+
+    it('keeps the question being written when the professor stays instead of leaving', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+      fixture.detectChanges();
+      // Only the leave question shows; the editor waits behind it with what was written.
+      expect(page.editorOpen()).toBe(false);
+      expect(page.editor()).not.toBeNull();
+
+      page.cancelNavigation();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('asks before leaving a question being written even on a quiz still empty', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      expect(page.canLeave('/dashboard')).toBe(true);
+
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+      expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
+    });
+
+    it('warns before the tab is closed or reloaded only while there is unsaved work', async () => {
+      await start();
+      const unload = (): boolean => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      TestBed.tick();
+      expect(unload()).toBe(false);
+
+      page.addItem(firstQuestion);
+      TestBed.tick();
+      expect(unload()).toBe(true);
+
+      page.removeSelection(`bank-${firstQuestion.itemVersionId}`);
+      TestBed.tick();
+      expect(unload()).toBe(false);
     });
 
     it('goes back to the questions with the back button, which the first step has not', async () => {

@@ -4748,6 +4748,13 @@
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
       "removeQuestion": "Quitar la pregunta {{ position }}",
+      "removeConfirm": {
+        "title": "¿Quitar la pregunta {{ position }}?",
+        "draftMessage": "Todavía no está guardada en el banco: si la quitás, se pierde lo que escribiste.",
+        "editedMessage": "Sus cambios todavía no se guardaron: si la quitás, se pierden. La pregunta sigue en el banco.",
+        "confirm": "Quitar pregunta",
+        "stay": "Conservarla"
+      },
       "bankTitle": "Banco de preguntas",
       "bankToggle": "Banco de preguntas",
       "closeBank": "Cerrar el banco",

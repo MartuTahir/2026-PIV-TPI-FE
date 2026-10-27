@@ -49,3 +49,11 @@
   display: block;
   margin-top: var(--space-4);
 }
+
+/* Cancel first, then the action that recalculates, at the end of the footer. */
+.impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
