@@ -23,6 +23,7 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
   Challenge,
+  ChallengeResponse,
   ChallengeVersion,
   CreateChallengeRequest,
   UpdateChallengeRequest,
@@ -95,9 +96,20 @@ class ChallengesServiceStub {
   readonly catalog = resourceStub<Challenge>(undefined);
   readonly versions = resourceStub<ChallengeVersion[]>([]);
   readonly opening = resourceStub<{ opensAt: string | null }>(undefined);
+  readonly ownChallenges = resourceStub<ChallengeResponse>({
+    content: [],
+    page: 0,
+    size: 100,
+    totalElements: 0,
+    totalPages: 1,
+  });
   readonly updateChallenge = vi.fn<
     (id: string, payload: UpdateChallengeRequest, options?: RequestOptions) => Observable<Challenge>
   >(() => of(this.result));
+
+  getCatalogResource(): ResourceStub<ChallengeResponse> {
+    return this.ownChallenges;
+  }
 
   getChallengeResource(): ResourceStub<Challenge> {
     return this.catalog;
@@ -126,15 +138,18 @@ interface ResourceStub<T> {
   value: WritableSignal<T | undefined>;
   isLoading: WritableSignal<boolean>;
   error: WritableSignal<unknown>;
-  reload: () => void;
+  hasValue: () => boolean;
+  reload: () => boolean;
 }
 
 function resourceStub<T>(value: T | undefined): ResourceStub<T> {
+  const val = signal(value);
   return {
-    value: signal(value),
+    value: val,
     isLoading: signal(false),
     error: signal<unknown>(undefined),
-    reload: vi.fn(),
+    hasValue: () => val() !== undefined,
+    reload: vi.fn(() => true),
   };
 }
 
@@ -282,6 +297,39 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set('BUG_FIXING');
     expect(component.evaluatorAvailable()).toBe(true);
     expect(component.evaluatorReason()).toBe('');
+  });
+
+  it('blocks creation and shows error when the title matches an existing challenge of the teacher', () => {
+    serviceStub.ownChallenges.value.set({
+      content: [{ ...mockCreatedChallenge, id: 'other-1', title: 'Desafío Existente' }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    component.title.set('  desafío existente  ');
+    fixture.detectChanges();
+
+    expect(component.isTitleDuplicate()).toBe(true);
+    expect(component.titleError()).toBe('Ya existe un desafío con este título. Elegí otro.');
+    expect(component.basicFieldsValid()).toBe(false);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const submitBtn = root.querySelector<HTMLButtonElement>('.btn-primary');
+    expect(submitBtn?.disabled).toBe(true);
+
+    component.onSubmit();
+    expect(serviceStub.callCount).toBe(0);
+
+    component.title.set('Título Nuevo');
+    fixture.detectChanges();
+
+    expect(component.isTitleDuplicate()).toBe(false);
+    expect(component.titleError()).toBe('');
+    expect(component.basicFieldsValid()).toBe(true);
+    expect(submitBtn?.disabled).toBe(false);
   });
 
   describe('editing an existing challenge', () => {

@@ -1946,6 +1946,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Parcial' });
   });
 
+  it('does not send title in queryParams when the node name matches an existing challenge title', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const pool = component.challengePoolStore as unknown as {
+      catalog: {
+        set: (catalog: ChallengePoolCatalog) => void;
+      };
+    };
+    pool.catalog.set({
+      THEORETICAL: { status: 'empty', challenges: [] },
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'chal-1',
+            type: 'PRACTICAL',
+            title: 'Desafío Existente',
+            difficulty: 'MEDIUM',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.addChallenge();
+
+    component.onCreateChallenge(section.id, {
+      title: '  desafío existente  ',
+      description: '',
+      challengeId: 'chal-1',
+    });
+
+    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams as
+      Record<string, unknown> | undefined;
+    expect(queryParams?.['title']).toBeUndefined();
+  });
+
   it('keeps sending the modality of an existing challenge node to the creation form', () => {
     asProfessor();
     const { fixture, section } = unitWhere(() => true);

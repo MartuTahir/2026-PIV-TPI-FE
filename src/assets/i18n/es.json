@@ -1480,6 +1480,7 @@
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "titleDuplicate": "Ya existe un desafío con este título. Elegí otro.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",

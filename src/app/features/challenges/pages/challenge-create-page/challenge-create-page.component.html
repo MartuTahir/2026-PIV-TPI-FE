@@ -193,7 +193,7 @@
         class="btn btn-primary"
         type="button"
         data-testid="submit-challenge"
-        [disabled]="submitting()"
+        [disabled]="submitting() || isTitleDuplicate()"
         (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{

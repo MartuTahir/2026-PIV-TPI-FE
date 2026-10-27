@@ -60,6 +60,7 @@ import {
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline-attempt.models';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
@@ -258,6 +259,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),
+  );
+  readonly ownChallengesResource = this.challengesService.getCatalogResource(
+    () => ({ size: 100, includeArchived: true }),
+    () => true,
+    inlineErrors(),
   );
   private readonly resourceRetries = watchChallengeResourceRetries({
     catalog: {
@@ -586,9 +592,22 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }));
   });
 
+  /** Whether the typed title collides with another challenge of the teacher. */
+  readonly isTitleDuplicate = computed(() => {
+    const raw = this.title().trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    const currentId = this.activeChallengeId();
+    const ownChallenges = this.ownChallengesResource.value()?.content ?? [];
+    return ownChallenges.some(c => c.id !== currentId && c.title.trim().toLowerCase() === lower);
+  });
+
   /** Validation: Title */
   readonly titleError = computed(() => {
     this.i18n.lang();
+    if (this.isTitleDuplicate()) {
+      return this.i18n.t('challengeForm.validation.titleDuplicate');
+    }
     if (!this.hasSubmitted()) {
       return '';
     }
@@ -726,7 +745,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Whether the basic information panel holds values the engine accepts. */
   readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
-    if (!t || t.length > 100) {
+    if (!t || t.length > 100 || this.isTitleDuplicate()) {
       return false;
     }
     if (this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH) {
@@ -1010,7 +1029,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * Submits the creation form to the backend service.
    */
   onSubmit(): void {
-    if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
+    if (this.submitting() || this.isReadOnly() || this.loadingFailed() || this.isTitleDuplicate())
+      return;
     const created = this.createdChallenge();
     if (created) {
       this.continueCreatedChallenge(created);

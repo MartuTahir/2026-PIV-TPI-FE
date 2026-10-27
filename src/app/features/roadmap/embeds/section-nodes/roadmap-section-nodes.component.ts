@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -1353,6 +1353,7 @@ export class RoadmapSectionNodesComponent {
     r: EditorResult,
     challengeTitle?: string,
   ): NodeDraft {
+    const resolvedTitle = challengeTitle ?? e.challengeTitle;
     return {
       unitId: sectionId,
       nodeId: e.nodeId,
@@ -1368,7 +1369,7 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
-        ...(challengeTitle ? { challengeTitle } : {}),
+        ...(resolvedTitle ? { challengeTitle: resolvedTitle } : {}),
         difficulty: r.difficulty,
         livesPolicy: r.livesPolicy,
         available: r.available,
@@ -1443,8 +1444,10 @@ export class RoadmapSectionNodesComponent {
       ? {
           commands: ['/challenges', 'new'],
           queryParams: {
-            // E-13: a non-empty node name becomes the new challenge title.
-            ...(draft.form.title.trim() ? { title: draft.form.title.trim().slice(0, 100) } : {}),
+            // E-13: a non-empty node name becomes the new challenge title, unless it matches an existing challenge.
+            ...(this.shouldForwardTitleToAuthoring(draft)
+              ? { title: draft.form.title.trim().slice(0, 100) }
+              : {}),
             description: draft.form.description || null,
             difficulty: draft.form.difficulty ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
@@ -1477,6 +1480,25 @@ export class RoadmapSectionNodesComponent {
       })
       .catch(failed)
       .finally(() => this.challengeAuthoring.set(false));
+  }
+
+  /**
+   * Challenge authoring starts with an empty title when the node name mirrors an existing challenge
+   * from the catalog or the one selected on the node, to prevent duplicate challenge creation.
+   */
+  private shouldForwardTitleToAuthoring(draft: NodeDraft): boolean {
+    const raw = draft.form.title.trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    const catalog = this.challengePoolStore.catalog();
+    const catalogChallenges = [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges];
+    if (catalogChallenges.some(c => c.title.trim().toLowerCase() === lower)) {
+      return false;
+    }
+    if (draft.form.challengeTitle?.trim().toLowerCase() === lower) {
+      return false;
+    }
+    return this.editing()?.challengeTitle?.trim().toLowerCase() !== lower;
   }
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
