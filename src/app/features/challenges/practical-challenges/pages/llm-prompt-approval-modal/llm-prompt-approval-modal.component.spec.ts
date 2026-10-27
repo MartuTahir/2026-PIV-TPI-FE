@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+
+import { GenericModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -277,6 +280,11 @@ describe('LlmPromptApprovalModalComponent', () => {
       expect(component().canApprove()).toBe(false);
       component().dismiss();
       expect(component().open()).toBe(true);
+      // Escape and the X do not close it either while the approval is being stored.
+      fixture.detectChanges();
+      const modal = fixture.debugElement.query(By.directive(GenericModal))
+        .componentInstance as GenericModal;
+      expect(modal.dismissable()).toBe(false);
     });
 
     it('reads the preview again, and asks to review it, when the rubric changed meanwhile', () => {

@@ -184,7 +184,6 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
                 [error]="firstIssue('description')"
                 (valueChange)="itemChange.emit({ description: $event })"
               />
-              <p class="line">{{ 'llmGradingRubric.criteria.id' | t: { id: item().itemId } }}</p>
             </div>
           } @else if (isStyle()) {
             <app-rubric-style-criteria

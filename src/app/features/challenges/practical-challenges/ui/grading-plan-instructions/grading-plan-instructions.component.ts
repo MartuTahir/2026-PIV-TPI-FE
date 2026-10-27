@@ -58,9 +58,6 @@ import {
             (valueChange)="replace(index, { content: $event })"
           />
           <div class="foot">
-            <span class="desc">
-              {{ 'llmGradingRubric.sections.id' | t: { id: section.sectionId } }}
-            </span>
             <generic-button
               type="button"
               variant="quiet"

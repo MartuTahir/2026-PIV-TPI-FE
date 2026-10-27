@@ -82,8 +82,7 @@ legend {
 }
 
 .hint,
-.muted,
-.criterion-id {
+.muted {
   margin: 0;
   color: var(--tpi-text-secondary);
 }
@@ -172,11 +171,10 @@ fieldset.sections > article {
   gap: 0.75rem;
 }
 
-.criterion-footer,
 .section-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
