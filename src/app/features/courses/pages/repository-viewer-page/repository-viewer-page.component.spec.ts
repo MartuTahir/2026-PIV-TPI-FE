@@ -82,7 +82,12 @@ class CourseContentServiceStub {
   filePath?: () => string | null;
 
   readonly listContents = vi.fn(
-    () => this.contents as unknown as HttpResourceRef<CourseContent[] | undefined>,
+    (
+      _cohortId: () => string | undefined,
+      _sectionId: () => string | undefined,
+      _includeSections: () => boolean,
+      _options?: { quiet?: boolean },
+    ) => this.contents as unknown as HttpResourceRef<CourseContent[] | undefined>,
   );
   readonly repositoryFolder = vi.fn((_id: () => string | undefined, path: () => string) => {
     this.folderPath = path;
@@ -136,6 +141,8 @@ describe('RepositoryViewerPageComponent', () => {
     expect(service.folderPath?.()).toBe('');
     expect(service.filePath?.()).toBe('README.md');
     expect(element.querySelector('generic-code-block')?.textContent).toContain('# TP final');
+    // The page shows its own error state when the list fails: no global toast.
+    expect(service.listContents.mock.calls[0][3]).toEqual({ quiet: true });
   });
 
   it('reads the open folder and file from the query', () => {

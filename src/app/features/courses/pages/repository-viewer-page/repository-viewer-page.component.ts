@@ -216,6 +216,8 @@ export class RepositoryViewerPageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    // The page shows its own error state when the list fails: no global toast.
+    { quiet: true },
   );
 
   /** The published repository; any other kind of content has another viewer. */
