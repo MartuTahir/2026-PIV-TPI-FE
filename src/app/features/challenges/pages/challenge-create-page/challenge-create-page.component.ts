@@ -83,6 +83,7 @@ import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
 } from '../../data-access/challenge-page-errors';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 import { ChallengeDefinitionCardComponent } from '../../ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -240,11 +241,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
   readonly readOnly = input(false);
   readonly isEditing = computed(() => !!this.activeChallengeId());
-  readonly catalogResource = this.challengesService.getChallengeResource(() =>
-    this.activeChallengeId(),
+  /** In /edit and /view the page shows a load failure itself, so these raise no global toast. */
+  readonly catalogResource = this.challengesService.getChallengeResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
-  readonly versionsResource = this.challengesService.getChallengeVersionsResource(() =>
-    this.activeChallengeId(),
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),

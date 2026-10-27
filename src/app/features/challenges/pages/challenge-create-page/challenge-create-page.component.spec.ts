@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpContext, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -8,7 +8,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RequestOptions } from '../../../../core/http';
+import { RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -99,11 +99,23 @@ class ChallengesServiceStub {
     (id: string, payload: UpdateChallengeRequest, options?: RequestOptions) => Observable<Challenge>
   >(() => of(this.result));
 
-  getChallengeResource(): ResourceStub<Challenge> {
+  /** Contexts the page passed to its reads, to check they stay out of the global toast. */
+  catalogContext: HttpContext | undefined;
+  versionsContext: HttpContext | undefined;
+
+  getChallengeResource(
+    _id?: () => string | undefined,
+    context?: HttpContext,
+  ): ResourceStub<Challenge> {
+    this.catalogContext = context;
     return this.catalog;
   }
 
-  getChallengeVersionsResource(): ResourceStub<ChallengeVersion[]> {
+  getChallengeVersionsResource(
+    _id?: () => string | undefined,
+    context?: HttpContext,
+  ): ResourceStub<ChallengeVersion[]> {
+    this.versionsContext = context;
     return this.versions;
   }
 
@@ -433,6 +445,11 @@ describe('ChallengeCreatePageComponent', () => {
       .querySelector('.create-blocked')
       ?.textContent?.trim();
   }
+
+  it('reads the challenge and its versions without the global toast, since the page shows it', () => {
+    expect(serviceStub.catalogContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(serviceStub.versionsContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
 
   it('initializes on basic information with defaults and the settings below, with no advanced switch', () => {
     const root = fixture.nativeElement as HTMLElement;
