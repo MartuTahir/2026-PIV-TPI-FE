@@ -28,6 +28,11 @@ import {
   UpdateAttendanceStatusRequest,
 } from './attendance.models';
 
+/** Context of a request whose failure the screen shows itself: no global toast. */
+function quiet(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
 /** Data-access boundary of the attendance module. */
 @Injectable({ providedIn: 'root' })
 export class AttendanceService {
