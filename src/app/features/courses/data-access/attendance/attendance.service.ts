@@ -86,8 +86,10 @@ export class AttendanceService {
 
   /** Classes of a cohort on a given day (`YYYY-MM-DD`); used to detect an existing one. */
   classesOfDay(cohortId: string, date: string): Observable<AttendanceClass[]> {
+    // The start page shows the failure in its own callout.
     return this.http.get<AttendanceClass[]>(
       `${this.cohortUrl(cohortId)}/classes?date=${encodeURIComponent(date)}`,
+      { context: quiet() },
     );
   }
 
@@ -95,9 +97,11 @@ export class AttendanceService {
     cohortId: string,
     request: CreateAttendanceClassRequest,
   ): Observable<AttendanceClass> {
+    // The start page shows the failure in its own callout.
     return this.http.post<AttendanceClass, CreateAttendanceClassRequest>(
       `${this.cohortUrl(cohortId)}/classes`,
       request,
+      { context: quiet() },
     );
   }
 
