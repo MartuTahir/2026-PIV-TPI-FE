@@ -26,6 +26,7 @@ import {
   GroupInvitation,
   MessageRequest,
 } from '../../data-access/chat.models';
+import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import { ChatService } from '../../data-access/chat.service';
@@ -119,6 +120,14 @@ class ChatGroupInvitationsServiceStub {
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
+}
+
+/** The search of the whole platform: the page feeds it the query and reads the rows back. */
+class DirectorySearchStub {
+  readonly query = signal('');
+  readonly results = signal<readonly PanelSearchResult[]>([]);
+  readonly loading = signal(false);
+  readonly setQuery = vi.fn((query: string): void => this.query.set(query));
 }
 
 @Component({
@@ -235,6 +244,7 @@ describe('ChatPanelPageComponent', () => {
   let invitations: ChatGroupInvitationsServiceStub;
   let requests: ChatMessageRequestsServiceStub;
   let chat: ChatServiceStub;
+  let directorySearch: DirectorySearchStub;
   const currentUser = signal({ id: 'self' });
 
   beforeEach(async () => {
@@ -243,6 +253,7 @@ describe('ChatPanelPageComponent', () => {
     invitations = new ChatGroupInvitationsServiceStub();
     requests = new ChatMessageRequestsServiceStub();
     chat = new ChatServiceStub();
+    directorySearch = new DirectorySearchStub();
     currentUser.set({ id: 'self' });
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
@@ -255,6 +266,7 @@ describe('ChatPanelPageComponent', () => {
         { provide: ChatGroupInvitationsService, useValue: invitations },
         { provide: ChatMessageRequestsService, useValue: requests },
         { provide: ChatService, useValue: chat },
+        { provide: ChatDirectorySearchService, useValue: directorySearch },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -567,7 +579,7 @@ describe('ChatPanelPageComponent', () => {
   it('searches every course with the trimmed query and renders the matches', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA]);
+    directorySearch.results.set([ANA]);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -575,15 +587,15 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(data.searchAll).toHaveBeenCalledWith('ana');
+    expect(directorySearch.setQuery).toHaveBeenCalledWith('ana');
     expect(element.textContent).toContain('Ana Pérez');
   });
 
   it('sends the search loading state to the results', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchLoadingState.set(true);
-    data.searchResults.set([ANA]);
+    directorySearch.loading.set(true);
+    directorySearch.results.set([ANA]);
     state.setQuery('ana');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -596,7 +608,7 @@ describe('ChatPanelPageComponent', () => {
   it('asks for a first message when a result has no room yet, then sends it as the request', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA]);
+    directorySearch.results.set([ANA]);
     state.setQuery('ana');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -655,7 +667,7 @@ describe('ChatPanelPageComponent', () => {
   it('opens an existing chat without calling the backend', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA_EXISTING]);
+    directorySearch.results.set([ANA_EXISTING]);
     state.setQuery('ana');
     fixture.detectChanges();
     await fixture.whenStable();

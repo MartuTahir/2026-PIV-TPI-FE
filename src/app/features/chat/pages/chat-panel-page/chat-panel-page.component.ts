@@ -56,6 +56,7 @@ import {
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
@@ -146,6 +147,7 @@ export class ChatPanelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly chat = inject(ChatService);
+  private readonly directorySearch = inject(ChatDirectorySearchService);
   private readonly difusionHistoryStore = inject(ChatDifusionHistoryService);
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
@@ -309,16 +311,16 @@ export class ChatPanelPageComponent {
   /** Raw search text with the surrounding spaces trimmed. */
   readonly trimmedQuery = computed(() => this.state.query().trim());
 
-  /** Whether the user is searching someone in their courses. */
+  /** Whether the user is searching for someone. */
   readonly isSearching = computed(() => this.trimmedQuery().length > 0);
 
-  /** People of every course roster that match the query, each tagged with its course. */
+  /** Every student and professor of the platform that matches the query, once each. */
   readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
-    this.data.searchAll(this.trimmedQuery()),
+    this.directorySearch.results(),
   );
 
-  /** Whether the directory offers of any course are still being resolved. */
-  readonly searchLoading = computed(() => this.data.searchingAny());
+  /** Whether the search is still waiting for its answer. */
+  readonly searchLoading = computed(() => this.directorySearch.loading());
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
@@ -373,6 +375,11 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    effect(() => {
+      const query = this.trimmedQuery();
+      untracked(() => this.directorySearch.setQuery(query));
+    });
+
     effect(() => {
       const scope = this.noteScope();
       untracked(() => {

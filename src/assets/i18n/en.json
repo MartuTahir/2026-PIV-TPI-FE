@@ -6970,11 +6970,13 @@
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
+        "pending": "Pending",
+        "declined": "Declined",
         "count": "Results: {{ count }}",
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or student ID."
+          "description": "Try another name."
         }
       },
       "mutedIndicator": "Muted",

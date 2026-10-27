@@ -6970,11 +6970,13 @@
         "clear": "Limpiar búsqueda",
         "existing": "Ya tenés un chat",
         "new": "Iniciar chat",
+        "pending": "Pendiente",
+        "declined": "Rechazada",
         "count": "Resultados: {{ count }}",
         "readOnly": "Solo lectura",
         "empty": {
           "title": "Sin coincidencias",
-          "description": "Probá con otro nombre o legajo."
+          "description": "Probá con otro nombre."
         }
       },
       "mutedIndicator": "Silenciado",

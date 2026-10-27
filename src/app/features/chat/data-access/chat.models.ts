@@ -79,6 +79,30 @@ export interface CreateMessageRequest {
 export type MessageRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
 
 /**
+ * One person of the global chat directory (`GET /api/notifications/chat/directory`): any student or
+ * professor of the platform, the caller excluded.
+ */
+export interface GlobalDirectoryPerson {
+  readonly userId: string;
+  readonly firstNames: string | null;
+  readonly lastNames: string | null;
+  readonly fullName: string | null;
+  readonly role: string;
+  /** Whether the caller and this person share an active course. */
+  readonly sharesCourse: boolean;
+  /** Direct room the caller already belongs to with this person; null when there is none. */
+  readonly conversationId: string | null;
+  /** State of the request the caller sent this person; null when the caller sent none. */
+  readonly requestStatus: MessageRequestStatus | null;
+}
+
+/** One page of the global chat directory. */
+export interface GlobalDirectoryPage {
+  readonly content: readonly GlobalDirectoryPerson[];
+  readonly totalElements: number;
+}
+
+/**
  * Answer to creating or accepting a message request: the room both people may write in once it
  * is accepted. `messageId` is null when the request carried no first message.
  */
