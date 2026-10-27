@@ -82,22 +82,30 @@ export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
 export class ManualCorrectionService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** The pending open answers of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingCorrection[]>(() => QUEUE_WITH_GRADED_PATH);
+  /**
+   * The pending open answers of the professor's contents, oldest first. The queue page shows a
+   * failed read in its own error state, and also re-reads it on a clock, so it raises no toast.
+   */
+  readonly pending = this.httpService.resource<PendingCorrection[]>(() => ({
+    url: QUEUE_WITH_GRADED_PATH,
+    context: skipErrorToast(),
+  }));
 
-  /** How many answers wait in each content. */
-  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(
-    () => PENDING_BY_CONTENT_PATH,
-  );
+  /** How many answers wait in each content; like the queue, a failure raises no toast. */
+  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(() => ({
+    url: PENDING_BY_CONTENT_PATH,
+    context: skipErrorToast(),
+  }));
 
   /**
    * HU123: the professor's theoretical challenges, to name each group of the
    * queue. Our service only knows the challenge id, so the name comes from the
-   * engine; it is asked only once some answer carries one.
+   * engine; it is asked only once some answer carries one. Without it each group shows its
+   * position, so a failure raises no toast.
    */
   private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
     (valueOr(this.pending, undefined) ?? []).some(item => item.challengeId)
-      ? OWN_THEORETICAL_CHALLENGES_PATH
+      ? { url: OWN_THEORETICAL_CHALLENGES_PATH, context: skipErrorToast() }
       : undefined,
   );
 

@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { Mock, describe, expect, it, vi } from 'vitest';
@@ -35,6 +36,22 @@ describe('manual correction endpoints (HU36)', () => {
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
+  });
+
+  it('reads the queue and the counts without the global toast: the page shows the failure', () => {
+    const resource = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    TestBed.inject(ManualCorrectionService);
+
+    const [queue, counts] = resource.mock.calls
+      .slice(0, 2)
+      .map(([request]) => (request as () => { url: string; context: HttpContext })());
+    expect(queue.url).toBe(QUEUE_WITH_GRADED_PATH);
+    expect(queue.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(counts.url).toBe(PENDING_BY_CONTENT_PATH);
+    expect(counts.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('asks the queue with the graded answers, so each keeps its place after a reload (HU123)', () => {
