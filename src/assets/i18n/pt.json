@@ -10779,7 +10779,8 @@
             "label": "Alunos em alto risco",
             "of": "de {{ total }}",
             "hint": "Curso {{ course }}",
-            "noCourse": "Nenhum curso escolhido"
+            "noCourse": "Nenhum curso escolhido",
+            "platform": "Toda a plataforma (matrículas)"
           },
           "csat": {
             "label": "Satisfação",
@@ -10812,7 +10813,10 @@
             "titleOne": "1 aluno em alto risco",
             "titleMany": "{{ count }} alunos em alto risco",
             "detail": "Curso {{ course }}",
-            "action": "Ver alunos"
+            "action": "Ver alunos",
+            "titlePlatformOne": "1 matrícula em alto risco",
+            "titlePlatformMany": "{{ count }} matrículas em alto risco",
+            "detailPlatform": "Toda a plataforma"
           },
           "stale": {
             "title": "{{ source }} não envia eventos",
@@ -10876,7 +10880,13 @@
             "LIVES_EXHAUSTED": "Eles ficaram sem vidas",
             "INSUFFICIENT_SAMPLE": "Menos de 3 desafios avaliados",
             "MODERATE_PERFORMANCE_GAP": "Desempenho um pouco abaixo do esperado"
-          }
+          },
+          "sharePlatform": "{{ share }} % das matrículas com risco calculado",
+          "approvalPlatform": "Aprovação da plataforma {{ rate }} %",
+          "insufficientTitle": "Amostra insuficiente",
+          "insufficientDescription": "Há poucos alunos para mostrar o risco de toda a plataforma sem identificá-los.",
+          "noStudentsPlatformDescription": "O risco aparece quando os alunos da plataforma começam a resolver desafios.",
+          "chartCaptionPlatform": "Matrículas com risco calculado em toda a plataforma"
         },
         "csatChart": {
           "title": "Satisfação por curso",

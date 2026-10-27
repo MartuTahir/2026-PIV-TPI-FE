@@ -57,6 +57,8 @@ import {
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { agoOf, buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import { platformRiskCounts } from './data-access/platform-overview.models';
+import { PlatformOverviewService } from './data-access/platform-overview.service';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
@@ -324,13 +326,26 @@ export class AdminDashboardHomeComponent {
   /** Ids of the courses that already show up in the surveys or in the alerts. */
   readonly seenCourseIds = computed(() => this.courseChoice().ids);
 
-  /** The course the admin picked, whichever it is: the catalog lists courses with no data yet. */
+  /**
+   * What the admin picked: null until they pick, a course id, or an empty text for the whole
+   * platform (the value of the "whole platform" option of the picker).
+   */
   private readonly pickedCourse = signal<string | null>(null);
 
-  /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
+  /** Whether the admin asked for the whole platform instead of one course. */
+  readonly isPlatformView = computed(() => this.pickedCourse() === '');
+
+  /**
+   * Course whose risk is shown: the one the admin picked or, until then, the one with most alerts.
+   * Null for the whole platform, which has no course.
+   */
   readonly selectedCourse = computed<string | null>(() => {
+    const picked = this.pickedCourse();
+    if (picked === '') {
+      return null;
+    }
     const { ids, busiest } = this.courseChoice();
-    return this.pickedCourse() ?? busiest ?? ids[0] ?? null;
+    return picked ?? busiest ?? ids[0] ?? null;
   });
 
   /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
@@ -342,6 +357,13 @@ export class AdminDashboardHomeComponent {
   private readonly panel = this.isAdmin
     ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
     : undefined;
+
+  /** Aggregates of the whole platform; read only while the admin asks for the whole platform. */
+  private readonly overview = this.isAdmin
+    ? inject(PlatformOverviewService).overviewResource(() => this.isPlatformView())
+    : undefined;
+
+  private readonly lastOverview = lastLoaded(this.overview);
 
   private readonly audit = this.isAdmin
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
@@ -372,7 +394,11 @@ export class AdminDashboardHomeComponent {
   readonly satisfactionState = computed(() =>
     blockStateOf(this.satisfaction, this.lastSatisfaction() !== undefined),
   );
-  readonly riskState = computed(() => blockStateOf(this.panel, this.lastPanel() !== undefined));
+  readonly riskState = computed(() =>
+    this.isPlatformView()
+      ? blockStateOf(this.overview, this.lastOverview() !== undefined)
+      : blockStateOf(this.panel, this.lastPanel() !== undefined),
+  );
   readonly changesState = computed(() => blockStateOf(this.audit, this.lastAudit() !== undefined));
 
   /** Whether a reload failed while a block keeps showing older data (shown as "Sin actualizar"). */
@@ -381,6 +407,7 @@ export class AdminDashboardHomeComponent {
       this.status.refreshFailed() ||
       (this.lastSatisfaction() !== undefined && Boolean(this.satisfaction?.error())) ||
       (this.lastPanel() !== undefined && Boolean(this.panel?.error())) ||
+      (this.lastOverview() !== undefined && Boolean(this.overview?.error())) ||
       (this.lastAudit() !== undefined && Boolean(this.audit?.error())),
   );
 
@@ -398,6 +425,9 @@ export class AdminDashboardHomeComponent {
   readonly staleSourceCount = this.status.staleSourceCount;
 
   private readonly riskCounts = computed(() => {
+    if (this.isPlatformView()) {
+      return platformRiskCounts(this.lastOverview());
+    }
     const panel = this.lastPanel();
     return panel
       ? {
@@ -409,8 +439,24 @@ export class AdminDashboardHomeComponent {
   });
 
   readonly highRiskStudents = computed(() => this.riskCounts()?.high ?? null);
-  /** All students returned by the panel, including those without a computed risk. */
-  readonly studentsInCourse = computed(() => this.lastPanel()?.students.length ?? 0);
+  /**
+   * All students returned by the panel, including those without a computed risk; for the whole
+   * platform, the enrollments with a computed risk.
+   */
+  readonly studentsInCourse = computed(() =>
+    this.isPlatformView()
+      ? (this.lastOverview()?.riskDistribution.enrollments ?? 0)
+      : (this.lastPanel()?.students.length ?? 0),
+  );
+
+  /**
+   * Why the whole platform has no risk to show: too few students to tell them apart (PAR-18) or
+   * nothing computed yet. Null when it has values, or when a course is on screen.
+   */
+  readonly platformRiskGap = computed<'INSUFFICIENT_SAMPLE' | 'NO_DATA' | null>(() => {
+    const status = this.isPlatformView() ? this.lastOverview()?.riskDistribution.status : undefined;
+    return status === 'INSUFFICIENT_SAMPLE' || status === 'NO_DATA' ? status : null;
+  });
   /** The classified population represented by the risk chart and its percentages. */
   readonly studentsWithRisk = computed(() => {
     const counts = this.riskCounts();
@@ -520,7 +566,12 @@ export class AdminDashboardHomeComponent {
         color,
         label,
         value,
-        hint: this.i18n.t('admin.backoffice.home.riskChart.share', { share }),
+        hint: this.i18n.t(
+          this.isPlatformView()
+            ? 'admin.backoffice.home.riskChart.sharePlatform'
+            : 'admin.backoffice.home.riskChart.share',
+          { share },
+        ),
         linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
           count: value,
           level: label,
@@ -560,6 +611,14 @@ export class AdminDashboardHomeComponent {
   /** Approval rate of the course and when its risk was last computed, whichever of them is known. */
   readonly riskFacts = computed(() => {
     this.i18n.lang();
+    if (this.isPlatformView()) {
+      const approval = this.lastOverview()?.approvalRate;
+      return approval?.status === 'AVAILABLE' && approval.pct !== null
+        ? this.i18n.t('admin.backoffice.home.riskChart.approvalPlatform', {
+            rate: Math.round(approval.pct),
+          })
+        : '';
+    }
     const panel = this.lastPanel();
     if (!panel) {
       return '';
@@ -591,7 +650,8 @@ export class AdminDashboardHomeComponent {
   readonly riskTrend = computed(() => {
     this.i18n.lang();
     const panel = this.lastPanel();
-    if (!panel) {
+    // The overview carries no previous computation, so the whole platform has no trend to tell.
+    if (!panel || this.isPlatformView()) {
       return null;
     }
     const { WORSENED: worsened, IMPROVED: improved, SAME: same } = countTrends(panel.students);
@@ -613,7 +673,9 @@ export class AdminDashboardHomeComponent {
   readonly riskReasons = computed<RiskReason[]>(() => {
     this.i18n.lang();
     const counts = new Map<string, number>();
-    for (const student of this.lastPanel()?.students ?? []) {
+    // The overview does not break the risk down by reason, only the panel of a course does.
+    const students = this.isPlatformView() ? [] : (this.lastPanel()?.students ?? []);
+    for (const student of students) {
       if (student.riskLevel !== 'RED' && student.riskLevel !== 'YELLOW') {
         continue;
       }
@@ -729,14 +791,12 @@ export class AdminDashboardHomeComponent {
   }
 
   /**
-   * Picks the course whose risk is shown.
+   * Picks the course whose risk is shown, or the whole platform.
    *
-   * @param courseId course the admin chose; an empty value is ignored.
+   * @param courseId course the admin chose; an empty value is the whole platform.
    */
   selectCourse(courseId: string): void {
-    if (courseId) {
-      this.pickedCourse.set(courseId);
-    }
+    this.pickedCourse.set(courseId);
   }
 
   /** Reads every block again; a request still in flight ignores the reload, so reads never pile up. */
@@ -744,6 +804,7 @@ export class AdminDashboardHomeComponent {
     this.status.reload();
     this.satisfaction?.reload();
     this.panel?.reload();
+    this.overview?.reload();
     this.audit?.reload();
   }
 
@@ -757,7 +818,11 @@ export class AdminDashboardHomeComponent {
   };
 
   readonly reloadRisk = (): void => {
-    this.panel?.reload();
+    if (this.isPlatformView()) {
+      this.overview?.reload();
+    } else {
+      this.panel?.reload();
+    }
   };
 
   readonly reloadChanges = (): void => {

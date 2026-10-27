@@ -10,6 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
+          [allowAll]="true"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
@@ -53,7 +54,9 @@
           [hint]="
             selectedCourse()
               ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
-              : ('admin.backoffice.home.stats.risk.noCourse' | t)
+              : isPlatformView()
+                ? ('admin.backoffice.home.stats.risk.platform' | t)
+                : ('admin.backoffice.home.stats.risk.noCourse' | t)
           "
         />
       </a>
@@ -307,11 +310,13 @@
               <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
-              @if (selectedCourse() && riskState() === 'ready' && riskFacts()) {
+              @if (
+                (selectedCourse() || isPlatformView()) && riskState() === 'ready' && riskFacts()
+              ) {
                 <span class="meta sub">{{ riskFacts() }}</span>
               }
             </div>
-            @if (!selectedCourse()) {
+            @if (!selectedCourse() && !isPlatformView()) {
               <generic-empty-state
                 [title]="'admin.backoffice.home.riskChart.emptyTitle' | t"
                 [description]="'admin.backoffice.home.riskChart.emptyDescription' | t"
@@ -327,10 +332,21 @@
                   />
                 }
                 @default {
-                  @if (studentsWithRisk() === 0) {
+                  @if (platformRiskGap() === 'INSUFFICIENT_SAMPLE') {
+                    <!-- Too few students to tell them apart (PAR-18): the backend sends no values. -->
+                    <generic-empty-state
+                      [title]="'admin.backoffice.home.riskChart.insufficientTitle' | t"
+                      [description]="'admin.backoffice.home.riskChart.insufficientDescription' | t"
+                    />
+                  } @else if (studentsWithRisk() === 0) {
                     <generic-empty-state
                       [title]="'admin.backoffice.home.riskChart.noStudentsTitle' | t"
-                      [description]="'admin.backoffice.home.riskChart.noStudentsDescription' | t"
+                      [description]="
+                        (isPlatformView()
+                          ? 'admin.backoffice.home.riskChart.noStudentsPlatformDescription'
+                          : 'admin.backoffice.home.riskChart.noStudentsDescription'
+                        ) | t
+                      "
                     />
                   } @else {
                     <!-- One view at a time: the donut by default, or a card per level that links to it. -->
@@ -347,7 +363,12 @@
                         class="risk-donut"
                         type="donut"
                         [data]="riskSlices()"
-                        [caption]="'admin.backoffice.home.riskChart.chartCaption' | t"
+                        [caption]="
+                          (isPlatformView()
+                            ? 'admin.backoffice.home.riskChart.chartCaptionPlatform'
+                            : 'admin.backoffice.home.riskChart.chartCaption'
+                          ) | t
+                        "
                       />
                     } @else {
                       <ul class="risk-levels">

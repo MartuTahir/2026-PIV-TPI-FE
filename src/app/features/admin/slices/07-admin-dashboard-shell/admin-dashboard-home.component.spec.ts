@@ -37,6 +37,7 @@ const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
+const OVERVIEW = '/backoffice/reports/platform/overview';
 
 const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
   id,
@@ -96,6 +97,23 @@ const panel = (courseId: string, red: number, yellow: number, green: number): un
   freshness: null,
 });
 
+/** Snapshot of the whole platform; the blocks other than `AVAILABLE` come with no values. */
+const overview = (
+  status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE' = 'AVAILABLE',
+  [red, yellow, green]: [number, number, number] = [4, 6, 20],
+): unknown => ({
+  generatedAt: '2026-10-27T12:00:00Z',
+  riskDistribution:
+    status === 'AVAILABLE'
+      ? {
+          status,
+          enrollments: red + yellow + green,
+          levels: { RED: red, YELLOW: yellow, GREEN: green },
+        }
+      : { status, enrollments: null, levels: null },
+  approvalRate: { status: 'AVAILABLE', pct: 71.4, resolvedChallenges: 120 },
+});
+
 /** What the backend answers, by endpoint; anything not listed answers an empty list. */
 type Responses = Record<string, unknown>;
 
@@ -118,6 +136,8 @@ const HEALTHY: Responses = {
 describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let http: HttpTestingController;
+  /** Urls the app asked for while the test settled, to tell what it did not ask for. */
+  let requested: string[] = [];
 
   function create(
     allowed: readonly Capability[] | 'all',
@@ -180,6 +200,7 @@ describe('AdminDashboardHomeComponent', () => {
       remove: { imports: [ManagerHomeComponent] },
       add: { imports: [ManagerHomeStub] },
     });
+    requested = [];
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
     fixture.detectChanges();
@@ -204,6 +225,7 @@ describe('AdminDashboardHomeComponent', () => {
         return;
       }
       for (const request of open) {
+        requested.push(request.request.urlWithParams);
         const path = Object.keys(responses).find(candidate =>
           request.request.urlWithParams.includes(candidate),
         );
@@ -224,6 +246,9 @@ describe('AdminDashboardHomeComponent', () => {
       fixture.debugElement.query(By.directive(CoursePickerComponent))
         .componentInstance as CoursePickerComponent
     ).options();
+  /** The courses of the picker, without its first choice (the whole platform). */
+  const courseOptions = (): { value: string; label: string }[] =>
+    pickerOptions().filter(option => option.value !== '');
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const statTexts = (): string[] =>
     Array.from(host().querySelectorAll('a.stat')).map(stat =>
@@ -448,7 +473,7 @@ describe('AdminDashboardHomeComponent', () => {
         '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
       });
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
+      expect(courseOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
       expect(statTexts()[1]).toContain('Programación IV');
       expect(text()).toContain('Redes');
@@ -462,7 +487,7 @@ describe('AdminDashboardHomeComponent', () => {
         '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
       });
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
+      expect(courseOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
     });
 
     it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
@@ -472,16 +497,16 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
       });
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
       await settle();
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
-      expect(pickerOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
+      expect(courseOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
         true,
       );
       expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
@@ -1104,6 +1129,151 @@ describe('AdminDashboardHomeComponent', () => {
       expect(
         host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
       ).toBeNull();
+    });
+  });
+
+  describe('for the whole platform', () => {
+    /** Answers with the snapshot first: its url also contains the one of the satisfaction list. */
+    const withOverview = (value: unknown = overview()): Responses => ({
+      [OVERVIEW]: value,
+      ...HEALTHY,
+    });
+
+    async function pickWholePlatform(responses: Responses): Promise<void> {
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle(responses);
+    }
+
+    it('offers the whole platform as the first choice of the course picker', async () => {
+      create('all');
+      await settle(withOverview());
+
+      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Toda la plataforma' });
+    });
+
+    it('selectCourse_emptyValue_showsThePlatformRiskWithoutReadingAnyCoursePanel', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+      requested = [];
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN: the figures are the ones of the snapshot, counted per enrollment
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/teacher'))).toBe(false);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(4);
+      expect(statTexts()[1]).toContain('de 30');
+      expect(statTexts()[1]).toContain('Toda la plataforma (matrículas)');
+    });
+
+    it('selectCourse_emptyValue_linksToThePanelPickerAndHidesWhatOnlyACourseHas', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+      showRiskLevels();
+
+      // THEN
+      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/teacher']);
+      expect(text()).toContain('13 % de las matrículas con riesgo calculado');
+      expect(text()).toContain('Aprobación de la plataforma 71 %');
+      expect(host().querySelector('.risk-trend')).toBeNull();
+      expect(host().querySelector('.risk-reasons')).toBeNull();
+    });
+
+    it('selectCourse_emptyValue_namesTheEnrollmentsInTheAttentionQueue', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(text()).toContain('4 matrículas en riesgo alto');
+    });
+
+    it('selectCourse_emptyValue_saysThereIsNotEnoughDataWhenTheSampleIsInsufficient', async () => {
+      // GIVEN
+      const responses = withOverview(overview('INSUFFICIENT_SAMPLE'));
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN: never a zero that reads as "no risk"
+      expect(fixture.componentInstance.platformRiskGap()).toBe('INSUFFICIENT_SAMPLE');
+      expect(fixture.componentInstance.highRiskStudents()).toBeNull();
+      expect(text()).toContain('Muestra insuficiente');
+      expect(host().querySelector('generic-chart.risk-donut')).toBeNull();
+    });
+
+    it('selectCourse_emptyValue_saysThereIsNoRiskYetWhenNothingWasComputed', async () => {
+      // GIVEN
+      const responses = withOverview(overview('NO_DATA'));
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(fixture.componentInstance.platformRiskGap()).toBe('NO_DATA');
+      expect(text()).toContain('Sin alumnos con riesgo calculado');
+      expect(text()).toContain('los alumnos de la plataforma empiezan a resolver desafíos');
+    });
+
+    it('selectCourse_emptyValue_failsTheRiskBlockWhenTheSnapshotCannotBeRead', async () => {
+      // GIVEN
+      const responses = withOverview(FAIL);
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(fixture.componentInstance.riskState()).toBe('error');
+      expect(text()).not.toContain('Elegí un curso');
+    });
+
+    it('selectCourse_courseAfterThePlatform_goesBackToThePanelOfThatCourse', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+      await pickWholePlatform(responses);
+
+      // WHEN
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle(responses);
+
+      // THEN
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(statTexts()[1]).toContain('de 33');
+    });
+
+    it('create_withoutPickingThePlatform_neverReadsTheSnapshot', async () => {
+      // WHEN
+      create('all');
+      await settle(withOverview());
+
+      // THEN: a course is shown by default, as before
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
     });
   });
 
