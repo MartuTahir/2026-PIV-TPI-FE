@@ -9,6 +9,13 @@
     <generic-badge tone="primary" appearance="outline" size="sm">
       {{ current.typeLabel }}
     </generic-badge>
+    @if (current.classicOnly) {
+      <span [title]="'myQuiz.composer.classicOnlyHint' | t">
+        <generic-badge tone="gold" appearance="soft" size="sm">
+          {{ 'myQuiz.composer.classicOnly' | t }}
+        </generic-badge>
+      </span>
+    }
     @if (current.pendingBankWrite) {
       <generic-badge tone="secondary" appearance="soft" size="sm">
         {{ 'myQuiz.composer.pendingBankWrite' | t }}

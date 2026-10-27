@@ -4650,6 +4650,8 @@
       "addToQuiz": "Agregar al cuestionario",
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
+      "classicOnly": "Solo Clásico",
+      "classicOnlyHint": "Tiene texto largo o código: en el arcade no entra entero, así que el alumno la responde en la vista Clásico.",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
       "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",

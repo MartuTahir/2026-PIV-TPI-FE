@@ -100,4 +100,6 @@ export interface QuizQuestionRow {
   locked: boolean;
   /** Created or edited here: saving it writes to the bank. */
   pendingBankWrite: boolean;
+  /** The arcade cannot show it whole (long text or a code block): the student gets the classic view (D-D, 6.3). */
+  classicOnly: boolean;
 }

@@ -1104,6 +1104,14 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
+    it('marks a question with a long statement as classic only and a short one as not (D-D, 6.3)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem({ ...secondQuestion, statement: 'x'.repeat(400) });
+
+      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, true]);
+    });
+
     it('creates no version when a bank question is opened but not changed', async () => {
       await start();
       page.addItem(firstQuestion);
