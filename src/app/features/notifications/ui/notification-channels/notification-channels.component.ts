@@ -182,23 +182,6 @@ export class NotificationChannelsComponent {
     });
   }
 
-  isChatSoundEnabled(): boolean {
-    return this.webPreferencesService.chatSoundEnabled();
-  }
-
-  /** The chat chime is saved on its own: the global sound switch does not change it. */
-  setChatSoundEnabled(on: boolean): void {
-    const prev = this.isChatSoundEnabled();
-    this.webPreferencesService.setChatSoundEnabled(on);
-    this.webPreferencesService.updatePreferences({ chat_sound_enabled: on }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
-      error: () => {
-        this.webPreferencesService.setChatSoundEnabled(prev);
-        this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
-      },
-    });
-  }
-
   isSelected(channel: Channel, category: NotificationCategory): boolean {
     return this.selection(channel)().has(category);
   }

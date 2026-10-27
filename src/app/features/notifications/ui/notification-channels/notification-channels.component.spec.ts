@@ -254,22 +254,6 @@ describe('NotificationChannelsComponent', () => {
       }
     });
 
-    it('saves the chat sound apart from the global sound', () => {
-      component.setChatSoundEnabled(false);
-      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenCalledWith(false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
-        chat_sound_enabled: false,
-      });
-      expect(mockWebPreferences.setSoundEnabled).not.toHaveBeenCalled();
-    });
-
-    it('puts the chat sound back when it cannot be saved', () => {
-      mockWebPreferences.updatePreferences.mockReturnValueOnce(throwError(() => new Error('down')));
-      component.setChatSoundEnabled(false);
-      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenLastCalledWith(true);
-      expect(toast.error).toHaveBeenCalled();
-    });
-
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {
       component.setSoundEnabled(false);
 
