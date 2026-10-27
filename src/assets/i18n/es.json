@@ -12968,7 +12968,7 @@
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
-      "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
+      "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
       "wallet": "Inventario",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
@@ -12990,7 +12990,8 @@
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
       "moreBelow": "Más abajo: movimientos y XP",
-      "seeMoreAuctions": "Ver todas las subastas"
+      "seeMoreAuctions": "Ver todas las subastas",
+      "seeActiveAuctions": "Ver subastas activas"
     },
     "errors": {
       "session-expired": {
@@ -13038,23 +13039,19 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío"
+        "description": "Sirven en cualquier desafío, incluso en exámenes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
-        "description": "Solo en desafíos prácticos"
+        "description": "Desafíos prácticos, incluso en exámenes."
       },
       "THEORETICAL_ONLY": {
         "label": "Teóricos",
-        "description": "Solo en desafíos teóricos"
+        "description": "Desafíos teóricos, incluso en exámenes."
       },
       "NO_EXAMS": {
-        "label": "Accesorios",
-        "description": "Todavía no se usan en ningún desafío"
-      },
-      "OTHER": {
-        "label": "Otro alcance",
-        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
+        "label": "Solo ejercicios",
+        "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
       }
     },
     "itemStatus": {
@@ -13086,14 +13083,18 @@
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
-      "rowHint": "Ítems de {{ scope }} o generales",
+      "scopeHints": {
+        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "PRACTICAL_ONLY": "Incluso en exámenes.",
+        "THEORETICAL_ONLY": "Incluso en exámenes.",
+        "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
+      },
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
-      "notEquippable": "Este ítem todavía no tiene una fila en la mochila.",
       "saving": "Guardando tu equipamiento...",
       "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
       "saveRejected": "Algunos ítems no se pudieron equipar.",
@@ -13107,50 +13108,41 @@
       "filters": {
         "title": "Ítems disponibles",
         "search": "Buscar ítems por nombre",
-        "scopes": "Filtrar por alcance",
-        "kinds": "Filtrar por tipo",
-        "fitsNow": "Solo los que entran en la mochila ahora",
-        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "scopes": "Dónde sirve",
+        "kinds": "Tipo",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
           "usesLeft": "Menos usos restantes",
           "scope": "Tipo de desafío"
         },
-        "results": "{{ count }} de {{ total }} ítems disponibles",
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
-        "anyScope": "Todos los alcances",
-        "anyKind": "Todos los tipos",
-        "option": "{{ label }} ({{ count }})",
-        "menu": "Filtros y orden",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "Sin filtros",
-        "active": "{{ count }} filtros",
-        "sortLabel": "Ordenar por"
+        "sortLabel": "Ordenar por",
+        "bar": "Filtros del inventario",
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Ítem seleccionado",
       "detailClose": "Cerrar el ítem seleccionado",
       "kindDescriptions": {
         "SHIELD": "Absorbe fallos en desafíos.",
-        "LIFE": "Devuelve vidas perdidas.",
         "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
         "BOOST_COINS": "Multiplica las monedas que ganás."
       },
       "kinds": {
         "SHIELD": "Escudos",
-        "LIFE": "Vidas",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Monedas",
+        "BOOST_XP": "Boost de XP",
+        "BOOST_COINS": "Boost de monedas",
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"
       },
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
-      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "equippedTitle": "Ítems equipados"
     },
     "slot": {
       "units": "unidades",
@@ -13279,26 +13271,27 @@
       },
       "items": {
         "title": "Ítems",
-        "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
-        "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+        "step1": "Los ítems te dan ventajas en los desafíos, como absorber un fallo o ganar más monedas.",
+        "step2": "Cada ítem puede estar disponible, equipado o en uso en un desafío.",
+        "step3": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso."
       },
       "available": {
         "title": "Ítems disponibles",
-        "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
+        "step1": "Son los ítems que tenés en este curso y todavía no equipaste.",
+        "step2": "El color del borde indica en qué tipo de desafíos sirven: rojo para prácticos y verde para teóricos.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
         "title": "Cómo equipar",
-        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila o tocalo y usá Equipar.",
         "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       },
       "itemUse": {
-        "title": "Cuáles se usan en un desafío",
-        "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "title": "¿Qué ítems se usan en un desafío?",
+        "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}

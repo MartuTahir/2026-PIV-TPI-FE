@@ -18,7 +18,6 @@ import type {
   ItemScope,
   ItemScopeSection,
 } from '../../data-access/accounting.models';
-import { SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import type { BagRow, BagSlot } from '../../data-access/equip-layout';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
@@ -116,9 +115,6 @@ export class InventorySuitcaseComponent {
   readonly tiles = viewChildren(PickTileDirective);
 
   protected readonly help = ACCOUNTING_HELP_TOPICS;
-
-  /** How many equipped items a challenge may use, one per effect, for the help to say. */
-  protected readonly itemUseParams = { max: SLOTS_PER_ROW };
 
   /** One mark per slot of the backpack, lit for the ones in use. */
   protected readonly marks = computed(() => Array.from({ length: this.capacity() }, (_, n) => n));
