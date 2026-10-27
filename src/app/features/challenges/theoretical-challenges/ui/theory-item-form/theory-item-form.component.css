@@ -132,7 +132,7 @@
   display: flex;
   justify-content: center;
   gap: var(--space-4);
-  padding-block: var(--space-4);
+  padding-block: var(--space-4) calc(var(--space-4) + 0.75rem);
 }
 
 /* Element and kit classes: the kit sizes its buttons with a more specific rule. */
