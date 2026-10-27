@@ -59,14 +59,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         </div>
       </header>
 
-      @if (operationError()) {
-        <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [title]="'admin.triggers.catalog.operationErrorTitle' | t">
-            <p>{{ operationError() }}</p>
-          </generic-callout>
-        </div>
-      }
-
       @if (triggersResource.isLoading() && !triggersResource.hasValue()) {
         <div class="state-container loading-state" role="status" aria-busy="true">
           <span class="tpi-sr-only">{{ 'admin.triggers.catalog.loading' | t }}</span>
@@ -223,6 +215,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       @if (statusDialogTrigger()) {
         <app-trigger-status-dialog
           [trigger]="statusDialogTrigger()!"
+          [submitting]="statusSubmitting()"
+          [error]="statusError()"
           (confirmed)="onConfirmStatusChange($event)"
           (cancelled)="onCloseStatusDialog()"
         />
@@ -298,10 +292,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         gap: 0.5rem;
         justify-content: flex-end;
         align-items: center;
-      }
-
-      .error-banner-container {
-        padding: 0;
       }
     `,
   ],
@@ -408,15 +398,17 @@ export class TriggerCatalogPageComponent {
   /** Trigger target of the status transition dialog */
   readonly statusDialogTrigger = signal<NotificationTrigger | null>(null);
 
-  /** Operation error message banner */
-  readonly operationError = signal<string | null>(null);
+  /** The status change is on its way: the dialog keeps its buttons disabled meanwhile. */
+  readonly statusSubmitting = signal(false);
+
+  /** Why the last status change failed; shown inside the dialog, which stays open. */
+  readonly statusError = signal<string | null>(null);
 
   /**
    * Opens the create trigger flow (T17/T19 entry point).
    */
   onCreateTrigger(): void {
     this.captureActiveElement();
-    this.operationError.set(null);
     this.activeModal.set('create');
   }
 
@@ -427,7 +419,6 @@ export class TriggerCatalogPageComponent {
    */
   onEditTrigger(triggerId: string): void {
     this.captureActiveElement();
-    this.operationError.set(null);
     this.selectedTriggerId.set(triggerId);
     this.activeModal.set('edit');
   }
@@ -439,7 +430,7 @@ export class TriggerCatalogPageComponent {
    */
   onOpenStatusDialog(trigger: NotificationTrigger): void {
     this.captureActiveElement();
-    this.operationError.set(null);
+    this.statusError.set(null);
     this.statusDialogTrigger.set(trigger);
   }
 
@@ -448,21 +439,25 @@ export class TriggerCatalogPageComponent {
    */
   onCloseStatusDialog(): void {
     this.statusDialogTrigger.set(null);
+    this.statusError.set(null);
     this.restoreActiveElement();
   }
 
   /**
-   * Confirms activation or deactivation of the selected trigger (T18/T19).
+   * Confirms activation or deactivation of the selected trigger (T18/T19). Only a confirmed change
+   * closes the dialog: a failed one keeps it open, with the reason typed and the error inside.
    *
    * @param reason mandatory audit modification reason.
    */
   onConfirmStatusChange(reason: string): void {
     const target = this.statusDialogTrigger();
-    if (!target) {
+    if (!target || this.statusSubmitting()) {
       return;
     }
 
     const nextStatus = target.status === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+    this.statusSubmitting.set(true);
+    this.statusError.set(null);
     this.triggerService
       .updateTrigger(target.triggerId, {
         status: nextStatus,
@@ -470,22 +465,22 @@ export class TriggerCatalogPageComponent {
       })
       .subscribe({
         next: () => {
+          this.statusSubmitting.set(false);
           this.statusDialogTrigger.set(null);
-          this.operationError.set(null);
           this.triggerService.reload();
           this.restoreActiveElement();
         },
         error: (err: unknown) => {
-          this.statusDialogTrigger.set(null);
-          this.operationError.set(
+          this.statusSubmitting.set(false);
+          this.statusError.set(
             userErrorMessage(
               err,
               this.i18n,
               this.i18n.t('admin.triggers.catalog.statusChangeFailed'),
             ),
           );
+          // The trigger may have changed meanwhile: the list behind the dialog shows it as it is.
           this.triggerService.reload();
-          this.restoreActiveElement();
         },
       });
   }
