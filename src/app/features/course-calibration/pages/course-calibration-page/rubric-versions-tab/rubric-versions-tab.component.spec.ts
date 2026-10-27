@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RubricVersion } from '../../../data-access/calibration.models';
 import { CourseRubricsService } from '../../../data-access/course-calibration-api';
@@ -105,6 +106,27 @@ describe('RubricVersionsTabComponent', () => {
 
     expect(fixture.componentInstance.error()).toBe('courses.calibration.errors.generic');
     expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('aFailedCreateSaysWhyWhenTheErrorHasAnAgreedText', () => {
+    render();
+    const denied = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'raw backend text',
+        instance: '/api/llm/courses/c1/rubrics',
+        requestId: 'request-1',
+      },
+      'access-denied',
+      'No tenés permisos para hacer esto.',
+    );
+    api['createFromTemplate'].mockReturnValue(throwError(() => denied));
+    fixture.componentInstance.name.set('Rúbrica nueva');
+    fixture.componentInstance.create();
+
+    expect(fixture.componentInstance.error()).toBe('No tenés permisos para hacer esto.');
   });
 
   it('aNextVersionWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {

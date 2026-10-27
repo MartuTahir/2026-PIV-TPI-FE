@@ -176,6 +176,20 @@ describe('course calibration services (wire contract)', () => {
     request.flush({});
   });
 
+  it('creates a rubric and its next version without the global toast: the screens explain it', () => {
+    const service = TestBed.inject(CourseRubricsService);
+    service.createFromTemplate(COURSE, 't1', 'Mi rúbrica').subscribe();
+    service.nextVersion(COURSE, 'r1').subscribe();
+
+    const create = http.expectOne('/api/llm/courses/c1/rubrics');
+    const next = http.expectOne('/api/llm/courses/c1/rubrics/r1/next-version');
+    expect(create.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(next.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(next.request.headers.has('Idempotency-Key')).toBe(true);
+    create.flush({});
+    next.flush({});
+  });
+
   it('sends a case untouched: challengeContext in camelCase and the scores keyed by dimension', () => {
     TestBed.inject(CourseGoldenSetsService).updateCase(COURSE, 'g1', 'case-1', CASE).subscribe();
 
