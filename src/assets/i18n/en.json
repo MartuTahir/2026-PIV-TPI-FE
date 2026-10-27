@@ -16188,7 +16188,11 @@
           "labelField": "Label of the new class (optional)",
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
-          "createAnother": "Create class"
+          "createAnother": "Create class",
+          "pick": "Class to continue",
+          "classNumber": "Today's class {{ n }}",
+          "open": "Open",
+          "closed": "Closed"
         }
       },
       "observation": {

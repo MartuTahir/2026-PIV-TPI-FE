@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -17,6 +17,7 @@ import { AttendanceStartPageComponent } from './attendance-start-page.component'
 function attendanceClass(
   id: string,
   method: AttendanceClass['method'] = 'MANUAL',
+  label?: string,
 ): AttendanceClass {
   return {
     id,
@@ -24,6 +25,7 @@ function attendanceClass(
     classDate: '2026-10-15',
     method,
     status: 'OPEN',
+    ...(label ? { label } : {}),
   };
 }
 
@@ -114,6 +116,43 @@ describe('AttendanceStartPageComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'attendance', 'manual'], {
       queryParams: { classId: 'today-1' },
     });
+  });
+
+  it("lets the professor pick which of today's classes to continue", () => {
+    existing = [
+      attendanceClass('today-1', 'MANUAL', 'Antes del descanso'),
+      attendanceClass('today-2', 'MANUAL', 'Después del descanso'),
+    ];
+    buttonWithText('Abrir lista').click();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Antes del descanso');
+    const first = Array.from(
+      document.querySelectorAll<HTMLInputElement>('generic-radio-group input[type="radio"]'),
+    )[0];
+    first.click();
+    fixture.detectChanges();
+    buttonWithText('Usar la existente').click();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'attendance', 'manual'], {
+      queryParams: { classId: 'today-1' },
+    });
+  });
+
+  it('tells a failed "Crear clase" inside the dialog, not behind it', () => {
+    existing = [attendanceClass('today-1')];
+    createClass.mockReturnValueOnce(throwError(() => new Error('rejected')));
+    buttonWithText('Abrir lista').click();
+    fixture.detectChanges();
+
+    buttonWithText('Crear clase').click();
+    fixture.detectChanges();
+
+    const dialog = document.querySelector('generic-modal');
+    expect(dialog?.querySelector('generic-callout')).not.toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.start > generic-callout'),
+    ).toBeNull();
   });
 
   it('creates another class when asked', () => {

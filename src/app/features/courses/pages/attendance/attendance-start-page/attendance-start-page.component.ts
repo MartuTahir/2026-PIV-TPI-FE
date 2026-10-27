@@ -7,6 +7,8 @@ import {
   GenericCard,
   GenericInput,
   GenericModal,
+  GenericRadioGroup,
+  GenericRadioOption,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -40,6 +42,7 @@ function todayIso(): string {
     GenericCard,
     GenericInput,
     GenericModal,
+    GenericRadioGroup,
     OverlayFocusDirective,
     HelpHintComponent,
     TPipe,
@@ -103,7 +106,21 @@ function todayIso(): string {
       [closeLabel]="'courses.common.close' | t"
       (closed)="dismissExisting()"
     >
+      @if (existingError()) {
+        <generic-callout tone="danger" [title]="'courses.attendance.start.errorTitle' | t">
+          <p>{{ existingError() }}</p>
+        </generic-callout>
+      }
       <p>{{ 'courses.attendance.start.existing.body' | t }}</p>
+      @if (existingOptions().length > 1) {
+        <generic-radio-group
+          name="existing-class"
+          [label]="'courses.attendance.start.existing.pick' | t"
+          [options]="existingOptions()"
+          [value]="selectedExistingId()"
+          (valueChange)="selectedExistingId.set($event)"
+        />
+      }
       <generic-input
         [label]="'courses.attendance.start.existing.labelField' | t"
         [hint]="'courses.attendance.start.existing.labelHint' | t"
@@ -202,6 +219,27 @@ export class AttendanceStartPageComponent {
   /** Classes the cohort already has today; the dialog shows while there are any. */
   protected readonly existingClasses = signal<AttendanceClass[]>([]);
   protected readonly newLabel = signal('');
+  /** Failure of "Crear clase" while the dialog is open: it is told inside the dialog. */
+  protected readonly existingError = signal('');
+  /** Class of today "Usar la existente" opens; the latest one unless the professor picks another. */
+  protected readonly selectedExistingId = signal<string | undefined>(undefined);
+  /** Today's classes to pick from when there is more than one, named by label or by order. */
+  protected readonly existingOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return this.existingClasses().map((item, index) => {
+      return {
+        value: item.id,
+        label:
+          filledText(item.label) ??
+          this.i18n.t('courses.attendance.start.existing.classNumber', { n: index + 1 }),
+        description: this.i18n.t(
+          item.status === 'CLOSED'
+            ? 'courses.attendance.start.existing.closed'
+            : 'courses.attendance.start.existing.open',
+        ),
+      };
+    });
+  });
   /** Way of taking attendance the professor is opening a class for. */
   private pendingMethod: AttendanceMethod = 'MANUAL';
 
@@ -219,6 +257,8 @@ export class AttendanceStartPageComponent {
       next: allClasses => {
         const classes = allClasses.filter(item => item.method === method);
         if (classes.length > 0) {
+          this.existingError.set('');
+          this.selectedExistingId.set(classes[classes.length - 1].id);
           this.existingClasses.set(classes);
           this.isOpening.set(false);
         } else {
@@ -231,20 +271,23 @@ export class AttendanceStartPageComponent {
 
   protected continueExisting(): void {
     const existing = this.existingClasses();
-    const latest = existing[existing.length - 1];
+    const chosen =
+      existing.find(item => item.id === this.selectedExistingId()) ?? existing[existing.length - 1];
     this.existingClasses.set([]);
-    if (latest) this.goToList(latest);
+    if (chosen) this.goToList(chosen);
   }
 
   protected createAnother(): void {
     const cohortId = this.activeCohortId();
     if (!cohortId) return;
     this.isOpening.set(true);
+    this.existingError.set('');
     this.createClass(cohortId, this.newLabel().trim());
   }
 
   protected dismissExisting(): void {
     this.existingClasses.set([]);
+    this.existingError.set('');
   }
 
   private createClass(cohortId: string, typedLabel: string): void {
@@ -274,6 +317,19 @@ export class AttendanceStartPageComponent {
 
   private fail(error: unknown): void {
     this.isOpening.set(false);
-    this.errorMessage.set(attendanceErrorMessage(error, this.i18n));
+    const message = attendanceErrorMessage(error, this.i18n);
+    // With the dialog open the page callout would be painted behind it.
+    if (this.existingClasses().length > 0) {
+      this.existingError.set(message);
+      return;
+    }
+    this.errorMessage.set(message);
   }
+}
+
+/** The text without the spaces around it, or undefined when nothing is left. */
+function filledText(text: string | null | undefined): string | undefined {
+  const trimmed = text?.trim();
+  if (!trimmed) return undefined;
+  return trimmed;
 }

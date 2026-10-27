@@ -16188,7 +16188,11 @@
           "labelField": "Etiqueta de la nueva clase (opcional)",
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
           "continue": "Usar la existente",
-          "createAnother": "Crear clase"
+          "createAnother": "Crear clase",
+          "pick": "Clase que querés continuar",
+          "classNumber": "Clase {{ n }} de hoy",
+          "open": "Abierta",
+          "closed": "Cerrada"
         }
       },
       "observation": {

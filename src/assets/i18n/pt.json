@@ -16147,7 +16147,11 @@
           "labelField": "Rótulo da nova classe (opcional)",
           "labelHint": "Por exemplo, «Antes do intervalo» ou «Depois do intervalo».",
           "continue": "Usar a existente",
-          "createAnother": "Criar aula"
+          "createAnother": "Criar aula",
+          "pick": "Aula que você quer continuar",
+          "classNumber": "Aula {{ n }} de hoje",
+          "open": "Aberta",
+          "closed": "Fechada"
         }
       },
       "observation": {
