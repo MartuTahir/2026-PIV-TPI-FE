@@ -231,19 +231,18 @@ describe('GovernanceAlertsPageComponent', () => {
     fixture.componentInstance.onMarkAsRead(alert());
 
     expect(serviceStub.reloadCalled).toBe(true);
-    expect(fixture.componentInstance.operationError()).toBeNull();
+    expect(toastErrors).toEqual([]);
   });
 
-  it('reports a failed mark instead of leaving the row silently unread', () => {
+  it('reports a failed mark once, in a toast, instead of leaving the row silently unread', () => {
     serviceStub.markError = apiError();
 
     fixture.componentInstance.onMarkAsRead(alert());
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
+    // A one-off action: one toast, and no callout on the page repeating it.
     expect(toastErrors).toEqual([MARK_ERROR]);
-    expect(textOf(fixture)).toContain('No pudimos actualizar la alerta');
-    expect(textOf(fixture)).toContain(MARK_ERROR);
+    expect(textOf(fixture)).not.toContain('No pudimos actualizar la alerta');
   });
 
   it('never shows the backend detail of a failed mark', () => {
@@ -265,9 +264,7 @@ describe('GovernanceAlertsPageComponent', () => {
 
     fixture.componentInstance.onMarkAsRead(alert());
 
-    expect(fixture.componentInstance.operationError()).toBe(
-      'No tenés permisos para realizar esta acción.',
-    );
+    expect(toastErrors).toEqual(['No tenés permisos para realizar esta acción.']);
   });
 
   it('shows the screen text when the mark fails without reaching the server', () => {
@@ -275,7 +272,7 @@ describe('GovernanceAlertsPageComponent', () => {
 
     fixture.componentInstance.onMarkAsRead(alert());
 
-    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
+    expect(toastErrors).toEqual([MARK_ERROR]);
   });
 
   it('returns to the first page when the course filter changes', () => {
