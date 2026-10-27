@@ -80,6 +80,7 @@
   text-decoration: none;
 }
 
+.node-head,
 .node-state-heading {
   display: flex;
   min-width: 0;
@@ -87,11 +88,18 @@
   gap: var(--space-2);
 }
 
+.node-status-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .node-state-icon {
   flex: none;
 }
 
 .node-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

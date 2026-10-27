@@ -19657,6 +19657,20 @@
       "QUIZ": "Quiz"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Viewed",
+    "redo": "Redo",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} retries",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 retry",
+    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithRetries": "Redo · {{ count }} retries",
+    "redoWithOneRetry": "Redo · 1 retry",
+    "passed": "Passed",
+    "passedWithGrade": "Passed · {{ score }}/10",
+    "toGrade": "To be graded",
+    "pendingReading": "Pending reading",
+    "read": "Read"
+  },
   "nodeDetail": {
     "read": "Read",
     "pending": "Pending",

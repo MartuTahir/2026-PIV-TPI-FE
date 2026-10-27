@@ -19657,6 +19657,20 @@
       "QUIZ": "Questionário"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Visto",
+    "redo": "Refazer",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/10 · {{ count }} tentativas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/10 · 1 tentativa",
+    "redoWithGrade": "Refazer · {{ score }}/10",
+    "redoWithRetries": "Refazer · {{ count }} tentativas",
+    "redoWithOneRetry": "Refazer · 1 tentativa",
+    "passed": "Aprovado",
+    "passedWithGrade": "Aprovado · {{ score }}/10",
+    "toGrade": "Para corrigir",
+    "pendingReading": "Pendente de leitura",
+    "read": "Lido"
+  },
   "nodeDetail": {
     "read": "Lido",
     "pending": "Pendente",
