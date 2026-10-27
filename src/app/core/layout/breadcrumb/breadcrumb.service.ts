@@ -176,7 +176,10 @@ export class BreadcrumbService {
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
     const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
     const title = this.titleOf(node);
-    const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
+    // A group can keep its title (the page title, the tests that every screen has one) and still
+    // stay out of the trail, when the screens below it are reached from somewhere else.
+    const hidden = node.routeConfig?.data?.['breadcrumbHidden'] === true;
+    const own = title && !hidden ? [{ label: title, path: target ?? `/${path}` }] : [];
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
   }
 

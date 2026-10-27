@@ -285,6 +285,31 @@ describe('BreadcrumbService', () => {
     await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
   });
 
+  it('leaves a grouping route out of the trail when it is marked breadcrumbHidden', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: { breadcrumbHidden: true },
+                children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Detalle']);
+  });
+
   it('builds the breadcrumbPath of a grouping route from the route when it is a function', async () => {
     TestBed.configureTestingModule({
       providers: [
