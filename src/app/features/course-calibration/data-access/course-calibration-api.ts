@@ -349,7 +349,7 @@ export class CourseGoldenSetsService {
   deleteCase(courseId: string, versionId: string, caseId: string): Observable<void> {
     return this.http.delete<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -682,7 +682,10 @@ export class CourseEvaluationStatusService {
   }
 }
 
-/** Golden Set import in batches: create, validate, fix a row, commit into the draft. */
+/**
+ * Golden Set import in batches: create, validate, fix a row, commit into the draft. The import
+ * modal explains a failed import in its own callout, so create, validate and commit are not toasted.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseGoldenSetImportsService {
   private readonly http = inject(HttpGenericService);
@@ -703,13 +706,17 @@ export class CourseGoldenSetImportsService {
     return this.http.post<ImportBatch>(
       this.path(courseId),
       { golden_set_version_id: versionId, format, rows },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
   /** The service checks every row and answers READY or FAILED, never which row failed. */
   validate(courseId: string, batchId: string): Observable<ImportBatch> {
-    return this.http.post<ImportBatch>(`${this.path(courseId, batchId)}/validate`, null, WIRE);
+    return this.http.post<ImportBatch>(
+      `${this.path(courseId, batchId)}/validate`,
+      null,
+      QUIET_WIRE,
+    );
   }
 
   /** Replaces one row (numbered from 1) of a batch that failed validation. */
@@ -724,6 +731,6 @@ export class CourseGoldenSetImportsService {
 
   /** Adds the rows of a READY batch to the draft as cases. */
   commit(courseId: string, batchId: string): Observable<void> {
-    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, WIRE);
+    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, QUIET_WIRE);
   }
 }

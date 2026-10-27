@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { HistoryPage, HistoryRun } from '../../data-access/calibration.models';
-import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import { GoldenSetRunsPanelComponent } from './golden-set-runs-panel.component';
 
 const run = (id: string, goldenSet: string, extra: Partial<HistoryRun> = {}): HistoryRun => ({
@@ -19,6 +19,7 @@ const run = (id: string, goldenSet: string, extra: Partial<HistoryRun> = {}): Hi
 describe('GoldenSetRunsPanelComponent', () => {
   let fixture: ComponentFixture<GoldenSetRunsPanelComponent>;
   let asked: () => unknown;
+  let askedOptions: unknown;
 
   function render(items: HistoryRun[], published = true): HTMLElement {
     TestBed.configureTestingModule({
@@ -29,8 +30,9 @@ describe('GoldenSetRunsPanelComponent', () => {
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            historyResource: vi.fn((query: () => unknown) => {
+            historyResource: vi.fn((query: () => unknown, options?: unknown) => {
               asked = query;
+              askedOptions = options;
               return fakeResource<HistoryPage | undefined>({
                 items,
                 page: 0,
@@ -50,6 +52,12 @@ describe('GoldenSetRunsPanelComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('reads the runs without the global toast: the panel says when they cannot be read', () => {
+    render([]);
+
+    expect(askedOptions).toBe(QUIET_WIRE);
+  });
 
   it('lists only the latest runs that used this Golden Set, with their verdict in words', () => {
     render([
