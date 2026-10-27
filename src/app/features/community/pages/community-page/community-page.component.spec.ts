@@ -18,6 +18,7 @@ import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
@@ -1164,6 +1165,31 @@ describe('CommunityPageComponent', () => {
       component.retry();
 
       expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
+      expect(store.error()).toBeNull();
+    });
+
+    it('sends a retry answered with a 403 ApiError to the access-denied page', () => {
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      communityService.loadCohortData.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: '',
+                instance: '',
+                requestId: 'r-1',
+              },
+              'access-denied',
+            ),
+        ),
+      );
+
+      component.retry();
+
+      expect(navSpy).toHaveBeenCalledWith(['/courses', mockCohortId, 'community', 'access-denied']);
       expect(store.error()).toBeNull();
     });
 

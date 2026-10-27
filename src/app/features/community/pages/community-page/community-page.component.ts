@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -40,6 +39,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
@@ -567,7 +567,7 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.store.setLoading(false);
-        if (err instanceof HttpErrorResponse && err.status === 403) {
+        if (httpStatusOf(err) === 403) {
           void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
         } else {
           this.store.setError('community.errorState');
