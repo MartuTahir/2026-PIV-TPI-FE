@@ -702,6 +702,26 @@ describe('CoursesService', () => {
     );
   });
 
+  it('skips the global error toast of the enrollments resource only when asked to be quiet', () => {
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+    );
+    expect(httpService.resourceContext).toBeUndefined();
+
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+      () => 0,
+      () => 1,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/enrollments?page=0&size=1&status=PENDING',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('skips the enrollments request when the cohort id is not available yet', () => {
     service.getCohortEnrollmentsResource(
       () => undefined,

@@ -8,9 +8,13 @@ import { MyAttemptsPage, MyAttemptsQuery, MyAttemptsWirePage } from './my-attemp
 export class MyAttemptsService {
   private readonly http = inject(HttpGenericService);
 
+  /**
+   * @param context for every request; a factory gives each request a fresh one, as the
+   * interceptor writes into the context it receives (e.g. `skipErrorToast`)
+   */
   resource(
     query: () => MyAttemptsQuery | undefined,
-    context?: HttpContext,
+    context?: HttpContext | (() => HttpContext),
   ): HttpResourceRef<MyAttemptsPage | undefined> {
     return this.http.resource<MyAttemptsPage>(
       () => {
@@ -24,7 +28,8 @@ export class MyAttemptsService {
         if (value.status) params.set('status', value.status);
         if (value.type) params.set('type', value.type);
         const url = `/engine-challenge/attempts/me?${params}`;
-        return context ? { url, context } : url;
+        if (!context) return url;
+        return { url, context: typeof context === 'function' ? context() : context };
       },
       {
         parse: body => {

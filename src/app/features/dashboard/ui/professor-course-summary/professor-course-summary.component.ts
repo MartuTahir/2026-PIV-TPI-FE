@@ -73,11 +73,13 @@ export class ProfessorCourseSummaryComponent {
   readonly opened = output<string>();
   readonly roadmapOpened = output<string>();
 
+  // Quiet: the card shows its own callout with a retry.
   protected readonly pending = this.courses.getCohortEnrollmentsResource(
     () => this.cohort().id,
     () => 'PENDING',
     () => 0,
     () => 1,
+    { quiet: true },
   );
   protected readonly pendingCount = computed(() =>
     this.pending.hasValue() ? this.pending.value().totalElements : 0,

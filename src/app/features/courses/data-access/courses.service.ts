@@ -578,13 +578,15 @@ export class CoursesService {
   /**
    * Declarative query resource to fetch the enrollments of a cohort, optionally
    * filtered by status. Used by the "Solicitudes Pendientes" page with a fixed
-   * PENDING filter, but reusable for any status.
+   * PENDING filter, but reusable for any status. `quiet` skips the global error toast, for
+   * screens that show the failure themselves.
    */
   getCohortEnrollmentsResource(
     cohortIdSignal: () => string | undefined,
     statusSignal?: () => EnrollmentStatus | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<EnrollmentPageResponse | undefined> {
     return this.httpService.resource<EnrollmentPageResponse>(() => {
       const cohortId = cohortIdSignal();
@@ -600,7 +602,8 @@ export class CoursesService {
       if (status) {
         params.set('status', status);
       }
-      return `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`;
+      const url = `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`;
+      return options.quiet ? { url, ...inlineErrorOptions() } : url;
     });
   }
 
