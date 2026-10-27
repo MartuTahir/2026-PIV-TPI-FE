@@ -50,6 +50,8 @@ describe('Ranking character idle animation', () => {
     canvas: () => { nativeElement: HTMLCanvasElement };
     ready(): boolean;
     frame: number;
+    camera: THREE.Camera;
+    frameBody(objects: THREE.Object3D[]): void;
   };
 
   const clip = (name = 'Idle_A', value = 0.7): THREE.AnimationClip =>
@@ -115,6 +117,10 @@ describe('Ranking character idle animation', () => {
       get frame(): number {
         return instance.frame;
       },
+      get camera(): THREE.Camera {
+        return instance.camera;
+      },
+      frameBody: (objects: THREE.Object3D[]): void => instance.frameBody(objects),
     };
   });
 
@@ -138,6 +144,7 @@ describe('Ranking character idle animation', () => {
 
   it('advances the idle and cosmetics on animation frames', async () => {
     await component.draw();
+    tick.mockClear();
     frame?.(performance.now() + 50);
     expect(arm.rotation.z).toBeGreaterThan(0.7);
     expect(tick).toHaveBeenCalledOnce();
@@ -211,5 +218,54 @@ describe('Ranking character idle animation', () => {
     await drawing;
     expect(graphics.render).not.toHaveBeenCalled();
     expect(component.ready()).toBe(false);
+  });
+
+  it('anchors the feet to the bottom of the canvas instead of centering empty space', () => {
+    component.frameBody([group]);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    const head = new THREE.Vector3(0, 1, 0).project(component.camera);
+    expect(feet.y).toBeCloseTo(-1, 4);
+    expect(head.y).toBeGreaterThan(0.8);
+    expect(head.y).toBeLessThan(1);
+  });
+
+  it('excludes hidden modular parts from the visible framing', () => {
+    const hiddenPart = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100));
+    hiddenPart.visible = false;
+    group.add(hiddenPart);
+    component.frameBody([group]);
+    const head = new THREE.Vector3(0, 1, 0).project(component.camera);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    expect(head.y - feet.y).toBeGreaterThan(1.8);
+  });
+
+  it('keeps a ground pet in frame while retaining the shared floor', () => {
+    const pet = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6));
+    pet.position.set(1, -0.7, 0);
+    component.frameBody([group, pet]);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    const petEdge = new THREE.Vector3(1.3, -1, 0).project(component.camera);
+    expect(feet.y).toBeCloseTo(-1, 4);
+    expect(petEdge.x).toBeLessThan(1);
+    expect(petEdge.x).toBeGreaterThan(-1);
+  });
+
+  it('initializes pet positioning before the first visible render', async () => {
+    graphics.render.mockImplementation(() => expect(tick).toHaveBeenCalled());
+    await component.draw();
+  });
+
+  it('reserves room for a flying pet on both sides and above its initial position', () => {
+    const pet = new THREE.Group();
+    pet.name = 'pet_ovni';
+    pet.position.set(1, 1.5, 0);
+    pet.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6)));
+    group.add(pet);
+    component.frameBody([group]);
+    const oppositeEdge = new THREE.Vector3(-1.5, 2.2, 0).project(component.camera);
+    expect(oppositeEdge.x).toBeGreaterThan(-1);
+    expect(oppositeEdge.y).toBeLessThan(1);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    expect(feet.y).toBeCloseTo(-1, 4);
   });
 });

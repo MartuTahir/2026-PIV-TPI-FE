@@ -22,7 +22,7 @@ import {
 } from '../../../harbor/data-access/avatar-modular.service';
 
 /** Width of the canvas against its height: the whole body and the pet beside it. */
-const ASPECT = 0.85;
+const ASPECT = 1.35;
 const IDLE_ANIMATIONS_URL = 'assets/harbor/world/characters/Rig_Medium_General.glb';
 
 /**
@@ -40,7 +40,6 @@ const IDLE_ANIMATIONS_URL = 'assets/harbor/world/characters/Rig_Medium_General.g
       class="character"
       [class.ready]="ready()"
       [style.height.px]="height()"
-      [style.width.px]="height() * aspect"
       aria-hidden="true"
     ></canvas>
     @if (!ready()) {
@@ -53,7 +52,6 @@ export class RankingOwnCharacterComponent {
   /** Height of the character in CSS pixels. */
   readonly height = input(120);
 
-  protected readonly aspect = ASPECT;
   /** True once the character is drawn; until then the projected fallback shows. */
   protected readonly ready = signal(false);
 
@@ -63,9 +61,11 @@ export class RankingOwnCharacterComponent {
 
   private renderer: THREE.WebGLRenderer | null = null;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(26, ASPECT, 0.05, 50);
+  private readonly camera = new THREE.OrthographicCamera(-ASPECT, ASPECT, 1, -1, 0.05, 50);
   private build: AvatarBuild | null = null;
   private mixer: THREE.AnimationMixer | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private viewAspect = ASPECT;
   private frame = 0;
   private destroyed = false;
 
@@ -86,7 +86,9 @@ export class RankingOwnCharacterComponent {
     }
     const height = this.height();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(Math.round(height * ASPECT), height, false);
+    const width = canvas.clientWidth || Math.round(height * ASPECT);
+    this.viewAspect = width / height;
+    this.renderer.setSize(width, height, false);
 
     /* ui-review: 3D scene lights (WebGL), not UI theme tokens */
     this.scene.add(new THREE.HemisphereLight(0xffedd5, 0x334155, 1.6));
@@ -132,9 +134,24 @@ export class RankingOwnCharacterComponent {
     group.rotation.y = 0;
     this.scene.add(group);
     if (groundPet) this.scene.add(groundPet);
-    this.frameBody(groundPet ? [group, groundPet] : [group]);
+    // Pets have not entered their orbit/floor position until their first tick.
+    this.build.tick(0, 0);
+    const objects = groundPet ? [group, groundPet] : [group];
+    this.frameBody(objects);
     this.renderer.render(this.scene, this.camera);
     this.ready.set(true);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(([entry]) => {
+        if (!this.renderer || this.destroyed || !entry) return;
+        const { width, height } = entry.contentRect;
+        if (!width || !height) return;
+        this.viewAspect = width / height;
+        this.renderer.setSize(width, height, false);
+        this.frameBody(objects);
+        this.renderer.render(this.scene, this.camera);
+      });
+      this.resizeObserver.observe(canvas);
+    }
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // Body, pet and cosmetic animations run outside Angular.
@@ -156,20 +173,75 @@ export class RankingOwnCharacterComponent {
   /** Points the camera at the whole body (and the pet), feet at the bottom of the canvas. */
   private frameBody(objects: THREE.Object3D[]): void {
     const box = new THREE.Box3();
-    for (const object of objects) box.expandByObject(object);
+    for (const object of objects) box.union(this.visibleBounds(object));
+    if (box.isEmpty()) return;
+    const bodyBox = this.build ? this.visibleBounds(this.build.body) : box.clone();
+    const bodyHeight = bodyBox.max.y - bodyBox.min.y;
+    for (const object of objects) {
+      const origin = object.getWorldPosition(new THREE.Vector3());
+      object.traverseVisible(child => {
+        if (!child.name.startsWith('pet_')) return;
+        const petBox = this.visibleBounds(child);
+        if (petBox.isEmpty()) return;
+        const position = child.getWorldPosition(new THREE.Vector3());
+        const sphere = petBox.getBoundingSphere(new THREE.Sphere());
+        // Reserve the whole orbit, including wobble, bob and rotation; never chase it per frame.
+        const petRadius = sphere.radius + sphere.center.distanceTo(position);
+        const orbitRadius = Math.hypot(position.x - origin.x, position.z - origin.z) * 1.25;
+        const extent = orbitRadius + petRadius;
+        box.min.x = Math.min(box.min.x, origin.x - extent);
+        box.max.x = Math.max(box.max.x, origin.x + extent);
+        box.min.z = Math.min(box.min.z, origin.z - extent);
+        box.max.z = Math.max(box.max.z, origin.z + extent);
+        box.max.y = Math.max(box.max.y, position.y + petRadius + bodyHeight * 0.15);
+      });
+    }
+    // The body defines the floor, rather than the pet's initial beam or orbit position.
+    box.min.y = bodyBox.min.y;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const fitHeight = size.y / 2 / Math.tan(halfFov);
-    const fitWidth = Math.max(size.x, size.z) / 2 / (Math.tan(halfFov) * ASPECT);
-    const distance = Math.max(fitHeight, fitWidth) * 1.15;
+    const viewHeight = Math.max(size.y, size.x / this.viewAspect) * 1.04;
+    this.camera.left = (-viewHeight * this.viewAspect) / 2;
+    this.camera.right = (viewHeight * this.viewAspect) / 2;
+    this.camera.bottom = -size.y / 2;
+    this.camera.top = viewHeight - size.y / 2;
+    const distance = size.z + 2;
+    this.camera.far = distance + size.z + 10;
     this.camera.position.set(center.x, center.y, center.z + distance);
     this.camera.lookAt(center);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+  }
+
+  private visibleBounds(object: THREE.Object3D): THREE.Box3 {
+    const box = new THREE.Box3();
+    object.updateMatrixWorld(true);
+    // Box3.setFromObject also counts hidden modular alternatives and stale bind-pose bounds.
+    // Frame only rendered meshes, updating the skin after evaluating Idle_A.
+    object.traverseVisible(child => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.every(material => !material.visible)) return;
+      let bounds: THREE.Box3 | null;
+      if (child instanceof THREE.SkinnedMesh) {
+        child.skeleton.update();
+        child.computeBoundingBox();
+        bounds = child.boundingBox;
+      } else {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        bounds = mesh.geometry.boundingBox;
+      }
+      if (bounds) box.union(bounds.clone().applyMatrix4(child.matrixWorld));
+    });
+    return box;
   }
 
   private cleanup(): void {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     if (this.mixer) {
       this.mixer.stopAllAction();
       this.mixer.uncacheRoot(this.mixer.getRoot());

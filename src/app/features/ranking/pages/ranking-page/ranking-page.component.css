@@ -272,7 +272,12 @@
   transition: transform 0.2s ease;
 }
 
-.podium-card:not(:disabled):hover .podium-character {
+.podium-card.me .podium-character {
+  padding-bottom: 0;
+  transform: translateY(var(--space-1));
+}
+
+.podium-card:not(:disabled, .me):hover .podium-character {
   transform: translateY(-4px);
 }
 
