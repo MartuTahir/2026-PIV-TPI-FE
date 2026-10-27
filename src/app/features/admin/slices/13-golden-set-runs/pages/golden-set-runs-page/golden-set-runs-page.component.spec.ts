@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -143,6 +144,7 @@ function setup(overrides?: {
     imports: [GoldenSetRunsPageComponent],
     providers: [
       provideSwitchableI18n(),
+      provideSystemSettingsTesting(),
       {
         provide: CalibrationRunsService,
         useValue: {

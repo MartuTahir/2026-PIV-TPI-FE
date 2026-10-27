@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { formatDate } from '@angular/common';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
   provideSpanishI18n,
   provideSwitchableI18n,
@@ -8,10 +8,7 @@ import {
 import { I18nPort } from '../../../../../../core/i18n';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
-import {
-  EVENT_TIMESTAMP_FORMAT,
-  IngestionEventsTableComponent,
-} from './ingestion-events-table.component';
+import { IngestionEventsTableComponent } from './ingestion-events-table.component';
 
 describe('IngestionEventsTableComponent', () => {
   let component: IngestionEventsTableComponent;
@@ -30,7 +27,7 @@ describe('IngestionEventsTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionEventsTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionEventsTableComponent);
     component = fixture.componentInstance;
@@ -46,13 +43,13 @@ describe('IngestionEventsTableComponent', () => {
     // THEN
     expect(component.rows()).toEqual([
       {
-        receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, 'en-US'),
+        receivedAt: '26/09/2026 07:00',
         sourceTeam: 'T03',
         topic: 'challenges.results',
         eventType: 'Desafío completado',
         eventTypeCode: 'CHALLENGE_COMPLETED',
         producer: 'tema-03-challenges',
-        occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, 'en-US'),
+        occurredAt: '26/09/2026 06:59',
         eventId: 'evt-1',
         errorMessage: null,
         entityId: null,
@@ -62,7 +59,7 @@ describe('IngestionEventsTableComponent', () => {
     ]);
   });
 
-  it('rows_isoTimestamps_areShownInLocalTimeAndStillSortChronologically', () => {
+  it('rows_isoTimestamps_useTheConfiguredRegionalDateTimeFormat', () => {
     // GIVEN
     fixture.componentRef.setInput('events', [event]);
 
@@ -71,8 +68,8 @@ describe('IngestionEventsTableComponent', () => {
 
     // THEN
     const [row] = component.rows();
-    expect(row['receivedAt']).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
-    expect(String(row['occurredAt']) < String(row['receivedAt'])).toBe(true);
+    expect(row['receivedAt']).toBe('26/09/2026 07:00');
+    expect(row['occurredAt']).toBe('26/09/2026 06:59');
   });
 
   it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
@@ -372,7 +369,7 @@ describe('IngestionEventsTableComponent', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [IngestionEventsTableComponent],
-        providers: [provideSwitchableI18n()],
+        providers: [provideSwitchableI18n(), provideSystemSettingsTesting()],
       });
       fixture = TestBed.createComponent(IngestionEventsTableComponent);
       component = fixture.componentInstance;

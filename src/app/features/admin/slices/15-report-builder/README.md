@@ -10,10 +10,12 @@ the same things in the same way.
 All freshness wording and date shapes live in `data-access/freshness.ts` as pure functions:
 
 - `humanDuration(minutes)` — "hace 5 min", "hace 2 h", "hace 3 días", "sin eventos".
-- `formatCutoff(asOf)` — the cut-off instant as `dd/MM/yyyy HH:mm` in the local timezone.
+- `formatCutoff(asOf, formatter?)` — the cut-off instant in the active regional date-time format,
+  with the platform default as a fallback for pure callers.
 - `buildFreshnessNotice(freshness, unavailableLabels)` — the one callout of a run.
 
-Before this change, the template formatted `asOf` with `DatePipe` and its own mask while other
+The result component supplies the central regional formatter, so the template has no local date
+mask while other
 screens invented their own wording. There is now a single place that decides both.
 
 ## Rules enforced here

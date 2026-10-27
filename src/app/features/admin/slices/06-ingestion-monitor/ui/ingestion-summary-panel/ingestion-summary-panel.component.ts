@@ -7,8 +7,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
-
 import {
   GenericEmptyState,
   GenericTable,
@@ -21,6 +19,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
@@ -112,7 +111,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
   selector: 'app-ingestion-summary-panel',
   standalone: true,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     GenericButtonStyle,
     GenericEmptyState,
     GenericTable,
@@ -179,7 +178,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   card.stats.lastEventAt
                     ? ('admin.backoffice.ingestion.colLastEvent' | t) +
                       ': ' +
-                      (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
+                      (card.stats.lastEventAt | appDateTime)
                     : null
                 "
               >

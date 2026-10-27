@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -45,7 +46,9 @@ describe('ParameterHistoryPanelComponent', () => {
     author: { displayName: 'Ana Admin', tooltip: 'user-1' },
   });
 
-  async function create(providers: Provider[] = [provideSpanishI18n()]): Promise<void> {
+  async function create(
+    providers: Provider[] = [provideSpanishI18n(), provideSystemSettingsTesting()],
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ParameterHistoryPanelComponent],
       providers,

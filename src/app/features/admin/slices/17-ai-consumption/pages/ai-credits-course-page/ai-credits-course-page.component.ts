@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   creditRangeIsValid,
@@ -83,7 +84,7 @@ interface FeatureRow extends GenericTableRow {
 @Component({
   selector: 'app-ai-credits-course-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     NgTemplateOutlet,
     GenericButton,
     GenericCallout,

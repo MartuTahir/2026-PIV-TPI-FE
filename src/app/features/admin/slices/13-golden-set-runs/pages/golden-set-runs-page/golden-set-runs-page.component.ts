@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from '@angular/common';
+import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
@@ -53,9 +54,6 @@ import {
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
 import { GOLDEN_SET_RUNS_HELP_TOPICS } from '../../help-topics';
-
-/** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
-const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 
 /** Score format: one to two decimals. */
 const SCORE_FORMAT = '1.0-2';
@@ -113,6 +111,7 @@ const DISABLED_CANDIDATE = 'DISABLED';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoldenSetRunsPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(CalibrationRunsService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -355,7 +354,7 @@ export class GoldenSetRunsPageComponent {
       { label: this.fact('started'), value: this.dateOf(run) },
       {
         label: this.fact('finished'),
-        value: finished ? formatDate(finished, RUN_DATE_FORMAT, this.locale) : null,
+        value: finished ? this.format.dateTime(finished) : null,
       },
     ];
   });
@@ -647,7 +646,7 @@ export class GoldenSetRunsPageComponent {
    */
   dateOf(run: CalibrationRun): string {
     const iso = readRunDate(run);
-    return iso ? formatDate(iso, RUN_DATE_FORMAT, this.locale) : '—';
+    return iso ? this.format.dateTime(iso) : '—';
   }
 
   /**

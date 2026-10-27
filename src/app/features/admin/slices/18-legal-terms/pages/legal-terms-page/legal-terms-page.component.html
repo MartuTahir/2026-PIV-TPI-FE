@@ -28,7 +28,7 @@
           | t
             : {
                 version: versionDisplay(scheduled),
-                date: (scheduled.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                date: dateAtUtc(scheduled.effectiveFrom),
               }
       }}
       <!-- Whether acceptance is asked, and the grace period only when there is one. -->
@@ -37,8 +37,7 @@
           {{ 'admin.legalTerms.scheduledRequiresApproval' | t }}
           @if (hasGracePeriod(scheduled)) {
             {{
-              'admin.legalTerms.scheduledGrace'
-                | t: { date: (scheduled.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '' }
+              'admin.legalTerms.scheduledGrace' | t: { date: dateAtUtc(scheduled.enforcementDate) }
             }}
           }
         } @else {

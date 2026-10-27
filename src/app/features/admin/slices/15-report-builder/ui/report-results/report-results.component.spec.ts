@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -30,7 +31,7 @@ describe('ReportResultsComponent', () => {
   async function render(value: ReportRunResponse): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ReportResultsComponent],
-      providers: [provideSwitchableI18n()],
+      providers: [provideSwitchableI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportResultsComponent);
     const i18n = TestBed.inject(I18nPort);
@@ -139,6 +140,7 @@ describe('ReportResultsComponent', () => {
 
     // THEN: one callout with the unicode cut-off and the human duration of the late source
     expect(text()).toContain('Datos posiblemente desactualizados');
+    expect(text()).toContain('01/10/2026 09:00');
     expect(text()).toContain('15 minutos');
     expect(text()).toContain('Desafíos (hace 2 h)');
     expect(text()).not.toContain('T03');

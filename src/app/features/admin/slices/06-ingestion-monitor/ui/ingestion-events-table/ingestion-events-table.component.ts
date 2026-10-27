@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  LOCALE_ID,
-  computed,
-  inject,
-  input,
-} from '@angular/core';
-import { formatDate } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericBadge,
@@ -18,15 +10,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { IngestedEvent, eventScope } from '../../data-access/ingestion-event.model';
 import { eventLabel } from '../../data-access/ingestion-labels';
-
-/**
- * Local-time format of the table timestamps. Largest unit first, so the
- * table's text sort is still chronological.
- */
-export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 
 /** Rows per page: fixed at 10 rows. */
 export const EVENTS_PAGE_SIZE = 10;
@@ -39,7 +26,7 @@ export const EVENTS_PAGE_SIZE = 10;
  * course name, which the page resolves and passes in `courseNames`. The column only appears once
  * some event carries a known scope, so an older backend leaves the table as it was.
  *
- * Timestamps are displayed in local time as `yyyy-MM-dd HH:mm:ss`.
+ * Timestamps are displayed with the active regional date-time settings.
  * Conforms strictly to backend contract (IngestedEventDto without inferred status).
  */
 @Component({
@@ -89,7 +76,7 @@ export const EVENTS_PAGE_SIZE = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionEventsTableComponent {
-  private readonly locale = inject(LOCALE_ID);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   readonly events = input.required<IngestedEvent[]>();
@@ -133,14 +120,14 @@ export class IngestionEventsTableComponent {
     const courseNames = this.courseNames();
     return this.events().map(event => ({
       ...this.scopeCells(event, courseNames),
-      receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
+      receivedAt: this.format.dateTime(event.receivedAt),
       sourceTeam: event.sourceTeam,
       topic: event.topic,
       // The table sorts by this value, so the column sorts by what is shown.
       eventType: eventLabel(event.eventType, this.i18n),
       eventTypeCode: event.eventType,
       producer: event.producer,
-      occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
+      occurredAt: this.format.dateTime(event.occurredAt),
       eventId: event.eventId,
       errorMessage: event.errorMessage ?? null,
       entityId: event.entityId ?? null,

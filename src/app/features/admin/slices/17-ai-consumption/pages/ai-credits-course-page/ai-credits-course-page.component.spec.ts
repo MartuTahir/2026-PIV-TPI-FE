@@ -10,6 +10,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -34,6 +35,7 @@ describe('AiCreditsCoursePageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideFakeI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         {
           provide: ActivatedRoute,

@@ -1,5 +1,6 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
   provideEnglishI18n,
   provideSpanishI18n,
@@ -42,7 +43,7 @@ describe('IngestionSummaryPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionSummaryPanelComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionSummaryPanelComponent);
   });
@@ -133,7 +134,7 @@ describe('IngestionSummaryPanelComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const lastEvent = element.querySelector('time.last-event');
     expect(lastEvent?.getAttribute('datetime')).toBe('2026-09-26T10:00:00Z');
-    expect(lastEvent?.getAttribute('title')).toMatch(/^Último evento: 26\/09\/2026 \d{2}:00:00$/);
+    expect(lastEvent?.getAttribute('title')).toMatch(/^Último evento: 26\/09\/2026 \d{2}:00$/);
     expect(element.querySelector('.dead-letters')?.getAttribute('title')).toBe(
       'Eventos que no se pudieron procesar',
     );
@@ -503,7 +504,7 @@ describe('IngestionSummaryPanelComponent', () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [IngestionSummaryPanelComponent],
-        providers: [provideEnglishI18n()],
+        providers: [provideEnglishI18n(), provideSystemSettingsTesting()],
       }).compileComponents();
       enFixture = TestBed.createComponent(IngestionSummaryPanelComponent);
     });
@@ -560,7 +561,7 @@ describe('IngestionSummaryPanelComponent', () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [IngestionSummaryPanelComponent],
-        providers: [provideSwitchableI18n()],
+        providers: [provideSwitchableI18n(), provideSystemSettingsTesting()],
       }).compileComponents();
       const switchFixture = TestBed.createComponent(IngestionSummaryPanelComponent);
       switchFixture.componentRef.setInput('stats', [
