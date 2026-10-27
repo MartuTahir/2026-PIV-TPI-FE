@@ -21,7 +21,12 @@
     @if (historyResource.isLoading()) {
       <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
     } @else if (historyResource.error()) {
-      <generic-callout tone="danger">{{ 'termsHistory.loadError' | t }}</generic-callout>
+      <generic-callout tone="danger">
+        {{ 'termsHistory.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="historyResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (historyPage(); as retired) {
       @if (retired.content.length === 0 && !currentTerms.value()) {
         <generic-empty-state [description]="'termsHistory.empty' | t" />
@@ -122,7 +127,12 @@
     @if (versionResource.isLoading()) {
       <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
     } @else if (versionResource.error()) {
-      <generic-callout tone="danger">{{ 'termsHistory.loadError' | t }}</generic-callout>
+      <generic-callout tone="danger">
+        {{ 'termsHistory.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="versionResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (versionResource.value(); as full) {
       <p class="change-summary">{{ full.changeSummary }}</p>
       <div class="terms-text">{{ full.sections[role()] }}</div>
