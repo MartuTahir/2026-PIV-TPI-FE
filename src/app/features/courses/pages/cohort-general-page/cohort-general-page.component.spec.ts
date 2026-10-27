@@ -156,6 +156,7 @@ class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
   readonly contentsResource = {
     value: this.contentsValue,
+    hasValue: () => this.contentsValue() !== undefined,
     isLoading: () => false,
     error: () => undefined,
     reload: vi.fn<() => void>(),

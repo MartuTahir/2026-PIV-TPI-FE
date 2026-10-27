@@ -74,10 +74,14 @@ recomputes repository names. The backend resolves the author and the persisted r
 ## Backend status and limitations
 
 The frontend was built against the accepted contract and explicit mocks; there was no deployed
-integration or smoke test. During implementation the current Practical source (uncommitted worktree)
-already required JSON `commit_message` and removed the query parameter, and its tests sent that body.
-The planned Motor `PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE` code was not present yet in the
-inspected Motor worktree. Re-check the backend contract before claiming a real integration.
+integration or smoke test. The delivered backend contract now freezes Practical
+`6b9e10c2a26c5dd1b8c176655bda28c8ec701059` and Motor
+`d772865a5ef795eb91bdaa546e2912590a07995b`. Read-only source confirms the Motor creation refusal
+exposes `422 PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED` and
+`503 PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE`, and the Practical documentation now describes the
+body-only required/verbatim `commit_message`, the `202` snapshot binding and the unchanged `PATCH`
+exemption, matching this consumer. Both backend PRs remain pending their gates and audit; no
+deployed integration is claimed.
 
 `mock-server/practical-authoring-api.md` documents the mock scenarios, including the required body
 message, ignored query message, `202` continuation and message-free `PATCH`.
