@@ -341,6 +341,17 @@ export class PracticalReviewPageComponent {
       return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
     },
   });
+  readonly selectedCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly hoveredCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly activeCriterionId = computed(
+    () => this.hoveredCriterionId() ?? this.selectedCriterionId(),
+  );
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );
@@ -374,6 +385,28 @@ export class PracticalReviewPageComponent {
     if (id === 'technical') this.codeOpen.set(true);
     if (id === 'telemetry') this.telemetryOpen.set(true);
     this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
+  }
+
+  selectCriterion(id: string): void {
+    if (!this.panels().some(panel => panel.id === 'review')) return;
+    this.selectedCriterionId.update(selected => (selected === id ? null : id));
+    if (this.activeTab() !== 'review') this.selectTab('review');
+  }
+
+  navigateToReview(): void {
+    if (this.panels().some(panel => panel.id === 'review') && this.activeTab() !== 'review') {
+      this.selectTab('review');
+    }
+  }
+
+  syncSelectedCriterion(id: string | null): void {
+    this.selectedCriterionId.set(id);
+  }
+
+  hoverCriterion(id: string | null): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+      this.hoveredCriterionId.set(id);
+    }
   }
   // ---- Motor: composed review (result and technical detail), attempt list and progress ----
   readonly review = this.service.review(() => this.attemptId() ?? undefined);

@@ -1,8 +1,54 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import { ResultSummaryComponent } from './result-summary.component';
+import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
+import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
+
+@Component({
+  standalone: true,
+  imports: [ResultSummaryComponent, ResultBreakdownComponent],
+  template: `
+    <app-result-summary
+      [breakdown]="breakdown"
+      verdict="PASSED"
+      [experience]="80"
+      [maxExperience]="100"
+      [experienceBreakdown]="experienceBreakdown"
+      [selectedCriterionId]="selectedId()"
+      [activeCriterionId]="selectedId()"
+      [criteriaInteractive]="true"
+      (criterionSelected)="toggle($event)"
+    />
+    <app-result-breakdown
+      [breakdown]="breakdown"
+      [experienceRows]="experienceBreakdown.rows"
+      [selectedRowId]="selectedId()"
+      [activeRowId]="selectedId()"
+      [selectionControlled]="true"
+      (rowToggled)="selectedId.set($event)"
+    />
+  `,
+})
+class ResultXpLinkHostComponent {
+  readonly selectedId = signal<string | null>(null);
+  readonly breakdown = passed;
+  readonly experienceBreakdown: MotorExperienceBreakdown = {
+    totalAwarded: 80,
+    rows: [
+      { rowId: 'criterion-tests', xpAwarded: 40 },
+      { rowId: 'criterion-patterns', xpAwarded: 30 },
+    ],
+    modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonusXp: 10 }],
+  };
+
+  toggle(id: string): void {
+    this.selectedId.update(selected => (selected === id ? null : id));
+  }
+}
 
 const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   id: 'tests',
@@ -59,8 +105,8 @@ describe('ResultSummaryComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ResultSummaryComponent],
-      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
+      imports: [ResultSummaryComponent, ResultXpLinkHostComponent],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(ResultSummaryComponent);
     component = fixture.componentInstance;
@@ -103,11 +149,9 @@ describe('ResultSummaryComponent', () => {
     const bonuses = [...host.querySelectorAll('.experience-bonuses li')].map(item =>
       item.textContent?.trim(),
     );
-    expect(bonuses).toEqual([
-      'Ajuste por uso de IA (70): +5 XP',
-      'Ajuste por tope del desafío: -2 XP',
-      'Se usó el boost de experiencia (2×), pero no sumó XP',
-    ]);
+    expect(bonuses.length).toBe(2);
+    expect(host.querySelector('.xp-boost-name')?.textContent).toContain('Elixir de Sabiduría');
+    expect(host.querySelector('.xp-boost-amount')?.textContent).toContain('0 XP');
     expect(host.textContent).toContain('XP base sin desglose por rúbrica: 75');
   });
 
@@ -118,6 +162,174 @@ describe('ResultSummaryComponent', () => {
     expect(host.querySelector('.experience-bonuses')).toBeNull();
     expect(host.textContent).toContain('+275');
     expect(host.textContent).toContain('/ 300');
+  });
+
+  it('offers a full-card action to open delivery review in compact mode', () => {
+    let requestCount = 0;
+    component.reviewRequested.subscribe(() => requestCount++);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('criteriaInteractive', true);
+    fixture.detectChanges();
+
+    const action = host.querySelector<HTMLButtonElement>('.compact-review-action');
+    expect(action?.getAttribute('aria-label')).toBe('Abrir Revisión de la entrega');
+    expect(action?.type).toBe('button');
+    action?.click();
+    expect(requestCount).toBe(1);
+  });
+
+  it('animates criterion XP before modifiers and links the used boost to the course market', () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 80,
+      rows: [
+        { rowId: 'criterion-tests', xpAwarded: 40 },
+        { rowId: 'criterion-patterns', xpAwarded: 30 },
+      ],
+      modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonusXp: 10 }],
+    });
+    fixture.componentRef.setInput('experience', 80);
+    fixture.componentRef.setInput('maxExperience', 100);
+    fixture.componentRef.setInput('courseId', 'course-42');
+    fixture.detectChanges();
+
+    expect(component.experienceSegments().map(segment => segment.label)).toEqual([
+      'Tests',
+      'Patrones',
+      'Elixir de Sabiduría (2×)',
+    ]);
+    expect(component.experienceSegments().map(segment => segment.width)).toEqual([40, 30, 10]);
+    expect(component.experienceSegments()[2].color).toBe('var(--accent-gold-fill)');
+    expect(component.experienceBaseTotalText()).toBe('70');
+    expect(host.querySelector('.xp-journey-track')?.getAttribute('aria-label')).toContain(
+      'XP ganada: 80 de 100. XP por criterios antes del boost: 70.',
+    );
+    expect(host.querySelectorAll('.xp-journey-track').length).toBe(1);
+    expect(host.querySelector('.bar-track')).toBeNull();
+    expect(host.textContent).toContain('XP por criterios antes del boost');
+    expect(host.textContent).toContain('Elixir de Sabiduría (2×)');
+    expect(host.querySelector('.xp-boost-item generic-item-icon')).not.toBeNull();
+    expect(host.querySelector('.xp-boost-amount')?.textContent).toContain('+10 XP');
+    expect(
+      [...host.querySelectorAll('.experience-bonuses li')].some(item =>
+        item.textContent?.includes('Boost de experiencia'),
+      ),
+    ).toBe(false);
+    expect(
+      host.querySelector<HTMLAnchorElement>('.xp-boost-market-link')?.getAttribute('href'),
+    ).toBe('/marketplace/course/course-42/catalog');
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.xp-journey-track').length).toBe(1);
+    expect(host.querySelector('.bar-track')).toBeNull();
+    expect(host.querySelector('.xp-boost-summary')).toBeNull();
+    expect(host.querySelector('.xp-journey-heading')).toBeNull();
+    expect(host.querySelector('.xp-journey-labels')).toBeNull();
+    expect(host.querySelectorAll('.xp-journey-track button.xp-journey-segment').length).toBe(0);
+    expect(host.querySelectorAll('.xp-journey-track span.xp-journey-segment').length).toBe(3);
+    expect(host.querySelector('.metric-value.xp')?.textContent).toContain('+80');
+    expect(host.querySelector('.metric-value.xp')?.textContent).not.toContain('/ 100');
+  });
+
+  it('keeps each XP segment paired with its rubric criterion when engine row IDs differ', () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 70,
+      rows: [
+        { rowId: 'engine-row-one', xpAwarded: 40 },
+        { rowId: 'engine-row-two', xpAwarded: 30 },
+      ],
+      modifiers: [],
+    });
+    fixture.detectChanges();
+
+    const segments = component.experienceSegments();
+    expect(segments.map(segment => segment.criterionId)).toEqual(['tests', 'patterns']);
+    expect(segments.map(segment => segment.color)).toEqual([
+      'var(--accent-primary-fill)',
+      'var(--category-1)',
+    ]);
+  });
+
+  it('maps dimension XP rows to the same colors as the correction dimensions', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...passed,
+      kind: 'dimensions',
+      rows: [
+        row({ id: 'CORRECTNESS', dimension: 'CORRECTNESS', label: null }),
+        row({ id: 'STYLE', dimension: 'STYLE', label: null }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 70,
+      rows: [
+        { rowId: 'dimension-CORRECTNESS', xpAwarded: 56 },
+        { rowId: 'dimension-STYLE', xpAwarded: 14 },
+      ],
+      modifiers: [],
+    });
+    fixture.detectChanges();
+
+    const segments = component.experienceSegments();
+    expect(segments.map(segment => segment.criterionId)).toEqual(['CORRECTNESS', 'STYLE']);
+    expect(segments.map(segment => segment.color)).toEqual([
+      'var(--accent-primary-fill)',
+      'var(--category-1)',
+    ]);
+  });
+
+  it('keeps the selected rubric row, XP segment and XP header in sync', () => {
+    const linkedFixture = TestBed.createComponent(ResultXpLinkHostComponent);
+    linkedFixture.detectChanges();
+    const linkedHost = linkedFixture.nativeElement as HTMLElement;
+    linkedHost.querySelector<HTMLButtonElement>('.row-toggle')?.click();
+    linkedFixture.detectChanges();
+
+    expect(linkedHost.querySelector('.row-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      linkedHost
+        .querySelector<HTMLButtonElement>('.xp-journey-segment.is-active')
+        ?.getAttribute('aria-label'),
+    ).toBe('Tests: +40 XP');
+    expect(linkedHost.querySelector('.xp-journey-heading')?.textContent).toContain('Tests');
+    expect(linkedHost.querySelector('.xp-journey-heading strong')?.textContent).toContain(
+      '+40 / 70',
+    );
+    expect(linkedHost.querySelector('.xp-active-label')?.textContent).toContain(
+      'de 70 XP por criterios',
+    );
+  });
+
+  it('counts the compact result and XP each time the summary is entered', async () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 275,
+      rows: [{ rowId: 'criterion-tests', xpAwarded: 275 }],
+      modifiers: [],
+    });
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('textAnimationKey', 'attempt-a');
+    fixture.componentRef.setInput('textAnimationActive', true);
+    fixture.detectChanges();
+
+    const result = (): string =>
+      host.querySelector('.metric-value.pass .big')?.textContent?.trim() ?? '';
+    const xp = (): string => host.querySelector('.metric-value.xp .mid')?.textContent?.trim() ?? '';
+    const initialResult = Number(result().replace(',', '.'));
+    const initialXp = Number(xp().replace('+', '').replace(',', '.'));
+    expect(initialResult).toBeLessThan(91.5);
+    expect(initialXp).toBeLessThan(275);
+    expect(host.querySelector('.xp-journey')?.classList.contains('is-counting')).toBe(true);
+
+    await new Promise<void>(resolve => setTimeout(resolve, 128));
+    fixture.detectChanges();
+    expect(Number(result().replace(',', '.'))).toBeGreaterThan(initialResult);
+    expect(Number(xp().replace('+', '').replace(',', '.'))).toBeGreaterThan(initialXp);
+
+    fixture.componentRef.setInput('textAnimationActive', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('textAnimationActive', true);
+    fixture.detectChanges();
+    expect(result()).toBe('0');
+    expect(xp()).toBe('+0');
   });
 
   it('draws one segment per evaluation as wide as its points, with the pass mark', () => {

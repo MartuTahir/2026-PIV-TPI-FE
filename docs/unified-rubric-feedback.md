@@ -23,7 +23,7 @@ Minimum proposed backend change: populate result.criteria in GET /engine-challen
 
 ## Engine experience breakdown
 
-The engine review response may also include `result.experience_breakdown`. Its `total_awarded` is the authoritative final XP and matches `result.experience`; `rows` report the XP credited to each rubric row before modifiers, using `criterion-<criterion_id>` identifiers (or `base` when there is no rubric split). `modifiers` report the signed deltas for AI adjustment, challenge cap, and an applied XP boost item. The review UI displays row XP alongside the score contribution and lists these adjustments in the experience summary. The experience breakdown may be absent or null for older attempts or when the result is not visible; the UI then keeps the existing fallback behavior. Streak rewards are not part of this contract.
+The engine review response may also include `result.experience_breakdown`. Its `total_awarded` is the authoritative final XP and matches `result.experience`; `rows` report the XP credited to each evaluated rubric row before modifiers, using `criterion-<criterion_id>` identifiers for rubric criteria and `dimension-<DIMENSION>` identifiers when the result is based on technical dimensions. Use `base` only when the engine cannot associate XP with an evaluated row. `modifiers` report the signed deltas for AI adjustment, challenge cap, and an applied XP boost item. The review UI displays row XP alongside the score contribution and lists these adjustments in the experience summary. The experience breakdown may be absent or null for older attempts or when the result is not visible; the UI then keeps the existing fallback behavior. Streak rewards are not part of this contract.
 
 ## Verification limits
 
