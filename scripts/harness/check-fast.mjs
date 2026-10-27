@@ -75,6 +75,12 @@ const steps = [
     [],
     scriptFiles,
   ],
+  scriptFiles.length > 0 && [
+    'i18n',
+    'node:scripts/harness/check-i18n-literals.mjs',
+    [],
+    scriptFiles,
+  ],
   styleFiles.length > 0 && ['tokens', 'node:scripts/harness/check-tokens.mjs', [], styleFiles],
 ].filter(Boolean);
 
