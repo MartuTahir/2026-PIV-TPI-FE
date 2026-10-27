@@ -134,7 +134,8 @@ export class CourseContentService {
 
   /**
    * Registers content. A link or an external video is available at once; a file is
-   * registered as pending and the answer carries where to upload it.
+   * registered as pending and the answer carries where to upload it. Quiet: every form that
+   * publishes (new material, HTML page, repository, node dialog) shows its own error.
    *
    * @param courseCohortId Identifier of the cohort.
    * @param payload What to publish.
@@ -146,6 +147,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
       `/course/course-cohorts/${courseCohortId}/contents`,
       payload,
+      { context: QUIET() },
     );
   }
 
@@ -178,7 +180,8 @@ export class CourseContentService {
   }
 
   /**
-   * Step 3 of a file: tell the backend the object is uploaded, so it verifies it.
+   * Step 3 of a file: tell the backend the object is uploaded, so it verifies it. Quiet, like
+   * {@link create}: the publishing form shows the failure.
    *
    * @param courseContentId Identifier of the pending file.
    */
@@ -186,6 +189,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContent, null>(
       `/course/course-contents/${courseContentId}/confirm`,
       null,
+      { context: QUIET() },
     );
   }
 
