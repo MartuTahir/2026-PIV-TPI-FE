@@ -229,11 +229,22 @@ describe('AcceptTermsPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-drawer')).toBeNull();
   });
 
-  it('answers from inside the drawer: No acepto logs out', () => {
+  it('answers from inside the drawer: No acepto asks before logging out, like the page does', () => {
     create();
     const drawer = openDrawer();
 
     findButtonIn(drawer, 'No acepto')?.click();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    const dialog = host.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Rechazar y cerrar sesión')
+      ?.click();
     fixture.detectChanges();
 
     expect(authServiceSpy.logout).toHaveBeenCalled();

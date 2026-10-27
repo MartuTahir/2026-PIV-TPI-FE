@@ -131,6 +131,12 @@ export class AcceptTermsPageComponent {
     });
   }
 
+  /** "No acepto" from inside the drawer: closed first, so the confirmation is not left behind it. */
+  protected askToReject(): void {
+    this.terms()?.close();
+    this.rejectConfirmOpen.set(true);
+  }
+
   /** "No acepto" (DEC-T03): ending the session; the same gate repeats on the next login. */
   protected reject(): void {
     if (this.busy()) return;

@@ -21,7 +21,7 @@
     >
       <!-- The same choice as below, inside the drawer, so the text can be read and answered without closing it. -->
       <div drawerActions class="drawer-actions">
-        <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="reject()">
+        <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="askToReject()">
           {{ 'auth.acceptTerms.reject' | t }}
         </generic-button>
         <generic-button
