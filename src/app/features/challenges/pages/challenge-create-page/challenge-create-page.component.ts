@@ -35,6 +35,7 @@ import {
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
@@ -810,6 +811,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   constructor() {
     this.prefillFromEntryUrl();
+    // Reached from a node (T-35): the trail keeps the course instead of dropping the teacher on a
+    // bare catalog form. The entry link's own return URL when it carried one, else the course home;
+    // until Courses answers, the route's crumb stays where it is.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const cohortId = this.aiCohortId();
+      const course = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+      const name = course?.courseBaseName?.trim();
+      if (!cohortId || !name) return null;
+      return {
+        label: name,
+        path: this.authoringContext().returnUrl ?? `/courses/${cohortId}/general`,
+      };
+    });
     afterNextRender(
       () => {
         setTimeout(() => {
