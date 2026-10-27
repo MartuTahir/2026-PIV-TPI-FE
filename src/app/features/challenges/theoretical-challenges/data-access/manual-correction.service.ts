@@ -177,7 +177,10 @@ export class ManualCorrectionService {
    * @returns an Observable of the history entries in chronological order
    */
   history(correctionId: string): Observable<CorrectionHistoryEntry[]> {
-    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId));
+    // The history drawer shows a failed read in its own callout.
+    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId), {
+      context: skipErrorToast(),
+    });
   }
 
   /** Reloads the queue and the counts after a grade is settled. */
