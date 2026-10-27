@@ -6,6 +6,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -18,6 +19,21 @@ import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-edit
 import { CohortParametersPageComponent } from './cohort-parameters-page.component';
 
 const es = spanishI18n();
+
+/** What the auth interceptor hands over for a problem+json answer: an ApiError without `status`. */
+function problem(status: number): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      status,
+      detail: 'Any wording the backend chooses',
+      instance: '/api/course/course-cohorts/cohort-1/parameters',
+      requestId: 'request-1',
+    },
+    null,
+  );
+}
 
 class CoursesServiceStub {
   readonly reload = vi.fn<() => void>();
@@ -116,9 +132,7 @@ describe('CohortParametersPageComponent', () => {
   }
 
   function failSaveWith(status: number): void {
-    service.patchCohortParameters.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status })),
-    );
+    service.patchCohortParameters.mockReturnValueOnce(throwError(() => problem(status)));
     component.saveParameters(payload);
   }
 
@@ -249,9 +263,7 @@ describe('CohortParametersPageComponent', () => {
     failSaveWith(409);
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
 
-    service.restoreCohortParameter.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 428 })),
-    );
+    service.restoreCohortParameter.mockReturnValueOnce(throwError(() => problem(428)));
     component.restoreParameter('PAR-03');
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.revisionRequired'));
 
@@ -272,6 +284,9 @@ describe('CohortParametersPageComponent', () => {
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.unavailable'));
 
     service.error.set(new HttpErrorResponse({ status: 403 }));
+    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.forbidden'));
+
+    service.error.set(problem(403));
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.forbidden'));
 
     service.error.set(new Error('offline'));

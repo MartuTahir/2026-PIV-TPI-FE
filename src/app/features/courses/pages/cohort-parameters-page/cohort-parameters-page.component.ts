@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +12,7 @@ import { finalize } from 'rxjs';
 import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortParametersPatchRequest } from '../../data-access/cohort-parameters.models';
@@ -103,7 +103,7 @@ export class CohortParametersPageComponent {
           this.mutationSuccessVersion.update(version => version + 1);
           this.toast.success(this.i18n.t('courses.parameters.saveSuccessToast'));
         },
-        error: (error: HttpErrorResponse) => this.onMutationError(error),
+        error: (error: unknown) => this.onMutationError(error),
       });
   }
 
@@ -124,29 +124,31 @@ export class CohortParametersPageComponent {
           this.mutationSuccessVersion.update(version => version + 1);
           this.toast.success(this.i18n.t('courses.parameters.restoreSuccessToast'));
         },
-        error: (error: HttpErrorResponse) => this.onMutationError(error),
+        error: (error: unknown) => this.onMutationError(error),
       });
   }
 
-  private onMutationError(error: HttpErrorResponse): void {
-    this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
-    if (STALE_REVISION_STATUSES.has(error.status)) this.parametersResource.reload();
+  /** Problem+json failures arrive as an `ApiError`: its status is read with `httpStatusOf`. */
+  private onMutationError(error: unknown): void {
+    const status = httpStatusOf(error);
+    this.parametersMutationError.set(this.parameterMutationErrorMessage(status));
+    if (status !== null && STALE_REVISION_STATUSES.has(status)) this.parametersResource.reload();
   }
 
   private parameterErrorMessage(error: unknown): string | null {
     if (!error) return null;
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = httpStatusOf(error);
     if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
     if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
     return this.i18n.t('courses.parameters.errors.generic');
   }
 
-  private parameterMutationErrorMessage(error: HttpErrorResponse): string {
-    if (error.status === 400) return this.i18n.t('courses.parameters.errors.invalid');
-    if (error.status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
-    if (error.status === 409) return this.i18n.t('courses.parameters.errors.conflict');
-    if (error.status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
-    if (error.status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
+  private parameterMutationErrorMessage(status: number | null): string {
+    if (status === 400) return this.i18n.t('courses.parameters.errors.invalid');
+    if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
+    if (status === 409) return this.i18n.t('courses.parameters.errors.conflict');
+    if (status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
+    if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
     return this.i18n.t('courses.parameters.errors.generic');
   }
 }
