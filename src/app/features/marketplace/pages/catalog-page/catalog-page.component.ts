@@ -45,7 +45,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { livesCapOf } from '../../data-access/lives-cap';
+import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -483,7 +483,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                         [lack]="shopOffer.lack"
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
-                        [partialLives]="partialLivesOf(shopOffer.offer)"
+                        [livesRoom]="livesRoomOf(shopOffer.offer)"
                         [detailLink]="[
                           '/marketplace/course',
                           shopOffer.offer.courseId,
@@ -531,7 +531,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
       [success]="purchaseSuccess()"
-      [partialLives]="selectedOffer() ? partialLivesOf(selectedOffer()!) : null"
       [processing]="!!selectedPurchase()?.view.processing"
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
@@ -766,9 +765,14 @@ export class CatalogPageComponent {
     return livesCapOf(offer, this.accountState()).maxReached;
   }
 
-  /** Lives actually credited when this LIFE offer would exceed the cap, else `null`. */
-  partialLivesOf(offer: MarketplaceOffer): number | null {
-    return livesCapOf(offer, this.accountState()).partial;
+  /** Lives left to the maximum when this LIFE offer grants more, else `null`. */
+  livesRoomOf(offer: MarketplaceOffer): number | null {
+    return livesCapOf(offer, this.accountState()).room;
+  }
+
+  /** Whether the lives cap blocks buying `offer`: Mercado would reject it (422). */
+  isLivesCapOffer(offer: MarketplaceOffer): boolean {
+    return isLivesCapBlocked(livesCapOf(offer, this.accountState()));
   }
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
@@ -887,7 +891,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    if (this.isMaxLivesOffer(offer)) {
+    if (this.isLivesCapOffer(offer)) {
       return;
     }
     this.endPurchaseSuccess();
@@ -906,7 +910,7 @@ export class CatalogPageComponent {
       disabled:
         this.courseClosed() ||
         !isMarketplaceOfferAvailable(offer) ||
-        this.isMaxLivesOffer(offer) ||
+        this.isLivesCapOffer(offer) ||
         (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
@@ -918,7 +922,7 @@ export class CatalogPageComponent {
       this.isPurchaseRunning() ||
       this.courseClosed() ||
       !isMarketplaceOfferAvailable(offer) ||
-      this.isMaxLivesOffer(offer) ||
+      this.isLivesCapOffer(offer) ||
       offer.courseId !== this.courseId()
     ) {
       return;

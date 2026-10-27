@@ -8,6 +8,8 @@
 export interface SectionResource {
   /** Courses content id used by the reading node for files, links, and external videos. */
   readonly id: string;
+  /** Courses section that owns this content; absent for course-level content. */
+  readonly courseSectionId?: string | null;
   readonly title: string;
   readonly kind: 'FILE' | 'LINK' | 'VIDEO';
   /** Icon of the UI kit for the kind of resource. */

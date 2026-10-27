@@ -2,11 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BannerCropDialogComponent } from './banner-crop-dialog.component';
+import { ImageCropDialogComponent } from './image-crop-dialog.component';
 
 interface TestSignal<T> {
   (): T;
   set(value: T): void;
+}
+
+interface Geometry {
+  width: number;
+  height: number;
 }
 
 interface CropDialogInternals {
@@ -22,8 +27,8 @@ interface CropDialogInternals {
   exportFailed: TestSignal<boolean>;
 }
 
-describe('BannerCropDialogComponent interactions', () => {
-  let fixture: ComponentFixture<BannerCropDialogComponent>;
+describe('ImageCropDialogComponent interactions', () => {
+  let fixture: ComponentFixture<ImageCropDialogComponent>;
   let component: CropDialogInternals;
 
   // The stubbed ResizeObserver has no unobserve, so leaving it in place breaks later specs of
@@ -48,10 +53,10 @@ describe('BannerCropDialogComponent interactions', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:banner');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
-      imports: [BannerCropDialogComponent],
+      imports: [ImageCropDialogComponent],
       providers: [provideFakeI18n({})],
     });
-    fixture = TestBed.createComponent(BannerCropDialogComponent);
+    fixture = TestBed.createComponent(ImageCropDialogComponent);
     fixture.componentRef.setInput(
       'source',
       new File(['banner'], 'banner.png', { type: 'image/png' }),
@@ -120,6 +125,23 @@ describe('BannerCropDialogComponent interactions', () => {
     expect(component.exportFailed()).toBe(false);
   });
 
+  it('crops a square profile photo when configured for avatars', async () => {
+    fixture.componentRef.setInput('aspectRatio', 1);
+    fixture.componentRef.setInput('fileName', 'avatar.jpg');
+    fixture.componentRef.setInput('keyPrefix', 'profile.photo');
+    fixture.detectChanges();
+    const crop = vi.fn(() => Promise.resolve(new Blob(['x'], { type: 'image/jpeg' })));
+    (fixture.componentInstance as unknown as { crop: typeof crop }).crop = crop;
+    const applied: File[] = [];
+    fixture.componentInstance.applied.subscribe(file => applied.push(file));
+
+    await component.apply();
+
+    const geometry = (crop.mock.calls[0] as unknown as [HTMLImageElement, Geometry])[1];
+    expect(geometry.height).toBe(geometry.width);
+    expect(applied.map(file => file.name)).toEqual(['avatar.jpg']);
+  });
+
   it('does not emit a finished crop after the dialog is destroyed', async () => {
     let finishCrop!: (blob: Blob | null) => void;
     const pendingCrop = new Promise<Blob | null>(resolve => (finishCrop = resolve));
@@ -138,8 +160,8 @@ describe('BannerCropDialogComponent interactions', () => {
   });
 });
 
-describe('BannerCropDialogComponent error texts', () => {
-  let fixture: ComponentFixture<BannerCropDialogComponent>;
+describe('ImageCropDialogComponent error texts', () => {
+  let fixture: ComponentFixture<ImageCropDialogComponent>;
 
   beforeEach(() => {
     vi.stubGlobal(
@@ -156,10 +178,10 @@ describe('BannerCropDialogComponent error texts', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:banner');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
-      imports: [BannerCropDialogComponent],
+      imports: [ImageCropDialogComponent],
       providers: [provideSpanishI18n()],
     });
-    fixture = TestBed.createComponent(BannerCropDialogComponent);
+    fixture = TestBed.createComponent(ImageCropDialogComponent);
     fixture.componentRef.setInput(
       'source',
       new File(['banner'], 'banner.png', { type: 'image/png' }),
@@ -191,5 +213,71 @@ describe('BannerCropDialogComponent error texts', () => {
 
     expect(calloutText()).toContain('recorte');
     expect(calloutText()).not.toContain('No pudimos subir el banner');
+  });
+});
+
+describe('ImageCropDialogComponent profile photo setup', () => {
+  let fixture: ComponentFixture<ImageCropDialogComponent>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width does not matter for the setup checks.
+        }
+        disconnect(): void {
+          // No native observer was registered by this stub.
+        }
+      },
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [ImageCropDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(ImageCropDialogComponent);
+    fixture.componentRef.setInput(
+      'source',
+      new File(['photo'], 'photo.png', { type: 'image/png' }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function frame(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.frame')!;
+  }
+
+  it('keeps the banner look by default', () => {
+    fixture.detectChanges();
+
+    expect(frame().classList).not.toContain('round');
+    expect(frame().style.maxWidth).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ajustar banner');
+  });
+
+  it('masks the frame as a circle and caps its width for a profile photo', () => {
+    fixture.componentRef.setInput('round', true);
+    fixture.componentRef.setInput('maxFrameWidth', 360);
+    fixture.componentRef.setInput('aspectRatio', 1);
+    fixture.detectChanges();
+
+    expect(frame().classList).toContain('round');
+    expect(frame().style.maxWidth).toBe('360px');
+    expect(frame().style.aspectRatio).toBe('1 / 1');
+  });
+
+  it('reads its texts from the given key prefix', () => {
+    fixture.componentRef.setInput('keyPrefix', 'profile.photo');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ajustar foto');
+    expect(text).not.toContain('Ajustar banner');
   });
 });

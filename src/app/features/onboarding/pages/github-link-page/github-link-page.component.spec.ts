@@ -173,6 +173,40 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.steps.security.highlights.emailCode'));
   });
 
+  it('goes back one step at a time and has no back button on the first one', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+    const find = (label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === label);
+
+    expect(find(t('onboarding.back'))).toBeUndefined();
+
+    find(t('onboarding.next'))?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain(t('onboarding.steps.security.title'));
+
+    find(t('onboarding.back'))?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain(t('onboarding.steps.account.title'));
+    expect(find(t('onboarding.back'))).toBeUndefined();
+  });
+
+  it('puts the actions on the right, with Back before Continue', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+    Array.from(host.querySelectorAll('button'))
+      .find(item => item.textContent?.trim() === t('onboarding.next'))
+      ?.click();
+    fixture.detectChanges();
+
+    const labels = Array.from(host.querySelectorAll('.actions button')).map(item =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toEqual([t('onboarding.back'), t('onboarding.continue')]);
+  });
+
   it('explains every provider and the invitation email in the repository step', () => {
     onboardingPending = true;
     links = [];

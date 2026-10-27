@@ -401,7 +401,7 @@ export class RankingPageComponent {
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
-  private readonly format = inject(RegionalFormatService);
+  private readonly regional = inject(RegionalFormatService);
   private readonly exporter = inject(ExportService);
 
   /**
@@ -915,11 +915,11 @@ export class RankingPageComponent {
     // A missing or unreadable time still warns, without it.
     if (isNaN(built.getTime()))
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleNoTime' };
-    const time = this.format.time(built);
-    if (this.format.date(built) === this.format.date(new Date())) {
+    const time = this.regional.time(built);
+    const date = this.regional.date(built);
+    if (date === this.regional.date(new Date())) {
       return { tone: 'warning', key: 'ranking.page.dataStatus.staleToday', params: { time } };
     }
-    const date = this.format.date(built);
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');

@@ -104,9 +104,6 @@ interface IdentityFact {
               (filesSelected)="photoSelected.emit($event[0])"
             />
           </div>
-          @if (photoError(); as message) {
-            <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
-          }
         </div>
 
         <div class="main">
@@ -123,7 +120,12 @@ interface IdentityFact {
                 }
               </p>
             </div>
-            <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
+            <generic-badge
+              class="account-status"
+              [class.account-status-active]="isActive()"
+              [tone]="isActive() ? 'success' : 'gold'"
+              size="sm"
+            >
               @if (isActive()) {
                 <generic-icon name="check" [size]="12" />
               }
@@ -156,8 +158,6 @@ export class ProfileIdentityComponent {
   readonly photoAccept = input('image/*');
   /** True while a photo is being uploaded or removed. */
   readonly photoBusy = input(false);
-  /** Message about the last failed photo change. */
-  readonly photoError = input<string | null>(null);
   readonly bannerAccept = input('image/*');
   readonly bannerBusy = input(false);
   readonly bannerError = input<string | null>(null);

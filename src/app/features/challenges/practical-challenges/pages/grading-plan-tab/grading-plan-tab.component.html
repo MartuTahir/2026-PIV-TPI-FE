@@ -20,6 +20,7 @@
         [selected]="activeKey()"
         [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
         [extraGroupLabel]="'rubricAuthoring.plan.groupAi' | t"
+        [showEmptyExtra]="aiOffered()"
         [readOnly]="activeView() === 'simulate'"
         [(collapsed)]="navCollapsed"
         (selectItem)="selectItem($event)"
@@ -275,13 +276,6 @@
               (styleChange)="applyStyleChecks($event)"
             ></app-grading-plan-item-panel>
           }
-          <app-grading-plan-instructions
-            [hidden]="activeKey() !== 'instructions'"
-            [sections]="doc.instructionSections"
-            [issues]="sectionIssues()"
-            [disabled]="saving()"
-            (sectionsChange)="changeSections($event)"
-          />
           @if (showReview()) {
             <app-grading-plan-prompt
               [entries]="reviewEntries()"
@@ -291,6 +285,15 @@
               [approving]="approving() !== null"
               (approve)="approvePrompts($event)"
               (retry)="retryPrompts()"
+            />
+          } @else if (showDraftPreview()) {
+            <app-grading-plan-prompt
+              [entries]="draftPrompts()"
+              [weights]="reviewWeights()"
+              [loading]="draftLoading()"
+              [failed]="draftFailed()"
+              [draft]="true"
+              (retry)="refreshDraftPrompts()"
             />
           }
         } @else {
@@ -311,7 +314,7 @@
       [open]="addOpen()"
       [dimensions]="dimensionChoices()"
       [catalog]="catalogChoices()"
-      [aiEnabled]="aiEnabled() === true"
+      [aiEnabled]="aiOffered()"
       [full]="full()"
       (addDimension)="addDimension($event)"
       (addCriterion)="addCriterion($event)"

@@ -32,12 +32,12 @@ export class CourseHtmlPageService {
   fetchFn: HtmlPageFetch = (url, init) => fetch(url, init);
 
   /**
-   * Saves the page in the section. If the upload fails the pending record is deleted on a
-   * best-effort basis, as with any file.
+   * Saves the page in a section or at course level. If the upload fails the pending record is
+   * deleted on a best-effort basis, as with any file.
    */
   publish(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     title: string,
     fragment: string,
   ): Observable<CourseContent> {
@@ -73,7 +73,7 @@ export class CourseHtmlPageService {
   }
 
   /**
-   * Replaces a saved page with a new version in the same section, and moves every reading node
+   * Replaces a saved page with a new version in the same location, and moves every reading node
    * that showed the old one to the new one:
    * 1. the new version is uploaded (nothing else changes if that fails);
    * 2. the nodes are pointed at it (if that fails they go back to the old one and the new version
@@ -83,7 +83,7 @@ export class CourseHtmlPageService {
    */
   replace(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     title: string,
     fragment: string,

@@ -23,15 +23,14 @@ export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
 }
 
 /**
- * Award date in the active language (dd/mm/yyyy in Spanish).
- * @param i18n translation port
+ * Award date with the system format and time zone.
+ * @param format regional formatter
  * @param isoDate ISO-8601 instant
  * @returns the date, or empty when unknown
  */
 export function badgeDate(format: Pick<RegionalFormatService, 'date'>, isoDate?: string): string {
-  const date = isoDate ? new Date(isoDate) : null;
-  if (!date || Number.isNaN(date.getTime())) return '';
-  return format.date(date);
+  if (!isoDate || Number.isNaN(Date.parse(isoDate))) return '';
+  return format.date(isoDate);
 }
 
 /**

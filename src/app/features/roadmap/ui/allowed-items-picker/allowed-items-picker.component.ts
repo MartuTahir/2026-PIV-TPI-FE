@@ -1,0 +1,255 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  model,
+  signal,
+  viewChildren,
+} from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericCheckbox,
+  GenericIcon,
+  GenericItemIcon,
+  GenericSearchField,
+  GenericSelect,
+  type GenericSelectOption,
+  type ItemIconVariant,
+  type ItemKind,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
+
+/** Market item types a challenge can restrict; a life is used outside the attempt. */
+export const ALLOWED_ITEM_TYPES = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'] as const;
+export type AllowedItemType = (typeof ALLOWED_ITEM_TYPES)[number];
+type ItemTypeFilter = 'ALL' | AllowedItemType;
+
+/** Motor effect behind each item type, and back. */
+const EFFECT_OF_TYPE: Record<AllowedItemType, ItemEffect> = {
+  SHIELD: 'ABSORB_FAILURE',
+  BOOST_XP: 'XP_MULTIPLIER',
+  BOOST_COINS: 'COIN_MULTIPLIER',
+};
+const TYPE_OF_EFFECT: Record<ItemEffect, AllowedItemType> = {
+  ABSORB_FAILURE: 'SHIELD',
+  XP_MULTIPLIER: 'BOOST_XP',
+  COIN_MULTIPLIER: 'BOOST_COINS',
+};
+const KIND_OF_TYPE: Record<AllowedItemType, ItemKind> = {
+  SHIELD: 'shield',
+  BOOST_XP: 'xp-boost',
+  BOOST_COINS: 'coins-boost',
+};
+
+/** One row of the list: a course offer, or a bare effect while the course has no offers. */
+export interface AllowedItemRow {
+  key: string;
+  effect: ItemEffect;
+  type: AllowedItemType;
+  name: string;
+  effectLabel: string;
+  kind: ItemKind;
+  tier?: number;
+  variant?: ItemIconVariant;
+}
+
+function isAllowedItemType(value: string): value is AllowedItemType {
+  return (ALLOWED_ITEM_TYPES as readonly string[]).includes(value);
+}
+
+/** Lower case without accents, so "pocion" finds "Poción". */
+function searchable(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/**
+ * Items a challenge node lets the student use, listed like the challenge catalog of the same
+ * editor: searchable by name, filterable by type and with a "select all" toggle on top.
+ *
+ * The node stores Motor effects, not offers, so two offers with the same effect are ticked and
+ * unticked together. With no course offers the list falls back to one row per effect.
+ */
+@Component({
+  selector: 'app-allowed-items-picker',
+  imports: [
+    GenericBadge,
+    GenericButtonStyle,
+    GenericCheckbox,
+    GenericIcon,
+    GenericItemIcon,
+    GenericSearchField,
+    GenericSelect,
+    TPipe,
+  ],
+  templateUrl: './allowed-items-picker.component.html',
+  styleUrl: './allowed-items-picker.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AllowedItemsPickerComponent {
+  private readonly i18n = inject(I18nPort);
+
+  /** Offers of the course catalog; the ones without a Motor effect are left out. */
+  readonly offers = input<readonly CourseCatalogManageOffer[]>([]);
+  /** Effects the node allows. */
+  readonly selected = model<ItemEffect[]>([]);
+
+  readonly search = signal('');
+  readonly typeFilter = signal<ItemTypeFilter>('ALL');
+
+  /** Every row the list can show, before the filters. */
+  readonly rows = computed<AllowedItemRow[]>(() => {
+    this.i18n.lang();
+    const fromOffers = this.offers().flatMap(offer => {
+      if (!isAllowedItemType(offer.itemType)) return [];
+      const effect = EFFECT_OF_TYPE[offer.itemType];
+      return [
+        {
+          key: `offer-${offer.id}`,
+          effect,
+          type: offer.itemType,
+          name: offer.customName,
+          effectLabel: offer.effectSummary ?? this.i18n.t(`entityEditor.itemEffects.${effect}`),
+          kind: KIND_OF_TYPE[offer.itemType],
+          tier: offer.icon.shape,
+          variant: offer.icon.variant,
+        },
+      ];
+    });
+    if (fromOffers.length) return fromOffers;
+    return ITEM_EFFECTS.map(effect => {
+      const type = TYPE_OF_EFFECT[effect];
+      return {
+        key: `effect-${effect}`,
+        effect,
+        type,
+        name: this.i18n.t(`entityEditor.itemList.types.${type}`),
+        effectLabel: this.i18n.t(`entityEditor.itemEffects.${effect}`),
+        kind: KIND_OF_TYPE[type],
+      };
+    });
+  });
+
+  /** Rows that pass the name search and the type filter, ordered by type and then by name. */
+  readonly filteredRows = computed(() => {
+    const query = searchable(this.search().trim());
+    const type = this.typeFilter();
+    return this.rows()
+      .filter(row => (type === 'ALL' || row.type === type) && searchable(row.name).includes(query))
+      .sort(
+        (a, b) =>
+          ALLOWED_ITEM_TYPES.indexOf(a.type) - ALLOWED_ITEM_TYPES.indexOf(b.type) ||
+          a.name.localeCompare(b.name),
+      );
+  });
+
+  readonly filtersActive = computed(
+    () => this.search().trim() !== '' || this.typeFilter() !== 'ALL',
+  );
+
+  /** Effects of the rows on screen; "select all" acts on them, like the filters show. */
+  readonly visibleEffects = computed(() => [
+    ...new Set(this.filteredRows().map(row => row.effect)),
+  ]);
+
+  /** Ticked only while every row on screen is, so it follows the rows ticked by hand. */
+  readonly allSelected = computed(() => {
+    const selected = this.selected();
+    const visible = this.visibleEffects();
+    return visible.length > 0 && visible.every(effect => selected.includes(effect));
+  });
+
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['ALL', ...ALLOWED_ITEM_TYPES] as const).map(value => ({
+      value,
+      label: this.i18n.t(`entityEditor.itemList.types.${value}`),
+    }));
+  });
+
+  private readonly optionButtons = viewChildren<ElementRef<HTMLButtonElement>>('option');
+  /** Row the teacher last focused; the list is a single tab stop that comes back to it. */
+  private readonly activeKey = signal<string | null>(null);
+
+  /** Row that takes the tab stop: the focused one while it is listed, otherwise the first. */
+  readonly focusKey = computed(() => {
+    const rows = this.filteredRows();
+    const active = this.activeKey();
+    return rows.some(row => row.key === active) ? active : (rows[0]?.key ?? null);
+  });
+
+  tabIndexOf(row: AllowedItemRow): number {
+    return row.key === this.focusKey() ? 0 : -1;
+  }
+
+  onOptionFocus(row: AllowedItemRow): void {
+    this.activeKey.set(row.key);
+  }
+
+  /**
+   * Listbox keyboard pattern: arrows move one row, Home and End jump to the ends. Space and Enter
+   * already toggle the focused row, since every option is a button.
+   */
+  onListKeydown(event: KeyboardEvent): void {
+    const rows = this.filteredRows();
+    const current = rows.findIndex(row => row.key === this.focusKey());
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = Math.min(current + 1, rows.length - 1);
+        break;
+      case 'ArrowUp':
+        next = Math.max(current - 1, 0);
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = rows.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.activeKey.set(rows[next].key);
+    this.optionButtons()[next]?.nativeElement.focus();
+  }
+
+  isSelected(row: AllowedItemRow): boolean {
+    return this.selected().includes(row.effect);
+  }
+
+  toggle(row: AllowedItemRow): void {
+    this.selected.update(current =>
+      current.includes(row.effect)
+        ? current.filter(effect => effect !== row.effect)
+        : [...current, row.effect],
+    );
+  }
+
+  /**
+   * Ticking adds the effects on screen and unticking removes them. Without filters, unticking
+   * clears the whole selection, so no effect missing from the course catalog stays allowed.
+   */
+  setAll(checked: boolean): void {
+    const visible = this.visibleEffects();
+    if (checked) {
+      this.selected.update(current => [...new Set([...current, ...visible])]);
+    } else if (!this.filtersActive()) {
+      this.selected.set([]);
+    } else {
+      this.selected.update(current => current.filter(effect => !visible.includes(effect)));
+    }
+  }
+
+  setTypeFilter(value: string): void {
+    if (value === 'ALL' || isAllowedItemType(value)) this.typeFilter.set(value);
+  }
+}

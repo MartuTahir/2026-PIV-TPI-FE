@@ -663,7 +663,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.statement()).toBe('Consigna');
   });
 
-  it('edits the statement in the UI kit textarea, with no save button of its own', () => {
+  it('edits the statement in the UI kit textarea with its own save action', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
@@ -671,12 +671,98 @@ describe('ChallengeContentPageComponent', () => {
     const field = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
     expect(field?.value).toBe('Consigna');
     expect(field?.required).toBe(true);
-    expect(nativeText()).not.toContain('Guardar consigna');
+    expect(nativeText()).toContain('Guardar consigna');
 
     field!.value = 'Nueva consigna';
     field!.dispatchEvent(new Event('input'));
 
     expect(fixture.componentInstance.statement()).toBe('Nueva consigna');
+  });
+
+  it('saves only the statement, replaces the field with a preview and restores editing on demand', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.onStatementChange('**Nueva consigna**');
+    page.saveStatement();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('**Nueva consigna**');
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(page.statementDirty()).toBe(false);
+    expect(host.querySelector('generic-textarea')).toBeNull();
+    expect(host.querySelector('.statement app-markdown-viewer strong')?.textContent).toBe(
+      'Nueva consigna',
+    );
+    const edit = host.querySelector<HTMLButtonElement>('.statement generic-button button');
+    expect(edit?.textContent).toContain('Editar consigna');
+    expect(document.activeElement).toBe(edit);
+
+    edit!.click();
+    fixture.detectChanges();
+    const field = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(field?.value).toBe('**Nueva consigna**');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps the statement editable on failure and rejects empty statements without a write', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.onStatementChange('   ');
+    page.saveStatement();
+    fixture.detectChanges();
+    expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+    expect(page.statementError()).toContain('Escribí la consigna');
+    expect(page.editingStatement()).toBe(true);
+
+    serviceStub.updateStatement.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+    );
+    page.onStatementChange('Nueva consigna');
+    page.saveStatement();
+    fixture.detectChanges();
+    expect(page.statement()).toBe('Nueva consigna');
+    expect(page.statementDirty()).toBe(true);
+    expect(page.statementError()).toContain('guardar la consigna');
+    expect(page.editingStatement()).toBe(true);
+    expect(page.savingContent()).toBe(false);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor open and blocks concurrent saves and leaving until the statement is saved', async () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const pending = new Subject<typeof readyChallenge>();
+    serviceStub.updateStatement.mockReturnValue(pending);
+    const page = fixture.componentInstance;
+    page.onStatementChange('Nueva consigna');
+    page.saveStatement();
+    page.saveStatement();
+    page.saveContent();
+    page.saveAndReturnToCatalog();
+    fixture.detectChanges();
+
+    expect(page.editingStatement()).toBe(true);
+    expect(page.savingContent()).toBe(true);
+    expect(page.canLeave('/challenges')).toBe(false);
+    expect(page.leaveScope()).toBe('saving');
+    expect(serviceStub.updateStatement).toHaveBeenCalledTimes(1);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+        'generic-textarea textarea',
+      )?.disabled,
+    ).toBe(true);
+
+    pending.next({ ...readyChallenge, statement: 'Nueva consigna' });
+    pending.complete();
+    fixture.detectChanges();
+    expect(page.editingStatement()).toBe(false);
+    expect(page.savingContent()).toBe(false);
+    expect(page.canLeave('/challenges')).toBe(true);
   });
 
   it('saves an edited statement with the content, before the files', () => {
@@ -1219,7 +1305,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
   });
 
-  it('shows status, problem type and retry delay for a rejected save, never the backend text (UUID-012)', () => {
+  it('says how long to wait for a rate-limited save, never HTTP details or the backend text (UUID-012, ERR-038)', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1236,15 +1322,13 @@ describe('ChallengeContentPageComponent', () => {
 
     fixture.componentInstance.saveContent();
 
-    expect(fixture.componentInstance.contentError()).toContain('(HTTP 429)');
-    expect(fixture.componentInstance.contentError()).not.toContain('Límite de uso alcanzado');
-    expect(fixture.componentInstance.contentError()).not.toContain(
-      'Esperá antes de sincronizar nuevamente.',
-    );
-    expect(fixture.componentInstance.contentError()).toContain(
-      'https://example.test/problems/rate-limited',
-    );
-    expect(fixture.componentInstance.contentError()).toContain('Retry-After: 45');
+    const message = fixture.componentInstance.contentError();
+    expect(message).toContain('Esperá 45 segundos y volvé a intentar.');
+    expect(message).not.toContain('Límite de uso alcanzado');
+    expect(message).not.toContain('Esperá antes de sincronizar nuevamente.');
+    expect(message).not.toContain('HTTP');
+    expect(message).not.toContain('https://example.test/problems/rate-limited');
+    expect(message).not.toContain('Retry-After');
   });
 
   it('shows a protocol error instead of a network fallback for an empty success body', () => {

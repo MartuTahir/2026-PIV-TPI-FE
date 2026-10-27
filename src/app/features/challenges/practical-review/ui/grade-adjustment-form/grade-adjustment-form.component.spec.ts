@@ -67,6 +67,24 @@ describe('GradeAdjustmentFormComponent', () => {
     );
   });
 
+  it('offers the waiver only for an attempt that failed its minimums, and explains it once checked', () => {
+    const box = (): HTMLInputElement | null => root.querySelector('generic-checkbox input');
+    expect(box()).toBeNull();
+    fixture.componentRef.setInput('requiredMinimumsMet', true);
+    flush();
+    expect(box()).toBeNull();
+
+    fixture.componentRef.setInput('requiredMinimumsMet', false);
+    flush();
+    expect(text()).toContain('practicalReview.code.review.grade.minimums.failedNotice');
+    expect(text()).not.toContain('practicalReview.code.review.grade.minimums.waiveNotice');
+
+    box()?.click();
+    flush();
+    expect(component().minimumsWaived()).toBe(true);
+    expect(text()).toContain('practicalReview.code.review.grade.minimums.waiveNotice');
+  });
+
   it('offers the re-corrected grade only when there is one, and takes it as the final grade', () => {
     expect(text()).not.toContain('practicalReview.code.review.grade.useRegrade');
 

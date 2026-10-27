@@ -5,7 +5,9 @@ import { badgeDate, badgeReason, badgeShowcaseItem } from './badge-showcase';
 import type { StudentBadge } from './badges.models';
 
 const i18n = spanishI18n();
-const format = { date: (): string => '12/10/2026' };
+const format = {
+  date: (_value: string | number | Date | null | undefined): string => '12/10/2026',
+};
 
 const badge = (over: Partial<StudentBadge> = {}): StudentBadge => ({
   badgeId: 'b-1',

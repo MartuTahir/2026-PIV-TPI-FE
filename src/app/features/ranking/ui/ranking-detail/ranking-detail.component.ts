@@ -116,6 +116,7 @@ export class RankingDetailComponent {
   private readonly auth = inject(AuthService);
   private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
   private readonly vision = inject(VisionService);
@@ -255,7 +256,7 @@ export class RankingDetailComponent {
     return this.earnedBadges().map(badge =>
       badgeShowcaseItem(
         this.i18n,
-        this.format,
+        this.regional,
         badge,
         true,
         insignia3dImageOf(badge.code, themeKey),
@@ -269,7 +270,7 @@ export class RankingDetailComponent {
     return this.studentBadgesState().data.pending.map(badge =>
       badgeShowcaseItem(
         this.i18n,
-        this.format,
+        this.regional,
         badge,
         false,
         insignia3dImageOf(badge.code, themeKey),
