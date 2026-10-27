@@ -48,15 +48,12 @@
       </p>
 
       @if (feed.loadError(); as message) {
-        <generic-empty-state
-          role="status"
+        <app-error-state
           [title]="message | t"
           [description]="'notifications.page.errorDescription' | t"
-        >
-          <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
-            {{ 'notifications.page.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'notifications.page.retry' | t"
+          (retry)="reload()"
+        />
       } @else if (feed.isLoading() && feed.items().length === 0) {
         <div class="history-loading" aria-busy="true">
           @for (placeholder of placeholders; track placeholder) {

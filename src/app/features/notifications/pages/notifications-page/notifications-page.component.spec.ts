@@ -341,7 +341,8 @@ describe('NotificationsPageComponent', () => {
     http.fail = true;
     create();
 
-    expect(host().textContent).toContain('No se pudieron cargar las notificaciones.');
+    const error = host().querySelector('app-error-state [role="alert"]');
+    expect(error?.textContent).toContain('No se pudieron cargar las notificaciones.');
     http.fail = false;
     http.items = [notification('a')];
     fixture.componentInstance.reload();

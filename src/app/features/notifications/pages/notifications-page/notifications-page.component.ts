@@ -32,6 +32,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
@@ -89,6 +90,7 @@ const TABS_ID_PREFIX = 'notifications';
   selector: 'app-notifications-page',
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericButton,
     GenericEmptyState,
     GenericIcon,
