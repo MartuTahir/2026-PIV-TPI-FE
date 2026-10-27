@@ -1,4 +1,4 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable, of } from 'rxjs';
@@ -275,20 +275,18 @@ describe('TeacherPanelService', () => {
       createdAt: '2026-10-16T21:00:00Z',
       replayed: false,
     });
-    expect(httpService.lastPost).toEqual({
-      url: '/backoffice/reports/alerts/manual',
-      body: {
-        courseId: 'COH-1',
-        title: 'Aviso del docente',
-        message: 'Refuerzo de práctica',
-        recipients: 'SELECTED',
-        studentIds: ['stu-1'],
-      },
-      options: {
-        headers: {
-          'Idempotency-Key': 'key-123',
-        },
-      },
+    expect(httpService.lastPost?.url).toBe('/backoffice/reports/alerts/manual');
+    expect(httpService.lastPost?.body).toEqual({
+      courseId: 'COH-1',
+      title: 'Aviso del docente',
+      message: 'Refuerzo de práctica',
+      recipients: 'SELECTED',
+      studentIds: ['stu-1'],
     });
+    const options = httpService.lastPost?.options as
+      { headers?: Record<string, string>; context?: HttpContext } | undefined;
+    expect(options?.headers).toEqual({ 'Idempotency-Key': 'key-123' });
+    // The panel words a failure in its own toast: no global toast, no Backoffice banner.
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

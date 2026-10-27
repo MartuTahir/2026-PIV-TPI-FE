@@ -103,7 +103,8 @@ export class TeacherPanelService {
    * own: the notice is a manual alert of the course addressed to that one student
    * (`POST /reports/alerts/manual`, `backoffice.alerts.read` plus teaching the course). The
    * idempotency key makes the call safe to retry: the backend returns the stored alert instead of
-   * a duplicate.
+   * a duplicate. The teacher panel words a failure in its own toast, so neither the global toast
+   * nor the Backoffice banner repeats it.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -126,7 +127,7 @@ export class TeacherPanelService {
           recipients: 'SELECTED',
           studentIds: [studentId],
         },
-        { headers: { 'Idempotency-Key': idempotencyKey } },
+        { headers: { 'Idempotency-Key': idempotencyKey }, context: skipErrorToast() },
       )
       .pipe(
         map(alert => ({
