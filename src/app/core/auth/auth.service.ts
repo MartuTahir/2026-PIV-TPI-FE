@@ -325,8 +325,9 @@ export class AuthService {
     return this.http.post<void>(API.registerGestor, body);
   }
 
+  /** The activation screen explains its failure. */
   activate(body: ActivateAccountRequest): Observable<void> {
-    return this.http.post<void>(API.activate, body);
+    return this.http.post<void>(API.activate, body, { context: skipErrorToast() });
   }
 
   /** The resend screen explains its failure. */
