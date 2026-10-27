@@ -37,7 +37,7 @@ import {
 } from '../../data-access/practical-authoring.service';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
+import { sha256Hex } from '../../data-access/sha256-hex';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -207,7 +207,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
-    setChallengeId: vi.fn(),
     gradingYamlChanged: vi.fn(),
     validation: signal(initialGradingValidationState),
     clearServerErrors: vi.fn(),
@@ -2555,52 +2554,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();
     expect(navigateByUrl).not.toHaveBeenCalled();
-  });
-
-  describe('publishCorrection', () => {
-    beforeEach(() => {
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-    });
-
-    it('syncsTheWorkingCopyAndReportsItAsPublished', () => {
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: 'class Main { int x; }' }],
-        [],
-      );
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('reportsAFailedSyncAndKeepsTheDraft', () => {
-      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(fixture.componentInstance.publishState()).toBe('failed');
-      expect(fixture.componentInstance.isDirty()).toBe(true);
-    });
-
-    it('isPublishedWithoutSyncingWhenThereIsNothingLeftToSave', () => {
-      api.syncTemplate.mockClear();
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('goesBackToIdleWhenTheWorkingCopyChangesAfterPublishing', () => {
-      fixture.componentInstance.publishCorrection();
-
-      fixture.componentInstance.editContent('class Main { int y; }');
-
-      expect(fixture.componentInstance.publishState()).toBe('idle');
-    });
   });
 
   it('keeps the editor when the entry was standalone', () => {

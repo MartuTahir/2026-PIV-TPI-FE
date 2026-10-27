@@ -167,7 +167,6 @@ import {
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
-import { PublishState } from '../../auto-grading/data-access/publish-state';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
@@ -1728,8 +1727,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
-  /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
-  readonly publishState = signal<PublishState>('idle');
   /** Where the tests of this challenge live, which the execution target is assigned to. */
   readonly testsScope = computed(() =>
     buildTestsScope(this.service.challenge.value()?.repositoryUrl),
@@ -3547,7 +3544,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
     this.saveMessage.set('');
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
   }
   /** Asks before replacing a non-empty or modified draft with the sample challenge. */
@@ -3584,7 +3580,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.selectedPath.set(null);
     this.saveMessage.set('');
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
     this.selectFile(sample.SAMPLE_CHALLENGE_MAIN_PATH);
   }
@@ -4211,7 +4206,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.selectedPath.set(this.openPaths()[0] ?? null);
     }
     this.saveError.set('');
-    this.publishState.set('idle');
     this.persistDraft();
     this.copilotProposal.set(null);
     this.copilotPhase.set('accepted');
@@ -4577,22 +4571,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (!this.expectedRefactoringTemplateCommit() ||
         baseline.templateCommitSha === this.expectedRefactoringTemplateCommit())
     );
-  }
-
-  /**
-   * Publishes the correction (HU-9.3-T5): the screen only emits it once a full-score dry-run of
-   * the current configuration exists, and publishing is the same commit and template sync as
-   * saving, so what students get is exactly what was tested. A working copy with nothing left to
-   * save is already published; one that cannot be saved is reported as failed.
-   */
-  publishCorrection(): void {
-    if (this.publishState() === 'publishing') return;
-    if (!this.canSave()) {
-      this.publishState.set(this.isDirty() ? 'failed' : 'published');
-      return;
-    }
-    this.publishState.set('publishing');
-    this.save(saved => this.publishState.set(saved ? 'published' : 'failed'));
   }
 
   private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {
