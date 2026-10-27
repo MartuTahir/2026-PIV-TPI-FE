@@ -182,6 +182,15 @@ describe('MascotComponent', () => {
     expect(host.querySelector('svg')?.hasAttribute('data-inline')).toBe(true);
   });
 
+  it('renders when it is created already switched off', () => {
+    fixture = TestBed.createComponent(MascotComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('mood', 'offline');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('offline');
+  });
+
   it('keeps following the pointer while thinking', () => {
     create();
     fixture.componentRef.setInput('mood', 'thinking');
