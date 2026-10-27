@@ -90,7 +90,10 @@ describe('CodeReviewService', () => {
   it('reads the published rounds and the draft in camelCase, and reads again on reload', async () => {
     const resource = TestBed.runInInjectionContext(() => service.review(() => 'a1'));
     TestBed.tick();
-    http.expectOne(BASE).flush({ published: [], draft: WIRE_REVIEW });
+    const read = http.expectOne(BASE);
+    // The review shows "could not load the breakdown" itself: no toast.
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({ published: [], draft: WIRE_REVIEW });
     await TestBed.inject(ApplicationRef).whenStable();
 
     const draft = resource.value()?.draft;

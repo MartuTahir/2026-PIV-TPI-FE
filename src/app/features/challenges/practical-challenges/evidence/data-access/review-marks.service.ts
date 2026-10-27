@@ -43,14 +43,20 @@ export class ReviewMarksService {
 
   /**
    * The affirmed mark of the caller's own attempt. The endpoint answers 204 when there is
-   * nothing to show, which the resource reports as a null body.
+   * nothing to show, which the resource reports as a null body. Not toasted: the review shows
+   * "could not check the teacher review" itself.
    * @param attemptId the attempt
    * @returns the resource of the mark
    */
   myMark(attemptId: Signal<string | undefined>): HttpResourceRef<MyReviewMark | null | undefined> {
     return this.http.resource<MyReviewMark | null>(() => {
       const id = attemptId();
-      return id ? myReviewMarkEndpoint(id) : undefined;
+      return id
+        ? {
+            url: myReviewMarkEndpoint(id),
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
