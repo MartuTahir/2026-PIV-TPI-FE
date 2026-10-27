@@ -176,15 +176,20 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
   },
 ];
 
-/** Spanish text of an i18n key, from the real dictionary; the key when it is missing. */
-export function translateEs(key: string): string {
+/**
+ * Spanish text of an i18n key, from the real dictionary; the key when it is missing. `{{ name }}`
+ * placeholders are filled from `params`.
+ */
+export function translateEs(key: string, params: Record<string, string> = {}): string {
   const value = key
     .split('.')
     .reduce<unknown>(
       (node, part) => (node as Record<string, unknown> | undefined)?.[part],
       es as unknown,
     );
-  return typeof value === 'string' ? value : key;
+  return typeof value === 'string'
+    ? value.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => params[name] ?? '')
+    : key;
 }
 
 /** Day names of the movements list in Spanish. */

@@ -121,27 +121,45 @@
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="node ? !un : false"
-                [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
+              @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
+                <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
+                <span class="move-arrows">
+                  <generic-button
+                    class="move-up"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveUp(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'up')"
+                  >
+                    <generic-icon name="arrow-up" [size]="14" />
+                  </generic-button>
+                  <generic-button
+                    class="move-down"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveDown(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'down')"
+                  >
+                    <generic-icon name="arrow-down" [size]="14" />
+                  </generic-button>
+                </span>
+              }
+              <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
+              <generic-dropdown
+                class="row-menu"
+                iconOnly
+                align="right"
+                [label]="
+                  (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
                     | t: { name: titleOf(row) }
                 "
-                (click)="removeRow(row)"
-              >
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
+                [items]="rowMenus().get(rowKey(row)) ?? []"
+                (itemSelect)="onRowMenuPick($event, row)"
+              />
             </span>
           }
           @if (resource && expands(resource) && expandedResources().has(resource.id)) {
@@ -216,6 +234,7 @@
       (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
+      (editChallenge)="onEditChallenge(e.sectionId, $event)"
       (challengeSelected)="onChallengeSelected($event)"
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"

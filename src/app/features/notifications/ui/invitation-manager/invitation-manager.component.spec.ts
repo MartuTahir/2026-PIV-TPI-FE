@@ -81,6 +81,7 @@ describe('InvitationManagerComponent', () => {
           provide: ExternalGroupsService,
           useValue: {
             watch: (): Record<string, unknown> => ({
+              hasValue: (): boolean => false,
               value: (): undefined => undefined,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,

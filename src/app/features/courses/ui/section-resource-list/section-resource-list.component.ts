@@ -8,7 +8,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCheckbox,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -51,6 +57,7 @@ export interface ResourceEntry {
   selector: 'app-section-resource-list',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCheckbox,
     GenericIcon,
@@ -133,13 +140,17 @@ export interface ResourceEntry {
                     <span class="resource-title">{{ titleOf(row) }}</span>
                   }
                   @if (info?.state === 'blocked') {
-                    <span class="resource-state-label">
+                    <generic-badge tone="gold" size="sm" class="resource-status-badge">
                       {{ 'courses.resourceList.blocked' | t }}
-                    </span>
+                    </generic-badge>
                   } @else if (info?.state === 'resolved') {
-                    <span class="resource-state-label resource-state-read">
-                      {{ 'courses.resourceList.read' | t }}
-                    </span>
+                    <generic-badge tone="success" size="sm" class="resource-status-badge">
+                      {{ 'studentNodeStatus.read' | t }}
+                    </generic-badge>
+                  } @else if (info?.state === 'available') {
+                    <generic-badge tone="neutral" size="sm" class="resource-status-badge">
+                      {{ 'studentNodeStatus.pendingReading' | t }}
+                    </generic-badge>
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
@@ -269,6 +280,15 @@ export interface ResourceEntry {
       min-width: 0;
       align-items: center;
       gap: var(--space-2);
+    }
+    .resource-title,
+    .resource-title-link {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .resource-status-badge {
+      margin-left: auto;
+      flex-shrink: 0;
     }
     .resource-read-icon,
     .resource-state-label.resource-state-read {

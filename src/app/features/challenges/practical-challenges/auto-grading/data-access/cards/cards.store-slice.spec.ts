@@ -9,7 +9,6 @@ import { HttpGenericService } from '../../../../../../core/http';
 
 import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
 import { AutoGradingStore } from '../auto-grading.store';
-import { DryRunService } from '../dry-run/dry-run.service';
 
 import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
 import { TestCardDraft } from './test-card.model';
@@ -519,7 +518,6 @@ describe('withTestCards (without TestBed)', () => {
     const injector = Injector.create({
       providers: [
         AutoGradingStore,
-        DryRunService,
         {
           provide: HttpGenericService,
           // The store reads the profiles through a resource that is already loaded here.
@@ -649,7 +647,6 @@ describe('withTestCards (without TestBed)', () => {
     const injector = Injector.create({
       providers: [
         AutoGradingStore,
-        DryRunService,
         {
           provide: HttpGenericService,
           useValue: {

@@ -1,9 +1,10 @@
+import { HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { HttpHeaders } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 /** Result of the latest counted attempt returned by the challenge engine. */
 export interface NodeCountedAttempt {
@@ -38,9 +39,12 @@ export class NodeFeedbackService {
     courseId: string,
     nodeId: string,
     challengeId: string,
+    options?: { quiet?: boolean },
   ): Observable<NodeCountedAttempt> {
+    const context = options?.quiet ? new HttpContext().set(SKIP_ERROR_TOAST, true) : undefined;
     return this.http.get<NodeCountedAttempt>(
       `/engine-challenge/courses/${encodeURIComponent(courseId)}/students/me/nodes/${encodeURIComponent(nodeId)}/challenges/${encodeURIComponent(challengeId)}/counted-attempt`,
+      context ? { context } : undefined,
     );
   }
 

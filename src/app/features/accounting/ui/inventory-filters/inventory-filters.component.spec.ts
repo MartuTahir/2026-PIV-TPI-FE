@@ -1,4 +1,8 @@
+import type { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericFilter, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import { NO_INVENTORY_FILTERS } from '../../data-access/inventory-filters';
 import type { InventoryFilters } from '../../data-access/inventory-filters';
@@ -8,38 +12,31 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const SCOPES: FilterMenu = {
   id: 'scopes',
-  label: 'Tipo de desafío',
-  anyLabel: 'Todos los desafíos',
+  label: 'Dónde sirve',
   options: [
-    { value: 'PRACTICAL_ONLY', label: 'Prácticos (1)' },
-    { value: 'THEORETICAL_ONLY', label: 'Teóricos (2)' },
+    { value: 'PRACTICAL_ONLY', label: 'Prácticos', count: 1 },
+    { value: 'THEORETICAL_ONLY', label: 'Teóricos', count: 2 },
   ],
+};
+const KINDS: FilterMenu = {
+  id: 'kinds',
+  label: 'Tipo',
+  options: [{ value: 'SHIELD', label: 'Escudos', count: 3 }],
 };
 
 describe('InventoryFiltersComponent', () => {
   let fixture: ComponentFixture<InventoryFiltersComponent>;
   let host: HTMLElement;
-  /** Every change the toolbar reported, in order. */
+  /** Every change the filters reported, in order. */
   let changes: Partial<InventoryFilters>[];
+  let sorts: string[];
 
   const show = (filters: InventoryFilters): void => {
     fixture.componentRef.setInput('filters', filters);
     fixture.detectChanges();
   };
-  /**
-   * Opens the menu, if closed, and returns its checkbox inputs in order: "Todos", each option,
-   * then "only what fits now". The panel opens in an overlay, outside the component.
-   */
-  const boxes = (): HTMLInputElement[] => {
-    const trigger = host.querySelector<HTMLButtonElement>('.toolbar .tpi-popover-trigger');
-    if (trigger?.getAttribute('aria-expanded') !== 'true') {
-      trigger?.click();
-      fixture.detectChanges();
-    }
-    return Array.from(
-      document.querySelectorAll<HTMLInputElement>('.filter-options generic-checkbox input'),
-    );
-  };
+  const filterDebug = (): DebugElement => fixture.debugElement.query(By.directive(GenericFilter));
+  const filter = (): GenericFilter => filterDebug().componentInstance as GenericFilter;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -48,28 +45,103 @@ describe('InventoryFiltersComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(InventoryFiltersComponent);
     host = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('menus', [SCOPES]);
-    fixture.componentRef.setInput('sortOptions', [{ value: 'name', label: 'Nombre' }]);
+    fixture.componentRef.setInput('menus', [SCOPES, KINDS]);
+    fixture.componentRef.setInput('sortOptions', [
+      { value: 'name', label: 'Nombre' },
+      { value: 'units', label: 'Más unidades' },
+    ]);
     fixture.componentRef.setInput('sort', 'name');
-    fixture.componentRef.setInput('summary', 'Sin filtros · Nombre');
+    fixture.componentRef.setInput('total', 4);
     changes = [];
+    sorts = [];
     fixture.componentInstance.filtersChange.subscribe(change => changes.push(change));
+    fixture.componentInstance.sortChange.subscribe(sort => sorts.push(sort));
     show(NO_INVENTORY_FILTERS);
   });
 
-  it('adds a checked option keeping the order of the menu', () => {
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'] });
+  it('lays the controls out on the standard filter bar, named for the inventory', () => {
+    const bar = host.querySelector('app-list-filter-bar .filter-bar');
 
-    boxes()[1].click();
-
-    expect(changes.at(-1)).toEqual({ scopes: ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] });
+    expect(bar?.getAttribute('role')).toBe('search');
+    expect(bar?.getAttribute('aria-label')).toBe('Filtros del inventario');
   });
 
-  it('clears the filter from its "Todos" checkbox', () => {
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'] });
+  it('is made only of kit controls: the search, the filter button and the order', () => {
+    expect(host.querySelector('generic-search-field')).not.toBeNull();
+    expect(host.querySelector('generic-filter')).not.toBeNull();
+    expect(host.querySelector('generic-select')).not.toBeNull();
+    expect(
+      host.querySelector('generic-filter-chips, generic-checkbox, generic-radio-group'),
+    ).toBeNull();
+  });
 
-    boxes()[0].click();
+  it('reports the search as the student types', () => {
+    fixture.debugElement
+      .query(By.directive(GenericSearchField))
+      .triggerEventHandler('valueChange', 'caja');
 
-    expect(changes.at(-1)).toEqual({ scopes: [] });
+    expect(changes.at(-1)).toEqual({ query: 'caja' });
+  });
+
+  it('gives the filter button a titled group per filter, saying how many items each option lists', () => {
+    const groups = filter().groups();
+
+    expect(groups.map(group => group.label)).toEqual(['Dónde sirve', 'Tipo']);
+    expect(groups[0].options.map(option => option.label)).toEqual([
+      'Prácticos (1)',
+      'Teóricos (2)',
+    ]);
+    expect(groups[1].options.map(option => option.label)).toEqual(['Escudos (3)']);
+  });
+
+  it('shows as picked what is in the filters', () => {
+    show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'], kinds: ['SHIELD'] });
+
+    expect(filter().value()).toEqual({ scopes: ['THEORETICAL_ONLY'], kinds: ['SHIELD'] });
+  });
+
+  it('reports both groups whenever the picked options change', () => {
+    filterDebug().triggerEventHandler('valueChange', { scopes: ['PRACTICAL_ONLY'] });
+
+    expect(changes.at(-1)).toEqual({ scopes: ['PRACTICAL_ONLY'], kinds: [] });
+
+    filterDebug().triggerEventHandler('valueChange', {
+      scopes: [],
+      kinds: ['SHIELD'],
+    });
+
+    expect(changes.at(-1)).toEqual({ scopes: [], kinds: ['SHIELD'] });
+  });
+
+  it('has no "Limpiar filtros" button in the bar: the panel of the filter button clears its options', () => {
+    show({ ...NO_INVENTORY_FILTERS, scopes: ['PRACTICAL_ONLY'], kinds: ['SHIELD'] });
+
+    expect(host.querySelector('.clear')).toBeNull();
+    expect(filter().clearLabel()).toBe('Limpiar');
+  });
+
+  it('says how many items are left in one result count', () => {
+    const counts = host.querySelectorAll('[role="status"]');
+
+    expect(counts.length).toBe(1);
+    expect(counts[0].textContent?.trim()).toBe('4 resultados');
+
+    fixture.componentRef.setInput('total', 1);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 resultado');
+  });
+
+  it('offers the order in a select with a visible label and reports the pick', () => {
+    const select = fixture.debugElement.query(By.directive(GenericSelect));
+    const component = select.componentInstance as GenericSelect;
+
+    expect(component.label()).toBe('Ordenar por');
+    expect(component.labelHidden()).toBe(false);
+    expect(component.options().map(option => option.value)).toEqual(['name', 'units']);
+
+    select.triggerEventHandler('valueChange', 'units');
+
+    expect(sorts).toEqual(['units']);
   });
 });

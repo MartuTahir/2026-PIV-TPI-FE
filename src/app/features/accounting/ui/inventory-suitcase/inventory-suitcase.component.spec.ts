@@ -71,23 +71,30 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
 
-  it('explains beside the slots in use which equipped items a challenge uses', () => {
-    const helps = Array.from(host.querySelectorAll('app-help-hint button[aria-haspopup]')).map(
-      button => button.getAttribute('aria-label'),
-    );
+  it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {
+    const labelOf = (row: Element): string | null | undefined =>
+      row.querySelector('app-help-hint button[aria-haspopup]')?.getAttribute('aria-label');
+    const [titleRow, meterRow] = Array.from(host.querySelectorAll('.pack-meta .title-row'));
 
-    expect(helps).toContain('Ayuda: Cuáles se usan en un desafío');
+    expect(titleRow.querySelector('h2')?.textContent?.trim()).toBe('Ítems equipados');
+    expect(labelOf(titleRow)).toBe('Ayuda: ¿Qué ítems se usan en un desafío?');
+    expect(meterRow.querySelector('.slot-meter')).not.toBeNull();
+    expect(labelOf(meterRow)).toBe('Ayuda: Cómo equipar');
+    expect(host.querySelector('.pack-meta')?.lastElementChild?.classList).toContain('meta');
   });
 
-  it('says a challenge uses up to one item per equippable effect, as many as the slots of a row', () => {
+  it('says the professor decides how many equipped items a challenge can use', () => {
     Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'))
-      .find(button => button.getAttribute('aria-label') === 'Ayuda: Cuáles se usan en un desafío')
+      .find(
+        button => button.getAttribute('aria-label') === 'Ayuda: ¿Qué ítems se usan en un desafío?',
+      )
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain(
-      `el profesor permite hasta ${EQUIPPABLE_EFFECTS.length}, o ninguno.`,
-    );
+    expect(document.body.textContent).toContain('el profesor decide el máximo por desafío.');
+  });
+
+  it('has as many slots per row as effects that can be equipped', () => {
     expect(SLOTS_PER_ROW).toBe(EQUIPPABLE_EFFECTS.length);
   });
 
