@@ -5,6 +5,7 @@ import type {
   AdminCourseCreditPool,
 } from './admin-course-budget.models';
 import {
+  courseBudgetAmountError,
   courseBudgetChanged,
   courseBudgetReadsMatch,
   normalizeCourseBudgetUsd,
@@ -17,6 +18,12 @@ describe('course budget exact input', () => {
     ['99999999.9999', '99999999.9999'],
     ['00010.0000', '10.0000'],
     ['0.0001', '0.0001'],
+    ['1', '1.0000'],
+    ['1.5', '1.5000'],
+    ['1,5', '1.5000'],
+    ['10.25', '10.2500'],
+    ['0,0001', '0.0001'],
+    ['000000001', '1.0000'],
   ])('normalizes %s exactly', (value, expected) => {
     expect(normalizeCourseBudgetUsd(value)).toBe(expected);
   });
@@ -27,7 +34,10 @@ describe('course budget exact input', () => {
     '100000000',
     '1.00001',
     '1e2',
-    '1,25',
+    '1,234',
+    '1.234',
+    '1,234.5',
+    '1.234,5',
     'NaN',
     '.5',
     '1.',
@@ -35,6 +45,13 @@ describe('course budget exact input', () => {
     null,
     10,
   ])('rejects invalid input %s', value => expect(normalizeCourseBudgetUsd(value)).toBeNull());
+  it('classifies invalid, over-limit and excess-decimal inputs for concise field errors', () => {
+    expect(courseBudgetAmountError('1,234')).toBe('amount');
+    expect(courseBudgetAmountError('100000000')).toBe('amountLimit');
+    expect(courseBudgetAmountError('1.00001')).toBe('amountDecimals');
+    expect(courseBudgetAmountError('1,5')).toBeNull();
+    expect(courseBudgetAmountError('000000001')).toBeNull();
+  });
   it('detects an observable revision change even if the same total was restored', () => {
     expect(
       courseBudgetChanged({ totalUsd: '10', version: 1 }, { totalUsd: '10.0000', version: 1 }),

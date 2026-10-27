@@ -26,7 +26,10 @@ import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 import { errorOf, focusFirstInvalid, requiredText } from '../../../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { normalizeCourseBudgetUsd } from '../../data-access/course-budget-edit';
+import {
+  courseBudgetAmountError,
+  normalizeCourseBudgetUsd,
+} from '../../data-access/course-budget-edit';
 
 /** Inline, presentational editor. Its owner reviews the current version and sends the command. */
 @Component({
@@ -34,10 +37,8 @@ import { normalizeCourseBudgetUsd } from '../../data-access/course-budget-edit';
   imports: [FormField, GenericButton, GenericInput, GenericTextarea, TPipe],
   template: `
     <form class="funds-form" (submit)="review($event)" novalidate>
-      <p class="summary-line">{{ 'common.forms.requiredLegend' | t }}</p>
       <generic-input
         [label]="'admin.aiConsumption.credits.budget.newTotal' | t"
-        [hint]="'admin.aiConsumption.credits.budget.amountHint' | t"
         inputmode="decimal"
         [formField]="fields.totalUsd"
         [error]="fieldError('totalUsd')"
@@ -85,9 +86,10 @@ export class CourseBudgetEditorComponent {
   );
   readonly fields = form(this.draft, path => {
     required(path.totalUsd);
-    validate(path.totalUsd, ({ value }) =>
-      normalizeCourseBudgetUsd(value()) === null ? { kind: 'amount' } : null,
-    );
+    validate(path.totalUsd, ({ value }) => {
+      const kind = courseBudgetAmountError(value());
+      return kind === null ? null : { kind };
+    });
     requiredText(path.reason);
     maxLength(path.reason, 500);
     disabled(path, () => this.locked());

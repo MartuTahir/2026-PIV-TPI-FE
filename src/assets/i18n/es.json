@@ -9274,7 +9274,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Créditos de los alumnos del curso",
-        "lead": "Créditos de las cuentas de los alumnos de un curso, sumados, y su uso de IA.",
+        "lead": "Presupuesto y créditos de las cuentas de los alumnos del curso.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Elegí un curso",
@@ -9282,7 +9282,8 @@
           "balanceTitle": "Créditos de los alumnos",
           "accounts": "Cuentas de alumnos inicializadas: {{ count }}",
           "noAccountsTitle": "Sin cuentas inicializadas",
-          "noAccounts": "Ningún alumno del curso tiene todavía una cuenta de créditos. El uso de IA puede existir igual: se muestra abajo.",
+          "noAccounts": "Ningún alumno del curso tiene todavía una cuenta de créditos.",
+          "backToCourses": "Volver a Consumo por curso",
           "usageTitle": "Uso de IA en el período",
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",
@@ -9298,7 +9299,7 @@
         "period": {
           "title": "Período",
           "default": "Sin fechas personalizadas",
-          "description": "Filtra el uso de IA; el saldo siempre es el actual.",
+          "description": "Elegí las fechas para consultar el uso de IA.",
           "from": "Desde",
           "to": "Hasta",
           "apply": "Aplicar",
@@ -9379,7 +9380,6 @@
           "currentTotal": "Presupuesto actual",
           "course": "Curso",
           "reason": "Motivo del cambio",
-          "amountHint": "Hasta 8 dígitos enteros y 4 decimales. Usá punto decimal, sin separadores de miles.",
           "review": "Revisar cambio",
           "checking": "Consultando…",
           "confirm": "Confirmar cambio",
@@ -9407,7 +9407,9 @@
           "validation": {
             "required": "Completá este campo.",
             "blank": "Ingresá un motivo.",
-            "amount": "Ingresá un monto desde 0 hasta 99999999.9999, con hasta cuatro decimales.",
+            "amount": "Ingresá un importe válido.",
+            "amountLimit": "El importe supera el máximo permitido.",
+            "amountDecimals": "Se permiten hasta cuatro decimales.",
             "maxLength": "Usá un motivo de hasta 500 caracteres."
           }
         }

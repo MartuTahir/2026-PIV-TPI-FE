@@ -5,12 +5,26 @@ import type {
 import { sameUsdAmount } from './decimal-usd';
 
 /** Normalizes an input to NUMERIC(12,4) without floating point or exponent notation. */
-export function normalizeCourseBudgetUsd(input: unknown): string | null {
+export function normalizeCourseBudgetUsd(input: unknown, rejectAmbiguous = true): string | null {
   if (typeof input !== 'string') return null;
-  const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(input.trim());
+  const match = /^(\d+)(?:([.,])(\d{1,4}))?$/.exec(input.trim());
   if (!match) return null;
   const integer = match[1].replace(/^0+(?=\d)/, '');
-  return integer.length <= 8 ? `${integer}.${(match[2] ?? '').padEnd(4, '0')}` : null;
+  // Three fractional digits after a short nonzero integer look like a thousands separator.
+  if (rejectAmbiguous && match[3]?.length === 3 && integer.length <= 3 && integer !== '0')
+    return null;
+  return integer.length <= 8 ? `${integer}.${(match[3] ?? '').padEnd(4, '0')}` : null;
+}
+
+export type CourseBudgetAmountError = 'amount' | 'amountLimit' | 'amountDecimals';
+
+/** Classifies only actionable input errors; the server still validates the submitted amount. */
+export function courseBudgetAmountError(input: string): CourseBudgetAmountError | null {
+  const value = input.trim();
+  if (normalizeCourseBudgetUsd(value) !== null) return null;
+  if (/^\d{9,}(?:[.,]\d*)?$/.test(value)) return 'amountLimit';
+  if (/^\d+[.,]\d{5,}$/.test(value)) return 'amountDecimals';
+  return 'amount';
 }
 
 /** Rejects absent, mixed-cohort or incompatible reads rather than turning them into zero. */
@@ -31,7 +45,7 @@ export function courseBudgetReadsMatch(
     pool.configured === budget.version > 0 &&
     pool.unit === 'CREDITS' &&
     pool.policyVersion === 'CREDITS_V1' &&
-    normalizeCourseBudgetUsd(budget.totalUsd) !== null &&
+    normalizeCourseBudgetUsd(budget.totalUsd, false) !== null &&
     /^-?\d+$/.test(pool.total?.credits ?? '') &&
     /^-?\d+\.\d{3}$/.test(pool.total?.exactCredits ?? '') &&
     /^-?\d+\.\d{3}$/.test(pool.available?.exactCredits ?? '') &&

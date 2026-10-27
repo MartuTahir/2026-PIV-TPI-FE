@@ -30,16 +30,21 @@ describe('CourseBudgetEditorComponent', () => {
 
   it('emits exact normalized strings, including zero and the maximum accepted amount', async () => {
     setup();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('requiredLegend');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('8 dígitos');
     const reviewed = await review('99999999.9999', ' Autorizado ');
     expect(reviewed).toHaveBeenCalledWith({ totalUsd: '99999999.9999', reason: 'Autorizado' });
     const zero = await review('0', 'Sin presupuesto');
     expect(zero).toHaveBeenCalledWith({ totalUsd: '0.0000', reason: 'Sin presupuesto' });
+    const comma = await review('1,5', 'Nuevo importe');
+    expect(comma).toHaveBeenCalledWith({ totalUsd: '1.5000', reason: 'Nuevo importe' });
   });
 
   it.each([
     ['-1', 'Motivo'],
     ['100000000', 'Motivo'],
     ['1.00001', 'Motivo'],
+    ['1,234', 'Motivo'],
     ['1e2', 'Motivo'],
     ['1.00', '   '],
     ['1.00', 'x'.repeat(501)],

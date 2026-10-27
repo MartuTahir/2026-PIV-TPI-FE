@@ -9274,7 +9274,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Créditos dos alunos do curso",
-        "lead": "Créditos das contas dos alunos de um curso, somados, e o seu uso de IA.",
+        "lead": "Orçamento e créditos das contas dos alunos do curso.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Escolha um curso",
@@ -9282,7 +9282,8 @@
           "balanceTitle": "Créditos dos alunos",
           "accounts": "Contas de alunos inicializadas: {{ count }}",
           "noAccountsTitle": "Sem contas inicializadas",
-          "noAccounts": "Nenhum aluno do curso tem ainda uma conta de créditos. O uso de IA pode existir mesmo assim: aparece abaixo.",
+          "noAccounts": "Nenhum aluno do curso tem ainda uma conta de créditos.",
+          "backToCourses": "Voltar ao consumo por curso",
           "usageTitle": "Uso de IA no período",
           "physicalCost": "Custo físico registrado",
           "costIncomplete": "(subtotal conhecido · incompleto)",
@@ -9298,7 +9299,7 @@
         "period": {
           "title": "Período",
           "default": "Sem datas personalizadas",
-          "description": "Filtra o uso de IA; o saldo é sempre o atual.",
+          "description": "Escolha as datas para consultar o uso de IA.",
           "from": "De",
           "to": "Até",
           "apply": "Aplicar",
@@ -9379,7 +9380,6 @@
           "currentTotal": "Orçamento atual",
           "course": "Curso",
           "reason": "Motivo da alteração",
-          "amountHint": "Até 8 dígitos inteiros e 4 casas decimais. Use ponto decimal, sem separadores de milhares.",
           "review": "Revisar alteração",
           "checking": "Consultando…",
           "confirm": "Confirmar alteração",
@@ -9407,7 +9407,9 @@
           "validation": {
             "required": "Preencha este campo.",
             "blank": "Informe um motivo.",
-            "amount": "Informe um valor de 0 até 99999999.9999, com até quatro casas decimais.",
+            "amount": "Informe um valor válido.",
+            "amountLimit": "O valor supera o máximo permitido.",
+            "amountDecimals": "São permitidas até quatro casas decimais.",
             "maxLength": "Use um motivo de até 500 caracteres."
           }
         }

@@ -9274,7 +9274,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "lead": "Course budget and student account credits.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
@@ -9282,7 +9282,8 @@
           "balanceTitle": "Student credits",
           "accounts": "Initialized student accounts: {{ count }}",
           "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "noAccounts": "No student of the course has a credit account yet.",
+          "backToCourses": "Back to course usage",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
@@ -9298,7 +9299,7 @@
         "period": {
           "title": "Period",
           "default": "No custom dates",
-          "description": "Filters the AI usage; the balance is always the current one.",
+          "description": "Choose dates to view AI usage.",
           "from": "From",
           "to": "To",
           "apply": "Apply",
@@ -9379,7 +9380,6 @@
           "currentTotal": "Current budget",
           "course": "Course",
           "reason": "Reason for the change",
-          "amountHint": "Up to 8 integer digits and 4 decimal places. Use a decimal point, without thousands separators.",
           "review": "Review change",
           "checking": "Checking…",
           "confirm": "Confirm change",
@@ -9407,7 +9407,9 @@
           "validation": {
             "required": "Complete this field.",
             "blank": "Enter a reason.",
-            "amount": "Enter an amount from 0 to 99999999.9999, with up to four decimal places.",
+            "amount": "Enter a valid amount.",
+            "amountLimit": "The amount exceeds the allowed maximum.",
+            "amountDecimals": "Up to four decimal places are allowed.",
             "maxLength": "Use a reason of up to 500 characters."
           }
         }
