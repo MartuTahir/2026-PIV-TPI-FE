@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
@@ -195,6 +196,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
           (manualSubmitted)="submitManual($event)"
           (csvSubmitted)="submitCsv($event)"
           (summaryDismissed)="upload.clearCsvSummary()"
+          (fileChanged)="upload.clearCsvMessages()"
           (cancelled)="closeUploadModal()"
         />
       }
@@ -427,16 +429,22 @@ export class CohortRosterPageComponent {
 
   /** Enrolls one student through the manual channel of the upload modal. */
   submitManual(email: string): void {
-    this.upload.enrollManually(this.facade.cohortId(), email).subscribe(outcome => {
-      if (outcome) this.onUploadCompleted(outcome);
-    });
+    this.upload
+      .enrollManually(this.facade.cohortId(), email)
+      .pipe(takeUntilDestroyed())
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   /** Imports a roster file through the CSV channel of the upload modal. */
   submitCsv(file: File): void {
-    this.upload.importCsv(this.facade.cohortId(), file).subscribe(outcome => {
-      if (outcome) this.onUploadCompleted(outcome);
-    });
+    this.upload
+      .importCsv(this.facade.cohortId(), file)
+      .pipe(takeUntilDestroyed())
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   /**

@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
 import { Observable, of } from 'rxjs';
@@ -1250,16 +1250,22 @@ export class CohortParticipantsPageComponent {
 
   /** Enrolls one student through the manual channel of the upload modal. */
   submitManual(email: string): void {
-    this.upload.enrollManually(this.effectiveCohortId(), email).subscribe(outcome => {
-      if (outcome) this.onUploadCompleted(outcome);
-    });
+    this.upload
+      .enrollManually(this.effectiveCohortId(), email)
+      .pipe(takeUntilDestroyed())
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   /** Imports a roster file through the CSV channel of the upload modal. */
   submitCsv(file: File): void {
-    this.upload.importCsv(this.effectiveCohortId(), file).subscribe(outcome => {
-      if (outcome) this.onUploadCompleted(outcome);
-    });
+    this.upload
+      .importCsv(this.effectiveCohortId(), file)
+      .pipe(takeUntilDestroyed())
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   closeImportModal(): void {

@@ -117,7 +117,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                 <generic-button
                   type="button"
                   variant="ghost"
-                  [disabled]="manualSubmitting()"
+                  [disabled]="isAnySubmitting()"
                   (click)="cancelled.emit()"
                 >
                   {{ 'courses.common.cancel' | t }}
@@ -141,7 +141,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                   <p>{{ csvBlocked() ? ('courses.rosterUpload.noPermission' | t) : csvError() }}</p>
                 </generic-callout>
               }
-              @if (csvSummary()) {
+              @if (csvSuccess()) {
                 <generic-callout
                   tone="success"
                   [title]="'courses.rosterUpload.csvSuccessTitle' | t"
@@ -184,7 +184,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                 <generic-button
                   type="button"
                   variant="ghost"
-                  [disabled]="csvSubmitting()"
+                  [disabled]="isAnySubmitting()"
                   (click)="cancelled.emit()"
                 >
                   {{ 'courses.common.cancel' | t }}
@@ -214,8 +214,8 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
       </div>
     </generic-modal>
 
-    @if (csvSummary(); as summary) {
-      <app-csv-import-summary [result]="summary" [open]="true" (closed)="summaryDismissed.emit()" />
+    @if (csvSummary(); as result) {
+      <app-csv-import-summary [result]="result" [open]="true" (closed)="summaryDismissed.emit()" />
     }
   `,
   styles: `
@@ -326,6 +326,9 @@ export class RosterUploadModalComponent {
 
   /** Emitted when the professor dismisses the metrics summary. */
   readonly summaryDismissed = output<void>();
+
+  /** Emitted when the professor picks a new file; the page clears the CSV feedback. */
+  readonly fileChanged = output<void>();
 
   /** Emitted when the professor dismisses the modal. */
   readonly cancelled = output<void>();
@@ -444,6 +447,7 @@ export class RosterUploadModalComponent {
   acceptFile(file: File): void {
     this.fileError.set('');
     this.csvBlocked.set(false);
+    this.fileChanged.emit();
 
     if (!file.name.toLowerCase().endsWith(CSV_FILE_EXTENSION)) {
       this.selectedFile.set(null);

@@ -123,14 +123,22 @@ export class RosterUploadFacade {
     this.csvSummary.set(null);
   }
 
+  /**
+   * Clears the CSV channel's feedback messages without touching the manual
+   * channel, so a new file upload always starts from a clean state.
+   */
+  clearCsvMessages(): void {
+    this.csvError.set('');
+    this.csvSuccess.set('');
+    this.csvSummary.set(null);
+  }
+
   /** Returns both channels to their idle state, so a reopened modal starts clean. */
   reset(): void {
-    this.isManualSubmitting.set(false);
     this.manualError.set('');
     this.manualSuccess.set('');
     this.manualResult.set(null);
 
-    this.isCsvSubmitting.set(false);
     this.csvError.set('');
     this.csvSuccess.set('');
     this.csvSummary.set(null);

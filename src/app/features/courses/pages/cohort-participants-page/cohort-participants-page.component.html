@@ -381,6 +381,7 @@
       (manualSubmitted)="submitManual($event)"
       (csvSubmitted)="submitCsv($event)"
       (summaryDismissed)="upload.clearCsvSummary()"
+      (fileChanged)="upload.clearCsvMessages()"
       (cancelled)="closeImportModal()"
     />
   }
