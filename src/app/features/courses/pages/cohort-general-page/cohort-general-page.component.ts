@@ -34,6 +34,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -117,6 +118,7 @@ function errorCode(error: unknown): string | undefined {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
