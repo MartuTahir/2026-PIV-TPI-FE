@@ -32,90 +32,87 @@
       [menus]="filterMenus()"
       [sortOptions]="sortOptions()"
       [sort]="sort()"
-      [summary]="filtersSummary()"
-      [hasFilters]="hasFilters()"
+      [total]="shown().length"
       (filtersChange)="setFilters($event)"
       (sortChange)="setSort($event)"
-      (cleared)="clearFilters()"
-    />
-
-    <p class="results muted" role="status">{{ resultsLabel() }}</p>
-    @if (saveError(); as error) {
-      <p class="status error" role="alert">{{ error | t }}</p>
-    }
-    <div
-      #results
-      class="pool"
-      tabindex="-1"
-      cdkDropList
-      cdkDropListSortingDisabled
-      [attr.aria-label]="'accounting.inventory.filters.title' | t"
-      [cdkDropListEnterPredicate]="canEnterPool"
-      (cdkDropListDropped)="dropOnPool($event)"
     >
-      @for (entry of pageEntries(); track entry.item.id) {
-        <div
-          class="drag"
-          [appPickTile]="'pool:' + entry.item.id"
-          [class.off-target]="isOffTarget(entry.item.scope)"
-          [class.glow]="glows(entry.item.scope)"
-          [attr.data-glow]="glowScope(entry.item.scope)"
-          cdkDrag
-          [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
-          [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-          [cdkDragDisabled]="saving() || !isEquippable(entry.item.scope)"
-          (cdkDragStarted)="dragStarted(entry.item.scope)"
-          (cdkDragEnded)="dragEnded()"
-        >
-          <app-accounting-item-slot
-            [item]="entry.item"
-            [quantity]="entry.free.length"
-            [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
-            (picked)="pickFromPool(entry.item)"
-            (dblclick)="quickEquip(entry.item)"
+      @if (saveError(); as error) {
+        <p class="status error" role="alert">{{ error | t }}</p>
+      }
+      <div
+        #results
+        class="pool"
+        tabindex="-1"
+        cdkDropList
+        cdkDropListSortingDisabled
+        [attr.aria-label]="'accounting.inventory.filters.title' | t"
+        [cdkDropListEnterPredicate]="canEnterPool"
+        (cdkDropListDropped)="dropOnPool($event)"
+      >
+        @for (entry of pageEntries(); track entry.item.id) {
+          <div
+            class="drag"
+            [appPickTile]="'pool:' + entry.item.id"
+            [class.off-target]="isOffTarget(entry.item.scope)"
+            [class.glow]="glows(entry.item.scope)"
+            [attr.data-glow]="glowScope(entry.item.scope)"
+            cdkDrag
+            [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
+            [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+            [cdkDragDisabled]="saving()"
+            (cdkDragStarted)="dragStarted(entry.item.scope)"
+            (cdkDragEnded)="dragEnded()"
+          >
+            <app-accounting-item-slot
+              [item]="entry.item"
+              [quantity]="entry.free.length"
+              [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
+              (picked)="pickFromPool(entry.item)"
+              (dblclick)="quickEquip(entry.item)"
+            />
+          </div>
+        } @empty {
+          <div class="empty">
+            @if (hasFilters()) {
+              <generic-empty-state
+                [title]="'accounting.inventory.filters.noMatchTitle' | t"
+                [description]="'accounting.inventory.filters.noMatchDescription' | t"
+              >
+                <generic-icon icon name="search" [size]="28" />
+                <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                  {{ 'accounting.inventory.filters.clear' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else {
+              <generic-empty-state [description]="'accounting.inventory.noAvailable' | t">
+                <generic-icon icon name="bag" [size]="28" />
+              </generic-empty-state>
+            }
+          </div>
+        }
+      </div>
+
+      @if (shown().length > pageSize()) {
+        <div class="pagination">
+          <generic-pagination
+            appAnnouncePagination
+            [noun]="'accounting.inventory.filters.noun' | t"
+            [total]="shown().length"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="noPageSizeChoices"
+            [page]="page()"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+            (pageChange)="changePage($event)"
           />
         </div>
-      } @empty {
-        <div class="empty">
-          @if (hasFilters()) {
-            <generic-empty-state
-              [title]="'accounting.inventory.filters.noMatchTitle' | t"
-              [description]="'accounting.inventory.filters.noMatchDescription' | t"
-            >
-              <generic-icon icon name="search" [size]="28" />
-              <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                {{ 'accounting.inventory.filters.clear' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else {
-            <generic-empty-state [description]="'accounting.inventory.noAvailable' | t">
-              <generic-icon icon name="bag" [size]="28" />
-            </generic-empty-state>
-          }
-        </div>
       }
-    </div>
-
-    @if (shown().length > pageSize()) {
-      <div class="pagination">
-        <generic-pagination
-          appAnnouncePagination
-          [noun]="'accounting.inventory.filters.noun' | t"
-          [total]="shown().length"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="noPageSizeChoices"
-          [page]="page()"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [navLabel]="'common.pagination.nav' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
-          (pageChange)="changePage($event)"
-        />
-      </div>
-    }
+    </app-inventory-filters>
   </generic-section-card>
   <!-- What each item status means, beside the title of the list (the kit card has no slot there). -->
   <app-help-hint
@@ -140,6 +137,7 @@
         [from]="current.from"
         [free]="current.free"
         [section]="sectionOf(current.item)"
+        [scopeDescriptionKey]="'accounting.inventory.scopeHints.' + current.item.scope"
         [description]="descriptionOf(current.item)"
         [uses]="usesOf(current.item)"
         [noSlotReason]="

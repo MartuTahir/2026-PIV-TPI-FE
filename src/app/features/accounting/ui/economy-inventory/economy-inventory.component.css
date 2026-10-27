@@ -8,7 +8,7 @@
   position: relative;
   display: grid;
   grid-template-areas: 'bag items';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -45,6 +45,18 @@
 .drag {
   display: inline-flex;
   touch-action: pan-y;
+}
+
+/* The placeholder of a list tile is a copy of it, so this component's styles reach it. Besides the
+   list, where it stays as the faded ghost of the tile, the CDK puts one straight into the slot the
+   tile is dragged over, and there it would show a square more than the slot has until the drop
+   animation ends. The slots draw in another component, so their own styles do not reach it. */
+.drag.cdk-drag-placeholder {
+  display: none;
+}
+
+.pool .drag.cdk-drag-placeholder {
+  display: inline-flex;
 }
 
 /* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
@@ -107,11 +119,6 @@
 
 .cdk-drag-preview {
   opacity: 0.9;
-}
-
-.results {
-  min-height: 1lh;
-  margin: var(--space-3) 0 0;
 }
 
 .pool {
@@ -209,6 +216,14 @@
 /* Narrower screens give the list a bit more room, while the suitcase keeps enough width for its
    row hints to wrap in two lines and its slots in use to sit beside the backpack. */
 @media (width < 1400px) {
+  .inventory {
+    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr);
+  }
+}
+
+/* The half centimetre the suitcase gained goes back below 1100px, so the list does not get narrower
+   than it was. */
+@media (width < 1100px) {
   .inventory {
     grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }

@@ -824,7 +824,9 @@ describe('RankingPageComponent', () => {
       const page = fixture.componentInstance as unknown as { onStandingChange(v: string): void };
       page.onStandingChange('promo');
       fixture.detectChanges();
-      expect(bodyRows()).toBe(2);
+      // The promotion filter lists the whole P90 zone (places 1 to 3 of 30), not only the two
+      // official candidates: the third row is regular because of its pending mandatory items.
+      expect(bodyRows()).toBe(3);
       expect(clear().disabled).toBe(false);
 
       clear().click();

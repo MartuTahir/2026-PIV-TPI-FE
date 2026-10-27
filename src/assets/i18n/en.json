@@ -12982,7 +12982,7 @@
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
-      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
       "wallet": "Inventory",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
@@ -13004,7 +13004,8 @@
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
       "moreBelow": "Further down: movements and XP",
-      "seeMoreAuctions": "See all auctions"
+      "seeMoreAuctions": "See all auctions",
+      "seeActiveAuctions": "View active auctions"
     },
     "errors": {
       "session-expired": {
@@ -13052,23 +13053,19 @@
     "scopes": {
       "ALL": {
         "label": "All challenges",
-        "description": "Work in any challenge"
+        "description": "They work in any challenge, even in exams."
       },
       "PRACTICAL_ONLY": {
         "label": "Practical",
-        "description": "Only in practical challenges"
+        "description": "Practical challenges, even in exams."
       },
       "THEORETICAL_ONLY": {
         "label": "Theoretical",
-        "description": "Only in theoretical challenges"
+        "description": "Theoretical challenges, even in exams."
       },
       "NO_EXAMS": {
-        "label": "Accessories",
-        "description": "Not used in any challenge yet"
-      },
-      "OTHER": {
-        "label": "Other scope",
-        "description": "Accounting reports a scope this screen does not know yet"
+        "label": "Exercises only",
+        "description": "Practical and theoretical exercises, but NOT in exams."
       }
     },
     "itemStatus": {
@@ -13100,14 +13097,18 @@
       "emptySlot": "No items equipped in {{ scope }}",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
-      "rowHint": "{{ scope }} items or general items",
+      "scopeHints": {
+        "ALL": "They work in any challenge, even in exams.",
+        "PRACTICAL_ONLY": "Even in exams.",
+        "THEORETICAL_ONLY": "Even in exams.",
+        "NO_EXAMS": "Practical and theoretical, but NOT in exams."
+      },
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
-      "notEquippable": "This item has no row in the backpack yet.",
       "saving": "Saving your equipment...",
       "saveFailed": "We could not save your equipment. We reloaded the one you have.",
       "saveRejected": "Some items could not be equipped.",
@@ -13121,50 +13122,41 @@
       "filters": {
         "title": "Available items",
         "search": "Search items by name",
-        "scopes": "Filter by scope",
-        "kinds": "Filter by type",
-        "fitsNow": "Only what fits the backpack now",
-        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "scopes": "Where it works",
+        "kinds": "Type",
         "sort": {
           "name": "Name",
           "units": "Most units",
           "usesLeft": "Fewest uses left",
           "scope": "Challenge type"
         },
-        "results": "{{ count }} of {{ total }} available items",
         "clear": "Clear filters",
         "noMatchTitle": "No item matches your filters",
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
         "noun": "items",
-        "anyScope": "All scopes",
-        "anyKind": "All types",
-        "option": "{{ label }} ({{ count }})",
-        "menu": "Filters and order",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "No filters",
-        "active": "{{ count }} filters",
-        "sortLabel": "Sort by"
+        "sortLabel": "Sort by",
+        "bar": "Inventory filters",
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Selected item",
       "detailClose": "Close the selected item",
       "kindDescriptions": {
         "SHIELD": "Absorbs failures in challenges.",
-        "LIFE": "Gives back lost lives.",
         "BOOST_XP": "Multiplies the XP you earn for a while.",
         "BOOST_COINS": "Multiplies the coins you earn."
       },
       "kinds": {
         "SHIELD": "Shields",
-        "LIFE": "Lives",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Coins",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coins boost",
         "STREAK_FREEZE": "Streaks",
         "LOOT_CHEST": "Chests",
         "OTHER": "Other"
       },
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
-      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose."
+      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "equippedTitle": "Equipped items"
     },
     "slot": {
       "units": "units",
@@ -13293,14 +13285,14 @@
       },
       "items": {
         "title": "Items",
-        "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
-        "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
-        "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+        "step1": "Items give you advantages in challenges, such as absorbing a failure or earning more coins.",
+        "step2": "Each item can be available, equipped or in use by a challenge.",
+        "step3": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use."
       },
       "available": {
         "title": "Available items",
-        "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
+        "step1": "These are the items you have in this course and have not equipped yet.",
+        "step2": "The border colour shows the type of challenge they work in: red for practical and green for theoretical.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -13310,9 +13302,10 @@
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
       },
       "itemUse": {
-        "title": "Which ones a challenge uses",
-        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
-        "step2": "One item of each effect is used, starting with the one you have had the longest."
+        "title": "Which items does a challenge use?",
+        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step2": "Each challenge sets how many of your equipped items you can use: the professor decides the maximum per challenge.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
     "carousel": {}
@@ -13566,8 +13559,10 @@
       "jsonHint": "Use valid JSON.",
       "selectHint": "Choose a parameter to edit it.",
       "save": "Save change",
+      "saveSuccessToast": "The parameter was updated successfully.",
       "saving": "Saving...",
       "restore": "Restore default",
+      "restoreSuccessToast": "The parameter was restored to its default value.",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
       "dynamicValue": {
@@ -14004,6 +13999,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Full description: {{ name }}",
       "currentCohort": "You are here",
       "inProgress": "In progress",
       "active": "Active",
@@ -19670,6 +19666,20 @@
       "QUIZ": "Quiz"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Viewed",
+    "redo": "Redo",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} retries",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 retry",
+    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithRetries": "Redo · {{ count }} retries",
+    "redoWithOneRetry": "Redo · 1 retry",
+    "passed": "Passed",
+    "passedWithGrade": "Passed · {{ score }}/10",
+    "toGrade": "To be graded",
+    "pendingReading": "Pending reading",
+    "read": "Read"
+  },
   "nodeDetail": {
     "read": "Read",
     "pending": "Pending",
@@ -19692,11 +19702,13 @@
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
     "pdfLoading": "Loading the PDF",
+    "viewLoading": "Loading the material",
     "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
-    "htmlFailed": "We could not show the page. Try again in a moment."
+    "htmlFailed": "We could not show the page. Try again in a moment.",
+    "viewFailed": "We could not show the material. Try again in a moment."
   },
   "inventoryLink": {
     "label": "Inventory"
@@ -24518,82 +24530,6 @@
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
-    },
-    "dryRun": {
-      "sectionTitle": "3. Try and publish",
-      "start": "Try with the model solution",
-      "starting": "Trying…",
-      "disabled": {
-        "noProfile": "Pick an execution profile to try.",
-        "yamlInvalid": "Fix the grading.yml file to try.",
-        "noCards": "Add at least one test to try.",
-        "cardErrors": "Fix the errors of the tests to try.",
-        "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
-        "noTarget": "The challenge has no model solution yet.",
-        "rateLimited": "Test limit reached. You can try again in {{ seconds }} s.",
-        "inProgress": "A run is already in progress. You can try again in {{ seconds }} s."
-      },
-      "status": {
-        "submitting": "Sending the run…",
-        "queued": "Queued",
-        "running": "Running",
-        "completed": "{{ earned }} of {{ max }} points",
-        "completedNoScore": "The run finished without a score",
-        "compilationFailed": "The model solution does not compile",
-        "timeout": "The model solution exceeded the maximum time",
-        "memoryLimit": "The model solution exceeded the maximum memory",
-        "internalError": "The run could not be executed because of a platform problem, not your configuration. Try again."
-      },
-      "stale": "This result is from an earlier configuration. Try again to refresh it.",
-      "timedOut": {
-        "title": "The run is still going",
-        "description": "It has not finished yet. You can keep waiting for the result.",
-        "resume": "Keep waiting"
-      },
-      "error": {
-        "validation": "The Sandbox did not accept the configuration",
-        "validationBody": {
-          "gradingConfig": "Check the grading.yml file and try again.",
-          "target": "Check the model solution of the challenge and try again.",
-          "generic": "Check the configuration and try again."
-        },
-        "permission": "You do not have permission to try the grading",
-        "rateLimited": "You have run too many tests in a row",
-        "rateLimitedBody": "Wait a moment and try again.",
-        "rateLimitedWait": "You can try again in {{ seconds }} s.",
-        "unavailable": "We could not send the run. Try again.",
-        "poll": "We could not check the status",
-        "pollBody": "The run may still be going. Retry to see the result.",
-        "pollRetry": "Retry"
-      },
-      "suitesTitle": "Result per test",
-      "suite": {
-        "points": "{{ earned }} of {{ max }} pts",
-        "tests": "{{ passed }} of {{ total }} tests",
-        "noTests": "No tests to show",
-        "status": {
-          "COMPLETED": "Completed",
-          "TIMEOUT": "Timed out",
-          "OOM": "Out of memory",
-          "ERROR": "Failed"
-        },
-        "unnamed": "Unnamed suite"
-      },
-      "test": {
-        "PASSED": "Passed",
-        "FAILED": "Failed",
-        "ERROR": "Errored",
-        "SKIPPED": "Skipped"
-      },
-      "publish": {
-        "action": "Publish correction",
-        "publishing": "Publishing…",
-        "published": "Correction published",
-        "blocked": "To publish, the dry-run against the model solution must score 100/100 with the current configuration.",
-        "successTitle": "The correction was published",
-        "failedTitle": "The correction could not be published",
-        "failedBody": "Your changes are still a draft. Try again in a moment."
-      }
     },
     "testTree": {
       "classLabel": "Test class (required)",

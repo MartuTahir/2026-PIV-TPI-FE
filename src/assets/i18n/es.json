@@ -12982,7 +12982,7 @@
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
-      "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
+      "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
       "wallet": "Inventario",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
@@ -13004,7 +13004,8 @@
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
       "moreBelow": "Más abajo: movimientos y XP",
-      "seeMoreAuctions": "Ver todas las subastas"
+      "seeMoreAuctions": "Ver todas las subastas",
+      "seeActiveAuctions": "Ver subastas activas"
     },
     "errors": {
       "session-expired": {
@@ -13052,23 +13053,19 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío"
+        "description": "Sirven en cualquier desafío, incluso en exámenes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
-        "description": "Solo en desafíos prácticos"
+        "description": "Desafíos prácticos, incluso en exámenes."
       },
       "THEORETICAL_ONLY": {
         "label": "Teóricos",
-        "description": "Solo en desafíos teóricos"
+        "description": "Desafíos teóricos, incluso en exámenes."
       },
       "NO_EXAMS": {
-        "label": "Accesorios",
-        "description": "Todavía no se usan en ningún desafío"
-      },
-      "OTHER": {
-        "label": "Otro alcance",
-        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
+        "label": "Solo ejercicios",
+        "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
       }
     },
     "itemStatus": {
@@ -13100,14 +13097,18 @@
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
-      "rowHint": "Ítems de {{ scope }} o generales",
+      "scopeHints": {
+        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "PRACTICAL_ONLY": "Incluso en exámenes.",
+        "THEORETICAL_ONLY": "Incluso en exámenes.",
+        "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
+      },
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
-      "notEquippable": "Este ítem todavía no tiene una fila en la mochila.",
       "saving": "Guardando tu equipamiento...",
       "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
       "saveRejected": "Algunos ítems no se pudieron equipar.",
@@ -13121,50 +13122,41 @@
       "filters": {
         "title": "Ítems disponibles",
         "search": "Buscar ítems por nombre",
-        "scopes": "Filtrar por alcance",
-        "kinds": "Filtrar por tipo",
-        "fitsNow": "Solo los que entran en la mochila ahora",
-        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "scopes": "Dónde sirve",
+        "kinds": "Tipo",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
           "usesLeft": "Menos usos restantes",
           "scope": "Tipo de desafío"
         },
-        "results": "{{ count }} de {{ total }} ítems disponibles",
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
-        "anyScope": "Todos los alcances",
-        "anyKind": "Todos los tipos",
-        "option": "{{ label }} ({{ count }})",
-        "menu": "Filtros y orden",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "Sin filtros",
-        "active": "{{ count }} filtros",
-        "sortLabel": "Ordenar por"
+        "sortLabel": "Ordenar por",
+        "bar": "Filtros del inventario",
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Ítem seleccionado",
       "detailClose": "Cerrar el ítem seleccionado",
       "kindDescriptions": {
         "SHIELD": "Absorbe fallos en desafíos.",
-        "LIFE": "Devuelve vidas perdidas.",
         "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
         "BOOST_COINS": "Multiplica las monedas que ganás."
       },
       "kinds": {
         "SHIELD": "Escudos",
-        "LIFE": "Vidas",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Monedas",
+        "BOOST_XP": "Boost de XP",
+        "BOOST_COINS": "Boost de monedas",
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"
       },
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
-      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "equippedTitle": "Ítems equipados"
     },
     "slot": {
       "units": "unidades",
@@ -13293,26 +13285,27 @@
       },
       "items": {
         "title": "Ítems",
-        "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
-        "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+        "step1": "Los ítems te dan ventajas en los desafíos, como absorber un fallo o ganar más monedas.",
+        "step2": "Cada ítem puede estar disponible, equipado o en uso en un desafío.",
+        "step3": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso."
       },
       "available": {
         "title": "Ítems disponibles",
-        "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
+        "step1": "Son los ítems que tenés en este curso y todavía no equipaste.",
+        "step2": "El color del borde indica en qué tipo de desafíos sirven: rojo para prácticos y verde para teóricos.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
         "title": "Cómo equipar",
-        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila o tocalo y usá Equipar.",
         "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       },
       "itemUse": {
-        "title": "Cuáles se usan en un desafío",
-        "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "title": "¿Qué ítems se usan en un desafío?",
+        "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}
@@ -13566,8 +13559,10 @@
       "jsonHint": "Usá JSON válido.",
       "selectHint": "Elegí un parámetro para editarlo.",
       "save": "Guardar cambio",
+      "saveSuccessToast": "El parámetro se actualizó correctamente.",
       "saving": "Guardando...",
       "restore": "Restaurar default",
+      "restoreSuccessToast": "Se restauró el valor default del parámetro.",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
       "dynamicValue": {
@@ -14004,6 +13999,7 @@
       }
     },
     "studentCard": {
+      "fullDescription": "Descripción completa: {{ name }}",
       "currentCohort": "Estás acá",
       "inProgress": "En curso",
       "active": "Activo",
@@ -19670,6 +19666,20 @@
       "QUIZ": "Cuestionario"
     }
   },
+  "studentNodeStatus": {
+    "viewed": "Visto",
+    "redo": "Rehacer",
+    "redoWithGradeAndRetries": "Rehacer · {{ score }}/10 · {{ count }} reintentos",
+    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/10 · 1 reintento",
+    "redoWithGrade": "Rehacer · {{ score }}/10",
+    "redoWithRetries": "Rehacer · {{ count }} reintentos",
+    "redoWithOneRetry": "Rehacer · 1 reintento",
+    "passed": "Aprobado",
+    "passedWithGrade": "Aprobado · {{ score }}/10",
+    "toGrade": "Para corregir",
+    "pendingReading": "Pendiente de lectura",
+    "read": "Leído"
+  },
   "nodeDetail": {
     "read": "Leído",
     "pending": "Pendiente",
@@ -19692,11 +19702,13 @@
     "closeViewer": "Cerrar material",
     "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
     "pdfLoading": "Cargando el PDF",
+    "viewLoading": "Cargando el material",
     "pdfFailed": "No pudimos mostrar el PDF acá. Abrilo en una pestaña nueva.",
     "download": "Descargar material",
     "downloadNamed": "Descargar material: {{ title }}",
     "htmlLoading": "Cargando la página…",
-    "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento."
+    "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento.",
+    "viewFailed": "No pudimos mostrar el material. Probá de nuevo en un momento."
   },
   "inventoryLink": {
     "label": "Inventario"
@@ -24518,82 +24530,6 @@
       "sandboxOne": "Sandbox: 1 prueba con errores",
       "sandboxMany": "Sandbox: {{ n }} pruebas con errores",
       "sandboxOverlaps": " · tests repetidos entre pruebas: {{ n }}"
-    },
-    "dryRun": {
-      "sectionTitle": "3. Probar y publicar",
-      "start": "Probar con la solución modelo",
-      "starting": "Probando…",
-      "disabled": {
-        "noProfile": "Elegí un perfil de ejecución para probar.",
-        "yamlInvalid": "Corregí el archivo grading.yml para probar.",
-        "noCards": "Agregá al menos una prueba para probar.",
-        "cardErrors": "Corregí los errores de las pruebas para probar.",
-        "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
-        "noTarget": "Falta la solución modelo del desafío.",
-        "rateLimited": "Límite de pruebas alcanzado. Podés volver a probar en {{ seconds }} s.",
-        "inProgress": "Hay una prueba en curso. Podés volver a probar en {{ seconds }} s."
-      },
-      "status": {
-        "submitting": "Enviando la prueba…",
-        "queued": "En cola",
-        "running": "Corriendo",
-        "completed": "{{ earned }} de {{ max }} puntos",
-        "completedNoScore": "La prueba terminó sin puntaje",
-        "compilationFailed": "La solución modelo no compila",
-        "timeout": "La solución modelo superó el tiempo máximo",
-        "memoryLimit": "La solución modelo superó la memoria máxima",
-        "internalError": "No se pudo ejecutar la prueba por un problema de la plataforma, no de tu configuración. Probá de nuevo."
-      },
-      "stale": "Este resultado es de una configuración anterior. Probá de nuevo para actualizarlo.",
-      "timedOut": {
-        "title": "La prueba sigue en curso",
-        "description": "Todavía no terminó. Podés seguir esperando el resultado.",
-        "resume": "Seguir esperando"
-      },
-      "error": {
-        "validation": "El Sandbox no aceptó la configuración",
-        "validationBody": {
-          "gradingConfig": "Revisá el archivo grading.yml y volvé a probar.",
-          "target": "Revisá la solución modelo del desafío y volvé a probar.",
-          "generic": "Revisá la configuración y volvé a probar."
-        },
-        "permission": "No tenés permiso para probar la corrección",
-        "rateLimited": "Hiciste demasiadas pruebas seguidas",
-        "rateLimitedBody": "Esperá un momento y volvé a intentar.",
-        "rateLimitedWait": "Podés volver a probar en {{ seconds }} s.",
-        "unavailable": "No pudimos enviar la prueba. Probá de nuevo.",
-        "poll": "No pudimos consultar el estado",
-        "pollBody": "La prueba puede seguir corriendo. Reintentá para ver el resultado.",
-        "pollRetry": "Reintentar"
-      },
-      "suitesTitle": "Resultado por prueba",
-      "suite": {
-        "points": "{{ earned }} de {{ max }} pts",
-        "tests": "{{ passed }} de {{ total }} tests",
-        "noTests": "Sin tests para mostrar",
-        "status": {
-          "COMPLETED": "Completada",
-          "TIMEOUT": "Tiempo agotado",
-          "OOM": "Sin memoria",
-          "ERROR": "Con error"
-        },
-        "unnamed": "Suite sin nombre"
-      },
-      "test": {
-        "PASSED": "Pasó",
-        "FAILED": "Falló",
-        "ERROR": "Con error",
-        "SKIPPED": "Omitido"
-      },
-      "publish": {
-        "action": "Publicar corrección",
-        "publishing": "Publicando…",
-        "published": "Corrección publicada",
-        "blocked": "Para publicar, la prueba con la solución modelo tiene que dar 100/100 con la configuración actual.",
-        "successTitle": "La corrección quedó publicada",
-        "failedTitle": "No se pudo publicar la corrección",
-        "failedBody": "Los cambios siguen como borrador. Probá de nuevo en unos instantes."
-      }
     },
     "testTree": {
       "classLabel": "Clase de test (obligatorio)",

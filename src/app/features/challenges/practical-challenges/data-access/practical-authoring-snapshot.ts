@@ -1,4 +1,4 @@
-import { sha256Hex } from '../auto-grading/data-access/dry-run/sha256-hex';
+import { sha256Hex } from './sha256-hex';
 
 import { isValidAuthoringPath } from './authoring-file-templates';
 import { PracticalAuthoringDraftFile } from './practical-authoring.models';

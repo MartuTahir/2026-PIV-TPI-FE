@@ -101,6 +101,70 @@ describe('toRankingView — student view', () => {
     expect(view.list.every(r => 'pseudonym' in r)).toBe(true);
   });
 
+  describe('when the backend leaks the identity of other students', () => {
+    const leaked = (position: number): BackendRankingRow =>
+      row(position, {
+        pseudonym: undefined,
+        studentId: OTHER,
+        profile: {
+          firstNames: 'Mateo',
+          lastNames: 'Delgado',
+          fileNumber: '12345',
+          avatarUrl: 'https://cdn.example/mateo.png',
+        },
+      });
+
+    it('keeps a row of somebody else anonymous even with studentId and profile', () => {
+      const view = toRankingView(
+        studentView({ list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(other).not.toHaveProperty('lastName');
+      expect(other).not.toHaveProperty('fileNumber');
+      expect(other.photoUrl ?? null).toBeNull();
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('still identifies the own row of the same list', () => {
+      const view = toRankingView(
+        studentView({ list: [leaked(1), own(2), leaked(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila', lastName: 'Sosa' });
+      expect(view.list.filter(r => 'name' in r)).toHaveLength(1);
+    });
+
+    it('identifies nobody when the response has no own row and the session has no id', () => {
+      const view = toRankingView(studentView({ me: null, list: [leaked(1), leaked(2)] }), {
+        ...SELF,
+        id: null,
+      }) as StudentRankingView;
+
+      expect(view.list.every(r => 'pseudonym' in r && !('name' in r))).toBe(true);
+    });
+
+    it('keeps top3, bottom3 and cutoffs anonymous even if they carry an identity', () => {
+      const view = toRankingView(
+        studentView({
+          top3: [leaked(1), leaked(2), leaked(3)],
+          bottom3: [leaked(1), leaked(2), leaked(3)],
+          cutoffs: { p90: leaked(1), p10: leaked(3) },
+        }),
+        SELF,
+      ) as StudentRankingView;
+
+      const rows = [...view.top3, ...view.bottom3, view.cutoffs!.p90, view.cutoffs!.p10];
+      expect(rows.every(r => !('name' in r) && !('studentId' in r))).toBe(true);
+      expect(JSON.stringify(rows)).not.toMatch(/Mateo|Delgado|12345|mateo\.png/);
+    });
+  });
+
   it('maps stats, level and the tiebreak criterion', () => {
     const tied = row(1, {
       stats: {
@@ -318,11 +382,11 @@ describe('toRankingView — staff view', () => {
 });
 
 describe('mapped rows against the ranking rules', () => {
-  it('nobody is a promotion candidate while lost lives are unavailable', () => {
+  it('a P90 row with all mandatory passed stays a promotion candidate while lost lives are unavailable', () => {
     const top = row(1, { zone: 'p90' });
     const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
 
-    expect(isCandidatePromotion(view.list[0])).toBe(false);
+    expect(isCandidatePromotion(view.list[0])).toBe(true);
   });
 
   it('a P10 row with pending mandatory challenges is at risk', () => {

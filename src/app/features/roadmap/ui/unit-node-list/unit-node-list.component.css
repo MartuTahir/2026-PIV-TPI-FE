@@ -89,6 +89,11 @@
   color: var(--tpi-text);
 }
 
+.node-status-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .node-card-locked .node-title {
   color: var(--tpi-text-secondary);
 }
