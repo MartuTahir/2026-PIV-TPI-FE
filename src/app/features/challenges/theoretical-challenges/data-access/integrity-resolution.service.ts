@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { IntegrityResolution, IntegrityResolutionRequest } from './integrity-resolution.models';
 
@@ -27,7 +27,8 @@ export class IntegrityResolutionService {
 
   /**
    * Discards an alert or annuls its question or its attempt (HU116). Grading is an imperative mutation,
-   * so it stays an Observable.
+   * so it stays an Observable. The detail page explains a failure under the alert's actions, so it
+   * raises no global toast.
    * @param evaluationId the evaluation the alert belongs to
    * @param flagId the alert to resolve
    * @param request the decision and, to annul, its reason
@@ -41,6 +42,7 @@ export class IntegrityResolutionService {
     return this.httpService.patch<IntegrityResolution, IntegrityResolutionRequest>(
       integrityFlagEndpoint(evaluationId, flagId),
       request,
+      { context: skipErrorToast() },
     );
   }
 }

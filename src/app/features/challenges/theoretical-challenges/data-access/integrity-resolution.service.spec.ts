@@ -1,8 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { IntegrityResolution } from './integrity-resolution.models';
 import {
@@ -49,7 +50,11 @@ describe('IntegrityResolutionService.resolve (HU116)', () => {
     expect(patchSpy).toHaveBeenCalledWith(
       '/theoretical-challenge/corrections/integrity/eval-1/flags/flag-9',
       { action: 'ANNUL_ITEM', reason: 'El alumno pegó el enunciado completo' },
+      expect.anything(),
     );
+    // The page explains the failure under the alert's actions.
+    const [, , options] = patchSpy.mock.calls[0] as [string, unknown, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     result.subscribe(resolution => expect(resolution.gradeAfter).toBe(60));
   });
 });
