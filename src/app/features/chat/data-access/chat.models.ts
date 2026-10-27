@@ -75,7 +75,7 @@ export interface CreateMessageRequest {
   readonly clientMessageId?: string | null;
 }
 
-/** State of a message request. A declined one is shown to the requester as still pending. */
+/** State of a message request. The panel search shows the requester a declined one as declined. */
 export type MessageRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
 
 /**
