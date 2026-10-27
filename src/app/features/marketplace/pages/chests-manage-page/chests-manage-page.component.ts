@@ -29,6 +29,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { chestCountText } from '../../data-access/chest-count.text';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
@@ -146,10 +147,7 @@ export class ChestsManagePageComponent {
 
   protected readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'publish'));
 
-  protected readonly countLabel = computed(() => {
-    const count = this.totalElements();
-    return this.i18n.t('marketplace.chests.manage.list.count', { count });
-  });
+  protected readonly countLabel = computed(() => chestCountText(this.totalElements(), this.i18n));
 
   constructor() {
     effect(() => {

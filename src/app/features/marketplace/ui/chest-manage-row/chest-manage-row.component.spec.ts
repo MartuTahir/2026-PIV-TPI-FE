@@ -61,7 +61,8 @@ describe('ChestManageRowComponent', () => {
 
   it('renders the coin price and prizes count', () => {
     expect(host().textContent).toContain('250');
-    expect(host().textContent).toContain('1 premios');
+    expect(host().textContent).toContain('1 premio');
+    expect(host().textContent).not.toContain('1 premios');
   });
 
   it('renders the purchase limit if set', () => {

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { GenericBadge, GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import { ChestStudentPrize, formatProbability } from '../../data-access/chest.models';
 import { chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
@@ -58,6 +58,8 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestPrizeCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly prize = input.required<ChestStudentPrize>();
   readonly showProbability = input(true);
 
@@ -74,6 +76,6 @@ export class ChestPrizeCardComponent {
     () => this.prize().probability !== null && this.prize().probability !== undefined,
   );
   protected readonly formattedProbability = computed(() =>
-    formatProbability(this.prize().probability),
+    formatProbability(this.prize().probability, this.i18n.locale()),
   );
 }

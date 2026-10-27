@@ -127,6 +127,12 @@ describe('ChestDetailManagePageComponent', () => {
     expect(host().textContent).toContain('Hasta 5 por estudiante (por semana)');
   });
 
+  it('shows each prize probability in the es-AR format', () => {
+    const text = host().textContent ?? '';
+    expect(text).toContain('60 %');
+    expect(text).toContain('40 %');
+  });
+
   it('opens publish confirm modal and calls publish when confirmed', () => {
     expect(component.publishModalOpen()).toBe(false);
 

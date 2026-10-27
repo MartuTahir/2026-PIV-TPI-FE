@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { chestPrizeCountText } from '../../data-access/chest-count.text';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -98,10 +99,9 @@ export class ChestManageRowComponent {
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
 
-  protected readonly prizesCountLabel = computed(() => {
-    const count = this.chest().prizes.length;
-    return this.i18n.t('marketplace.chests.manage.list.prizesCount', { count });
-  });
+  protected readonly prizesCountLabel = computed(() =>
+    chestPrizeCountText(this.chest().prizes.length, this.i18n),
+  );
 
   protected readonly limitText = computed(() => {
     const limit = this.chest().purchaseLimit;
