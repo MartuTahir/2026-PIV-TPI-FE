@@ -522,7 +522,7 @@ describe('GradingPlanTabComponent', () => {
       service['approvePrompt'].mockClear();
       service['prompts'].mockReturnValue(of(saved ? [{ ...entry, prompt: saved }] : []));
       tab().draftPrompts.set([read]);
-      tab()['approveReadPrompts'](state);
+      tab().approveShownPrompts(state);
     };
 
     it('approves a saved prompt identical in every part to the one shown', () => {
@@ -547,7 +547,7 @@ describe('GradingPlanTabComponent', () => {
       render(state);
       service['approvePrompt'].mockClear();
       tab().draftPrompts.set([]);
-      tab()['approveReadPrompts'](state);
+      tab().approveShownPrompts(state);
       expect(service['approvePrompt']).not.toHaveBeenCalled();
     });
   });

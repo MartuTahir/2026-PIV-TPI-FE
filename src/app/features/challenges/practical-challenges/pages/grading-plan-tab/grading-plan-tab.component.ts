@@ -513,7 +513,7 @@ export class GradingPlanTabComponent {
     this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
       next: saved => {
         this.state.set(saved);
-        this.approveReadPrompts(saved);
+        this.approveShownPrompts(saved);
         this.clearConflict();
         this.saving.set(false);
         this.serverIssues.set([]);
@@ -876,7 +876,7 @@ export class GradingPlanTabComponent {
    * was reading, so saving and approving is one step. Any prompt that differs stays pending, to be
    * read and approved by hand.
    */
-  private approveReadPrompts(saved: GradingPlanState): void {
+  approveShownPrompts(saved: GradingPlanState): void {
     const version = saved.candidate?.planVersionId;
     const read = this.draftPrompts();
     if (!version || saved.pendingPromptItemIds.length === 0 || read.length === 0) return;
