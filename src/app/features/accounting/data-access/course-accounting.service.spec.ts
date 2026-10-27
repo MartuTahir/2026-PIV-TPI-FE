@@ -2,8 +2,10 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { User } from '../../auth/data-access/auth.models';
 import {
   BackendAccountState,
@@ -69,6 +71,7 @@ const NOT_FOUND = {
 describe('CourseAccountingService', () => {
   let http: HttpTestingController;
   const currentUser = signal<User | null>(null);
+  const logger = { warn: vi.fn<(message: string, data?: unknown) => void>() };
 
   const settle = async (): Promise<void> => {
     TestBed.tick();
@@ -92,11 +95,13 @@ describe('CourseAccountingService', () => {
 
   beforeEach(() => {
     currentUser.set(null);
+    logger.warn.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser } },
+        { provide: LoggerService, useValue: logger },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -154,6 +159,25 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.lives).toBe(2);
       expect(course.value()?.totalXp).toBe(1250);
       expect(course.value()?.unlockedItems.map(i => i.name)).toEqual(['Escudo']);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves out an item with an unknown scope and warns which scope, nothing personal', async () => {
+      await enrolled([enrollment('c-1', 'MSI')]);
+      const course = openCourse('c-1');
+      await settle();
+      const odd = { ...INVENTORY.items[0], itemInstanceId: 'i-2', itemName: 'Raro' };
+
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http
+        .expectOne(ITEMS_URL)
+        .flush({ items: [...INVENTORY.items, { ...odd, applicableChallengeScope: 'EXAMS_ONLY' }] });
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+
+      expect(course.value()?.unlockedItems.map(i => i.name)).toEqual(['Escudo']);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn.mock.calls[0][1]).toEqual({ scopes: ['EXAMS_ONLY'] });
     });
 
     it('exposes the Accounting error and no course when the account is missing', async () => {
