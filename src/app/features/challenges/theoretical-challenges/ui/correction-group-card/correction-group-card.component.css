@@ -1,38 +1,56 @@
-:host {
+:host,
+generic-card {
   display: block;
   height: 100%;
 }
 
-.card-body {
+.group {
   display: grid;
   gap: var(--space-3);
-  justify-items: start;
+  height: 100%;
+  align-content: start;
 }
 
-.card-meta {
-  display: grid;
+.group-head {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.group-meta {
+  display: grid;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
-.card-meta li {
+.group-meta li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.card-meta generic-icon {
+.group-meta generic-icon {
   flex: none;
-  align-self: center;
 }
 
-.card-progress {
-  justify-self: stretch;
+.group-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-self: end;
 }
 
-.card-action {
-  justify-self: end;
+.group-action {
+  margin-left: auto;
 }

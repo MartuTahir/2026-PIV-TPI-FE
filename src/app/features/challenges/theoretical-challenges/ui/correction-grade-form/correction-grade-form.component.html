@@ -19,16 +19,17 @@
     (valueChange)="feedbackChange.emit($event)"
     [maxLength]="maxFeedbackLength()"
     [showCount]="true"
-    [rows]="3"
+    [rows]="2"
   />
 </div>
 
 <div class="grade-row">
   <!-- A form with one field: Enter submits it natively, with no key handler. -->
+  <span class="visually-hidden" [id]="hintId">{{ 'manualCorrection.gradeHint' | t }}</span>
   <form class="grade-field" (submit)="settleFromKeyboard($event)">
     <generic-input
       [label]="'manualCorrection.gradeLabel' | t: { max: max() }"
-      [hint]="'manualCorrection.gradeHint' | t"
+      [ariaDescribedBy]="hintId"
       [value]="grade()"
       (valueChange)="gradeChange.emit($event)"
       [error]="gradeError()"

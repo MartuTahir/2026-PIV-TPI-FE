@@ -19106,8 +19106,7 @@
       "statePending": "to grade",
       "stateCurrent": "the one you are viewing",
       "gradedBadge": "Graded",
-      "doneTitle": "Done! You graded every answer of this challenge",
-      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+      "doneTitle": "Done! You graded every answer of this challenge"
     },
     "row": {
       "suspect": "Suspicious",
@@ -19175,7 +19174,24 @@
       "half": "Half",
       "max": "Maximum",
       "set": "Set the grade to {{ value }}"
-    }
+    },
+    "view": {
+      "label": "View of the challenges to grade",
+      "cards": "Cards",
+      "cardsTitle": "Show the challenges as cards",
+      "list": "List",
+      "listTitle": "Show the challenges in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "pending": "Status",
+      "progress": "Graded",
+      "teacherDue": "Your deadline",
+      "closes": "Grading closes",
+      "action": "Action"
+    },
+    "listNoun": "challenges",
+    "listPagination": "Pages of challenges to grade"
   },
   "roscoCreator": {
     "title": "El Rosco designer",

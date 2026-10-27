@@ -3,9 +3,9 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCard,
   GenericIcon,
   GenericProgress,
-  GenericSectionCard,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
@@ -23,6 +23,10 @@ export interface CorrectionGroupCard {
   readonly teacherDue: string;
   /** The cutoff of the correction as one sentence, or empty without one. */
   readonly closes: string;
+  /** The professor's deadline without the sentence ("en 47 h (29/10, 18:00)"), for the table. */
+  readonly teacherDueShort: string;
+  /** The cutoff without the sentence, for the table. */
+  readonly closesShort: string;
   /** How long is left of the closest deadline when it is under a day ("en 5 h"); null otherwise. */
   readonly urgentIn: string | null;
 }
@@ -39,9 +43,9 @@ export interface CorrectionGroupCard {
     RouterLink,
     GenericBadge,
     GenericButtonStyle,
+    GenericCard,
     GenericIcon,
     GenericProgress,
-    GenericSectionCard,
     TPipe,
   ],
   templateUrl: './correction-group-card.component.html',

@@ -19105,8 +19105,7 @@
       "statePending": "para corrigir",
       "stateCurrent": "a que você está vendo",
       "gradedBadge": "Corrigida",
-      "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
-      "doneDescription": "As notas já estão registradas. Toque em um número para ver como você corrigiu cada uma."
+      "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio"
     },
     "row": {
       "suspect": "Suspeita",
@@ -19174,7 +19173,24 @@
       "half": "Metade",
       "max": "Máximo",
       "set": "Colocar {{ value }} de nota"
-    }
+    },
+    "view": {
+      "label": "Visualização dos desafios a corrigir",
+      "cards": "Cartões",
+      "cardsTitle": "Ver os desafios como cartões",
+      "list": "Lista",
+      "listTitle": "Ver os desafios em uma tabela"
+    },
+    "table": {
+      "challenge": "Desafio",
+      "pending": "Estado",
+      "progress": "Corrigidas",
+      "teacherDue": "Seu prazo vence",
+      "closes": "A correção fecha",
+      "action": "Ação"
+    },
+    "listNoun": "desafios",
+    "listPagination": "Páginas de desafios a corrigir"
   },
   "roscoCreator": {
     "title": "Designer de El Rosco",

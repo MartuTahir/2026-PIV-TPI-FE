@@ -143,8 +143,11 @@ describe('ManualCorrectionPageComponent', () => {
     fixture: ComponentFixture<ManualCorrectionPageComponent>,
     label: string,
   ): boolean => {
-    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // The arrows are icon buttons: their name is the accessible label, not the text.
+    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     );
     return !!button?.querySelector('button')?.disabled;
   };

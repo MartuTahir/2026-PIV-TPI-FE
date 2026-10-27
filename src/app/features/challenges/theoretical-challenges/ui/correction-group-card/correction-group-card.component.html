@@ -1,23 +1,21 @@
 @let group = card();
-<generic-section-card
-  fill
-  [title]="group.title"
-  [headingLevel]="3"
-  [status]="
-    group.pending === 0
-      ? ('manualCorrection.card.done' | t)
-      : ('manualCorrection.card.pending' | t: { count: group.pending })
-  "
->
-  <div class="card-body">
-    @if (group.urgentIn && group.pending > 0) {
-      <generic-badge tone="gold" appearance="soft" size="sm">
-        <generic-icon name="alert" [size]="12" label="" />
-        {{ 'manualCorrection.card.urgent' | t: { timeLeft: group.urgentIn } }}
-      </generic-badge>
-    }
+<generic-card padding="md">
+  <article class="group">
+    <div class="group-head">
+      <h3>{{ group.title }}</h3>
+      @if (group.pending === 0) {
+        <generic-badge tone="success" appearance="soft" size="sm">
+          {{ 'manualCorrection.card.done' | t }}
+        </generic-badge>
+      } @else {
+        <generic-badge tone="primary" appearance="soft" size="sm">
+          {{ 'manualCorrection.card.pending' | t: { count: group.pending } }}
+        </generic-badge>
+      }
+    </div>
+
     @if (group.period || group.teacherDue || group.closes) {
-      <ul class="card-meta">
+      <ul class="group-meta">
         @if (group.period) {
           <li>
             <generic-icon name="calendar" [size]="14" label="" />
@@ -38,28 +36,50 @@
         }
       </ul>
     }
+
     <generic-progress
-      class="card-progress"
       tone="success"
       size="sm"
       [value]="group.graded"
       [max]="group.total"
-      [label]="'manualCorrection.group.progressLabel' | t"
+      [ariaLabel]="'manualCorrection.group.progressLabel' | t"
       [valueText]="
         'manualCorrection.group.progress' | t: { done: group.graded, total: group.total }
       "
       [showValue]="true"
     />
-    <a
-      class="card-action"
-      genericButton
-      [variant]="group.pending === 0 ? 'ghost' : 'primary'"
-      [routerLink]="[]"
-      [queryParams]="{ content: group.contentId }"
-    >
-      {{
-        (group.pending === 0 ? 'manualCorrection.card.review' : 'manualCorrection.card.start') | t
-      }}
-    </a>
-  </div>
-</generic-section-card>
+
+    <footer class="group-foot">
+      @if (group.urgentIn && group.pending > 0) {
+        <generic-badge tone="gold" appearance="soft" size="sm">
+          <generic-icon name="alert" [size]="12" label="" />
+          {{ 'manualCorrection.card.urgent' | t: { timeLeft: group.urgentIn } }}
+        </generic-badge>
+      }
+      <a
+        class="group-action"
+        genericButton
+        size="sm"
+        [variant]="group.pending === 0 ? 'ghost' : 'secondary'"
+        [routerLink]="[]"
+        [queryParams]="{ content: group.contentId }"
+        [attr.aria-label]="
+          'integrityResolution.actionOn'
+            | t
+              : {
+                  action:
+                    ((group.pending === 0
+                      ? 'manualCorrection.card.review'
+                      : 'manualCorrection.card.start'
+                    ) | t),
+                  subject: group.title,
+                }
+        "
+      >
+        {{
+          (group.pending === 0 ? 'manualCorrection.card.review' : 'manualCorrection.card.start') | t
+        }}
+      </a>
+    </footer>
+  </article>
+</generic-card>

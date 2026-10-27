@@ -11,6 +11,8 @@ export interface GradePreset {
   readonly value: string;
 }
 
+let nextFormId = 0;
+
 /**
  * The form that settles the grade of one open answer (HU36, HU34, HU121): the reason when it changes a
  * settled grade, the feedback for the student, the grade with its maximum and three shortcuts, and the
@@ -27,6 +29,9 @@ export interface GradePreset {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CorrectionGradeFormComponent {
+  /** Id of the hidden hint that says Enter settles, unique per form. */
+  protected readonly hintId = `correction-grade-hint-${nextFormId++}`;
+
   /** The answer's maximum, in the content's scale ("40,00"). */
   readonly max = input.required<string>();
   /** The answer already has a grade: changing it needs a reason (HU34). */
