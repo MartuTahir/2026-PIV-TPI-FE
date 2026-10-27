@@ -140,6 +140,8 @@ describe('AttendanceService', () => {
     // Without `quiet` (the QR page) a failed save is left to the global toast.
     expect(http.quiet.get('/course/attendance/classes/class-1/records')).toBe(false);
     service.saveRecords('class-1', [], { quiet: true });
+    service.saveStudentObservation('cohort-1', 'st-1', 'Viaja desde lejos');
+    expect(http.quiet.get(`${base}/students/st-1/observation`)).toBe(true);
     expect(http.quiet.get('/course/attendance/classes/class-1/records')).toBe(true);
     expect(http.quiet.get(`${base}/history`)).toBe(true);
     expect(http.captured[0]).toEqual({

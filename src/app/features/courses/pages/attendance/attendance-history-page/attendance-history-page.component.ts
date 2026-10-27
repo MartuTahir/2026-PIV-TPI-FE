@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
@@ -74,6 +75,7 @@ interface SelectedCell {
   selector: 'app-attendance-history-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -97,20 +99,21 @@ interface SelectedCell {
     '(focusout)': 'onFocusOut($event)',
   },
   template: `
-    @let loadingHistory = history.isLoading() && !history.value();
+    @let loadingHistory = history.isLoading() && !history.hasValue();
     <p class="tpi-sr-only" role="status">
       {{ loadingHistory ? ('courses.attendance.loading' | t) : '' }}
     </p>
-    @if (history.isLoading() && !history.value()) {
+    @if (loadingHistory) {
       <div class="loading">
         <generic-skeleton variant="card" aria-hidden="true" />
       </div>
     } @else if (history.error()) {
-      <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
-        <generic-button variant="secondary" size="sm" (click)="history.reload()">
-          {{ 'common.actions.retry' | t }}
-        </generic-button>
-      </generic-callout>
+      <app-error-state
+        [title]="'courses.attendance.history.loadError' | t"
+        [description]="'common.states.loadError.description' | t"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="history.reload()"
+      />
     } @else if (history.value(); as data) {
       <div class="history">
         <div class="stats">
@@ -904,14 +907,19 @@ export class AttendanceHistoryPageComponent {
     const key = this.cellKey(cell.studentId, cell.classId);
     this.pendingSaves++;
     this.service
-      .saveRecords(cell.classId, [
-        {
-          studentId: cell.studentId,
-          statusId,
-          tagIds: mark.tagIds,
-          observation: mark.observation.trim() || null,
-        },
-      ])
+      // The feedback callout is the only place that shows a failed save.
+      .saveRecords(
+        cell.classId,
+        [
+          {
+            studentId: cell.studentId,
+            statusId,
+            tagIds: mark.tagIds,
+            observation: mark.observation.trim() || null,
+          },
+        ],
+        { quiet: true },
+      )
       .subscribe({
         next: () => {
           this.pendingSaves--;

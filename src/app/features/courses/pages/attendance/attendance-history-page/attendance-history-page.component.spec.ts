@@ -107,7 +107,10 @@ const history: AttendanceHistory = {
   summary: { classesGiven: 2, averageAttendancePercent: 62.5, flaggedCount: 1 },
 };
 
-const saveRecords = vi.fn<(classId: string, records: unknown[]) => Observable<unknown>>();
+const saveRecords =
+  vi.fn<
+    (classId: string, records: unknown[], options?: { quiet?: boolean }) => Observable<unknown>
+  >();
 const saveStudentObservation =
   vi.fn<(cohortId: string, studentId: string, observation: string) => Observable<void>>();
 
@@ -388,9 +391,11 @@ describe('AttendanceHistoryPageComponent', () => {
       .componentInstance as AttendanceObservationComponent;
     noteWindow.saved.emit('Se retiró a las 21');
 
-    expect(saveRecords).toHaveBeenCalledWith('c1', [
-      { studentId: 's1', statusId: 'present', tagIds: [], observation: 'Se retiró a las 21' },
-    ]);
+    expect(saveRecords).toHaveBeenCalledWith(
+      'c1',
+      [{ studentId: 's1', statusId: 'present', tagIds: [], observation: 'Se retiró a las 21' }],
+      { quiet: true },
+    );
   });
 
   it('shows every class of the cohort, with no date filter', () => {
@@ -409,9 +414,11 @@ describe('AttendanceHistoryPageComponent', () => {
 
     pressKey('t');
 
-    expect(saveRecords).toHaveBeenCalledWith('c1', [
-      { studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null },
-    ]);
+    expect(saveRecords).toHaveBeenCalledWith(
+      'c1',
+      [{ studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null }],
+      { quiet: true },
+    );
     expect(cellButtons()[0].classList.contains('selected')).toBe(true);
   });
 
@@ -422,9 +429,11 @@ describe('AttendanceHistoryPageComponent', () => {
 
     pressKey('p');
 
-    expect(saveRecords).toHaveBeenCalledWith('c2', [
-      { studentId: 's2', statusId: 'present', tagIds: [], observation: null },
-    ]);
+    expect(saveRecords).toHaveBeenCalledWith(
+      'c2',
+      [{ studentId: 's2', statusId: 'present', tagIds: [], observation: null }],
+      { quiet: true },
+    );
     expect(cellButtons()[3].textContent).toContain('P');
   });
 
@@ -442,8 +451,10 @@ describe('AttendanceHistoryPageComponent', () => {
     pressKey('ArrowRight');
     pressKey('a');
 
-    expect(saveRecords).toHaveBeenCalledWith('c2', [
-      { studentId: 's1', statusId: 'absent', tagIds: [], observation: null },
-    ]);
+    expect(saveRecords).toHaveBeenCalledWith(
+      'c2',
+      [{ studentId: 's1', statusId: 'absent', tagIds: [], observation: null }],
+      { quiet: true },
+    );
   });
 });
