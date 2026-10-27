@@ -107,7 +107,7 @@ interface CodeSegment {
  */
 @Component({
   selector: 'app-practical-attempt-page',
-  host: { '[attr.data-editor-viewport]': 'isBugHunting() ? "" : null' },
+  host: { '[attr.data-editor-viewport]': 'view() && !isSql() ? "" : null' },
   imports: [
     AttemptEntryComponent,
     CdkDrag,
@@ -177,18 +177,24 @@ interface CodeSegment {
           }
         </header>
 
-        <div class="attempt-layout" [class.attempt-layout-bug-hunting]="isBugHunting()">
+        <div class="attempt-layout attempt-layout-workspace">
           @if (isBugHunting()) {
             <aside class="attempt-sidebar">
               @if (attempt.statement) {
-                <generic-card stack class="card">
-                  <section class="card-content" aria-labelledby="statement-title">
+                <generic-card
+                  stack
+                  class="card attempt-statement-card"
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="statement-title"
+                >
+                  <section class="card-content">
                     <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
                     <p class="attempt-statement">{{ attempt.statement }}</p>
                   </section>
                 </generic-card>
               }
-              <generic-card fill stack class="card bug-list">
+              <generic-card fill stack class="card answer-list">
                 <section class="card-content" aria-labelledby="marked-bugs-title">
                   <header>
                     <generic-title id="marked-bugs-title" [level]="2">
@@ -231,7 +237,7 @@ interface CodeSegment {
                 </section>
               </generic-card>
             </aside>
-            <generic-card fill stack class="card bug-editor">
+            <generic-card fill stack class="card code-editor">
               <section class="card-content" aria-labelledby="bugs-title">
                 <h2 id="bugs-title">{{ 'inlineAttempt.bugs.title' | t }}</h2>
                 <p class="hint">{{ 'inlineAttempt.bugs.hint' | t }}</p>
@@ -260,17 +266,117 @@ interface CodeSegment {
               </section>
             </generic-card>
           } @else {
-            @if (attempt.statement) {
-              <generic-card stack class="card">
-                <section class="card-content" aria-labelledby="statement-title">
-                  <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
-                  <p class="attempt-statement">{{ attempt.statement }}</p>
+            <aside class="attempt-sidebar">
+              @if (attempt.statement) {
+                <generic-card
+                  stack
+                  class="card attempt-statement-card"
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="statement-title"
+                >
+                  <section class="card-content">
+                    <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
+                    <p class="attempt-statement">{{ attempt.statement }}</p>
+                  </section>
+                </generic-card>
+              }
+
+              <generic-card fill stack class="card answer-list">
+                <section class="card-content" aria-labelledby="completion-answers-title">
+                  <header>
+                    <generic-title id="completion-answers-title" [level]="2">
+                      {{ 'inlineAttempt.blanks.title' | t }}
+                    </generic-title>
+                  </header>
+                  <!-- One pool per blank: its options only go to its own blank (the lists are connected
+                 to that slot alone), by dragging them or with a click. -->
+                  @if (!writtenBlanks()) {
+                    <div class="pools">
+                      @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                        <div class="pool">
+                          <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
+                            {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                          </h3>
+                          @if (answer().blanks[blank.blankId]; as chosen) {
+                            <div class="ranges-item">
+                              <span class="chosen-answer">{{ chosen }}</span>
+                              @if (!locked()) {
+                                <button
+                                  type="button"
+                                  genericIconButton
+                                  size="sm"
+                                  [attr.aria-label]="
+                                    'inlineAttempt.blanks.removeChosen'
+                                      | t: { option: chosen, n: blank.number }
+                                  "
+                                  (click)="chooseBlank(blank.blankId, '')"
+                                >
+                                  <generic-icon name="close" [size]="16" />
+                                </button>
+                              }
+                            </div>
+                          }
+                          <div
+                            class="pool-options"
+                            cdkDropList
+                            cdkDropListOrientation="mixed"
+                            [id]="'pool-' + blank.blankId"
+                            [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
+                            [cdkDropListDisabled]="locked()"
+                            [attr.aria-labelledby]="'pool-title-' + blank.blankId"
+                            role="group"
+                            (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
+                          >
+                            @for (option of poolOf(blank); track option) {
+                              <button
+                                genericButton
+                                variant="gold"
+                                size="md"
+                                type="button"
+                                class="option-chip"
+                                cdkDrag
+                                [cdkDragData]="option"
+                                [cdkDragDisabled]="locked()"
+                                [disabled]="locked()"
+                                [attr.aria-label]="
+                                  'inlineAttempt.blanks.placeOption'
+                                    | t: { option: option, n: blank.number }
+                                "
+                                (click)="chooseBlank(blank.blankId, option)"
+                              >
+                                {{ option }}
+                              </button>
+                            } @empty {
+                              <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="pools">
+                      @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                        <div class="pool">
+                          <h3 class="pool-title">
+                            {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                          </h3>
+                          <p class="chosen-answer">
+                            {{
+                              answer().blanks[blank.blankId] ||
+                                ('inlineAttempt.blanks.hintWritten' | t)
+                            }}
+                          </p>
+                        </div>
+                      }
+                    </div>
+                  }
                 </section>
               </generic-card>
-            }
-            <generic-card stack class="card">
+            </aside>
+            <generic-card fill stack class="card code-editor completion-editor">
               <section class="card-content" aria-labelledby="blanks-title">
-                <h2 id="blanks-title">{{ 'inlineAttempt.blanks.title' | t }}</h2>
+                <h2 id="blanks-title">{{ 'inlineAttempt.bugs.codeLabel' | t }}</h2>
                 <p class="hint">
                   {{
                     (writtenBlanks()
@@ -306,7 +412,7 @@ interface CodeSegment {
               (cdkDropListDropped)="dropOnSlot(blank.blankId, $event)"
               >@if (chosen) {<button
                 genericButton
-                variant="secondary"
+                variant="gold"
                 size="sm"
                 type="button"
                 class="option-chip"
@@ -321,54 +427,6 @@ interface CodeSegment {
               >{{ chosen }}</button>} @else {<span class="code-slot-label">{{
                 'inlineAttempt.blanks.label' | t: { n: blank.number }
               }}</span>}</span>}} @else {<span>{{ segment.text }}</span>}}</code></pre>
-
-                <!-- One pool per blank: its options only go to its own blank (the lists are connected
-                 to that slot alone), by dragging them or with a click. -->
-                @if (!writtenBlanks()) {
-                  <div class="pools">
-                    @for (blank of view()?.blanks ?? []; track blank.blankId) {
-                      <div class="pool">
-                        <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
-                          {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
-                        </h3>
-                        <div
-                          class="pool-options"
-                          cdkDropList
-                          cdkDropListOrientation="mixed"
-                          [id]="'pool-' + blank.blankId"
-                          [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
-                          [cdkDropListDisabled]="locked()"
-                          [attr.aria-labelledby]="'pool-title-' + blank.blankId"
-                          role="group"
-                          (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
-                        >
-                          @for (option of poolOf(blank); track option) {
-                            <button
-                              genericButton
-                              variant="secondary"
-                              size="sm"
-                              type="button"
-                              class="option-chip"
-                              cdkDrag
-                              [cdkDragData]="option"
-                              [cdkDragDisabled]="locked()"
-                              [disabled]="locked()"
-                              [attr.aria-label]="
-                                'inlineAttempt.blanks.placeOption'
-                                  | t: { option: option, n: blank.number }
-                              "
-                              (click)="chooseBlank(blank.blankId, option)"
-                            >
-                              {{ option }}
-                            </button>
-                          } @empty {
-                            <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
-                          }
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
               </section>
             </generic-card>
           }
@@ -721,11 +779,7 @@ export class PracticalAttemptPageComponent {
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
 
-  /**
-   * Options still in the pool of a blank: the one placed in it is in its slot.
-   * @param blank the blank
-   * @returns its options, without the chosen one
-   */
+  /** Options still in the pool, without the chosen one. */
   poolOf(blank: InlineBlank): readonly string[] {
     const chosen = this.answer().blanks[blank.blankId];
     return blank.options.filter(option => option !== chosen);

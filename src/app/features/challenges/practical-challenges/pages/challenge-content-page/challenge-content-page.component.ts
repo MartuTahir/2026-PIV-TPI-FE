@@ -485,8 +485,17 @@ const writeEditorHeight = (key: string, height: number): void => {
         }
 
         <ng-template #statementPanel>
-          <generic-card class="statement-card" stack>
-            <section class="statement" [attr.aria-label]="'contentPage.statement' | t">
+          <generic-card
+            class="statement-card"
+            stack
+            [attr.tabindex]="isInline() ? 0 : null"
+            [attr.role]="isInline() ? 'region' : null"
+            [attr.aria-label]="isInline() ? ('contentPage.statement' | t) : null"
+          >
+            <section
+              class="statement"
+              [attr.aria-label]="isInline() ? null : ('contentPage.statement' | t)"
+            >
               @if (editingStatement()) {
                 <generic-textarea
                   [label]="'contentPage.statement' | t"
@@ -653,7 +662,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               <generic-button
                 variant="primary"
                 size="md"
-                [disabled]="savingContent()"
+                [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
                 (click)="saveAndReturnToCatalog()"
               >
                 {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
@@ -661,7 +670,9 @@ const writeEditorHeight = (key: string, height: number): void => {
             </div>
           </div>
         } @else {
-          <ng-container [ngTemplateOutlet]="statementPanel" />
+          @if (!isInline()) {
+            <ng-container [ngTemplateOutlet]="statementPanel" />
+          }
           @if (isSql()) {
             <section class="card">
               @if (sqlKeyEditable()) {
@@ -694,30 +705,36 @@ const writeEditorHeight = (key: string, height: number): void => {
           } @else if (isInline()) {
             @if (inlineKeyEditable()) {
               <app-inline-key-editor
+                [twoColumnLayout]="true"
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
                 [theme]="monacoTheme()"
                 (sourceChange)="onInlineSource($event)"
                 (keyChange)="onInlineKey($event)"
-              />
+              >
+                <div editorStatement class="completion-statement">
+                  <ng-container [ngTemplateOutlet]="statementPanel" />
+                </div>
+                <div editorActions class="save-area completion-save">
+                  @if (contentSaved()) {
+                    <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
+                  }
+                  <generic-button
+                    variant="primary"
+                    size="md"
+                    [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
+                    (click)="saveAndReturnToCatalog()"
+                  >
+                    {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
+                  </generic-button>
+                </div>
+              </app-inline-key-editor>
             } @else {
+              <ng-container [ngTemplateOutlet]="statementPanel" />
               <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
                 <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
               </generic-callout>
             }
-            <div class="save-area">
-              @if (contentSaved()) {
-                <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
-              }
-              <generic-button
-                variant="primary"
-                size="md"
-                [disabled]="savingContent()"
-                (click)="saveAndReturnToCatalog()"
-              >
-                {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
-              </generic-button>
-            </div>
           } @else {
             <section class="card">
               <header class="template-heading">
@@ -1006,8 +1023,9 @@ const writeEditorHeight = (key: string, height: number): void => {
         display: grid;
         flex: 1 1 0;
         max-height: calc(
-          100% - var(--space-4) - var(--space-4) - var(--space-4) - var(--space-4) -
-            var(--page-gap) - var(--page-gap)
+          100% - var(--space-4) - var(--space-4) - var(--space-4) - var(--space-4) - var(
+              --page-gap
+            ) - var(--page-gap)
         );
         grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr) auto auto;
@@ -1019,7 +1037,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         display: grid;
         grid-column: 1;
         grid-row: 1 / span 3;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-rows: fit-content(calc((100% - var(--space-4)) / 2)) minmax(0, 1fr);
         gap: var(--space-4);
         min-width: 0;
         min-height: 0;
@@ -1033,6 +1051,38 @@ const writeEditorHeight = (key: string, height: number): void => {
       .statement-card,
       .configuration-status {
         min-width: 0;
+      }
+
+      .content--editor-viewport .statement-card {
+        min-height: 0;
+        max-height: 40dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .completion-statement {
+        display: grid;
+        min-height: 0;
+      }
+
+      @media (width > 70rem) and (height > 44rem) {
+        .bug-authoring-sidebar > .statement-card,
+        .completion-statement > .statement-card {
+          max-height: 100%;
+        }
+      }
+
+      .statement-card:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
+      .bug-list generic-badge {
+        margin-block-start: var(--space-2);
+      }
+
+      .configuration-status generic-badge {
+        margin-block: var(--space-2);
       }
 
       .configuration-status__items {
@@ -1084,7 +1134,9 @@ const writeEditorHeight = (key: string, height: number): void => {
 
       .bug-authoring-editor app-inline-key-editor {
         display: block;
+        flex: 1 1 0;
         min-width: 0;
+        min-height: 0;
       }
 
       .bug-authoring-save {
@@ -1111,6 +1163,15 @@ const writeEditorHeight = (key: string, height: number): void => {
       .content--editor-viewport app-inline-key-editor {
         display: block;
         min-width: 0;
+      }
+
+      .content--editor-viewport > app-inline-key-editor {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+
+      .save-area.completion-save {
+        align-items: center;
       }
 
       .content__back {
@@ -1159,6 +1220,7 @@ const writeEditorHeight = (key: string, height: number): void => {
 
       .statement__header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
@@ -1336,7 +1398,13 @@ const writeEditorHeight = (key: string, height: number): void => {
         color: var(--tpi-warning, #b45309);
       }
 
-      @media (width <= 820px) {
+      @media (width <= 70rem), (height <= 44rem) {
+        :host([data-editor-viewport]),
+        .content--editor-viewport,
+        .content--editor-viewport > app-inline-key-editor {
+          flex: 0 0 auto;
+        }
+
         .content--editor-viewport > .card:has(app-inline-key-editor) {
           flex: 0 0 auto;
           overflow: visible;
@@ -1362,6 +1430,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         .bug-authoring-sidebar {
           grid-column: 1;
           grid-row: 1;
+          grid-template-rows: auto auto;
           overflow: visible;
           padding-inline-end: 0;
         }
@@ -1376,14 +1445,16 @@ const writeEditorHeight = (key: string, height: number): void => {
 
         .bug-list__scroll {
           flex: 0 0 auto;
-          overflow-y: visible;
-          overscroll-behavior: auto;
+          max-height: 40dvh;
+          overflow-y: auto;
         }
 
         .bug-authoring-editor {
+          display: block;
           grid-column: 1;
           grid-row: 2;
           min-height: 22rem;
+          overflow: hidden;
         }
 
         .configuration-status {
@@ -1394,6 +1465,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         .bug-authoring-save {
           grid-column: 1;
           grid-row: 4;
+          flex-wrap: wrap;
         }
       }
     `,

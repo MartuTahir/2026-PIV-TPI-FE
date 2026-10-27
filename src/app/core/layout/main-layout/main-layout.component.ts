@@ -225,7 +225,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         overflow: hidden;
       }
 
-      @media (width <= 820px) {
+      @media (width <= 70rem), (height <= 44rem) {
         .shell:has([data-editor-viewport]) {
           height: auto;
           min-height: 100dvh;
