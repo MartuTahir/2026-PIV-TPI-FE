@@ -21,7 +21,7 @@ import {
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { API } from '../config/api.config';
-import { HttpGenericService } from '../http';
+import { HttpGenericService, skipErrorToast } from '../http';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
 import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
@@ -113,7 +113,8 @@ export class AuthService {
 
   /**
    * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
-   * cookie skipped it; in that case the claims are loaded like after a verified code.
+   * cookie skipped it; in that case the claims are loaded like after a verified code. Every caller
+   * (the login and the re-authentication before deleting a user) explains its own failure.
    */
   login(body: LoginRequest): Observable<LoginResponse> {
     const isPlatformLogin = isPlatformNamespace(this.router);
@@ -121,6 +122,7 @@ export class AuthService {
       .post<LoginResponse>(
         isPlatformLogin ? API.platformLogin : API.login,
         isPlatformLogin ? body : this.withOrganizationSlug(body),
+        { context: skipErrorToast() },
       )
       .pipe(
         switchMap(response =>
@@ -153,11 +155,11 @@ export class AuthService {
 
   /**
    * Signs in with a Google account that is already linked. No code is sent: the
-   * session is the same one a correct second-factor code opens.
+   * session is the same one a correct second-factor code opens. The button explains its failure.
    */
   loginWithGoogle(credential: string): Observable<SessionResponse> {
     const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
-    return this.http.post<SessionResponse>(url, { credential }).pipe(
+    return this.http.post<SessionResponse>(url, { credential }, { context: skipErrorToast() }).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
     );
