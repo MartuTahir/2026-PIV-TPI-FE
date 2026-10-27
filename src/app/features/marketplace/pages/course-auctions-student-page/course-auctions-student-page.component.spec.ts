@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER, Observable, of } from 'rxjs';
@@ -13,6 +14,7 @@ import { CourseAuctionsStudentService } from '../../data-access/course-auctions-
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import {
   CourseAuctionsStudentPageComponent,
   isAuctionClosed,
@@ -96,8 +98,9 @@ describe('CourseAuctionsStudentPageComponent', () => {
     canSeeOwnInventory: signal(true),
   };
 
+  let wallet: { available: number; reserved: number } | undefined;
   const mockHeaderData = {
-    walletOf: (): { available: number; reserved: number } => ({ available: 200, reserved: 45 }),
+    walletOf: (): { available: number; reserved: number } | undefined => wallet,
     reloadAccount: (): void => {
       /* noop */
     },
@@ -120,6 +123,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
     mockToast.success.mockClear();
     mockToast.info.mockClear();
     mockToast.error.mockClear();
+    wallet = { available: 200, reserved: 45 };
     auctionsSignal.set(mockAuctions);
     auctionsResource.isLoading.set(false);
     auctionsResource.error.set(undefined);
@@ -251,6 +255,33 @@ describe('CourseAuctionsStudentPageComponent', () => {
     fixture.detectChanges();
     expect(comp.myBidsCount()).toBe(1);
     pending.mockRestore();
+  });
+
+  it('hands the cards an unknown balance, not 0, while the wallet loads', async () => {
+    TestBed.resetTestingModule();
+    wallet = undefined;
+    await TestBed.configureTestingModule({
+      imports: [CourseAuctionsStudentPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: I18nPort, useValue: new FakeI18nPort() },
+        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
+        { provide: CourseMarketContextService, useValue: mockContext },
+        { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: ToastService, useValue: mockToast },
+      ],
+    }).compileComponents();
+    const loading = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    loading.componentRef.setInput('courseId', 'course-prog4');
+    loading.detectChanges();
+
+    const balances = loading.debugElement
+      .queryAll(By.directive(StudentAuctionCardComponent))
+      .map(card => (card.componentInstance as StudentAuctionCardComponent).balance());
+    expect(balances).toEqual([null, null]);
+    expect((loading.nativeElement as HTMLElement).textContent).not.toContain(
+      'marketplace.studentAuctions.notEnough',
+    );
   });
 
   it('shows the error state when the auctions fail to load', () => {

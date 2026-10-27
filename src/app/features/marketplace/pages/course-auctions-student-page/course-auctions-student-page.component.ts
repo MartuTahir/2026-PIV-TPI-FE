@@ -337,8 +337,9 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
 
+  /** Coins available in the course, or `null` while the wallet loads or is unavailable (never 0). */
   protected readonly balance = computed(
-    () => this.headerData.walletOf(this.courseId())?.available ?? 0,
+    () => this.headerData.walletOf(this.courseId())?.available ?? null,
   );
 
   protected readonly auctions = computed<StudentAuctionItem[]>(

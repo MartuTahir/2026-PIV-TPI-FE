@@ -69,6 +69,20 @@ describe('StudentAuctionCardComponent', () => {
     expect(lotIcon()).toEqual(['shield', 2, 'default']);
   });
 
+  it('never reads an unknown balance as 0: no "not enough", the minimum stays offered', () => {
+    fixture.componentRef.setInput('balance', null);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).not.toContain('marketplace.studentAuctions.notEnough');
+    expect(el.textContent).toContain('marketplace.studentAuctions.bidActive');
+    expect(el.querySelector('input')?.value).toBe('55');
+
+    fixture.componentRef.setInput('balance', 20);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('marketplace.studentAuctions.notEnough');
+  });
+
   it('calculates minBid correctly for VISIBLE mode without own bid', () => {
     // bestBid = 50, minIncrement = 5 -> minBid = 55
     fixture.detectChanges();
