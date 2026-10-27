@@ -241,7 +241,9 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Attendance of the whole cohort; the student's row is picked from it. */
-  readonly attendance = this.attendanceService.history(() => this.readCohortId());
+  readonly attendance = this.attendanceService.history(() => this.readCohortId(), {
+    quiet: true,
+  });
 
   /** Statuses of the cohort: the history leaves them out and the per-class marks need them. */
   readonly attendanceSettings = this.attendanceService.settings(() => this.readCohortId());

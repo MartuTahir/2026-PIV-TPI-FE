@@ -561,7 +561,9 @@ export class AttendanceHistoryPageComponent {
   readonly cohortId = input<string>();
 
   private readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
-  protected readonly history = this.service.history(() => this.activeCohortId());
+  protected readonly history = this.service.history(() => this.activeCohortId(), {
+    quiet: true,
+  });
   protected readonly canWrite = this.facade.canWrite;
   protected readonly groups = this.store.groups;
 

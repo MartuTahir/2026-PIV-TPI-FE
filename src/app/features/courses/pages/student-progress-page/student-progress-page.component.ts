@@ -93,7 +93,7 @@ export class StudentProgressPageComponent {
   readonly grade = this.grades.ownBreakdown(() => this.cohortId());
 
   /** Attendance history of the signed-in student. */
-  readonly attendance = this.attendanceService.myHistory(() => this.cohortId());
+  readonly attendance = this.attendanceService.myHistory(() => this.cohortId(), { quiet: true });
 
   /** Course ranking; the port returns the student view for a student session. */
   readonly ranking = rxResource({
