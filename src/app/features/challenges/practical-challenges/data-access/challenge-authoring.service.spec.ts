@@ -11,6 +11,7 @@ import { it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -532,6 +533,8 @@ describe('ChallengeAuthoringService', () => {
         courseCohortId: 'cohort-1',
         language: 'JAVASCRIPT',
       });
+      // The setup and create pages explain a failed preparation themselves: no toast.
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('sends the frontendKind when explicitly specified and distinct from none', async () => {
@@ -705,8 +708,8 @@ describe('ChallengeAuthoringService', () => {
         courseId: 'course-1',
         type: 'REFACTORING',
       });
-      // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
-      expect(lastPost?.options).toBeUndefined();
+      // No case opt-out: the shared case-converter interceptor converts this body to the snake wire.
+      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
     });
 
     it('includes the course cohort in the Motor hand-off when the caller knows it', async () => {
@@ -734,8 +737,10 @@ describe('ChallengeAuthoringService', () => {
 
       expect(lastPatch?.path).toBe('/practical-challenge/challenges/challenge-1');
       expect(lastPatch?.body).toEqual({ statement: 'Edited' });
-      // No opt-out: the interceptor converts this body to the snake wire.
-      expect(lastPatch?.options).toBeUndefined();
+      // No case opt-out: the interceptor converts this body to the snake wire.
+      expect(lastPatch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+      // The setup page reports the failure of its save: no toast.
+      expect(lastPatch?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('posts the files and the deleted paths to the template sync endpoint', async () => {

@@ -2291,6 +2291,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       read: ElementRef,
     },
   );
+  /** The answer key editor, whose problem list explains a key that cannot be saved. */
+  private readonly keyEditor = viewChild<InlineKeyEditorComponent, ElementRef<HTMLElement>>(
+    InlineKeyEditorComponent,
+    { read: ElementRef },
+  );
 
   /**
    * Observers that persist each editor pane height while it is resized.
@@ -2881,13 +2886,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param onSaved callback run after a successful commit
    */
   /**
-   * Reports why the content could not be saved in the toast at the bottom right, like the
-   * other errors of the app, and keeps it as the last save failure.
+   * Reports why the content could not be saved, once: the SQL wizard shows it in its danger
+   * callout, and the inline editor, which has no such place, in a toast. The requests of the save
+   * do not toast it themselves.
    * @param message what stopped the save
    */
   private failContent(message: string): void {
     this.contentError.set(message);
-    this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    if (!this.sqlWizard()) {
+      this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    }
   }
 
   private commitContent(onSaved?: () => void): void {
@@ -2904,10 +2912,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
     }
     if (!statement) {
+      // The field says it and takes the focus: no toast repeats it.
       this.savingContent.set(false);
-      const message = this.i18n.t('contentPage.statementRequired');
-      this.statementError.set(message);
-      this.failContent(message);
+      this.statementError.set(this.i18n.t('contentPage.statementRequired'));
       this.setStatementEditing(true);
       return;
     }
@@ -2915,8 +2922,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (this.isInline() && this.inlineKeyEditable()) {
       const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
       if (problems.length) {
+        // The key editor lists the problems under it: bring the list into view, no toast.
         this.savingContent.set(false);
-        this.failContent(problems.map(problem => this.i18n.t(problem)).join(' '));
+        this.keyEditor()
+          ?.nativeElement.querySelector('.problems')
+          ?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
     }

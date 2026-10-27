@@ -444,7 +444,8 @@ export class ChallengeAuthoringService {
    *        Git configuration; absent it falls back to the course id
    * @param language optional programming language when the challenge type supports more than one
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
-   * @returns the challenge as the service knows it
+   * @returns the challenge as the service knows it. Not toasted: the setup page and the create
+   *          page explain a failure in their own words.
    */
   ensureFromMotor(
     challengeId: string,
@@ -455,16 +456,21 @@ export class ChallengeAuthoringService {
     frontendKind?: string,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
-    return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
-      challengeId,
-      courseId,
-      type,
-      ...(courseCohortId ? { courseCohortId } : {}),
-      ...(language ? { language } : {}),
-      ...(selectedFrontend && selectedFrontend !== 'NONE'
-        ? { frontendKind: selectedFrontend }
-        : {}),
-    }).pipe(
+    return this.writeJson<PracticalChallengeResponse>(
+      'POST',
+      challengeListEndpoint(),
+      {
+        challengeId,
+        courseId,
+        type,
+        ...(courseCohortId ? { courseCohortId } : {}),
+        ...(language ? { language } : {}),
+        ...(selectedFrontend && selectedFrontend !== 'NONE'
+          ? { frontendKind: selectedFrontend }
+          : {}),
+      },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
       tap(created => {
         this.provisioningHintState.set(
           created.provisioningStatus
@@ -559,7 +565,8 @@ export class ChallengeAuthoringService {
 
   /**
    * Edits the statement of the selected challenge. The backend re-derives the
-   * `consigna.md` file on the challenge template.
+   * `consigna.md` file on the challenge template. Not toasted: the setup page reports the
+   * failure of its save itself.
    * @param statement new statement written by the professor
    * @returns the challenge updated
    */
@@ -569,7 +576,9 @@ export class ChallengeAuthoringService {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     const body: PracticalChallengeUpdateRequest = { statement };
-    return this.writeJson<PracticalChallengeResponse>('PATCH', challengeEndpoint(id), body);
+    return this.writeJson<PracticalChallengeResponse>('PATCH', challengeEndpoint(id), body, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /**
