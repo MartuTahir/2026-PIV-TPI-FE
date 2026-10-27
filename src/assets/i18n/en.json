@@ -536,6 +536,7 @@
         "VALIDATION_DUPLICATE": "A value is repeated.",
         "USERS_PASSWORD_TOO_COMMON": "The password is too common: choose one that is harder to guess.",
         "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
+        "USERS_PASSWORD_SAME_AS_CURRENT": "The new password must be different from the current one.",
         "USERS_CONTAINS_HTML": "The text cannot include HTML code."
       }
     }
@@ -3638,7 +3639,7 @@
       "light": "Light",
       "style": "Style",
       "arcade": "Arcade",
-      "fabio": "Fabio"
+      "fabio": "Sober"
     },
     "login": {
       "title": "Sign in to TPI 2026",
@@ -3720,6 +3721,18 @@
       "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
       "expires": "The link expires on {{ date }}.",
+      "emailLabel": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "invalidPhoto": "We could not use that image. Try another one in JPG, PNG or WebP format.",
       "email": "Invited email:",
       "firstNames": "First name",
       "lastNames": "Last name",
@@ -3883,6 +3896,7 @@
       "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm new password",
       "passwordMismatch": "Passwords do not match.",
+      "passwordSameAsCurrent": "The new password must be different from the current one.",
       "updating": "Changing password…",
       "submit": "Change password and sign out",
       "errorTitle": "We couldn't change the password",
@@ -12242,6 +12256,7 @@
     "highlightsTitle": "Keep in mind",
     "next": "Next",
     "continue": "Continue",
+    "back": "Back",
     "providersUnavailable": "Providers are unavailable right now. You can still enter.",
     "finishAndEnter": "Finish and enter",
     "stepper": {
