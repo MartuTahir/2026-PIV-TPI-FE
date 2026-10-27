@@ -789,10 +789,18 @@ export class RoadmapStore {
    * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
    * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
    */
-  addZone(unitId: string, name: string, onOk: (zone: Section) => void = noop): void {
+  addZone(
+    unitId: string,
+    name: string,
+    onOk: (zone: Section) => void = noop,
+    onError: () => void = noop,
+  ): void {
     const courseCohortId = this.courseCohortId();
     const unit = this.sectionById(unitId);
-    if (!courseCohortId || !unit) return;
+    if (!courseCohortId || !unit) {
+      onError();
+      return;
+    }
     const zones = zonesOf(unit);
     const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
     const dto = { name, xpThreshold: 0, parentSectionId: unitId };
@@ -802,8 +810,10 @@ export class RoadmapStore {
         this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
         onOk(created);
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
+        onError();
+      },
     });
   }
 

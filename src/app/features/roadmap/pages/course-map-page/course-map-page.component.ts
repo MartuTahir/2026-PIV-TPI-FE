@@ -834,6 +834,17 @@ export class CourseMapPageComponent {
    */
   private readonly graphTick = signal(0);
 
+  /**
+   * The graph could not be read, so the map is drawn from the sections, without the saved
+   * positions and the graph data: the page says so, with a retry.
+   */
+  readonly graphFailed = signal(false);
+
+  /** Reads the graph again after a failed read. */
+  retryGraph(): void {
+    this.graphTick.update(tick => tick + 1);
+  }
+
   // Reloads can change names, availability, positions or relation metadata without changing ids.
   // A new snapshot must therefore invalidate the graph even when its structure is unchanged.
   private readonly graphRevision = computed(() =>
@@ -882,6 +893,7 @@ export class CourseMapPageComponent {
           previous.snapshot === current.snapshot,
       ),
       switchMap(request => {
+        this.graphFailed.set(false);
         if (!request.courseCohortId) return of(null);
         const read = request.roadmapId
           ? this.graphViewService.readRoadmapGraph(request.roadmapId, request.groupId)
@@ -894,6 +906,8 @@ export class CourseMapPageComponent {
               'The roadmap graph could not be read; drawing it from the roadmap sections',
               error,
             );
+            // The map still draws, from the sections: the page says it is a simplified one.
+            this.graphFailed.set(true);
             return of(null);
           }),
         );
@@ -2677,8 +2691,18 @@ export class CourseMapPageComponent {
     return { id, name: activity?.name ?? id, kind: 'node', unitName: parent?.name ?? '' };
   }
 
+  /** Prerequisite the teacher asked to remove from the panel; it is saved only once confirmed. */
+  readonly requirementRemoveTarget = signal<{ id: string; name: string } | null>(null);
+
+  /** Asks before removing a prerequisite: the panel saves the rule at once, with no undo. */
   removeRequirement(itemId: string): void {
-    this.changeRequirements(draft => removeDraftLeaf(draft, itemId));
+    this.requirementRemoveTarget.set({ id: itemId, name: this.requirementRowOf(itemId).name });
+  }
+
+  confirmRemoveRequirement(): void {
+    const target = this.requirementRemoveTarget();
+    this.requirementRemoveTarget.set(null);
+    if (target) this.changeRequirements(draft => removeDraftLeaf(draft, target.id));
   }
 
   setRequirementMode(mode: PrerequisiteMode): void {
@@ -3204,6 +3228,8 @@ export class CourseMapPageComponent {
   readonly zoneDraft = signal<string | null>(null);
   /** Shown after a submit with a name out of bounds. */
   readonly zoneError = signal('');
+  /** A zone is being created: a second submit would create it twice. */
+  readonly zoneSaving = signal(false);
 
   /** Opens the form of a new zone inside a unit or inside another zone. */
   openNewZone(parentId: string): void {
@@ -3228,8 +3254,18 @@ export class CourseMapPageComponent {
       );
       return;
     }
+    if (this.zoneSaving()) return;
     this.zoneError.set('');
-    this.store.addZone(parentId, name, () => this.cancelNewZone());
+    this.zoneSaving.set(true);
+    this.store.addZone(
+      parentId,
+      name,
+      () => {
+        this.zoneSaving.set(false);
+        this.cancelNewZone();
+      },
+      () => this.zoneSaving.set(false),
+    );
   }
 
   /** Zone whose rules are being edited (T-58.3); null while the editor is closed. */
@@ -3537,14 +3573,27 @@ export class CourseMapPageComponent {
     this.removeTarget.set(null);
   }
 
+  /** Relation or prerequisite the teacher asked to remove; it is removed only once confirmed. */
+  readonly edgeRemoveTarget = signal<{ kind: 'prereq' | 'relation'; id: string } | null>(null);
+
+  /**
+   * «Eliminar relación» and Supr / Retroceso on a selected edge: asks first, since the removal is
+   * saved at once and cannot be undone.
+   */
   removeSelectedEdge(): void {
     const edge = this.selectedEdge();
-    if (!edge?.removable) return;
+    if (!edge?.removable || (edge.kind !== 'prereq' && edge.kind !== 'relation')) return;
+    this.edgeRemoveTarget.set({ kind: edge.kind, id: edge.id });
+  }
+
+  confirmRemoveSelectedEdge(): void {
+    const target = this.edgeRemoveTarget();
+    this.edgeRemoveTarget.set(null);
+    if (!target) return;
     // A prerequisite lives in the node rules; an informative relation has its own endpoint.
-    if (edge.kind === 'prereq') this.store.removeConnection(edge.id);
-    else if (edge.kind === 'relation')
-      this.store.removeRelation(edge.id, () => this.graphTick.update(tick => tick + 1));
-    this.selectedEdgeId.set(null);
+    if (target.kind === 'prereq') this.store.removeConnection(target.id);
+    else this.store.removeRelation(target.id, () => this.graphTick.update(tick => tick + 1));
+    if (this.selectedEdgeId() === target.id) this.selectedEdgeId.set(null);
   }
 
   moveSelected(dir: -1 | 1): void {

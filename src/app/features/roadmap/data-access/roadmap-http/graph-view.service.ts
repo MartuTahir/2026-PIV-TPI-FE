@@ -89,6 +89,8 @@ export class RoadmapGraphViewService {
     return this.http
       .get<ApiResponse<BackendGraphView>>(`${ROADMAP_API_PREFIX}${path}`, {
         params: groupId ? { group_id: groupId } : undefined,
+        // Its only reader, the course map, draws from the sections and says so when it fails.
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
         map(response => backendGraphViewToRoadmapGraphView(response.data, key => this.i18n.t(key))),

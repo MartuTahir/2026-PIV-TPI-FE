@@ -967,6 +967,26 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.zoneDraft()).toBeNull();
     });
 
+    it('creates a zone once, even with a second submit while the first is saving', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.openNewZone(unitId);
+      component.zoneDraft.set('Cueva de integración');
+      const addZone = vi.spyOn(component.store, 'addZone').mockImplementation(() => undefined);
+
+      component.saveNewZone(unitId, new Event('submit'));
+      component.saveNewZone(unitId, new Event('submit'));
+
+      expect(addZone).toHaveBeenCalledTimes(1);
+      expect(component.zoneSaving()).toBe(true);
+      // A refused zone lets the teacher try again.
+      const onError = addZone.mock.calls[0][3];
+      onError?.();
+      expect(component.zoneSaving()).toBe(false);
+      expect(component.zoneDraft()).toBe('Cueva de integración');
+    });
+
     it('keeps the zone form open with a name the backend would refuse', async () => {
       const { unitId } = seedWithZoneNode();
       const fixture = await create();
@@ -1358,8 +1378,55 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     const removeSpy = vi.spyOn(component.store, 'removeConnection');
     component.removeSelectedEdge();
+    // Saved at once and with no undo: it asks first.
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(component.edgeRemoveTarget()).toEqual({ kind: 'prereq', id: edge.id });
+
+    component.confirmRemoveSelectedEdge();
     expect(removeSpy).toHaveBeenCalledWith(edge.id);
     expect(component.selectedEdgeId()).toBeNull();
+    expect(component.edgeRemoveTarget()).toBeNull();
+  });
+
+  it('asks before Supr removes a selected edge, and keeps it when the teacher cancels', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [src, dst] = ids.slice(0, 2);
+    component.store.addConnection(src, dst);
+    fixture.detectChanges();
+    const edge = component.edges().find(e => e.kind === 'prereq');
+    if (!edge) throw new Error('no prerequisite edge to remove');
+    component.selectEdge(edge.id);
+    const removeSpy = vi.spyOn(component.store, 'removeConnection');
+
+    component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Delete' }));
+    fixture.detectChanges();
+
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(component.edgeRemoveTarget()).not.toBeNull();
+    component.edgeRemoveTarget.set(null);
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(component.selectedEdgeId()).toBe(edge.id);
+  });
+
+  it('asks before removing a requirement from the node panel, which saves at once', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [src, dst] = ids.slice(0, 2);
+    component.store.addConnection(src, dst);
+    component.select(dst);
+    fixture.detectChanges();
+    const save = vi.spyOn(component.store, 'saveRules');
+
+    component.removeRequirement(src);
+
+    expect(save).not.toHaveBeenCalled();
+    expect(component.requirementRemoveTarget()?.id).toBe(src);
+    component.confirmRemoveRequirement();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(component.requirementRemoveTarget()).toBeNull();
   });
 
   it('handles keyboard navigation and canvas shortcuts', async () => {
@@ -1642,6 +1709,28 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(component.nodes().filter(node => node.kind === 'node').length).toBeGreaterThan(0);
       expect(component.edges().some(edge => edge.kind === 'prereq')).toBe(true);
+    });
+
+    it('says the map is a simplified one when the graph read fails, and reads it again', async () => {
+      graphFails = true;
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(component.graphFailed()).toBe(true);
+      expect(root.textContent).toContain('Mostrando una versión simplificada del mapa');
+
+      graphFails = false;
+      const reads = graphReads;
+      const retry = [...root.querySelectorAll<HTMLElement>('generic-button')].find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(graphReads).toBe(reads + 1);
+      expect(component.graphFailed()).toBe(false);
+      expect(root.textContent).not.toContain('Mostrando una versión simplificada del mapa');
     });
 
     it('draws the unit start and end as read-only boundary nodes', async () => {

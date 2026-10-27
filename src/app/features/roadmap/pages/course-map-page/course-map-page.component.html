@@ -131,6 +131,14 @@
     }
   </div>
 
+  @if (graphFailed()) {
+    <generic-callout tone="warning" [title]="'courseMap.graphFailedTitle' | t">
+      <p>{{ 'courseMap.graphFailedBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="retryGraph()">
+        {{ 'courseMap.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
   @if (hasNoVisibleRoadmaps()) {
     <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
       <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
@@ -1136,7 +1144,7 @@
         (valueChange)="zoneDraft.set($event)"
       />
       <div class="side-zone-actions">
-        <generic-button type="submit" variant="primary" size="sm">
+        <generic-button type="submit" variant="primary" size="sm" [disabled]="zoneSaving()">
           {{ 'courseMap.createZone' | t }}
         </generic-button>
         <generic-button variant="ghost" size="sm" (click)="cancelNewZone()">
@@ -1250,6 +1258,31 @@
   [open]="zoneRemoveTarget() !== null"
   (confirmed)="confirmRemoveZone()"
   (cancelled)="zoneRemoveTarget.set(null)"
+/>
+
+<!-- Removing a relation or a prerequisite is saved at once: ask first -->
+<generic-confirm-modal
+  destructive
+  [title]="'courseMap.edgeDeleteTitle' | t"
+  [message]="'courseMap.edgeDeleteMessage' | t"
+  [confirmLabel]="'courseMap.deleteEdge' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [open]="edgeRemoveTarget() !== null"
+  (confirmed)="confirmRemoveSelectedEdge()"
+  (cancelled)="edgeRemoveTarget.set(null)"
+/>
+
+<generic-confirm-modal
+  destructive
+  [title]="'courseMap.requirementRemoveTitle' | t"
+  [message]="
+    'courseMap.requirementRemoveMessage' | t: { name: requirementRemoveTarget()?.name ?? '' }
+  "
+  [confirmLabel]="'courseMap.requirementRemove' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [open]="requirementRemoveTarget() !== null"
+  (confirmed)="confirmRemoveRequirement()"
+  (cancelled)="requirementRemoveTarget.set(null)"
 />
 
 @if (removeTarget(); as target) {
