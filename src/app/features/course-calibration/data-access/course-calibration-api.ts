@@ -267,11 +267,14 @@ export class CourseGoldenSetsService {
     );
   }
 
-  /** @returns one version with its full cases, read once (the editors use `detailResource`) */
+  /**
+   * @returns one version with its full cases, read once (the editors use `detailResource`). Its
+   *   callers (the corrections flow and the context estimate) explain a failure themselves.
+   */
   detail(courseId: string, versionId: string): Observable<GoldenSetDetail> {
     return this.http.get<GoldenSetDetail>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -336,7 +339,7 @@ export class CourseGoldenSetsService {
     return this.http.patch<GoldenSetCaseSummary>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
       input,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -351,7 +354,7 @@ export class CourseGoldenSetsService {
     return this.http.post<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -599,9 +602,14 @@ export class ChallengeCalibrationService {
     );
   }
 
-  /** A run of the course or one of its challenges (they share the course list). */
+  /**
+   * A run of the course or one of its challenges (they share the course list).
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   runResource(
     ids: () => { courseId: string; runId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<CalibrationRun> {
     return safe(
       this.http.resource<CalibrationRun>(() => {
@@ -609,7 +617,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),

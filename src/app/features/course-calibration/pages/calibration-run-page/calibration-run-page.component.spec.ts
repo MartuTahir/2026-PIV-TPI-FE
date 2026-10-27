@@ -28,6 +28,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import {
   CorrectionDraftLeftError,
@@ -126,6 +127,7 @@ describe('CalibrationRunPageComponent', () => {
   let runResource: FakeResource<CalibrationRun | undefined>;
   let corrections: { publishCorrections: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn> };
+  let readOptions: { run?: unknown; metrics?: unknown };
 
   beforeEach(() => {
     versions = [LATEST];
@@ -140,6 +142,7 @@ describe('CalibrationRunPageComponent', () => {
       ),
     };
     toast = { success: vi.fn() };
+    readOptions = {};
     TestBed.configureTestingModule({
       imports: [CalibrationRunPageComponent],
       providers: [
@@ -147,13 +150,26 @@ describe('CalibrationRunPageComponent', () => {
         provideRouter([]),
         {
           provide: ChallengeCalibrationService,
-          useValue: { runResource: (): FakeResource<CalibrationRun | undefined> => runResource },
+          useValue: {
+            runResource: (
+              _ids: unknown,
+              options?: unknown,
+            ): FakeResource<CalibrationRun | undefined> => {
+              readOptions.run = options;
+              return runResource;
+            },
+          },
         },
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            metricsResource: (): FakeResource<RunMetrics | undefined> =>
-              fakeResource<RunMetrics | undefined>(METRICS),
+            metricsResource: (
+              _ids: unknown,
+              options?: unknown,
+            ): FakeResource<RunMetrics | undefined> => {
+              readOptions.metrics = options;
+              return fakeResource<RunMetrics | undefined>(METRICS);
+            },
           },
         },
         {
@@ -188,6 +204,13 @@ describe('CalibrationRunPageComponent', () => {
   }
 
   afterEach(() => vi.useRealTimers());
+
+  it('reads the run and its metrics without the global toast: the page explains a failure', () => {
+    render(FINISHED);
+
+    expect(readOptions.run).toBe(QUIET_WIRE);
+    expect(readOptions.metrics).toBe(QUIET_WIRE);
+  });
 
   it('shows a finished run with its PAR-14 numbers and why it failed', () => {
     const element = render(FINISHED);

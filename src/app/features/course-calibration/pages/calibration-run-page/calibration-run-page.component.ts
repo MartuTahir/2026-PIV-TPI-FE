@@ -51,6 +51,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   mayRetry,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import {
   CorrectionDraftLeftError,
@@ -122,10 +123,11 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The page shows a failed read of the run and of its metrics itself. */
   readonly run = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, runId: this.runId() } : undefined;
-  });
+  }, QUIET_WIRE);
 
   readonly current = computed(() => this.run.value());
   /**
@@ -151,7 +153,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly metrics = this.runsApi.metricsResource(() => {
     const courseId = this.courseId();
     return courseId && this.hasNumbers() ? { courseId, runId: this.runId() } : undefined;
-  });
+  }, QUIET_WIRE);
   /** The Golden Set the run used: case numbers, conversations and the corrections' base. */
   readonly goldenSet = this.goldenSetsApi.detailResource(() => {
     const courseId = this.courseId();
