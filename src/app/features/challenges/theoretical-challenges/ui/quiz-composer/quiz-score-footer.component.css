@@ -28,10 +28,6 @@
   overflow-wrap: anywhere;
 }
 
-.submit-error {
-  color: var(--tpi-danger);
-}
-
 .blocked-reason {
   color: var(--tpi-text-secondary);
   text-align: end;

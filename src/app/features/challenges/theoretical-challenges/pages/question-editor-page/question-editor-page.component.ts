@@ -15,6 +15,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+
+import { finalize } from 'rxjs';
+
 import {
   GenericButton,
   GenericButtonStyle,
@@ -147,6 +150,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** HU51: the impact of the edit waiting for the professor's confirmation. */
   readonly impact = signal<ImpactSummary | null>(null);
   readonly isConfirmOpen = signal(false);
+  /** HU51: the confirmed save is running; the confirmation stays open, busy, until it answers. */
+  readonly recalculating = signal(false);
   /** HU48/HU51: optional reason typed in the confirmation. */
   readonly reason = signal('');
   /** The edit the confirmation is about; saved as is once confirmed. */
@@ -427,7 +432,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.pendingEdit = null;
     if (!id || !edit) return;
     const reason = this.reason().trim();
-    this.isConfirmOpen.set(false);
+    // The confirmation stays open, busy, until the save answers (see update).
+    this.recalculating.set(true);
     this.update(Number(id), {
       ...edit,
       recalculationConfirmed: true,
@@ -450,7 +456,16 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private update(id: number, dto: TheoryItemRequest): void {
     this.bankService
       .updateItem(id, dto)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        // HU51: a confirmed recalculation closes its dialog once the save answers, either way; a
+        // failure then shows in the editor, with the reason still typed.
+        finalize(() => {
+          if (!this.recalculating()) return;
+          this.recalculating.set(false);
+          this.isConfirmOpen.set(false);
+        }),
+      )
       .subscribe({
         next: response => {
           this.activeItem.set(response);
@@ -670,6 +685,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       this.isConfirmOpen.set(false);
       this.isSaving.set(false);
     }
+    // A confirmed recalculation still saving gives way too; its outcome shows in the editor.
+    if (this.recalculating()) this.isConfirmOpen.set(false);
     this.leave.hold(targetUrl);
     return false;
   }

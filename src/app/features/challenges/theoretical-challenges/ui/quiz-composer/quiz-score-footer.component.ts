@@ -12,6 +12,7 @@ import {
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericProgress,
   GenericSegmented,
   GenericSelectOption,
@@ -40,6 +41,7 @@ export function scoreTone(totalCents: number, fullScoreCents: number): ScoreTone
   imports: [
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericProgress,
     GenericSegmented,
     GenericSwitch,

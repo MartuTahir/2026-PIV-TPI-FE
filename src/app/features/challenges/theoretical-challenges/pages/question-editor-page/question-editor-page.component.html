@@ -135,6 +135,7 @@
   <app-recalculation-confirm
     [(open)]="isConfirmOpen"
     [impact]="summary"
+    [busy]="recalculating()"
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
     (cancelled)="cancelRecalculation()"

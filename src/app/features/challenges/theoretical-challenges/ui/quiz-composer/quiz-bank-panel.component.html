@@ -43,9 +43,11 @@
       [title]="'myQuiz.bank.emptyTitle' | t"
       [description]="'myQuiz.composer.bankEmptyDescription' | t"
     >
-      <generic-button action variant="primary" size="sm" (click)="create.emit()">
-        {{ 'myQuiz.composer.newQuestion' | t }}
-      </generic-button>
+      @if (canCreate()) {
+        <generic-button action variant="primary" size="sm" (click)="create.emit()">
+          {{ 'myQuiz.composer.newQuestion' | t }}
+        </generic-button>
+      }
     </generic-empty-state>
   } @else if (rows().length === 0) {
     <generic-empty-state

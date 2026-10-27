@@ -26,12 +26,12 @@
     [error]="current.pointsError"
     (valueChange)="pointsChange.emit($event)"
   />
-  <!-- A lock: open (dim) while the points split themselves, closed (gold) once fixed. -->
+  <!-- A lock: open (dim) while the points split themselves, closed (filled) once fixed. -->
   <generic-button
     class="lock-toggle"
     size="sm"
     [class.is-locked]="current.locked"
-    [variant]="current.locked ? 'gold' : 'ghost'"
+    [variant]="current.locked ? 'primary' : 'ghost'"
     [attr.aria-pressed]="current.locked"
     [ariaLabel]="
       (current.locked ? 'myQuiz.composer.unlockPoints' : 'myQuiz.composer.lockPoints')
