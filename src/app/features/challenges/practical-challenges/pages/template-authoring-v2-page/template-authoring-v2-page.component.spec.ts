@@ -286,6 +286,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     document: { ...resource(), set: vi.fn() },
     catalog: resource(),
     presets: resource(),
+    // The rubric in force: the tab waits for it before it mounts the editor.
+    current: resource(),
     select: vi.fn(),
     reload: vi.fn(),
     validate: vi.fn((document: RubricDocument): Observable<unknown> => of(validationOf(document))),
@@ -2944,6 +2946,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       rubricApi.catalog.value = (): unknown => TEST_CATALOG;
       rubricApi.presets.hasValue = (): boolean => true;
       rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.current.hasValue = (): boolean => true;
+      rubricApi.current.value = (): unknown => ({ language: 'JAVA' });
       rubricApi.saveDocument.mockClear();
       rubricApi.saveDocument.mockReturnValue(of({}));
       rubricApi.refreshDocument.mockReturnValue(of(storedRubric));
@@ -2953,6 +2957,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       rubricApi.document.value = (): unknown => undefined;
       rubricApi.catalog.hasValue = (): boolean => false;
       rubricApi.catalog.value = (): unknown => undefined;
+      rubricApi.current.hasValue = (): boolean => false;
+      rubricApi.current.value = (): unknown => undefined;
       rubricApi.presets.hasValue = (): boolean => false;
       rubricApi.presets.value = (): unknown => undefined;
     });

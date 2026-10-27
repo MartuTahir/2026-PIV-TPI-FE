@@ -35,6 +35,7 @@ import {
 import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
+  TEST_DOCUMENT,
   TEST_DOCUMENT_WITH_CRITERIA,
   TEST_PRESET,
   validationOf,
@@ -114,6 +115,7 @@ describe('RubricAuthoringTabComponent', () => {
     document: FakeResource;
     catalog: FakeResource;
     presets: FakeResource;
+    current: FakeResource;
     select: ReturnType<typeof vi.fn>;
     reload: ReturnType<typeof vi.fn>;
     validate: ReturnType<typeof vi.fn>;
@@ -164,6 +166,8 @@ describe('RubricAuthoringTabComponent', () => {
       document: resource(TEST_DOCUMENT_WITH_CRITERIA),
       catalog: resource(TEST_CATALOG),
       presets: resource({ language: 'JAVA', presets: [TEST_PRESET] }),
+      // The rubric in force, without metadata of its own: the language catalog describes it.
+      current: resource({ language: 'JAVA' }),
       select: vi.fn(),
       reload: vi.fn(),
       validate: vi.fn((document: RubricDocument) => of(validationOf(document))),
@@ -250,11 +254,126 @@ describe('RubricAuthoringTabComponent', () => {
   });
 
   it('waits for the language catalog while it loads', () => {
-    fakeLanguageCatalog().state.set('loading');
+    const catalog = fakeLanguageCatalog();
+    // Like the real service: no languages until the catalog is ready.
+    catalog.languages.set([]);
+    catalog.state.set('loading');
     render();
 
     expect(host().querySelector('app-rubric-editor')).toBeNull();
     expect(fixture.componentInstance.isLoading()).toBe(true);
+  });
+
+  describe('a challenge whose language the catalog cannot describe', () => {
+    const OFFICIAL_WEIGHTS = { correctness: 50, performance: 20, complexity: 10, style: 20 };
+    const documentOf = (language: string): RubricDocument => ({
+      ...TEST_DOCUMENT,
+      language,
+      base: {
+        ...TEST_DOCUMENT.base,
+        weights: OFFICIAL_WEIGHTS,
+        styleChecks: ['NAMING', 'LONG_METHOD'],
+      },
+    });
+    const unavailable = (code: string): void => {
+      const catalog = fakeLanguageCatalog();
+      catalog.languages.set([]);
+      catalog.unavailable.set([{ code, name: code === 'CSHARP' ? 'C#' : code, reason: 'Down' }]);
+    };
+
+    ['CSHARP', 'TYPESCRIPT', 'JAVA'].forEach(language => {
+      it(`shows the saved ${language} rubric read-only when the catalog does not offer it`, () => {
+        api.document = resource(documentOf(language));
+        api.current = resource({ language });
+        unavailable(language);
+        render();
+
+        expect(host().querySelector('app-rubric-editor')).toBeNull();
+        expect(host().querySelector('app-rubric-library-panel')).toBeNull();
+        const text = host().textContent ?? '';
+        expect(text).toContain('Rendimiento: 20');
+        expect(text).toContain('Estilo: 20');
+        expect(text).toContain('NAMING');
+        expect(text).toContain('LONG_METHOD');
+        expect(fixture.componentInstance.isLoading()).toBe(false);
+      });
+    });
+
+    it('cannot save, and never sends a rewritten correctness-only rubric', () => {
+      api.document = resource(documentOf('CSHARP'));
+      api.current = resource({ language: 'CSHARP' });
+      unavailable('CSHARP');
+      render();
+
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+      fixture.componentInstance.saveChanges();
+
+      expect(api.saveDocument).not.toHaveBeenCalled();
+      expect(api.validate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the official dimensions when the rubric itself describes the language and the catalog is down', () => {
+      api.document = resource(documentOf('CSHARP'));
+      api.current = resource({
+        language: 'CSHARP',
+        applicableDimensions: ['correctness', 'performance', 'complexity', 'style'],
+        availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+        defaultStyleChecks: ['NAMING'],
+      });
+      const catalog = fakeLanguageCatalog();
+      catalog.languages.set([]);
+      catalog.state.set('error');
+      render();
+      settle();
+
+      expect(editor().builtDocument()?.base.weights).toEqual(OFFICIAL_WEIGHTS);
+      expect(editor().builtDocument()?.base.styleChecks).toEqual(['NAMING', 'LONG_METHOD']);
+      expect(editor().pendingChanges()).toBe(0);
+      // Even a save that goes out carries the official rubric, never a rewritten one.
+      fixture.componentInstance.saveChanges();
+      const sent = api.saveDocument.mock.calls[0][0] as RubricDocument;
+      expect(sent.base.weights).toEqual(OFFICIAL_WEIGHTS);
+      expect(sent.base.styleChecks).toEqual(['NAMING', 'LONG_METHOD']);
+    });
+
+    it('prefers what the rubric reports over the catalog for an existing challenge', () => {
+      api.current = resource({
+        language: 'JAVA',
+        applicableDimensions: ['correctness', 'performance'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      });
+      render();
+
+      expect(editor().applicable()).not.toContain('style');
+      expect(editor().applicable()).toContain('performance');
+    });
+
+    it('keeps the mounted editor and its unsaved draft when the catalog fails afterwards', () => {
+      const catalog = fakeLanguageCatalog();
+      render();
+      settle();
+      editor().changeArea('correctness', 30);
+      settle();
+      const mounted = editor();
+      const edited = mounted.builtDocument();
+      expect(mounted.pendingChanges()).toBeGreaterThan(0);
+
+      catalog.languages.set([]);
+      catalog.state.set('error');
+      settle();
+
+      expect(editor()).toBe(mounted);
+      expect(mounted.builtDocument()).toEqual(edited);
+      expect(mounted.pendingChanges()).toBeGreaterThan(0);
+      expect(host().querySelector('app-language-catalog-notice')).toBeNull();
+
+      // The retry that follows does not reset it either.
+      catalog.state.set('loading');
+      settle();
+      expect(editor()).toBe(mounted);
+      expect(mounted.builtDocument()).toEqual(edited);
+    });
   });
 
   describe('library', () => {
@@ -1305,6 +1424,7 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
     select: vi.fn((_id?: string) => undefined),
     document: resource(undefined),
     catalog: resource(undefined),
+    current: resource(undefined),
   };
   const llm = { evaluator: vi.fn((_id?: () => unknown) => resource(undefined)) };
   const planApi = {

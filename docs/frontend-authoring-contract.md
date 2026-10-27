@@ -26,6 +26,16 @@ create form, the hand-off form, the rubric editor and the grading plan show the 
 inline error with a retry, keep what was already on screen, and do not create, hand off or save until the
 catalog answers. Student screens only need the display name and are not blocked.
 
+An existing challenge never loses its rubric because the catalog changed. The rubric tab prefers the
+metadata the rubric in force reports (`GET .../evaluation-rubric`: `applicable_dimensions`,
+`available_style_checks`, `default_style_checks`) and uses the catalog entry only when the rubric
+does not carry it. Its editor keeps the descriptor it started with if the catalog fails or reloads, so
+an unsaved draft survives. When neither source describes the language (the catalog lists it as
+unavailable or omits it) the rubric tab shows the stored weights and style checks read-only with an
+explanation, and the grading plan stays on screen but locked: no edit, preset, template or save, and no
+dimension is reported as not applicable. The frontend never recomputes a grade or replaces the stored
+weights with defaults.
+
 The current backend creation/detail DTOs use enum values in uppercase. The authoring service maps
 the selected catalog value to `ANGULAR`, `TYPESCRIPT`, `JAVASCRIPT` or `STATIC` when creating a Java
 challenge. The shared HTTP interceptor converts the key to `frontend_kind`. `none`/`NONE` is omitted

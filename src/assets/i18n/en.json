@@ -7971,7 +7971,11 @@
     "emptyHint": "Try again later or contact the platform team.",
     "unavailableTitle": "Not available right now",
     "unavailable": "{{ name }}: unavailable",
-    "unavailableWithReason": "{{ name }}: unavailable ({{ reason }})"
+    "unavailableWithReason": "{{ name }}: unavailable ({{ reason }})",
+    "metadataMissingTitle": "Grading options for {{ name }} are not available right now",
+    "metadataMissingBody": "The saved weights and style checks are kept exactly as they are. They cannot be edited or saved until the language is available again.",
+    "savedWeights": "Saved weights",
+    "savedStyleChecks": "Style checks"
   },
   "teachingDestination": {
     "title": "Template destination",

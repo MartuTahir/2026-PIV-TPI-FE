@@ -110,6 +110,16 @@ export class RubricAuthoringService {
   });
 
   /**
+   * Rubric in force as the backend resolves it. Its `applicableDimensions`, `availableStyleChecks`
+   * and `defaultStyleChecks` describe what the language of THIS challenge weighs, even when the
+   * language catalog is down or no longer lists the language; the editor prefers them.
+   */
+  readonly current = this.httpService.resource<EvaluationRubricResponse>(() => {
+    const id = this.challengeId();
+    return id ? { url: challengeRubricEndpoint(id), context: this.quiet() } : undefined;
+  });
+
+  /**
    * Selects the challenge whose rubric is authored.
    * @param challengeId challenge identifier, or undefined to disable every read
    */
@@ -122,6 +132,7 @@ export class RubricAuthoringService {
    */
   reload(): void {
     this.document.reload();
+    this.current.reload();
     this.catalog.reload();
     this.presets.reload();
   }

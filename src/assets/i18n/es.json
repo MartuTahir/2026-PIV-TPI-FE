@@ -7971,7 +7971,11 @@
     "emptyHint": "Probá de nuevo más tarde o consultá al equipo de la plataforma.",
     "unavailableTitle": "No disponibles por ahora",
     "unavailable": "{{ name }}: no disponible",
-    "unavailableWithReason": "{{ name }}: no disponible ({{ reason }})"
+    "unavailableWithReason": "{{ name }}: no disponible ({{ reason }})",
+    "metadataMissingTitle": "Las opciones de evaluación de {{ name }} no están disponibles ahora",
+    "metadataMissingBody": "Los pesos y los criterios de estilo guardados se conservan tal cual. No se pueden editar ni guardar hasta que el lenguaje vuelva a estar disponible.",
+    "savedWeights": "Pesos guardados",
+    "savedStyleChecks": "Criterios de estilo"
   },
   "teachingDestination": {
     "title": "Destino de la plantilla",

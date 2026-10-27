@@ -1,7 +1,7 @@
 <section class="plan-tab" [attr.aria-busy]="loading()">
   @if (loading()) {
     <generic-skeleton variant="card" [lines]="6" />
-  } @else if (catalogFailed()) {
+  } @else if (catalogFailed() && !draft()) {
     <app-language-catalog-notice state="error" (retry)="reloadLanguageCatalog()" />
   } @else if (loadFailed()) {
     <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
@@ -39,7 +39,7 @@
                 [chars]="3"
                 [hint]="'rubricAuthoring.gradingPlan.threshold.hint' | t"
                 [value]="thresholdText()"
-                [disabled]="saving()"
+                [disabled]="locked()"
                 [error]="thresholdError()"
                 (valueChange)="changeThreshold($event)"
               />
@@ -55,7 +55,7 @@
           }
           <app-plan-total
             [total]="total()"
-            [adjustable]="activeView() === 'edit' && !saving() && doc.items.length > 0"
+            [adjustable]="activeView() === 'edit' && !locked() && doc.items.length > 0"
             (adjust)="adjustWeights()"
           />
         </div>
@@ -64,7 +64,7 @@
             <generic-button
               variant="secondary"
               size="sm"
-              [disabled]="saving() || full()"
+              [disabled]="locked() || full()"
               (click)="addOpen.set(true)"
             >
               {{ 'rubricAuthoring.gradingPlan.add.open' | t }}
@@ -74,6 +74,19 @@
       </app-plan-nav>
 
       <div class="plan-main">
+        @if (languageLocked()) {
+          <!-- The saved plan stays on screen exactly as stored; it is only locked, never rewritten. -->
+          @if (catalogFailed()) {
+            <app-language-catalog-notice state="error" (retry)="reloadLanguageCatalog()" />
+          } @else {
+            <generic-callout
+              tone="warning"
+              [title]="'languageCatalog.metadataMissingTitle' | t: { name: languageName() }"
+            >
+              <p>{{ 'languageCatalog.metadataMissingBody' | t }}</p>
+            </generic-callout>
+          }
+        }
         <header class="plan-heading">
           <h2>{{ 'rubricAuthoring.gradingPlan.title' | t }}</h2>
           <app-help-hint
@@ -102,7 +115,7 @@
               [options]="presetOptions()"
               [groups]="presetGroups()"
               [value]="presetKey()"
-              [disabled]="saving()"
+              [disabled]="locked()"
               [inline]="true"
               (valueChange)="choosePreset($event)"
             />
@@ -264,7 +277,7 @@
               [hidden]="activeKey() !== itemKey(item.itemId)"
               [item]="item"
               [issues]="issuesOfItem(index)"
-              [disabled]="saving()"
+              [disabled]="locked()"
               [styleAvailable]="allStyleChecks()"
               [styleDefaults]="defaultStyleChecks()"
               [criterion]="criterionOf(item)"
@@ -281,7 +294,7 @@
             [hidden]="activeKey() !== 'instructions'"
             [sections]="doc.instructionSections"
             [issues]="sectionIssues()"
-            [disabled]="saving()"
+            [disabled]="locked()"
             (sectionsChange)="changeSections($event)"
           />
           @if (showReview()) {

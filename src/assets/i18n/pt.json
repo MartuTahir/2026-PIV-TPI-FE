@@ -7971,7 +7971,11 @@
     "emptyHint": "Tente mais tarde ou consulte a equipe da plataforma.",
     "unavailableTitle": "Indisponíveis por enquanto",
     "unavailable": "{{ name }}: indisponível",
-    "unavailableWithReason": "{{ name }}: indisponível ({{ reason }})"
+    "unavailableWithReason": "{{ name }}: indisponível ({{ reason }})",
+    "metadataMissingTitle": "As opções de avaliação de {{ name }} não estão disponíveis agora",
+    "metadataMissingBody": "Os pesos e os critérios de estilo salvos são mantidos como estão. Não podem ser editados nem salvos até que a linguagem volte a estar disponível.",
+    "savedWeights": "Pesos salvos",
+    "savedStyleChecks": "Critérios de estilo"
   },
   "teachingDestination": {
     "title": "Destino do template",
