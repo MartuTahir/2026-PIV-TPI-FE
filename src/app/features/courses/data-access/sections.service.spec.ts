@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
@@ -45,9 +45,14 @@ class HttpGenericServiceStub {
   deleteEndpoint = '';
   deleteOptions: RequestOptions | undefined;
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resourceContext: HttpContext | undefined;
+
+  resource<T>(
+    urlFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
+    this.resourceContext = typeof res === 'object' ? res.context : undefined;
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -111,6 +116,8 @@ describe('SectionsService', () => {
   it('builds the detail resource by section id', () => {
     service.getSectionById(() => 'sec-9');
     expect(http.resourceEndpoint).toBe('/course/course-sections/sec-9');
+    // Every screen that reads one section shows its own load error.
+    expect(http.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('pauses the detail request when there is no section id', () => {
