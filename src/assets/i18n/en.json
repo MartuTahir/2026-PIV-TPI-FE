@@ -10812,6 +10812,7 @@
           "removedValue": "Removed: {{ value }}"
         },
         "diff": {
+          "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
@@ -10823,11 +10824,6 @@
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason:",
-          "support": "Technical details (support)",
-          "trace": "Trace",
-          "noTrace": "No trace recorded",
-          "copyTrace": "Copy trace",
-          "traceCopied": "Trace copied",
           "fields": {
             "paramKey": "Key",
             "name": "Name",

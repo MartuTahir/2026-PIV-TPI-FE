@@ -10812,6 +10812,7 @@
           "removedValue": "Removido: {{ value }}"
         },
         "diff": {
+          "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
           "captionOf": "Comparação antes e depois de {{ name }}",
@@ -10823,11 +10824,6 @@
           "removed": "- (removido)",
           "noDetail": "Esta entrada não inclui detalhes da alteração.",
           "reason": "Motivo:",
-          "support": "Dados técnicos (suporte)",
-          "trace": "Rastreamento",
-          "noTrace": "Nenhum rastreamento registrado",
-          "copyTrace": "Copiar rastreamento",
-          "traceCopied": "Rastreamento copiado",
           "fields": {
             "paramKey": "Chave",
             "name": "Nome",
