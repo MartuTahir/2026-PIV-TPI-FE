@@ -386,6 +386,10 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
     saveBarButton('Descartar').click();
     await settle();
+    // It wipes the edits of every section, so it asks first.
+    expect(saveStatus()).toBe('Tenés 2 cambios sin guardar');
+    dialogButton('app-cohort-settings-form generic-confirm-modal', 'Descartar')!.click();
+    await settle();
 
     expect(saveStatus()).toBe('Sin cambios');
     expect(displayNameInput().value).toBe('Comisión 1');
