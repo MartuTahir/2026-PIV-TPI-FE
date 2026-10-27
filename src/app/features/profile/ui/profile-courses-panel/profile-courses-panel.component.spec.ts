@@ -59,8 +59,20 @@ describe('ProfileCoursesPanelComponent', () => {
   it('shows an error placeholder instead of the table when the request failed', () => {
     render({ enrollments: null });
 
-    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+    expect(host.querySelector('app-error-state [role="alert"]')).not.toBeNull();
     expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('asks to read the courses again from the error', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => retries++);
+    render({ enrollments: null });
+
+    const retry = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    retry?.click();
+    expect(retries).toBe(1);
   });
 
   it('emits the cohort id when the enter action is used', () => {

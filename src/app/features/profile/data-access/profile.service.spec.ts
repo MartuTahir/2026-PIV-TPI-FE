@@ -10,9 +10,11 @@ import { NotificationPreferencesService } from './notification-preferences.servi
 
 class HttpGenericServiceStub {
   getEndpoint = '';
+  getOptions?: RequestOptions;
 
-  get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
+    this.getOptions = options;
     return of({ id: 'u-1' } as T);
   }
 
@@ -88,6 +90,13 @@ describe('ProfileService', () => {
     service.updateProfileDetails({ city: 'Rosario' }).subscribe();
 
     expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('reads the student courses without the interceptor toast: the panel shows its own error', () => {
+    service.myEnrollments().subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/enrollments/me');
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('exposes the own-profile notification preference API through profile data access', () => {

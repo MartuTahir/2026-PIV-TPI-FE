@@ -228,9 +228,11 @@ export class ProfileService {
     }));
   }
 
-  /** Active enrollments of the signed-in student (STUDENT only). */
+  /** Active enrollments of the signed-in student (STUDENT only); the panel shows its own error. */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericButton,
   GenericDisclosure,
-  GenericEmptyState,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -13,6 +12,7 @@ import {
 
 import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { StudentEnrollment } from '../../data-access/profile.service';
 
 /**
@@ -23,9 +23,9 @@ import { StudentEnrollment } from '../../data-access/profile.service';
   selector: 'app-profile-courses-panel',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     GenericButton,
     GenericDisclosure,
-    GenericEmptyState,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -63,15 +63,12 @@ import { StudentEnrollment } from '../../data-access/profile.service';
           </ng-template>
         </generic-table>
       } @else {
-        <generic-empty-state
-          role="status"
+        <app-error-state
           [title]="'profile.student.errorTitle' | t"
           [description]="'profile.student.errorDescription' | t"
-        >
-          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-            {{ 'profile.student.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'profile.student.retry' | t"
+          (retry)="retry.emit()"
+        />
       }
     </generic-disclosure>
   `,
