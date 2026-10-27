@@ -64,6 +64,7 @@ describe('PracticalAttemptPageComponent', () => {
   beforeEach(() => {
     toast.success.mockClear();
     toast.info.mockClear();
+    toast.error.mockClear();
     TestBed.configureTestingModule({
       imports: [PracticalAttemptPageComponent],
       providers: [
@@ -334,6 +335,55 @@ describe('PracticalAttemptPageComponent', () => {
     buttonWithText('Cancelar').click();
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('[data-testid="pending-selection"]')).toBeNull();
+  });
+
+  describe('one message per failure, on the page', () => {
+    /** A problem+json failure the interceptor would toast unless the request opts out. */
+    const failure = { type: '/problems/internal-error', title: 'Boom', status: 500 };
+    const failed = { status: 500, statusText: 'Server Error' };
+
+    it('shows a failed attempt read only in its callout', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo cargar el intento');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('shows a failed autosave only in the save status', async () => {
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fixture.componentInstance.pickLine(1);
+      fixture.componentInstance.pickLine(1);
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      http.expectOne(`${BASE}/answer`).flush(failure, failed);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('No se pudo guardar');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('shows a failed delivery only in its callout', async () => {
+      await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
+      fixture.componentInstance.submit();
+      http.expectOne(`${BASE}/answer/submit`).flush(failure, failed);
+      fixture.detectChanges();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo entregar');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('shows a failed result read only in its callout', async () => {
+      await load(bugHunting({ status: 'SUBMITTED' }));
+      http.expectOne(`${BASE}/inline/result`).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
   });
 
   it('reports a save made from another tab', async () => {

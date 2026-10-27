@@ -623,7 +623,10 @@ export class PracticalAttemptPageComponent {
   });
   private readonly resultPolls = signal(0);
 
-  /** A result read follows the current attempt and is cancelled when its id changes. */
+  /**
+   * A result read follows the current attempt and is cancelled when its id changes. Quiet: its
+   * failure is the "result failed" callout with Retry.
+   */
   readonly resultResource = this.api.resultResource(() => {
     const id = this.attemptId();
     const attempt = this.view();
@@ -638,7 +641,7 @@ export class PracticalAttemptPageComponent {
     return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id
       : undefined;
-  });
+  }, true);
 
   /** Grade belonging to this attempt, from submission or the authoritative result resource. */
   readonly result = computed(() => {
@@ -909,7 +912,7 @@ export class PracticalAttemptPageComponent {
     this.submitError.set(undefined);
     const send = (): void => {
       this.attemptRequests.add(
-        this.api.submit(id).subscribe({
+        this.api.submit(id, true).subscribe({
           next: graded => {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
@@ -1001,7 +1004,7 @@ export class PracticalAttemptPageComponent {
     this.saveInFlight = true;
     this.saveState.set('saving');
     this.attemptRequests.add(
-      this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+      this.api.saveAnswer(id, this.revision(), this.answer(), true).subscribe({
         next: saved => {
           if (id !== this.attemptId()) return;
           this.saveInFlight = false;

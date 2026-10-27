@@ -202,7 +202,8 @@ export class PracticalChallengesService {
    * Attempt context of the attempt the caller chooses, independent of the one selected with
    * {@link select}. Pages that only know the attempt id (the launch page) use it to read the
    * challenge title and statement without touching the workspace selection. Call it from an
-   * injection context, like any `httpResource`.
+   * injection context, like any `httpResource`. Its failure is not toasted: every caller shows
+   * its own error (the inline attempt callout, the launch brief) or falls back on its own.
    * @param attemptId attempt to read, or undefined to keep the resource idle
    * @returns the attempt detail resource
    */
@@ -211,7 +212,7 @@ export class PracticalChallengesService {
   ): HttpResourceRef<AttemptDetail | undefined> {
     return this.httpService.resource<AttemptDetail>(() => {
       const id = attemptId();
-      return id ? attemptEndpoint(id) : undefined;
+      return id ? { url: attemptEndpoint(id), context: skipErrorToast() } : undefined;
     });
   }
 

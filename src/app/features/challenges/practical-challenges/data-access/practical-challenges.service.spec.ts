@@ -202,13 +202,18 @@ describe('PracticalChallengesService', () => {
       expect(attempt()).toBeUndefined();
     });
 
-    it('does not toast a failed challenge read: every caller shows its own notice', () => {
+    it('does not toast a failed context read: every caller shows its own notice', () => {
       const service = TestBed.inject(PracticalChallengesService);
       const before = resourceRequests.length;
-      TestBed.runInInjectionContext(() => service.challengeContextResource(() => 'desafio-7'));
+      TestBed.runInInjectionContext(() => {
+        service.attemptContextResource(() => 'intento-7');
+        service.challengeContextResource(() => 'desafio-7');
+      });
 
-      const request = resourceRequests[before]();
-      expect(typeof request === 'object' && request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      for (const read of resourceRequests.slice(before)) {
+        const request = read();
+        expect(typeof request === 'object' && request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      }
     });
 
     it('returns a resource of its own each time, apart from the selected attempt', () => {
