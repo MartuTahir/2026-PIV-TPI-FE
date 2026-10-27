@@ -181,7 +181,8 @@ export class GithubLinkPageComponent {
     this.errorMessage.set(null);
     this.authService.patchOnboarding({ tourOk: true }).subscribe({
       next: () => {
-        this.authService.refresh().subscribe({
+        // The page tells a failed confirmation itself.
+        this.authService.refresh({ quiet: true }).subscribe({
           next: () => {
             this.loading.set(false);
             // Both providers off: the tour alone already closed onboarding.
@@ -223,7 +224,8 @@ export class GithubLinkPageComponent {
     if (this.entering) return;
     this.entering = true;
     this.phase.set('entering');
-    this.authService.refresh().subscribe({
+    // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
+    this.authService.refresh({ quiet: true }).subscribe({
       next: () => this.finishOnboarding(),
       error: () => this.finishOnboarding(),
     });

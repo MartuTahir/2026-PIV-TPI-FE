@@ -166,9 +166,13 @@ export class AuthService {
     );
   }
 
-  /** Shares one refresh request between concurrent callers in this tab. */
+  /**
+   * Shares one refresh request between concurrent callers in this tab. `quiet` only skips the
+   * error toast, for a screen that shows the failure or goes on without it; `silent` also keeps a
+   * 401 from ending the session.
+   */
   refresh(
-    options: { silent?: boolean; boot?: boolean; namespace?: 'platform' } = {},
+    options: { silent?: boolean; boot?: boolean; quiet?: boolean; namespace?: 'platform' } = {},
   ): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
@@ -178,7 +182,7 @@ export class AuthService {
     // session warning toast. The interceptor must not add its error toast on top.
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, options.silent ?? false)
-      .set(SKIP_ERROR_TOAST, options.silent ?? false)
+      .set(SKIP_ERROR_TOAST, (options.silent ?? false) || (options.quiet ?? false))
       .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(
       context,
@@ -462,8 +466,11 @@ export class AuthService {
       : body;
   }
 
+  /** The onboarding page explains a failed step itself. */
   patchOnboarding(body: OnboardingRequest): Observable<void> {
-    return this.http.patch<void>(API.onboarding, body);
+    return this.http.patch<void>(API.onboarding, body, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Updates onboarding claims locally after the server closes the gate. */
