@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -57,5 +60,16 @@ describe('ChallengePreviewPageComponent', () => {
     expect(text).toContain('Vista previa del desafío');
     expect(text).toContain('no inicia intentos');
     expect(text.toLowerCase()).not.toContain('iniciar intento');
+  });
+
+  it('gives the state the same tone as the catalog, not the attention one', () => {
+    const fixture = TestBed.createComponent(ChallengePreviewPageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    const state = fixture.debugElement
+      .queryAll(By.directive(GenericBadge))
+      .find(badge => (badge.nativeElement as HTMLElement).textContent?.includes('Publicado'));
+    expect((state?.componentInstance as GenericBadge | undefined)?.tone()).toBe('success');
   });
 });

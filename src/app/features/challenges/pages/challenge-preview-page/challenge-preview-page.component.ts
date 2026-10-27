@@ -16,6 +16,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { challengeStatusTone } from '../../utils/challenge-authoring.util';
 import {
   type GradeScale,
   gradeScaleOf,
@@ -83,7 +84,9 @@ import type { ChallengePreview } from '../../types/challenge-preview';
               <div class="preview-badges">
                 <generic-badge tone="primary">{{ typeLabel(p.type) }}</generic-badge>
                 <generic-badge tone="neutral">{{ difficultyLabel(p.difficulty) }}</generic-badge>
-                <generic-badge tone="gold">{{ statusLabel(p.status) }}</generic-badge>
+                <generic-badge [tone]="statusTone(p.status)">
+                  {{ statusLabel(p.status) }}
+                </generic-badge>
               </div>
             </div>
 
@@ -218,6 +221,11 @@ export class ChallengePreviewPageComponent {
 
   protected statusLabel(status: ChallengePreview['status']): string {
     return this.i18n.t(`challengePreview.status.${status}`);
+  }
+
+  /** The same tone the catalog and its side panel give each state. */
+  protected statusTone(status: ChallengePreview['status']): 'success' | 'neutral' {
+    return challengeStatusTone(status);
   }
 
   protected gradeScaleOf(scale: number): GradeScale {
