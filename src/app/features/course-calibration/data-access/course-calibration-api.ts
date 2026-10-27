@@ -641,7 +641,10 @@ export class ChallengeCalibrationService {
   }
 }
 
-/** Which run grades each challenge of the course, and the attempts still waiting for one. */
+/**
+ * Which run grades each challenge of the course, and the attempts still waiting for one. The
+ * assignments page shows a failed read of either list itself, so neither is toasted.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseEvaluationStatusService {
   private readonly http = inject(HttpGenericService);
@@ -653,7 +656,10 @@ export class CourseEvaluationStatusService {
       this.http.resource<Page<ChallengeAssignment>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/challenge-calibration-assignments`, context: WIRE.context }
+          ? {
+              url: `${coursePath(id)}/challenge-calibration-assignments`,
+              context: QUIET_WIRE.context,
+            }
           : undefined;
       }),
     );
@@ -666,7 +672,7 @@ export class CourseEvaluationStatusService {
       this.http.resource<Page<PendingEvaluation>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/pending-evaluations`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/pending-evaluations`, context: QUIET_WIRE.context }
           : undefined;
       }),
     );

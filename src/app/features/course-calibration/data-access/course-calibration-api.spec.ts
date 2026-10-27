@@ -21,6 +21,7 @@ import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
+  CourseEvaluationStatusService,
   CourseRubricsService,
   IdempotencyKeys,
   QUIET_WIRE,
@@ -249,6 +250,24 @@ describe('course calibration services (wire contract)', () => {
       const request = http.expectOne(url);
       expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush(null);
+    }
+  });
+
+  it('reads the assignments and the pending evaluations without the global toast', () => {
+    const status = TestBed.inject(CourseEvaluationStatusService);
+    TestBed.runInInjectionContext(() => {
+      status.assignmentsResource(() => COURSE);
+      status.pendingResource(() => COURSE);
+    });
+    TestBed.tick();
+
+    for (const url of [
+      '/api/llm/courses/c1/challenge-calibration-assignments',
+      '/api/llm/courses/c1/pending-evaluations',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ items: [] });
     }
   });
 
