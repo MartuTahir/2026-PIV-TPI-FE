@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CONTENT_FILE_ACCEPT } from '../../data-access/course-content.models';
@@ -59,14 +60,12 @@ describe('SectionResourcesEditorComponent', () => {
     expect(CONTENT_FILE_ACCEPT).toContain('.md,.markdown');
 
     const file = new File(['content'], 'document.pdf', { type: 'application/pdf' });
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(file);
-    const dropEvent = new DragEvent('drop', {
-      bubbles: true,
-      cancelable: true,
-      dataTransfer,
-    });
-    dropzone?.dispatchEvent(dropEvent);
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+    fixture.componentInstance.onDrop(dropEvent);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedFiles()).toEqual([file]);

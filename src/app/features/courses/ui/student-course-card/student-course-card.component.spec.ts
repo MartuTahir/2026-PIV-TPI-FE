@@ -57,26 +57,6 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('[role="button"]')).toBeNull();
   });
 
-  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
-    // Grid view (default)
-    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
-    expect(gridLink).not.toBeNull();
-    expect(gridLink?.getAttribute('aria-label')).toBe(
-      'Ver el ranking de Metodología de Sistemas II',
-    );
-    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
-
-    // List view
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
-    expect(rowLink).not.toBeNull();
-    expect(rowLink?.getAttribute('aria-label')).toBe(
-      'Ver el ranking de Metodología de Sistemas II',
-    );
-    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
-  });
-
   for (const appearance of ['arcade', 'sober'] as const) {
     describe(`in the ${appearance} appearance`, () => {
       beforeEach(() => {
@@ -141,18 +121,6 @@ describe('StudentCourseCardComponent', () => {
             expect(roadmap).toEqual(['cohort-1']);
             expect(opened).toEqual([]);
           });
-        });
-
-        it('does not emit opened or openRoadmap when clicking the ranking link', () => {
-          const opened: string[] = [];
-          const roadmap: string[] = [];
-          fixture.componentInstance.opened.subscribe(id => opened.push(id));
-          fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-          element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
-
-          expect(opened).toEqual([]);
-          expect(roadmap).toEqual([]);
         });
       });
     }

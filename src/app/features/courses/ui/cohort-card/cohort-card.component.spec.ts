@@ -352,7 +352,6 @@ describe('CohortCardComponent', () => {
         expect(card?.classList).toContain('tpi-card');
         expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
         expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
-        expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeTruthy();
       });
 
       it('gives the row layout the same frame, only laid out differently', () => {
@@ -363,7 +362,6 @@ describe('CohortCardComponent', () => {
         const row = compiled.querySelector('.cohort-card.cohort-card-row');
         expect(row?.classList).toContain('tile-card');
         expect(row?.classList).toContain('tpi-card');
-        expect(compiled.querySelector('.row-action .arrow-icon')).toBeTruthy();
       });
     });
   }

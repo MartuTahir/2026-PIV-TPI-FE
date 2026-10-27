@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -24,14 +24,7 @@ export type StudentCourseCardView = ViewMode | 'summary';
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericIcon,
-    StudentCourseHudComponent,
-    TPipe,
-    VisionColorPipe,
-  ],
+  imports: [GenericBadge, GenericIcon, StudentCourseHudComponent, TPipe, VisionColorPipe],
   templateUrl: './student-course-card.component.html',
   styleUrl: './student-course-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

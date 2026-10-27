@@ -156,24 +156,29 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
   });
 
   it('updates isDragging on dragover and dragleave', () => {
-    const dragEvent = new DragEvent('dragover');
-    vi.spyOn(dragEvent, 'preventDefault');
+    const dragEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as DragEvent;
     component.onDragOver(dragEvent);
     expect(component.isDragging()).toBe(true);
     expect(dragEvent.preventDefault).toHaveBeenCalled();
 
-    const leaveEvent = new DragEvent('dragleave');
+    const leaveEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as DragEvent;
     component.onDragLeave(leaveEvent);
     expect(component.isDragging()).toBe(false);
   });
 
   it('selects dropped file on drop event', () => {
     const file = new File(['sample'], 'recurso.pdf', { type: 'application/pdf' });
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(file);
-
-    const dropEvent = new DragEvent('drop', { dataTransfer });
-    vi.spyOn(dropEvent, 'preventDefault');
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
     component.onDrop(dropEvent);
 
     expect(component.isDragging()).toBe(false);

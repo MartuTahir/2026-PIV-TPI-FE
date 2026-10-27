@@ -1,4 +1,5 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -534,11 +535,12 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(dropzone).not.toBeNull();
 
     const file = new File(['content'], 'archivo.pdf', { type: 'application/pdf' });
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(file);
-    dropzone?.dispatchEvent(
-      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }),
-    );
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
     fixture.detectChanges();
 
     expect(component.selectedUploadFiles()).toEqual([file]);
