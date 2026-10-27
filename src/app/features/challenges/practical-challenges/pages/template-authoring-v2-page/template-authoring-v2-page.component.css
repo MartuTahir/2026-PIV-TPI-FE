@@ -88,11 +88,6 @@
   min-width: 0;
 }
 
-/* On the calibration tab the exit button sits at the right edge, level with the title. */
-.calibration-exit {
-  margin-inline-start: auto;
-}
-
 .header-tabs {
   min-width: 0;
 }
@@ -537,16 +532,6 @@
 app-authoring-worktree {
   flex: 1;
   min-height: 0;
-}
-
-.calibration-panel {
-  padding: var(--space-4);
-  overflow-y: auto;
-}
-
-.calibration-no-course {
-  margin: 0;
-  color: var(--tpi-text-secondary);
 }
 
 .statement-preview {
