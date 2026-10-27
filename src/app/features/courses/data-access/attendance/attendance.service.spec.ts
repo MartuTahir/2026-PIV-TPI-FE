@@ -125,6 +125,9 @@ describe('AttendanceService', () => {
       endpoint: `${base}/classes`,
       body: { method: 'MANUAL', label: 'Mañana' },
     });
+    // The start page shows both failures in its own callout.
+    expect(http.quiet.get(`${base}/classes`)).toBe(true);
+    expect(http.quiet.get(`${base}/classes?date=2026-10-15`)).toBe(true);
   });
 
   it('reads a class without a cohort in the path and saves records in bulk', () => {
