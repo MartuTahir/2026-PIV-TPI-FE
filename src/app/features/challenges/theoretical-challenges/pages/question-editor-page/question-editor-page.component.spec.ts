@@ -2058,6 +2058,18 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().problems()).toContain('La tolerancia no puede ser negativa.');
     });
 
+    it('does not save a numeric question without its expected value as if it were 0', () => {
+      render();
+      chooseType('NUMERIC');
+      typeInto(query('generic-textarea textarea'), 'Value of PI?');
+      typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(host().textContent).toContain('Ingrese un valor numérico esperado válido.');
+    });
+
     it('opens and edits a saved short answer item', () => {
       getItem.mockReturnValue(of(SHORT_ITEM));
       updateItem.mockReturnValue(of({ ...SHORT_ITEM, versionNumber: 2, totalVersions: 2 }));
