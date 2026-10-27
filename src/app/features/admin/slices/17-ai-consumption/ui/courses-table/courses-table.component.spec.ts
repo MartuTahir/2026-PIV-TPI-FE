@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -27,7 +28,11 @@ describe('CoursesTableComponent', () => {
   async function setUp(courses: CourseConsumption[] = [COURSE]): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CoursesTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: new ActivatedRoute() },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CoursesTableComponent);
     component = fixture.componentInstance;
@@ -66,6 +71,9 @@ describe('CoursesTableComponent', () => {
     // THEN
     expect(host().querySelector('.course-name')?.textContent?.trim()).toBe('Programación IV');
     expect(host().querySelector('.course-name.unnamed')).toBeNull();
+    expect(host().querySelector<HTMLAnchorElement>('.course-name')?.getAttribute('href')).toBe(
+      `/admin/ai-consumption/users/course/${COURSE_UUID}`,
+    );
   });
 
   it('rows_unreadableSum_showsADashInsteadOfAZero', async () => {

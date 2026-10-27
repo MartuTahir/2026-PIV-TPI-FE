@@ -120,6 +120,18 @@ describe('ADMIN course budget workflow', () => {
     const section = (fixture.nativeElement as HTMLElement).querySelector('generic-section-card');
     expect(section?.querySelectorAll('generic-stat')).toHaveLength(2);
     expect(section?.textContent).toContain('US$ 10,00');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-admin-credit-token-usage'),
+    ).toBeNull();
+    expect(text()).not.toContain('admin.aiConsumption.credits.period.title');
+  });
+
+  it('titles the first budget confirmation as configuration', async () => {
+    await setup('0.0000', 0);
+    await open('0.0000', 0);
+    await review('1.5000', '0.0000', 0);
+    expect(page().budgetPhase()).toBe('confirming');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.configure');
   });
 
   it('sends an absolute total once after confirmation and refreshes all three reads', async () => {

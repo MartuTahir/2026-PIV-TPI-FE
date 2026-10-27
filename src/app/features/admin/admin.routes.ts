@@ -214,6 +214,15 @@ export const ADMIN_ROUTES: Routes = [
         data: { sectionTitle: 'Evolución del costo' },
       },
       {
+        path: 'ai-consumption/users/course/:courseId',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { sectionTitle: 'Consumo del curso', usageDetail: true },
+      },
+      {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>

@@ -19,6 +19,7 @@ import { timeout } from 'rxjs';
 
 import {
   GenericButton,
+  GenericBackLink,
   GenericCallout,
   GenericConfirmModal,
   GenericDataItem,
@@ -134,6 +135,7 @@ interface FeatureRow extends GenericTableRow {
     DatePipe,
     NgTemplateOutlet,
     GenericButton,
+    GenericBackLink,
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
@@ -170,15 +172,24 @@ export class AiCreditsCoursePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  readonly usageDetail = this.route.snapshot.data?.['usageDetail'] === true;
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
   protected readonly balanceKeys = ADMIN_CREDIT_BALANCE_KEYS;
 
   /** Course on display; empty until the admin picks one. */
-  readonly courseCohortId = signal(this.route.snapshot.queryParamMap.get('course') ?? '');
+  readonly courseCohortId = signal(
+    this.route.snapshot.paramMap?.get('courseId') ??
+      this.route.snapshot.queryParamMap.get('course') ??
+      '',
+  );
 
-  private readonly budget = this.service.budgetResource(() => this.courseCohortId());
-  private readonly pool = this.service.poolResource(() => this.courseCohortId());
+  private readonly budget = this.service.budgetResource(() =>
+    this.usageDetail ? '' : this.courseCohortId(),
+  );
+  private readonly pool = this.service.poolResource(() =>
+    this.usageDetail ? '' : this.courseCohortId(),
+  );
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
@@ -397,6 +408,7 @@ export class AiCreditsCoursePageComponent {
   });
 
   constructor() {
+    if (this.usageDetail) this.catalog.ensureLoaded();
     this.destroyRef.onDestroy(() => this.leaveDecision?.(false));
     effect(() => {
       this.courseCohortId();
@@ -419,12 +431,15 @@ export class AiCreditsCoursePageComponent {
         untracked(() => this.finishBudgetRead(this.budgetReady() ? budget : null));
       }
     });
-    this.route.queryParamMap?.pipe(takeUntilDestroyed()).subscribe(params => {
-      const course = params.get('course') ?? '';
-      if (course !== this.courseCohortId()) this.courseCohortId.set(course);
-    });
+    if (!this.usageDetail) {
+      this.route.queryParamMap?.pipe(takeUntilDestroyed()).subscribe(params => {
+        const course = params.get('course') ?? '';
+        if (course !== this.courseCohortId()) this.courseCohortId.set(course);
+      });
+    }
     // The URL keeps the course, so a reload or a shared link opens the same one.
     effect(() => {
+      if (this.usageDetail) return;
       const selectedCourse = this.courseCohortId();
       const course = selectedCourse === '' ? null : selectedCourse;
       untracked(() => {
