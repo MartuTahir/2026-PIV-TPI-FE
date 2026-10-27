@@ -26,7 +26,10 @@ export interface RecoveryCodes {
   recoveryCodes: string[];
 }
 
-/** Authenticator-app calls. The card does not use this; the panel does. */
+/**
+ * Authenticator-app calls. The card does not use this; the panel does, and it shows every failed
+ * command inside its drawer or modal, so none is toasted here.
+ */
 @Injectable({ providedIn: 'root' })
 export class TotpApi {
   private readonly http = inject(HttpGenericService);
@@ -42,21 +45,37 @@ export class TotpApi {
 
   /** Starts (or restarts) the enrolment. The password proves it is the owner at the keyboard. */
   setup(password: string): Observable<TotpSetup> {
-    return this.http.post<TotpSetup>(`${API.totp}/setup`, { password });
+    return this.http.post<TotpSetup>(
+      `${API.totp}/setup`,
+      { password },
+      { context: skipErrorToast() },
+    );
   }
 
   /** The first code from the app turns TOTP on and returns the recovery codes, once. */
   confirm(code: string): Observable<RecoveryCodes> {
-    return this.http.post<RecoveryCodes>(`${API.totp}/confirm`, { code });
+    return this.http.post<RecoveryCodes>(
+      `${API.totp}/confirm`,
+      { code },
+      { context: skipErrorToast() },
+    );
   }
 
   /** Needs the password and a current code. DELETE carries a body here, so it goes through `deleteWithBody`. */
   disable(password: string, code: string): Observable<void> {
-    return this.http.deleteWithBody<void>(API.totp, { password, code });
+    return this.http.deleteWithBody<void>(
+      API.totp,
+      { password, code },
+      { context: skipErrorToast() },
+    );
   }
 
   /** Replaces all the recovery codes; the old ones stop working. Needs a code from the app. */
   regenerateRecoveryCodes(code: string): Observable<RecoveryCodes> {
-    return this.http.post<RecoveryCodes>(`${API.totp}/recovery-codes`, { code });
+    return this.http.post<RecoveryCodes>(
+      `${API.totp}/recovery-codes`,
+      { code },
+      { context: skipErrorToast() },
+    );
   }
 }

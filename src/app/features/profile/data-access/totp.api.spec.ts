@@ -34,12 +34,18 @@ describe('TotpApi', () => {
     status.destroy();
   });
 
-  it('keeps the global error toast for the commands', () => {
-    api.setup('secret').subscribe();
+  it('leaves a failed command to the panel, which shows it in its drawer or modal', () => {
+    api.setup('secret').subscribe({ error: () => undefined });
+    api.confirm('123456').subscribe({ error: () => undefined });
+    api.disable('secret', '123456').subscribe({ error: () => undefined });
+    api.regenerateRecoveryCodes('123456').subscribe({ error: () => undefined });
 
-    expect(http.expectOne('/api/users/me/totp/setup').request.context.get(SKIP_ERROR_TOAST)).toBe(
-      false,
-    );
+    const requests = http.match(req => req.url.startsWith('/api/users/me/totp'));
+    expect(requests).toHaveLength(4);
+    for (const req of requests) {
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      req.flush(null, { status: 500, statusText: 'Server Error' });
+    }
   });
 
   it('starts the setup with the password', () => {
