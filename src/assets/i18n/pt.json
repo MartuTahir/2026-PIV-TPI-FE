@@ -9390,6 +9390,7 @@
     "userRole": {
       "updated": "Função atualizada",
       "pick": "Escolha a nova função para este usuário.",
+      "save": "Salvar função",
       "errors": {
         "lastAdmin": "Não é possível remover o papel ADMIN do último administrador.",
         "invalidTransition": "Essa mudança de função não é permitida.",

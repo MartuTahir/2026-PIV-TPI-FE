@@ -9418,6 +9418,7 @@
     "userRole": {
       "updated": "Role updated",
       "pick": "Choose the new role for this user.",
+      "save": "Save role",
       "errors": {
         "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
         "invalidTransition": "That role change is not allowed.",

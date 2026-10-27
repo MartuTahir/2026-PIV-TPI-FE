@@ -9418,6 +9418,7 @@
     "userRole": {
       "updated": "Rol actualizado",
       "pick": "Elegí el nuevo rol para este usuario.",
+      "save": "Guardar rol",
       "errors": {
         "lastAdmin": "No se puede quitar el rol ADMIN al último administrador.",
         "invalidTransition": "Ese cambio de rol no está permitido.",
