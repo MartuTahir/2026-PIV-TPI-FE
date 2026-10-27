@@ -101,6 +101,7 @@
       "NOTIFICATIONS_SYSTEM_CATEGORY_PROTECTED": "The \"Other\" category is defined by the system and can't be disabled or deleted.",
       "NOTIFICATIONS_CATEGORY_CONCURRENTLY_MODIFIED": "Someone else changed the categories while you were editing. Reload the page and apply your changes again.",
       "NOTIFICATIONS_TYPE_MAPPING_NOT_FOUND": "That notification type has no category assigned, so there is nothing to remove.",
+      "NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY": "The chat directory is only for students and professors.",
       "NOTIFICATIONS_CHAT_NOT_A_MEMBER": "You're not a member of this chat, so you can't view or send messages here. If you think this is a mistake, ask a teacher to add you to the course.",
       "NOTIFICATIONS_CHAT_ROOM_CLOSED": "This conversation is closed and no longer accepts new messages. You can still read the history.",
       "NOTIFICATIONS_CHAT_ROOM_ARCHIVED": "This conversation is archived, so you can't send messages. You can view it in read-only mode.",
@@ -7076,6 +7077,18 @@
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name."
+    },
+    "firstMessage": {
+      "title": "Write to {{ name }}",
+      "hint": "It reaches them as a request. Once they accept it, you can keep talking.",
+      "label": "First message",
+      "placeholder": "Hi, can I ask you something?",
+      "errorTitle": "Could not send",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "errors": {
+        "generic": "We could not send the request. Try again in a while."
+      }
     },
     "difusion": {
       "sent": "You sent the message to {{ count }} people",
