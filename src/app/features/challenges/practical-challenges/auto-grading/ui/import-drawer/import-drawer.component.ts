@@ -14,8 +14,8 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericImportButton,
-  GenericModal,
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
@@ -38,28 +38,28 @@ import {
 type TemplateKind = 'json' | 'csv';
 
 /**
- * Dialog "Importar desde archivo": the teacher picks or drops a .json or .csv, sees a row per test
+ * Drawer "Importar desde archivo": the teacher picks or drops a .json or .csv, sees a row per test
  * with what would happen to it (new, update, error) and imports the valid rows. Files over 1 MB and
  * binary files are refused before they are parsed; every text goes through the dictionary, so the
  * preview reads in the language of the app. The page applies the rows as one undoable step.
  */
 @Component({
-  selector: 'app-import-dialog',
+  selector: 'app-import-drawer',
   standalone: true,
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericImportButton,
-    GenericModal,
     GenericTable,
     OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './import-dialog.component.html',
-  styleUrl: './import-dialog.component.css',
+  templateUrl: './import-drawer.component.html',
+  styleUrl: './import-drawer.component.css',
 })
-export class ImportDialogComponent {
+export class ImportDrawerComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly open = model<boolean>(false);

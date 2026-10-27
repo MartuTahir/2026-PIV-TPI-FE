@@ -179,7 +179,7 @@
     [methodNounPlural]="methodNounPlural()"
     (created)="onByClassCreated($event)"
   />
-  <app-import-dialog
+  <app-import-drawer
     [(open)]="importOpen"
     [availableClasses]="classMethods()"
     [existingCards]="store.cards()"

@@ -1,8 +1,10 @@
-<generic-modal
+<generic-drawer
+  side="right"
   size="xl"
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'autoGrading.listTools.importDialog.title' | t"
+  [closeLabel]="'common.actions.close' | t"
 >
   <div class="import-body">
     <p class="import-help">{{ helpText() }}</p>
@@ -75,4 +77,4 @@
       {{ confirmLabel() }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

@@ -59,7 +59,7 @@ import {
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { BulkApplyDialogComponent } from '../../ui/bulk-apply-dialog/bulk-apply-dialog.component';
 import { ByClassDialogComponent } from '../../ui/by-class-dialog/by-class-dialog.component';
-import { ImportDialogComponent } from '../../ui/import-dialog/import-dialog.component';
+import { ImportDrawerComponent } from '../../ui/import-drawer/import-drawer.component';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestListFilterComponent } from '../../ui/test-list-filter/test-list-filter.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
@@ -102,7 +102,7 @@ const METHODS_CARD_TYPE = 'methods';
     GenericText,
     GenericTitle,
     HelpHintComponent,
-    ImportDialogComponent,
+    ImportDrawerComponent,
     TestCardComponent,
     TestListFilterComponent,
     TestTotalsComponent,

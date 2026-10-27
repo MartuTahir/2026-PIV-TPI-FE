@@ -8,7 +8,7 @@ import {
 } from '../../../../../../core/i18n/i18n-testing';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { MAX_IMPORT_SIZE_BYTES, ImportRow } from '../../data-access/import/parse-import';
-import { ImportDialogComponent } from './import-dialog.component';
+import { ImportDrawerComponent } from './import-drawer.component';
 
 const CLASSES = {
   'ej4.SumaTest': ['suma', 'sumaCero', 'sumaNegativos'],
@@ -43,9 +43,9 @@ const settle = async (): Promise<void> => {
   await new Promise(resolve => setTimeout(resolve, 20));
 };
 
-describe('ImportDialogComponent', () => {
-  let fixture: ComponentFixture<ImportDialogComponent>;
-  let component: ImportDialogComponent;
+describe('ImportDrawerComponent', () => {
+  let fixture: ComponentFixture<ImportDrawerComponent>;
+  let component: ImportDrawerComponent;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent ?? '';
@@ -69,10 +69,10 @@ describe('ImportDialogComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [ImportDialogComponent],
+      imports: [ImportDrawerComponent],
       providers: [provideFakeI18n(spanishSubset('autoGrading'))],
     });
-    fixture = TestBed.createComponent(ImportDialogComponent);
+    fixture = TestBed.createComponent(ImportDrawerComponent);
     component = fixture.componentInstance;
   });
 
@@ -181,7 +181,7 @@ describe('ImportDialogComponent', () => {
     expect(text()).toContain('El archivo no es de texto.');
   });
 
-  it('emits only the valid rows on confirm and closes the dialog', async () => {
+  it('emits only the valid rows on confirm and closes the drawer', async () => {
     setup();
     await load(json([row(), row({ nombre: '', metodos: ['restaCero'] })]));
     let emitted: readonly ImportRow[] | null = null;
@@ -274,13 +274,13 @@ describe('ImportDialogComponent', () => {
   });
 });
 
-describe('ImportDialogComponent in English', () => {
+describe('ImportDrawerComponent in English', () => {
   it('shows the preview and the row errors in English, not in Spanish', async () => {
     TestBed.configureTestingModule({
-      imports: [ImportDialogComponent],
+      imports: [ImportDrawerComponent],
       providers: [provideEnglishI18n()],
     });
-    const fixture = TestBed.createComponent(ImportDialogComponent);
+    const fixture = TestBed.createComponent(ImportDrawerComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', []);
