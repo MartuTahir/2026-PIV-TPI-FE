@@ -4291,10 +4291,24 @@
       "remove": "Remover foto",
       "updated": "Atualizamos sua foto.",
       "removed": "Removemos sua foto.",
+      "adjust": {
+        "title": "Ajustar foto",
+        "subtitle": "Escolha qual parte da imagem mostrar.",
+        "hint": "Arraste a imagem para movê-la ou use as setas do teclado.",
+        "zoom": "Zoom",
+        "zoomOut": "Afastar",
+        "zoomIn": "Aproximar",
+        "zoomValue": "Zoom atual",
+        "frameLabel": "Pré-visualização da foto de perfil",
+        "cancel": "Cancelar",
+        "apply": "Salvar foto",
+        "applying": "Salvando…"
+      },
       "errors": {
         "type": "Escolha uma imagem JPG, PNG ou WebP.",
         "size": "A imagem tem mais de 5 MB. Escolha uma mais leve.",
         "invalid": "O arquivo não é uma imagem válida. Tente outro.",
+        "exportFailed": "Não foi possível processar o recorte da foto no seu navegador. Tente outra imagem ou ajuste o zoom.",
         "unavailable": "Não foi possível salvar a foto agora. Tente novamente daqui a pouco.",
         "failed": "Não foi possível enviar a foto. Tente novamente; Se ainda falhar, verifique sua conexão.",
         "removeFailed": "Não foi possível remover a foto. Tente novamente; Se ainda falhar, verifique sua conexão."
@@ -15593,7 +15607,8 @@
         "forbidden": "Você não tem permissão para gerenciar grupos neste curso.",
         "notFound": "O curso, grupo ou aluno não está mais disponível.",
         "conflict": "Já existe um grupo ativo com esse nome.",
-        "usedByRestriction": "O grupo não pode ser excluído porque uma restrição de acesso o utiliza. Remova-o dessa restrição e tente novamente."
+        "usedByRestriction": "O grupo não pode ser excluído porque uma restrição de acesso o utiliza. Remova-o dessa restrição e tente novamente.",
+        "hasMembers": "Este grupo tem {{ n }} aluno(s) atribuído(s). Antes de excluí-lo, mova-os para outro grupo."
       },
       "singleGroupBadge": "Grupo em exibição",
       "edit": "Editar grupo",

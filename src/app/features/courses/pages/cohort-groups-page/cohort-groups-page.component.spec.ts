@@ -84,7 +84,7 @@ describe('CohortGroupsPageComponent', () => {
           visibleToAll: true,
         },
       ]),
-      hasValue: () => true,
+      hasValue: (): boolean => true,
       reload: vi.fn(),
     };
 
@@ -273,6 +273,37 @@ describe('CohortGroupsPageComponent', () => {
     expect(component.deleteError()).toBe(
       'No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar.',
     );
+  });
+
+  it('does not delete a group that still has students', () => {
+    serviceMock.listStudents.mockReturnValue({
+      value: () => ({
+        content: [
+          {
+            id: 'enrollment-1',
+            fullName: 'Ada Lovelace',
+            status: 'VALIDATED',
+            groups: [{ id: 'group-1', courseCohortId: 'cohort-1', name: 'Grupo Alfa' }],
+          },
+        ],
+        totalElements: 1,
+        totalPages: 1,
+      }),
+      isLoading: () => false,
+      error: () => null,
+      reload: vi.fn(),
+    });
+    fixture = TestBed.createComponent(CohortGroupsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.openDeleteModal(alfa);
+    component.confirmDeleteGroup();
+
+    expect(component.deleteError()).toBe(
+      'Este grupo tiene 1 alumno(s) asignado(s). Antes de eliminarlo, movelos a otro grupo.',
+    );
+    expect(serviceMock.deleteGroup).not.toHaveBeenCalled();
   });
 
   it('opens delete modal and confirms deletion of group', () => {

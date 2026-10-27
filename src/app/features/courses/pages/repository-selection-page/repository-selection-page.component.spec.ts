@@ -63,7 +63,7 @@ class ContentServiceStub {
   contents: CourseContent[] = [];
   preview: () => Observable<RepositoryPreview> = () => of(PREVIEW);
   rules: RepositorySelectionRules = { includePaths: [], excludePaths: ['soluciones'] };
-  readonly listSectionContents = (): unknown => ({
+  readonly listContents = (): unknown => ({
     hasValue: () => true,
     value: () => this.contents,
     isLoading: () => false,
