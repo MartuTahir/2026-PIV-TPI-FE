@@ -58,6 +58,6 @@
 }
 
 /* Blocked: the button stays focusable so a click can explain why, but it must not look available. */
-generic-button[aria-disabled='true'] {
+generic-button.is-unavailable {
   opacity: 0.55;
 }

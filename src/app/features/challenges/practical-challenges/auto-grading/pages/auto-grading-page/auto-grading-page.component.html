@@ -189,7 +189,7 @@
           (closed)="yamlDrawerOpen.set(false)"
         >
           <app-grading-yaml-panel
-            [compiledYaml]="store.compiledYaml()"
+            [compiledYaml]="yamlToShow()"
             [publishedYaml]="publishedGradingYaml()"
             [cardsCount]="store.cards().length"
             [pointsTotal]="pointsTotal()"

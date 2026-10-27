@@ -35,10 +35,13 @@
     }
   </span>
 
+  <!-- It stays focusable while blocked, so a click can explain why: the status line, with the
+       reason, describes the real button. -->
   <generic-button
     variant="primary"
+    [class.is-unavailable]="ariaDisabled()"
     [disabled]="isSaving()"
-    [attr.aria-disabled]="ariaDisabled() ? 'true' : null"
+    [ariaDescribedBy]="ariaDisabled() ? 'save-status' : null"
     (click)="onSaveClick()"
   >
     {{ 'autoGrading.saveBar.save' | t }}

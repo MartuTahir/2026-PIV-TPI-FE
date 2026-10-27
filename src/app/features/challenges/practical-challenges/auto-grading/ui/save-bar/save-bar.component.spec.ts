@@ -70,7 +70,8 @@ describe('SaveBarComponent', () => {
   it('renders "Cambios sin guardar · Listo para guardar" when status is ready', () => {
     setInputs({ status: 'ready', dirty: true });
     expect(statusEl()?.textContent).toContain('Cambios sin guardar · Listo para guardar');
-    expect(saveButton()?.getAttribute('aria-disabled')).toBeNull();
+    expect(saveButton()?.classList.contains('is-unavailable')).toBe(false);
+    expect(saveNativeButton()?.getAttribute('aria-describedby')).toBeNull();
   });
 
   it('renders "Guardando…" and disables the save button when status is saving', () => {
@@ -79,7 +80,7 @@ describe('SaveBarComponent', () => {
     expect(saveNativeButton()?.hasAttribute('disabled')).toBe(true);
   });
 
-  it('renders blocked message and aria-disabled="true" when status is blocked', () => {
+  it('renders the blocked message and describes the real button with it', () => {
     setInputs({
       status: 'blocked',
       dirty: true,
@@ -87,7 +88,10 @@ describe('SaveBarComponent', () => {
       blockerText: 'Hay 2 pruebas con errores',
     });
     expect(statusEl()?.textContent).toContain('Cambios sin guardar · Hay 2 pruebas con errores');
-    expect(saveButton()?.getAttribute('aria-disabled')).toBe('true');
+    expect(saveButton()?.classList.contains('is-unavailable')).toBe(true);
+    // The reason reaches the focusable button, not only its host.
+    expect(saveNativeButton()?.getAttribute('aria-describedby')).toBe('save-status');
+    expect(saveNativeButton()?.hasAttribute('disabled')).toBe(false);
   });
 
   it('renders a Review link when blocked by errors and emits review on click', () => {

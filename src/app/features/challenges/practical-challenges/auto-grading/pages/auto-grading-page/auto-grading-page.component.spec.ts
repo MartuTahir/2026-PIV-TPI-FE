@@ -78,6 +78,8 @@ describe('AutoGradingPageComponent', () => {
   const retiredIdsSignal = signal<string[]>([]);
   const cardErrorsSignal = signal<Record<string, Record<string, string>>>({});
   const suitesUnsupportedSignal = signal<boolean>(false);
+  const canSaveSignal = signal<boolean>(true);
+  const saveReasonSignal = signal<string | null>(null);
   const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
   const compiledYamlSignal = signal<string>('schemaVersion: 1\nprofile: java21-junit\n');
 
@@ -119,6 +121,8 @@ describe('AutoGradingPageComponent', () => {
     retiredIds: retiredIdsSignal,
     markSaved: markSavedMock,
     suitesUnsupported: suitesUnsupportedSignal,
+    canSaveGradingConfig: canSaveSignal,
+    saveDisabledReason: saveReasonSignal,
     setLanguage: vi.fn(),
     compiledYaml: compiledYamlSignal,
     loadProfiles: loadProfilesMock,
@@ -148,6 +152,8 @@ describe('AutoGradingPageComponent', () => {
     cardsSignal.set([]);
     retiredIdsSignal.set([]);
     suitesUnsupportedSignal.set(false);
+    canSaveSignal.set(true);
+    saveReasonSignal.set(null);
     validationSignal.set(initialGradingValidationState);
     compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
     cardErrorsSignal.set({});
@@ -482,20 +488,60 @@ describe('AutoGradingPageComponent', () => {
       expect(component.limitsDirty()).toBe(true);
     });
 
-    it('savesTheChosenTargetAndClosesTheFormOnSuccess', () => {
-      targetService.assign.mockReturnValue(
-        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
-      );
+    /** A valid card worth the 100 points, so the page Save is not blocked. */
+    const readyToSave = (): void => {
+      cardsSignal.set([
+        {
+          uid: 'card-1',
+          typeId: 'methods',
+          name: 'Suma',
+          id: 'suma',
+          idEdited: false,
+          points: 100,
+          scoring: 'proportional',
+          visibility: 'tests',
+          className: 'ej4.SumaTest',
+          methods: ['suma'],
+          collapsed: false,
+        },
+      ]);
+      fixture.detectChanges();
+    };
+
+    it('appliesTheChosenTargetWithoutSendingIt: it stays pending until the page Save', () => {
       component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
 
       component.saveLimitsEditing();
 
+      expect(targetService.assign).not.toHaveBeenCalled();
+      expect(component.editingLimits()).toBe(false);
+      expect(component.targetPending()).toBe(true);
+      expect(component.isDirty()).toBe(true);
+    });
+
+    it('savesTheChosenTargetWithThePageSaveBeforeTheGradingYaml', () => {
+      targetService.assign.mockReturnValue(
+        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+      );
+      const asked: boolean[] = [];
+      component.saveRequested.subscribe(done => {
+        asked.push(true);
+        done(true);
+      });
+      readyToSave();
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+      component.saveLimitsEditing();
+
+      component.onSave();
+
       expect(targetService.assign).toHaveBeenCalledWith(
         { testsRepo: 'org/repo', testsPath: 'tests' },
         2,
       );
-      expect(component.editingLimits()).toBe(false);
+      expect(asked).toEqual([true]);
+      expect(component.targetPending()).toBe(false);
     });
 
     it('clearsTheAssignmentWhenTheDefaultIsChosenAgain', () => {
@@ -505,10 +551,13 @@ describe('AutoGradingPageComponent', () => {
       fixture.componentRef.setInput('testsScope', { testsRepo: 'org/other', testsPath: 'tests' });
       fixture.detectChanges();
       targetService.assign.mockReturnValue(of(TARGET_ASSIGNMENT));
+      component.saveRequested.subscribe(done => done(true));
+      readyToSave();
       component.openLimitsEditor();
       component.onTargetChange('JENKINS');
-
       component.saveLimitsEditing();
+
+      component.onSave();
 
       expect(targetService.assign).toHaveBeenCalledWith(
         { testsRepo: 'org/other', testsPath: 'tests' },
@@ -516,37 +565,49 @@ describe('AutoGradingPageComponent', () => {
       );
     });
 
-    it('keepsTheFormOpenAndShowsTheErrorWhenTheAssignmentFails', () => {
+    it('showsTheErrorAndEndsTheSaveWhenTheAssignmentFails', () => {
       targetService.assign.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500 })),
       );
+      const asked: boolean[] = [];
+      component.saveRequested.subscribe(() => asked.push(true));
+      readyToSave();
       component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
-
       component.saveLimitsEditing();
+
+      component.onSave();
       fixture.detectChanges();
 
-      expect(component.editingLimits()).toBe(true);
       expect(component.targetError()).toBe('No se pudo guardar el destino.');
+      expect(component.isSaving()).toBe(false);
+      expect(component.targetPending()).toBe(true);
+      // Nothing else is sent when the CI could not be assigned.
+      expect(asked).toEqual([]);
     });
 
     it('explainsThatTheTargetIsLockedWhenTheSandboxRefusesTheChange', () => {
       targetService.assign.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 409 })),
       );
+      readyToSave();
       component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
-
       component.saveLimitsEditing();
 
-      expect(component.editingLimits()).toBe(true);
+      component.onSave();
+
+      expect(component.isSaving()).toBe(false);
       expect(component.targetError()).toBe('autoGrading.target.locked');
     });
 
     it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {
+      component.saveRequested.subscribe(done => done(true));
+      readyToSave();
       component.openLimitsEditor();
 
       component.saveLimitsEditing();
+      component.onSave();
 
       expect(targetService.assign).not.toHaveBeenCalled();
       expect(component.editingLimits()).toBe(false);
@@ -1211,6 +1272,28 @@ suites: []
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
+    it('compares the text the Save writes, with the comments the patch keeps', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          'limits:\n  timeoutSec: 120\n  memoryMb: 1024\nsuites: []\n',
+      );
+      component.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      const shown = (panel.componentInstance as GradingYamlPanelStubComponent).compiledYaml();
+      expect(shown).toContain('# Challenge 3');
+      expect(shown).toContain('image: custom@sha256:1');
+    });
+
     it('shows the "Ver YAML y cambios" button once the profiles are loaded', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
@@ -1335,6 +1418,16 @@ suites: []
       expect(component.canLeave()).toBe(false);
       expect(component.saveBlocker()).toBeNull();
       expect(component.saveBarStatus()).toBe('ready');
+    });
+
+    it('is blocked with the store reason when the store refuses the save', () => {
+      editSoItIsReadyToSave();
+      canSaveSignal.set(false);
+      saveReasonSignal.set('Una prueba no tiene clase.');
+      fixture.detectChanges();
+
+      expect(component.saveBlocker()).toEqual({ key: 'store', text: 'Una prueba no tiene clase.' });
+      expect(component.saveBarStatus()).toBe('blocked');
     });
 
     it('is blocked, with the reason, while the limits editor has changes not applied yet', () => {
