@@ -24,6 +24,16 @@ describe('GitLinkSettingsService', () => {
 
   afterEach(() => http.verify());
 
+  it('reads the switch without the global toast, the screen shows a failure beside it', () => {
+    const resource = TestBed.runInInjectionContext(() => service.settingsResource());
+    TestBed.tick();
+
+    const req = http.expectOne('/api/users/admin/settings/git-link');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({ git_link_required: true });
+    resource.destroy();
+  });
+
   it('sends git_link_required with PUT and reads the camelCased answer', () => {
     let result: unknown;
     service.update(false).subscribe(value => (result = value));

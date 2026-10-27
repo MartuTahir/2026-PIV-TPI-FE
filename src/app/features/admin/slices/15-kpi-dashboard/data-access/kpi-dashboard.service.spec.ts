@@ -185,7 +185,7 @@ describe('KpiDashboardService', () => {
 
       expect(httpService.getBlobMock).toHaveBeenCalledWith(
         '/backoffice/reports/courses/CURS-101/kpis/export',
-        { params: { format: 'PDF' } },
+        expect.objectContaining({ params: { format: 'PDF' } }),
       );
     });
 
@@ -196,8 +196,19 @@ describe('KpiDashboardService', () => {
 
       expect(httpService.getBlobMock).toHaveBeenCalledWith(
         '/backoffice/reports/platform/kpis/export',
-        { params: { format: 'XLSX' } },
+        expect.objectContaining({ params: { format: 'XLSX' } }),
       );
+    });
+
+    it('downloads without the global toast: the page words a failure, a refused one included', () => {
+      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'text/csv' })));
+
+      service.downloadKpisExport(null, 'CSV');
+
+      const options = vi.mocked(httpService.getBlobMock).mock.calls[0][1] as {
+        context?: HttpContext;
+      };
+      expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });
