@@ -1,0 +1,51 @@
+{
+  "cases": [
+    {
+      "lang": "es",
+      "width": 1365,
+      "theme": "light",
+      "cancel": true,
+      "errorAndRetry": true,
+      "tableAndCardsDeletion": true,
+      "busy": true,
+      "focus": true,
+      "axe": []
+    },
+    {
+      "lang": "es",
+      "width": 320,
+      "theme": "dark",
+      "cancel": true,
+      "errorAndRetry": true,
+      "tableAndCardsDeletion": true,
+      "busy": true,
+      "focus": true,
+      "axe": []
+    },
+    {
+      "lang": "en",
+      "width": 1365,
+      "theme": "light",
+      "cancel": true,
+      "errorAndRetry": true,
+      "tableAndCardsDeletion": true,
+      "busy": true,
+      "focus": true,
+      "axe": []
+    },
+    {
+      "lang": "en",
+      "width": 320,
+      "theme": "dark",
+      "cancel": true,
+      "errorAndRetry": true,
+      "tableAndCardsDeletion": true,
+      "busy": true,
+      "focus": true,
+      "axe": []
+    }
+  ],
+  "errors": [],
+  "unknown": [],
+  "pass": true
+}

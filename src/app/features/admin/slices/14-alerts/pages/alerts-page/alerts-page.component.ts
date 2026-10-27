@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -80,6 +81,10 @@ import { ALERTS_HELP_TOPICS } from '../../help-topics';
   providers: [CourseLookupService, UserLookupService],
 })
 export class AlertsPageComponent {
+  private readonly alertsList = viewChild(ActiveAlertsListComponent);
+  readonly alertToDelete = signal<Alert | null>(null);
+  readonly isDeleteAlertOpen = signal(false);
+  readonly isDeletingAlert = signal(false);
   private readonly alertsService = inject(AlertsService);
   private readonly i18n = inject(I18nPort);
   private readonly userLookup = inject(UserLookupService);
@@ -282,6 +287,7 @@ export class AlertsPageComponent {
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.refreshVisible(), {
       isBusy: () =>
+        this.isDeletingAlert() ||
         this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
@@ -378,6 +384,39 @@ export class AlertsPageComponent {
   requestDeleteThreshold(threshold: AlertThreshold): void {
     this.thresholdToDelete.set(threshold);
     this.isDeleteModalOpen.set(true);
+  }
+
+  requestDeleteAlert(alert: Alert): void {
+    if (this.isDeletingAlert()) return;
+    this.alertToDelete.set(alert);
+    this.isDeleteAlertOpen.set(true);
+  }
+
+  cancelDeleteAlert(): void {
+    this.isDeleteAlertOpen.set(false);
+    this.alertToDelete.set(null);
+  }
+
+  confirmDeleteAlert(): void {
+    const alert = this.alertToDelete();
+    if (!alert || this.isDeletingAlert()) return;
+    this.cancelDeleteAlert();
+    this.isDeletingAlert.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertsService.deleteAlert(alert.id).subscribe({
+      next: () => {
+        this.isDeletingAlert.set(false);
+        this.alertsList()?.focusResults();
+        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
+        this.alertsResource.reload();
+        this.summaryResource.reload();
+      },
+      error: () => {
+        this.isDeletingAlert.set(false);
+        this.feedbackError.set(this.i18n.t('admin.alerts.feedback.alertDeleteFailed'));
+      },
+    });
   }
 
   cancelDeleteThreshold(): void {

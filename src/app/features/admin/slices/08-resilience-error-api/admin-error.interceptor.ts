@@ -1,4 +1,4 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 
 import { catchError, throwError } from 'rxjs';
@@ -14,6 +14,9 @@ import { toErrorApi } from './data-access/error-api.adapter';
  * each screen renders its own error state from `httpResource().error()`, so a banner would duplicate it.
  */
 const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** A mutation with its own visible error region must not also raise the shared banner. */
+export const SKIP_ADMIN_ERROR_NOTIFICATION = new HttpContextToken<boolean>(() => false);
 
 /**
  * Functional HTTP interceptor handling administration / Backoffice microservice errors.
@@ -47,7 +50,11 @@ const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', '
  * (e.g. the AI keys of a course) has no banner, so it keeps the global toast.
  */
 export const adminErrorInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!NOTIFIED_METHODS.has(req.method) || !isAdminApiRequest(req.url)) {
+  if (
+    !NOTIFIED_METHODS.has(req.method) ||
+    !isAdminApiRequest(req.url) ||
+    req.context.get(SKIP_ADMIN_ERROR_NOTIFICATION)
+  ) {
     return next(req);
   }
 

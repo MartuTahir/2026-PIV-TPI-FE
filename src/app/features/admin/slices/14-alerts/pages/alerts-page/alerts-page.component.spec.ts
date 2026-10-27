@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -91,6 +91,7 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
+  deleteAlert = (_id: string): Observable<void> => of(undefined);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 
   /** Students of the course picked in the manual alert drawer. */
@@ -172,6 +173,50 @@ class AlertsServiceStub {
 describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
+
+  it('deletes only after confirmation, blocks duplicates, and refreshes the window and counters', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const response = new Subject<void>();
+    const remove = vi.spyOn(service, 'deleteAlert').mockReturnValue(response);
+    const alert = service.alertsResource().value()?.[0];
+    expect(alert).toBeDefined();
+    component.requestDeleteAlert(alert!);
+    expect(remove).not.toHaveBeenCalled();
+    component.cancelDeleteAlert();
+    component.confirmDeleteAlert();
+    expect(remove).not.toHaveBeenCalled();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(true);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('al-1');
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    response.next();
+    response.complete();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+  });
+
+  it('keeps the list on a deletion error and allows another attempt', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi
+      .spyOn(service, 'deleteAlert')
+      .mockReturnValue(throwError(() => new Error('private server detail')));
+    const alert = service.alertsResource().value()?.[0];
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(component.feedbackError()).toBe('No pudimos eliminar la alerta. Intentá de nuevo.');
+    expect(service.alertReloads).toBe(0);
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({

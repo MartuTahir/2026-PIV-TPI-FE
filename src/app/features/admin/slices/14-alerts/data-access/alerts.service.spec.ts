@@ -30,6 +30,7 @@ import {
   ManualAlertRequest,
 } from './alerts.models';
 import { AlertsService } from './alerts.service';
+import { SKIP_ADMIN_ERROR_NOTIFICATION } from '../../08-resilience-error-api';
 
 interface CapturedCall {
   method: 'POST' | 'PUT' | 'DELETE';
@@ -85,6 +86,15 @@ describe('AlertsService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('deletes only the selected alert and leaves error feedback to the page', () => {
+    service.deleteAlert('alert/one').subscribe();
+    const call = httpStub.capturedCalls[0];
+    expect(call.method).toBe('DELETE');
+    expect(call.endpoint).toBe(`${ALERTS_ENDPOINT}/alert%2Fone`);
+    expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
   });
 
   describe('thresholdsResource', () => {

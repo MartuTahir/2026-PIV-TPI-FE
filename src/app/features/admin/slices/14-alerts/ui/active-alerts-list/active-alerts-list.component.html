@@ -118,6 +118,20 @@
           </div>
 
           <div class="alert-footer">
+            <generic-tooltip [text]="'admin.alerts.list.delete' | t">
+              <generic-button
+                class="delete-alert-button"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                destructive
+                [ariaLabel]="deleteLabel(alert)"
+                [disabled]="deleting()"
+                (click)="delete.emit(alert)"
+              >
+                <generic-icon name="trash" />
+              </generic-button>
+            </generic-tooltip>
             @if (alert.notifiedAt) {
               <generic-button variant="ghost" size="sm" class="notified-button" [disabled]="true">
                 {{ notifiedLabel(alert) }}
@@ -150,6 +164,25 @@
     <ng-template genericTableCell="status" let-row>
       @if (alertOf(row); as alert) {
         <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.status }}</generic-badge>
+      }
+    </ng-template>
+    <!-- ui-review: the requested direct trash action must remain visible instead of an ellipsis menu. -->
+    <ng-template genericTableCell="actions" let-row>
+      @if (alertOf(row); as alert) {
+        <generic-tooltip [text]="'admin.alerts.list.delete' | t">
+          <generic-button
+            class="delete-alert-button"
+            variant="ghost"
+            size="sm"
+            iconOnly
+            destructive
+            [ariaLabel]="deleteLabel(alert)"
+            [disabled]="deleting()"
+            (click)="delete.emit(alert)"
+          >
+            <generic-icon name="trash" />
+          </generic-button>
+        </generic-tooltip>
       }
     </ng-template>
     <ng-template genericTableCell="notification" let-row>
