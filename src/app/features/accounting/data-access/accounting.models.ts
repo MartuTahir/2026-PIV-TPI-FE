@@ -154,7 +154,10 @@ export interface CourseRef {
 /** Accounting and progress of the student inside a single course. */
 export interface CourseAccounting extends CourseRef {
   level: number;
+  /** Coins the student can spend now (`availableBalance`). */
   coins: number;
+  /** Coins held by open auction bids or purchases in progress (`reservedBalance`). */
+  reservedCoins: number;
   lives: number;
   maxLives: number;
   /** XP the student has accumulated in this course (Roadmap `xpTotal`). */

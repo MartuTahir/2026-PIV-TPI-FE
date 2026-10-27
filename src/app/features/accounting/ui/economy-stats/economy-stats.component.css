@@ -47,6 +47,11 @@
   --cf: var(--accent-gold-fill);
 }
 
+.reserved {
+  --c: var(--accent-gold);
+  --cf: var(--accent-gold-fill);
+}
+
 .xp {
   --c: var(--accent-primary);
   --cf: var(--accent-primary-fill);
@@ -67,6 +72,12 @@
   border-radius: var(--radius-control);
 }
 
+/* Coins held by auction bids cannot be spent: their icon is gray, the amount stays gold. */
+.reserved .res-ico {
+  --c: var(--text-muted);
+  --cf: var(--text-muted);
+}
+
 .res-top {
   display: flex;
   flex-wrap: wrap;
@@ -80,7 +91,8 @@
  * The filter link sits on the right, centered in the cell and out of the flow, so the name and
  * the value stay as tall as the icon beside them.
  */
-.res-top generic-button {
+.res-top generic-button,
+.res-top a {
   position: absolute;
   top: 50%;
   right: var(--space-4);

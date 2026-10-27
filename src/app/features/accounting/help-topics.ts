@@ -7,7 +7,10 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  */
 export const ACCOUNTING_HELP_TOPICS: Readonly<
-  Record<'coins' | 'lives' | 'movements' | 'items' | 'available' | 'equip' | 'itemUse', HelpTopic>
+  Record<
+    'coins' | 'auctionCoins' | 'lives' | 'movements' | 'items' | 'available' | 'equip' | 'itemUse',
+    HelpTopic
+  >
 > = {
   coins: {
     id: 'coins',
@@ -17,6 +20,11 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
       'accounting.help.coins.step2',
       'accounting.help.coins.step3',
     ],
+  },
+  auctionCoins: {
+    id: 'auctionCoins',
+    titleKey: 'accounting.help.auctionCoins.title',
+    stepKeys: ['accounting.help.auctionCoins.step1', 'accounting.help.auctionCoins.step2'],
   },
   lives: {
     id: 'lives',
