@@ -20,7 +20,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { ProgrammingLanguage } from '../../practical-challenges/data-access/practical-challenges.models';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -72,14 +71,6 @@ export class ChallengeDefinitionCardComponent {
 
   readonly offersFrontendChoices = computed(() =>
     this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
-  );
-
-  /**
-   * Whether the modality is asked. SQL has a single modality, the query, and the kind of task is
-   * picked in the SQL setup, so its field would only repeat it.
-   */
-  readonly asksModality = computed(
-    () => this.programmingLanguage() !== String(ProgrammingLanguage.Sql),
   );
 
   readonly frontendOptions = computed(() => {

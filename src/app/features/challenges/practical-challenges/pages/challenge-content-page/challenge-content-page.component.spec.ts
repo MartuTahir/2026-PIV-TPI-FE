@@ -1772,6 +1772,30 @@ describe('ChallengeContentPageComponent', () => {
     expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('src/index.js');
   });
 
+  it('authors an SQL inline challenge on its starter script', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.CodeCompletion,
+      language: 'SQL',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isInline()).toBe(true);
+    expect(fixture.componentInstance.isSql()).toBe(false);
+    fixture.componentInstance.onInlineSource('SELECT /*@blank id=col@*/ FROM t;');
+
+    const draft = fixture.componentInstance.draft();
+    expect(draft.find(file => file.path === 'starter.sql')?.content).toBe(
+      'SELECT /*@blank id=col@*/ FROM t;',
+    );
+    const key = draft.find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('starter.sql');
+  });
+
   it('adopts the refs of the template at seeding and those of the repository after a save', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({

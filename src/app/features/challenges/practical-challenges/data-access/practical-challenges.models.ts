@@ -351,16 +351,17 @@ export const isSupportedModality = (value: string | null | undefined): value is 
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
 
 /**
- * Practical types a professor can create in a language: the workspace ones, then bug hunting and
- * code completion, which are solved in the browser and offered in every language that authors
- * algorithms (all of them but SQL).
+ * Practical types a professor can create in a language: the ones of {@link creatableTypesFor},
+ * then bug hunting and code completion, which are solved in the browser, never run, and so offered
+ * in every language, SQL included.
  * @param language programming language picked for the challenge
- * @returns the creatable types, algorithms first
+ * @returns the creatable types, algorithms (or the SQL query) first
  */
-export const creatablePracticalTypes = (language: string): readonly ChallengeType[] =>
-  language === String(ProgrammingLanguage.Sql)
-    ? creatableTypesFor(language)
-    : [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion];
+export const creatablePracticalTypes = (language: string): readonly ChallengeType[] => [
+  ...creatableTypesFor(language),
+  ChallengeType.BugHunting,
+  ChallengeType.CodeCompletion,
+];
 
 /**
  * Indicates whether a practical type can be created in a language.

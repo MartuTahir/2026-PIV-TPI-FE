@@ -149,7 +149,7 @@ describe('Practical challenge models', () => {
     }
   });
 
-  it('offers bug fixing and refactoring only in Java, and the inline types in every language but SQL', () => {
+  it('offers bug fixing and refactoring only in Java, and the inline types in every language', () => {
     expect(creatablePracticalTypes('JAVA')).toEqual([
       ChallengeType.AlgorithmsWithAutomaticTests,
       ChallengeType.BugFixing,
@@ -163,11 +163,16 @@ describe('Practical challenge models', () => {
       ChallengeType.BugHunting,
       ChallengeType.CodeCompletion,
     ]);
-    expect(creatablePracticalTypes('SQL')).toEqual([ChallengeType.SqlQuery]);
+    expect(creatablePracticalTypes('SQL')).toEqual([
+      ChallengeType.SqlQuery,
+      ChallengeType.BugHunting,
+      ChallengeType.CodeCompletion,
+    ]);
     expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVA')).toBe(true);
     expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVASCRIPT')).toBe(true);
     expect(isCreatablePracticalType(ChallengeType.CodeCompletion, 'CSHARP')).toBe(true);
-    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'SQL')).toBe(false);
+    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'SQL')).toBe(true);
+    expect(isCreatablePracticalType(ChallengeType.AlgorithmsWithAutomaticTests, 'SQL')).toBe(false);
     expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVA')).toBe(true);
     expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVASCRIPT')).toBe(false);
     expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVA')).toBe(true);

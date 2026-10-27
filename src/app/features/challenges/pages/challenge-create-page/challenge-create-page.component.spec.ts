@@ -1798,7 +1798,11 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'SQL']);
     component.programmingLanguage.set('SQL');
     fixture.detectChanges();
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'SQL_QUERY',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
     fillRequired();
     expect(component.practicalConfigurationValid()).toBe(true);
