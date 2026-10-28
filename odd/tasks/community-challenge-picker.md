@@ -39,7 +39,7 @@ students and professors, and show the linked challenge in the thread.
 
 ## Tasks
 - [x] T1 Data access: `CohortChallengesService` (+ model) calling `/roadmap/courses/{id}/challenges` through `HttpGenericService`, unwrap `ApiResponse`; spec first. Route: delegated writer.
-- [ ] T2 Editor page: `challengesList` from the cohort list; staff all, student crossed with COMPLETED attempts; no UUID labels; loading / error (403, 503) / empty states; route-provided challenge handled without leaking the UUID. Specs first. Route: delegated writer.
+- [x] T2 Editor page: `challengesList` from the cohort list; staff all, student crossed with COMPLETED attempts; no UUID labels; loading / error (403, 503) / empty states; route-provided challenge handled without leaking the UUID. Specs first. Route: delegated writer.
 - [ ] T3 Post editor UI: remove the manual UUID input, toggles and `challengeHint`; empty-state for students; adjust inputs; specs first. Route: delegated writer.
 - [ ] T4 Thread block: "Resolución de: <title>" (link for staff, text for students, neutral text when title is null/unknown), fetched for `CHALLENGE_RESOLUTION` posts. Specs first. Route: delegated writer.
 - [ ] T5 i18n es/en: new keys, reword `challengesFailure`/`challengesLoading`, delete obsolete keys (`challengeLabel`, `challengePlaceholder`, `challengeHint`, `challengeManualToggle`, `challengeListToggle`). Route: delegated writer (with T2-T4).
@@ -59,3 +59,10 @@ Mapping by one read-only explorer (done, handoff in session). Writer trigger fir
 - RED (stub returning `of([])`): `Error: Expected one matching request for criteria "Match URL: /api/roadmap/courses/cohort-1/challenges", found none.` (3 failed).
 - GREEN: `Test Files 1 passed (1) / Tests 3 passed (3)` with `npx ng test --no-watch --include src/app/features/community/data-access/cohort-challenges.service.spec.ts`.
 
+
+### T2
+- Staff notion on the editor page: cohort role from the community store (`store.me().cohortRole` in PROFESSOR/ADMIN/GESTOR), the same notion the thread page uses for `isStaff`.
+- RED (compile stubs for the new members, old list logic): `9 failed | 26 passed (35)`, e.g. `AssertionError: expected [ 'chal-1', 'chal-2' ] to deeply equal [ 'chal-1', 'chal-2', 'chal-3', …(1) ]` and `expected 'chal-999' to be ''`.
+- GREEN: `npx ng test --no-watch --include 'src/app/features/community/pages/post-editor-page/*.spec.ts' --include 'src/app/features/community/ui/post-editor/*.spec.ts'` -> `Test Files 2 passed (2) / Tests 67 passed (67)`.
+- The editor inputs/outputs were renamed (`attemptsLoading`/`attemptsFailed`/`retryAttempts` -> `challengesLoading`/`challengesFailed`/`retryChallenges`) because they now cover the cohort list too.
+- pt.json is outside the allowed edit surfaces; the new/removed keys need the matching pt.json change (dictionaries.spec checks es/en/pt parity). Reported to the parent.

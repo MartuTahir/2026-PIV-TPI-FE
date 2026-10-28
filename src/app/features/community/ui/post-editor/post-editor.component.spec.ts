@@ -541,9 +541,9 @@ describe('PostEditorComponent', () => {
 
   it('keeps manual challenge entry available when completed attempts cannot be loaded', () => {
     const retry = vi.fn();
-    component.retryAttempts.subscribe(retry);
+    component.retryChallenges.subscribe(retry);
     component.onTypeChange('CHALLENGE_RESOLUTION');
-    fixture.componentRef.setInput('attemptsFailed', true);
+    fixture.componentRef.setInput('challengesFailed', true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const callout = host.querySelector('generic-callout[tone="warning"]');

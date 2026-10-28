@@ -62,11 +62,11 @@
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
     @if (isResolution()) {
       <div class="field-group">
-        @if (attemptsLoading()) {
+        @if (challengesLoading()) {
           <p class="suggestions-hint" role="status">
             {{ 'community.postEditor.challengesLoading' | t }}
           </p>
-        } @else if (attemptsFailed()) {
+        } @else if (challengesFailed()) {
           <generic-callout tone="warning">
             {{ 'community.postEditor.challengesFailure' | t }}
             <button
@@ -75,7 +75,7 @@
               variant="ghost"
               size="sm"
               [disabled]="isFormDisabled()"
-              (click)="retryAttempts.emit()"
+              (click)="retryChallenges.emit()"
             >
               {{ 'community.questionEditor.retry' | t }}
             </button>
