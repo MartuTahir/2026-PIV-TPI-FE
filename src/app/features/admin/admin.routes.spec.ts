@@ -371,7 +371,7 @@ describe('ADMIN_ROUTES', () => {
     // llm-service asks the human ADMIN role on templates, whatever the pack holds.
     for (const path of ['llm/golden-set/rubric-templates']) {
       it(`sends a GESTOR holding the calibration codes away from "${path}"`, () => {
-        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric.read']);
+        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric-template.read']);
 
         const [result] = runCanMatch(path);
 
@@ -382,10 +382,7 @@ describe('ADMIN_ROUTES', () => {
 
     for (const path of ['legal/terms']) {
       it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
-        signInWithPermissions(
-          ['GESTOR'],
-          ['users.legal-terms.read', 'users.legal-terms.write'],
-        );
+        signInWithPermissions(['GESTOR'], ['users.legal-terms.read', 'users.legal-terms.write']);
 
         const [result] = runCanMatch(path);
 

@@ -121,7 +121,7 @@ export class GoldenSetRunsPageComponent {
   private readonly permissions = inject(PermissionsService);
 
   /**
-   * Starting a run asks `llm.calibration.write` and the human ADMIN role (`requireHumanAdmin`):
+   * Starting a run asks `llm.calibration-admin.write` and the human ADMIN role (`requireHumanAdmin`):
    * a PROFESSOR or GESTOR who reads the runs would only get 403, so they get no button.
    */
   readonly canStart = computed(() => this.permissions.can('startInstitutionalCalibration'));

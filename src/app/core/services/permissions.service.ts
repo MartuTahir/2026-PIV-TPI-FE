@@ -115,8 +115,8 @@ const RULES = {
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
   /**
-   * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
-   * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
+   * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric-template.read` to list,
+   * `llm.rubric-template.write` to change). The service also asks the human ADMIN role, so both must hold.
    */
   viewAiRubricTemplates: ['ADMIN'],
   /**
@@ -129,7 +129,7 @@ const RULES = {
   manageAiModels: ['ADMIN'],
   manageAiFunds: ['ADMIN'],
   /**
-   * Starting an institutional calibration run: `llm.calibration.write` plus the human ADMIN role
+   * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
   startInstitutionalCalibration: ['ADMIN'],
@@ -286,7 +286,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
   editGlobalConfig: ['backoffice.org-reports.read'],
-  viewAiRubricTemplates: ['llm.rubric.read', 'llm.rubric.write'],
+  viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
@@ -325,7 +325,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
   requestWhitelist: ['users.whitelist-requests.write'],
-  managePersonalAiKeys: ['llm.provider-credential.write'],
+  managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
@@ -361,7 +361,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
-  startInstitutionalCalibration: ['llm.calibration.write'],
+  startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badge.read'],
   readGoalContributors: ['market.goal-contributors.read'],
   viewUserStats: ['users.stats.read'],
