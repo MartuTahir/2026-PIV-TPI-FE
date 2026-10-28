@@ -64,6 +64,8 @@ export class Archipelago3dService {
   private camera!: THREE.PerspectiveCamera;
   private renderer!: THREE.WebGLRenderer;
   private animId = 0;
+  private initFrameId = 0;
+  private initResolve?: () => void;
   private running = false;
   private callbacks?: ArchipelagoCallbacks;
 
@@ -244,9 +246,14 @@ export class Archipelago3dService {
     sections: ArchipelagoSection[],
     callbacks: ArchipelagoCallbacks,
     initialUnitId?: string,
-  ): void {
+  ): Promise<void> {
+    this.initResolve?.();
+    this.initResolve = undefined;
+    cancelAnimationFrame(this.initFrameId);
     this.sceneGen++;
     this.buildGen++;
+    this.running = false;
+    cancelAnimationFrame(this.animId);
     try {
       this.reducedMotion =
         typeof window !== 'undefined' &&
@@ -343,32 +350,65 @@ export class Archipelago3dService {
     // 7. Construction of mini-islands formed by clusters of HEXAGONS (with a pier)
     this.buildHexClusterIslands(sections);
 
-    // 7.1 Compute the crystalline coastal gradient of the sea basin according to the islands
-    this.updateOceanBaseCoastalColors();
+    // Show the board and islands first. Route markers, shadows, the boat, wildlife and
+    // their shaders are added on a later frame so the first usable map is not held back
+    // by details that can arrive progressively.
+    const renderer = this.renderer;
+    const scene = this.scene;
+    const camera = this.camera;
+    const sceneGen = this.sceneGen;
+    return new Promise<void>((resolve, reject) => {
+      this.initResolve = resolve;
+      this.initFrameId = requestAnimationFrame(() => {
+        if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+          resolve();
+          return;
+        }
+        try {
+          renderer.render(scene, camera);
+          this.initFrameId = requestAnimationFrame(() => {
+            if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+              resolve();
+              return;
+            }
+            try {
+              this.finishInitialization(sections, initialUnitId, renderer, scene, camera, sceneGen);
+              this.initResolve = undefined;
+              resolve();
+            } catch (error: unknown) {
+              this.initResolve = undefined;
+              reject(error instanceof Error ? error : new Error(String(error)));
+            }
+          });
+        } catch (error: unknown) {
+          this.initResolve = undefined;
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    });
+  }
 
-    // 8. Dotted nautical treasure route
+  /** Adds navigation and decoration after the first board frame is already on screen. */
+  private finishInitialization(
+    sections: ArchipelagoSection[],
+    initialUnitId: string | undefined,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    sceneGen: number,
+  ): void {
     this.routesGroup = new THREE.Group();
     this.scene.add(this.routesGroup);
+    this.updateOceanBaseCoastalColors();
     this.setupTreasureRoutes();
-
-    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
-    // the ones whose unit is still locked.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
     this.buildIslandFog(sections);
-
-    // 9. Navigable 3D boat (ship-large.glb)
     this.setupBoat();
-
-    // 10. Procedural marine and aerial fauna
     this.setupWildlife();
-
-    // Listeners
     this.setupEvents();
 
-    // Position the little docked boat on the starting island
     const targetIsland = this.islands.find(isl => isl.id === initialUnitId) ?? this.islands[0];
-
     if (targetIsland) {
       this.currentDockedId = targetIsland.id;
       this.boatPos.set(targetIsland.dockX, 0.44, targetIsland.dockZ);
@@ -378,8 +418,19 @@ export class Archipelago3dService {
       this.isSailing = false;
     }
 
-    this.running = true;
-    this.ngZone.runOutsideAngular(() => this.loop(0));
+    // Precompile the remaining programs asynchronously, then start animation. If the
+    // browser lacks KHR_parallel_shader_compile, Three.js still waits without blocking
+    // the already-visible first frame.
+    void renderer
+      .compileAsync(scene, camera)
+      .catch(error => {
+        this.logger.warn('Archipelago shader precompilation failed; rendering anyway', error);
+      })
+      .finally(() => {
+        if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
+        this.running = true;
+        this.ngZone.runOutsideAngular(() => this.loop(0));
+      });
   }
 
   // -------------------------------------------------------------
@@ -4183,7 +4234,10 @@ export class Archipelago3dService {
     this.running = false;
     this.selectedSectionId = null;
     this.sceneGen++;
+    cancelAnimationFrame(this.initFrameId);
     cancelAnimationFrame(this.animId);
+    this.initResolve?.();
+    this.initResolve = undefined;
 
     // The ring goes with the scene; its callbacks never run after a teardown.
     this.unlockCelebration = null;
