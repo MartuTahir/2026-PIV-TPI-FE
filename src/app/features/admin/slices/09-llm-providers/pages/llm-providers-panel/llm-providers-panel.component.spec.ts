@@ -7,6 +7,7 @@ import { it, vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -50,12 +51,15 @@ describe('LlmProvidersPanelComponent', () => {
   let status: FakeResource<SecretStoreStatus | undefined>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let granted: ReadonlySet<string>;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
     list: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
     language: 'en' | 'es' = 'es',
+    capabilities: readonly string[] = ['manageAiProviders', 'manageAiFunds'],
   ): HTMLElement {
+    granted = new Set(capabilities);
     navigation = new Subject<RouterEvent>();
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
@@ -83,6 +87,7 @@ describe('LlmProvidersPanelComponent', () => {
         { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
+        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
         { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
@@ -111,6 +116,21 @@ describe('LlmProvidersPanelComponent', () => {
 
     expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('fake');
     expect(panel.addableProtocols().length).toBe(PROTOCOLS.length);
+  });
+
+  it('theGlobalProvidersAreReadOnlyWithoutThePlatformWriteCodes', () => {
+    const host = render(GLOBAL_SCOPE, [GROQ_CARD], 'es', []);
+
+    expect(panel.canEdit()).toBe(false);
+    expect(panel.canEditFunds()).toBe(false);
+    expect(host.textContent).not.toContain('Agregar proveedor');
+  });
+
+  it('courseKeysStayEditableWhateverTheGlobalWriteCodes', () => {
+    render({ kind: 'course', courseId: 'c-1' }, [GROQ_CARD], 'es', []);
+
+    expect(panel.canEdit()).toBe(true);
+    expect(panel.canEditFunds()).toBe(true);
   });
 
   it('personalKeysDoNotOfferTheLocalEmbeddingsProtocol', () => {

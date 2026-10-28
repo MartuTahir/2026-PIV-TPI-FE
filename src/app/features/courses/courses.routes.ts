@@ -7,6 +7,7 @@ import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
+import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
@@ -61,6 +62,7 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: 'surveys',
+    canMatch: [permissionGuard('respondSurveys')],
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
         m => m.SurveyListPageComponent,
@@ -161,6 +163,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general',
         title: titleOf('courses.nav.general'),
+        // A member without content permission (an ADMIN) lands on the participants instead.
+        canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
       },
@@ -237,6 +241,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'sections/:sectionId',
+        canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         loadComponent: () =>
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
             m => m.CohortSectionDetailPageComponent,
@@ -288,7 +293,10 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'attendance',
         title: titleOf('courses.routes.attendance.title'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [
+          cohortProfessorGuard,
+          cohortCapabilityGuard('readCourseAttendance', 'participants'),
+        ],
         loadComponent: () =>
           import('./pages/attendance/attendance-layout-page/attendance-layout-page.component').then(
             m => m.AttendanceLayoutPageComponent,
@@ -547,7 +555,10 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+        ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
             m => m.CohortParametersPageComponent,

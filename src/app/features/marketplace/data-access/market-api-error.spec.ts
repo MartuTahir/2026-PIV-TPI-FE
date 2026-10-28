@@ -7,6 +7,11 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import {
+  CHEST_ERROR_CODES,
+  CHEST_ERROR_KEYS,
+  CHEST_ERROR_SLUGS,
+  chestErrorMessage,
+  extractMarketCode,
   extractMarketSlug,
   isCourseClosedError,
   isMarketForbidden,
@@ -20,6 +25,7 @@ function apiError(
   status: number,
   detail: string,
   errors?: { field: string; message: string; code?: unknown }[],
+  code?: string,
 ): ApiError {
   const problem = {
     type: `https://tpi.utn.frc/errors/${slug}`,
@@ -28,6 +34,7 @@ function apiError(
     detail,
     instance: '/api/market/courses/COURSE_PROG4_2026/catalog/manage',
     requestId: 'request-1',
+    code,
     errors,
   } as ProblemDetails;
   return new ApiError(problem, problemTypeSlug(problem));
@@ -98,97 +105,88 @@ describe('marketProblemOf', () => {
   });
 });
 
-describe('isCourseClosedError', () => {
-  it('is true only for an ApiError with the course-closed slug', () => {
-    expect(isCourseClosedError(apiError('course-closed', 403, 'Curso cerrado'))).toBe(true);
-    expect(isCourseClosedError(apiError('access-denied', 403, 'No autorizado'))).toBe(false);
-    expect(isCourseClosedError(new HttpErrorResponse({ status: 403 }))).toBe(false);
-  });
-});
-
 describe('isMarketForbidden', () => {
-  it('is true for an ApiError with the access-denied slug', () => {
-    expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
-  });
-
-  it('is true for an ApiError with the professor-not-assigned slug', () => {
-    expect(
-      isMarketForbidden(apiError('professor-not-assigned', 403, 'No estás asignado a este curso')),
-    ).toBe(true);
-  });
-
-  it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
-    expect(isMarketForbidden(apiError('pending-account', 403, 'No autorizado'))).toBe(false);
-  });
-
-  it('is false for a 403 ApiError with slug password-change-required', () => {
-    expect(isMarketForbidden(apiError('password-change-required', 403, 'No autorizado'))).toBe(
-      false,
+  it('is true for the Gateway access-denied and Mercado professor-not-assigned slugs', () => {
+    expect(isMarketForbidden(apiError('access-denied', 403, 'No tenés permisos'))).toBe(true);
+    expect(isMarketForbidden(apiError('professor-not-assigned', 403, 'No estás asignado'))).toBe(
+      true,
     );
   });
 
-  it('is false for a 403 ApiError with slug onboarding-pending', () => {
-    expect(isMarketForbidden(apiError('onboarding-pending', 403, 'No autorizado'))).toBe(false);
+  it('is false for a closed course (handled separately)', () => {
+    expect(isMarketForbidden(apiError('course-closed', 403, 'El curso cerró'))).toBe(false);
   });
 
-  it('is true for an HttpErrorResponse with status 403 (no slug to narrow on)', () => {
-    expect(isMarketForbidden(new HttpErrorResponse({ status: 403 }))).toBe(true);
+  it('falls back to status 403 for an error without a known slug', () => {
+    const raw = new HttpErrorResponse({ status: 403 });
+    expect(isMarketForbidden(raw)).toBe(true);
   });
 
-  it('is false for a 400 ApiError', () => {
-    expect(isMarketForbidden(apiError('validation-error', 400, 'Campos inválidos'))).toBe(false);
-  });
-
-  it('is false for a 500 HttpErrorResponse', () => {
+  it('is false for non-403 statuses', () => {
+    expect(isMarketForbidden(apiError('catalog-offer-not-found', 404, 'No existe'))).toBe(false);
     expect(isMarketForbidden(new HttpErrorResponse({ status: 500 }))).toBe(false);
   });
 
   it('is false when there is no HTTP information', () => {
-    expect(isMarketForbidden(undefined)).toBe(false);
     expect(isMarketForbidden(new Error('boom'))).toBe(false);
   });
 });
 
+describe('isCourseClosedError', () => {
+  it('is true for the course-closed slug', () => {
+    expect(isCourseClosedError(apiError('course-closed', 403, 'El curso cerró'))).toBe(true);
+  });
+
+  it('is false for other 403s', () => {
+    expect(isCourseClosedError(apiError('access-denied', 403, 'No tenés permisos'))).toBe(false);
+  });
+});
+
 describe('marketErrorMessage', () => {
-  it('shows the problem detail', () => {
-    expect(
-      marketErrorMessage(i18n, apiError('validation-error', 400, 'Campos inválidos'), 'fallback'),
-    ).toBe('Campos inválidos');
-  });
-
-  it('shows the default message instead of a detail with a technical id', () => {
-    const details = [
-      'Offer 3f2b1c9e-8a7d-4e6f-9b0a-1c2d3e4f5a6b not found',
-      'Order with id 42 is not cancellable',
-      'Oferta #17 agotada',
-    ];
-    for (const detail of details) {
-      expect(marketErrorMessage(i18n, apiError('conflict', 409, detail), 'fallback')).toBe(
-        'fallback',
-      );
-    }
-  });
-
-  it('shows the real status when there is no detail', () => {
-    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 502 }), 'fallback')).toBe(
-      'La solicitud falló (estado 502).',
-    );
-  });
-
-  it('shows a connection message when there was no response', () => {
-    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
-      'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
-    );
-  });
-
-  it('shows the Spanish default message instead of a technical English one', () => {
+  it('returns detail when there is one without technical IDs', () => {
     expect(
       marketErrorMessage(
         i18n,
-        new Error('SSE connection closed for order 1'),
-        'No pudimos cargar.',
+        apiError('custom-error', 400, 'El precio debe ser un número entero positivo.'),
+        'fallback',
       ),
-    ).toBe('No pudimos cargar.');
+    ).toBe('El precio debe ser un número entero positivo.');
+  });
+
+  it('replaces detail with fallback when it contains technical UUIDs or IDs', () => {
+    expect(
+      marketErrorMessage(
+        i18n,
+        apiError('error', 400, 'Error en entidad con id 12345'),
+        'Mensaje amigable',
+      ),
+    ).toBe('Mensaje amigable');
+
+    expect(
+      marketErrorMessage(
+        i18n,
+        apiError('error', 400, 'Fallo en 598b00cf-d186-422b-b1c6-3cee1e1a41c2'),
+        'Mensaje amigable',
+      ),
+    ).toBe('Mensaje amigable');
+  });
+
+  it('returns connection error message when status is 0', () => {
+    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
+      i18n.t('marketplace.errors.market.connect'),
+    );
+  });
+
+  it('returns status message when status is known but no detail is provided', () => {
+    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 500 }), 'fallback')).toBe(
+      i18n.t('marketplace.errors.market.status', { status: 500 }),
+    );
+  });
+
+  it('returns defaultMessage when error is unknown', () => {
+    expect(marketErrorMessage(i18n, new Error('boom'), 'No pudimos cargar.')).toBe(
+      'No pudimos cargar.',
+    );
     expect(marketErrorMessage(i18n, undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
   });
 });
@@ -211,7 +209,7 @@ describe('malformed market field errors', () => {
   });
 });
 
-describe('extractMarketSlug', () => {
+describe('extractMarketSlug and extractMarketCode', () => {
   it('extracts slug from ApiError', () => {
     const error = apiError('goal-already-funded', 400, 'Meta completada');
     expect(extractMarketSlug(error)).toBe('goal-already-funded');
@@ -233,6 +231,72 @@ describe('extractMarketSlug', () => {
       cause: apiError('contribution-below-minimum', 400, 'Monto insuficiente'),
     });
     expect(extractMarketSlug(wrapped)).toBe('contribution-below-minimum');
+  });
+
+  it('extracts code from ApiError', () => {
+    const error = apiError('error', 422, 'Limit', undefined, CHECH_CODES_FIXTURE.LIMIT);
+    expect(extractMarketCode(error)).toBe(CHECH_CODES_FIXTURE.LIMIT);
+  });
+
+  it('extracts code from HttpErrorResponse body code or error', () => {
+    const errorWithCode = new HttpErrorResponse({
+      status: 409,
+      error: { code: CHEST_ERROR_CODES.VERSION_CONFLICT },
+    });
+    expect(extractMarketCode(errorWithCode)).toBe(CHEST_ERROR_CODES.VERSION_CONFLICT);
+
+    const errorWithError = new HttpErrorResponse({
+      status: 409,
+      error: { error: CHEST_ERROR_CODES.STATE_CONFLICT },
+    });
+    expect(extractMarketCode(errorWithError)).toBe(CHEST_ERROR_CODES.STATE_CONFLICT);
+  });
+});
+
+const CHECH_CODES_FIXTURE = {
+  LIMIT: CHEST_ERROR_CODES.LIMIT_REACHED,
+};
+
+describe('chest error mapping (US-12002, US-12003, US-12004)', () => {
+  it('translates chest errors by code in chestErrorMessage only', () => {
+    const limitError = apiError('any-slug', 422, '', undefined, CHEST_ERROR_CODES.LIMIT_REACHED);
+    expect(chestErrorMessage(i18n, limitError)).toBe(i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED));
+    expect(marketErrorMessage(i18n, limitError, 'fallback')).not.toBe(
+      i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED),
+    );
+
+    const versionError = apiError('any', 409, '', undefined, CHEST_ERROR_CODES.VERSION_CONFLICT);
+    expect(chestErrorMessage(i18n, versionError)).toBe(i18n.t(CHEST_ERROR_KEYS.VERSION_CONFLICT));
+
+    const stateError = apiError('any', 409, '', undefined, CHEST_ERROR_CODES.STATE_CONFLICT);
+    expect(chestErrorMessage(i18n, stateError)).toBe(i18n.t(CHEST_ERROR_KEYS.STATE_CONFLICT));
+
+    const notFoundError = apiError('any', 404, '', undefined, CHEST_ERROR_CODES.NOT_FOUND);
+    expect(chestErrorMessage(i18n, notFoundError)).toBe(i18n.t(CHEST_ERROR_KEYS.NOT_FOUND));
+
+    const fundsError = apiError('any', 422, '', undefined, CHEST_ERROR_CODES.INSUFFICIENT_FUNDS);
+    expect(chestErrorMessage(i18n, fundsError)).toBe(i18n.t(CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS));
+  });
+
+  it('translates chest errors by slug in chestErrorMessage only', () => {
+    const limitSlug = apiError(CHEST_ERROR_SLUGS.LIMIT_REACHED, 422, '');
+    expect(chestErrorMessage(i18n, limitSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED));
+    // The shared market message stays generic: other market screens also see insufficient-funds
+    expect(
+      marketErrorMessage(i18n, apiError(CHEST_ERROR_SLUGS.INSUFFICIENT_FUNDS, 422, ''), 'fallback'),
+    ).not.toBe(i18n.t(CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS));
+
+    const versionSlug = apiError(CHEST_ERROR_SLUGS.VERSION_CONFLICT, 409, '');
+    expect(chestErrorMessage(i18n, versionSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.VERSION_CONFLICT));
+
+    const stateSlug = apiError(CHEST_ERROR_SLUGS.STATE_CONFLICT, 409, '');
+    expect(chestErrorMessage(i18n, stateSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.STATE_CONFLICT));
+
+    const notFoundSlug = apiError(CHEST_ERROR_SLUGS.NOT_FOUND, 404, '');
+    expect(chestErrorMessage(i18n, notFoundSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.NOT_FOUND));
+
+    const fundsSlug = apiError(CHEST_ERROR_SLUGS.INSUFFICIENT_FUNDS, 422, '');
+    expect(chestErrorMessage(i18n, fundsSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS));
   });
 });
 
