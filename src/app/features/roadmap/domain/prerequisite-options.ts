@@ -151,20 +151,35 @@ export function optionNameOf(options: PrerequisiteOptions, elementId: string): s
   return options.elements.find(element => element.id === elementId)?.name ?? elementId;
 }
 
-/** Ids the rule may name: every offered element, sections included. */
-export function optionIdsOf(options: PrerequisiteOptions): Set<string> {
-  return new Set(options.elements.map(element => element.id));
+/** A kind-qualified identity; node and section ids can coincide. */
+export interface PrerequisiteReference {
+  readonly id: string;
+  readonly kind: PrerequisiteOptionKind;
 }
 
-/** Whether the rule names a section, i.e. only the tree form can say it. */
+/** Offered identities. The legacy overload preserves callers still using untyped draft ids. */
+export function optionIdsOf(options: PrerequisiteOptions): Set<string>;
+export function optionIdsOf(options: PrerequisiteOptions, typed: true): PrerequisiteReference[];
+export function optionIdsOf(
+  options: PrerequisiteOptions,
+  typed?: true,
+): Set<string> | PrerequisiteReference[] {
+  return typed
+    ? options.elements.map(({ id, kind }) => ({ id, kind }))
+    : new Set(options.elements.map(element => element.id));
+}
+
+/** Whether the rule names a section. Typed identities do not confuse a node with the same id. */
 export function ruleNamesSection(
   options: PrerequisiteOptions,
-  elementIds: readonly string[],
+  elements: readonly (string | PrerequisiteReference)[],
 ): boolean {
   const sections = new Set(
     options.elements.filter(element => element.kind === 'section').map(element => element.id),
   );
-  return elementIds.some(id => sections.has(id));
+  return elements.some(element =>
+    typeof element === 'string' ? sections.has(element) : element.kind === 'section',
+  );
 }
 
 /** A prerequisite saved on the node: the rule tree when it has one, its edges otherwise. */

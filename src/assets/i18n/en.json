@@ -32265,7 +32265,19 @@
     },
     "inspector": {
       "open": "Inspector",
-      "close": "Hide the inspector"
+      "close": "Hide the inspector",
+      "pick": "Pick prerequisites on the map",
+      "pickInstructions": "Select prerequisites on the map. Enter confirms and Esc cancels.",
+      "prerequisites": "Prerequisites",
+      "dependents": "Dependents",
+      "empty": "No connections.",
+      "node": "Node",
+      "section": "Section",
+      "removeAria": "Remove connection with {{ name }}",
+      "remove": "Remove",
+      "confirm": "Remove the connection with {{ name }}?",
+      "confirmAria": "Confirm removing the connection with {{ name }}",
+      "cancel": "Cancel"
     },
     "unlock": {
       "stateLabel": "Status",

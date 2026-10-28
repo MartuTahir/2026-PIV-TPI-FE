@@ -214,3 +214,21 @@ describe('mixed prerequisite options', () => {
     );
   });
 });
+
+describe('typed prerequisite identities', () => {
+  it('keeps node and section identities distinct when their ids coincide', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'same', kind: 'node' as const, name: 'Node', path: '', blocked: false },
+        { id: 'same', kind: 'section' as const, name: 'Section', path: '', blocked: false },
+      ],
+    };
+    expect(optionIdsOf(options, true)).toEqual([
+      { id: 'same', kind: 'node' },
+      { id: 'same', kind: 'section' },
+    ]);
+    expect(ruleNamesSection(options, [{ id: 'same', kind: 'node' }])).toBe(false);
+    expect(ruleNamesSection(options, [{ id: 'same', kind: 'section' }])).toBe(true);
+  });
+});

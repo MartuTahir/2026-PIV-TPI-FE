@@ -31439,7 +31439,19 @@
     },
     "inspector": {
       "open": "Inspetor",
-      "close": "Ocultar o inspetor"
+      "close": "Ocultar o inspetor",
+      "pick": "Escolher requisitos no mapa",
+      "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",
+      "prerequisites": "Requisitos",
+      "dependents": "Dependentes",
+      "empty": "Sem conexões.",
+      "node": "Nó",
+      "section": "Seção",
+      "removeAria": "Remover conexão com {{ name }}",
+      "remove": "Remover",
+      "confirm": "Remover a conexão com {{ name }}?",
+      "confirmAria": "Confirmar remoção da conexão com {{ name }}",
+      "cancel": "Cancelar"
     },
     "unlock": {
       "stateLabel": "Estado",

@@ -685,3 +685,71 @@ describe('NodeInspectorComponent · footer', () => {
     expect(buttonByText(host, 'Guardar').disabled).toBe(true);
   });
 });
+
+describe('NodeInspectorComponent · connection list', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('requests pick mode and renders typed prerequisites and dependents', () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({
+      prerequisites: [connection],
+      dependents: [connection],
+      pickMode: true,
+    });
+    expect(textOf(host)).toContain('Unit B');
+    expect(host.querySelectorAll('.requirement-list').length).toBeGreaterThan(1);
+    expect(textOf(host)).toContain('Enter');
+    fixture.componentRef.setInput('pickMode', false);
+    fixture.detectChanges();
+    let requested = false;
+    fixture.componentInstance.pickModeRequested.subscribe(() => (requested = true));
+    buttonByText(host, 'Elegir requisitos en el mapa').click();
+    expect(requested).toBe(true);
+  });
+
+  it('confirms a connection removal and emits both typed endpoints', () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({ prerequisites: [connection] });
+    let removed: unknown;
+    fixture.componentInstance.removeConnectionLeaf.subscribe(value => (removed = value));
+    buttonByLabel(host, 'Quitar conexión con Unit B').click();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-confirm-removal]')?.click();
+    expect(removed).toEqual({ ownerId: 'a', ownerKind: 'node', leafId: 'b', leafKind: 'section' });
+  });
+
+  it('moves focus into confirmation and returns it on cancel without removing', async () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({ prerequisites: [connection] });
+    let removed = false;
+    fixture.componentInstance.removeConnectionLeaf.subscribe(() => (removed = true));
+    const trigger = buttonByLabel(host, 'Quitar conexión con Unit B');
+    trigger.click();
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(document.activeElement).toBe(host.querySelector('[data-confirm-removal]'));
+    buttonByText(host, 'Cancelar').click();
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(document.activeElement).toBe(trigger);
+    expect(removed).toBe(false);
+  });
+});
