@@ -25738,7 +25738,8 @@
           "CLOSE_POST": "Fechar publicação",
           "REOPEN_POST": "Reabrir publicação",
           "LOCK_POST": "Bloquear publicação",
-          "UNLOCK_POST": "Desbloquear publicação"
+          "UNLOCK_POST": "Desbloquear publicação",
+          "unknown": "Ação desconhecida"
         },
         "roles": {
           "STUDENT": "Aluno",

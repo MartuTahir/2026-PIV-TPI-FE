@@ -25639,7 +25639,8 @@
           "CLOSE_POST": "Close post",
           "REOPEN_POST": "Reopen post",
           "LOCK_POST": "Lock post",
-          "UNLOCK_POST": "Unlock post"
+          "UNLOCK_POST": "Unlock post",
+          "unknown": "Unknown action"
         },
         "roles": {
           "STUDENT": "Student",

@@ -61,6 +61,22 @@ describe('moderation audit mapping', () => {
     expect(moderationAuditRoleLabel(englishI18n(), '')).toBe('Unknown');
   });
 
+  it('keeps an entry without action code and labels it as an unknown action', () => {
+    const backendItem = MODERATION_AUDIT_BACKEND_PAGE.items[0];
+    const page = toModerationAuditPage(
+      transformKeys(
+        { ...MODERATION_AUDIT_BACKEND_PAGE, items: [{ ...backendItem, action: null }] },
+        snakeToCamel,
+      ),
+    );
+
+    expect(page.items[0].action).toBe('');
+    expect(moderationAuditActionLabel(spanishI18n(), page.items[0].action)).toBe(
+      'Acción desconocida',
+    );
+    expect(moderationAuditActionLabel(englishI18n(), '')).toBe('Unknown action');
+  });
+
   it('returns an empty page when the body is not an audit page', () => {
     expect(toModerationAuditPage(null)).toEqual({ items: [], page: 0, size: 0, total: 0 });
   });

@@ -15,7 +15,7 @@ interface WireModerationAuditItem {
   readonly moderatorUserId: string;
   readonly moderatorSystemRole?: string | null;
   readonly isCohortModeratorDelegation?: boolean;
-  readonly action: string;
+  readonly action?: string | null;
   readonly targetType: ReportTargetType;
   readonly targetId: string;
   readonly reason?: string | null;
@@ -35,7 +35,7 @@ const toModerationAuditItem = (wire: WireModerationAuditItem): ModerationAuditIt
   moderatorUserId: wire.moderatorUserId,
   moderatorRole: wire.moderatorSystemRole ?? null,
   isDelegated: wire.isCohortModeratorDelegation === true,
-  action: wire.action,
+  action: wire.action ?? '',
   targetType: wire.targetType,
   targetId: wire.targetId,
   reason: wire.reason ?? null,
@@ -66,8 +66,9 @@ function humanize(code: string): string {
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value);
 
-/** Label of an audit action code; unknown codes are humanized instead of showing a raw key. */
+/** Label of an audit action code; unknown codes are humanized, a missing one says so. */
 export function moderationAuditActionLabel(i18n: I18nPort, action: string): string {
+  if (!action) return i18n.t('community.moderation.audit.actions.unknown');
   return isOneOf(MODERATION_AUDIT_ACTIONS, action)
     ? i18n.t(`community.moderation.audit.actions.${action}`)
     : humanize(action);
