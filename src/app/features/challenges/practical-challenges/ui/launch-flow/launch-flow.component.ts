@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,10 +33,12 @@ import {
   secondsUntil,
 } from '../../data-access/launch-state';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
+import { vmLaunchUri } from '../../data-access/vm-launch-uri';
 import { LaunchPreparingComponent } from '../launch-preparing/launch-preparing.component';
 import {
   LaunchOs,
   LaunchShortCommandComponent,
+  detectLaunchOs,
 } from '../launch-short-command/launch-short-command.component';
 
 /** One terminal the student can pick. */
@@ -77,8 +79,11 @@ const HEADINGS: Record<LaunchState, LaunchHeading> = {
   closed: { eyebrow: false, title: 'attemptLaunch.closedTitle', lead: 'attemptLaunch.closedBody' },
 };
 
-/** The short path to open the app, in order. */
+/** The short path to open the container app (Windows and Linux), in order. */
 const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
+
+/** The short path to open the macOS app, in order: it needs no Docker. */
+const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
 
 /**
  * Presentational launch panel of a practical attempt. One heading names the moment of the student
@@ -172,6 +177,9 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
               <app-launch-short-command
                 [windowsCommand]="code()?.windowsLaunchCommand"
                 [unixCommand]="code()?.unixLaunchCommand"
+                [macosInstallCommand]="macosInstallCommand()"
+                [macosLaunchUri]="macosLaunchUri()"
+                [pairingCode]="code()?.code"
                 [(picked)]="pickedOs"
               />
               <ng-container [ngTemplateOutlet]="validity" />
@@ -189,15 +197,15 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
             clickable steps with a current one, and nothing here is clicked or current.
           -->
           <ol class="quick-steps" [attr.aria-label]="'attemptLaunch.quickSteps.label' | t">
-            @for (step of quickSteps; track step; let index = $index) {
+            @for (step of quickSteps(); track step; let index = $index) {
               <li class="quick-step" [attr.data-step]="step">
                 <span class="quick-step-marker" aria-hidden="true">{{ index + 1 }}</span>
                 <p class="quick-step-text">
                   <span class="quick-step-title">
-                    {{ 'attemptLaunch.quickSteps.' + step + '.title' | t }}
+                    {{ quickStepsKey() + '.' + step + '.title' | t }}
                   </span>
                   <span class="quick-step-body">
-                    {{ 'attemptLaunch.quickSteps.' + step + '.body' | t }}
+                    {{ quickStepsKey() + '.' + step + '.body' | t }}
                   </span>
                 </p>
               </li>
@@ -205,7 +213,7 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
           </ol>
         }
 
-        @if (hasShortCommand()) {
+        @if (hasShortCommand() && !showsMacos()) {
           <generic-disclosure
             [title]="'attemptLaunch.fullCommand.title' | t"
             [summary]="'attemptLaunch.fullCommand.hint' | t"
@@ -393,12 +401,16 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
 })
 export class LaunchFlowComponent {
   protected readonly i18n = inject(I18nPort);
-  /** The code is live and the backend sent a one-line command: it leads, the long one folds. */
+  /**
+   * The code is live and there is a short path: a one-line command from the backend, or the macOS
+   * app, which opens with the code alone. It leads, the long one folds.
+   */
   protected readonly hasShortCommand = computed(() => {
     const current = this.code();
     return (
       this.state() === 'live' &&
-      [current?.windowsLaunchCommand, current?.unixLaunchCommand].some(Boolean)
+      (this.showsMacos() ||
+        [current?.windowsLaunchCommand, current?.unixLaunchCommand].some(Boolean))
     );
   });
   readonly terminalLabel = computed(
@@ -418,6 +430,8 @@ export class LaunchFlowComponent {
   readonly runCommand = input<RunCommandResult<string> | null>(null);
   /** The current pairing code, if one was requested. */
   readonly code = input<PairingCode | null>(null);
+  /** The one-line command that installs the macOS app, or null while it is not published. */
+  readonly macosInstallCommand = input<string | null>(null);
   /** False while a request is in flight or the backend asked to wait. */
   readonly canRequest = input(false);
 
@@ -432,7 +446,13 @@ export class LaunchFlowComponent {
   protected readonly doneSteps = (
     Object.keys(launchStepProgress('connected')) as LaunchStepId[]
   ).filter(id => launchStepProgress('connected')[id] === 'done');
-  protected readonly quickSteps = QUICK_STEPS;
+  /** The macOS app has its own short path: install it once, then open it with the code. */
+  protected readonly quickSteps = computed(() =>
+    this.showsMacos() ? QUICK_STEPS_MACOS : QUICK_STEPS,
+  );
+  protected readonly quickStepsKey = computed(() =>
+    this.showsMacos() ? 'attemptLaunch.quickStepsMacos' : 'attemptLaunch.quickSteps',
+  );
   protected readonly heading = computed(() => HEADINGS[this.state()]);
   /** The short path is shown while there is a command to come or the short command leads. */
   protected readonly showQuickSteps = computed(
@@ -443,6 +463,11 @@ export class LaunchFlowComponent {
    * expired, and the student's system and the disclosure state must survive a new code.
    */
   protected readonly pickedOs = signal<LaunchOs | null>(null);
+  private readonly detectedOs = detectLaunchOs(inject(DOCUMENT).defaultView?.navigator);
+  /** The macOS app is what the student sees: the Docker steps do not apply to it. */
+  protected readonly showsMacos = computed(() => (this.pickedOs() ?? this.detectedOs) === 'macos');
+  /** The pairing link of the code, for the macOS app. */
+  protected readonly macosLaunchUri = computed(() => vmLaunchUri(this.code()?.launchUri));
   protected readonly fullCommandOpen = signal(false);
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),

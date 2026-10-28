@@ -7,6 +7,8 @@ import { LaunchShortCommandComponent, detectLaunchOs } from './launch-short-comm
 
 const WINDOWS = "irm 'https://x.test/run.ps1?code=7KQX-M2XP' | iex";
 const UNIX = "curl -fsSL 'https://x.test/run.sh?code=7KQX-M2XP' | sh";
+const MACOS_INSTALL = "curl -fsSL 'https://x.test/install-vm.sh' | sh";
+const MACOS_LINK = 'tpi-assessment-vm://pair?code=7KQX-M2XP';
 
 describe('detectLaunchOs', () => {
   it('recognises Windows, Linux and macOS', () => {
@@ -81,7 +83,14 @@ describe('LaunchShortCommandComponent', () => {
   });
 
   function render(
-    inputs: { windows?: string | null; unix?: string | null; platform?: string } = {},
+    inputs: {
+      windows?: string | null;
+      unix?: string | null;
+      platform?: string;
+      macosInstall?: string | null;
+      macosLink?: string | null;
+      code?: string | null;
+    } = {},
   ): ComponentFixture<LaunchShortCommandComponent> {
     if (inputs.platform !== undefined) {
       vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(inputs.platform);
@@ -94,6 +103,9 @@ describe('LaunchShortCommandComponent', () => {
     const fixture = TestBed.createComponent(LaunchShortCommandComponent);
     fixture.componentRef.setInput('windowsCommand', inputs.windows ?? null);
     fixture.componentRef.setInput('unixCommand', inputs.unix ?? null);
+    fixture.componentRef.setInput('macosInstallCommand', inputs.macosInstall ?? null);
+    fixture.componentRef.setInput('macosLaunchUri', inputs.macosLink ?? null);
+    fixture.componentRef.setInput('pairingCode', inputs.code ?? null);
     fixture.detectChanges();
     return fixture;
   }
@@ -151,45 +163,48 @@ describe('LaunchShortCommandComponent', () => {
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.shortCommand.linuxExperimental'));
   });
 
-  it('defaults to macOS with setup guidance and the Unix command', () => {
-    const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'MacIntel' });
+  it('defaults to macOS with the app install and no Docker command', () => {
+    const fixture = render({
+      windows: WINDOWS,
+      unix: UNIX,
+      platform: 'MacIntel',
+      macosInstall: MACOS_INSTALL,
+      macosLink: MACOS_LINK,
+      code: '7KQX-M2XP',
+    });
     const content = text(fixture);
     const install = host(fixture).querySelector('[data-testid="short-macos-install"]');
-    const setup = host(fixture).querySelector('[data-testid="short-macos-setup"]');
 
-    expect(
-      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
-    ).toContain(UNIX);
-    expect(install?.textContent).toContain('brew install --cask xquartz');
+    expect(install?.textContent).toContain(MACOS_INSTALL);
     expect(install?.querySelector('button')).not.toBeNull();
-    expect(setup?.textContent).toContain('/opt/X11/bin/xhost +localhost');
-    expect(install?.compareDocumentPosition(setup!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosInstall'));
-    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosManualInstall'));
-    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosSetup'));
-    expect(
-      host(fixture).querySelector<HTMLAnchorElement>('a[href="https://www.xquartz.org/"]'),
-    ).not.toBeNull();
-    expect(host(fixture).querySelector('[data-testid="short-macos"]')?.textContent).toContain(
-      i18n.t('attemptLaunch.shortCommand.macosExperimental'),
+    expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
+    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macos.intro'));
+    expect(content).not.toContain('XQuartz');
+    expect(content).not.toContain('Docker Desktop');
+    expect(host(fixture).querySelector('[data-testid="short-macos-code"]')?.textContent).toContain(
+      '7KQX-M2XP',
     );
   });
 
-  it('shows only the unavailable state on macOS when the Unix command is missing', () => {
-    const detected = render({ windows: WINDOWS, platform: 'MacIntel' });
-    expect(host(detected).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
-    expect(host(detected).querySelector('[data-testid="short-command-code"]')).toBeNull();
-    expect(host(detected).querySelector('[data-testid="short-macos"]')).toBeNull();
-    expect(host(detected).querySelector('[data-testid="short-macos-install"]')).toBeNull();
-    expect(host(detected).querySelector('[data-testid="short-macos-setup"]')).toBeNull();
+  it('opens the macOS app with its pairing link', () => {
+    const assign = vi.fn();
+    const fixture = render({ platform: 'MacIntel', macosLink: MACOS_LINK });
+    Object.defineProperty(document, 'defaultView', {
+      configurable: true,
+      get: () => ({ location: { assign } }),
+    });
 
-    TestBed.resetTestingModule();
-    const selected = render({ windows: WINDOWS, platform: 'Win32' });
-    pick(selected, i18n.t('attemptLaunch.shortCommand.os.macos'));
-    expect(host(selected).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
-    expect(host(selected).querySelector('[data-testid="short-macos"]')).toBeNull();
-    expect(host(selected).querySelector('[data-testid="short-macos-install"]')).toBeNull();
-    expect(host(selected).querySelector('[data-testid="short-macos-setup"]')).toBeNull();
+    host(fixture).querySelector<HTMLElement>('[data-testid="short-macos-open"] button')?.click();
+
+    expect(assign).toHaveBeenCalledWith(MACOS_LINK);
+  });
+
+  it('says the macOS app is not published when there is no install command', () => {
+    const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'MacIntel' });
+
+    expect(host(fixture).querySelector('[data-testid="short-macos-unpublished"]')).not.toBeNull();
+    expect(host(fixture).querySelector('[data-testid="short-macos-install"]')).toBeNull();
+    expect(host(fixture).querySelector('[data-testid="short-macos-open"]')).toBeNull();
   });
 
   it('lets the student switch the system', () => {
@@ -289,10 +304,11 @@ describe('LaunchShortCommandComponent', () => {
     ).toContain(WINDOWS);
   });
 
-  it('keeps macOS as its own default', () => {
-    const fixture = render({ unix: UNIX, platform: 'MacIntel' });
+  it('keeps macOS as its own default, even without a Docker command', () => {
+    const fixture = render({ windows: WINDOWS, platform: 'MacIntel' });
 
     expect(host(fixture).querySelector('[data-testid="short-macos"]')).not.toBeNull();
+    expect(host(fixture).querySelector('[data-testid="short-unavailable"]')).toBeNull();
   });
 
   it('announces the system politely only after the student picks one', () => {

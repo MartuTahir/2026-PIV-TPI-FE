@@ -103,6 +103,17 @@ export class HttpGenericService {
   }
 
   /**
+   * Like `resource()`, for an endpoint that answers `text/plain` (a shell command, a script).
+   * An empty body (204) reads as an empty string.
+   */
+  textResource(urlFn: () => string | undefined): HttpResourceRef<string | undefined> {
+    return httpResource.text(() => {
+      const url = urlFn();
+      return url === undefined ? undefined : this.resolveUrl(url);
+    });
+  }
+
+  /**
    * Standard GET request returning an Observable.
    */
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
