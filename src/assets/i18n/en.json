@@ -26880,6 +26880,7 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "quietQuestions": "Nothing recorded to review: {{ questions }}.",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
@@ -26973,8 +26974,8 @@
     },
     "reviewed": "Reviewed",
     "allReviewed": {
-      "title": "You reviewed every alert of this attempt",
-      "description": "Nothing is left to decide here. The resolved alerts stay on record below.",
+      "title": "Attempt reviewed",
+
       "back": "Back to the integrity review"
     }
   },

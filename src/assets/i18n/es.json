@@ -26880,6 +26880,7 @@
   },
   "integrity": {
     "title": "Revisión de integridad",
+    "quietQuestions": "Sin nada registrado para revisar: {{ questions }}.",
     "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
     "detailTitle": "{{ attempt }} · revisión de integridad",
     "detailTitleShort": "Detalle de integridad",
@@ -26973,8 +26974,8 @@
     },
     "reviewed": "Revisada",
     "allReviewed": {
-      "title": "Ya revisaste todas las alertas de este intento",
-      "description": "No queda nada por decidir acá. Las alertas resueltas quedan registradas abajo.",
+      "title": "Intento revisado",
+
       "back": "Volver a la revisión de integridad"
     }
   },

@@ -147,9 +147,11 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows questions in order, the suspicious badge, and readable event text', () => {
+  it('shows the question under review, the suspicious badge, and readable event text', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text.indexOf('Primera')).toBeLessThan(text.indexOf('Segunda'));
+    expect(text).toContain('Primera');
+    // The second question has nothing recorded: it is only named, without its card.
+    expect(text).not.toContain('Segunda');
     expect(text).toContain('Sospechosa');
     expect(text).toContain('Parcial de Java');
     expect(text).toContain('Pegó 60 caracteres de afuera');
@@ -161,7 +163,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
     const badge = host.querySelector('.question-title generic-badge');
     expect(badge?.textContent).toContain('Sospechosa');
     expect(badge?.textContent).not.toContain('2 alertas');
-    expect(host.querySelector('generic-callout')).toBeNull();
+    expect(host.querySelector('.all-reviewed')).toBeNull();
   });
 
   it('reads a question as reviewed and points back to the queue once every alert is resolved', () => {
@@ -180,24 +182,58 @@ describe('IntegrityReviewDetailPageComponent', () => {
 
     expect(host.querySelector('.question-title generic-badge')?.textContent).toContain('Revisada');
     expect(host.textContent).not.toContain('Sospechosa');
-    const callout = host.querySelector('generic-callout');
-    expect(callout?.textContent).toContain('Ya revisaste todas las alertas de este intento');
-    expect(callout?.querySelector('a')?.getAttribute('href')).toBe(
+    // The header says so where the attempt actions were, so the page grows no taller.
+    const reviewed = host.querySelector('app-page .all-reviewed');
+    expect(reviewed?.getAttribute('role')).toBe('status');
+    expect(reviewed?.textContent).toContain('Intento revisado');
+    expect(reviewed?.querySelector('a')?.getAttribute('href')).toBe(
       '/challenges/theoretical/integrity',
+    );
+  });
+
+  it('names the questions with nothing recorded in one line instead of a card each', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: [
+            ...value.questions,
+            {
+              ...value.questions[0],
+              itemVersionId: 999,
+              order: 3,
+              statement: 'Tercera sin actividad',
+              flags: [],
+              events: [],
+              snapshots: [],
+            },
+          ],
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).not.toContain('Tercera sin actividad');
+    expect(host.querySelector('.quiet-questions')?.textContent).toContain(
+      'Sin nada registrado para revisar: Pregunta 2, Pregunta 3.',
     );
   });
 
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nombre no disponible');
+    // The student shares the subtitle with the challenge and the date.
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-page')?.textContent).toContain(
+      'Alumno: Nombre no disponible',
+    );
   });
 
   it('says the text snapshots are no longer kept when retention cleared them (HU118)', () => {
     detail.update(value => value && { ...value, snapshotsPurgedAt: '2026-10-22T12:00:00Z' });
     fixture.detectChanges();
     const notices = (fixture.nativeElement as HTMLElement).querySelectorAll('.snapshots-purged');
-    expect(notices.length).toBe(2);
+    // Only the question with something recorded has a card to say it in.
+    expect(notices.length).toBe(1);
     expect(notices[0].textContent).toContain('Las fotos del texto ya no se conservan');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Pegó 60 caracteres de afuera',

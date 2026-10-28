@@ -15,7 +15,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
@@ -108,6 +107,10 @@ interface QuestionView {
   readonly openCount: number;
 }
 
+/** Whether a question has nothing for the professor to look at: no alert, no activity, no snapshots. */
+const isQuiet = (view: QuestionView): boolean =>
+  view.flags.length === 0 && view.events.length === 0 && view.question.snapshots.length === 0;
+
 @Component({
   selector: 'app-integrity-review-detail-page',
   standalone: true,
@@ -115,7 +118,6 @@ interface QuestionView {
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericSpinner,
@@ -144,6 +146,21 @@ interface QuestionView {
           [errorKey]="stateOf(attemptScope).errorKey"
           (resolveRequested)="resolve(target.flagId, $event, attemptScope)"
         />
+      } @else if (allReviewed()) {
+        <!-- Nothing left to decide: the header says so where the actions were, adding no height. -->
+        <div actions class="all-reviewed" role="status">
+          <generic-badge tone="success" appearance="soft" size="sm">
+            {{ 'integrity.allReviewed.title' | t }}
+          </generic-badge>
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            routerLink="/challenges/theoretical/integrity"
+          >
+            {{ 'integrity.allReviewed.back' | t }}
+          </a>
+        </div>
       }
       <div class="detail-page">
         @if (detail.isLoading() && !detail.value()) {
@@ -158,33 +175,8 @@ interface QuestionView {
             </generic-button>
           </generic-empty-state>
         } @else if (detail.value(); as attempt) {
-          <p class="student">
-            <span class="student-label">{{ 'integrity.studentNameLabel' | t }}</span>
-            @if (studentName(attempt.studentName); as name) {
-              <span class="student-name">{{ name }}</span>
-            } @else {
-              <span class="student-missing">{{ 'integrity.studentUnavailable' | t }}</span>
-            }
-          </p>
-          @if (allReviewed()) {
-            <generic-callout
-              tone="success"
-              [live]="true"
-              [title]="'integrity.allReviewed.title' | t"
-            >
-              <p class="all-reviewed">{{ 'integrity.allReviewed.description' | t }}</p>
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                routerLink="/challenges/theoretical/integrity"
-              >
-                {{ 'integrity.allReviewed.back' | t }}
-              </a>
-            </generic-callout>
-          }
           <ol class="questions">
-            @for (view of questionViews(); track view.question.itemVersionId) {
+            @for (view of reviewedViews(); track view.question.itemVersionId) {
               <li>
                 <generic-card padding="md">
                   <article class="question" [attr.aria-labelledby]="'title-' + view.scope">
@@ -324,6 +316,12 @@ interface QuestionView {
               </li>
             }
           </ol>
+          <!-- A question with nothing recorded gets one line, not a card: the page fits without scrolling. -->
+          @if (quietQuestions(); as quiet) {
+            <p class="quiet-questions">
+              {{ 'integrity.quietQuestions' | t: { questions: quiet } }}
+            </p>
+          }
         }
       </div>
     </app-page>
@@ -381,18 +379,17 @@ interface QuestionView {
       .statement {
         white-space: pre-wrap;
       }
-      .student-label {
-        margin-inline-end: var(--space-1);
-        color: var(--tpi-text-secondary);
-      }
-      .student-name {
-        font-weight: 600;
-      }
-      .student-missing {
-        color: var(--tpi-text-secondary);
-      }
       .all-reviewed {
-        margin-bottom: var(--space-2);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+      .quiet-questions {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
       }
       .block {
         border-top: 1px solid var(--tpi-border);
@@ -487,8 +484,15 @@ export class IntegrityReviewDetailPageComponent {
   });
   protected readonly pageSubtitle = computed(() => {
     const attempt = this.attempt();
+    // The student shares the subtitle line so the review fits the screen without scrolling.
     return attempt
-      ? `${this.challengeTitle(attempt.challengeId)} · ${this.formatDate(attempt.submittedAt)}`
+      ? [
+          this.challengeTitle(attempt.challengeId),
+          this.formatDate(attempt.submittedAt),
+          `${this.i18n.t('integrity.studentNameLabel')} ${
+            this.studentName(attempt.studentName) ?? this.i18n.t('integrity.studentUnavailable')
+          }`,
+        ].join(' · ')
       : undefined;
   });
 
@@ -534,6 +538,19 @@ export class IntegrityReviewDetailPageComponent {
       };
     });
   });
+
+  /** The questions with something to review: an alert, recorded activity or text snapshots. */
+  protected readonly reviewedViews = computed(() =>
+    this.questionViews().filter(view => !isQuiet(view)),
+  );
+
+  /** The questions with nothing recorded, named in one line; empty when there is none. */
+  protected readonly quietQuestions = computed(() =>
+    this.questionViews()
+      .filter(isQuiet)
+      .map(view => this.i18n.t('integrity.question', { order: view.question.order }))
+      .join(', '),
+  );
 
   /** The first open alert of the attempt, which the attempt annulment is sent for; `null` when none is left. */
   protected readonly attemptTarget = computed(
