@@ -172,7 +172,7 @@
   flex: 0 0 auto;
   width: 0.75rem;
   height: 0.75rem;
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
   border-radius: 50%;
 }
 
