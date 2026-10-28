@@ -17,7 +17,7 @@
 } @else {
   @if (roles.role() === 'TEACHER') {
     @if (showForm()) {
-      <form class="catalog-form" (submit)="submit($event)">
+      <form class="catalog-form" (submit)="submit($event)" (keydown.escape)="onEscape($event)">
         <generic-card padding="md">
           <div class="catalog-form-body">
             <generic-title [level]="2">
@@ -37,42 +37,31 @@
               </generic-callout>
             }
 
-            <div
-              class="catalog-form-columns"
-              [class.catalog-form-columns-create]="!editing()"
-              [class.catalog-form-columns-edit]="editing()"
-            >
-              <div class="catalog-form-column">
-                @if (!editing()) {
-                  <div class="catalog-form-primary-fields">
-                    <generic-input
-                      #nameInput
-                      class="field"
-                      name="nombre"
-                      [required]="true"
-                      [label]="'badges.catalog.name' | t"
-                      [error]="nameRejected() ? (errorKey()! | t) : ''"
-                      [value]="name()"
-                      (valueChange)="name.set($event)"
-                    />
-                    <generic-select
-                      class="field"
-                      [label]="'badges.catalog.type' | t"
-                      [options]="typeOptions()"
-                      [value]="type()"
-                      (valueChange)="changeType(toBadgeType($event))"
-                    />
-                  </div>
-                } @else {
-                  <generic-input
-                    #nameInput
+            <div class="editor-layout">
+              <section class="editor-section" aria-labelledby="editor-section-1">
+                <generic-title id="editor-section-1" [level]="3">
+                  <span class="editor-step" aria-hidden="true">1</span>
+                  {{ 'badges.editor.section1' | t }}
+                </generic-title>
+                <generic-input
+                  #nameInput
+                  class="field"
+                  name="nombre"
+                  [required]="true"
+                  [label]="'badges.catalog.name' | t"
+                  [error]="nameRejected() ? (errorKey()! | t) : ''"
+                  [value]="name()"
+                  (valueChange)="name.set($event)"
+                />
+                @if (editing()) {
+                  <generic-textarea
                     class="field"
-                    name="nombre"
-                    [required]="true"
-                    [label]="'badges.catalog.name' | t"
-                    [error]="nameRejected() ? (errorKey()! | t) : ''"
-                    [value]="name()"
-                    (valueChange)="name.set($event)"
+                    [label]="'badges.catalog.description' | t"
+                    [maxLength]="descriptionMax"
+                    [showCount]="true"
+                    [rows]="2"
+                    [value]="description()"
+                    (valueChange)="description.set($event)"
                   />
                 }
                 <div class="catalog-form-icon">
@@ -103,30 +92,49 @@
                     }
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <div class="catalog-form-column">
+              <section class="editor-section" aria-labelledby="editor-section-2">
+                <generic-title id="editor-section-2" [level]="3">
+                  <span class="editor-step" aria-hidden="true">2</span>
+                  {{ 'badges.editor.section2' | t }}
+                </generic-title>
                 @if (editing()) {
-                  <generic-textarea
-                    class="field"
-                    [label]="'badges.catalog.description' | t"
-                    [maxLength]="descriptionMax"
-                    [showCount]="true"
-                    [rows]="2"
-                    [value]="description()"
-                    (valueChange)="description.set($event)"
-                  />
+                  <!-- The rule is not the teacher's to change once the badge exists. -->
+                  @if (ruleSentence()) {
+                    <generic-text>{{ ruleSentence() }}</generic-text>
+                  }
+                  <generic-text [muted]="true">{{ 'badges.editor.ruleLocked' | t }}</generic-text>
                 } @else {
+                  <generic-segmented
+                    class="editor-type"
+                    [label]="'badges.editor.typeLabel' | t"
+                    [options]="typeOptions()"
+                    [value]="type()"
+                    (valueChange)="changeType(toBadgeType($event))"
+                  />
+                  <generic-text class="editor-type-hint" [muted]="true">
+                    {{ typeHint() }}
+                  </generic-text>
+
                   @if (type() === 'CROSS_CUTTING') {
                     <div class="field-row">
-                      <generic-select
-                        class="field"
-                        [label]="'badges.catalog.criterion' | t"
-                        [placeholder]="'badges.catalog.pickCriterion' | t"
-                        [options]="criterionOptions()"
-                        [value]="criterion() ?? ''"
-                        (valueChange)="changeCriterion(toCriterion($event))"
-                      />
+                      <div class="field">
+                        <generic-combobox
+                          [label]="'badges.catalog.criterion' | t"
+                          [options]="criterionOptions()"
+                          [searchable]="true"
+                          [searchPlaceholder]="'badges.catalog.pickCriterion' | t"
+                          [emptyLabel]="'badges.editor.noMatches' | t"
+                          [value]="criterion() ?? ''"
+                          (valueChange)="changeCriterion(toCriterion($event))"
+                        />
+                        @if (ruleSentence()) {
+                          <generic-text class="field-hint" [muted]="true">
+                            {{ ruleSentence() }}
+                          </generic-text>
+                        }
+                      </div>
 
                       @if (needsValue()) {
                         <generic-input
@@ -144,45 +152,83 @@
                   }
 
                   @if (showNode()) {
-                    <generic-select
-                      class="field"
-                      [label]="'badges.catalog.node' | t"
-                      [placeholder]="'badges.catalog.pickNode' | t"
-                      [options]="nodeOptions()"
-                      [value]="nodeId() ?? ''"
-                      (valueChange)="nodeId.set($event || null)"
-                    />
+                    <div class="field">
+                      <generic-combobox
+                        [label]="'badges.catalog.node' | t"
+                        [options]="nodeComboOptions()"
+                        [searchable]="true"
+                        [searchPlaceholder]="'badges.catalog.pickNode' | t"
+                        [emptyLabel]="'badges.editor.noMatches' | t"
+                        [value]="nodeId() ?? ''"
+                        (valueChange)="nodeId.set($event || null)"
+                      />
+                      @if (type() === 'PER_NODE' && ruleSentence()) {
+                        <generic-text class="field-hint" [muted]="true">
+                          {{ ruleSentence() }}
+                        </generic-text>
+                      }
+                    </div>
                   }
                 }
-              </div>
+              </section>
             </div>
-            <div class="form-actions">
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="submit"
-                [disabled]="!formValid() || saving()"
-              >
-                {{
-                  (editing()
-                    ? saving()
-                      ? 'badges.catalog.saving'
-                      : 'badges.catalog.save'
-                    : saving()
-                      ? 'badges.catalog.creating'
-                      : 'badges.catalog.create'
-                  ) | t
-                }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" type="button" (click)="cancelForm()">
-                {{ 'badges.catalog.cancel' | t }}
-              </generic-button>
+            <div class="editor-footer">
+              <div class="editor-preview" role="group" aria-labelledby="editor-preview-title">
+                <span id="editor-preview-title" class="editor-preview-title">
+                  {{ 'badges.editor.previewTitle' | t }}
+                </span>
+                @if (previewBadges()[0]; as preview) {
+                  <div class="editor-preview-badge">
+                    @if (preview.imageUrl) {
+                      <img class="editor-preview-image" [src]="preview.imageUrl" alt="" />
+                    } @else if (iconSel(); as code) {
+                      <app-pixel-icon
+                        [grid]="genericIcon(code).grid"
+                        [colors]="genericIcon(code).colors"
+                        [size]="40"
+                      />
+                    }
+                    <div class="editor-preview-text">
+                      <strong class="editor-preview-name">{{ preview.label }}</strong>
+                      <span class="editor-preview-rule">{{ preview.description }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="form-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="submit"
+                  [disabled]="!formValid() || saving()"
+                >
+                  {{
+                    (editing()
+                      ? saving()
+                        ? 'badges.catalog.saving'
+                        : 'badges.catalog.save'
+                      : saving()
+                        ? 'badges.catalog.creating'
+                        : 'badges.catalog.create'
+                    ) | t
+                  }}
+                </generic-button>
+                <generic-button variant="ghost" size="sm" type="button" (click)="requestClose()">
+                  {{ 'badges.catalog.cancel' | t }}
+                </generic-button>
+              </div>
             </div>
           </div>
         </generic-card>
       </form>
     } @else {
-      <generic-button variant="primary" size="md" class="new-badge" (click)="showForm.set(true)">
+      <generic-button
+        #newBadgeButton
+        variant="primary"
+        size="md"
+        class="new-badge"
+        (click)="showForm.set(true)"
+      >
         {{ 'badges.catalog.new' | t }}
       </generic-button>
     }
@@ -247,6 +293,30 @@
         [clearLabel]="'badges.catalog.clearSearch' | t"
         [(value)]="query"
       />
+      <generic-combobox
+        class="catalog-filter"
+        [label]="'badges.catalog.filterTypeShort' | t"
+        [ariaLabel]="'badges.catalog.filterTypeLabel' | t"
+        [options]="typeFilterOptions()"
+        [value]="typeFilter() || 'all'"
+        (valueChange)="typeFilter.set(toTypeFilter($event))"
+      />
+      <generic-combobox
+        class="catalog-filter"
+        [label]="'badges.catalog.filterOriginShort' | t"
+        [ariaLabel]="'badges.catalog.filterOriginLabel' | t"
+        [options]="originFilterOptions()"
+        [value]="originFilter() || 'all'"
+        (valueChange)="originFilter.set(toOriginFilter($event))"
+      />
+      <generic-combobox
+        class="catalog-filter"
+        [label]="'badges.catalog.sortShort' | t"
+        [ariaLabel]="'badges.catalog.sortLabel' | t"
+        [options]="sortOptions()"
+        [value]="sort()"
+        (valueChange)="sort.set($event)"
+      />
       <p class="catalog-results" role="status">{{ resultsLabel() }}</p>
       <generic-view-toggle
         size="control"
@@ -266,87 +336,117 @@
       [title]="'common.states.filtered.title' | t"
       [description]="'common.states.filtered.description' | t"
     >
-      <generic-button action variant="ghost" size="sm" (click)="query.set('')">
+      <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
         {{ 'common.actions.clearFilters' | t }}
       </generic-button>
     </generic-empty-state>
   }
 
-  @if (!loading() && !loadError() && visibleBadges().length > 0 && view() === 'list') {
-    <generic-table
-      class="catalog-table"
-      rowKey="badgeId"
-      [searchable]="false"
-      [caption]="'badges.catalog.tableCaption' | t"
-      [columns]="tableColumns()"
-      [rows]="tableRows()"
-      [emptyMessage]="'badges.catalog.emptyTitle' | t"
-    >
-      <ng-template genericTableCell="name" let-row>
-        @if (badgeOf(row); as i) {
-          <div class="catalog-row-name">
-            @if (insigniaImage(i.code); as imageUrl) {
-              <img class="catalog-row-insignia" [src]="imageUrl" alt="" />
-            } @else {
-              <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="40" />
-            }
-            <span>{{ i.name }}</span>
-            @if (isTeacher() && i.origin === 'TEACHER' && isBadgeEditable(i)) {
-              <app-help-hint [topic]="help.teacherBadge" />
-            }
-          </div>
-        }
-      </ng-template>
-      <ng-template genericTableCell="actions" let-row>
-        @if (badgeOf(row); as i) {
-          @if (i.origin === 'TEACHER') {
-            <div class="catalog-card-actions">
-              @if (isBadgeEditable(i)) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="saving() || deleting()"
-                  [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
-                  (click)="startEdit(i)"
-                >
-                  {{ 'badges.catalog.edit' | t }}
-                </generic-button>
+  @if (!loading() && !loadError() && visibleBadges().length > 0) {
+    @if (view() === 'list') {
+      <generic-table
+        class="catalog-table"
+        rowKey="badgeId"
+        [searchable]="false"
+        [caption]="'badges.catalog.tableCaption' | t"
+        [columns]="tableColumns()"
+        [rows]="tableRows()"
+        [emptyMessage]="'badges.catalog.emptyTitle' | t"
+      >
+        <ng-template genericTableCell="name" let-row>
+          @if (badgeOf(row); as i) {
+            <div class="catalog-row-name">
+              @if (insigniaImage(i.code); as imageUrl) {
+                <img class="catalog-row-insignia" [src]="imageUrl" alt="" />
               } @else {
-                <generic-text [muted]="true">{{ 'badges.catalog.editBlocked' | t }}</generic-text>
+                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="40" />
               }
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="saving() || deleting()"
-                [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
-                (click)="askRemove(i)"
-              >
-                {{ 'badges.catalog.delete' | t }}
-              </generic-button>
+              <span>{{ i.name }}</span>
+              @if (isTeacher() && i.origin === 'TEACHER' && isBadgeEditable(i)) {
+                <app-help-hint [topic]="help.teacherBadge" />
+              }
             </div>
           }
+        </ng-template>
+        <ng-template genericTableCell="type" let-row>
+          @if (badgeOf(row); as i) {
+            <generic-badge
+              tone="neutral"
+              appearance="outline"
+              size="sm"
+              [explanation]="typeExplanation(i)"
+            >
+              {{ row['type'] }}
+            </generic-badge>
+          }
+        </ng-template>
+        <ng-template genericTableCell="origin" let-row>
+          @if (badgeOf(row); as i) {
+            @if (i.origin === 'SYSTEM') {
+              <generic-badge tone="secondary" size="sm" [explanation]="originExplanation(i)">
+                {{ row['origin'] }}
+              </generic-badge>
+            } @else {
+              <generic-badge
+                tone="primary"
+                appearance="outline"
+                size="sm"
+                [explanation]="originExplanation(i)"
+              >
+                {{ row['origin'] }}
+              </generic-badge>
+            }
+          }
+        </ng-template>
+        <ng-template genericTableCell="actions" let-row>
+          @if (badgeOf(row); as i) {
+            @if (i.origin === 'TEACHER') {
+              <div class="catalog-row-actions">
+                @if (isBadgeEditable(i)) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="saving() || deleting()"
+                    [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
+                    (click)="startEdit(i)"
+                  >
+                    {{ 'badges.catalog.edit' | t }}
+                  </generic-button>
+                } @else {
+                  <generic-text [muted]="true">{{ 'badges.catalog.editBlocked' | t }}</generic-text>
+                }
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="saving() || deleting()"
+                  [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
+                  (click)="askRemove(i)"
+                >
+                  {{ 'badges.catalog.delete' | t }}
+                </generic-button>
+              </div>
+            }
+          }
+        </ng-template>
+      </generic-table>
+    } @else {
+      <ul class="catalog-grid">
+        @for (i of visibleBadges(); track i.badgeId) {
+          <li class="catalog-item">
+            <app-badge-catalog-card
+              [badge]="i"
+              [imageUrl]="insigniaImage(i.code)"
+              [pixelIcon]="icon(i)"
+              [canManage]="roles.role() === 'TEACHER'"
+              [busy]="saving() || deleting()"
+              [editableHelp]="help.teacherBadge"
+              (edit)="startEdit($event)"
+              (remove)="askRemove($event)"
+            />
+          </li>
         }
-      </ng-template>
-    </generic-table>
-  }
-
-  @if (!loading() && !loadError() && visibleBadges().length > 0 && view() === 'cards') {
-    <ul class="catalog-grid">
-      @for (i of visibleBadges(); track i.badgeId) {
-        <li class="catalog-item">
-          <app-badge-catalog-card
-            [badge]="i"
-            [imageUrl]="insigniaImage(i.code)"
-            [pixelIcon]="icon(i)"
-            [canManage]="roles.role() === 'TEACHER'"
-            [busy]="saving() || deleting()"
-            [editableHelp]="help.teacherBadge"
-            (edit)="startEdit($event)"
-            (remove)="askRemove($event)"
-          />
-        </li>
-      }
-    </ul>
+      </ul>
+    }
   }
 
   <generic-confirm-modal
@@ -358,5 +458,15 @@
     destructive
     (confirmed)="confirmRemove()"
     (cancelled)="cancelRemove()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="discardOpen"
+    [title]="'badges.catalog.discardTitle' | t"
+    [message]="'badges.catalog.discardMessage' | t"
+    [confirmLabel]="'badges.catalog.discardConfirm' | t"
+    [cancelLabel]="'badges.catalog.discardKeep' | t"
+    destructive
+    (confirmed)="confirmDiscard()"
   />
 }

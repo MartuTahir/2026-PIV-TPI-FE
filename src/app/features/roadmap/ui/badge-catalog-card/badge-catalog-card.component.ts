@@ -59,6 +59,11 @@ export class BadgeCatalogCardComponent {
     () => this.canManage() && this.badge().origin === 'TEACHER',
   );
   protected readonly titleId = computed(() => `badge-title-${this.badge().badgeId}`);
+  protected readonly typeExplanationKey = computed(() =>
+    this.badge().type === 'PER_NODE'
+      ? 'badges.catalog.typePerNodeExplanation'
+      : 'badges.catalog.typeCrossExplanation',
+  );
   protected readonly typeKey = computed(() =>
     this.badge().type === 'PER_NODE'
       ? 'badges.catalog.typePerNodeLabel'

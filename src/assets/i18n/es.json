@@ -3465,19 +3465,35 @@
       "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "typePerNodeLabel": "Por nodo",
-      "typeCrossLabel": "Transversal",
+      "typePerNodeLabel": "Completar un nodo",
+      "typeCrossLabel": "Logro general",
       "origin": {
-        "SYSTEM": "Del sistema",
-        "TEACHER": "Propia"
+        "SYSTEM": "De la plataforma",
+        "TEACHER": "Del curso"
       },
-      "systemExplanation": "Viene incluida en la plataforma y es igual en todos los cursos.",
+      "systemExplanation": "Viene incluida en la plataforma y es igual en todos los cursos. No se puede editar ni eliminar.",
       "help": {
         "teacherBadge": {
           "title": "Insignia editable",
           "step1": "Insignia creada por un profesor; puede editarse."
         }
-      }
+      },
+      "typeCrossExplanation": "Se gana por lo que el alumno logra en todo el curso: XP, nivel, racha, secciones sin perder vidas…",
+      "typePerNodeExplanation": "Se gana al terminar un nodo concreto del roadmap.",
+      "teacherExplanation": "La creó el equipo docente de este curso. Se puede editar y eliminar.",
+      "filterAll": "Todas",
+      "filterTypeLabel": "Filtrar por tipo",
+      "sortLabel": "Ordenar",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Lo que escribiste no se va a guardar.",
+      "discardConfirm": "Descartar",
+      "discardKeep": "Seguir editando",
+      "filterTypeShort": "Tipo",
+      "filterOriginShort": "Origen",
+      "filterOriginLabel": "Filtrar por origen",
+      "sortShort": "Orden"
     },
     "mine": {
       "earned": "Insignias obtenidas",
@@ -3494,6 +3510,38 @@
       "title": "Mis insignias",
       "earnedCount": "Insignias obtenidas ({{ n }})",
       "pendingCount": "Insignias pendientes ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Se gana al acumular {{ value }} XP en el curso.",
+      "SECTION_NO_LIVES_LOST": "Se gana al completar una sección entera sin perder ninguna vida.",
+      "NODE_NO_RETRIES": "Se gana al superar un nodo sin necesitar reintentos.",
+      "LIFE_RECOVERED": "Se gana al recuperar una vida con un desafío de recuperación.",
+      "LEVEL_REACHED": "Se gana al llegar al nivel {{ value }}.",
+      "ZONE_P90": "Se gana al entrar en el 10 % superior del ranking del curso (por XP).",
+      "SPECIFIC_MANDATORY_NODE": "Se gana al completar el nodo obligatorio «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Se gana al completar un nodo opcional.",
+      "SECTION_IN_ONE_DAY": "Se gana al completar una sección entera en un mismo día.",
+      "FIRST_ON_NODE": "Se gana al ser el primero del curso en superar un nodo.",
+      "MAX_STREAK": "Se gana al mantener una racha de {{ value }} días seguidos.",
+      "perNode": "Se gana al completar el nodo «{{ node }}»."
+    },
+    "editor": {
+      "groupProgress": "Progreso del alumno",
+      "groupPerformance": "Desempeño",
+      "groupNodes": "Nodos y tiempos",
+      "section1": "Nombre e ícono",
+      "section2": "Cuándo se gana",
+      "previewTitle": "Así la ve el alumno",
+      "previewName": "Nombre de la insignia",
+      "typeLabel": "¿Cómo se gana?",
+      "typeGeneral": "Por un logro general",
+      "typeGeneralHint": "Por lo que el alumno acumula o logra en el curso: XP, nivel, racha, secciones sin perder vidas…",
+      "typeNode": "Al completar un nodo",
+      "typeNodeHint": "Al terminar un nodo concreto del roadmap.",
+      "pickRule": "Elegí cuándo se gana y acá vas a ver la regla.",
+      "ruleLocked": "La regla no se puede cambiar después de crear la insignia. Si necesitás otra regla, creá una insignia nueva.",
+      "noMatches": "Sin coincidencias",
+      "searchOption": "Escribí para buscar"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",

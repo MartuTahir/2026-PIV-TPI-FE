@@ -236,7 +236,10 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Nothing added to the catalog
           expect(comp.badges().length).toBe(1);
           expect(comp.badges()[0].name).toBe('Insignia Inicial');
-          expect(root.textContent).not.toContain('Insignia Invalida');
+          // The form's preview shows what is being typed, so only the catalog is checked.
+          expect(root.querySelector('.catalog-grid')?.textContent).not.toContain(
+            'Insignia Invalida',
+          );
           expect(root.querySelector('.catalog-count')?.textContent).toContain('1 en total');
         });
       });

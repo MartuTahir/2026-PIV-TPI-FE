@@ -30,6 +30,22 @@ interface BadgesCatalogInternals {
   criterion: WritableSignal<BadgeCriterion | null>;
   valueCriterion: WritableSignal<number | null>;
   valueHint: Signal<string>;
+  nodeId: WritableSignal<string | null>;
+  query: WritableSignal<string>;
+  typeFilter: WritableSignal<BadgeType | ''>;
+  sort: WritableSignal<string>;
+  clearFilters: () => void;
+  visibleBadges: Signal<BadgeCatalog[]>;
+  originFilter: WritableSignal<'TEACHER' | 'SYSTEM' | ''>;
+  criterionOptions: Signal<{ value: string; badge?: string; description?: string }[]>;
+  formDirty: Signal<boolean>;
+  discardOpen: WritableSignal<boolean>;
+  requestClose: () => void;
+  confirmDiscard: () => void;
+  criteria: BadgeCriterion[];
+  ruleSentence: Signal<string>;
+  previewBadges: Signal<{ label: string; description?: string }[]>;
+  criterionGroups: Signal<{ options: { value: string }[] }[]>;
   submit: (e: Event) => void;
   editing: Signal<BadgeCatalog | null>;
   description: WritableSignal<string>;
@@ -621,6 +637,258 @@ describe('BadgesCatalogPageComponent', () => {
     expect(text).toContain('No pudimos crear la insignia.');
     expect(text).not.toContain('Http failure');
   });
+  describe('the sections, the filters and the way out of the form', () => {
+    const PLATFORM_BADGE: BadgeCatalog = {
+      badgeId: 'sys-1',
+      code: 'badge_first_try',
+      name: 'Primer intento',
+      description: 'Insignia del sistema',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+    };
+    const NODE_BADGE: BadgeCatalog = {
+      badgeId: 'b-5',
+      code: 'GENERIC_SWORD',
+      name: 'Zeta',
+      description: 'Completá el nodo.',
+      type: 'PER_NODE',
+      origin: 'TEACHER',
+      criterion: 'SPECIFIC_MANDATORY_NODE',
+      nodeId: 'node-1',
+    };
+
+    async function open(badges: BadgeCatalog[]): Promise<BadgesCatalogInternals> {
+      await setup(badges);
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      return component as unknown as BadgesCatalogInternals;
+    }
+
+    it('narrows to the badges of the course or to the ones of the platform', async () => {
+      const comp = await open([PLATFORM_BADGE, SAMPLE_BADGE]);
+
+      comp.originFilter.set('TEACHER');
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['b-1']);
+
+      comp.originFilter.set('SYSTEM');
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['sys-1']);
+
+      comp.originFilter.set('');
+      expect(comp.visibleBadges()).toHaveLength(2);
+    });
+
+    it('shows the badges of the course and the platform together, in one list', async () => {
+      const comp = await open([PLATFORM_BADGE, SAMPLE_BADGE]);
+      const root = harness.routeNativeElement!;
+
+      expect(root.querySelectorAll('.catalog-grid')).toHaveLength(1);
+      expect(root.querySelectorAll('.catalog-item')).toHaveLength(2);
+      expect(comp.visibleBadges()).toHaveLength(2);
+    });
+
+    it('narrows by type and clears the filters together with the search', async () => {
+      const comp = await open([PLATFORM_BADGE, SAMPLE_BADGE, NODE_BADGE]);
+
+      comp.typeFilter.set('PER_NODE');
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['b-5']);
+
+      comp.originFilter.set('SYSTEM');
+      comp.query.set('xyz');
+      comp.clearFilters();
+
+      expect(comp.typeFilter()).toBe('');
+      expect(comp.originFilter()).toBe('');
+      expect(comp.query()).toBe('');
+      expect(comp.visibleBadges()).toHaveLength(3);
+    });
+
+    it('sorts by name, from A to Z or from Z to A', async () => {
+      const comp = await open([NODE_BADGE, SAMPLE_BADGE, PLATFORM_BADGE]);
+
+      expect(comp.visibleBadges().map(b => b.name)).toEqual(['Pionero', 'Primer intento', 'Zeta']);
+      comp.sort.set('name-desc');
+      expect(comp.visibleBadges().map(b => b.name)).toEqual(['Zeta', 'Primer intento', 'Pionero']);
+    });
+
+    it('offers every criterion in the searchable list with its group and what it means', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      const options = comp.criterionOptions();
+
+      expect(options).toHaveLength(comp.criteria.length);
+      expect(options.every(o => !!o.badge && !!o.description)).toBe(true);
+    });
+
+    it('closes an empty form at once, without asking', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+
+      comp.requestClose();
+
+      expect(comp.discardOpen()).toBe(false);
+      expect(comp.showForm()).toBe(false);
+    });
+
+    it('asks before throwing away what was typed, and only discards when confirmed', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      comp.name.set('Medalla a medias');
+
+      comp.requestClose();
+
+      expect(comp.formDirty()).toBe(true);
+      expect(comp.discardOpen()).toBe(true);
+      expect(comp.showForm()).toBe(true);
+
+      comp.confirmDiscard();
+
+      expect(comp.showForm()).toBe(false);
+      expect(comp.name()).toBe('');
+    });
+
+    it('asks to discard an edit only when something changed from what was saved', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      comp.startEdit(SAMPLE_BADGE);
+      expect(comp.formDirty()).toBe(false);
+      comp.requestClose();
+      expect(comp.showForm()).toBe(false);
+
+      comp.startEdit(SAMPLE_BADGE);
+      comp.name.set('Otro nombre');
+      comp.requestClose();
+
+      expect(comp.discardOpen()).toBe(true);
+      expect(comp.showForm()).toBe(true);
+    });
+
+    it('gives the focus back to the button that opens the form once it closes', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      harness.detectChanges();
+
+      comp.requestClose();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      const opener = harness.routeNativeElement!.querySelector('.new-badge button');
+      expect(opener).not.toBeNull();
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
+  describe('the editor of a badge', () => {
+    async function openForm(): Promise<BadgesCatalogInternals> {
+      await setup([SAMPLE_BADGE]);
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      const comp = component as unknown as BadgesCatalogInternals;
+      comp.showForm.set(true);
+      harness.detectChanges();
+      return comp;
+    }
+
+    it('says the rule as a sentence that follows the criterion and its value', async () => {
+      const comp = await openForm();
+
+      expect(comp.ruleSentence()).toBe('');
+      comp.criterion.set('MIN_XP');
+      expect(comp.ruleSentence()).toBe('Se gana al acumular … XP en el curso.');
+      comp.valueCriterion.set(500);
+      expect(comp.ruleSentence()).toBe('Se gana al acumular 500 XP en el curso.');
+    });
+
+    it('names the chosen node in the rule of a badge earned on completing a node', async () => {
+      const comp = await openForm();
+      (comp.store as unknown as { sections: WritableSignal<unknown[]> }).sections.set([
+        { id: 'u-1', name: 'Unidad 1', activities: [{ id: 'node-1', name: 'Variables' }] },
+      ]);
+
+      comp.type.set('PER_NODE');
+      expect(comp.ruleSentence()).toBe('');
+      comp.nodeId.set('node-1');
+
+      expect(comp.ruleSentence()).toBe('Se gana al completar el nodo «Variables».');
+    });
+
+    it('previews the badge with the name being typed, and a placeholder while it is empty', async () => {
+      const comp = await openForm();
+
+      expect(comp.previewBadges()[0].label).toBe('Nombre de la insignia');
+      expect(comp.previewBadges()[0].description).toBe(
+        'Elegí cuándo se gana y acá vas a ver la regla.',
+      );
+      comp.name.set('Constancia');
+      comp.criterion.set('MAX_STREAK');
+      comp.valueCriterion.set(7);
+      harness.detectChanges();
+
+      expect(comp.previewBadges()[0].label).toBe('Constancia');
+      expect(harness.routeNativeElement!.querySelector('.editor-preview')?.textContent).toContain(
+        'Se gana al mantener una racha de 7 días seguidos.',
+      );
+    });
+
+    it('groups every criterion once, so none is lost from the selector', async () => {
+      const comp = await openForm();
+
+      const grouped = comp
+        .criterionGroups()
+        .flatMap(g => g.options.map(o => o.value))
+        .sort();
+
+      expect(grouped).toEqual([...comp.criteria].sort());
+    });
+
+    it('closes the form with Escape', async () => {
+      const comp = await openForm();
+      const form = harness.routeNativeElement!.querySelector('form.catalog-form')!;
+
+      form.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      harness.detectChanges();
+
+      expect(comp.showForm()).toBe(false);
+    });
+
+    it('leaves an Escape already used by a list of the form to that list', async () => {
+      const comp = await openForm();
+      const form = harness.routeNativeElement!.querySelector('form.catalog-form')!;
+      const used = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      used.preventDefault();
+
+      form.dispatchEvent(used);
+
+      expect(comp.showForm()).toBe(true);
+    });
+
+    it('draws the preview of an icon whose code came in upper case', async () => {
+      const comp = await openForm();
+
+      comp.iconSel.set('GENERIC_GEM');
+      harness.detectChanges();
+
+      expect(
+        harness.routeNativeElement!.querySelector('.editor-preview app-pixel-icon'),
+      ).not.toBeNull();
+    });
+
+    it('shows the rule of an existing badge as text, with no way to change it', async () => {
+      const comp = await openForm();
+
+      comp.startEdit(SAMPLE_BADGE);
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      expect(root.textContent).toContain('Se gana al acumular 100 XP en el curso.');
+      expect(root.textContent).toContain('La regla no se puede cambiar');
+      expect(root.querySelector('input[type="radio"]')).toBeNull();
+    });
+  });
+
   describe('editing a badge of the course (HU-20, T-30.1)', () => {
     const SYSTEM_BADGE: BadgeCatalog = {
       badgeId: 'sys-1',
@@ -684,8 +952,12 @@ describe('BadgesCatalogPageComponent', () => {
       expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('true');
       expect(text).toContain('Editar insignia');
       expect(text).toContain('Guardar cambios');
-      // The rule is not edited here: no type nor criterion fields.
-      expect(text).not.toContain('Tipo');
+      // The rule is not edited here: no type nor criterion fields in the form (the filter bar
+      // above the catalog has its own «Tipo»).
+      const formText =
+        harness.routeNativeElement!.querySelector('form.catalog-form')?.textContent ?? '';
+      expect(formText).not.toContain('Tipo');
+      expect(formText).not.toContain('Criterio');
     });
 
     it('saves the edited name, description and icon keeping the rule, then reloads the catalog', async () => {

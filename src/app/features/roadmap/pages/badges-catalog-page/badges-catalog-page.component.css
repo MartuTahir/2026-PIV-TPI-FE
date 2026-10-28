@@ -12,10 +12,20 @@
   margin-bottom: var(--space-5);
 }
 
+/* The count sits beside the title, not under it. */
 .catalog-heading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Edit and delete in a table row; the card has its own actions. */
+.catalog-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .catalog-form {
@@ -36,51 +46,92 @@
   gap: var(--space-4);
 }
 
-.catalog-form-columns {
+/* Two columns on a wide screen, one on a narrow one: the form stays short. */
+.editor-layout {
   display: grid;
-  gap: var(--space-4);
-}
-
-.catalog-form-columns-create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.catalog-form-columns-edit {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
 }
 
-.catalog-form-column {
+.editor-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.catalog-form-columns-create .catalog-form-column {
-  display: contents;
+.editor-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--tpi-primary);
+  color: var(--tpi-bg);
+  font-size: var(--fs-micro);
 }
 
-.catalog-form-primary-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+.editor-type-hint {
+  margin: 0;
+}
+
+/* The preview is a slim strip beside the buttons, not a card of its own. */
+.editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.editor-preview {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.editor-preview-title {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editor-preview-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.editor-preview-image {
+  display: block;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.editor-preview-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor-preview-rule {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
 }
 
 .catalog-form-icon {
   min-width: 0;
-}
-
-.catalog-form-columns-create .catalog-form-icon {
-  grid-column: auto;
-  grid-row: auto;
-}
-
-.catalog-form-columns-create .catalog-form-primary-fields > :first-child,
-.catalog-form-columns-create .catalog-form-primary-fields > :last-child {
-  grid-column: auto;
-  grid-row: auto;
 }
 
 .field {
@@ -163,9 +214,19 @@
   min-width: 0;
 }
 
+/* The filters and the order sit in the bar with the search, on one line. */
+.catalog-filter {
+  flex: none;
+}
+
 .catalog-results {
   margin: 0 0 0 auto;
   color: var(--tpi-text-secondary);
+}
+
+.field-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-micro);
 }
 
 .catalog-table {
@@ -224,22 +285,8 @@
   border-style: dashed;
 }
 
-@media (width < 720px) {
-  .catalog-form-columns-create,
-  .catalog-form-columns-edit {
+@media (width < 900px) {
+  .editor-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .catalog-form-primary-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .catalog-form-columns-create .catalog-form-primary-fields > :first-child,
-  .catalog-form-columns-create .catalog-form-primary-fields > :last-child,
-  .catalog-form-columns-create .field-row,
-  .catalog-form-columns-create .catalog-form-icon,
-  .catalog-form-columns-create .catalog-form-column:nth-child(2) > .field {
-    grid-column: 1;
-    grid-row: auto;
   }
 }

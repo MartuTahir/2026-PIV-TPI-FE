@@ -1,5 +1,9 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
 import { describe, expect, it } from 'vitest';
+
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { BadgeCatalog } from '../../data-access/badges/badges.models';
@@ -40,19 +44,35 @@ describe('BadgeCatalogCardComponent', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('writes the type and the origin with a capital letter', () => {
+  it("names the type and the origin in the teacher's words, not the backend's", () => {
     const { el } = render(TEACHER_BADGE, true);
     // Only the tags: the description is the badge's own text and may say "por nodo" in lower case.
     const tags = [...el.querySelectorAll('generic-badge')].map(b => b.textContent?.trim() ?? '');
-    expect(tags).toContain('Por nodo');
-    expect(tags).toContain('Propia');
-    expect(tags).not.toContain('por nodo');
+    expect(tags).toContain('Completar un nodo');
+    expect(tags).toContain('Del curso');
+    expect(tags).not.toContain('Por nodo');
+  });
+
+  it('explains what each tag means', () => {
+    const { fixture } = render(TEACHER_BADGE, true);
+    // The kit keeps the explanation out of the text (it shows on hover and focus): read the input.
+    const explanations = fixture.debugElement
+      .queryAll(By.directive(GenericBadge))
+      .map(badge => (badge.componentInstance as GenericBadge).explanation());
+    expect(explanations).toContain('Se gana al terminar un nodo concreto del roadmap.');
+    expect(explanations).toContain(
+      'La creó el equipo docente de este curso. Se puede editar y eliminar.',
+    );
   });
 
   it('marks a system badge as such and offers no actions on it, even to a teacher', () => {
-    const { el } = render(SYSTEM_BADGE, true);
-    expect(el.textContent).toContain('Del sistema');
-    expect(el.textContent).toContain('Transversal');
+    const { fixture, el } = render(SYSTEM_BADGE, true);
+    const explanations = fixture.debugElement
+      .queryAll(By.directive(GenericBadge))
+      .map(badge => (badge.componentInstance as GenericBadge).explanation());
+    expect(explanations.join(' ')).toContain('No se puede editar ni eliminar.');
+    expect(el.textContent).toContain('De la plataforma');
+    expect(el.textContent).toContain('Logro general');
     expect(el.querySelectorAll('.catalog-card-edit')).toHaveLength(0);
     expect(el.querySelectorAll('.catalog-card-delete')).toHaveLength(0);
   });

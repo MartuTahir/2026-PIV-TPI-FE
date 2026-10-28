@@ -3465,19 +3465,35 @@
       "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "typePerNodeLabel": "Per node",
-      "typeCrossLabel": "Cross-cutting",
+      "typePerNodeLabel": "Complete a node",
+      "typeCrossLabel": "General achievement",
       "origin": {
-        "SYSTEM": "Built-in",
-        "TEACHER": "Custom"
+        "SYSTEM": "From the platform",
+        "TEACHER": "Of the course"
       },
-      "systemExplanation": "Built into the platform and the same in every course.",
+      "systemExplanation": "Included in the platform and the same in every course. It cannot be edited or deleted.",
       "help": {
         "teacherBadge": {
           "title": "Editable badge",
           "step1": "This badge was created by a teacher and can be edited."
         }
-      }
+      },
+      "typeCrossExplanation": "Earned for what the student achieves across the course: XP, level, streak, sections without losing lives…",
+      "typePerNodeExplanation": "Earned on finishing a specific node of the roadmap.",
+      "teacherExplanation": "Created by the teaching team of this course. It can be edited and deleted.",
+      "filterAll": "All",
+      "filterTypeLabel": "Filter by type",
+      "sortLabel": "Sort",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "What you wrote will not be saved.",
+      "discardConfirm": "Discard",
+      "discardKeep": "Keep editing",
+      "filterTypeShort": "Type",
+      "filterOriginShort": "Origin",
+      "filterOriginLabel": "Filter by origin",
+      "sortShort": "Order"
     },
     "mine": {
       "earned": "Earned badges",
@@ -3494,6 +3510,38 @@
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
       "pendingCount": "Pending badges ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Earned on reaching {{ value }} XP in the course.",
+      "SECTION_NO_LIVES_LOST": "Earned on completing a whole section without losing a life.",
+      "NODE_NO_RETRIES": "Earned on passing a node without needing retries.",
+      "LIFE_RECOVERED": "Earned on recovering a life with a recovery challenge.",
+      "LEVEL_REACHED": "Earned on reaching level {{ value }}.",
+      "ZONE_P90": "Earned on entering the top 10 % of the course ranking (by XP).",
+      "SPECIFIC_MANDATORY_NODE": "Earned on completing the mandatory node «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Earned on completing an optional node.",
+      "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
+      "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
+      "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "perNode": "Earned on completing the node «{{ node }}»."
+    },
+    "editor": {
+      "groupProgress": "Student progress",
+      "groupPerformance": "Performance",
+      "groupNodes": "Nodes and timing",
+      "section1": "Name and icon",
+      "section2": "When it is earned",
+      "previewTitle": "How the student sees it",
+      "previewName": "Badge name",
+      "typeLabel": "How is it earned?",
+      "typeGeneral": "For a general achievement",
+      "typeGeneralHint": "For what the student gathers or achieves in the course: XP, level, streak, sections without losing lives…",
+      "typeNode": "On completing a node",
+      "typeNodeHint": "On finishing a specific node of the roadmap.",
+      "pickRule": "Pick when it is earned and the rule shows up here.",
+      "ruleLocked": "The rule cannot be changed after the badge is created. If you need another rule, create a new badge.",
+      "noMatches": "No matches",
+      "searchOption": "Type to search"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",

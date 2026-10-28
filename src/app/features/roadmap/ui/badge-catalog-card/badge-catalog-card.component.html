@@ -20,7 +20,12 @@
 
     <div class="footer catalog-tags">
       <div class="tags">
-        <generic-badge tone="neutral" appearance="outline" size="sm">
+        <generic-badge
+          tone="neutral"
+          appearance="outline"
+          size="sm"
+          [explanation]="typeExplanationKey() | t"
+        >
           {{ typeKey() | t }}
         </generic-badge>
         @if (isSystem()) {
@@ -32,7 +37,12 @@
             {{ 'badges.catalog.origin.SYSTEM' | t }}
           </generic-badge>
         } @else {
-          <generic-badge tone="primary" appearance="outline" size="sm">
+          <generic-badge
+            tone="primary"
+            appearance="outline"
+            size="sm"
+            [explanation]="'badges.catalog.teacherExplanation' | t"
+          >
             {{ 'badges.catalog.origin.TEACHER' | t }}
           </generic-badge>
         }

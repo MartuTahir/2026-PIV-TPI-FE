@@ -18,16 +18,21 @@ import { ActivatedRoute } from '@angular/router';
 import { type Observable, defer } from 'rxjs';
 
 import {
+  type GenericAchievementBadge,
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericCombobox,
+  type GenericComboboxOption,
   GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSearchField,
-  GenericSelect,
-  type GenericSelectOption,
+  GenericSegmented,
+  type GenericSegmentedOption,
+  type GenericSelectGroup,
   GenericSpinner,
   GenericSubtitle,
   GenericTable,
@@ -62,6 +67,7 @@ import {
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
+  BadgeOrigin,
   NewBadge,
   BadgeType,
 } from '../../data-access/badges/badges.models';
@@ -74,12 +80,36 @@ import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
+import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
+
+/** The criteria by what they measure; the order here is the order of the selector. */
+const CRITERION_GROUPS: { labelKey: string; criteria: BadgeCriterion[] }[] = [
+  {
+    labelKey: 'groupProgress',
+    criteria: ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'ZONE_P90'],
+  },
+  {
+    labelKey: 'groupPerformance',
+    criteria: ['SECTION_NO_LIVES_LOST', 'NODE_NO_RETRIES', 'LIFE_RECOVERED'],
+  },
+  {
+    labelKey: 'groupNodes',
+    criteria: [
+      'SPECIFIC_MANDATORY_NODE',
+      'OPTIONAL_NODE_COMPLETED',
+      'FIRST_ON_NODE',
+      'SECTION_IN_ONE_DAY',
+    ],
+  },
+];
 const VIEW_KEY = 'tpi.view.roadmap.badges';
+/** Value of the «all» option of a filter list, which cannot use an empty one. */
+const ALL = 'all';
 
 /** Lower case and no accents, so «insignia» finds «Insignía» and «constancia» finds «Constancía». */
 function normalizeSearch(text: string): string {
@@ -139,17 +169,19 @@ function createErrorKey(err: unknown, editing = false): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BadgeCatalogCardComponent,
+    GenericBadge,
+    GenericSegmented,
     PixelIconComponent,
     StudentBadgesComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericCombobox,
     GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSearchField,
-    GenericSelect,
     GenericSpinner,
     GenericSubtitle,
     GenericTable,
@@ -257,23 +289,104 @@ export class BadgesCatalogPageComponent {
     );
   }
 
+  /** What the type tag means, shown as its explanation. */
+  protected typeExplanation(b: BadgeCatalog): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      b.type === 'PER_NODE'
+        ? 'badges.catalog.typePerNodeExplanation'
+        : 'badges.catalog.typeCrossExplanation',
+    );
+  }
+
+  /** What the origin tag means: a platform badge is fixed, a course badge can be changed. */
+  protected originExplanation(b: BadgeCatalog): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      b.origin === 'SYSTEM'
+        ? 'badges.catalog.systemExplanation'
+        : 'badges.catalog.teacherExplanation',
+    );
+  }
+
   private originText(b: BadgeCatalog): string {
     return this.i18n.t(`badges.catalog.origin.${b.origin}`);
   }
 
-  /** Badges that match the search in their name, description, type or origin (accents ignored). */
-  protected readonly visibleBadges = computed(() => {
+  /** Type the catalog is narrowed to; empty shows both. */
+  protected readonly typeFilter = signal<BadgeType | ''>('');
+  /** Origin the catalog is narrowed to: the badges of the course or the ones of the platform. */
+  protected readonly originFilter = signal<BadgeOrigin | ''>('');
+  protected readonly sort = signal<string>('name-asc');
+
+  protected readonly typeFilterOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
+    return [
+      { value: ALL, label: this.i18n.t('badges.catalog.filterAll') },
+      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.catalog.typeCrossLabel') },
+      { value: 'PER_NODE', label: this.i18n.t('badges.catalog.typePerNodeLabel') },
+    ];
+  });
+
+  protected readonly originFilterOptions = computed<GenericComboboxOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: ALL, label: this.i18n.t('badges.catalog.filterAll') },
+      { value: 'TEACHER', label: this.i18n.t('badges.catalog.origin.TEACHER') },
+      { value: 'SYSTEM', label: this.i18n.t('badges.catalog.origin.SYSTEM') },
+    ];
+  });
+
+  protected readonly sortOptions = computed<GenericComboboxOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'name-asc', label: this.i18n.t('badges.catalog.sortNameAsc') },
+      { value: 'name-desc', label: this.i18n.t('badges.catalog.sortNameDesc') },
+    ];
+  });
+
+  /**
+   * Badges that match the search (name, description, type or origin, accents ignored) and the
+   * filters, in the order chosen.
+   */
+  protected readonly visibleBadges = computed(() => {
+    const lang = this.i18n.lang();
     const wanted = normalizeSearch(this.query());
-    if (!wanted) return this.badges();
-    return this.badges().filter(b =>
-      normalizeSearch(
-        [b.name, b.description, this.typeText(b), this.originText(b)].join(' '),
-      ).includes(wanted),
-    );
+    const type = this.typeFilter();
+    const origin = this.originFilter();
+    const direction = this.sort() === 'name-desc' ? -1 : 1;
+    return this.badges()
+      .filter(
+        b =>
+          (!type || b.type === type) &&
+          (!origin || b.origin === origin) &&
+          (!wanted ||
+            normalizeSearch(
+              [b.name, b.description, this.typeText(b), this.originText(b)].join(' '),
+            ).includes(wanted)),
+      )
+      .sort((x, y) => direction * x.name.localeCompare(y.name, lang));
   });
 
   protected readonly searching = computed(() => this.query().trim() !== '');
+  /** A search or a filter narrows the catalog. */
+  protected readonly filtering = computed(
+    () => this.searching() || this.typeFilter() !== '' || this.originFilter() !== '',
+  );
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.typeFilter.set('');
+    this.originFilter.set('');
+  }
+
+  protected toTypeFilter(value: string): BadgeType | '' {
+    return value === 'CROSS_CUTTING' || value === 'PER_NODE' ? value : '';
+  }
+
+  protected toOriginFilter(value: string): BadgeOrigin | '' {
+    return value === 'TEACHER' || value === 'SYSTEM' ? value : '';
+  }
 
   /** «n resultados», read by screen readers when the search narrows the catalog. */
   protected readonly resultsLabel = computed(() => {
@@ -347,26 +460,100 @@ export class BadgesCatalogPageComponent {
   protected readonly genericIcons = Object.keys(GENERIC_ICONS);
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
 
-  /** Options of the badge type selector, translated. */
-  protected readonly typeOptions = computed<GenericSelectOption[]>(() => {
+  /** How a badge is earned, in the teacher's words: the backend's CROSS_CUTTING and PER_NODE. */
+  protected readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.catalog.typeCross') },
-      { value: 'PER_NODE', label: this.i18n.t('badges.catalog.typePerNode') },
+      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.editor.typeGeneral') },
+      { value: 'PER_NODE', label: this.i18n.t('badges.editor.typeNode') },
     ];
   });
 
-  /** Options of the criterion selector, translated. */
-  protected readonly criterionOptions = computed<GenericSelectOption[]>(() =>
-    this.criteria.map(c => ({ value: c, label: this.criterionLabel(c) })),
+  /** One line under the type selector saying what the chosen type means. */
+  protected readonly typeHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.type() === 'PER_NODE' ? 'badges.editor.typeNodeHint' : 'badges.editor.typeGeneralHint',
+    );
+  });
+
+  /** Criteria grouped by what they measure, so the 11 of them can be scanned. */
+  protected readonly criterionGroups = computed<GenericSelectGroup[]>(() => {
+    this.i18n.lang();
+    return CRITERION_GROUPS.map(g => ({
+      label: this.i18n.t(`badges.editor.${g.labelKey}`),
+      options: g.criteria.map(c => ({ value: c, label: this.criterionLabel(c) })),
+    }));
+  });
+
+  /**
+   * The criteria for the searchable list: the group travels as the chip of each row and what it
+   * means as its second line, and both are searched along with the name.
+   */
+  protected readonly criterionOptions = computed<GenericComboboxOption[]>(() =>
+    this.criterionGroups().flatMap(g =>
+      g.options.map(o => ({
+        value: o.value,
+        label: o.label,
+        badge: g.label,
+        description: this.i18n.t(`badges.rule.${o.value}`, { value: '…', node: '…' }),
+      })),
+    ),
   );
 
-  /** Nodes of every section; the section name prefixes each one because the kit select has no groups. */
-  protected readonly nodeOptions = computed<GenericSelectOption[]>(() =>
+  /** Every node of the roadmap for the searchable list; its unit is the chip and is searched too. */
+  protected readonly nodeComboOptions = computed<GenericComboboxOption[]>(() =>
     this.store
       .sections()
-      .flatMap(u => u.activities.map(a => ({ value: a.id, label: `${u.name} · ${a.name}` }))),
+      .flatMap(u => u.activities.map(a => ({ value: a.id, label: a.name, badge: u.name }))),
   );
+
+  private nodeName(id: string | null): string {
+    if (!id) return '';
+    return (
+      this.store
+        .sections()
+        .flatMap(u => u.activities)
+        .find(a => a.id === id)?.name ?? ''
+    );
+  }
+
+  /**
+   * The rule of the badge as a sentence («Se gana al acumular 500 XP en el curso.»), built from
+   * what is chosen so far. Empty until there is a rule to say. The same text shows under the
+   * criterion, in the preview and, when editing, as the rule that cannot be changed.
+   */
+  protected readonly ruleSentence = computed(() => {
+    this.i18n.lang();
+    const node = this.nodeName(this.nodeId()) || '…';
+    if (this.type() === 'PER_NODE') {
+      return this.nodeId() ? this.i18n.t('badges.rule.perNode', { node }) : '';
+    }
+    const criterion = this.criterion();
+    if (!criterion) return '';
+    return this.i18n.t(`badges.rule.${criterion}`, {
+      value: this.valueCriterion() ?? '…',
+      node,
+    });
+  });
+
+  /** The badge as the student sees it, drawn with the same showcase the student's page uses. */
+  protected readonly previewBadges = computed<GenericAchievementBadge[]>(() => {
+    this.i18n.lang();
+    const code = this.iconSel();
+    return [
+      {
+        id: 'preview',
+        label: this.name().trim() || this.i18n.t('badges.editor.previewName'),
+        imageUrl: code ? this.insigniaImage(code) : undefined,
+        imageAlt: '',
+        art: insigniaArtOf(code ?? undefined),
+        color: insigniaColorOf(code ?? undefined),
+        earned: true,
+        description: this.ruleSentence() || this.i18n.t('badges.editor.pickRule'),
+      },
+    ];
+  });
 
   protected readonly needsValue = computed(() => {
     const c = this.criterion();
@@ -434,6 +621,11 @@ export class BadgesCatalogPageComponent {
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
     this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
+    this.editBaseline = {
+      name: badge.name,
+      description: badge.description ?? '',
+      icon: this.iconSel(),
+    };
     this.type.set(badge.type);
     this.criterion.set(badge.criterion ?? null);
     this.valueCriterion.set(badge.valueCriterion ?? null);
@@ -472,7 +664,7 @@ export class BadgesCatalogPageComponent {
     defer(request).subscribe({
       next: () => {
         this.saving.set(false);
-        if (attempt === this.formAttempt) this.cancelForm();
+        if (attempt === this.formAttempt) this.closeForm();
         this.load();
       },
       error: (err: unknown) => {
@@ -590,6 +782,8 @@ export class BadgesCatalogPageComponent {
     this.formAttempt++;
     this.showForm.set(false);
     this.editing.set(null);
+    this.editBaseline = null;
+    this.discardOpen.set(false);
     this.description.set('');
     this.errorKey.set(null);
     this.name.set('');
@@ -600,9 +794,76 @@ export class BadgesCatalogPageComponent {
     this.nodeId.set(null);
   }
 
+  /** Pixel art of a picker icon; the backend sends the code in upper case, so both are looked up. */
   protected genericIcon(code: string): GenericIcon {
-    return GENERIC_ICONS[code];
+    return (
+      GENERIC_ICONS[code] ?? GENERIC_ICONS[code.toLowerCase()] ?? GENERIC_ICONS['generic_star']
+    );
   }
+
+  /**
+   * Escape closes the form. An Escape already used by something inside it (an open list of the
+   * kit closes itself and prevents the default) is not the form's, and nothing closes while a
+   * save is in flight.
+   */
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented || this.saving()) return;
+    this.requestClose();
+  }
+
+  /** Name, description and icon the edit form opened with, to tell whether the teacher changed them. */
+  private editBaseline: { name: string; description: string; icon: string | null } | null = null;
+
+  /** The form holds something the teacher typed or chose that closing would lose. */
+  protected readonly formDirty = computed(() => {
+    if (!this.showForm()) return false;
+    const baseline = this.editBaseline;
+    if (this.editing() && baseline) {
+      return (
+        this.name() !== baseline.name ||
+        this.description() !== baseline.description ||
+        this.iconSel() !== baseline.icon
+      );
+    }
+    return (
+      this.name().trim() !== '' ||
+      this.iconSel() !== null ||
+      this.type() !== 'CROSS_CUTTING' ||
+      this.criterion() !== null ||
+      this.valueCriterion() !== null ||
+      this.nodeId() !== null
+    );
+  });
+
+  /** Two-way `open` of the «discard the changes?» confirmation. */
+  protected readonly discardOpen = signal(false);
+
+  /** Cancel or Escape: closes at once, or asks first when there is something to lose. */
+  protected requestClose(): void {
+    if (!this.showForm()) return;
+    if (this.formDirty() && !this.saving()) {
+      this.discardOpen.set(true);
+      return;
+    }
+    this.closeForm();
+  }
+
+  protected confirmDiscard(): void {
+    this.discardOpen.set(false);
+    this.closeForm();
+  }
+
+  /** Closes the form and gives the focus back to the button that opened it, for keyboard users. */
+  protected closeForm(): void {
+    this.cancelForm();
+    afterNextRender(() => this.newBadgeButton()?.nativeElement.querySelector('button')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  private readonly newBadgeButton = viewChild<string, ElementRef<HTMLElement>>('newBadgeButton', {
+    read: ElementRef,
+  });
 
   protected insigniaImage(code: string): string | undefined {
     const themeKey = [
