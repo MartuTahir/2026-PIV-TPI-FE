@@ -262,6 +262,12 @@ export class ThreadPageComponent implements OnInit {
    */
   readonly agentAnnouncement = this.agent.agentAnnouncement;
 
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = this.agent.agentTimedOut;
+
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
   /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
@@ -853,6 +859,9 @@ export class ThreadPageComponent implements OnInit {
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
+        if (this.canMentionAgent() && mentionsAgent(text)) {
+          this.waitForAgent(created.id);
+        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1123,6 +1132,11 @@ export class ThreadPageComponent implements OnInit {
     this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
       this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
     });
+  }
+
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaitingForAgent(): void {
+    this.agent.keepWaiting();
   }
 
   /** Starts waiting for a note of the agent and says so in the live region. */

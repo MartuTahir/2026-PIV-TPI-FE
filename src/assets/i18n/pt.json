@@ -25683,6 +25683,10 @@
       },
       "announce": {
         "ready": "O agente respondeu. A nota dele está abaixo da mensagem que o mencionou."
+      },
+      "timeout": {
+        "message": "O agente está demorando mais do que o normal. A nota dele pode chegar em alguns minutos.",
+        "keepWaiting": "Continuar esperando"
       }
     },
     "attachments": {

@@ -277,7 +277,12 @@
       </article>
 
       @for (note of postAgentNotes(); track note.id) {
-        <app-agent-note class="thread-agent-note" [note]="note" />
+        <app-agent-note
+          class="thread-agent-note"
+          [note]="note"
+          [timedOut]="agentTimedOut()"
+          (retry)="keepWaitingForAgent()"
+        />
       }
 
       @if (p.status === 'LOCKED') {
@@ -552,7 +557,13 @@
                         />
                       }
                       @for (note of agentNotesOf(answer.id); track note.id) {
-                        <app-agent-note class="answer-agent-note" [note]="note" />
+                        <app-agent-note
+                          class="answer-agent-note"
+                          [note]="note"
+                          [timedOut]="agentTimedOut()"
+                          [topHeadingLevel]="3"
+                          (retry)="keepWaitingForAgent()"
+                        />
                       }
                     </div>
                   </div>

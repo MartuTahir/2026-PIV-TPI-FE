@@ -25552,6 +25552,10 @@
       },
       "announce": {
         "ready": "The agent answered. Its note is under the message that mentioned it."
+      },
+      "timeout": {
+        "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",
+        "keepWaiting": "Keep waiting"
       }
     },
     "attachments": {

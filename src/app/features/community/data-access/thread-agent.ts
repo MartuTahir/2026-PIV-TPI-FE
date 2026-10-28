@@ -29,6 +29,12 @@ export class ThreadAgentCoordinator {
   private readonly _agentChecksLeft = signal(0);
   readonly agentChecksLeft = this._agentChecksLeft.asReadonly();
 
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = signal(false);
+
   /** True while the notes are being read again. */
   readonly refreshingAgent = signal(false);
 
@@ -50,6 +56,7 @@ export class ThreadAgentCoordinator {
   reset(): void {
     this.agentAnnouncement.set('');
     this._agentChecksLeft.set(0);
+    this.agentTimedOut.set(false);
     this.refreshingAgent.set(false);
     this._expectedAgentTrigger = null;
   }
@@ -82,8 +89,25 @@ export class ThreadAgentCoordinator {
   /** Starts waiting for a note of the agent and says so in the live region. */
   waitForAgent(triggerId: string | null = null): void {
     this._expectedAgentTrigger = triggerId;
+    this.agentTimedOut.set(false);
     this._agentChecksLeft.set(AGENT_MAX_CHECKS);
     this.agentAnnouncement.set(this.i18n.t('community.agentNote.status.PENDING'));
+  }
+
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaiting(): void {
+    this.waitForAgent(this.expectedAgentTrigger);
+  }
+
+  /** After the last read, a note still pending says the agent is late, on screen and out loud. */
+  private sayIfAgentIsLate(notes: readonly AgentNote[]): void {
+    if (
+      this.agentChecksLeft() === 0 &&
+      this.filterVisibleNotes(notes).some(note => note.status === 'PENDING')
+    ) {
+      this.agentTimedOut.set(true);
+      this.agentAnnouncement.set(this.i18n.t('community.agentNote.timeout.message'));
+    }
   }
 
   /**
@@ -114,11 +138,14 @@ export class ThreadAgentCoordinator {
           if (noteCreated && !notes.some(note => note.status === 'PENDING')) {
             this._agentChecksLeft.set(0);
             this._expectedAgentTrigger = null;
+            return;
           }
+          this.sayIfAgentIsLate(notes);
         },
         error: (error: unknown) => {
           this.refreshingAgent.set(false);
           this.logger.warn('Could not read the notes of the agent again', error);
+          this.sayIfAgentIsLate(currentNotes);
         },
       });
   }
