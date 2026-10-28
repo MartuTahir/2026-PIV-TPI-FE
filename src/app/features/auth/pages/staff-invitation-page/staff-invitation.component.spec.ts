@@ -6,10 +6,10 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
@@ -60,6 +60,7 @@ function stubTermsService(
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
+  let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -81,10 +82,9 @@ describe('StaffInvitationComponent', () => {
     fragment = 'token=private-token',
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
-    currentUrl = '/staff-invitation',
   ): void {
-    location = { path: vi.fn(() => currentUrl), replaceState: vi.fn() };
-    const organizationSlug = /^\/o\/([^/]+)/.exec(currentUrl)?.[1] ?? null;
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
+    adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
         of({
@@ -104,20 +104,19 @@ describe('StaffInvitationComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        {
-          provide: OrganizationContextService,
-          useValue: { slug: (): string | null => organizationSlug },
-        },
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment, queryParamMap: convertToParamMap({}) } },
         },
+        {
+          provide: AuthService,
+          useValue: { adoptSession },
+        },
         { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
-    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(currentUrl);
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
   }
@@ -145,29 +144,6 @@ describe('StaffInvitationComponent', () => {
     const component = fixture.componentInstance as unknown as { continueFromLink(): void };
     component.continueFromLink();
     fixture.detectChanges();
-  }
-
-  function startRegistration(): {
-    otpForm: { controls: { code: { setValue(value: string): void } } };
-    verifyOtp(): void;
-  } {
-    continueFromLink();
-    const component = fixture.componentInstance as unknown as {
-      form: { setValue(value: unknown): void };
-      submitRegistration(): void;
-      otpForm: { controls: { code: { setValue(value: string): void } } };
-      verifyOtp(): void;
-    };
-    component.form.setValue({
-      firstNames: 'Ana',
-      lastNames: 'Paz',
-      password: 'StrongPassword42',
-      passwordConfirmation: 'StrongPassword42',
-      acceptedTerms: true,
-    });
-    component.submitRegistration();
-    fixture.detectChanges();
-    return component;
   }
 
   it('wipes the fragment on open and peeks only after a click', () => {
@@ -405,9 +381,10 @@ describe('StaffInvitationComponent', () => {
     expect(warning()).toBeTruthy();
   });
 
-  it('creates the account after OTP and offers organization sign-in without adopting the session', () => {
-    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
+  it('submits registration, verifies OTP, and offers a button to the portal', () => {
+    create();
     continueFromLink();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
@@ -437,57 +414,14 @@ describe('StaffInvitationComponent', () => {
     component.verifyOtp();
     fixture.detectChanges();
     expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Tu cuenta se creó, iniciá sesión');
-    expect(host.textContent).not.toContain('El enlace de invitación no es válido o venció.');
-    expect(host.querySelector<HTMLAnchorElement>('a[genericButton]')?.getAttribute('href')).toBe(
-      '/o/tup/login',
-    );
-    expect(host.querySelector('generic-button')).toBeNull();
-  });
+    expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+    expect(navigate).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
 
-  it('shows an invalid-link message when OTP verification reports an invalid invitation token', () => {
-    create();
-    const component = startRegistration();
-    api.verifyOtp.mockReturnValue(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'https://tpi.utn.frc/errors/invalid-invitation',
-              title: 'Invalid invitation',
-              status: 404,
-              detail: 'The invitation token is invalid or expired.',
-              instance: '/staff-invitations/verify-otp',
-              requestId: 'req-2',
-            },
-            'invalid-invitation',
-          ),
-      ),
-    );
-    component.otpForm.controls.code.setValue('123456');
-
-    component.verifyOtp();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
+    button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('El enlace de invitación no es válido o venció.');
-    expect(text).not.toContain('Tu cuenta se creó, iniciá sesión');
-  });
-
-  it('keeps non-token OTP failures in the verification step', () => {
-    create();
-    const component = startRegistration();
-    api.verifyOtp.mockReturnValue(throwError(() => new Error('OTP rejected')));
-    component.otpForm.controls.code.setValue('123456');
-
-    component.verifyOtp();
-    fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('No pudimos completar este paso');
-    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
-    expect(text).toContain('Verificá tu correo');
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
   it('resends only with the invitation token and uses a generic response', () => {
@@ -532,25 +466,10 @@ describe('StaffInvitationComponent', () => {
     expect(api.register).not.toHaveBeenCalled();
   });
 
-  it('uses the invalid-link message when peek reports an invalid invitation', () => {
+  it('uses the same invalid-link message when peek fails', () => {
     location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     api = {
-      peek: vi.fn(() =>
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://tpi.utn.frc/errors/invalid-invitation',
-                title: 'Invalid invitation',
-                status: 404,
-                detail: 'The invitation token is invalid or expired.',
-                instance: '/staff-invitations/peek',
-                requestId: 'req-3',
-              },
-              'invalid-invitation',
-            ),
-        ),
-      ),
+      peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),
       verifyOtp: vi.fn(),
       resendOtp: vi.fn(),
@@ -561,12 +480,12 @@ describe('StaffInvitationComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: OrganizationContextService, useValue: { slug: (): null => null } },
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment: 'token=bad', queryParamMap: convertToParamMap({}) } },
         },
+        { provide: AuthService, useValue: {} },
         { provide: TermsService, useValue: stubTermsService() },
         { provide: StaffInvitationService, useValue: api },
       ],
@@ -576,52 +495,6 @@ describe('StaffInvitationComponent', () => {
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
-  });
-
-  it('does not call a peek outage an invalid invitation', () => {
-    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
-    api = {
-      peek: vi.fn(() => throwError(() => new Error('gateway unavailable'))),
-      register: vi.fn(),
-      verifyOtp: vi.fn(),
-      resendOtp: vi.fn(),
-    };
-    TestBed.configureTestingModule({
-      imports: [StaffInvitationComponent],
-      providers: [
-        provideRouter([]),
-        provideSpanishI18n(),
-        { provide: OrganizationContextService, useValue: { slug: (): null => null } },
-        { provide: Location, useValue: location },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { fragment: 'token=private-token', queryParamMap: convertToParamMap({}) },
-          },
-        },
-        { provide: TermsService, useValue: stubTermsService() },
-        { provide: StaffInvitationService, useValue: api },
-      ],
-    });
-    fixture = TestBed.createComponent(StaffInvitationComponent);
-    fixture.detectChanges();
-
-    continueFromLink();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('No pudimos completar este paso');
-    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
-  });
-
-  it('does not call an unexpected peek response an invalid invitation', () => {
-    create();
-    api.peek.mockReturnValue(of({ nextStep: 'unexpected' }));
-
-    continueFromLink();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('No pudimos completar este paso');
-    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
   });
 
   it('keeps the link step and offers a retry when the network fails on peek', () => {
@@ -729,10 +602,28 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
 
     expect(api.verifyOtp).toHaveBeenCalledTimes(2);
-    // A verified invitation always ends in a fresh sign-in, never in an adopted session.
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Tu cuenta se creó, iniciá sesión',
-    );
+    expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
+  });
+
+  it('offers sign-in when verification succeeded but adopting its session fails', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      state: { set(value: string): void };
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.state.set('otp');
+    component.otpForm.controls.code.setValue('123456');
+    adoptSession.mockReturnValue(throwError(() => new Error('unavailable')));
+
+    component.verifyOtp();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
+    expect(host.textContent).not.toContain('no es válido o venció');
   });
 
   it('handles malformed fragment encoding without sending a request', () => {

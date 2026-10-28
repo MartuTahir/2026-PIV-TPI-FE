@@ -1117,6 +1117,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
           : of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
       });
     };
+    const saveConfirmed = (): void => {
+      fixture.componentInstance.save();
+      fixture.componentInstance.commitMessage.set('fix: save template');
+      fixture.componentInstance.confirmSave();
+    };
     const staleRefs = (): ChallengeAuthoringWriteError =>
       new ChallengeAuthoringWriteError(409, 'The editor did not read the current refs/heads/main', {
         code: 'PRACTICAL_REPOSITORY_CONFLICT',
@@ -1136,7 +1141,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(1);
       expect(mainShaOf(0)).toBe('main-sha-2');
@@ -1148,7 +1153,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(0);
       expect(fixture.componentInstance.saveError()).toContain(
@@ -1166,7 +1171,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(0);
       expect(fixture.componentInstance.draftFiles()).toEqual([
@@ -1183,7 +1188,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(0)).toBe('main-sha-0');
@@ -1199,7 +1204,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(2);
       expect(fixture.componentInstance.saveError()).toContain(
@@ -1217,7 +1222,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(1);
       expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
@@ -1241,9 +1246,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-1');
@@ -1257,7 +1262,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
-      fixture.componentInstance.save();
+      saveConfirmed();
 
       expect(sent.length).toBe(1);
       expect(fixture.componentInstance.isDirty()).toBe(true);
