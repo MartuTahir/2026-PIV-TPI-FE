@@ -69,6 +69,8 @@ import {
   BadgeOrigin,
   NewBadge,
   BadgeType,
+  BadgeCategory,
+  badgeCategory,
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -93,6 +95,7 @@ const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
  */
 const REWARD_KINDS = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'NODE'] as const;
 type RewardKind = (typeof REWARD_KINDS)[number];
+const CATEGORIES: BadgeCategory[] = ['PROGRESS', 'PERFORMANCE', 'NODES'];
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
@@ -257,7 +260,7 @@ export class BadgesCatalogPageComponent {
         header: this.i18n.t('badges.catalog.colDescription'),
         priority: 'secondary',
       },
-      { key: 'type', header: this.i18n.t('badges.catalog.colType'), priority: 'secondary' },
+      { key: 'category', header: this.i18n.t('badges.catalog.colCategory'), priority: 'secondary' },
       { key: 'origin', header: this.i18n.t('badges.catalog.colOrigin'), priority: 'secondary' },
     ];
     if (this.isTeacher()) {
@@ -269,20 +272,14 @@ export class BadgesCatalogPageComponent {
   /** Text typed in the search field; it filters the cards and the list alike. */
   protected readonly query = signal('');
 
-  private typeText(b: BadgeCatalog): string {
-    return this.i18n.t(
-      b.type === 'PER_NODE' ? 'badges.catalog.typePerNodeLabel' : 'badges.catalog.typeCrossLabel',
-    );
+  private categoryText(b: BadgeCatalog): string {
+    return this.i18n.t(`badges.catalog.category.${badgeCategory(b)}`);
   }
 
-  /** What the type tag means, shown as its explanation. */
-  protected typeExplanation(b: BadgeCatalog): string {
+  /** What the category tag means, shown as its explanation. */
+  protected categoryExplanation(b: BadgeCatalog): string {
     this.i18n.lang();
-    return this.i18n.t(
-      b.type === 'PER_NODE'
-        ? 'badges.catalog.typePerNodeExplanation'
-        : 'badges.catalog.typeCrossExplanation',
-    );
+    return this.i18n.t(`badges.catalog.categoryExplanation.${badgeCategory(b)}`);
   }
 
   /** What the origin tag means: a platform badge is fixed, a course badge can be changed. */
@@ -299,18 +296,17 @@ export class BadgesCatalogPageComponent {
     return this.i18n.t(`badges.catalog.origin.${b.origin}`);
   }
 
-  /** Type the catalog is narrowed to; empty shows both. */
-  protected readonly typeFilter = signal<BadgeType | ''>('');
+  /** Category the catalog is narrowed to; empty shows all. */
+  protected readonly categoryFilter = signal<BadgeCategory | ''>('');
   /** Origin the catalog is narrowed to: the badges of the course or the ones of the platform. */
   protected readonly originFilter = signal<BadgeOrigin | ''>('');
   protected readonly sort = signal<string>('name-asc');
 
-  protected readonly typeFilterOptions = computed<GenericComboboxOption[]>(() => {
+  protected readonly categoryFilterOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
     return [
       { value: ALL, label: this.i18n.t('badges.catalog.filterAll') },
-      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.catalog.typeCrossLabel') },
-      { value: 'PER_NODE', label: this.i18n.t('badges.catalog.typePerNodeLabel') },
+      ...CATEGORIES.map(c => ({ value: c, label: this.i18n.t(`badges.catalog.category.${c}`) })),
     ];
   });
 
@@ -338,17 +334,17 @@ export class BadgesCatalogPageComponent {
   protected readonly visibleBadges = computed(() => {
     const lang = this.i18n.lang();
     const wanted = normalizeSearch(this.query());
-    const type = this.typeFilter();
+    const category = this.categoryFilter();
     const origin = this.originFilter();
     const direction = this.sort() === 'name-desc' ? -1 : 1;
     return this.badges()
       .filter(
         b =>
-          (!type || b.type === type) &&
+          (!category || badgeCategory(b) === category) &&
           (!origin || b.origin === origin) &&
           (!wanted ||
             normalizeSearch(
-              [b.name, b.description, this.typeText(b), this.originText(b)].join(' '),
+              [b.name, b.description, this.categoryText(b), this.originText(b)].join(' '),
             ).includes(wanted)),
       )
       .sort((x, y) => direction * x.name.localeCompare(y.name, lang));
@@ -357,17 +353,17 @@ export class BadgesCatalogPageComponent {
   protected readonly searching = computed(() => this.query().trim() !== '');
   /** A search or a filter narrows the catalog. */
   protected readonly filtering = computed(
-    () => this.searching() || this.typeFilter() !== '' || this.originFilter() !== '',
+    () => this.searching() || this.categoryFilter() !== '' || this.originFilter() !== '',
   );
 
   protected clearFilters(): void {
     this.query.set('');
-    this.typeFilter.set('');
+    this.categoryFilter.set('');
     this.originFilter.set('');
   }
 
-  protected toTypeFilter(value: string): BadgeType | '' {
-    return value === 'CROSS_CUTTING' || value === 'PER_NODE' ? value : '';
+  protected toCategoryFilter(value: string): BadgeCategory | '' {
+    return CATEGORIES.find(c => c === value) ?? '';
   }
 
   protected toOriginFilter(value: string): BadgeOrigin | '' {
@@ -389,7 +385,7 @@ export class BadgesCatalogPageComponent {
       badgeId: b.badgeId,
       name: b.name,
       description: b.description ?? '',
-      type: this.typeText(b),
+      category: this.categoryText(b),
       origin: this.originText(b),
       actions: '',
     }));

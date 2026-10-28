@@ -3432,7 +3432,7 @@
       "tableCaption": "Course badges",
       "colName": "Badge",
       "colDescription": "Description",
-      "colType": "Type",
+      "colCategory": "Category",
       "colOrigin": "Origin",
       "colActions": "Actions",
       "back": "◀ Back to the course",
@@ -3467,8 +3467,11 @@
       "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "typePerNodeLabel": "Complete a node",
-      "typeCrossLabel": "General achievement",
+      "category": {
+        "PROGRESS": "Progress",
+        "PERFORMANCE": "Performance",
+        "NODES": "Nodes and timing"
+      },
       "origin": {
         "SYSTEM": "From the platform",
         "TEACHER": "Of the course"
@@ -3480,11 +3483,14 @@
           "step1": "This badge was created by a teacher and can be edited."
         }
       },
-      "typeCrossExplanation": "Earned for what the student achieves across the course: XP, level, streak, sections without losing lives…",
-      "typePerNodeExplanation": "Earned on finishing a specific node of the roadmap.",
+      "categoryExplanation": {
+        "PROGRESS": "Earned for what the student gathers in the course: XP, level, streak or their place in the ranking.",
+        "PERFORMANCE": "Earned for how they play: without losing lives, without retries or recovering from a mistake.",
+        "NODES": "Earned for the nodes they complete: a specific one, an optional one, being first or a section in one day."
+      },
       "teacherExplanation": "Created by the teaching team of this course. It can be edited and deleted.",
       "filterAll": "All",
-      "filterTypeLabel": "Filter by type",
+      "filterCategoryLabel": "Filter by category",
       "sortLabel": "Sort",
       "sortNameAsc": "Name (A–Z)",
       "sortNameDesc": "Name (Z–A)",
@@ -3492,7 +3498,7 @@
       "discardMessage": "What you wrote will not be saved.",
       "discardConfirm": "Discard",
       "discardKeep": "Keep editing",
-      "filterTypeShort": "Type",
+      "filterCategoryShort": "Category",
       "filterOriginShort": "Origin",
       "filterOriginLabel": "Filter by origin",
       "sortShort": "Order"

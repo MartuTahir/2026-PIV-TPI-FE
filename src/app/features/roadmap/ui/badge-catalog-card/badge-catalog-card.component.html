@@ -24,9 +24,9 @@
           tone="neutral"
           appearance="outline"
           size="sm"
-          [explanation]="typeExplanationKey() | t"
+          [explanation]="categoryExplanationKey() | t"
         >
-          {{ typeKey() | t }}
+          {{ categoryKey() | t }}
         </generic-badge>
         @if (isSystem()) {
           <generic-badge

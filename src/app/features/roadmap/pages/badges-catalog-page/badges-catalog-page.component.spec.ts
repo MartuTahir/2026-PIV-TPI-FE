@@ -32,7 +32,7 @@ interface BadgesCatalogInternals {
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
   query: WritableSignal<string>;
-  typeFilter: WritableSignal<BadgeType | ''>;
+  categoryFilter: WritableSignal<'PROGRESS' | 'PERFORMANCE' | 'NODES' | ''>;
   sort: WritableSignal<string>;
   clearFilters: () => void;
   visibleBadges: Signal<BadgeCatalog[]>;
@@ -687,17 +687,16 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.visibleBadges()).toHaveLength(2);
     });
 
-    it('narrows by type and clears the filters together with the search', async () => {
+    it('narrows by category and clears the filters together with the search', async () => {
       const comp = await open([PLATFORM_BADGE, SAMPLE_BADGE, NODE_BADGE]);
 
-      comp.typeFilter.set('PER_NODE');
-      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['b-5']);
-
+      comp.categoryFilter.set('PROGRESS');
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['b-1']);
       comp.originFilter.set('SYSTEM');
       comp.query.set('xyz');
       comp.clearFilters();
 
-      expect(comp.typeFilter()).toBe('');
+      expect(comp.categoryFilter()).toBe('');
       expect(comp.originFilter()).toBe('');
       expect(comp.query()).toBe('');
       expect(comp.visibleBadges()).toHaveLength(3);

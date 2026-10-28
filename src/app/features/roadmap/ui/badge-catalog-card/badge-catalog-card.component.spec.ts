@@ -48,7 +48,7 @@ describe('BadgeCatalogCardComponent', () => {
     const { el } = render(TEACHER_BADGE, true);
     // Only the tags: the description is the badge's own text and may say "por nodo" in lower case.
     const tags = [...el.querySelectorAll('generic-badge')].map(b => b.textContent?.trim() ?? '');
-    expect(tags).toContain('Completar un nodo');
+    expect(tags).toContain('Nodos y tiempos');
     expect(tags).toContain('Del curso');
     expect(tags).not.toContain('Por nodo');
   });
@@ -59,7 +59,9 @@ describe('BadgeCatalogCardComponent', () => {
     const explanations = fixture.debugElement
       .queryAll(By.directive(GenericBadge))
       .map(badge => (badge.componentInstance as GenericBadge).explanation());
-    expect(explanations).toContain('Se gana al terminar un nodo concreto del roadmap.');
+    expect(explanations).toContain(
+      'Se gana por los nodos que completa: uno concreto, uno opcional, ser el primero o una sección en un día.',
+    );
     expect(explanations).toContain(
       'La creó el equipo docente de este curso. Se puede editar y eliminar.',
     );
@@ -72,7 +74,7 @@ describe('BadgeCatalogCardComponent', () => {
       .map(badge => (badge.componentInstance as GenericBadge).explanation());
     expect(explanations.join(' ')).toContain('No se puede editar ni eliminar.');
     expect(el.textContent).toContain('De la plataforma');
-    expect(el.textContent).toContain('Logro general');
+    expect(el.textContent).toContain('Nodos y tiempos');
     expect(el.querySelectorAll('.catalog-card-edit')).toHaveLength(0);
     expect(el.querySelectorAll('.catalog-card-delete')).toHaveLength(0);
   });

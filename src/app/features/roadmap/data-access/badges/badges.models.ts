@@ -43,6 +43,28 @@ export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>([
   'MAX_STREAK',
 ]);
 
+/** What a badge measures, to browse the catalog by: derived from its criterion, never stored. */
+export type BadgeCategory = 'PROGRESS' | 'PERFORMANCE' | 'NODES';
+
+const PROGRESS_CRITERIA: BadgeCriterion[] = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'ZONE_P90'];
+const PERFORMANCE_CRITERIA: BadgeCriterion[] = [
+  'SECTION_NO_LIVES_LOST',
+  'NODE_NO_RETRIES',
+  'LIFE_RECOVERED',
+];
+
+/**
+ * Category of a badge: progress (what the student gathers), performance (how they play) or nodes
+ * and times (which nodes they finish). A per-node badge, or one without a criterion, is nodes.
+ */
+export function badgeCategory(badge: Pick<BadgeCatalog, 'type' | 'criterion'>): BadgeCategory {
+  const criterion = badge.criterion;
+  if (badge.type === 'PER_NODE' || !criterion) return 'NODES';
+  if (PROGRESS_CRITERIA.includes(criterion)) return 'PROGRESS';
+  if (PERFORMANCE_CRITERIA.includes(criterion)) return 'PERFORMANCE';
+  return 'NODES';
+}
+
 /** The only cross-cutting criterion that actually points to a specific node, not a number. */
 export const CRITERION_SPECIFIC_NODE: BadgeCriterion = 'SPECIFIC_MANDATORY_NODE';
 

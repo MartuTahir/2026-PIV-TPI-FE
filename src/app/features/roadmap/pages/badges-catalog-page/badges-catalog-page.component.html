@@ -281,11 +281,11 @@
       />
       <generic-combobox
         class="catalog-filter"
-        [label]="'badges.catalog.filterTypeShort' | t"
-        [ariaLabel]="'badges.catalog.filterTypeLabel' | t"
-        [options]="typeFilterOptions()"
-        [value]="typeFilter() || 'all'"
-        (valueChange)="typeFilter.set(toTypeFilter($event))"
+        [label]="'badges.catalog.filterCategoryShort' | t"
+        [ariaLabel]="'badges.catalog.filterCategoryLabel' | t"
+        [options]="categoryFilterOptions()"
+        [value]="categoryFilter() || 'all'"
+        (valueChange)="categoryFilter.set(toCategoryFilter($event))"
       />
       <generic-combobox
         class="catalog-filter"
@@ -354,15 +354,15 @@
             </div>
           }
         </ng-template>
-        <ng-template genericTableCell="type" let-row>
+        <ng-template genericTableCell="category" let-row>
           @if (badgeOf(row); as i) {
             <generic-badge
               tone="neutral"
               appearance="outline"
               size="sm"
-              [explanation]="typeExplanation(i)"
+              [explanation]="categoryExplanation(i)"
             >
-              {{ row['type'] }}
+              {{ row['category'] }}
             </generic-badge>
           }
         </ng-template>

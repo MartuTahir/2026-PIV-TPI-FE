@@ -3432,7 +3432,7 @@
       "tableCaption": "Insignias del curso",
       "colName": "Insignia",
       "colDescription": "Descripción",
-      "colType": "Tipo",
+      "colCategory": "Categoría",
       "colOrigin": "Origen",
       "colActions": "Acciones",
       "back": "◀ Volver al curso",
@@ -3467,8 +3467,11 @@
       "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "typePerNodeLabel": "Completar un nodo",
-      "typeCrossLabel": "Logro general",
+      "category": {
+        "PROGRESS": "Progreso",
+        "PERFORMANCE": "Desempeño",
+        "NODES": "Nodos y tiempos"
+      },
       "origin": {
         "SYSTEM": "De la plataforma",
         "TEACHER": "Del curso"
@@ -3480,11 +3483,14 @@
           "step1": "Insignia creada por un profesor; puede editarse."
         }
       },
-      "typeCrossExplanation": "Se gana por lo que el alumno logra en todo el curso: XP, nivel, racha, secciones sin perder vidas…",
-      "typePerNodeExplanation": "Se gana al terminar un nodo concreto del roadmap.",
+      "categoryExplanation": {
+        "PROGRESS": "Se gana por lo que el alumno acumula en el curso: XP, nivel, racha o su lugar en el ranking.",
+        "PERFORMANCE": "Se gana por cómo juega: sin perder vidas, sin reintentos o recuperándose de un error.",
+        "NODES": "Se gana por los nodos que completa: uno concreto, uno opcional, ser el primero o una sección en un día."
+      },
       "teacherExplanation": "La creó el equipo docente de este curso. Se puede editar y eliminar.",
       "filterAll": "Todas",
-      "filterTypeLabel": "Filtrar por tipo",
+      "filterCategoryLabel": "Filtrar por categoría",
       "sortLabel": "Ordenar",
       "sortNameAsc": "Nombre (A–Z)",
       "sortNameDesc": "Nombre (Z–A)",
@@ -3492,7 +3498,7 @@
       "discardMessage": "Lo que escribiste no se va a guardar.",
       "discardConfirm": "Descartar",
       "discardKeep": "Seguir editando",
-      "filterTypeShort": "Tipo",
+      "filterCategoryShort": "Categoría",
       "filterOriginShort": "Origen",
       "filterOriginLabel": "Filtrar por origen",
       "sortShort": "Orden"
