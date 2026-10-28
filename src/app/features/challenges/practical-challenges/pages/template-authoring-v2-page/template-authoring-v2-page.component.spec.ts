@@ -4508,6 +4508,98 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ]);
       });
 
+      it('asks for the first composition once and builds the next add on the unsaved copy', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store, first } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: COMPOSITION, content: '{"components":1}' }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+        vi.mocked(store.preview).mockReturnValue(
+          of({
+            status: 'PROPOSED',
+            proposedFiles: [
+              { path: COMPOSITION, content: '{"components":2}' },
+              { path: 'components/api-2/pom.xml', content: '<project/>' },
+            ],
+          } as ScaffoldPreviewWire),
+        );
+        fixture.componentInstance.addComponent({
+          ...intent,
+          technologyId: 'java',
+          function: 'BACKEND',
+          name: 'api-2',
+          rootPath: 'components/api-2',
+        });
+
+        // The backend still reads ABSENT until the save, but the draft already carries the document.
+        expect(store.needsInitial()).toBe(true);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(store.preview).toHaveBeenCalledTimes(2);
+        const secondDraft = vi.mocked(store.preview).mock.calls[1][2];
+        expect(secondDraft.find(file => file.path === COMPOSITION)?.content).toBe(
+          '{"components":1}',
+        );
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"components":2}');
+        expect(files.map(file => file.path)).toContain('components/api-2/pom.xml');
+      });
+
+      it('never overwrites a draft file with other content and asks for no component', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'tests/composition-evaluation.json', content: 'mine' },
+        ]);
+        fixture.componentInstance.openComponentAdd();
+        const { store } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":1}' },
+            { path: 'tests/composition-evaluation.json', content: 'theirs' },
+          ],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles()).toEqual([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'tests/composition-evaluation.json', content: 'mine' },
+        ]);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('No se cambió nada'),
+          8000,
+        );
+      });
+
+      it('keeps a draft file the first composition proposes with the same content', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'tests/composition-evaluation.json', content: '{}' }]);
+        const { store } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":1}' },
+            { path: 'tests/composition-evaluation.json', content: '{}' },
+          ],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).toHaveBeenCalledTimes(1);
+        expect(
+          fixture.componentInstance
+            .draftFiles()
+            .filter(file => file.path === 'tests/composition-evaluation.json'),
+        ).toEqual([{ path: 'tests/composition-evaluation.json', content: '{}' }]);
+      });
+
       it('skips the initial preview for a composition that already exists', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: COMPOSITION, content: '{}' }]);

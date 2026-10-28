@@ -8005,7 +8005,8 @@
     },
     "question": {
       "execution_function": "JavaScript solo puede ejecutarse como backend o como frontend. Elegí una opción para continuar.",
-      "backend": "Este frontend necesita un backend. Marcá el backend que lo acompaña."
+      "backend": "Este frontend necesita un backend. Marcá el backend que lo acompaña.",
+      "add": "Agregar {{ name }}"
     },
     "unsupported": {
       "generic": "Esta combinación no se puede crear.",
@@ -22999,6 +23000,7 @@
         "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
         "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
         "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
+        "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
       }

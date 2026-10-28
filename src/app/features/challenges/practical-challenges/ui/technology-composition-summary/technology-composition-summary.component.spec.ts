@@ -106,12 +106,14 @@ describe('TechnologyCompositionSummaryComponent', () => {
   it('asks the function of a standalone JavaScript pick with the options the backend returned', () => {
     fixture.componentRef.setInput('state', 'answered');
     fixture.componentRef.setInput('asksFunction', true);
-    fixture.componentRef.setInput('question', {
-      id: 'execution_function',
-      technologies: ['javascript'],
-      options: ['BACKEND', 'FRONTEND'],
-      reason: 'Either',
-    });
+    fixture.componentRef.setInput('questions', [
+      {
+        id: 'execution_function',
+        technologies: ['javascript'],
+        options: ['BACKEND', 'FRONTEND'],
+        reason: 'Either',
+      },
+    ]);
     fixture.componentRef.setInput(
       'result',
       answer({
@@ -137,6 +139,74 @@ describe('TechnologyCompositionSummaryComponent', () => {
     fixture.componentInstance.functionChosen.subscribe(value => chosen.push(value));
     radios[1]?.click();
     expect(chosen).toEqual(['FRONTEND']);
+  });
+
+  it('keeps every answer control outside the live region so choosing is never announced as a change', () => {
+    const question = {
+      id: 'execution_function',
+      technologies: ['javascript'],
+      options: ['BACKEND', 'FRONTEND'],
+      reason: 'Either',
+    };
+    fixture.componentRef.setInput('state', 'answered');
+    fixture.componentRef.setInput('asksFunction', true);
+    fixture.componentRef.setInput('questions', [question]);
+    fixture.componentRef.setInput(
+      'result',
+      answer({ selection: ['javascript'], status: 'NEEDS_CLARIFICATION', questions: [question] }),
+    );
+    fixture.detectChanges();
+
+    const live = host().querySelectorAll('[aria-live]');
+    expect(live.length).toBe(1);
+    expect(live[0]?.textContent).toContain('Elegí una opción para continuar');
+    expect(live[0]?.querySelector('input, generic-radio-group, fieldset')).toBeNull();
+    const group = host().querySelector('generic-radio-group fieldset');
+    expect(group?.querySelector('legend')?.textContent).toContain('JavaScript');
+    expect(group?.closest('[aria-live]')).toBeNull();
+    expect(group?.querySelectorAll('input[type="radio"][name="execution-function"]').length).toBe(
+      2,
+    );
+  });
+
+  it('explains every question the backend asks and answers a technology one by ticking it', () => {
+    const questions = [
+      {
+        id: 'backend',
+        technologies: ['angular'],
+        options: ['java'],
+        reason: 'Angular needs a backend',
+      },
+      {
+        id: 'future_question',
+        technologies: ['angular'],
+        options: ['SOMETHING'],
+        reason: 'A reason the screen has no text for',
+      },
+    ];
+    fixture.componentRef.setInput('state', 'answered');
+    fixture.componentRef.setInput('questions', questions);
+    fixture.componentRef.setInput(
+      'result',
+      answer({ selection: ['angular'], status: 'NEEDS_CLARIFICATION', questions }),
+    );
+    fixture.detectChanges();
+
+    expect(text()).toContain('Este frontend necesita un backend');
+    expect(text()).toContain('A reason the screen has no text for');
+    // Only the question whose options are catalog technologies gets an answer; nothing is guessed.
+    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('generic-button button'));
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Agregar Java']);
+    expect(buttons[0]?.closest('[aria-live]')).toBeNull();
+    expect(buttons[0]?.closest('[role="group"]')?.getAttribute('aria-label')).toContain(
+      'Este frontend necesita un backend',
+    );
+    expect(host().querySelector('generic-radio-group')).toBeNull();
+
+    const chosen: string[] = [];
+    fixture.componentInstance.technologyChosen.subscribe(id => chosen.push(id));
+    buttons[0]?.click();
+    expect(chosen).toEqual(['java']);
   });
 
   it('keeps the picker after the answer resolved, showing the function the backend returned', () => {

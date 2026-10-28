@@ -94,6 +94,13 @@ export class InitialCompositionRejected extends Error {
   }
 }
 
+/** The first composition would replace a draft file the author already has with other content. */
+export class InitialCompositionClash extends Error {
+  constructor() {
+    super('Initial composition clashes with the draft');
+  }
+}
+
 const isFunction = (value: string): value is ComponentFunction =>
   value === 'BACKEND' || value === 'FRONTEND';
 

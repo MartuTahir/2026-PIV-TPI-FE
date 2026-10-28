@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal, WritableSignal } from '@angular/core';
+import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
@@ -13,9 +13,11 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { JAVA_LANGUAGE } from '../../practical-challenges/data-access/language-registry';
+import { TechnologyOption } from '../../practical-challenges/data-access/technology-selection.models';
 import {
   fakeLanguageCatalog,
   provideFakeLanguageCatalog,
+  publishingOption,
 } from '../../practical-challenges/data-access/language-catalog-testing';
 import {
   FakeTechnologySelectionStore,
@@ -32,6 +34,31 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+
+/** The types the catalog publishes per language in these specs, as its `challenge_types` would. */
+const PUBLISHED_TYPES: Readonly<Record<string, readonly string[]>> = {
+  JAVA: [
+    'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    'BUG_FIXING',
+    'REFACTORING',
+    'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+    'BUG_HUNTING',
+    'CODE_COMPLETION',
+  ],
+  SQL: ['SQL_QUERY'],
+};
+
+/** The catalog entry of a language, publishing its types (algorithms when the table has none). */
+function catalogOption(code: string, name = code): TechnologyOption {
+  return publishingOption(code, name, PUBLISHED_TYPES[code] ?? ['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+}
+
+/** A ready catalog with Java whose entry publishes the Java types. */
+function provideJavaCatalog(): Provider {
+  return provideFakeLanguageCatalog([JAVA_LANGUAGE], {
+    options: [catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name)],
+  });
+}
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -181,7 +208,7 @@ describe('ChallengeCreatePageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeLanguageCatalog(),
+        provideJavaCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
@@ -405,6 +432,10 @@ describe('ChallengeCreatePageComponent', () => {
       JAVA_LANGUAGE,
       ...codes.map(code => ({ ...JAVA_LANGUAGE, code, name: code })),
     ]);
+    fakeLanguageCatalog().options.set([
+      catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name),
+      ...codes.map(code => catalogOption(code)),
+    ]);
   }
 
   /** The fake that stands in for the resolver on this screen. */
@@ -572,6 +603,35 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
     });
+  });
+
+  it('offers only the types the catalog publishes for the resolved language', () => {
+    fakeLanguageCatalog().options.set([
+      publishingOption('JAVA', 'Java', [
+        'BUG_HUNTING',
+        'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        'NEW_TYPE',
+      ]),
+    ]);
+    settle();
+    // The form's own order, without a type it has no flow for.
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
+    ]);
+    fillRequired();
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    settle();
+    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalConfigurationValid()).toBe(false);
+
+    fakeLanguageCatalog().options.set([publishingOption('JAVA', 'Java', [])]);
+    settle();
+    expect(component.practicalTypeOptions()).toEqual([]);
+    expect(component.pendingType()).toBeNull();
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.onSubmit();
+    expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
   it('never swaps the chosen modality silently when the resolved language does not offer it', () => {
@@ -1263,7 +1323,7 @@ describe('ChallengeCreatePageComponent', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
-          provideFakeLanguageCatalog(),
+          provideJavaCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
@@ -1917,7 +1977,7 @@ describe('ChallengeCreatePageComponent', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
-          provideFakeLanguageCatalog(),
+          provideJavaCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },

@@ -77,6 +77,7 @@ import {
 import { ComponentAddStore } from '../../data-access/component-add.store';
 import {
   COMPOSITION_PATH,
+  InitialCompositionClash,
   InitialCompositionRejected,
   ScaffoldPreviewWire,
   toScaffoldOutcome,
@@ -3652,9 +3653,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.componentAddBusy() || this.componentAddUnavailable() !== null) return;
     this.componentAddBusy.set(true);
     this.componentAddDiagnostics.set([]);
-    const initial$ = this.componentAdd.needsInitial()
-      ? this.componentAdd.initialPreview(this.service.editorBaselineRefs(), this.draftFiles())
-      : of<ScaffoldPreviewWire | null>(null);
+    // Once the draft holds a composition document (the first add proposed it and it is not saved
+    // yet), the next component builds on that copy instead of asking for a first one again.
+    const draftHasComposition = this.draftFiles().some(file => file.path === COMPOSITION_PATH);
+    const initial$ =
+      this.componentAdd.needsInitial() && !draftHasComposition
+        ? this.componentAdd.initialPreview(this.service.editorBaselineRefs(), this.draftFiles())
+        : of<ScaffoldPreviewWire | null>(null);
     initial$
       .pipe(
         switchMap(first => {
@@ -3663,7 +3668,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             if (outcome.kind === 'rejected') {
               throw new InitialCompositionRejected(outcome.codes);
             }
-            this.applyProposedFiles(outcome.files);
+            if (!this.applyInitialComposition(outcome.files)) {
+              throw new InitialCompositionClash();
+            }
           }
           return this.componentAdd.preview(
             intent,
@@ -3705,6 +3712,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             this.rejectInitialComposition(error.codes);
             return;
           }
+          if (error instanceof InitialCompositionClash) {
+            this.toast.show(
+              'error',
+              this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+              this.i18n.t('practicalAuthoringV2.componentAdd.notice.initialPathExists'),
+              8000,
+            );
+            return;
+          }
           this.toast.show(
             'error',
             this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
@@ -3715,19 +3731,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
-  /** Puts the proposed files into the draft, replacing only the ones the backend built from it. */
-  private applyProposedFiles(proposed: readonly { path: string; content: string }[]): void {
-    const replaced = new Map(proposed.map(file => [file.path, file.content]));
-    const taken = new Set(this.draftFiles().map(file => file.path));
+  /**
+   * Adds the first composition to the draft. Like the component merge, it never replaces what the
+   * author has: a proposed path the draft already holds with other content stops the merge before
+   * anything changes (the same content is kept as it is).
+   * @returns whether the proposal was merged
+   */
+  private applyInitialComposition(proposed: readonly { path: string; content: string }[]): boolean {
+    const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    if (proposed.some(file => current.has(file.path) && current.get(file.path) !== file.content)) {
+      return false;
+    }
     this.draftFiles.set([
-      ...this.draftFiles().map(file =>
-        replaced.has(file.path)
-          ? { path: file.path, content: replaced.get(file.path) ?? '' }
-          : file,
-      ),
-      ...proposed.filter(file => !taken.has(file.path)).map(file => ({ ...file })),
+      ...this.draftFiles(),
+      ...proposed.filter(file => !current.has(file.path)).map(file => ({ ...file })),
     ]);
     this.persistDraft();
+    return true;
   }
 
   /** The backend refused the first composition: keep the draft, refresh what is stale, explain. */

@@ -44,8 +44,10 @@ export class FakeTechnologySelectionStore {
   readonly state = signal<SelectionState>('answered');
   readonly challengeType = signal<string | undefined>(undefined);
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
-  readonly question = computed(() => this.result()?.questions[0]);
-  readonly asksFunction = computed(() => this.question()?.id === 'execution_function');
+  readonly questions = computed(() => this.result()?.questions ?? []);
+  readonly asksFunction = computed(() =>
+    this.questions().some(question => question.id === 'execution_function'),
+  );
   readonly resolved = computed(
     () => this.state() === 'answered' && this.result()?.status === 'RESOLVED',
   );
@@ -61,6 +63,10 @@ export class FakeTechnologySelectionStore {
   toggle(id: string, checked: boolean): void {
     this.toggles.push({ id, checked });
     this.selection.update(ids => (checked ? [...ids, id] : ids.filter(item => item !== id)));
+  }
+
+  answerWithTechnology(id: string): void {
+    this.toggle(id, true);
   }
 
   chooseFunction(value: ExecutionFunction): void {

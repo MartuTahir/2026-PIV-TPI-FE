@@ -54,3 +54,15 @@
 - Screenshots, E2E real, teclado/lector/zoom en navegador: pendientes; no se levantaron servidores.
 - Sin CI, push, despliegue, issues externos ni cambios en procesos de desarrollo.
 - Engram rechazó la escritura: sesión host de Codex no registrada; no se atribuye persistencia exitosa.
+
+## Unidad 3: correcciones de la revisión (RDD)
+
+- Agregar componente: la vista previa inicial se pide una sola vez; mientras el borrador tenga
+  `.tpi/composition.json` sin guardar, el siguiente componente se arma sobre esa copia.
+- La composición inicial nunca reemplaza un archivo del borrador con otro contenido: se detiene sin
+  cambios y lo explica (`componentAdd.notice.initialPathExists`), igual que el merge del componente.
+- Modalidades: se ofrecen las que el formulario sabe crear y el catálogo publica para el lenguaje
+  resuelto (`challenge_types`); se eliminó la matriz local `creatablePracticalTypes`.
+- Todas las preguntas de `questions[]` se explican; la pregunta `backend` se responde marcando la
+  tecnología ofrecida. Solo el texto de estado es `aria-live`; los controles quedan fuera.
+- Dificultad: ya cubierta por las pruebas de creación y edición; sin cambios.

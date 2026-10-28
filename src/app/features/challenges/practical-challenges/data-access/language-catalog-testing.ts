@@ -69,6 +69,32 @@ export function provideFakeLanguageCatalog(
   };
 }
 
+/**
+ * An available catalog entry for a language whose `challenge_types` publish the given types as
+ * accepted (no frontend, no persistence), the way the backend describes a language.
+ */
+export function publishingOption(
+  code: string,
+  name: string,
+  challengeTypes: readonly string[],
+): TechnologyOption {
+  return {
+    id: code.toLowerCase(),
+    name,
+    language: code,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: challengeTypes.map(challengeType => ({
+      challengeType,
+      frontendKind: 'none',
+      persistenceKind: 'none',
+      available: true,
+      reason: null,
+    })),
+  };
+}
+
 /** The fake registered by `provideFakeLanguageCatalog`, typed for the signals a spec drives. */
 export function fakeLanguageCatalog(): FakeLanguageCatalog {
   return TestBed.inject(LanguageCatalogService) as unknown as FakeLanguageCatalog;

@@ -12,6 +12,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
+  EXECUTION_FUNCTION_QUESTION,
   ExecutionFunction,
   SelectionQuestion,
   SelectionResolution,
@@ -24,74 +25,97 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
 /**
  * What the backend answered for the picked technologies: the composition it resolved (each
  * technology with the function it executes as), the question it asks, the reason it refuses, or a
- * retryable failure. Everything shown comes from the answer; nothing is deduced here. The region is
- * live so a screen reader hears the answer change after each tick.
+ * retryable failure. Everything shown comes from the answer; nothing is deduced here. Only the
+ * status region is live, so a screen reader hears the answer change after each tick; the controls
+ * that answer a question sit outside it, so choosing one is never announced as a change of the
+ * region (nor read again on every answer).
  */
 @Component({
   selector: 'app-technology-composition-summary',
   imports: [GenericBadge, GenericButton, GenericCallout, GenericRadioGroup, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section
-      class="summary"
-      aria-live="polite"
-      [attr.aria-busy]="state() === 'loading'"
-      [attr.aria-label]="'technologySelector.summary.title' | t"
-    >
-      @switch (state()) {
-        @case ('idle') {
-          <p class="muted">{{ 'technologySelector.summary.idle' | t }}</p>
-        }
-        @case ('loading') {
-          <generic-spinner [label]="'technologySelector.summary.loading' | t" />
-        }
-        @case ('error') {
-          <generic-callout tone="danger" [title]="'technologySelector.summary.failed' | t">
-            <p>{{ 'technologySelector.summary.failedHint' | t }}</p>
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="retry.emit()"
-            >
-              {{ 'technologySelector.summary.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        @case ('answered') {
-          @if (result(); as answer) {
-            @switch (answer.status) {
-              @case ('RESOLVED') {
-                <p class="title">{{ 'technologySelector.summary.resolved' | t }}</p>
-                <ul class="components">
-                  @for (component of answer.components; track component.technology) {
-                    <li>
-                      <span class="name">{{ nameOf(component.technology) }}</span>
-                      <generic-badge tone="neutral" appearance="solid" size="sm">
-                        {{ roleLabel(component.role) }}
-                      </generic-badge>
-                      <span class="muted">{{ component.runtime }}</span>
-                    </li>
-                  }
-                </ul>
-              }
-              @case ('NEEDS_CLARIFICATION') {
-                <generic-callout tone="info" [title]="'technologySelector.summary.needsTitle' | t">
-                  <p>{{ clarificationText(answer) }}</p>
-                </generic-callout>
-              }
-              @default {
-                <generic-callout
-                  tone="warning"
-                  [title]="'technologySelector.summary.unsupportedTitle' | t"
-                >
-                  <p>{{ unsupportedText(answer) }}</p>
-                </generic-callout>
+    <div class="summary">
+      <section
+        class="status"
+        aria-live="polite"
+        [attr.aria-busy]="state() === 'loading'"
+        [attr.aria-label]="'technologySelector.summary.title' | t"
+      >
+        @switch (state()) {
+          @case ('idle') {
+            <p class="muted">{{ 'technologySelector.summary.idle' | t }}</p>
+          }
+          @case ('loading') {
+            <generic-spinner [label]="'technologySelector.summary.loading' | t" />
+          }
+          @case ('error') {
+            <generic-callout tone="danger" [title]="'technologySelector.summary.failed' | t">
+              <p>{{ 'technologySelector.summary.failedHint' | t }}</p>
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="retry.emit()"
+              >
+                {{ 'technologySelector.summary.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+          @case ('answered') {
+            @if (result(); as answer) {
+              @switch (answer.status) {
+                @case ('RESOLVED') {
+                  <p class="title">{{ 'technologySelector.summary.resolved' | t }}</p>
+                  <ul class="components">
+                    @for (component of answer.components; track component.technology) {
+                      <li>
+                        <span class="name">{{ nameOf(component.technology) }}</span>
+                        <generic-badge tone="neutral" appearance="solid" size="sm">
+                          {{ roleLabel(component.role) }}
+                        </generic-badge>
+                        <span class="muted">{{ component.runtime }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+                @case ('NEEDS_CLARIFICATION') {
+                  <generic-callout
+                    tone="info"
+                    [title]="'technologySelector.summary.needsTitle' | t"
+                  >
+                    @for (question of questions(); track question.id) {
+                      <p>{{ questionText(question, answer) }}</p>
+                    }
+                  </generic-callout>
+                }
+                @default {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'technologySelector.summary.unsupportedTitle' | t"
+                  >
+                    <p>{{ unsupportedText(answer) }}</p>
+                  </generic-callout>
+                }
               }
             }
           }
         }
+      </section>
+      @for (question of technologyQuestions(); track question.id) {
+        <div class="answers" role="group" [attr.aria-label]="questionText(question)">
+          @for (id of question.options; track id) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="technologyChosen.emit(id)"
+            >
+              {{ 'technologySelector.question.add' | t: { name: nameOf(id) } }}
+            </generic-button>
+          }
+        </div>
       }
       @if (asksFunction()) {
         <generic-radio-group
@@ -102,13 +126,19 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
           (valueChange)="chooseFunction($event)"
         />
       }
-    </section>
+    </div>
   `,
   styles: `
-    .summary {
+    .summary,
+    .status {
       display: grid;
       gap: 0.5rem;
       overflow-wrap: anywhere;
+    }
+    .answers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
     .title {
       margin: 0;
@@ -144,14 +174,16 @@ export class TechnologyCompositionSummaryComponent {
   readonly result = input<SelectionResolution | undefined>(undefined);
   /** Catalog entries, to name each component. */
   readonly options = input<readonly TechnologyOption[]>([]);
-  /** The question the backend asked, when it did. */
-  readonly question = input<SelectionQuestion | undefined>(undefined);
+  /** Every question the backend asked, in its order. */
+  readonly questions = input<readonly SelectionQuestion[]>([]);
   /** Whether the execution function picker is shown (the backend asked for it or resolved with one). */
   readonly asksFunction = input(false);
   /** The function the author chose; the backend's own answer shows while there is none. */
   readonly chosenFunction = input<ExecutionFunction | null>(null);
 
   readonly functionChosen = output<ExecutionFunction>();
+  /** A catalog technology the author picked to answer a question (the backend that hosts a pick). */
+  readonly technologyChosen = output<string>();
   readonly retry = output<void>();
 
   protected readonly shownFunction = computed(
@@ -160,11 +192,29 @@ export class TechnologyCompositionSummaryComponent {
 
   protected readonly functionOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
-    const offered = this.question()?.options.filter(isFunction) ?? FUNCTIONS;
+    const offered =
+      this.questions()
+        .find(question => question.id === EXECUTION_FUNCTION_QUESTION)
+        ?.options.filter(isFunction) ?? FUNCTIONS;
     return offered.map(value => ({
       value,
       label: this.i18n.t(`technologySelector.function.${value}`),
     }));
+  });
+
+  /**
+   * Questions answered by ticking a catalog technology: every option the backend offers is an id of
+   * the catalog. Any other question is only explained; the client never guesses its answer.
+   */
+  protected readonly technologyQuestions = computed(() => {
+    if (this.state() !== 'answered') return [];
+    const known = new Set(this.options().map(option => option.id));
+    return this.questions().filter(
+      question =>
+        question.id !== EXECUTION_FUNCTION_QUESTION &&
+        question.options.length > 0 &&
+        question.options.every(id => known.has(id)),
+    );
   });
 
   protected nameOf(id: string): string {
@@ -177,11 +227,12 @@ export class TechnologyCompositionSummaryComponent {
     return this.i18n.has(key) ? this.i18n.t(key) : role;
   }
 
-  protected clarificationText(answer: SelectionResolution): string {
+  /** The screen's own text for a question id, else the question's reason, else the answer's message. */
+  protected questionText(question: SelectionQuestion, answer?: SelectionResolution): string {
     this.i18n.lang();
-    const id = answer.questions[0]?.id;
-    const key = `technologySelector.question.${id}`;
-    return id && this.i18n.has(key) ? this.i18n.t(key) : (answer.message ?? '');
+    const key = `technologySelector.question.${question.id}`;
+    if (this.i18n.has(key)) return this.i18n.t(key);
+    return question.reason || (answer?.message ?? '');
   }
 
   protected unsupportedText(answer: SelectionResolution): string {

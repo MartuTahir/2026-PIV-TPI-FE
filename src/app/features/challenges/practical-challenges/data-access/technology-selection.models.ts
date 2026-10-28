@@ -46,6 +46,9 @@ export interface SelectionComponent {
   readonly runtime: string;
 }
 
+/** Id of the question a standalone JavaScript pick asks; it is answered with `execution_function`. */
+export const EXECUTION_FUNCTION_QUESTION = 'execution_function';
+
 export interface SelectionQuestion {
   /** Stable id, also the name of the request field that answers it. */
   readonly id: string;
@@ -177,6 +180,25 @@ export function disabledReasonOf(
   if (forType.length === 0) return '';
   if (forType.some(pair => pair.available)) return null;
   return forType[0]?.reason ?? '';
+}
+
+/**
+ * Challenge types the catalog publishes for a language (`challenge_types` of its entries), whatever
+ * their current availability: whether one is accepted for the resolved composition is the
+ * resolver's call. Nothing here is decided by the client.
+ * @param options the catalog entries
+ * @param language the resolved language code
+ * @returns the published types, without repetition
+ */
+export function publishedChallengeTypes(
+  options: readonly TechnologyOption[],
+  language: string,
+): ReadonlySet<string> {
+  return new Set(
+    options
+      .filter(option => option.language === language)
+      .flatMap(option => option.combinations.map(pair => pair.challengeType)),
+  );
 }
 
 /**

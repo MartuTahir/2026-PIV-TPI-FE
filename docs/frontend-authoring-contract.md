@@ -88,9 +88,13 @@ one of:
 - `RESOLVED`: `language`, `frontend_kind`, `composition_version`, `execution_function` and
   `components`. The form takes its language and frontend from this answer; the client deduces
   nothing.
-- `NEEDS_CLARIFICATION`: `questions[]`. A standalone JavaScript pick asks `execution_function`
-  (`BACKEND` or `FRONTEND`) and the form shows the returned options; Angular alone asks for a backend.
-  The answer to the function question is dropped when the pick changes.
+- `NEEDS_CLARIFICATION`: `questions[]`. Every question is explained, in the order returned. A
+  standalone JavaScript pick asks `execution_function` (`BACKEND` or `FRONTEND`) and the form shows
+  the returned options; Angular or H2 alone asks `backend`, whose options are catalog technologies,
+  and each one is offered as an "Add <technology>" button that ticks it. A question whose options are
+  neither is only explained: the client never guesses its answer. The answer to the function question
+  is dropped when the pick changes. Only the status text is an `aria-live` region; the radio group
+  and the buttons that answer a question sit outside it.
 - `UNSUPPORTED`: `unsupported_reason` (a stable code, translated by the screen) and `message`.
 
 Creation is blocked until the answer is `RESOLVED` for exactly the selection on screen; a failed
@@ -100,6 +104,8 @@ resolves them again and refuses fields that disagree (`technology-selection-inco
 `technology-selection-unresolved`, `composition-conflict` for a published challenge, ...). Those codes
 have their own texts (`technologySelector.failure.*`); the backend text is never shown.
 
+The modalities offered are the types the form has a flow for that the catalog publishes for the
+resolved language (`challenge_types` of its entries); the client keeps no language/type matrix.
 A modality the resolved language does not offer (for example the SQL query for SQL) is never swapped
 silently: the form keeps the author's choice, explains the change and blocks creation until the author
 confirms it or changes the technologies. The edit screen of an existing challenge does not show the

@@ -44,7 +44,10 @@ import {
   WriteHttpError,
 } from '../../practical-challenges/data-access/write-http-error';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { ChallengeComposition } from '../../practical-challenges/data-access/technology-selection.models';
+import {
+  ChallengeComposition,
+  publishedChallengeTypes,
+} from '../../practical-challenges/data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
@@ -54,8 +57,7 @@ import {
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
   CREATABLE_WORKSPACE_TYPES,
-  creatablePracticalTypes,
-  isCreatablePracticalType,
+  FORM_PRACTICAL_TYPES,
   fixedLanguageOf,
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline-attempt.models';
@@ -170,12 +172,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .map(language => ({ value: language.code, label: language.name })),
   );
   /**
-   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
-   * hunting, code completion) need Java.
+   * Types the form has a flow for that the technology catalog publishes for the resolved language
+   * (`challenge_types`); which language accepts which type is never decided here.
    */
+  readonly creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
+    const published = publishedChallengeTypes(this.selection.options(), this.programmingLanguage());
+    return FORM_PRACTICAL_TYPES.filter(type => published.has(type));
+  });
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return creatablePracticalTypes(this.programmingLanguage()).map(type => ({
+    return this.creatableTypes().map(type => ({
       value: type,
       label: this.i18n.t('contentPage.type.' + type),
     }));
@@ -234,7 +240,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
-      isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
+      this.isCreatableType(this.practicalType()),
   );
   /** Controls visibility of the import/export drawer. */
   readonly importExportOpen = signal(false);
@@ -840,13 +846,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     // A resolved language that does not offer the chosen modality (a query technology only offers
     // the query) never swaps it silently: the author confirms the replacement or changes the pick.
     effect(() => {
-      const language = this.programmingLanguage();
+      const creatable = this.creatableTypes();
       const type = this.practicalType();
       const resolved = this.selection.resolved();
       untracked(() => {
         this.pendingType.set(
-          resolved && !isCreatablePracticalType(type, language)
-            ? (creatablePracticalTypes(language)[0] ?? null)
+          resolved && !(creatable as readonly string[]).includes(type)
+            ? (creatable[0] ?? null)
             : null,
         );
       });
@@ -1119,7 +1125,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (
       !destination ||
       !this.practicalConfigurationValid() ||
-      !isCreatablePracticalType(practicalType, this.programmingLanguage())
+      !this.isCreatableType(practicalType)
     ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
@@ -1182,6 +1188,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * @param type challenge type of the hand-off
    * @returns optional language and frontend arguments of the request
    */
+  /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
+  private isCreatableType(type: string): type is PracticalChallengeType {
+    return (this.creatableTypes() as readonly string[]).includes(type);
+  }
+
   private creationArguments(
     type: PracticalChallengeType,
   ): [language: string | undefined, frontendKind: string | undefined] {

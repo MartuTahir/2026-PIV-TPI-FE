@@ -8,7 +8,9 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LanguageCatalogService } from './language-catalog.service';
 import {
+  EXECUTION_FUNCTION_QUESTION,
   ExecutionFunction,
+  SelectionQuestion,
   SelectionRequest,
   SelectionResolution,
   TechnologyOption,
@@ -116,13 +118,16 @@ export class TechnologySelectionStore {
     );
   });
 
-  /** The clarification the backend asks, if any (a standalone JavaScript pick asks its function). */
-  readonly question = computed(() => this.result()?.questions[0]);
+  /**
+   * Every clarification the backend asks, in its order: a standalone JavaScript pick asks its
+   * function, a frontend or a persistence alone asks the technology that hosts it.
+   */
+  readonly questions = computed<readonly SelectionQuestion[]>(() => this.result()?.questions ?? []);
 
   /** The function picker stays while the backend asked for it or resolved with one. */
   readonly asksFunction = computed(
     () =>
-      this.question()?.id === 'execution_function' ||
+      this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
       (this.state() === 'answered' && this.result()?.executionFunction != null),
   );
 
@@ -138,6 +143,14 @@ export class TechnologySelectionStore {
     else next.delete(id);
     this.picked.set(next);
     this.answer.set(null);
+  }
+
+  /**
+   * Answers a question whose options are catalog technologies (the backend that hosts a frontend
+   * or a persistence) by ticking the one the author chose; the backend judges the new pick again.
+   */
+  answerWithTechnology(id: string): void {
+    this.toggle(id, true);
   }
 
   /** Answers the function question of a standalone JavaScript pick. */

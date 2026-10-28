@@ -170,7 +170,7 @@ describe('TechnologySelectionStore', () => {
     });
     await settle();
     expect(store.asksFunction()).toBe(true);
-    expect(store.question()?.options).toEqual(['BACKEND', 'FRONTEND']);
+    expect(store.questions().map(question => question.options)).toEqual([['BACKEND', 'FRONTEND']]);
     expect(store.resolved()).toBe(false);
 
     store.chooseFunction('FRONTEND');
@@ -199,6 +199,34 @@ describe('TechnologySelectionStore', () => {
       challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       execution_function: 'FRONTEND',
     });
+  });
+
+  it('exposes every question the backend asks and answers a technology one by ticking it', async () => {
+    store.toggle('angular', true);
+    await settle();
+    http.expectOne(URL).flush({
+      catalog_version: 1,
+      selection: ['angular'],
+      status: 'NEEDS_CLARIFICATION',
+      questions: [
+        { id: 'backend', technologies: ['angular'], options: ['java'], reason: 'Needs a backend' },
+        { id: 'other', technologies: ['angular'], options: ['X'], reason: 'Another one' },
+      ],
+      message: 'Pick the backend that goes with Angular',
+    });
+    await settle();
+    expect(store.questions().map(question => question.id)).toEqual(['backend', 'other']);
+    expect(store.asksFunction()).toBe(false);
+    expect(store.resolved()).toBe(false);
+
+    store.answerWithTechnology('java');
+    await settle();
+    const answered = http.expectOne(URL);
+    expect(answered.request.body).toEqual({ technologies: ['java', 'angular'] });
+    answered.flush(resolved(['java', 'angular'], { frontend_kind: 'ANGULAR' }));
+    await settle();
+    expect(store.questions()).toEqual([]);
+    expect(store.resolved()).toBe(true);
   });
 
   it('drops the function answer when the pick changes', async () => {

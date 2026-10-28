@@ -350,10 +350,11 @@ const writeEditorHeight = (key: string, height: number): void => {
               [state]="selection.state()"
               [result]="selection.result()"
               [options]="selection.options()"
-              [question]="selection.question()"
+              [questions]="selection.questions()"
               [asksFunction]="selection.asksFunction()"
               [chosenFunction]="selection.chosenFunction()"
               (functionChosen)="selection.chooseFunction($event)"
+              (technologyChosen)="selection.answerWithTechnology($event)"
               (retry)="selection.retry()"
             />
             <generic-button

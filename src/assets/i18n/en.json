@@ -8005,7 +8005,8 @@
     },
     "question": {
       "execution_function": "Standalone JavaScript can run as backend or frontend. Choose one to continue.",
-      "backend": "This frontend needs a backend. Tick the backend that goes with it."
+      "backend": "This frontend needs a backend. Tick the backend that goes with it.",
+      "add": "Add {{ name }}"
     },
     "unsupported": {
       "generic": "This combination cannot be created.",
@@ -22999,6 +23000,7 @@
         "unavailable": "This technology cannot be scaffolded right now. Try another one or come back later.",
         "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
         "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
+        "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       }
