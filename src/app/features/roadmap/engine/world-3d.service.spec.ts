@@ -51,6 +51,25 @@ describe('World3dService zombie biome teardown', () => {
   let world: World3dService;
   let internals: ZombieInternals;
 
+  it('focuses a node location without unlocking it or starting a challenge', () => {
+    const point = new THREE.Vector3(3, 0, 8);
+    const camera = { focusOn: vi.fn() };
+    const target = world as unknown as {
+      nodeRingPoint: (id: string) => THREE.Vector3 | null;
+      camController: typeof camera;
+      reducedMotion: boolean;
+      isDestroyed: boolean;
+      focusNode: (id: string) => boolean;
+    };
+    target.nodeRingPoint = vi.fn().mockReturnValue(point);
+    target.camController = camera;
+    target.isDestroyed = false;
+    target.reducedMotion = true;
+    expect(target.focusNode('locked')).toBe(true);
+    expect(camera.focusOn).toHaveBeenCalledWith(point, { duration: 0, hold: 2 });
+    expect(target.nodeRingPoint).toHaveBeenCalledWith('locked');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     // jsdom has no 2D canvas: the textures are created, just not painted

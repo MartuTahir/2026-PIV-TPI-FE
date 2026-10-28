@@ -91,6 +91,66 @@ describe('UnitNodeListComponent', () => {
     fixtures.get(el)?.detectChanges();
   }
 
+  it('shows all compact rows and separates navigation from details', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const el = render([read, pending, locked('n-3', 'no_lives')]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    const picked: string[] = [];
+    const details: string[] = [];
+    fixture.componentInstance.picked.subscribe(id => picked.push(id));
+    fixture.componentInstance.detailsRequested.subscribe(row => details.push(row.id));
+    expect(el.querySelectorAll('.compact-node').length).toBe(3);
+    expect(el.querySelector('generic-card')).toBeNull();
+    expect(el.textContent).not.toContain('Obligatorio');
+    el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-go')!.click();
+    expect(picked).toEqual(['n-3']);
+    el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-details')!.click();
+    expect(details).toEqual(['n-3']);
+    expect(picked).toEqual(['n-3']);
+  });
+
+  it('keeps an empty compact list empty and includes every item in a long list', () => {
+    const el = render([]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.compact-node')).toHaveLength(0);
+    fixture.componentRef.setInput(
+      'nodes',
+      Array.from({ length: 40 }, (_, i) => ({
+        ...pending,
+        id: 'node-' + i,
+        title: 'Nombre largo '.repeat(20) + i,
+      })),
+    );
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.compact-node')).toHaveLength(40);
+    expect(el.querySelector('.node-details')?.getAttribute('aria-label')).toContain(
+      'Nombre largo '.repeat(20),
+    );
+  });
+
+  it('does not reveal a locked prerequisite title through the requested detail', () => {
+    const hidden = { ...locked('secret', 'no_lives'), title: 'PRIVATE MATERIAL TITLE' };
+    const target: UnitNodeEntry = {
+      ...locked('target', 'prerequisite_pending'),
+      missing: { op: 'AND', missingElements: ['secret'], missingGroups: [], missingXp: 0 },
+    };
+    const el = render([hidden, target]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    let notes: string[] = [];
+    fixture.componentInstance.detailsRequested.subscribe(row => {
+      notes = row.notes;
+    });
+    el.querySelector<HTMLElement>('[data-node-id="target"] .node-details')!.click();
+    expect(notes.join(' ')).not.toContain('PRIVATE MATERIAL TITLE');
+    expect(el.textContent).not.toContain('PRIVATE MATERIAL TITLE');
+  });
+
   it('writes title, type, obligation and status in text for visible content nodes (HU-05)', () => {
     const el = render([read, pending]);
     showCompletedNodes(el);

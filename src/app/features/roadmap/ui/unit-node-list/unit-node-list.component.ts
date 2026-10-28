@@ -16,6 +16,8 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericIconButton,
+  GenericTooltip,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
@@ -67,12 +69,14 @@ interface RowAction {
 }
 
 /** One row of the list, already resolved for the template. */
-interface NodeRow {
+export interface NodeRow {
   id: string;
   group: RowGroup;
   locked: boolean;
   title: string;
   meta: string;
+  /** Additional safe metadata shown only in the detail, including locked nodes. */
+  detailMeta?: string;
   /** Why the node is locked, in words; empty when it is not. */
   reason: string;
   typeIcon: GenericIconName;
@@ -131,6 +135,8 @@ function missingIdsOf(missing: MissingRule): string[] {
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericIconButton,
+    GenericTooltip,
     MissingRuleComponent,
     TPipe,
   ],
@@ -173,6 +179,9 @@ export class UnitNodeListComponent {
    * node again does not change the URL, so the page would not notice it otherwise.
    */
   readonly picked = output<string>();
+  /** Compact map index keeps status and actions visible; explanatory text belongs to the detail. */
+  readonly compact = input(false);
+  readonly detailsRequested = output<NodeRow>();
   /** The node the pointer or the focus is on, or null when it leaves: the map lights it. */
   readonly highlighted = output<string | null>();
 
@@ -196,13 +205,20 @@ export class UnitNodeListComponent {
   ]);
 
   /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
-  protected readonly visibleNames = computed(
-    () =>
-      new Map([
-        ...this.nodeNames(),
-        ...this.nodes().flatMap(node => (node.title ? [[node.id, node.title] as const] : [])),
-      ]),
-  );
+  protected readonly visibleNames = computed(() => {
+    // Even an inconsistent payload must not reveal a locked title through another node's rule.
+    const restricted = new Set(
+      this.nodes()
+        .filter(node => node.status === 'locked' || this.fogged().has(node.id))
+        .map(node => node.id),
+    );
+    return new Map([
+      ...[...this.nodeNames()].filter(([id]) => !restricted.has(id)),
+      ...this.nodes().flatMap(node =>
+        !restricted.has(node.id) && node.title ? [[node.id, node.title] as const] : [],
+      ),
+    ]);
+  });
 
   protected readonly rows = computed((): NodeRow[] => {
     this.i18n.lang();
@@ -285,6 +301,12 @@ export class UnitNodeListComponent {
         position,
       }),
       meta: '',
+      detailMeta: this.i18n.t('unitNodeList.meta', {
+        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        requirement: this.i18n.t(
+          node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
+        ),
+      }),
       reason,
       typeIcon: TYPE_ICON[node.type],
       statusLabel: this.i18n.t('unitNodeList.locked'),

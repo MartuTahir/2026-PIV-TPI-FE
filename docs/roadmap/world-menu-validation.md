@@ -1,0 +1,75 @@
+# Validación de menú, audio y nodos del roadmap
+
+## Alcance de la revisión
+
+La entrega comprende las doce pistas por escenario, volúmenes/fades/efectos, el menú unificado, bienestar, ranking real, perfil compartido con el muelle, equipamiento por curso e índice flotante de nodos. Véanse [menú](./world-menu.md), [audio](./stage-audio.md) y [nodos](./floating-node-menu.md).
+
+## Matriz automatizada
+
+| Área              | Comprobaciones                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Música            | Doce escenarios, un reproductor, loop, continuidad, fades, volumen y cancelación de reproducción/autoplay tardíos.                     |
+| Assets            | Doce archivos presentes; cabeceras OggS y OpusHead; ningún asset vacío o renombrado desde otro formato.                                |
+| Efectos           | Gain maestro independiente de música, silencio, clic único, confirmación de guardar y pasos solo durante movimiento real.              |
+| Opciones          | Cinco entradas en el lateral; dos volúmenes, cámara y efectos simultáneos; cambios inmediatos y ESC desde el deslizador.               |
+| Navegación        | Apertura/cierre, foco, secciones retenidas, estados vacíos/carga/error/reintento, nodos bloqueados y detalles sin iniciar actividades. |
+| Bienestar         | Cuatro pestañas accesibles, historial real, ausencia de datos explícita y recomendación completa con cuatro páginas estables.          |
+| Ranking           | Fuente por curso/roadmap, sin filtro de grupo implícito, alias estables, empates sin perder filas, top 10, métricas y encabezado fijo. |
+| Perfil            | Datos económicos del curso, XP real, borrador, Guardar, conservación de posición/cámara y descarte de builds tardíos.                  |
+| Preview           | Rotación, cuerpo completo, suspensión cuando está oculto y escala constante al cambiar mascotas voladoras.                             |
+| Editor compartido | Categorías y opciones completas sin decoración, paletas y color arbitrario mediante GenericInput.                                      |
+| Equipamiento      | Contexto del curso, maleta/ranuras compartidas, catálogo disponible sin tarjeta, selección y guardado.                                 |
+
+Las pruebas de componentes usan servicios simulados y fixtures declaradas exclusivamente en los specs. Los componentes de producción consultan sus servicios reales; no contienen alumnos, puntuaciones ni balances de demostración.
+
+## Comandos reproducibles
+
+Desde la raíz del frontend, en PowerShell:
+
+```powershell
+$env:NG_BUILD_MAX_WORKERS = '1'
+$env:VITEST_MAX_WORKERS = '1'
+$taskSpecs = @((git diff --name-only --diff-filter=ACMR origin/develop -- '*.spec.ts'), (git ls-files --others --exclude-standard -- '*.spec.ts')) | ForEach-Object { $_ } | Where-Object { $_ -like 'src/*.spec.ts' } | Sort-Object -Unique
+$taskArgs = @('ng', 'test', '--no-watch') + @($taskSpecs | ForEach-Object { '--include=' + $_ })
+npx @taskArgs
+node --test scripts/tests/roadmap-stage-music-assets.test.mjs
+npm run verify
+node docs/skills/ui-review/scripts/ui-review.mjs --pr --out docs/skills/ui-review/reports/roadmap-menu-pr.md
+```
+
+No ejecutar ng build localmente. La compilación productiva corresponde a CI. Los límites de workers se pasan por entorno sin modificar la configuración del proyecto.
+
+En el sandbox de Windows se reprodujo ENOENT al leer temporales de Vitest en una ejecución conjunta. La misma suite se vuelve a ejecutar en el host, conservando su configuración y todas las aserciones; no se omiten tests para evitarlo. Las advertencias de jsdom por canvas/audio corresponden a API multimedia no implementadas; el audio se simula y la degradación sin WebGL se prueba sin requerir GPU.
+
+## Resultado de la entrega
+
+Los resultados finales se completan después de integrar develop y ejecutar las comprobaciones sobre esa revisión. No se consideran evidencia válida los conteos de iteraciones anteriores del diseño.
+
+## Revisión de UI y accesibilidad
+
+Se revisan nombres accesibles, etiquetas de controles, progreso de vidas/XP, encabezados de tabla, etiquetas de estado, ESC y foco del modal. Los controles genéricos proceden del kit; los sliders nativos mantienen la excepción existente ui-kit#286.
+
+Decisiones específicas frente al informe automático:
+
+- La recomendación de GenericPagination no conserva todos los números en los extremos para cuatro páginas con la versión instalada. Se mantiene la navegación corta con botones del kit, nombres accesibles y una prueba de estabilidad de páginas, por requerimiento explícito.
+- El indicador circular de nivel conserva role=progressbar, etiqueta y rango. GenericProgress no ofrece variante circular en la versión instalada.
+- Las cargas breves de paneles remotos conservan spinners del kit con nombre accesible. El modal mantiene dimensiones fijas y no se simulan métricas para dibujar un estado cargado.
+- La reserva superior del podio corresponde al encuadre del personaje 3D, no a una separación arbitraria entre textos.
+- El círculo arcoíris representa un pigmento seleccionable del avatar; no reemplaza tokens de superficies o acentos del tema.
+
+La revisión estática no demuestra contraste efectivo, ausencia de desbordamiento a cualquier zoom ni comportamiento autenticado de todas las rutas. Esos puntos se verifican con el recorrido manual siguiente.
+
+## Recorrido manual de aceptación
+
+- [ ] Muelle → archipiélago → etapa → actividad: pista correcta, loop, transiciones suaves y silencio fuera del mapa.
+- [ ] Autoplay bloqueado y navegación rápida: la interacción reanuda solo el escenario vigente; un error de audio no impide navegar.
+- [ ] Abrir Opciones con botón y ESC, modificar música/efectos/cámara y recargar para comprobar persistencia.
+- [ ] Tab/Shift+Tab, Escape desde controles y retorno del foco; comprobar zoom 200 % y ventana estrecha.
+- [ ] Perfil: categorías completas, color libre, rotación, Idle_A, mascota, Guardar junto a Cerrar y persistencia tras reabrir.
+- [ ] Alternar mascotas voladoras: no cambia el encuadre del cuerpo ni recorta los pies.
+- [ ] Ranking: comparar con /ranking/:courseId del mismo curso y ámbito; recorrer 10 puestos con cabecera fija y columnas visibles.
+- [ ] Bienestar: recorrer las cuatro pestañas, ausencia de datos y paginación de Mejora.
+- [ ] Equipamiento: curso correcto, ítems disponibles/equipados, equipar/quitar, recargar y comprobar uso automático en desafíos.
+- [ ] Nodos: localizar, abrir detalles, seguir requisitos y cerrar sin cambiar reglas de acceso.
+
+Las capturas aportadas durante la iteración y las comprobaciones HTTP del bundle ayudan a confirmar la versión servida. No sustituyen una nueva ejecución manual autenticada de este checklist. El PR se publica como borrador para esa revisión antes de fusionar.

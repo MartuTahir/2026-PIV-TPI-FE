@@ -1,4 +1,5 @@
 import { Injectable, Type, computed, signal } from '@angular/core';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -138,7 +139,11 @@ describe('PlayComponent', () => {
   // The HUD renders the level through the t pipe (HU-38).
   beforeEach(() =>
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), { provide: AvatarModularService, useValue: avatarStub }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AvatarModularService, useValue: avatarStub },
+        { provide: StageMusicService, useValue: { select: vi.fn(), stop: vi.fn() } },
+      ],
     }),
   );
 
@@ -1163,7 +1168,7 @@ describe('PlayComponent', () => {
 
     const html = fixture.nativeElement as HTMLElement;
     const pageHeadings = html.querySelectorAll('[role="heading"][aria-level="1"]');
-    const panelHeadings = [...html.querySelectorAll('.hud-title [role="heading"]')];
+    const panelHeadings = [...document.querySelectorAll('.hud-title [role="heading"]')];
     expect(pageHeadings).toHaveLength(1);
     expect(pageHeadings[0].textContent?.trim()).not.toBe('');
     expect(panelHeadings.length).toBeGreaterThan(0);
@@ -1228,31 +1233,27 @@ describe('PlayComponent', () => {
     // The effects switch lives in the HUD's Settings menu.
     const html = fixture.nativeElement as HTMLElement;
     const openSettings = (): void => {
-      [...html.querySelectorAll('button')].find(b => b.textContent?.includes('Ajustes'))?.click();
+      [...html.querySelectorAll('button')]
+        .find(b => b.getAttribute('aria-label') === 'Menú')
+        ?.click();
       fixture.detectChanges();
     };
-    const fxItem = (): HTMLElement | undefined =>
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(i =>
-        i.textContent?.includes('FX:'),
-      );
     openSettings();
-    expect(fxItem()?.textContent).toContain('FX: ON');
-
-    fxItem()?.click();
+    [...html.querySelectorAll<HTMLButtonElement>('app-world-settings nav button')]
+      .find(button => button.textContent?.includes('Efectos'))
+      ?.click();
     fixture.detectChanges();
-
+    const fxSwitch = html.querySelector<HTMLInputElement>(
+      'app-world-settings input[type=checkbox]',
+    )!;
+    expect(fxSwitch.checked).toBe(true);
+    fxSwitch.click();
+    fixture.detectChanges();
     expect(comp.theme.effects()).toBe(false);
-    openSettings();
-    expect(fxItem()?.textContent).toContain('FX: OFF');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(false);
-
-    // Reactivate
-    fxItem()?.click();
+    fxSwitch.click();
     fixture.detectChanges();
-
     expect(comp.theme.effects()).toBe(true);
-    openSettings();
-    expect(fxItem()?.textContent).toContain('FX: ON');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -1352,7 +1353,7 @@ describe('PlayComponent', () => {
       const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.textContent).toContain('Introducción de la unidad');
-      expect(html.textContent).toContain('Contenido');
+      expect(html.textContent).toContain('Obligatorio');
       expect(html.textContent).toContain('Pendiente');
       expect(html.textContent).toContain('Leer');
     });
@@ -1681,7 +1682,9 @@ describe('PlayComponent', () => {
     it('shows the bar over the count of done nodes under the title, with no percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
-      const panel = (fixture.nativeElement as HTMLElement).querySelector('#unit-contents-panel');
+      fixture.componentInstance.contentsOpen.set(true);
+      fixture.detectChanges();
+      const panel = document.querySelector('#unit-contents-panel');
       const progress = panel?.querySelector('.hud-unit-progress');
 
       expect(progress?.previousElementSibling?.classList).toContain('hud-contents-head');
@@ -1698,7 +1701,9 @@ describe('PlayComponent', () => {
     it('titles the node list "Contenidos", next to its close control', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
-      const panel = (fixture.nativeElement as HTMLElement).querySelector('#unit-contents-panel')!;
+      fixture.componentInstance.contentsOpen.set(true);
+      fixture.detectChanges();
+      const panel = document.querySelector('#unit-contents-panel')!;
       const head = panel.querySelector('.hud-contents-head')!;
 
       expect(head.firstElementChild?.tagName.toLowerCase()).toBe('generic-title');
@@ -1716,6 +1721,7 @@ describe('PlayComponent', () => {
 
     async function openSection(
       sectionId: string,
+      openContents = true,
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
       goToNode.mockClear();
       await TestBed.configureTestingModule({
@@ -1770,12 +1776,61 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
+      fixture.componentInstance.contentsOpen.set(openContents);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
       return fixture;
     }
 
     function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector('aside[aria-label="Contenidos"]');
+      return fixture.componentInstance.contentsOpen()
+        ? document.querySelector('aside[aria-label="Contenidos"]')
+        : null;
     }
+
+    it('starts collapsed and Escape closes only the menu and restores its trigger', async () => {
+      const fixture = await openSection('u1', false);
+      const trigger = html(fixture).querySelector<HTMLButtonElement>('.node-menu-toggle button')!;
+      expect(fixture.componentInstance.contentsOpen()).toBe(false);
+      expect(panelOf(fixture)).toBeNull();
+      trigger.click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      expect(panelOf(fixture)).not.toBeNull();
+      panelOf(fixture)?.querySelector<HTMLButtonElement>('.node-details')?.focus();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.contentsOpen()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+      expect(html(fixture).querySelector('app-world-settings [role="dialog"]')).toBeNull();
+    });
+
+    it('opens a detail without navigating and restores focus after closing it', async () => {
+      const fixture = await openSection('u1');
+      const trigger = html(fixture).querySelector<HTMLButtonElement>('.node-menu-toggle button')!;
+      const navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      panelOf(fixture)?.querySelector<HTMLButtonElement>('.node-details')?.click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.contentsOpen()).toBe(false);
+      const detail = html(fixture).querySelector<HTMLElement>(
+        'app-node-menu-detail [role="dialog"]',
+      )!;
+      expect(detail).toBeTruthy();
+      expect(navigation).not.toHaveBeenCalled();
+      expect(detail.contains(document.activeElement)).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      expect(html(fixture).querySelector('app-node-menu-detail [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
 
     it('lists the unit content with its status and a link to each chest (CA1, CA3)', async () => {
       const fixture = await openSection('u1');
@@ -1784,7 +1839,7 @@ describe('PlayComponent', () => {
 
       expect(panel?.textContent).toContain('Introducción de la unidad');
       expect(panel?.textContent).toContain('Pendiente');
-      expect(panel?.textContent).toContain('Leíste 0 de 1');
+      expect(panel?.textContent).not.toContain('Leíste 0 de 1');
       expect(panel?.querySelector('a')?.getAttribute('href')).toBe(
         `/roadmap/play/${COURSE_SEED_ID}/u1?node=u1-a1`,
       );
@@ -1817,10 +1872,13 @@ describe('PlayComponent', () => {
       );
 
       expect(locked.length).toBeGreaterThan(0);
-      for (const item of locked) {
-        expect(item.textContent).toContain('Bloqueado');
-        expect(item.textContent).toMatch(/Completá primero: |Completá el nodo bloqueante/);
-      }
+      expect(locked[0].textContent).not.toContain('Completá primero');
+      locked[0].querySelector<HTMLElement>('.node-details')!.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.contentsOpen()).toBe(false);
+      expect(html(fixture).querySelector('app-node-menu-detail')?.textContent).toMatch(
+        /Completá primero: |Completá el nodo bloqueante/,
+      );
     });
 
     it('blocks a unit whose own rules are not met, reaching it by URL too', async () => {
@@ -1869,8 +1927,8 @@ describe('PlayComponent', () => {
       localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
     }
 
-    function zoneNav(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return html(fixture).querySelector('nav[aria-label="Zonas de esta isla"]');
+    function zoneNav(_fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return document.querySelector('nav[aria-label="Zonas de esta isla"]');
     }
 
     it('links each zone of the island, without walking up to its portal (HU-58)', async () => {
@@ -2009,11 +2067,10 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const where = html(fixture).querySelector('.hex-hud .hud-where')!;
-      const toggle = where.querySelector<HTMLButtonElement>('generic-button button')!;
+      const where = html(fixture).querySelector('.node-menu-toggle')!;
+      const toggle = where.querySelector<HTMLButtonElement>('button')!;
       // Only the kit's link button and its arrow: the progress lives in the list it opens.
-      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
-      expect(toggle.textContent?.trim()).toBe('Contenidos');
+      expect(toggle.textContent).toContain('Nodos ·');
       expect(toggle.querySelector('generic-icon')).toBeTruthy();
       expect(where.querySelector('generic-progress')).toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -2037,7 +2094,9 @@ describe('PlayComponent', () => {
       expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
       expect(tooltipOf(close)).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
+      expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.contains(panel)).toBe(
+        true,
+      );
 
       close.click();
       fixture.detectChanges();
@@ -2460,7 +2519,7 @@ describe('PlayComponent', () => {
       const unitName = fixture.componentInstance.title();
 
       expect(unitName).not.toBe('');
-      expect(where.textContent).toContain('Contenidos');
+      expect(html(fixture).querySelector('.node-menu-toggle')?.textContent).toContain('Nodos ·');
       expect(where.textContent).not.toContain(unitName);
       expect(hudOf(fixture).querySelector('generic-progress')).toBeNull();
     });
@@ -2469,7 +2528,12 @@ describe('PlayComponent', () => {
       const fixture = await openWorldAs('student', 'stu-01');
       const actions = hudOf(fixture).querySelector('.hud-actions')!;
 
-      expect(actions.querySelector('generic-dropdown')).toBeTruthy();
+      expect(actions.querySelector('generic-dropdown')).toBeNull();
+      expect(
+        [...actions.querySelectorAll('button')].some(
+          button => button.getAttribute('aria-label') === 'Menú',
+        ),
+      ).toBe(true);
       expect(actions.querySelector('generic-popover')).toBeTruthy();
       expect(actions.querySelectorAll('button[aria-pressed]')).toHaveLength(0);
       expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
@@ -2478,19 +2542,37 @@ describe('PlayComponent', () => {
 
     it('names the camera options in settings without their key in brackets', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
-      const items = (
-        fixture.componentInstance as unknown as {
-          settingsItems: () => { id: string; label: string }[];
-        }
-      ).settingsItems();
-      const cameras = items.filter(item => item.id.startsWith('camera:'));
+      const root = fixture.nativeElement as HTMLElement;
+      [...root.querySelectorAll<HTMLButtonElement>('.hud-actions button')]
+        .find(button => button.getAttribute('aria-label') === 'Menú')
+        ?.click();
+      fixture.detectChanges();
+      [...root.querySelectorAll<HTMLButtonElement>('app-world-settings nav button')]
+        .find(button => button.textContent?.includes('Opciones'))
+        ?.click();
+      fixture.detectChanges();
+      expect(root.querySelectorAll('app-world-settings generic-segmented button')).toHaveLength(3);
+      expect(root.querySelector('app-world-settings')?.textContent).toContain('Primera persona');
+      expect(root.querySelector('app-world-settings')?.textContent).toContain('Tercera persona');
+      expect(root.querySelector('app-world-settings')?.textContent).toContain('Libre (orbital)');
+    });
 
-      expect(cameras).toHaveLength(3);
-      expect(cameras.map(item => item.label.replace('✓ ', ''))).toEqual([
-        'Cámara 1: Primera persona',
-        'Cámara 2: Tercera persona',
-        'Cámara 3: Libre orbital',
-      ]);
+    it('opens settings with the button and closes with Escape while a volume slider has focus', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const root = fixture.nativeElement as HTMLElement;
+      [...root.querySelectorAll<HTMLButtonElement>('.hud-actions button')]
+        .find(button => button.getAttribute('aria-label') === 'Menú')
+        ?.click();
+      fixture.detectChanges();
+      const slider = root.querySelector<HTMLInputElement>('app-world-settings input[type=range]');
+      expect(slider).not.toBeNull();
+      slider?.focus();
+      slider?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(root.querySelector('app-world-settings [role=dialog]')).toBeNull();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(root.querySelector('app-world-settings [role=dialog]')).not.toBeNull();
     });
 
     it('does not show the mandatory reading pill in the middle of the bar', async () => {
@@ -2500,19 +2582,15 @@ describe('PlayComponent', () => {
       expect(hudOf(fixture).querySelector('.hud-progress-secondary')?.children).toHaveLength(0);
     });
 
-    it('opens the tooltip of "Contenidos" below it, where the world does not clip it', async () => {
+    it('opens the floating node index below its own trigger', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
-      const tip = hudOf(fixture).querySelector('.hud-where generic-tooltip')!;
-
-      tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      const menu = html(fixture).querySelector('.node-menu-toggle')!;
+      menu.querySelector('button')!.click();
       fixture.detectChanges();
-
-      // The side the bubble ends on is resolved by the CDK from real geometry, which jsdom lacks.
-      const tooltip = fixture.debugElement
-        .queryAll(By.directive(GenericTooltip))
-        .find(node => node.nativeElement === tip);
-      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('bottom');
-      expect(tooltipOf(tip)).not.toBeNull();
+      await settle();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.contentsOpen()).toBe(true);
+      expect(document.querySelector('#unit-contents-panel')).not.toBeNull();
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
@@ -2520,7 +2598,7 @@ describe('PlayComponent', () => {
 
       // The world still rendered (no empty/error state took over) with its settings menu.
       expect(hudOf(fixture)).toBeTruthy();
-      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
+      expect(hudOf(fixture).querySelector('.hud-actions generic-button')).toBeTruthy();
     });
   });
 });

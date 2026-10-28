@@ -33,7 +33,6 @@ type EditorCategory = Exclude<HudCategory, 'general'>;
 
 interface CategoryDef {
   id: EditorCategory;
-  icon: string;
   labelKey: string;
   hintKey: string;
 }
@@ -41,31 +40,26 @@ interface CategoryDef {
 const CATEGORIES: CategoryDef[] = [
   {
     id: 'head',
-    icon: '👤',
     labelKey: 'courses.harbor.hud.category.head',
     hintKey: 'courses.harbor.hud.categoryHint.head',
   },
   {
     id: 'body',
-    icon: '🛡️',
     labelKey: 'courses.harbor.hud.category.body',
     hintKey: 'courses.harbor.hud.categoryHint.body',
   },
   {
     id: 'back',
-    icon: '🎒',
     labelKey: 'courses.harbor.hud.category.back',
     hintKey: 'courses.harbor.hud.categoryHint.back',
   },
   {
     id: 'hands',
-    icon: '⚔️',
     labelKey: 'courses.harbor.hud.category.hands',
     hintKey: 'courses.harbor.hud.categoryHint.hands',
   },
   {
     id: 'pet',
-    icon: '🐾',
     labelKey: 'courses.harbor.hud.category.pet',
     hintKey: 'courses.harbor.hud.categoryHint.pet',
   },
@@ -95,102 +89,6 @@ const HUD_SUBTABS: Record<EditorCategory, SubtabDef[]> = {
     { key: 'leftHandItem', labelKey: 'courses.harbor.hud.subtab.leftHandItem' },
   ],
   pet: [{ key: 'pet', labelKey: 'courses.harbor.hud.subtab.pet' }],
-};
-
-const HUD_ICONS: Record<string, string> = {
-  Knight: '🛡️',
-  Barbarian: '🪓',
-  Mage: '🔮',
-  Ranger: '🏹',
-  Rogue: '🗡️',
-  Skeleton_Warrior: '💀',
-  Skeleton_Mage: '🧙‍♂️',
-  Skeleton_Rogue: '👤',
-  Skeleton_Minion: '🦴',
-  Mannequin: '🧍',
-  Rogue_Hooded: '🥷',
-  default: '✂️',
-  mage: '🧙',
-  ranger: '🏹',
-  knight: '🛡️',
-  rogue: '🗡️',
-  none: '❌',
-  long: '🧔',
-  short: '🧔',
-  mask: '🥷',
-  sneakers: '👟',
-  headphones: '🎧',
-  helmet: '🪖',
-  bear_hat: '🐻',
-  propeller_hat: '🚁',
-  saiyan_scouter: '👁️',
-  gamer_glasses: '👓',
-  skel_helmet: '🪖',
-  skel_mage_hat: '🧙',
-  skel_hood: '🥷',
-  star_orbit: '⭐',
-  flower_antennae: '🌸',
-  backpack: '🎒',
-  cape: '🧣',
-  keyboard_back: '⌨️',
-  giant_usb: '💾',
-  guitar: '🎸',
-  'shield_badge.gltf': '🛡️',
-  'shield_badge_color.gltf': '🛡️',
-  'shield_round.gltf': '🛡️',
-  'shield_round_barbarian.gltf': '🛡️',
-  'shield_round_color.gltf': '🛡️',
-  'shield_spikes.gltf': '🛡️',
-  'shield_spikes_color.gltf': '🛡️',
-  'shield_square.gltf': '🛡️',
-  'shield_square_color.gltf': '🛡️',
-  'Skeleton_Shield_Large_A.gltf': '🛡️',
-  'Skeleton_Shield_Large_B.gltf': '🛡️',
-  'Skeleton_Shield_Small_A.gltf': '🛡️',
-  'Skeleton_Shield_Small_B.gltf': '🛡️',
-  mouse_gamer: '🖱️',
-  rubber_duck: '🦆',
-  mate_argentino: '🧉',
-  energy_can: '⚡',
-  pokeball: '🔴',
-  keyboard_gamer: '⌨️',
-  'sword_1handed.gltf': '🗡️',
-  'sword_2handed.gltf': '⚔️',
-  'axe_1handed.gltf': '🪓',
-  'axe_2handed.gltf': '🪓',
-  'dagger.gltf': '🗡️',
-  'staff.gltf': '🪄',
-  'wand.gltf': '✨',
-  'bow_withString.gltf': '🏹',
-  'crossbow_1handed.gltf': '🎯',
-  'Skeleton_Blade.gltf': '🗡️',
-  'Skeleton_Axe.gltf': '🪓',
-  'Skeleton_Staff.gltf': '🪄',
-  'Skeleton_Crossbow.gltf': '🎯',
-  'mug_full.gltf': '🍺',
-  'mug_empty.gltf': '🍺',
-  'smokebomb.gltf': '💨',
-  'puzzlecube_complete.gltf': '🧩',
-  ovni: '🛸',
-  drone: '🚁',
-  ghost: '👻',
-  demon: '😈',
-  fox: '🦊',
-  robot: '🤖',
-  robot_v2: '🦾',
-  chicken: '🐔',
-  owl: '🦉',
-  bat: '🦇',
-  alpaking: '👽',
-  alien: '👽',
-  dragon: '🐉',
-  cactoro: '🌵',
-  demon_walk: '👹',
-  ninja: '🥷',
-  penguin: '🐧',
-  snowman: '☃️',
-  yeti: '❄️',
-  zombie: '🧟',
 };
 
 /**
@@ -244,6 +142,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
  */
 @Component({
   selector: 'app-harbor-avatar-hud',
+  host: { '[class.embedded]': 'embedded()' },
   standalone: true,
   imports: [
     GenericButton,
@@ -253,66 +152,151 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     TPipe,
   ],
   template: `
-    <header class="hud-top-bar">
-      <div class="hud-title">
-        <span class="hud-title-icon" aria-hidden="true">✨</span>
-        <div class="hud-title-text">
-          <span class="hud-title-category">
-            {{ 'courses.harbor.hud.title' | t }} · {{ categoryKey(currentCat()) | t }}
-          </span>
-          <span class="hud-subtitle">{{ 'courses.harbor.hud.liveView' | t }}</span>
+    @if (!embedded()) {
+      <header class="hud-top-bar">
+        <div class="hud-title">
+          <div class="hud-title-text">
+            <span class="hud-title-category">
+              {{ 'courses.harbor.hud.title' | t }} · {{ categoryKey(currentCat()) | t }}
+            </span>
+            <span class="hud-subtitle">{{ 'courses.harbor.hud.liveView' | t }}</span>
+          </div>
         </div>
-      </div>
-      <div class="hud-top-actions">
-        <generic-button
-          class="hud-ready"
-          variant="gold"
-          size="sm"
-          [ariaLabel]="'courses.harbor.hud.readyAria' | t"
-          [attr.title]="'courses.harbor.hud.readyAria' | t"
-          (click)="ready.emit()"
-        >
-          <span aria-hidden="true">✓</span>
-          <span>{{ 'courses.harbor.hud.ready' | t }}</span>
-        </generic-button>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [ariaLabel]="'courses.harbor.hud.closeAria' | t"
-          [attr.title]="'courses.harbor.hud.closeAria' | t"
-          (click)="closed.emit()"
-        >
-          {{ 'common.actions.close' | t }}
-        </generic-button>
-      </div>
-    </header>
+        <div class="hud-top-actions">
+          <generic-button
+            class="hud-ready"
+            data-world-sound="save"
+            variant="gold"
+            size="sm"
+            [ariaLabel]="'courses.harbor.hud.readyAria' | t"
+            [attr.title]="'courses.harbor.hud.readyAria' | t"
+            (click)="ready.emit()"
+          >
+            <span>{{ 'courses.harbor.hud.ready' | t }}</span>
+          </generic-button>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'courses.harbor.hud.closeAria' | t"
+            [attr.title]="'courses.harbor.hud.closeAria' | t"
+            (click)="closed.emit()"
+          >
+            {{ 'common.actions.close' | t }}
+          </generic-button>
+        </div>
+      </header>
+    }
 
-    <app-hud-category-rail
-      [categories]="categories"
-      [current]="currentCat()"
-      [ariaLabel]="'courses.harbor.hud.sectionsAria' | t"
-      (selected)="selectCategory($event)"
-    />
+    @if (embedded()) {
+      <div class="hud-editor-preview"><ng-content select="[avatarPreview]" /></div>
+    }
 
-    <section class="hud-tray">
-      <app-hud-tray-head
-        [subtabs]="currentSubtabs()"
-        [current]="currentSubtab()"
-        [groupLabel]="categoryKey(currentCat()) | t"
-        [palette]="activeColorPalette()"
-        (subtabSelected)="selectSubtab($event)"
-        (colorPicked)="setColor($event.prop, $event.val)"
+    <div class="hud-editor-options" [class.embedded]="embedded()">
+      <app-hud-category-rail
+        [inline]="embedded()"
+        [categories]="categories"
+        [current]="currentCat()"
+        [ariaLabel]="'courses.harbor.hud.sectionsAria' | t"
+        (selected)="selectCategory($event)"
       />
-      <app-hud-option-carousel
-        [options]="currentOptions()"
-        [selectedValue]="selectedOption()"
-        [iconOf]="iconOfOption"
-        [announcement]="announcementKey()"
-        (optionSelected)="selectOption($event)"
-      />
-    </section>
+      <section class="hud-tray">
+        <app-hud-tray-head
+          [compact]="embedded()"
+          [subtabs]="currentSubtabs()"
+          [current]="currentSubtab()"
+          [groupLabel]="categoryKey(currentCat()) | t"
+          [palette]="activeColorPalette()"
+          (subtabSelected)="selectSubtab($event)"
+          (colorPicked)="setColor($event.prop, $event.val)"
+        />
+        <app-hud-option-carousel
+          [compact]="embedded()"
+          [options]="currentOptions()"
+          [selectedValue]="selectedOption()"
+          [announcement]="announcementKey()"
+          (optionSelected)="selectOption($event)"
+        />
+      </section>
+    </div>
+
+    @if (embedded()) {
+      <div class="hud-editor-actions"><ng-content select="[avatarActions]" /></div>
+    }
   `,
   styles: `
+    /* The menu reuses every harbor option, but keeps controls in normal document flow. */
+    :host(.embedded) {
+      position: relative;
+      inset: auto;
+      z-index: auto;
+      display: grid;
+      /* The avatar and catalogue stay side by side like a game wardrobe screen. */
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: var(--space-2);
+      pointer-events: auto;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+    :host(.embedded) .hud-editor-preview {
+      grid-area: 2 / 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .hud-editor-options:not(.embedded) {
+      display: contents;
+    }
+    :host(.embedded) .hud-editor-options {
+      display: contents;
+    }
+    :host(.embedded) app-hud-category-rail {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    :host(.embedded) .hud-tray {
+      grid-area: 2 / 2;
+      position: static;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      transform: none;
+      padding: var(--space-2);
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: 0;
+      gap: var(--space-1);
+      border-radius: var(--radius-card);
+      background: var(--bg-surface-alt);
+      border-color: var(--border-subtle);
+      box-shadow: none;
+      backdrop-filter: none;
+      overflow: hidden;
+    }
+    :host(.embedded) app-hud-option-carousel {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    :host(.embedded) .hud-editor-actions {
+      grid-area: 3 / 1 / 4 / -1;
+      min-width: 0;
+    }
+    @media (width <= 480px) {
+      :host(.embedded) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(9rem, 0.7fr) minmax(12rem, 1.3fr) auto;
+      }
+      :host(.embedded) .hud-editor-preview {
+        grid-area: 2 / 1;
+      }
+      :host(.embedded) .hud-tray {
+        grid-area: 3 / 1;
+      }
+      :host(.embedded) .hud-editor-actions {
+        grid-area: 4 / 1;
+      }
+    }
     :host {
       /* ui-kit#11 / ui-review: specialized in-game HUD palette floating above the 3D WebGL scene */
       --hud-glass: rgba(10, 15, 29, 0.65);
@@ -329,7 +313,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       --hud-accent-light: #fde68a;
       --hud-accent-glow: rgba(251, 191, 36, 0.35);
       --hud-accent-bg: rgba(245, 158, 11, 0.22);
-      --hud-accent-icon-bg: rgba(251, 191, 36, 0.25);
+      --hud-selected-chip-glow: rgba(251, 191, 36, 0.25);
       --hud-accent-border: rgba(251, 191, 36, 0.4);
       --hud-text-secondary: #cbd5e1;
       --hud-text-muted: #94a3b8;
@@ -339,7 +323,6 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       --hud-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
       --hud-shadow-swatch: 0 2px 6px rgba(0, 0, 0, 0.3);
       --hud-shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.3);
-      --hud-drop-shadow: rgba(0, 0, 0, 0.5);
       --hud-active-tab-gradient: linear-gradient(
         135deg,
         rgba(30, 41, 59, 0.85) 0%,
@@ -385,11 +368,6 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border-radius: 14px;
       backdrop-filter: blur(14px);
       box-shadow: var(--hud-shadow);
-    }
-    .hud-title-icon {
-      font-size: var(--fs-h3);
-      line-height: 1;
-      filter: drop-shadow(0 0 6px var(--hud-accent));
     }
     .hud-title-text {
       display: flex;
@@ -443,6 +421,8 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborAvatarHudComponent {
+  /** Inline mode shares the complete editor without the harbor's floating header and close action. */
+  readonly embedded = input(false);
   readonly config = input.required<AvatarModularConfig>();
 
   readonly configChange = output<AvatarModularConfig>();
@@ -581,6 +561,4 @@ export class HarborAvatarHudComponent {
     this.announcementKey.set(announced);
     this.configChange.emit(next);
   }
-
-  protected readonly iconOfOption = (val: string): string => HUD_ICONS[val] ?? '✨';
 }

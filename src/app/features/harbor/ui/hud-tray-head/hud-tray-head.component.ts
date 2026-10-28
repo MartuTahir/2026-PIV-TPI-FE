@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -28,10 +28,10 @@ export interface HudPalette {
 @Component({
   selector: 'app-hud-tray-head',
   standalone: true,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="hud-tray-head">
+    <div class="hud-tray-head" [class.compact]="compact()">
       <div class="hud-subtabs" role="group" [attr.aria-label]="groupLabel()">
         @for (sub of subtabs(); track sub.key) {
           <button
@@ -50,6 +50,16 @@ export interface HudPalette {
 
       @if (palette(); as pal) {
         <div class="hud-swatches">
+          @if (pal.current.startsWith('#')) {
+            <div class="hud-custom-color">
+              <generic-input
+                type="color"
+                [value]="pal.current"
+                [ariaLabel]="'courses.harbor.hud.customColor' | t"
+                (valueChange)="pickCustomColor(pal.prop, $event)"
+              />
+            </div>
+          }
           @for (swatch of pal.swatches; track swatch.val) {
             <button
               genericButton
@@ -71,6 +81,11 @@ export interface HudPalette {
   styleUrl: './hud-tray-head.component.css',
 })
 export class HudTrayHeadComponent {
+  /** Native picker emits arbitrary hex colors through the same shared appearance pipeline. */
+  protected pickCustomColor(prop: string, val: string): void {
+    if (/^#[0-9a-f]{6}$/i.test(val)) this.colorPicked.emit({ prop, val });
+  }
+  readonly compact = input(false);
   /** Subtabs of the active category. */
   readonly subtabs = input.required<readonly HudSubtab[]>();
 

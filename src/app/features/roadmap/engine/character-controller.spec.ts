@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { CharacterController } from './character-controller';
 import type { View } from './camera-controller';
@@ -18,10 +18,63 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it('plays footsteps more frequently when running than walking', () => {
+    const footstep = vi.fn();
+    const c = new CharacterController({} as never, 2, 1.73, footstep);
+    c.char = new THREE.Group();
+    c.bindInput();
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+      step(c, 20);
+      const walking = footstep.mock.calls.length;
+      footstep.mockClear();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+      step(c, 20);
+      expect(footstep.mock.calls.length).toBeGreaterThan(walking);
+      expect(footstep).toHaveBeenLastCalledWith(true);
+      c.setInputBlocked(true);
+      footstep.mockClear();
+      step(c, 20);
+      expect(footstep).not.toHaveBeenCalled();
+    } finally {
+      c.dispose();
+    }
+  });
+  it('plays footsteps only while actually advancing and stops when movement is locked', () => {
+    const footstep = vi.fn();
+    const c = new CharacterController({} as never, 2, 1.73, footstep);
+    c.char = new THREE.Group();
+    c.setTarget(30, 0);
+    step(c, 20);
+    expect(footstep).toHaveBeenCalled();
+    const walkingSteps = footstep.mock.calls.length;
+    c.update(0.05, 2, 0, true, [], wideWalk(), 1000, null);
+    step(c, 20);
+    expect(footstep).toHaveBeenCalledTimes(walkingSteps);
+  });
+
+  it('does not play footsteps when the character cannot advance into water', () => {
+    const footstep = vi.fn();
+    const c = new CharacterController({} as never, 2, 1.73, footstep);
+    c.char = new THREE.Group();
+    c.setTarget(30, 0);
+    for (let i = 0; i < 20; i++) c.update(0.05, i * 0.05, 0, false, [], new Set(), 1000, null);
+    expect(footstep).not.toHaveBeenCalled();
+  });
   it('rounds hex coordinates without changing the visible axes when the hidden axis is largest', () => {
     const c = ctrl();
     expect(c.hexAt(2 * (0.2 + 0.2 / 2), 1.73 * 0.2)).toBe('0,0');
     expect(c.hexAt(2 * (0.3 + 0.4 / 2), 1.73 * 0.4)).toBe('0,1');
+  });
+
+  it('preserves the requested destination when a node menu releases its input block', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setInputBlocked(true);
+    c.setTarget(5, 0);
+    c.setInputBlocked(false);
+    step(c, 10);
+    expect(c.char.position.x).toBeGreaterThan(0);
   });
 
   it('without a destination it does not move', () => {

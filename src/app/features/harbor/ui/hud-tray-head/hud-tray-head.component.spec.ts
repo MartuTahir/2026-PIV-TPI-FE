@@ -23,6 +23,23 @@ describe('HudTrayHeadComponent', () => {
     fixture.componentRef.setInput('groupLabel', 'Head options');
   });
 
+  it('emits arbitrary custom colors through the active palette property', () => {
+    fixture.componentRef.setInput('palette', {
+      prop: 'shoesColor',
+      current: '#ffffff',
+      swatches: [],
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-input')).not.toBeNull();
+    const picked = vi.fn();
+    fixture.componentInstance.colorPicked.subscribe(picked);
+    const picker = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type=color]',
+    )!;
+    picker.value = '#a12bc3';
+    picker.dispatchEvent(new Event('input'));
+    expect(picked).toHaveBeenCalledWith({ prop: 'shoesColor', val: '#a12bc3' });
+  });
   it('renders one chip per subtab with pressed state', () => {
     fixture.detectChanges();
 
