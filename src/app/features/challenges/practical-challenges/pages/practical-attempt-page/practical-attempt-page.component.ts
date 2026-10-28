@@ -138,6 +138,7 @@ interface CodeSegment {
     <!-- With which equipped items the student entered, and once graded which were spent. -->
     @if (attemptId(); as id) {
       <app-attempt-items
+        class="entry-items"
         [courseId]="entryCourseId"
         [challengeId]="entryChallengeId"
         [attemptId]="id"

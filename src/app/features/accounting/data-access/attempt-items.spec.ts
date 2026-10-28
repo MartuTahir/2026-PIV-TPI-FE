@@ -3,10 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendInventoryItem } from './accounting-http/backend-accounting.dto';
 import {
   consumedBy,
+  hideAttemptItems,
+  isAttemptItemsHidden,
   outcomeOf,
   readAttemptItems,
   reservedFor,
   saveAttemptItems,
+  stillReserved,
 } from './attempt-items';
 
 function unit(
@@ -27,7 +30,7 @@ function unit(
 describe('attempt items', () => {
   afterEach(() => sessionStorage.clear());
 
-  it('names the units reserved for the challenge, or every reserved one when Accounting does not say', () => {
+  it('names only the units Accounting says it reserved for the challenge', () => {
     const items = [
       unit('a', 'RESERVED', { reservedChallengeId: 'chal-1' }),
       unit('b', 'RESERVED', { reservedChallengeId: 'chal-2' }),
@@ -35,10 +38,21 @@ describe('attempt items', () => {
       unit('d', 'EQUIPPED'),
     ];
 
-    expect(reservedFor(items, 'chal-1')).toEqual([
-      { id: 'a', name: 'Item a' },
-      { id: 'c', name: 'Item c' },
-    ]);
+    expect(reservedFor(items, 'chal-1')).toEqual([{ id: 'a', name: 'Item a' }]);
+  });
+
+  it('keeps of the confirmed items only those the Motor reserved', () => {
+    const items = [unit('a', 'RESERVED'), unit('b', 'EQUIPPED'), unit('stale', 'RESERVED')];
+
+    expect(
+      stillReserved(
+        [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+        ],
+        items,
+      ),
+    ).toEqual([{ id: 'a', name: 'A' }]);
   });
 
   it('reads the units the challenge consumed only from what Accounting records', () => {
@@ -70,17 +84,32 @@ describe('attempt items', () => {
   it('keeps the entry items of each attempt for the tab', () => {
     expect(readAttemptItems('att-1')).toBeNull();
 
-    saveAttemptItems('att-1', [{ id: 'a', name: 'Escudo' }]);
+    saveAttemptItems('att-1', { items: [{ id: 'a', name: 'Escudo' }], checked: false });
 
-    expect(readAttemptItems('att-1')).toEqual([{ id: 'a', name: 'Escudo' }]);
+    expect(readAttemptItems('att-1')).toEqual({
+      items: [{ id: 'a', name: 'Escudo' }],
+      checked: false,
+    });
     expect(readAttemptItems('att-2')).toBeNull();
   });
 
-  it('ignores a stored value that is not a list of items', () => {
-    sessionStorage.setItem('educa_attempt_items:att-1', '{"id":1}');
+  it('ignores a stored value that is not an entry', () => {
+    sessionStorage.setItem('educa_attempt_items:att-1', '[{"id":"a","name":"A"}]');
     expect(readAttemptItems('att-1')).toBeNull();
 
-    sessionStorage.setItem('educa_attempt_items:att-1', '[{"id":"a"},{"id":"b","name":"B"}]');
-    expect(readAttemptItems('att-1')).toEqual([{ id: 'b', name: 'B' }]);
+    sessionStorage.setItem(
+      'educa_attempt_items:att-1',
+      '{"items":[{"id":"a"},{"id":"b","name":"B"}],"checked":true}',
+    );
+    expect(readAttemptItems('att-1')).toEqual({ items: [{ id: 'b', name: 'B' }], checked: true });
+  });
+
+  it('remembers for the tab that the student hid the items of an attempt', () => {
+    expect(isAttemptItemsHidden('att-1')).toBe(false);
+
+    hideAttemptItems('att-1');
+
+    expect(isAttemptItemsHidden('att-1')).toBe(true);
+    expect(isAttemptItemsHidden('att-2')).toBe(false);
   });
 });

@@ -21550,11 +21550,17 @@
   },
   "attemptItems": {
     "enteredTitle": "Você entrou com estes itens",
-    "noneTitle": "Você entrou sem itens",
     "settledTitle": "Itens da tentativa",
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
     "pendingNote": "A tentativa ainda está sendo liquidada: os itens continuam reservados.",
     "refresh": "Atualizar",
+    "hide": "Ocultar os itens da tentativa",
+    "hideConfirm": {
+      "title": "Ocultar os itens da tentativa?",
+      "message": "Você deixa de ver com quais itens entrou nesta tentativa. Os itens não mudam: você continua vendo-os no seu inventário.",
+      "confirm": "Ocultar",
+      "cancel": "Cancelar"
+    },
     "outcome": {
       "consumed": "Usado",
       "returned": "Voltou para a sua mochila",

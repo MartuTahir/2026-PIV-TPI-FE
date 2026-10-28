@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, Observable, catchError, finalize, map, of, switchMap, timeout } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, map, of, switchMap, tap, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -29,6 +29,7 @@ import {
   GateReason,
   OpenAttemptCommand,
 } from './challenge-attempt.models';
+import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -274,7 +275,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId);
+    this.begin(pending.command, studentId, pending.items);
   }
 
   /** The student did not want to enter with the items: nothing is asked for and nothing reserved. */
@@ -282,8 +283,15 @@ export class ChallengeAttemptService {
     this._entryConfirmation.set(null);
   }
 
-  /** Asks the gate and then the Motor for the attempt (the flow before the entry question). */
-  private begin(command: OpenAttemptCommand, studentId: string): void {
+  /**
+   * Asks the gate and then the Motor for the attempt (the flow before the entry question).
+   * @param entryItems the items the student agreed to enter with, kept for the attempt's screen
+   */
+  private begin(
+    command: OpenAttemptCommand,
+    studentId: string,
+    entryItems: readonly EntryItem[] = [],
+  ): void {
     this._opening.set(true);
     this._detached.set(false);
     this.request = undefined;
@@ -314,12 +322,26 @@ export class ChallengeAttemptService {
           };
           if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload };
-          return this.startAttempt(challengeId, payload);
+          return this.startAttempt(challengeId, payload).pipe(
+            tap(attempt => this.keepEntryItems(attempt.attemptId, entryItems)),
+          );
         }),
       ),
       command,
       studentId,
     );
+  }
+
+  /**
+   * Keeps for the attempt's screen the items the student agreed to enter with. A resumed attempt
+   * keeps what it entered with the first time.
+   */
+  private keepEntryItems(attemptId: string, items: readonly EntryItem[]): void {
+    if (items.length === 0 || readAttemptItems(attemptId)) return;
+    saveAttemptItems(attemptId, {
+      items: items.map(item => ({ id: item.itemInstanceId, name: item.itemName })),
+      checked: false,
+    });
   }
 
   private setPending(

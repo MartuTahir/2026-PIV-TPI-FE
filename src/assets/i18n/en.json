@@ -21550,11 +21550,17 @@
   },
   "attemptItems": {
     "enteredTitle": "You entered with these items",
-    "noneTitle": "You entered without items",
     "settledTitle": "Items of the attempt",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "pendingNote": "The attempt is still being settled: the items are still reserved.",
     "refresh": "Refresh",
+    "hide": "Hide the attempt items",
+    "hideConfirm": {
+      "title": "Hide the attempt items?",
+      "message": "You stop seeing which items you entered this attempt with. The items do not change: you still see them in your inventory.",
+      "confirm": "Hide",
+      "cancel": "Cancel"
+    },
     "outcome": {
       "consumed": "Used",
       "returned": "Back in your backpack",

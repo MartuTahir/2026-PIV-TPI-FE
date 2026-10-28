@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpGenericService } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { BackendInventoryItem } from '../../data-access/accounting-http/backend-accounting.dto';
+import { readAttemptItems, saveAttemptItems } from '../../data-access/attempt-items';
 import { AttemptItemsComponent } from './attempt-items.component';
 
 const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
@@ -70,25 +71,59 @@ describe('AttemptItemsComponent', () => {
   const box = (): HTMLElement | null =>
     (fixture.nativeElement as HTMLElement).querySelector('[data-testid="attempt-items"]');
   const text = (): string => box()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const toggle = (): HTMLButtonElement | null =>
+    box()?.querySelector<HTMLButtonElement>('button[aria-expanded]') ?? null;
+  const rowsText = (): (string | undefined)[] =>
+    [...(box()?.querySelectorAll('li') ?? [])].map(li =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
 
-  it('shows the items the attempt entered with while it is in progress', async () => {
+  /** The items the student agreed to enter with, as the roadmap keeps them. */
+  function enteredWith(...names: [string, string][]): void {
+    saveAttemptItems('att-1', {
+      items: names.map(([id, name]) => ({ id, name })),
+      checked: false,
+    });
+  }
+
+  it('shows, closed, the confirmed items the Motor reserved while the attempt is in progress', async () => {
+    enteredWith(['a', 'Escudo'], ['b', 'Poción']);
     render();
-    await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Poción', 'EQUIPPED')]);
+    await answer([
+      unit('a', 'Escudo', 'RESERVED'),
+      unit('b', 'Poción', 'EQUIPPED'),
+      unit('stale', 'Bomba', 'RESERVED'),
+    ]);
 
     expect(text()).toContain('Entraste con estos ítems');
-    expect(text()).toContain('Escudo');
-    expect(text()).not.toContain('Poción');
+    expect(rowsText()).toEqual(['Escudo']);
     expect(text()).toContain('se gastan según el resultado');
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(readAttemptItems('att-1')).toEqual({
+      items: [{ id: 'a', name: 'Escudo' }],
+      checked: true,
+    });
   });
 
-  it('says so when the attempt entered without items', async () => {
+  it('shows nothing when the attempt entered without items, whatever else is reserved', async () => {
     render();
-    await answer([unit('b', 'Poción', 'EQUIPPED')]);
+    await answer([unit('stale', 'Bomba', 'RESERVED'), unit('b', 'Poción', 'EQUIPPED')]);
 
-    expect(text()).toContain('Entraste sin ítems');
+    expect(box()).toBeNull();
   });
 
-  it('tells which items the result spent and which went back, once it is settled', async () => {
+  it('takes the items from Accounting when it says which challenge reserved them', async () => {
+    render();
+    await answer([
+      unit('a', 'Escudo', 'RESERVED', { reservedChallengeId: 'chal-1' }),
+      unit('other', 'Bomba', 'RESERVED', { reservedChallengeId: 'chal-2' }),
+    ]);
+
+    expect(rowsText()).toEqual(['Escudo']);
+  });
+
+  it('tells, open, which items the result spent and which went back, once it is settled', async () => {
+    enteredWith(['a', 'Escudo'], ['b', 'Bomba']);
     render();
     await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Bomba', 'RESERVED')]);
 
@@ -97,13 +132,12 @@ describe('AttemptItemsComponent', () => {
     await answer([unit('a', 'Escudo', 'CONSUMED'), unit('b', 'Bomba', 'EQUIPPED')]);
 
     expect(text()).toContain('Ítems del intento');
-    const rows = [...(box()?.querySelectorAll('li') ?? [])].map(li =>
-      li.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(rows).toEqual(['Escudo Usado', 'Bomba Volvió a tu mochila']);
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+    expect(rowsText()).toEqual(['Escudo Usado', 'Bomba Volvió a tu mochila']);
   });
 
   it('offers to read again while Accounting has not settled the attempt', async () => {
+    enteredWith(['a', 'Escudo']);
     render();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
     fixture.componentRef.setInput('settled', true);
@@ -134,6 +168,34 @@ describe('AttemptItemsComponent', () => {
     await answer([unit('a', 'Escudo', 'CONSUMED')]);
 
     expect(box()).toBeNull();
+  });
+
+  it('hides the items for the attempt only once the student confirms it', async () => {
+    enteredWith(['a', 'Escudo']);
+    render();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+    const modalButton = (label: string): HTMLElement | undefined =>
+      [...document.querySelectorAll<HTMLElement>('generic-confirm-modal button')].find(
+        button => button.textContent?.trim() === label,
+      );
+
+    box()
+      ?.querySelector<HTMLButtonElement>('button[aria-label="Ocultar los ítems del intento"]')
+      ?.click();
+    fixture.detectChanges();
+    modalButton('Cancelar')?.click();
+    fixture.detectChanges();
+    expect(box()).not.toBeNull();
+
+    box()
+      ?.querySelector<HTMLButtonElement>('button[aria-label="Ocultar los ítems del intento"]')
+      ?.click();
+    fixture.detectChanges();
+    modalButton('Ocultar')?.click();
+    fixture.detectChanges();
+
+    expect(box()).toBeNull();
+    expect(sessionStorage.getItem('educa_attempt_items_hidden:att-1')).toBe('1');
   });
 
   it('renders nothing and reads nothing without the course', () => {

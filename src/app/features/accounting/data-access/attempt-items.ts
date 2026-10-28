@@ -13,10 +13,11 @@ export interface AttemptItem {
 export type AttemptItemOutcome = 'consumed' | 'returned' | 'pending';
 
 const STORAGE_PREFIX = 'educa_attempt_items:';
+const HIDDEN_PREFIX = 'educa_attempt_items_hidden:';
 
 /**
- * Items reserved for this challenge. When Accounting does not say which challenge reserved an
- * instance, every reserved one counts: a student has one attempt in progress at a time.
+ * Items Accounting says it reserved for this challenge. Empty while Accounting does not send
+ * `reservedChallengeId`: a reservation left over from another attempt must not pass for this one.
  * @param items every instance of the student in the course
  * @param challengeId challenge of the attempt
  */
@@ -25,12 +26,22 @@ export function reservedFor(
   challengeId: string,
 ): AttemptItem[] {
   return items
-    .filter(
-      item =>
-        item.status === 'RESERVED' &&
-        (item.reservedChallengeId == null || item.reservedChallengeId === challengeId),
-    )
+    .filter(item => item.status === 'RESERVED' && item.reservedChallengeId === challengeId)
     .map(toAttemptItem);
+}
+
+/**
+ * The confirmed items the Motor did reserve: the challenge may take fewer than the student was
+ * asked about, and those stay equipped.
+ */
+export function stillReserved(
+  entered: readonly AttemptItem[],
+  items: readonly BackendInventoryItem[],
+): AttemptItem[] {
+  const reserved = new Set(
+    items.filter(item => item.status === 'RESERVED').map(item => item.itemInstanceId),
+  );
+  return entered.filter(item => reserved.has(item.id));
 }
 
 /**
@@ -66,13 +77,26 @@ export function outcomeOf(
   return 'returned';
 }
 
-/** The items an attempt entered with, as this tab saw them; null when it never saw them. */
-export function readAttemptItems(attemptId: string): AttemptItem[] | null {
+/**
+ * The items an attempt entered with, as this tab saw them. `checked` tells whether they were
+ * already compared with what the Motor reserved.
+ */
+export interface AttemptEntry {
+  items: AttemptItem[];
+  checked: boolean;
+}
+
+/** The entry of an attempt kept for the tab; null when this tab never saw it. */
+export function readAttemptItems(attemptId: string): AttemptEntry | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_PREFIX + attemptId);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isAttemptItem) : null;
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const { items, checked } = parsed as Record<string, unknown>;
+    return Array.isArray(items)
+      ? { items: items.filter(isAttemptItem), checked: checked === true }
+      : null;
   } catch {
     return null;
   }
@@ -82,11 +106,29 @@ export function readAttemptItems(attemptId: string): AttemptItem[] | null {
  * Keeps the items an attempt entered with, so the result can tell which were spent after
  * Accounting moves them out of RESERVED.
  */
-export function saveAttemptItems(attemptId: string, items: readonly AttemptItem[]): void {
+export function saveAttemptItems(attemptId: string, entry: AttemptEntry): void {
   try {
-    sessionStorage.setItem(STORAGE_PREFIX + attemptId, JSON.stringify(items));
+    sessionStorage.setItem(STORAGE_PREFIX + attemptId, JSON.stringify(entry));
   } catch {
     // Without storage the result falls back to what Accounting records.
+  }
+}
+
+/** True when the student closed the items of this attempt. */
+export function isAttemptItemsHidden(attemptId: string): boolean {
+  try {
+    return sessionStorage.getItem(HIDDEN_PREFIX + attemptId) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers for the tab that the student closed the items of this attempt. */
+export function hideAttemptItems(attemptId: string): void {
+  try {
+    sessionStorage.setItem(HIDDEN_PREFIX + attemptId, '1');
+  } catch {
+    // Without storage the box is closed only until the page is opened again.
   }
 }
 

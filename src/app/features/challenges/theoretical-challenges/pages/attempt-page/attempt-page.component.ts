@@ -348,6 +348,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <ng-container [ngTemplateOutlet]="status" />
             <ng-container [ngTemplateOutlet]="modeControl" />
           </div>
+          <!-- With which equipped items the student entered, and once submitted which were spent:
+               a row of its own under the header, closed while answering. -->
+          <app-attempt-items
+            class="entry-items"
+            [courseId]="entryCourseId"
+            [challengeId]="view()?.challengeId ?? null"
+            [attemptId]="attemptId()"
+            [settled]="submitted()"
+          />
         </header>
       }
 
@@ -363,13 +372,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else {
-        <!-- With which equipped items the student entered, and once submitted which were spent. -->
-        <app-attempt-items
-          [courseId]="entryCourseId"
-          [challengeId]="view()?.challengeId ?? null"
-          [attemptId]="attemptId()"
-          [settled]="submitted()"
-        />
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {
@@ -684,6 +686,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       .header-back {
         justify-self: start;
+      }
+
+      .entry-items {
+        grid-column: 1 / -1;
       }
 
       .titles {

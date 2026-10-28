@@ -15,6 +15,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HttpGenericService } from '../../../../core/http';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
+import { readAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { OpenAttemptCommand } from './challenge-attempt.models';
 import { ChallengeAttemptService, GATE_PRECHECK_TIMEOUT_MS } from './challenge-attempt.service';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
@@ -143,6 +144,12 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         ['/challenges/practical/attempts', 'att-7'],
         expect.objectContaining({ replaceUrl: true }),
       );
+      // The attempt's screen shows the items the student agreed to.
+      expect(readAttemptItems('att-7')).toEqual({
+        items: [{ id: 'inst-1', name: 'Escudo' }],
+        checked: false,
+      });
+      sessionStorage.clear();
     });
 
     it('asks for nothing when the student cancels, and a new click asks again', () => {
