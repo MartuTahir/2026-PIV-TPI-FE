@@ -21,6 +21,7 @@ import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { authOrganizationInterceptor } from './core/interceptors/auth-organization.interceptor';
+import { sessionNamespaceInterceptor } from './core/interceptors/session-namespace.interceptor';
 import { organizationScopeInterceptor } from './core/interceptors/organization-scope.interceptor';
 import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
@@ -46,6 +47,7 @@ export const appConfig: ApplicationConfig = {
         loggingInterceptor,
         authInterceptor,
         authOrganizationInterceptor,
+        sessionNamespaceInterceptor,
         organizationScopeInterceptor,
         capabilitiesRefreshInterceptor,
         caseConverterInterceptor,

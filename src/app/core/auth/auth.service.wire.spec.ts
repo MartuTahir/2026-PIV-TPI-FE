@@ -143,6 +143,24 @@ describe('AuthService (users-service wire contract)', () => {
     req.flush({}, { status: 500, statusText: 'Server Error' });
   });
 
+  it('alternates between the platform and organization refresh without crossing endpoints', () => {
+    router.url = '/platform/organizations';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const platform = http.expectOne(API.platformRefresh);
+    expect(platform.request.body).toEqual({});
+    platform.flush({}, { status: 500, statusText: 'Server Error' });
+
+    router.url = '/o/tup/dashboard';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const organization = http.expectOne(API.refresh);
+    expect(organization.request.body).toEqual({ organization_slug: 'tup' });
+    organization.flush({}, { status: 500, statusText: 'Server Error' });
+
+    router.url = '/platform/organizations';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    http.expectOne(API.platformRefresh).flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
   it('sends force_challenge and reads remember_device_allowed', () => {
     let allowed: boolean | undefined;
     service
