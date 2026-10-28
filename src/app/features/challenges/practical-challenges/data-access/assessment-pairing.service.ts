@@ -31,6 +31,13 @@ export const sessionStatusEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/session-status`;
 
 /**
+ * Endpoint that answers the one-line command installing the macOS app (`curl -fsSL ... | sh`). It is
+ * public and needs no pairing code; its installer picks the build of the Mac it runs on (Apple
+ * silicon or Intel).
+ */
+export const vmInstallCommandEndpoint = `${PRACTICAL_CHALLENGE_API_PATH}/public/assessment/launch/install-command`;
+
+/**
  * Failure of a pairing call. Carries the HTTP status and the problem type, so the page explains
  * it by `type` (CON-600) and never by the backend's message.
  */
@@ -66,6 +73,17 @@ export class AssessmentPairingService {
         return code;
       }),
     );
+  }
+
+  /**
+   * The one-line command that installs the macOS app, as a resource. Installing takes minutes and a
+   * pairing code lasts five, so the page reads it without a code. It must be created in an injection
+   * context, like any `httpResource`.
+   * @returns the command resource: empty (204) while the app is not published, an error where the
+   *   backend does not serve it yet
+   */
+  vmInstallCommandResource(): HttpResourceRef<string | undefined> {
+    return this.httpService.textResource(() => vmInstallCommandEndpoint);
   }
 
   /**

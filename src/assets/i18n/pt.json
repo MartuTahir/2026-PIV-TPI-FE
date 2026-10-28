@@ -18508,7 +18508,7 @@
       "wsl": "WSL e WSLg",
       "resources": "Memória e armazenamento"
     },
-    "generateHint": "Deixe o Docker Desktop aberto. O código dura 5 minutos e é usado uma só vez.",
+    "generateHint": "No Windows e no Linux deixe o Docker Desktop aberto; no Mac não é necessário. O código dura 5 minutos e é usado uma só vez.",
     "terminalHint": "Abra {{ terminal }} no seu computador. Copie e execute os comandos na ordem indicada.",
     "pullHint": "Espere o download terminar antes de continuar. Se você já tem a imagem, o Docker verifica se ela está disponível.",
     "runHint": "Copie o comando completo, cole-o no mesmo terminal e pressione Enter. Mantenha o Docker aberto enquanto você resolve.",
@@ -18530,12 +18530,16 @@
         "macos": "macOS"
       },
       "linuxExperimental": "O Linux é experimental: precisa de um servidor X11 (DISPLAY) e do Docker em execução. Se a janela não aparecer, veja a ajuda.",
-      "macosExperimental": "O macOS é experimental e ainda não foi validado em um Mac real. O Docker Desktop deve permitir emulação linux/amd64, mesmo no Apple Silicon.",
-      "macosInstall": "Primeiro instale o Docker Desktop. Se você já possui o Homebrew, instale o XQuartz com este comando em um terminal macOS:",
-      "macosManualInstall": "Se você não tem o Homebrew, baixe o XQuartz em",
-      "macosManualInstallLink": "o site oficial do XQuartz.",
-      "macosSetup": "Em Preferências > Segurança do XQuartz, ative Permitir conexões de clientes de rede e depois feche e reabra o XQuartz. Execute este comando de preparação em um terminal do XQuartz e depois o comando do desafio que aparece abaixo. Ao terminar, revogue a permissão com /opt/X11/bin/xhost -localhost. Nunca use xhost +.",
-      "unavailable": "Não há comando curto disponível para este sistema."
+      "unavailable": "Não há comando curto disponível para este sistema.",
+      "macos": {
+        "intro": "No Mac o desafio roda no app TPI Assessment, sem Docker.",
+        "install": "1. Instale o app (uma só vez): abra o Terminal, cole este comando e pressione Enter.",
+        "installed": "Funciona em Mac com chip Apple e com Intel. Se você já instalou, pule esta etapa.",
+        "unpublished": "O app para Mac ainda não foi publicado. Fale com seu professor.",
+        "open": "2. Abra o app com seu código.",
+        "openButton": "Abrir o app",
+        "typeCode": "Se ele não abrir sozinho, abra o TPI Assessment e digite o código {{ code }}."
+      }
     },
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
     "nextStep": "Seu próximo passo",
@@ -18550,11 +18554,25 @@
       "label": "Como abrir o aplicativo",
       "terminal": {
         "title": "Abra seu terminal",
-        "body": "Procure o PowerShell no menu Iniciar do Windows ou abra o Terminal no Linux ou macOS."
+        "body": "Procure o PowerShell no menu Iniciar do Windows ou abra o Terminal no Linux."
       },
       "run": {
         "title": "Cole o comando e execute-o",
         "body": "Pressione Enter e espere o aplicativo abrir."
+      },
+      "start": {
+        "title": "Comece seu desafio",
+        "body": "Revise o consentimento e comece a resolver."
+      }
+    },
+    "quickStepsMacos": {
+      "install": {
+        "title": "Instale o app",
+        "body": "Uma só vez: cole o comando no Terminal do seu Mac."
+      },
+      "open": {
+        "title": "Abra o app com seu código",
+        "body": "Toque em «Abrir o app» ou digite o código no app."
       },
       "start": {
         "title": "Comece seu desafio",

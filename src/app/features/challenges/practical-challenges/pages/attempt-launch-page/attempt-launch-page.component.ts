@@ -187,6 +187,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [pullCommand]="pullCommand()"
             [runCommand]="runCommand()"
             [code]="visibleCode()"
+            [macosInstallCommand]="macosInstallCommand()"
             [canRequest]="canRequest()"
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
@@ -339,6 +340,16 @@ export class AttemptLaunchPageComponent {
   private readonly statusResource = this.pairing.sessionStatusResource(() =>
     this.activeAttemptId(),
   );
+  /** The one-line command that installs the macOS app; public, so it is read without a code. */
+  private readonly macosInstallResource = this.pairing.vmInstallCommandResource();
+  /**
+   * The macOS install command, or null while the app is not published (an empty answer) or the
+   * backend does not serve it (an error): the page then says so instead of showing a command.
+   */
+  protected readonly macosInstallCommand = computed(() => {
+    const resource = this.macosInstallResource;
+    return resource.hasValue() ? resource.value()?.trim() || null : null;
+  });
   /** Title and statement of the attempt; they never gate the launch. */
   private readonly attemptResource = this.challenges.attemptContextResource(() =>
     this.activeAttemptId(),

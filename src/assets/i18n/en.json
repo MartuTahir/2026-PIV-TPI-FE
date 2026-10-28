@@ -18508,7 +18508,7 @@
       "wsl": "WSL and WSLg",
       "resources": "Memory and storage"
     },
-    "generateHint": "Keep Docker Desktop open. The code lasts 5 minutes and works only once.",
+    "generateHint": "On Windows and Linux keep Docker Desktop open; a Mac does not need it. The code lasts 5 minutes and works only once.",
     "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
     "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
     "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
@@ -18530,12 +18530,16 @@
         "macos": "macOS"
       },
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
-      "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
-      "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
-      "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
-      "macosManualInstallLink": "the official XQuartz website.",
-      "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
-      "unavailable": "There is no short command available for this system."
+      "unavailable": "There is no short command available for this system.",
+      "macos": {
+        "intro": "On a Mac the challenge runs in the TPI Assessment app, without Docker.",
+        "install": "1. Install the app (only once): open Terminal, paste this command and press Enter.",
+        "installed": "It works on Macs with Apple silicon and with Intel. If you already installed it, skip this step.",
+        "unpublished": "The Mac app is not published yet. Ask your teacher.",
+        "open": "2. Open the app with your code.",
+        "openButton": "Open the app",
+        "typeCode": "If it does not open by itself, open TPI Assessment and type the code {{ code }}."
+      }
     },
     "helpLead": "Open the help that matches your case.",
     "nextStep": "Your next step",
@@ -18550,11 +18554,25 @@
       "label": "How to open the app",
       "terminal": {
         "title": "Open your terminal",
-        "body": "Search for PowerShell in the Windows Start menu, or open Terminal on Linux or macOS."
+        "body": "Search for PowerShell in the Windows Start menu, or open Terminal on Linux."
       },
       "run": {
         "title": "Paste the command and run it",
         "body": "Press Enter and wait for the app to open."
+      },
+      "start": {
+        "title": "Start your challenge",
+        "body": "Review the consent and start solving."
+      }
+    },
+    "quickStepsMacos": {
+      "install": {
+        "title": "Install the app",
+        "body": "Only once: paste the command in your Mac's Terminal."
+      },
+      "open": {
+        "title": "Open the app with your code",
+        "body": "Press \"Open the app\" or type the code in the app."
       },
       "start": {
         "title": "Start your challenge",

@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
-import { GenericCodeBlock, GenericSegmented } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCodeBlock, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -40,13 +40,14 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
 }
 
 /**
- * Presentational short launch command: one line that pulls the pinned image and starts the app,
- * per operating system. macOS reuses the Unix command after explicit XQuartz setup. The container decides when to render it (never with an expired
- * code), so it owns no expiry logic.
+ * Presentational short launch command, per operating system. On Windows and Linux it is one line that
+ * pulls the pinned image and starts the container app. On macOS there is no Docker: the student
+ * installs the macOS app once and opens it with the pairing link. The container decides when to
+ * render it (never with an expired code), so it owns no expiry logic.
  */
 @Component({
   selector: 'app-launch-short-command',
-  imports: [GenericCodeBlock, GenericSegmented, TPipe],
+  imports: [GenericButton, GenericCodeBlock, GenericSegmented, TPipe],
   template: `
     <section class="short" aria-labelledby="launch-short-title" data-testid="short-command">
       <header class="short-head">
@@ -68,49 +69,59 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         }
       </p>
 
-      @if (os() === 'macos' && command()) {
+      @if (os() === 'macos') {
         <p class="short-note" data-testid="short-macos">
-          {{ 'attemptLaunch.shortCommand.macosExperimental' | t }}
+          {{ 'attemptLaunch.shortCommand.macos.intro' | t }}
         </p>
-        <p class="short-note" data-testid="short-macos-install-note">
-          {{ 'attemptLaunch.shortCommand.macosInstall' | t }}
-        </p>
-        <generic-code-block
-          [code]="macosInstallCommand"
-          language="bash"
-          [showCopyButton]="true"
-          data-testid="short-macos-install"
-        />
-        <p class="short-note">
-          {{ 'attemptLaunch.shortCommand.macosManualInstall' | t }}
-          <a href="https://www.xquartz.org/" target="_blank" rel="noopener noreferrer">
-            {{ 'attemptLaunch.shortCommand.macosManualInstallLink' | t }}
-          </a>
-        </p>
-        <p class="short-note">{{ 'attemptLaunch.shortCommand.macosSetup' | t }}</p>
-        <generic-code-block
-          [code]="macosSetupCommand"
-          language="bash"
-          [showCopyButton]="true"
-          data-testid="short-macos-setup"
-        />
-      }
-      @if (command(); as current) {
-        <generic-code-block
-          [code]="current"
-          [filename]="os() === 'windows' ? 'PowerShell' : 'Terminal'"
-          [showCopyButton]="true"
-          data-testid="short-command-code"
-        />
-        @if (os() === 'linux') {
-          <p class="short-note" data-testid="short-linux-note">
-            {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
+        <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.install' | t }}</p>
+        @if (macosInstallCommand(); as install) {
+          <generic-code-block
+            [code]="install"
+            filename="Terminal"
+            [showCopyButton]="true"
+            data-testid="short-macos-install"
+          />
+          <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.installed' | t }}</p>
+        } @else {
+          <p class="short-note" data-testid="short-macos-unpublished">
+            {{ 'attemptLaunch.shortCommand.macos.unpublished' | t }}
+          </p>
+        }
+        <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.open' | t }}</p>
+        @if (macosLaunchUri()) {
+          <div>
+            <generic-button
+              variant="primary"
+              (click)="openMacosApp()"
+              data-testid="short-macos-open"
+            >
+              {{ 'attemptLaunch.shortCommand.macos.openButton' | t }}
+            </generic-button>
+          </div>
+        }
+        @if (pairingCode(); as code) {
+          <p class="short-note" data-testid="short-macos-code">
+            {{ 'attemptLaunch.shortCommand.macos.typeCode' | t: { code } }}
           </p>
         }
       } @else {
-        <p class="short-note" data-testid="short-unavailable">
-          {{ 'attemptLaunch.shortCommand.unavailable' | t }}
-        </p>
+        @if (command(); as current) {
+          <generic-code-block
+            [code]="current"
+            [filename]="os() === 'windows' ? 'PowerShell' : 'Terminal'"
+            [showCopyButton]="true"
+            data-testid="short-command-code"
+          />
+          @if (os() === 'linux') {
+            <p class="short-note" data-testid="short-linux-note">
+              {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
+            </p>
+          }
+        } @else {
+          <p class="short-note" data-testid="short-unavailable">
+            {{ 'attemptLaunch.shortCommand.unavailable' | t }}
+          </p>
+        }
       }
     </section>
   `,
@@ -123,13 +134,18 @@ export class LaunchShortCommandComponent {
 
   /** One-line command for Windows (PowerShell), or null when the backend sent none. */
   readonly windowsCommand = input<string | null | undefined>(null);
-  protected readonly macosInstallCommand = 'brew install --cask xquartz';
-  /** Explicit XQuartz ACL argument, not an application URL or API host. */
-  // eslint-disable-next-line no-restricted-syntax -- localhost is the XQuartz access-control target.
-  protected readonly macosSetupCommand = '/opt/X11/bin/xhost +localhost';
 
-  /** One-line command for Linux and macOS, or null when the backend sent none. */
+  /** One-line command for Linux, or null when the backend sent none. */
   readonly unixCommand = input<string | null | undefined>(null);
+
+  /** One-line command that installs the macOS app, or null while it is not published. */
+  readonly macosInstallCommand = input<string | null | undefined>(null);
+
+  /** Link that opens the macOS app on the attempt, or null when there is none. */
+  readonly macosLaunchUri = input<string | null | undefined>(null);
+
+  /** The pairing code, which the student can also type in the macOS app. */
+  readonly pairingCode = input<string | null | undefined>(null);
 
   /**
    * The system the student picked, or null while the default applies. Two-way so the parent can
@@ -165,6 +181,14 @@ export class LaunchShortCommandComponent {
 
   protected osLabel(id: LaunchOs): string {
     return this.i18n.t(`attemptLaunch.shortCommand.os.${id}`);
+  }
+
+  /** Opens the macOS app: a custom scheme, so it is navigated to rather than bound to an `href`. */
+  protected openMacosApp(): void {
+    const uri = this.macosLaunchUri();
+    if (uri) {
+      this.document.defaultView?.location.assign(uri);
+    }
   }
 
   protected onOs(value: string): void {
