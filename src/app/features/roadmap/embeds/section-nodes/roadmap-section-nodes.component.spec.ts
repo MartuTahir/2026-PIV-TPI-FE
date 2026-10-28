@@ -2023,7 +2023,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       description: '',
       nodeType: 'practical-challenge',
     });
-    expect(TestBed.inject(NodeDraftStorage).waitingCourseSectionId()).not.toBeNull();
+    expect(TestBed.inject(NodeDraftStorage).waitingSectionIds()).not.toEqual([]);
     first.destroy();
 
     const returned = mount(section.name);
