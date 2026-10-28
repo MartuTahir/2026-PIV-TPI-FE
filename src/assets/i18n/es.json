@@ -8409,7 +8409,8 @@
       }
     },
     "otp": {
-      "label": "Código de verificación"
+      "label": "Código de verificación",
+      "digit": "Dígito {{ position }} de {{ total }}"
     },
     "parameterValues": {
       "yes": "Sí",
@@ -11150,7 +11151,8 @@
       "notifications": {
         "region": "Notificaciones administrativas",
         "dismiss": "Descartar",
-        "dismissNamed": "Descartar {{ title }}"
+        "dismissNamed": "Descartar {{ title }}",
+        "errorTitle": "Error"
       },
       "errors": {
         "titles": {
