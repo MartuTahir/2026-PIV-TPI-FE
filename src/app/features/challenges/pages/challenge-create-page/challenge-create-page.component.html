@@ -97,7 +97,19 @@
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
         />
-        @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
+        @if (cohortPickerVisible()) {
+          <app-teaching-destination-picker
+            [(selection)]="manualDestination"
+            [options]="teaching.options()"
+            [disabled]="fieldsDisabled()"
+          />
+        }
+        @if (
+          needsPracticalPreparation() &&
+          !teaching.loading() &&
+          !practicalDestination() &&
+          !cohortPickerVisible()
+        ) {
           <p class="create-blocked" role="alert">
             @if (teaching.error() || !teaching.enabled()) {
               {{ 'teachingDestination.failed' | t }}

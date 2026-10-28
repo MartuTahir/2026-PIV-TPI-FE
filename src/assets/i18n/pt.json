@@ -1351,6 +1351,7 @@
       "title": "Configuração do desafio prático",
       "preparing": "Preparando conteúdo…",
       "retry": "Continuar para o conteúdo",
+      "chooseCohort": "Escolha a comissão à qual associar o desafio prático.",
       "destinationRequired": "Não encontramos nenhuma comissão disponível para associar o desafio prático. Se você já possui uma comissão atribuída, tente novamente a consulta.",
       "bugFixingHint": "O código inicial deve conter o bug: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código e aqueles que falham são os que o aluno deve corrigir.",
       "refactoringHint": "O código inicial tem que funcionar: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código, congela suas métricas e o aluno deve melhorar a manutenibilidade sem alterar o comportamento.",

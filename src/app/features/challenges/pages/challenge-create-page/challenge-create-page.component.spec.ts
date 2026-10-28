@@ -601,7 +601,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
-  it('automatically uses the first returned cohort when creation has no origin', () => {
+  it('asks for the cohort when creation has no origin and several are available', () => {
     fillRequired();
     teaching.options.set({
       courses: [
@@ -614,13 +614,25 @@ describe('ChallengeCreatePageComponent', () => {
         { value: 'cohort-3', courseId: 'course-base-2', label: 'Third cohort' },
       ],
     });
+    fixture.detectChanges();
+
+    // Without a chosen cohort nothing is created: the picker asks instead of picking for the professor.
+    component.onSubmit();
+    expect(serviceStub.callCount).toBe(0);
+    expect(component.practicalDestination()).toBeUndefined();
+    expect(component.errorMessage()).toBeTruthy();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).not.toBeNull();
+
+    component.manualDestination.set({ courseId: 'course-base-2', cohortId: 'cohort-3' });
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledWith(
       'challenge-123',
       'course-base-2',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      'cohort-2',
+      'cohort-3',
     );
     expect(serviceStub.lastPayload).not.toHaveProperty('courseId');
     expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
@@ -1977,6 +1989,11 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.aiCohortId()).toBeNull();
       expect(component.aiPermission()).toBe('none');
+      // Several cohorts mean the form asks for the destination before it can create anything.
+      component.manualDestination.set({
+        courseId: 'course-base-1',
+        cohortId: DESTINATION_COHORT_ID,
+      });
       expect(submittedLlmAllowed()).toBe(false);
     });
 
