@@ -34,6 +34,16 @@ export abstract class BadgesDataPort {
    */
   abstract remove(courseCohortId: string, badgeId: string): Observable<void>;
   /**
+   * PUT /api/roadmap/courses/{courseId}/badges/{id}/hidden — PROFESOR / ADMIN only. Turns a system badge
+   * off in the course or back on: off, it is not awarded nor shown to the students, who keep what they
+   * already earned. The backend answers 400 for a badge of the course (those are removed instead).
+   */
+  abstract setHidden(
+    courseCohortId: string,
+    badgeId: string,
+    hidden: boolean,
+  ): Observable<BadgeCatalog>;
+  /**
    * Number of levels of the course (the PAR-09 curve it really uses), or `null` when it cannot be
    * known. A level badge for a level beyond it could never be earned.
    */

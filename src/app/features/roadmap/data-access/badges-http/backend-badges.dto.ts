@@ -27,6 +27,8 @@ export interface BackendBadgeResponse {
   criterionValue?: number | null;
   nodeId?: string | null;
   iconCode: string;
+  /** True when the teacher turned this system badge off in the course. */
+  hidden?: boolean;
 }
 
 /**

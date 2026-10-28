@@ -181,6 +181,19 @@ function removeErrorMessageKey(err: unknown): string {
   return 'badges.catalog.errors.deleteGeneric';
 }
 
+/** i18n key of a failure of turning a badge off or on. */
+function visibilityErrorMessageKey(err: unknown): string {
+  if (err instanceof BadgesApiError) {
+    if (err.status === 401) return 'badges.catalog.errors.session';
+    if (err.status === 429) return 'badges.catalog.errors.limited';
+    if (err.status === 403 || err.code === 'course.not-owner') {
+      return 'badges.catalog.errors.forbidden';
+    }
+    if (isNotFound(err)) return 'badges.catalog.errors.notFound';
+  }
+  return 'badges.catalog.errors.visibilityGeneric';
+}
+
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
 function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
@@ -390,6 +403,7 @@ export class BadgesCatalogPageComponent {
     return this.badges()
       .filter(
         b =>
+          (this.showHidden() || !b.hidden) &&
           (!category || badgeCategory(b) === category) &&
           (!origin || b.origin === origin) &&
           (!wanted ||
@@ -399,6 +413,35 @@ export class BadgesCatalogPageComponent {
       )
       .sort((x, y) => direction * x.name.localeCompare(y.name, lang));
   });
+
+  /** The catalog also lists the system badges the teacher turned off in the course. */
+  protected readonly showHidden = signal(false);
+  protected readonly hiddenCount = computed(() => this.badges().filter(b => b.hidden).length);
+  /** A badge is being turned off or back on. */
+  protected readonly changingVisibility = signal(false);
+  /** i18n key of the last failure of turning a badge off or on, shown in a danger callout. */
+  protected readonly visibilityErrorKey = signal<string | null>(null);
+
+  /**
+   * Turns a system badge off in the course or back on, then reloads the catalog. Off, it is not
+   * awarded nor shown to the students; what they already earned stays. It is reversible, so it
+   * asks for no confirmation.
+   */
+  protected changeVisibility(badge: BadgeCatalog, hidden: boolean): void {
+    if (this.changingVisibility()) return;
+    this.changingVisibility.set(true);
+    this.visibilityErrorKey.set(null);
+    this.data.setHidden(this.courseCohortId(), badge.badgeId, hidden).subscribe({
+      next: () => {
+        this.changingVisibility.set(false);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.changingVisibility.set(false);
+        this.visibilityErrorKey.set(visibilityErrorMessageKey(err));
+      },
+    });
+  }
 
   protected readonly searching = computed(() => this.query().trim() !== '');
   /** A search or a filter narrows the catalog. */
@@ -433,7 +476,7 @@ export class BadgesCatalogPageComponent {
     this.i18n.lang();
     return this.visibleBadges().map(b => ({
       badgeId: b.badgeId,
-      name: b.name,
+      name: b.hidden ? `${b.name} · ${this.i18n.t('badges.catalog.hiddenTag')}` : b.name,
       description: b.description ?? '',
       category: this.categoryText(b),
       origin: this.originText(b),

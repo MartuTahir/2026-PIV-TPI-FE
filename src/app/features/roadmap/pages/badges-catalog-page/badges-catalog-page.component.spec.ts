@@ -33,6 +33,11 @@ interface BadgesCatalogInternals {
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
   canSuggest: Signal<boolean>;
+  showHidden: WritableSignal<boolean>;
+  hiddenCount: Signal<number>;
+  changeVisibility: (badge: BadgeCatalog, hidden: boolean) => void;
+  changingVisibility: Signal<boolean>;
+  visibilityErrorKey: Signal<string | null>;
   valueInvalid: Signal<boolean>;
   valueError: Signal<string>;
   createSuggested: () => void;
@@ -88,6 +93,7 @@ interface BadgesDataPortMock {
   remove: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
   getLevelCount: ReturnType<typeof vi.fn>;
+  setHidden: ReturnType<typeof vi.fn>;
 }
 
 describe('BadgesCatalogPageComponent', () => {
@@ -120,6 +126,7 @@ describe('BadgesCatalogPageComponent', () => {
       remove: vi.fn(() => of(undefined)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
       getLevelCount: vi.fn(() => of(10)),
+      setHidden: vi.fn(() => of(SAMPLE_BADGE)),
     };
 
     const roleServiceMock = {
@@ -984,6 +991,68 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(comp.suggestedPanelOpen()).toBe(false);
       expect(badgesDataMock.create).not.toHaveBeenCalled();
+    });
+
+    it('leaves out the system badges the teacher turned off until asked to show them', async () => {
+      const off: BadgeCatalog = {
+        ...PLATFORM_BADGE,
+        badgeId: 'sys-off',
+        name: 'Apagada',
+        hidden: true,
+      };
+      const comp = await open([PLATFORM_BADGE, off, SAMPLE_BADGE]);
+
+      expect(comp.hiddenCount()).toBe(1);
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['b-1', 'sys-1']);
+      comp.showHidden.set(true);
+      expect(comp.visibleBadges().map(b => b.badgeId)).toEqual(['sys-off', 'b-1', 'sys-1']);
+    });
+
+    it('turns a system badge off in the course and reloads the catalog', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+
+      comp.changeVisibility(PLATFORM_BADGE, true);
+
+      expect(badgesDataMock.setHidden).toHaveBeenCalledWith(COURSE_ID, 'sys-1', true);
+      expect(comp.changingVisibility()).toBe(false);
+      expect(comp.visibilityErrorKey()).toBeNull();
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
+    });
+
+    it('says why turning a badge off failed', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+      badgesDataMock.setHidden.mockReturnValueOnce(
+        throwError(() => new BadgesApiError('setHidden', 403, 'course.not-owner', 'Forbidden')),
+      );
+      comp.changeVisibility(PLATFORM_BADGE, true);
+      expect(comp.visibilityErrorKey()).toBe('badges.catalog.errors.forbidden');
+
+      badgesDataMock.setHidden.mockReturnValueOnce(
+        throwError(() => new BadgesApiError('setHidden', 500, 'unknown', 'Boom')),
+      );
+      comp.changeVisibility(PLATFORM_BADGE, true);
+      expect(comp.visibilityErrorKey()).toBe('badges.catalog.errors.visibilityGeneric');
+      expect(comp.changingVisibility()).toBe(false);
+    });
+
+    it('offers to see the hidden ones when there are some', async () => {
+      const off: BadgeCatalog = {
+        ...PLATFORM_BADGE,
+        badgeId: 'sys-off',
+        name: 'Apagada',
+        hidden: true,
+      };
+
+      await open([PLATFORM_BADGE, off]);
+
+      expect(harness.routeNativeElement!.textContent).toContain('Ver ocultas (1)');
+    });
+
+    it('does not offer to see the hidden ones when there are none', async () => {
+      await open([PLATFORM_BADGE]);
+
+      expect(harness.routeNativeElement!.textContent).not.toContain('Ver ocultas');
     });
 
     it('says the unit of the value of each reward', async () => {

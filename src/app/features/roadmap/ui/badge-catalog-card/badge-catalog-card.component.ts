@@ -56,9 +56,13 @@ export class BadgeCatalogCardComponent {
 
   readonly edit = output<BadgeCatalog>();
   readonly remove = output<BadgeCatalog>();
+  /** The teacher asks to turn the system badge off in the course, or back on. */
+  readonly toggleHidden = output<BadgeCatalog>();
 
   protected readonly isSystem = computed(() => this.badge().origin === 'SYSTEM');
   protected readonly editable = computed(() => isBadgeEditable(this.badge()));
+  /** A system badge the teacher can turn off or back on. */
+  protected readonly hideable = computed(() => this.canManage() && this.isSystem());
   protected readonly ownedByTeacher = computed(
     () => this.canManage() && this.badge().origin === 'TEACHER',
   );

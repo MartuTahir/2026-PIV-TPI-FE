@@ -94,6 +94,8 @@ export interface BadgeCatalog {
   valueCriterion?: number;
   /** Only TEACHER badges with type PER_NODE, or criterion `SPECIFIC_MANDATORY_NODE`. */
   nodeId?: string;
+  /** Only SYSTEM badges: the teacher turned it off in this course (it is not awarded nor shown). */
+  hidden?: boolean;
 }
 
 /**

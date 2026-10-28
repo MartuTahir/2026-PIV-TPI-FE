@@ -251,6 +251,16 @@
     </generic-callout>
   }
 
+  @if (visibilityErrorKey(); as key) {
+    <generic-callout
+      id="badge-visibility-error"
+      tone="danger"
+      [title]="'badges.catalog.errors.visibilityTitle' | t"
+    >
+      <p>{{ key | t }}</p>
+    </generic-callout>
+  }
+
   @if (removeErrorKey(); as key) {
     <generic-callout id="badge-remove-error" tone="danger" [title]="removeErrorTitle() | t">
       <p>{{ key | t }}</p>
@@ -335,6 +345,14 @@
         (valueChange)="sort.set($event)"
       />
       <p class="catalog-results" role="status">{{ resultsLabel() }}</p>
+      @if (isTeacher() && hiddenCount() > 0) {
+        <generic-button variant="ghost" size="sm" (click)="showHidden.set(!showHidden())">
+          {{
+            (showHidden() ? 'badges.catalog.hideHidden' : 'badges.catalog.showHidden')
+              | t: { count: hiddenCount() }
+          }}
+        </generic-button>
+      }
       <generic-view-toggle
         size="control"
         [groupLabel]="'badges.catalog.viewLabel' | t"
@@ -442,6 +460,21 @@
                   {{ 'badges.catalog.delete' | t }}
                 </generic-button>
               </div>
+            } @else if (isTeacher()) {
+              <div class="catalog-row-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving() || deleting() || changingVisibility()"
+                  [ariaLabel]="
+                    (i.hidden ? 'badges.catalog.showAria' : 'badges.catalog.hideAria')
+                      | t: { name: i.name }
+                  "
+                  (click)="changeVisibility(i, !i.hidden)"
+                >
+                  {{ (i.hidden ? 'badges.catalog.show' : 'badges.catalog.hide') | t }}
+                </generic-button>
+              </div>
             }
           }
         </ng-template>
@@ -455,10 +488,11 @@
               [imageUrl]="insigniaImage(i.code)"
               [pixelIcon]="icon(i)"
               [canManage]="roles.role() === 'TEACHER'"
-              [busy]="saving() || deleting()"
+              [busy]="saving() || deleting() || changingVisibility()"
               [editableHelp]="help.teacherBadge"
               (edit)="startEdit($event)"
               (remove)="askRemove($event)"
+              (toggleHidden)="changeVisibility($event, !$event.hidden)"
             />
           </li>
         }

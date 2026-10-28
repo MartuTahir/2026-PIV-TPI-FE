@@ -67,7 +67,31 @@ describe('BadgeCatalogCardComponent', () => {
     );
   });
 
-  it('marks a system badge as such and offers no actions on it, even to a teacher', () => {
+  it('offers a teacher to hide a system badge and tells the parent when asked', () => {
+    const { fixture, el } = render(SYSTEM_BADGE, true);
+    const emitted: BadgeCatalog[] = [];
+    fixture.componentInstance.toggleHidden.subscribe(b => emitted.push(b));
+
+    expect(el.querySelector('.catalog-card-hide')?.textContent).toContain('Ocultar');
+    el.querySelector<HTMLElement>('.catalog-card-hide button')!.click();
+
+    expect(emitted).toEqual([SYSTEM_BADGE]);
+  });
+
+  it('marks a hidden system badge and offers to show it again', () => {
+    const { el } = render({ ...SYSTEM_BADGE, hidden: true }, true);
+
+    expect(el.querySelector('.catalog-card-hide')?.textContent).toContain('Volver a mostrar');
+    expect(el.textContent).toContain('Oculta');
+  });
+
+  it('offers no way to hide a badge to someone who cannot manage the catalog', () => {
+    const { el } = render(SYSTEM_BADGE, false);
+
+    expect(el.querySelector('.catalog-card-hide')).toBeNull();
+  });
+
+  it('marks a system badge as such and offers no edit or delete on it, even to a teacher', () => {
     const { fixture, el } = render(SYSTEM_BADGE, true);
     const explanations = fixture.debugElement
       .queryAll(By.directive(GenericBadge))

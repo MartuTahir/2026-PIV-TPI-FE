@@ -36,6 +36,15 @@
           >
             {{ 'badges.catalog.origin.SYSTEM' | t }}
           </generic-badge>
+          @if (badge().hidden) {
+            <generic-badge
+              tone="neutral"
+              size="sm"
+              [explanation]="'badges.catalog.hiddenExplanation' | t"
+            >
+              {{ 'badges.catalog.hiddenTag' | t }}
+            </generic-badge>
+          }
         } @else {
           <generic-badge
             tone="primary"
@@ -47,6 +56,24 @@
           </generic-badge>
         }
       </div>
+
+      @if (hideable()) {
+        <div class="actions">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            class="catalog-card-hide"
+            [disabled]="busy()"
+            [ariaLabel]="
+              (badge().hidden ? 'badges.catalog.showAria' : 'badges.catalog.hideAria')
+                | t: { name: badge().name }
+            "
+            (click)="toggleHidden.emit(badge())"
+          >
+            {{ (badge().hidden ? 'badges.catalog.show' : 'badges.catalog.hide') | t }}
+          </generic-button>
+        </div>
+      }
 
       @if (ownedByTeacher()) {
         <div class="actions">

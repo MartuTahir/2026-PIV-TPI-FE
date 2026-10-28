@@ -37,6 +37,7 @@ export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCata
     criterion: dto.criterion ?? undefined,
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
+    hidden: dto.hidden === true ? true : undefined,
   };
 }
 

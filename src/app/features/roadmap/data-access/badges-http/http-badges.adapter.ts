@@ -193,6 +193,24 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  override setHidden(
+    courseCohortId: string,
+    badgeId: string,
+    hidden: boolean,
+  ): Observable<BadgeCatalog> {
+    return this.http
+      .put<ApiResponse<BackendBadgeResponse>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}/hidden`,
+        { hidden },
+      )
+      .pipe(
+        map((response: ApiResponse<BackendBadgeResponse>) =>
+          backendBadgeToBadgeCatalog(response.data),
+        ),
+        this.fail('setHidden'),
+      );
+  }
+
   override remove(courseCohortId: string, badgeId: string): Observable<void> {
     return this.http
       .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`)

@@ -615,4 +615,43 @@ describe('HttpBadgesAdapter', () => {
       expect(count).toBeNull();
     });
   });
+
+  describe('setHidden', () => {
+    const URL = `/api/roadmap/courses/${COURSE_ID}/badges/b-sys/hidden`;
+
+    it('PUTs the flag and maps the badge with its hidden state', () => {
+      let badge: { badgeId: string; hidden?: boolean } | undefined;
+
+      adapter.setHidden(COURSE_ID, 'b-sys', true).subscribe(b => (badge = b));
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ hidden: true });
+      req.flush({
+        success: true,
+        timestamp: '',
+        data: {
+          id: 'b-sys',
+          origin: 'SYSTEM',
+          type: 'CROSS_CUTTING',
+          name: 'Explorador',
+          description: '',
+          iconCode: 'badge_explorer',
+          hidden: true,
+        },
+      });
+
+      expect(badge?.badgeId).toBe('b-sys');
+      expect(badge?.hidden).toBe(true);
+    });
+
+    it('wraps a 400 (not a system badge) into BadgesApiError', () => {
+      let error: unknown;
+
+      adapter.setHidden(COURSE_ID, 'b-sys', true).subscribe({ error: (e: unknown) => (error = e) });
+      httpTesting.expectOne(URL).flush({}, { status: 400, statusText: 'Bad Request' });
+
+      expect(error instanceof BadgesApiError).toBe(true);
+      expect((error as BadgesApiError).status).toBe(400);
+    });
+  });
 });
