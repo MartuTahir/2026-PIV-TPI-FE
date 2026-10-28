@@ -133,7 +133,8 @@ describe('IngestionMonitorPageComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('se actualiza solo');
+    expect(text()).toMatch(/Actualizado a las \d{2}:\d{2}/);
+    expect(text()).not.toContain('se actualiza solo');
     expect(text()).not.toContain('Actualizar');
   });
 

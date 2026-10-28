@@ -10479,7 +10479,7 @@
         "monitor": {
           "pageDescription": "Muestra si los eventos que envían los demás sistemas de la plataforma llegan y se guardan bien, qué falló y qué hacer.",
           "close": "Cerrar",
-          "updatedAt": "Actualizado a las {{ time }} · se actualiza solo",
+          "updatedAt": "Actualizado a las {{ time }}",
           "overviewStale": "No se pudo actualizar. Los datos son de las {{ time }}.",
           "overviewError": "No se pudo cargar el estado de los eventos. Reintentá en unos segundos.",
           "period": {

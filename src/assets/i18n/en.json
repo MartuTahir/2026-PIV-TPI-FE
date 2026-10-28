@@ -10479,7 +10479,7 @@
         "monitor": {
           "pageDescription": "Shows whether the events the other systems of the platform send arrive and are stored correctly, what failed and what to do.",
           "close": "Close",
-          "updatedAt": "Updated at {{ time }} · refreshes on its own",
+          "updatedAt": "Updated at {{ time }}",
           "overviewStale": "Could not refresh. The data is from {{ time }}.",
           "overviewError": "Could not load the state of the events. Try again in a few seconds.",
           "period": {
