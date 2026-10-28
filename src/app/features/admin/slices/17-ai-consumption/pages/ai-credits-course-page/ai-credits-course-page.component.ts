@@ -23,6 +23,7 @@ import {
   GenericConfirmModal,
   GenericDataItem,
   GenericDataList,
+  GenericDataValue,
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
@@ -142,6 +143,7 @@ interface FeatureRow extends GenericTableRow {
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
+    GenericDataValue,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
@@ -288,7 +290,11 @@ export class AiCreditsCoursePageComponent {
     };
     return [
       { label: key('allocated'), value: amount(pool.allocated) },
-      { label: key('committed'), value: amount(pool.committedOutsideAllocations) },
+      {
+        key: 'committed',
+        label: key('committed'),
+        value: amount(pool.committedOutsideAllocations),
+      },
       { label: key('available'), value: amount(pool.available) },
       { label: key('version'), value: String(pool.version) },
       { label: key('asOf'), value: formatDate(pool.asOf, 'medium', locale, 'UTC') },

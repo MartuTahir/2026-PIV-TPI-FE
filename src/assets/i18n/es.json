@@ -9555,7 +9555,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Créditos de los alumnos del curso",
-        "lead": "Presupuesto y créditos de las cuentas de los alumnos del curso.",
+        "lead": "Definí el presupuesto que los profesores pueden distribuir entre los estudiantes del curso.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Elegí un curso",
@@ -9650,10 +9650,10 @@
           }
         },
         "budget": {
-          "title": "Presupuesto del curso",
-          "total": "Presupuesto total",
+          "title": "Presupuesto estudiantil del curso",
+          "total": "Presupuesto autorizado",
           "credits": "{{ amount }} Créditos",
-          "distributable": "Créditos disponibles para distribuir",
+          "distributable": "Créditos disponibles para asignar",
           "configure": "Configurar presupuesto",
           "modify": "Modificar presupuesto",
           "newTotal": "Nuevo presupuesto total en USD",
@@ -9671,10 +9671,10 @@
           "amountPlaceholder": "Ej.: 10,00",
           "zero": "El presupuesto es 0: no hay créditos para distribuir.",
           "pool": {
-            "title": "Detalle de la bolsa",
+            "title": "Ver detalle del presupuesto",
             "allocated": "Asignado a alumnos",
-            "committed": "Compromisos fuera de asignaciones",
-            "available": "Disponible de la bolsa",
+            "committed": "Ajustes y compromisos pendientes",
+            "available": "Disponible financiero de la bolsa",
             "version": "Versión del presupuesto",
             "asOf": "Consultado",
             "exact": "{{ value }} (exacto: {{ exact }})"
@@ -9720,9 +9720,9 @@
           "step3": "Deuda: lo gastado por encima de lo asignado."
         },
         "creditsCourse": {
-          "title": "Créditos de los alumnos del curso",
-          "step1": "Los créditos son el presupuesto de asistencia con IA de los alumnos: 1 USD equivale a 100.000 créditos.",
-          "step2": "Acá ves las cuentas de los alumnos sumadas, no la bolsa disponible del curso. El detalle de cada alumno lo ve el equipo docente."
+          "title": "Presupuesto para estudiantes",
+          "step1": "ADMIN autoriza el presupuesto de asistencia con IA para los estudiantes de cada curso.",
+          "step2": "Los profesores distribuyen ese presupuesto como Créditos entre los alumnos del curso."
         },
         "creditsUsage": {
           "title": "Uso de IA",
@@ -9776,6 +9776,12 @@
           "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
           "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
+        },
+        "creditsCommitments": {
+          "title": "Ajustes y compromisos pendientes",
+          "step1": "Son importes que ya afectan a la bolsa de asistencia de estudiantes, pero no aparecen como asignaciones individuales.",
+          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente.",
+          "step3": "No son gastos generales de IA del curso."
         }
       },
       "state": {

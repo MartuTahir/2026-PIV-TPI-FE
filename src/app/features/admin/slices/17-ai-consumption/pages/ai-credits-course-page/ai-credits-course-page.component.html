@@ -15,27 +15,6 @@
     <p class="lead">{{ 'admin.aiConsumption.credits.lead' | t }}</p>
   </header>
 
-  <!-- The conversion in one line, from the summary itself; the full policy only when opened. -->
-  <generic-disclosure
-    [flush]="true"
-    [title]="'admin.aiConsumption.credits.policy.title' | t"
-    [summary]="policySummary()"
-    [(open)]="policyOpen"
-  >
-    @if (policyOpen()) {
-      <app-consumption-state
-        [loading]="policyLoading() && !policyData()"
-        [problem]="policyProblem()"
-        (retry)="retryPolicy()"
-      >
-        @if (policyData(); as policy) {
-          <generic-data-list [items]="policyItems(policy)" [columns]="2" />
-          <p class="meta policy-note">{{ 'admin.aiConsumption.credits.policy.note' | t }}</p>
-        }
-      </app-consumption-state>
-    }
-  </generic-disclosure>
-
   <div class="toolbar">
     <div class="picker">
       <app-course-picker
@@ -116,24 +95,6 @@
                   [value]="budgetDistributable()"
                 />
               </div>
-              @if (budgetZero()) {
-                <generic-callout
-                  tone="info"
-                  [title]="'admin.aiConsumption.credits.budget.zero' | t"
-                />
-              }
-              <generic-disclosure
-                [flush]="true"
-                [title]="'admin.aiConsumption.credits.budget.pool.title' | t"
-              >
-                <generic-data-list [items]="budgetPoolDetail()" [columns]="2" />
-              </generic-disclosure>
-              @if (budgetNegative()) {
-                <generic-callout
-                  tone="warning"
-                  [title]="'admin.aiConsumption.credits.budget.negative' | t"
-                />
-              }
             }
             @if (!budgetEditorOpen()) {
               @if (budgetPool()?.configured) {
@@ -175,8 +136,56 @@
               (cancelled)="cancelBudgetEditor()"
             />
           }
+          @if (budgetReady() && budgetPool()?.configured) {
+            @if (budgetZero()) {
+              <generic-callout
+                tone="info"
+                [title]="'admin.aiConsumption.credits.budget.zero' | t"
+              />
+            }
+            @if (budgetNegative()) {
+              <generic-callout
+                tone="warning"
+                [title]="'admin.aiConsumption.credits.budget.negative' | t"
+              />
+            }
+            <generic-disclosure
+              [flush]="true"
+              [title]="'admin.aiConsumption.credits.budget.pool.title' | t"
+            >
+              <generic-data-list [items]="budgetPoolDetail()" [columns]="2" [dense]="true">
+                <ng-template genericDataValue="committed" let-item>
+                  <div class="title-row">
+                    <span>{{ item.value }}</span>
+                    <app-help-hint [topic]="help.creditsCommitments" />
+                  </div>
+                </ng-template>
+              </generic-data-list>
+            </generic-disclosure>
+          }
         </div>
       </generic-section-card>
+
+      <!-- Policy stays secondary to selecting and administering the student budget. -->
+      <generic-disclosure
+        [flush]="true"
+        [title]="'admin.aiConsumption.credits.policy.title' | t"
+        [summary]="policySummary()"
+        [(open)]="policyOpen"
+      >
+        @if (policyOpen()) {
+          <app-consumption-state
+            [loading]="policyLoading() && !policyData()"
+            [problem]="policyProblem()"
+            (retry)="retryPolicy()"
+          >
+            @if (policyData(); as policy) {
+              <generic-data-list [items]="policyItems(policy)" [columns]="2" />
+              <p class="meta policy-note">{{ 'admin.aiConsumption.credits.policy.note' | t }}</p>
+            }
+          </app-consumption-state>
+        }
+      </generic-disclosure>
     }
 
     @if (usageDetail) {

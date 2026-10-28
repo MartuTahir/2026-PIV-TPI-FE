@@ -9555,7 +9555,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Course budget and student account credits.",
+        "lead": "Set the budget that teachers can distribute among the students in this course.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
@@ -9650,10 +9650,10 @@
           }
         },
         "budget": {
-          "title": "Course budget",
-          "total": "Total budget",
+          "title": "Course student budget",
+          "total": "Authorized budget",
           "credits": "{{ amount }} Credits",
-          "distributable": "Credits available to distribute",
+          "distributable": "Credits available to allocate",
           "configure": "Configure budget",
           "modify": "Change budget",
           "newTotal": "New total budget in USD",
@@ -9671,10 +9671,10 @@
           "amountPlaceholder": "e.g. 10.00",
           "zero": "The budget is 0: there are no credits to distribute.",
           "pool": {
-            "title": "Pool detail",
+            "title": "View budget details",
             "allocated": "Allocated to students",
-            "committed": "Commitments outside allocations",
-            "available": "Pool available",
+            "committed": "Adjustments and pending commitments",
+            "available": "Financial balance of the pool",
             "version": "Budget version",
             "asOf": "Checked",
             "exact": "{{ value }} (exact: {{ exact }})"
@@ -9720,9 +9720,9 @@
           "step3": "Debt: what was spent beyond the allocation."
         },
         "creditsCourse": {
-          "title": "Credits of the course students",
-          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+          "title": "Student budget",
+          "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
+          "step2": "Teachers distribute that budget as Credits among the students in the course."
         },
         "creditsUsage": {
           "title": "AI usage",
@@ -9776,6 +9776,12 @@
           "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
+        },
+        "creditsCommitments": {
+          "title": "Adjustments and pending commitments",
+          "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
+          "step2": "For example, reservations or consumption differences recorded later.",
+          "step3": "They are not general costs of institutional AI in the course."
         }
       },
       "state": {

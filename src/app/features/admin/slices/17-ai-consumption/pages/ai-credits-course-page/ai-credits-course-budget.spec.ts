@@ -132,6 +132,34 @@ describe('ADMIN course budget workflow', () => {
     expect(text()).not.toContain('admin.aiConsumption.credits.period.title');
   });
 
+  it('prioritizes the course, metrics and action before the collapsed detail and policy', async () => {
+    await setup();
+    const host = fixture.nativeElement as HTMLElement;
+    const budget = host.querySelector('generic-section-card')!;
+    const picker = host.querySelector('app-course-picker')!;
+    const metrics = budget.querySelector('.stats')!;
+    const action = budget.querySelector('[data-budget-action]')!;
+    const detail = budget.querySelector('generic-disclosure')!;
+    const policy = [...host.querySelectorAll('generic-disclosure')].find(element =>
+      element.textContent?.includes('admin.aiConsumption.credits.policy.title'),
+    )!;
+    for (const [before, after] of [
+      [picker, budget],
+      [metrics, action],
+      [action, detail],
+      [detail, policy],
+    ]) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    }
+    expect(detail.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(detail.querySelector('app-help-hint')).not.toBeNull();
+    http.expectNone('/api/llm/admin/consumption/credit-policy');
+
+    await open();
+    const editor = budget.querySelector('app-course-budget-editor')!;
+    expect(editor.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
   it('shows the pool detail as sent: fractions with their exact value and a negative available', async () => {
     await setup('10.0000', 3, {
       ...poolFixture(COURSE, 3),
