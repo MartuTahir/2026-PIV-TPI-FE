@@ -238,6 +238,12 @@ export const CHALLENGE_PROVISIONING_PROBLEM = 'challenge-provisioning';
 /** `code` of the same refusal when the body carries no usable `type`. */
 export const CHALLENGE_PROVISIONING_CODE = 'PRACTICAL_CHALLENGE_PROVISIONING';
 
+/** Problem type slug of a template sync whose expected refs are not the current ones. */
+export const TEMPLATE_REPOSITORY_CONFLICT_PROBLEM = 'repository-conflict';
+
+/** `code` of the same refusal when the body carries no usable `type`. */
+export const TEMPLATE_REPOSITORY_CONFLICT_CODE = 'PRACTICAL_REPOSITORY_CONFLICT';
+
 /**
  * Whether a failed read is the transient "repository still being created" refusal: a 409 whose
  * problem `type` ends in `challenge-provisioning` (or whose `code` is the provisioning one). The

@@ -1745,6 +1745,8 @@ export class RoadmapSectionNodesComponent {
           nodeType: type,
           challengeId: challenge.id,
           challengeTitle: challenge.title,
+          // Checked above: the created challenge is not archived, whatever the node had before.
+          challengeUnavailable: false,
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
