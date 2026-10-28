@@ -673,8 +673,8 @@ export class QuestionGeneratorPageComponent {
     return toRetryPayload(request);
   });
 
-  protected readonly materialErrorMessage = computed(
-    () => describeGeneratorError(this.material.error(), this.t).message,
+  protected readonly materialErrorMessage = computed(() =>
+    this.i18n.t('theoretical.generator.materialLoadFailed'),
   );
 
   /**

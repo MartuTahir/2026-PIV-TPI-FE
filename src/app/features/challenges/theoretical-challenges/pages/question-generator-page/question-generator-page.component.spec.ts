@@ -358,7 +358,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     // ERR-062: the server wording never reaches the professor, only our own copy does.
     expect(text(fixture)).toContain(
-      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     );
     expect(text(fixture)).not.toContain('El tema de foco contiene texto no permitido');
     expect(form(fixture).value()).toEqual(filled);
@@ -378,7 +378,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     fillAndSubmit(fixture);
 
-    expect(text(fixture)).toContain('Podés volver a pedir en 10 min.');
+    expect(text(fixture)).toContain('Podés volver a intentar en 10 min.');
   });
 
   it('CA5 - lists the professor requests of the cohort', () => {
@@ -1179,7 +1179,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       retryButton(fixture)?.click();
       fixture.detectChanges();
 
-      expect(alertText(fixture)).toContain('Podés volver a pedir en 10 min.');
+      expect(alertText(fixture)).toContain('Podés volver a intentar en 10 min.');
       expect(retryButton(fixture)?.disabled).toBe(false);
     });
 

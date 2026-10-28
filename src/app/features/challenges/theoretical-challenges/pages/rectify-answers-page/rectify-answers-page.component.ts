@@ -31,17 +31,17 @@ import {
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { errorBody } from '../../../../../core/http';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
-import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
-import { reasonError } from '../../data-access/correction-grading';
+import { correctionFailure, reasonError } from '../../data-access/correction-grading';
+import { isCorrectionExpired } from '../../data-access/correction-deadline';
 import { gradeError, typedCents } from '../../data-access/grade-input';
 import { formatInScale, toStoredCents } from '../../data-access/grade-scale';
 import {
   bulkGradeError,
+  bulkBatchError,
   bulkReasonError,
   calculateBulkImpact,
   hasDivergentMaxPoints,
@@ -178,6 +178,7 @@ export class RectifyAnswersPageComponent {
   readonly notice = signal(false);
   readonly expired = signal(false);
   readonly failed = signal(false);
+  readonly failureMessage = signal('');
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
 
   // State of the bulk action
@@ -392,13 +393,18 @@ export class RectifyAnswersPageComponent {
         },
         error: (error: unknown) => {
           if (challengeId !== this.challengeId()) return;
-          if (challengeErrorStatus(error) === 409) {
+          if (isCorrectionExpired(error)) {
             this.expired.set(true);
             afterNextRender(() => this.expiredNotice()?.nativeElement.focus(), {
               injector: this.injector,
             });
           } else {
-            this.failed.set(true);
+            const failure = correctionFailure(this.i18n, error);
+            const { reason, points } = failure;
+            if (reason) this.reasonErrors.update(all => ({ ...all, [item.correctionId]: reason }));
+            if (points) this.errors.update(all => ({ ...all, [item.correctionId]: points }));
+            this.failureMessage.set(failure.message);
+            this.failed.set(!failure.reason && !failure.points);
           }
         },
       });
@@ -538,18 +544,7 @@ export class RectifyAnswersPageComponent {
    * @returns the text for the professor
    */
   private bulkErrorText(cause: unknown): string {
-    const body = errorBody(cause);
-    const said = [body?.['code'], body?.['detail'], body?.['message']]
-      .filter((part): part is string => typeof part === 'string')
-      .join(' ');
-    if (said.includes('too_large')) {
-      return this.i18n.t('rectifyAnswers.bulk.batchErrorTooLarge');
-    }
-    return this.i18n.t(
-      challengeErrorStatus(cause) === 400
-        ? 'rectifyAnswers.bulk.batchErrorRejected'
-        : 'rectifyAnswers.bulk.batchNetworkError',
-    );
+    return bulkBatchError(cause, this.i18n);
   }
 
   private executeBulk(

@@ -615,38 +615,14 @@ export interface GeneratorErrorView {
 }
 
 /**
- * How llm-service words each rejected rule of a `400 validation_error`, by the part of the
- * request it names. The service answers with free Spanish sentences built at runtime
- * (`GenerationRequestValidator`), sometimes carrying a document id or name inside, so the
- * rules recognize them by their stable wording instead of showing that text.
- */
-const VIOLATION_PATTERNS: readonly [RegExp, string][] = [
-  [/cantidad de preguntas/i, 'theoretical.generator.violations.totalQuestions'],
-  [/porcentajes por tipo|tipo de evaluaci/i, 'theoretical.generator.violations.typePercent'],
-  [/porcentajes por dificultad/i, 'theoretical.generator.violations.difficultyPercent'],
-  // Before the document one: a page range names the document it belongs to.
-  [/p[aá]gina/i, 'theoretical.generator.violations.pages'],
-  [/documento/i, 'theoretical.generator.violations.documents'],
-  [/tema de foco/i, 'theoretical.generator.violations.focusTopic'],
-  [/indicaciones/i, 'theoretical.generator.violations.instructions'],
-];
-
-/**
- * Explains the violations of a rejected generation in the active language (ERR-062): each one
- * the rules recognize becomes the copy of the part of the request it names, and any other
- * wording becomes the generic invitation to review the form. The raw server text is never
- * listed, as it may carry internal identifiers or the professor's own instructions back at them.
+ * The external service only provides free sentences here. Without field/rule data a rejection
+ * can ask to review the form, but cannot identify a field by guessing from Spanish words.
  * @param violations the raw messages the service answered with
  * @param t translation function, read in the active language
- * @returns one message per rule broken, without repeats
+ * @returns a safe form-level explanation when the response contains violations
  */
 const localizeViolations = (violations: readonly string[], t: TheoryTranslate): string[] => {
-  const keys = violations.map(
-    violation =>
-      VIOLATION_PATTERNS.find(([pattern]) => pattern.test(violation))?.[1] ??
-      'theoretical.generator.violations.generic',
-  );
-  return [...new Set(keys)].map(key => t(key));
+  return violations.length ? [t('theoretical.generator.violations.generic')] : [];
 };
 
 /** The i18n branch with the text of each failure of the generator. */
@@ -668,6 +644,8 @@ export interface HttpFailure {
  * @returns the status and the body, or undefined when the error is not an HTTP failure
  */
 export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
+  if (error instanceof Error && error.cause && error.cause !== error)
+    return httpFailureOf(error.cause);
   if (error instanceof ApiError) {
     return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
@@ -682,8 +660,9 @@ export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
 };
 
 const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
-  if (typeof failure.problem.retryAfter === 'number') {
-    return failure.problem.retryAfter;
+  const bodyWait = failure.problem.retryAfter;
+  if (typeof bodyWait === 'number' && Number.isFinite(bodyWait) && bodyWait > 0) {
+    return bodyWait;
   }
   const header = Number(failure.headers?.get('Retry-After'));
   return Number.isFinite(header) && header > 0 ? header : undefined;
