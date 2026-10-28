@@ -1,30 +1,108 @@
-# B3 — datos reales en los providers de Roadmap
+# B3 — production Roadmap data boundaries
 
-`ROADMAP_DATA_PROVIDERS` registra adaptadores HTTP para progreso, inventario,
-insignias y progreso por comisión. La lista compartida se usa desde Roadmap y Ranking;
-por eso no debe incluir un banco ficticio disponible para cualquier consumidor.
+## Purpose
 
-Se retira la vinculación de `BankDataPort` con `InMemoryBankAdapter`. No se reemplaza
-por un cliente nuevo ni se agrega una escritura de vidas/monedas en Roadmap.
-No hay consumidores de BankDataPort en las pantallas actuales de la base inspeccionada.
-Una futura pantalla que requiera ese contrato tendrá que integrar explícitamente su
-fuente de verdad, en vez de recibir automáticamente el banco simulado.
+`ROADMAP_DATA_PROVIDERS` supplies HTTP adapters to routes that read Roadmap data.
+`ROADMAP_PROVIDERS` extends that list with the Roadmap stores. A sibling route can
+consume the shared list without inheriting the full Roadmap route injector.
+Both lists must keep real progress and balances independent of the legacy bank.
 
-Los saldos visuales se leen del progreso/inventario HTTP. El alumno del progreso sale
-de AuthService.currentUser y el curso se abre con el contexto de la ruta/pantalla;
-RoadmapStore ya vuelve a consultar al cambiar de sesión y no inventa un alumno si
-no hay sesión. Las preferencias visuales locales no se convierten en saldos.
+B3 removes the `BankDataPort` binding to `InMemoryBankAdapter`. The existing HTTP
+adapters remain the production implementations; there is no new balance client.
+The backend remains responsible for enrollment, permissions and valid balances.
 
-Los adaptadores in-memory y sus semillas se conservan como fixtures explícitas para
-pruebas/demos: no se borran ni se reescriben los archivos modificados por la PR #1691.
-Esa PR resuelve el contexto del inventario y los máximos de vidas de los mocks; B3
-resuelve su exposición accidental a producción y no depende de mergearla primero.
+## Data sources
 
-Las regresiones de roadmap.providers.spec.ts comprueban la selección de adaptadores,
-la ausencia del banco y la lectura HTTP aunque localStorage esté bloqueado o contenga
-saldos ficticios. Ante un 503 no se usa ese saldo como fallback. Los tests existentes
-de RoadmapStore cubren el cambio de alumno, el curso abierto y la ausencia de sesión.
+The following are the default course routes. Identifiers are supplied by the
+caller; they are not recovered from a mock bank key or a fixture student.
 
-No se borran datos del navegador del usuario. Las claves históricas del banco pueden
-permanecer, pero los providers de producción no las leen ni escriben. La identidad,
-la matrícula y los permisos siguen siendo verificados por los servicios reales.
+| Read                                   | Production port and adapter                          | Gateway endpoint                                                    |
+| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| Student progress and course XP         | `RoadmapDataPort` / `HttpRoadmapAdapter`             | `GET /api/roadmap/courses/{courseId}/students/{studentId}/progress` |
+| Inventory, lives and available balance | `InventoryDataPort` / `HttpInventoryAdapter`         | `GET /api/roadmap/courses/{courseId}/inventory`                     |
+| Badge catalog                          | `BadgesDataPort` / `HttpBadgesAdapter`               | `GET /api/roadmap/courses/{courseId}/badges`                        |
+| Teacher group progress                 | `GroupProgressDataPort` / `HttpGroupProgressAdapter` | `GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress`     |
+
+Roadmap records the XP reported by Motor. Inventory balances come from Accounting
+through the Roadmap inventory endpoint. The browser's old bank cache cannot
+replace either source. The inventory response identifies the authenticated
+student; the inventory port takes a course ID, not a locally chosen student ID.
+
+At the HTTP boundary, the existing case converter handles `snake_case` response
+keys. The adapter-facing TypeScript models use their existing camelCase fields.
+The provider tests now install that interceptor and supply wire-shaped fixtures,
+so `xp_total`, `current_lives` and `available_balance` are exercised across the
+same conversion boundary as production.
+
+## Session and course context
+
+`RoadmapStore` reads the current user from `AuthService.currentUser` and opens the
+course supplied by the route or screen. Its existing tests cover student changes
+and the absence of a session. The provider tests complement those cases by
+sending real HTTP requests through the configured ports.
+
+Two simultaneous progress reads can belong to different students and courses.
+Each request must retain its identifiers and its own response, even when the
+second response arrives first. These tests establish request isolation; they do
+not replace the Gateway and backend authorization tests.
+
+## Storage and recovery
+
+The legacy `bank-mock-v2-<course>-<student>` entry may still be present in a user's
+browser. B3 leaves it untouched. Tests deliberately give it a fresh timestamp and
+implausible balances, so expiration cannot explain why the values are ignored.
+
+Constructing the production ports and completing their progress/inventory reads
+must work when `localStorage.getItem` and `setItem` throw. Neither read needs to
+seed a browser bank or save the server balance in that legacy entry.
+
+A 503, offline transport error or inventory permission refusal remains a typed
+port failure. Returning a fictitious balance in those cases would hide the real
+failure or give a different student/course's local data apparent authority.
+
+A server-provided stale inventory snapshot is a different case: it is still an
+HTTP response with provenance and recovery metadata. B3 preserves `stale` and
+`retrievedAt`; it does not turn that snapshot into fresh local data or change the
+backend's cache policy. A stale snapshot and an unavailable request are tested
+separately.
+
+## Regression coverage
+
+`src/app/features/roadmap/roadmap.providers.spec.ts` defines twelve scenarios:
+
+| Scenario                                              | Regression caught                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| Bind all four data ports                              | An in-memory adapter replaces a production HTTP binding       |
+| Omit the bank from the production lists               | A mock bank becomes injectable again                          |
+| Construct ports with storage reads blocked            | Startup depends on the legacy browser bank                    |
+| Read progress with a poisoned cache                   | Mock XP or lives replace the HTTP response                    |
+| Read inventory with a poisoned cache                  | Mock coins replace the server balance                         |
+| Preserve a progress 503                               | A backend outage silently becomes mock success                |
+| Complete both reads with storage reads/writes blocked | A request starts reading or seeding browser balances          |
+| Resolve two contexts in reverse response order        | A response crosses student/course request boundaries          |
+| Preserve an inventory 403                             | Cached data hides a permission refusal                        |
+| Preserve an offline progress error                    | Losing the network activates a mock fallback                  |
+| Preserve server stale metadata                        | A cached server snapshot is presented as fresh local data     |
+| Read with only the shared provider list               | Correct full-route wiring hides a broken shared configuration |
+
+The shared-list scenario configures a separate TestBed without the Roadmap-only
+stores. It exercises a progress request and verifies that the bank is absent;
+it cannot inherit a missing binding from the full production provider list.
+
+The existing `roadmap.store.spec.ts` complements these checks at the session and
+store boundary. No test changes are needed in Ranking, Accounting or Courses.
+The browser storage cleared by these specs belongs only to their test fixture;
+B3 adds no production storage cleanup.
+
+## Validation and scope
+
+Run the provider and store specs together when changing the provider list. A
+successful run checks the exercised contracts, not the deployed platform or the
+production build. In this branch, `npm run verify` runs lint and commit checks;
+it does not replace the unit suites or a CI production build.
+
+The in-memory adapters and seeds remain available for explicitly configured
+isolated tests or demos. The inventory context/max-lives work of PR #1691 has a
+different scope; B3 does not rewrite those fixtures or require that PR to merge
+first. No component templates, styles, endpoint contracts or other groups'
+modules change in this follow-up.
