@@ -52,6 +52,9 @@ import {
 } from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
+/** How often the alerts page silently reads the visible window and counters (5 minutes). */
+export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
+
 /**
  * Smart Container page component for managing alert thresholds and monitoring
  * active alerts in the Backoffice (HU14, Task 14-T3). Restricted to ADMIN.
@@ -130,7 +133,10 @@ export class AlertsPageComponent {
   readonly statusFilter = signal<AlertStatus | null>(null);
 
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
-  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly thresholdsResource = this.alertsService.thresholdsResource(
+    undefined,
+    computed(() => this.activeTab() === 'thresholds'),
+  );
   readonly alertQuery = signal<AlertPageQuery>(
     { page: 0, size: 6 },
     {
@@ -289,6 +295,7 @@ export class AlertsPageComponent {
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.refreshVisible(), {
+      intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
         this.isDeletingAlert() ||
         this.summaryResource.isLoading() ||

@@ -33,7 +33,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
+import { pollEvery } from '../../../../core/utils/poll-every';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { RiskLevel } from '../../data-access/reports.models';
@@ -68,8 +68,8 @@ const MAX_CSAT_COURSES = 3;
 /** Latest changes listed next to the attention queue. */
 const MAX_RECENT_CHANGES = 3;
 
-/** How often an ADMIN's overview reads every block again while it stays open, silently. */
-export const HOME_REFRESH_MS = DEFAULT_POLL_MS;
+/** How often an ADMIN's overview reads every block again while it stays open, silently (5 minutes). */
+export const HOME_REFRESH_MS = 5 * 60 * 1000;
 
 type DashboardPreview<T> =
   | { readonly status: 'loading' }

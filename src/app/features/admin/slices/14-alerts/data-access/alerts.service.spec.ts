@@ -112,6 +112,22 @@ describe('AlertsService', () => {
       const urlFn = httpStub.capturedResourceFns[0];
       expect(urlFn()).toBe(`${ALERT_THRESHOLDS_ENDPOINT}?courseId=CURS-2W2`);
     });
+
+    it('returns undefined when enabled signal evaluates to false', () => {
+      const enabled = signal(false);
+      service.thresholdsResource(undefined, enabled);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      const urlFn = httpStub.capturedResourceFns[0];
+      expect(urlFn()).toBeUndefined();
+    });
+
+    it('returns endpoint URL when enabled signal evaluates to true', () => {
+      const enabled = signal(true);
+      service.thresholdsResource(undefined, enabled);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      const urlFn = httpStub.capturedResourceFns[0];
+      expect(urlFn()).toBe(ALERT_THRESHOLDS_ENDPOINT);
+    });
   });
 
   describe('alertsResource', () => {
