@@ -51,6 +51,7 @@ import {
 import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -410,23 +411,14 @@ export class AuthService {
   }
 
   private organizationSlugFromPath(): string | null {
-    const routerPath = this.router?.url?.split(/[?#]/, 1)[0] ?? '';
+    const routerUrl = this.router?.url ?? '';
     const url =
-      routerPath && routerPath !== '/'
-        ? (this.router?.url ?? routerPath)
+      routerUrl && routerUrl !== '/'
+        ? routerUrl
         : typeof location === 'undefined'
           ? ''
           : `${location.pathname}${location.search}${location.hash}`;
-    const path = url.split(/[?#]/, 1)[0] ?? '';
-    const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-    if (match?.[1]) return this.decodeOrganizationSlug(match[1]);
-    if (path.startsWith('/platform')) return null;
-
-    const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
-    const returnUrl = new URLSearchParams(query).get('returnUrl');
-    const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
-    const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
-    return returnMatch?.[1] ? this.decodeOrganizationSlug(returnMatch[1]) : null;
+    return organizationSlugFromUrl(url);
   }
 
   private refreshBody(): { organizationSlug?: string } {
@@ -440,14 +432,6 @@ export class AuthService {
     return organizationSlug && !isPlatformNamespace(this.router)
       ? { ...body, organizationSlug }
       : body;
-  }
-
-  private decodeOrganizationSlug(value: string): string | null {
-    try {
-      return decodeURIComponent(value);
-    } catch {
-      return null;
-    }
   }
 
   patchOnboarding(body: OnboardingRequest): Observable<void> {

@@ -128,14 +128,8 @@ export class OrganizationScopedStorageService {
 
   private currentPrefix(): string {
     const organizationId =
-      (typeof this.tokenStore.organizationId === 'function'
-        ? this.tokenStore.organizationId()
-        : null) ??
-      (typeof this.organization.slug === 'function' ? this.organization.slug() : null) ??
-      'platform';
-    const userId =
-      (typeof this.tokenStore.userId === 'function' ? this.tokenStore.userId() : null) ??
-      'prelogin';
+      this.tokenStore.organizationId() ?? this.organization.slug() ?? 'platform';
+    const userId = this.tokenStore.userId() ?? 'prelogin';
     return 'tpi:o:' + organizationId + ':u:' + userId + ':';
   }
 

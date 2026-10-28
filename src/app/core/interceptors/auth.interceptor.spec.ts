@@ -41,7 +41,7 @@ describe('authInterceptor', () => {
   let tokenStoreSpy: {
     patchClaims: ReturnType<typeof vi.fn>;
     organizationSlug: ReturnType<typeof vi.fn>;
-    rememberedOrganizationSlug?: ReturnType<typeof vi.fn>;
+    rememberedOrganizationSlug: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -72,6 +72,7 @@ describe('authInterceptor', () => {
     tokenStoreSpy = {
       patchClaims: vi.fn(),
       organizationSlug: vi.fn(() => null),
+      rememberedOrganizationSlug: vi.fn(() => null),
     };
 
     TestBed.configureTestingModule({
@@ -1261,7 +1262,14 @@ describe('authInterceptor gate notices', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: router },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
         provideFakeI18n(Object.fromEntries(gates.map(([, , key]) => [key, `notice ${key}`]))),
       ],
     });
@@ -1319,7 +1327,14 @@ describe('authInterceptor with the case converter', () => {
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
         { provide: ToastService, useValue: toast },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
         provideFakeI18n(),
       ],
     });

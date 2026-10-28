@@ -1,5 +1,9 @@
 import { Router } from '@angular/router';
 
+import {
+  organizationSegmentFromPath,
+  organizationSlugFromUrl,
+} from '../organization/organization-slug.util';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
 const ROOT_PLATFORM_PATHS: ReadonlySet<string> = new Set([
@@ -34,8 +38,8 @@ export function authScopedPath(router: Pick<Router, 'url'>, path: string): strin
 
 /** The session claims that decide where a signed-out person lands. */
 export interface SignOutSession {
-  organizationId?(): string | null | undefined;
-  organizationSlug?(): string | null;
+  organizationId(): string | null | undefined;
+  organizationSlug(): string | null;
 }
 
 /**
@@ -46,9 +50,9 @@ export interface SignOutSession {
 export function signOutLoginPath(router: Pick<Router, 'url'>, session: SignOutSession): string {
   const scope = authScopeBase(router);
   if (scope) return `${scope}/login`;
-  const slug = session.organizationSlug?.();
+  const slug = session.organizationSlug();
   if (slug) return `/o/${encodeURIComponent(slug)}/login`;
-  return session.organizationId?.() === null ? '/platform/login' : '/login';
+  return session.organizationId() === null ? '/platform/login' : '/login';
 }
 
 /** Returns the appropriate landing page when an auth flow has no saved destination. */
@@ -93,10 +97,10 @@ export function safeAuthReturnUrl(
 function authScopeBase(router: Pick<Router, 'url'>): string {
   const path = currentPath(router);
   if (isPlatformNamespace(router)) return '/platform';
-  const organization = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  if (organization?.[1]) return `/o/${organization[1]}`;
+  const segment = organizationSegmentFromPath(path);
+  if (segment) return `/o/${segment}`;
   const returnUrlOrganization = organizationSlugFromUrl(currentUrl(router));
-  return returnUrlOrganization ? `/o/${returnUrlOrganization}` : '';
+  return returnUrlOrganization ? `/o/${encodeURIComponent(returnUrlOrganization)}` : '';
 }
 
 function currentPath(router: Pick<Router, 'url'> | null): string {
@@ -108,15 +112,4 @@ function currentUrl(router: Pick<Router, 'url'> | null): string {
   if (routedUrl && routedUrl !== '/') return routedUrl;
   if (typeof location === 'undefined') return routedUrl;
   return `${location.pathname}${location.search}${location.hash}`;
-}
-
-function organizationSlugFromUrl(url: string): string | null {
-  const path = url.split(/[?#]/, 1)[0] ?? '';
-  const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  if (match?.[1]) return match[1];
-
-  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
-  const returnUrl = new URLSearchParams(query).get('returnUrl');
-  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
-  return /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath)?.[1] ?? null;
 }

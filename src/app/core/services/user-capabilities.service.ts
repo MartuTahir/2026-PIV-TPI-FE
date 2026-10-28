@@ -79,10 +79,10 @@ export class UserCapabilitiesService {
 
   private readonly identity = computed<SessionIdentity | null>(() => {
     if (!this.sessionTrackingEnabled()) return null;
-    if (!this.tokenStore.isAuthenticated?.()) return null;
-    const userId = this.tokenStore.userId?.();
+    if (!this.tokenStore.isAuthenticated()) return null;
+    const userId = this.tokenStore.userId();
     if (!userId) return null;
-    const organizationId = this.tokenStore.organizationId?.() ?? null;
+    const organizationId = this.tokenStore.organizationId() ?? null;
     return {
       userId,
       organizationId,

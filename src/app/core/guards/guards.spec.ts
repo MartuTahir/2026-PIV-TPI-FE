@@ -43,6 +43,7 @@ function stubStore(
   | 'roles'
   | 'isAdmin'
   | 'organizationId'
+  | 'organizationSlug'
   | 'hasAnyRole'
   | 'accountStatus'
   | 'mustChangePassword'
@@ -56,12 +57,18 @@ function stubStore(
     roles: rolesSignal.asReadonly(),
     isAdmin: signal(roles.includes('ADMIN')).asReadonly(),
     organizationId: signal<string | null>('org-1').asReadonly(),
+    organizationSlug: signal<string | null>(null).asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
     accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
     onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
     termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
   };
+}
+
+/** A route with no ancestors, so no `:slug` param is on the way to the guarded page. */
+function routeStub(): never {
+  return { pathFromRoot: [] } as never;
 }
 
 function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}): Router {
@@ -119,15 +126,33 @@ describe('authGuard', () => {
   it('lets an authenticated visitor through', () => {
     setup(true);
     const result = TestBed.runInInjectionContext(() =>
-      authGuard({} as never, { url: '/perfil' } as never),
+      authGuard(routeStub(), { url: '/perfil' } as never),
     );
     expect(result).toBe(true);
+  });
+
+  it('sends an anonymous visitor on an old link to the default organization login, not the platform one', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
+    );
+    expect(tree.toString().startsWith('/o/tup/login')).toBe(true);
+  });
+
+  it('keeps an anonymous visitor of a platform page on the platform login', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStub(), { url: '/platform/organizations' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/platform/login')).toBe(true);
   });
 
   it('sends an anonymous visitor to /login carrying where they were headed', () => {
     setup(false);
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
@@ -138,7 +163,7 @@ describe('authGuard', () => {
     setup(false);
     TestBed.inject(SessionNoticeService).lossReason.set('session-expired');
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
     );
     expect(tree.queryParams['reason']).toBe('session-expired');
   });
@@ -149,13 +174,13 @@ describe('guestGuard', () => {
 
   it('lets an anonymous visitor reach the auth screens', () => {
     setup(false);
-    expect(TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never))).toBe(true);
+    expect(TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never))).toBe(true);
   });
 
   it('bounces an authenticated visitor to /dashboard', () => {
     setup(true);
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
+      TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never)),
     );
     expect(tree.toString()).toBe('/dashboard');
   });
@@ -167,7 +192,7 @@ describe('guestGuard', () => {
     const router = setup(true);
     vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).toHaveBeenCalledWith('already signed in');
   });
 
@@ -176,7 +201,7 @@ describe('guestGuard', () => {
     const router = setup(true);
     vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).not.toHaveBeenCalled();
   });
 
@@ -184,7 +209,7 @@ describe('guestGuard', () => {
     TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     setup(true);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).not.toHaveBeenCalled();
   });
 });
@@ -391,8 +416,8 @@ describe('returnUrl through a real navigation', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          // A visitor with no organization in the URL or the session signs in on the platform.
-          { path: 'platform/login', component: Blank },
+          // A visitor with no organization in the URL or the session signs in at the default one.
+          { path: 'o/:slug/login', component: Blank },
           {
             path: '',
             canActivate: [authGuard],
@@ -416,12 +441,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fperfil');
+    expect(router.url).toBe('/o/tup/login?reason=not-authenticated&returnUrl=%2Fperfil');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fadmin%2Fusers');
+    expect(router.url).toBe('/o/tup/login?reason=not-authenticated&returnUrl=%2Fadmin%2Fusers');
   });
 });

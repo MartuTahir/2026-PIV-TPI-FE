@@ -62,6 +62,11 @@ describe('auth navigation utilities', () => {
   });
 
   it('falls back to the root login when nothing identifies the organization', () => {
-    expect(signOutLoginPath({ url: '/profile' }, {})).toBe('/login');
+    expect(
+      signOutLoginPath(
+        { url: '/profile' },
+        { organizationSlug: () => null, organizationId: () => undefined },
+      ),
+    ).toBe('/login');
   });
 });

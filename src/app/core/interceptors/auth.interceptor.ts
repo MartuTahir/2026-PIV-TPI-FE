@@ -27,6 +27,7 @@ import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 import { announceGate } from '../guards/gates.guard';
 import { organizationLoginTree } from '../organization/organization-route.util';
+import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
 import { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
@@ -301,15 +302,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   };
 
   const activeOrganizationSlug = (): string | null => {
-    const routeSlug = organizationSlugFromPath(currentUrl());
+    const routeSlug = organizationSlugFromUrl(currentUrl());
     if (routeSlug) return routeSlug;
-    const sessionSlug =
-      typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
+    const sessionSlug = tokenStore.organizationSlug();
     if (sessionSlug) return sessionSlug;
     // A 401 that arrives after another one already cleared the session.
-    return typeof tokenStore.rememberedOrganizationSlug === 'function'
-      ? tokenStore.rememberedOrganizationSlug()
-      : null;
+    return tokenStore.rememberedOrganizationSlug();
   };
 
   const gateTree = (segment: string): UrlTree => {
@@ -472,26 +470,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => handleHttpError(error, req)),
   );
 };
-
-function organizationSlugFromPath(url: string): string | null {
-  const path = url.split(/[?#]/, 1)[0] ?? '';
-  const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  if (match?.[1]) return decodeSlug(match[1]);
-
-  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
-  const returnUrl = new URLSearchParams(query).get('returnUrl');
-  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
-  const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
-  return returnMatch?.[1] ? decodeSlug(returnMatch[1]) : null;
-}
-
-function decodeSlug(value: string): string | null {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-}
 
 function isLoginPath(url: string): boolean {
   const path = url.split(/[?#]/, 1)[0] ?? '';

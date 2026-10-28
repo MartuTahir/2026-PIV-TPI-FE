@@ -662,6 +662,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             hasAnyRole: (): boolean => false,
             isAdmin: (): boolean => false,
             organizationId: (): string | null => 'org-1',
+            organizationSlug: (): string | null => 'tup',
           },
         },
         {

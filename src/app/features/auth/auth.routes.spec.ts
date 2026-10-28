@@ -45,7 +45,7 @@ describe('AUTH_ROUTES', () => {
     expect(routeAt('reset').canActivate).toBeUndefined();
   });
 
-  it('routes a root login into the platform namespace while preserving its destination', () => {
+  it('routes a root login into the default organization while preserving its destination', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const router = TestBed.inject(Router);
     const result = TestBed.runInInjectionContext(() =>
@@ -61,12 +61,29 @@ describe('AUTH_ROUTES', () => {
     if (!(result instanceof UrlTree)) throw new Error('The root login should redirect');
     const parsed = router.parseUrl(router.serializeUrl(result));
     expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
-      'platform',
+      'o',
+      'tup',
       'login',
     ]);
     expect(parsed.queryParams['campaign']).toBe('mail');
     expect(parsed.queryParams['returnUrl']).toBe('/dashboard?tab=1');
     expect(parsed.fragment).toBe('focus');
+  });
+
+  it('keeps a root login on the platform when its returnUrl is a platform page', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const router = TestBed.inject(Router);
+    const result = TestBed.runInInjectionContext(() =>
+      rootAuthNamespaceGuard(
+        {} as never,
+        { url: '/login?returnUrl=%2Fplatform%2Forganizations' } as never,
+      ),
+    );
+
+    if (!(result instanceof UrlTree)) throw new Error('The root login should redirect');
+    expect(router.serializeUrl(result)).toBe(
+      '/platform/login?returnUrl=%2Fplatform%2Forganizations',
+    );
   });
 
   it('keeps a root login in the organization named by its returnUrl', () => {
@@ -93,41 +110,45 @@ describe('AUTH_ROUTES', () => {
     expect(parsed.fragment).toBe('continue');
   });
 
-  it('routes root recovery screens into the platform or returnUrl organization namespace', () => {
+  it('routes root recovery screens into the default or returnUrl organization namespace', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const router = TestBed.inject(Router);
-    const platformResult = TestBed.runInInjectionContext(() =>
+    const defaultResult = TestBed.runInInjectionContext(() =>
       rootAuthNamespaceGuard({} as never, { url: '/forgot-password?source=login' } as never),
     );
     const organizationResult = TestBed.runInInjectionContext(() =>
       rootAuthNamespaceGuard(
         {} as never,
         {
-          url: '/forgot-password?returnUrl=%2Fo%2Ftup%2Fdashboard',
+          url: '/forgot-password?returnUrl=%2Fo%2Futn%2Fdashboard',
         } as never,
       ),
     );
 
-    if (!(platformResult instanceof UrlTree) || !(organizationResult instanceof UrlTree)) {
+    if (!(defaultResult instanceof UrlTree) || !(organizationResult instanceof UrlTree)) {
       throw new Error('Root recovery screens should redirect to an auth namespace');
     }
     expect(
       router
-        .parseUrl(router.serializeUrl(platformResult))
+        .parseUrl(router.serializeUrl(defaultResult))
         .root.children['primary']?.segments.map(segment => segment.path),
-    ).toEqual(['platform', 'forgot-password']);
+    ).toEqual(['o', 'tup', 'forgot-password']);
     expect(
       router
         .parseUrl(router.serializeUrl(organizationResult))
         .root.children['primary']?.segments.map(segment => segment.path),
-    ).toEqual(['o', 'tup', 'forgot-password']);
+    ).toEqual(['o', 'utn', 'forgot-password']);
   });
 
   for (const authenticated of [true, false]) {
     it(`opens password recovery with an ${authenticated ? 'active' : 'absent'} session`, async () => {
       TestBed.configureTestingModule({
         providers: [
-          provideRouter([{ path: 'platform', children: PLATFORM_AUTH_ROUTES }, ...AUTH_ROUTES]),
+          provideRouter([
+            { path: 'platform', children: PLATFORM_AUTH_ROUTES },
+            { path: 'o/:slug', children: AUTH_ROUTES },
+            ...AUTH_ROUTES,
+          ]),
           provideFakeI18n(),
           { provide: AuthService, useValue: {} },
           {
@@ -141,8 +162,8 @@ describe('AUTH_ROUTES', () => {
       // The page renders inside the shared stage, which is the routed component.
       await harness.navigateByUrl('/forgot-password', AuthStage);
 
-      // The root path lands in the platform namespace (rootAuthNamespaceGuard), not on the dashboard.
-      expect(TestBed.inject(Router).url).toBe('/platform/forgot-password');
+      // The root path lands in the default organization (rootAuthNamespaceGuard), not on the dashboard.
+      expect(TestBed.inject(Router).url).toBe('/o/tup/forgot-password');
       expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
     });
   }

@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { OrganizationContextService } from '../organization/organization-context.service';
+import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { TokenStoreService } from '../services/token-store.service';
 import { isPlatformNamespace } from '../auth/auth-navigation.util';
 
@@ -43,24 +44,4 @@ function currentUrl(routerUrl: string): string {
   if (routerUrl && routerUrl !== '/') return routerUrl;
   if (typeof location === 'undefined') return routerUrl || '/';
   return `${location.pathname}${location.search}${location.hash}`;
-}
-
-function organizationSlugFromUrl(url: string): string | null {
-  const path = url.split(/[?#]/, 1)[0] ?? '';
-  const pathMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  if (pathMatch?.[1]) return decodeSlug(pathMatch[1]);
-
-  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
-  const returnUrl = new URLSearchParams(query).get('returnUrl');
-  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
-  const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
-  return returnMatch?.[1] ? decodeSlug(returnMatch[1]) : null;
-}
-
-function decodeSlug(value: string): string | null {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return null;
-  }
 }
