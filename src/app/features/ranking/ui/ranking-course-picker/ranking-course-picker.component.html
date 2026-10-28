@@ -88,6 +88,13 @@
                 >
                   <div class="course-body">
                     <header class="course-header">
+                      @if (course.color) {
+                        <span
+                          class="color-mark"
+                          [style.background]="course.color | visionColor"
+                          aria-hidden="true"
+                        ></span>
+                      }
                       <div class="course-meta">
                         <generic-badge
                           [tone]="statusInfo(course.status).tone"
@@ -108,13 +115,6 @@
                     </header>
                     <div class="course-main">
                       <div class="course-title-row">
-                        @if (course.color) {
-                          <span
-                            class="color-mark"
-                            [style.background]="course.color | visionColor"
-                            aria-hidden="true"
-                          ></span>
-                        }
                         <h3 class="course-title">{{ course.name }}</h3>
                       </div>
                       <div class="course-divider" aria-hidden="true"></div>

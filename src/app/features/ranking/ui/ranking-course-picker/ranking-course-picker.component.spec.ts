@@ -104,6 +104,24 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards[2].querySelector('.course-period')?.textContent).toMatch(/2026/);
   });
 
+  it('places the color marker and course badges in the card header above the title', () => {
+    const { el } = open(
+      [
+        course('a', 'Arquitectura de sistemas operativos', '2026-03-01', {
+          settings: { color: '#F4A261', modality: 'HYBRID' },
+        }),
+      ],
+      { view: 'cards' },
+    );
+    const card = el.querySelector('.course-card:not(.row)')!;
+    const header = card.querySelector('.course-header')!;
+
+    expect(header.querySelector('.color-mark')).not.toBeNull();
+    expect(header.querySelectorAll('.course-meta generic-badge')).toHaveLength(2);
+    expect(header.querySelector('.course-title')).toBeNull();
+    expect(card.querySelector('.course-main .course-title')).not.toBeNull();
+  });
+
   it('orders the courses of each year by name, both ways, from the URL', () => {
     const courses = [
       course('a', 'Bases de datos', '2026-03-01'),
