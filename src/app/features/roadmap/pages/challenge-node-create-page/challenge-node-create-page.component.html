@@ -1,9 +1,46 @@
 <app-page
   [title]="'challengeNodeCreate.title' | t"
-  [subtitle]="context()"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
+  <!--
+    The steps sit beside the title: each number is a button that goes to its step; the name is
+    only its caption. GenericStepper makes the whole step one button, number and name together.
+  -->
+  @if (!loading() && canWrite() && !unitMissing()) {
+    <nav actions class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
+      <ol>
+        @for (item of steps(); track item.id; let i = $index; let last = $last) {
+          <li
+            class="cn-step-item"
+            [class.is-active]="i === stepIndex()"
+            [class.is-done]="i < stepIndex()"
+          >
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [iconOnly]="true"
+              [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
+              [disabled]="item.locked || saving()"
+              [attr.aria-current]="i === stepIndex() ? 'step' : null"
+              [attr.aria-label]="
+                'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
+              "
+              (click)="goTo(i)"
+            >
+              {{ i + 1 }}
+            </button>
+            <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
+          </li>
+          @if (!last) {
+            <li class="cn-step-line" aria-hidden="true"></li>
+          }
+        }
+      </ol>
+    </nav>
+  }
+
   <generic-page-loading
     [level]="2"
     [title]="'challengeNodeCreate.loading' | t"
@@ -20,12 +57,6 @@
       </generic-callout>
     } @else {
       <div class="cn-wizard">
-        <generic-stepper
-          [steps]="steps()"
-          [currentIndex]="stepIndex()"
-          (stepClick)="goTo($event.index)"
-        />
-
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ message }}</p>
@@ -39,14 +70,54 @@
 
           @switch (step()) {
             @case ('challenge') {
-              <generic-segmented
-                class="cn-source"
-                [label]="'challengeNodeCreate.source.label' | t"
-                [options]="sourceOptions()"
-                [value]="source()"
-                (valueChange)="setSource($event)"
-              />
-              <div class="cn-grid cn-grid-main">
+              <!-- Switching to an existing challenge keeps the height the form had: nothing jumps. -->
+              <div class="cn-grid cn-grid-side" [style.min-height.px]="sideMinHeight()">
+                <!-- Narrow column: where the challenge comes from, its icon and how the node looks. -->
+                <generic-section-card
+                  [title]="'challengeNodeCreate.node.title' | t"
+                  [headingLevel]="3"
+                  fill
+                  stack
+                >
+                  <div class="cn-node">
+                    <div class="create-page cn-cards cn-source">
+                      <generic-segmented
+                        class="type-seg"
+                        [label]="'challengeNodeCreate.source.label' | t"
+                        [options]="sourceOptions()"
+                        [value]="source()"
+                        (valueChange)="setSource($event)"
+                      />
+                    </div>
+                    <generic-icon-picker
+                      class="cn-icons"
+                      [label]="'challengeNodeCreate.icon.title' | t"
+                      [options]="iconOptions()"
+                      [value]="iconKey()"
+                      [disabled]="saving()"
+                      (valueChange)="setIconKey($event)"
+                    >
+                      <ng-template genericIconPickerPreview let-option>
+                        <app-icon-3d [iconKey]="option.value" [size]="28" />
+                      </ng-template>
+                    </generic-icon-picker>
+                    <div
+                      class="cn-preview"
+                      role="group"
+                      [attr.aria-label]="'challengeNodeCreate.node.preview' | t"
+                    >
+                      <!-- The 3D icon draws once: a new one for each choice keeps it live. -->
+                      @for (key of [iconKey()]; track key) {
+                        <app-icon-3d class="cn-preview-icon" [iconKey]="key" [size]="56" />
+                      }
+                      <p class="cn-preview-name">
+                        {{ nodeName() || ('challengeNodeCreate.node.untitled' | t) }}
+                      </p>
+                      <p class="cn-preview-meta">{{ previewMeta() }}</p>
+                    </div>
+                  </div>
+                </generic-section-card>
+
                 @if (source() === 'new') {
                   <div class="create-page cn-cards">
                     <div class="board">
@@ -74,6 +145,7 @@
                     [title]="'challengeNodeCreate.existing.title' | t"
                     [description]="'challengeNodeCreate.existing.description' | t"
                     [headingLevel]="3"
+                    fill
                   >
                     <div class="cn-stack">
                       @if (poolFailed()) {
@@ -100,31 +172,9 @@
                         [error]="existingError()"
                         (valueChange)="existingId.set($event)"
                       />
-                      @if (existing()) {
-                        <generic-data-list [items]="summary().challenge" [columns]="2" />
-                      }
                     </div>
                   </generic-section-card>
                 }
-
-                <generic-section-card
-                  [title]="'challengeNodeCreate.icon.title' | t"
-                  [description]="'challengeNodeCreate.icon.description' | t"
-                  [headingLevel]="3"
-                >
-                  <generic-icon-picker
-                    class="cn-icons"
-                    [label]="'challengeNodeCreate.icon.title' | t"
-                    [options]="iconOptions()"
-                    [value]="iconKey()"
-                    [disabled]="saving()"
-                    (valueChange)="setIconKey($event)"
-                  >
-                    <ng-template genericIconPickerPreview let-option>
-                      <app-icon-3d [iconKey]="option.value" [size]="30" />
-                    </ng-template>
-                  </generic-icon-picker>
-                </generic-section-card>
               </div>
             }
 
@@ -136,7 +186,10 @@
                       [(settings)]="form.settings"
                       [(approvalThreshold)]="form.approvalThreshold"
                       [(retries)]="form.retries"
-                      [context]="form.settingsContext()"
+                      [context]="rulesContext()"
+                      [retryChoices]="retryChoices()"
+                      [timeLimitChoices]="timeLimitChoices"
+                      [aiSwitches]="true"
                       [type]="form.type()"
                       [disabled]="saving()"
                       [validationErrors]="{
@@ -156,8 +209,13 @@
                     [title]="'entityEditor.allowedItems' | t"
                     [description]="'entityEditor.allowedItemsHint' | t"
                     [headingLevel]="3"
+                    fill
+                    stack
                   >
                     <app-allowed-items-picker
+                      [fill]="true"
+                      [showEffect]="false"
+                      [templates]="itemTemplates()"
                       [offers]="itemOffers()"
                       [selected]="itemEffects()"
                       (selectedChange)="setItemEffects($event)"
@@ -179,7 +237,9 @@
                       <generic-date-time-field
                         [label]="'entityEditor.availableFrom' | t"
                         [dateLabel]="'entityEditor.date' | t"
+                        [min]="openedAt"
                         [max]="availableUntil()"
+                        [error]="fromError()"
                         [disabled]="saving()"
                         [(value)]="availableFrom"
                       />
@@ -192,12 +252,17 @@
                         [(value)]="availableUntil"
                       />
                     </div>
-                    <generic-segmented
-                      [label]="'entityEditor.livesPolicy' | t"
-                      [options]="livesOptions()"
-                      [value]="livesPolicy()"
-                      (valueChange)="setLivesPolicy($event)"
-                    />
+                    <div class="cn-field">
+                      <span class="cn-field-label" aria-hidden="true">
+                        {{ 'entityEditor.sections.lives' | t }}
+                      </span>
+                      <generic-segmented
+                        [label]="'entityEditor.livesPolicy' | t"
+                        [options]="livesOptions()"
+                        [value]="livesPolicy()"
+                        (valueChange)="setLivesPolicy($event)"
+                      />
+                    </div>
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
                       [description]="'entityEditor.challengeMandatoryHint' | t"
@@ -220,20 +285,51 @@
 
                 <generic-section-card
                   [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
-                  [description]="'entityEditor.rulesPicker.newHint' | t"
+                  [description]="'challengeNodeCreate.course.prerequisitesHint' | t"
                   [headingLevel]="3"
+                  fill
+                  stack
                 >
-                  <div class="cn-stack">
-                    <div class="cn-picker">
-                      <app-prerequisite-picker
-                        [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-                        [sections]="prerequisiteOptions().sections"
-                        [selected]="prerequisiteIds()"
-                        [selecting]="!saving()"
-                        [startCollapsed]="true"
-                        (toggled)="togglePrerequisite($event)"
-                        (cleared)="prerequisiteIds.set([])"
-                      />
+                  <div class="cn-stack cn-fill">
+                    <app-multi-select-dropdown
+                      [label]="'challengeNodeCreate.course.pickChallenges' | t"
+                      [options]="prerequisiteNodeOptions()"
+                      [selected]="prerequisiteNodeSelection()"
+                      [emptyLabel]="'challengeNodeCreate.course.noNode' | t"
+                      [showNames]="true"
+                      (selectionChange)="pickPrerequisites('node', $event)"
+                    />
+                    <app-multi-select-dropdown
+                      [label]="'challengeNodeCreate.course.pickUnits' | t"
+                      [options]="prerequisiteUnitOptions()"
+                      [selected]="prerequisiteUnitSelection()"
+                      [emptyLabel]="'challengeNodeCreate.course.noUnit' | t"
+                      [showNames]="true"
+                      (selectionChange)="pickPrerequisites('section', $event)"
+                    />
+                    <!-- What the student finishes first: the rule as it will be saved. -->
+                    <div
+                      class="cn-rule"
+                      role="status"
+                      [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
+                    >
+                      @if (prerequisiteSummary().length === 0) {
+                        <p class="cn-rule-empty">
+                          {{ 'challengeNodeCreate.course.ruleAfterPrevious' | t }}
+                        </p>
+                      } @else {
+                        <p class="cn-rule-title">
+                          {{ 'challengeNodeCreate.course.ruleLabel' | t }}
+                        </p>
+                        <ul class="cn-rule-list">
+                          @for (item of prerequisiteSummary(); track item.id) {
+                            <li>
+                              <span class="cn-rule-name">{{ item.name }}</span>
+                              <span class="cn-rule-kind">{{ item.kind }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
                     </div>
                     @if (prerequisiteIds().length > 1) {
                       <generic-segmented
@@ -250,66 +346,182 @@
 
             @case ('review') {
               <div class="cn-grid cn-grid-review">
+                <!-- The badge: the node as students will meet it on the map. -->
                 <generic-section-card
-                  fill
-                  [title]="'challengeNodeCreate.steps.challenge' | t"
+                  [title]="'challengeNodeCreate.review.badgeTitle' | t"
                   [headingLevel]="3"
+                  fill
+                  stack
                 >
-                  <div class="cn-stack">
-                    <generic-data-list [items]="summary().challenge" [columns]="1" />
-                    <generic-button variant="ghost" size="sm" (click)="goTo(0)">
-                      {{ 'challengeNodeCreate.review.change' | t }}
-                    </generic-button>
+                  <div class="cn-hero">
+                    <div class="cn-hero-icon" aria-hidden="true">
+                      @for (key of [iconKey()]; track key) {
+                        <app-icon-3d class="cn-preview-icon" [iconKey]="key" [size]="96" />
+                      }
+                    </div>
+                    <p class="cn-hero-name">{{ nodeName() }}</p>
+                    <div class="cn-badges">
+                      <generic-badge tone="primary" appearance="soft" size="sm">
+                        {{ reviewTypeLabel() }}
+                      </generic-badge>
+                      <generic-badge tone="gold" appearance="soft" size="sm">
+                        {{ reviewDifficultyLabel() }}
+                      </generic-badge>
+                    </div>
+                    <generic-badge
+                      [tone]="publishVisible() ? 'success' : 'neutral'"
+                      [appearance]="publishVisible() ? 'soft' : 'outline'"
+                      size="sm"
+                    >
+                      {{
+                        (publishVisible()
+                          ? 'challengeNodeCreate.review.visibleOnPublish'
+                          : 'challengeNodeCreate.review.hidden'
+                        ) | t
+                      }}
+                    </generic-badge>
+                    <p class="cn-next">
+                      {{
+                        (source() === 'existing'
+                          ? 'challengeNodeCreate.review.nextExisting'
+                          : 'challengeNodeCreate.review.nextNew'
+                        ) | t
+                      }}
+                    </p>
                   </div>
                 </generic-section-card>
-                @if (source() === 'new') {
-                  <generic-section-card
-                    fill
-                    [title]="'challengeNodeCreate.steps.rules' | t"
-                    [headingLevel]="3"
-                  >
-                    <div class="cn-stack">
-                      <generic-data-list [items]="summary().rules" [columns]="1" />
-                      <generic-button variant="ghost" size="sm" (click)="goTo(1)">
-                        {{ 'challengeNodeCreate.review.change' | t }}
+
+                <!-- What the challenge keeps: the same in every course that uses it. -->
+                <generic-section-card
+                  [title]="'challengeNodeCreate.review.challengeTitle' | t"
+                  [description]="'challengeNodeCreate.review.challengeHint' | t"
+                  [headingLevel]="3"
+                  fill
+                  stack
+                >
+                  <div class="cn-review-body">
+                    @if (source() === 'new') {
+                      <div class="cn-stats">
+                        @for (stat of reviewStats(); track stat.label) {
+                          <generic-stat
+                            [class]="'cn-stat-' + stat.tone"
+                            [label]="stat.label"
+                            [value]="stat.value"
+                            [of]="stat.of ?? ''"
+                            [icon]="stat.icon"
+                          />
+                        }
+                      </div>
+                      <!-- The reward on its own line, larger: the coin sprite does not sit with line icons. -->
+                      <div class="cn-reward">
+                        <span class="cn-reward-label">
+                          {{ 'challengeNodeCreate.review.coins' | t }}
+                        </span>
+                        <generic-coin-counter
+                          [count]="reviewCoins()"
+                          size="lg"
+                          [coinsLabel]="'challengeNodeCreate.review.coins' | t"
+                          [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
+                        />
+                      </div>
+                      <generic-data-list [items]="reviewChallenge()" [columns]="3">
+                        <ng-template genericDataValue="items">
+                          @if (reviewItems().length) {
+                            <span class="cn-review-chips">
+                              @for (item of reviewItems(); track item.kind) {
+                                <span class="cn-review-item">
+                                  <generic-item-icon [kind]="item.kind" [size]="20" />
+                                  {{ item.label }}
+                                </span>
+                              }
+                            </span>
+                          } @else {
+                            {{ 'challengeNodeCreate.review.none' | t }}
+                          }
+                        </ng-template>
+                        <ng-template genericDataValue="ai">
+                          @if (reviewAi().length) {
+                            <span class="cn-review-chips">
+                              @for (use of reviewAi(); track use) {
+                                <generic-badge tone="primary" appearance="soft" size="sm">
+                                  {{ use }}
+                                </generic-badge>
+                              }
+                            </span>
+                          } @else {
+                            {{ 'challengeNodeCreate.review.aiOff' | t }}
+                          }
+                        </ng-template>
+                      </generic-data-list>
+                    } @else {
+                      <p class="cn-review-note">
+                        {{ 'challengeNodeCreate.review.existingRules' | t }}
+                      </p>
+                    }
+                    <div class="cn-review-actions">
+                      <generic-button variant="ghost" size="sm" (click)="goTo(0)">
+                        {{ 'challengeNodeCreate.review.editChallenge' | t }}
+                      </generic-button>
+                      @if (source() === 'new') {
+                        <generic-button variant="ghost" size="sm" (click)="goTo(1)">
+                          {{ 'challengeNodeCreate.review.editRules' | t }}
+                        </generic-button>
+                      }
+                    </div>
+                  </div>
+                </generic-section-card>
+
+                <!-- What only this course decides: when and how its students meet the challenge. -->
+                <generic-section-card
+                  [title]="'challengeNodeCreate.review.nodeTitle' | t"
+                  [description]="'challengeNodeCreate.review.nodeHint' | t"
+                  [headingLevel]="3"
+                  fill
+                  stack
+                >
+                  <div class="cn-review-body">
+                    <generic-data-list [items]="reviewNode()" [columns]="3">
+                      <ng-template genericDataValue="mandatory" let-item>
+                        <generic-badge
+                          [tone]="isMandatory() ? 'gold' : 'neutral'"
+                          [appearance]="isMandatory() ? 'soft' : 'outline'"
+                          size="sm"
+                        >
+                          {{ item.value }}
+                        </generic-badge>
+                      </ng-template>
+                      <ng-template genericDataValue="nodes">
+                        <ul class="cn-unlock-list">
+                          @for (name of reviewUnlock().nodes; track $index) {
+                            <li>{{ name }}</li>
+                          }
+                        </ul>
+                      </ng-template>
+                      <ng-template genericDataValue="units">
+                        <ul class="cn-unlock-list">
+                          @for (name of reviewUnlock().units; track $index) {
+                            <li>{{ name }}</li>
+                          }
+                        </ul>
+                      </ng-template>
+                    </generic-data-list>
+                    <div class="cn-review-actions">
+                      <generic-button variant="ghost" size="sm" (click)="goTo(2)">
+                        {{ 'challengeNodeCreate.review.editNode' | t }}
                       </generic-button>
                     </div>
-                  </generic-section-card>
-                }
-                <generic-section-card
-                  fill
-                  [title]="'challengeNodeCreate.steps.course' | t"
-                  [headingLevel]="3"
-                >
-                  <div class="cn-stack">
-                    <generic-data-list [items]="summary().course" [columns]="1" />
-                    <generic-button variant="ghost" size="sm" (click)="goTo(2)">
-                      {{ 'challengeNodeCreate.review.change' | t }}
-                    </generic-button>
                   </div>
                 </generic-section-card>
               </div>
-              <p class="cn-next">
-                {{
-                  (source() === 'existing'
-                    ? 'challengeNodeCreate.review.nextExisting'
-                    : 'challengeNodeCreate.review.nextNew'
-                  ) | t
-                }}
-              </p>
             }
           }
         </section>
 
         <footer class="cn-actions">
+          <!-- Going back is the step numbers above: the bar only cancels or goes on. -->
           <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
             {{ 'common.actions.cancel' | t }}
           </generic-button>
-          @if (stepIndex() > 0) {
-            <generic-button variant="secondary" [disabled]="saving()" (click)="back()">
-              {{ 'common.actions.previous' | t }}
-            </generic-button>
-          }
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
           @if (step() === 'review') {
             <generic-button variant="primary" [disabled]="saving()" (click)="submit()">

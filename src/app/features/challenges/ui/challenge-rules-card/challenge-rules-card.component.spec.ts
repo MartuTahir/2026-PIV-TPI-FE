@@ -32,6 +32,62 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.retries()).toBe('4');
   });
 
+  describe('choices instead of steppers (course challenge page)', () => {
+    function labels(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.field > .lbl'),
+        label => label.textContent?.trim() ?? '',
+      );
+    }
+
+    it('picks the retries from the given choices, keeping a value outside them', () => {
+      fixture.componentRef.setInput('retryChoices', [0, 1, 2, 3]);
+      fixture.componentRef.setInput('retries', '5');
+      fixture.detectChanges();
+
+      expect(labels().some(label => label.startsWith('Reintentos'))).toBe(true);
+      expect(component.retryOptions().map(option => option.value)).toEqual([
+        '0',
+        '1',
+        '2',
+        '3',
+        '5',
+      ]);
+      component.setRetries('2');
+      expect(component.retries()).toBe('2');
+      component.setRetries('dos');
+      expect(component.retries()).toBe('2');
+    });
+
+    it('picks the minutes per attempt, or none, from the given choices', () => {
+      fixture.componentRef.setInput('timeLimitChoices', [15, 30]);
+      fixture.detectChanges();
+
+      expect(component.timeLimitOptions().map(option => option.value)).toEqual(['', '15', '30']);
+      component.setTimeLimitChoice('30');
+      expect(component.settings().timeLimitMinutes).toBe(30);
+      expect(component.settings().onTimeLimit).not.toBeNull();
+      component.setTimeLimitChoice('');
+      expect(component.settings().timeLimitMinutes).toBeNull();
+    });
+
+    it('switches each AI use on and off on its own', () => {
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('.ai-switches generic-switch').length).toBe(2);
+      expect(host.querySelector('.ai-ctl')).toBeNull();
+      component.setAiUse('tutor', true);
+      component.setAiUse('evaluator', true);
+      component.setAiUse('tutor', false);
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(true);
+    });
+  });
+
   it('keeps an empty time limit as null and clears its action', () => {
     fixture.componentRef.setInput(
       'settings',

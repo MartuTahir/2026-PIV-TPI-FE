@@ -28006,7 +28006,9 @@
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
       "aiGroupLabel": "Onde a IA é usada",
-      "gradingLockedTheoretical": "Nos desafios teóricos a forma de correção não é escolhida."
+      "gradingLockedTheoretical": "Nos desafios teóricos a forma de correção não é escolhida.",
+      "retriesLabel": "Novas tentativas",
+      "timeLimitOption": "{{ count }} min"
     },
     "ui": {
       "difficultyCarousel": {
@@ -28893,12 +28895,14 @@
       "challenge": "Desafio",
       "rules": "Regras",
       "course": "No curso",
-      "review": "Revisão"
+      "review": "Revisão",
+      "label": "Etapas",
+      "goTo": "Ir para a etapa {{ number }}: {{ name }}"
     },
     "source": {
       "label": "Origem do desafio",
-      "new": "Criar um novo",
-      "existing": "Usar um que já tenho"
+      "new": "Novo",
+      "existing": "Existente"
     },
     "existing": {
       "title": "Desafio existente",
@@ -28919,10 +28923,20 @@
       "visible": "Visível para os alunos",
       "visibleHint": "Enquanto você monta o conteúdo, ele fica oculto. Aparece quando você o publicar, se isto ficar marcado.",
       "visibleHintExisting": "Se desmarcar, o desafio fica oculto até você habilitá-lo.",
-      "prerequisitesTitle": "Pré-requisitos",
+      "prerequisitesTitle": "Pré-requisito para desbloquear o nó",
       "modeLabel": "O aluno precisa concluir",
       "modeAll": "Todos",
-      "modeAny": "Algum"
+      "modeAny": "Algum",
+      "prerequisitesHint": "O que o aluno precisa concluir antes de poder começar este desafio.",
+      "pickChallenges": "Selecione o desafio que desbloqueia este",
+      "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
+      "noNode": "Sem nó",
+      "noUnit": "Sem unidade",
+      "ruleLabel": "O aluno precisa concluir",
+      "ruleAfterPrevious": "Sem pré-requisitos: desbloqueia ao concluir o anterior da sua unidade.",
+      "kindChallenge": "Desafio",
+      "kindUnit": "Unidade",
+      "fromPast": "Não pode abrir antes de agora: escolha este momento ou um posterior."
     },
     "review": {
       "name": "Nome",
@@ -28937,7 +28951,6 @@
       "items": "Itens da loja",
       "itemsCount": "{{ count }} permitidos",
       "none": "Nenhum",
-      "window": "Disponível",
       "mandatory": "Obrigatório",
       "yes": "Sim",
       "no": "Não",
@@ -28949,7 +28962,35 @@
       "hidden": "Oculto",
       "change": "Alterar",
       "nextNew": "Ao salvar, o desafio fica como rascunho e seu nó oculto. Depois você monta o conteúdo e volta ao curso.",
-      "nextExisting": "Ao salvar, o desafio é adicionado à seção e você volta ao curso."
+      "nextExisting": "Ao salvar, o desafio é adicionado à seção e você volta ao curso.",
+      "xp": "XP concedido",
+      "badgeTitle": "Assim fica no mapa",
+      "challengeTitle": "Configuração do desafio",
+      "challengeHint": "Viaja com o desafio: é igual em cada curso que o usa.",
+      "nodeTitle": "Configuração do nó",
+      "nodeHint": "Só para este curso: quando e como os alunos o encontram.",
+      "retries": "Novas tentativas",
+      "ai": "Uso de IA",
+      "aiOff": "Sem IA",
+      "existingRules": "Usa as regras que o desafio já tem: nota, tentativas, tempo e recompensas.",
+      "editChallenge": "Editar desafio",
+      "editRules": "Editar regras",
+      "editNode": "Editar nó",
+      "statThreshold": "Aprova",
+      "statXp": "XP",
+      "from": "De",
+      "to": "Até",
+      "unlockNode": "É desbloqueado ao concluir o nó",
+      "unlockNodes": "É desbloqueado ao concluir os nós",
+      "unlockAnyNode": "É desbloqueado ao concluir algum dos nós",
+      "andUnit": "E a unidade",
+      "andUnits": "E as unidades",
+      "orUnit": "Ou a unidade",
+      "orAnyUnit": "Ou alguma das unidades",
+      "unlockUnit": "É desbloqueado ao concluir a unidade",
+      "unlockUnits": "É desbloqueado ao concluir as unidades",
+      "unlockAnyUnit": "É desbloqueado ao concluir alguma das unidades",
+      "coinsUnit": "moedas"
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
@@ -28965,6 +29006,11 @@
     },
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
+    },
+    "node": {
+      "title": "Origem do desafio e ícone",
+      "preview": "Prévia do nó",
+      "untitled": "Seu desafio"
     }
   }
 }

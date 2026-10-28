@@ -167,6 +167,13 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: none;
     }
 
+    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
+       breadcrumb and its back link already say where it belongs and how to go back. */
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav,
+    :host:has([data-hide-course-nav]) .sticky-nav-sentinel {
+      display: none;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;

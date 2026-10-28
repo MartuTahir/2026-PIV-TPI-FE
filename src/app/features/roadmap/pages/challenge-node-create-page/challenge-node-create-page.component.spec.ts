@@ -167,6 +167,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
           provide: CatalogManageService,
           useValue: {
             catalogResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+            templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
           },
         },
         { provide: ToastService, useValue: { success } },
@@ -249,6 +250,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge.mock.calls[0][0]).toMatchObject({
       title: 'Recursión',
       type: 'THEORETICAL',
+      // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
+      retries: 0,
+      settings: { xp: 250, xpSemantics: 'FLAT' },
     });
     const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
     expect(unitId).toBe(UNIT_ID);
@@ -364,6 +368,112 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.errorMessage()).not.toBe('');
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('offers none to three retries and the XP of each difficulty up to 1000', () => {
+    expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
+    expect(page.timeLimitChoices).toEqual([15, 30, 45, 60, 75, 90, 105, 120]);
+
+    page.form.difficulty.set('BASIC');
+    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
+    page.form.difficulty.set('ADVANCED');
+    expect(page.rulesContext().baseXp).toBe(500);
+  });
+
+  it('keeps the XP the teacher typed instead of the default of the difficulty', async () => {
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, xp: 800, xpSemantics: 'FLAT' }));
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge.mock.calls[0][0].settings).toMatchObject({ xp: 800 });
+  });
+
+  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+
+    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
+    page.pickPrerequisites('node', ['none', 'node-a']);
+    page.pickPrerequisites('section', ['none', 'unit-b']);
+    expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
+    expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
+
+    page.pickPrerequisites('node', ['node-a', 'none']);
+
+    expect(page.prerequisiteNodeIds()).toEqual([]);
+    expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
+    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
+  });
+
+  it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'node-b', kind: 'node', name: 'Pilas', path: '', blocked: false },
+        { id: 'unit-c', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    const labels = (): string[] => page.reviewNode().map(item => item.label);
+
+    expect(labels()).toContain('Se desbloquea');
+    expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+
+    page.prerequisiteIds.set(['node-a', 'node-b', 'unit-c']);
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Se desbloquea al completar los nodos', 'Y la unidad']),
+    );
+    expect(labels()).not.toContain('Se desbloquea');
+    expect(page.reviewUnlock().nodes).toEqual(['Recursión', 'Pilas']);
+
+    page.prerequisiteMode.set('OR');
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Se desbloquea al completar alguno de los nodos', 'O la unidad']),
+    );
+
+    page.prerequisiteIds.set(['unit-c']);
+    expect(labels()).toContain('Se desbloquea al completar la unidad');
+    expect(page.reviewNode().some(item => item.key === 'nodes')).toBe(false);
+  });
+
+  it('reviews the challenge figures and the allowed items with their sprites', () => {
+    page.form.retries.set('2');
+    page.form.settings.update(settings => ({
+      ...settings,
+      coins: 50,
+      itemsAllowed: true,
+      allowedItemEffects: ['SHIELD'],
+    }));
+
+    expect(page.reviewStats().map(stat => stat.value)).toEqual([60, 2, 250]);
+    expect(page.reviewCoins()).toBe(50);
+    expect(page.reviewItems().map(item => item.kind)).toEqual(['shield']);
+
+    page.form.settings.update(settings => ({ ...settings, itemsAllowed: false }));
+    expect(page.reviewItems()).toEqual([]);
+  });
+
+  it('does not let the node open before the page was opened, to the minute', () => {
+    expect(page.fromError()).toBe('');
+
+    page.availableFrom.set('2000-01-01T00:00');
+
+    expect(page.fromError()).not.toBe('');
+    expect(page.courseStepValid()).toBe(false);
   });
 
   it('asks before leaving once something was typed', () => {

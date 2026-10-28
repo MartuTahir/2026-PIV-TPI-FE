@@ -17,6 +17,7 @@ import {
   GenericFilterChips,
   GenericInput,
   GenericSelect,
+  type GenericSelectOption,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -94,6 +95,15 @@ export class ChallengeRulesCardComponent {
   readonly evaluatorReason = input('');
   readonly aiEvaluator = model(false);
   readonly aiRetry = output<void>();
+  /**
+   * Retries to choose from («Reintentos») instead of typing the attempts. A page that fixes the
+   * choices passes them; without them the attempts stepper stays.
+   */
+  readonly retryChoices = input<readonly number[] | null>(null);
+  /** Minutes per attempt to choose from, plus «no limit», instead of typing them. */
+  readonly timeLimitChoices = input<readonly number[] | null>(null);
+  /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
+  readonly aiSwitches = input(false);
 
   constructor() {
     trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
@@ -254,6 +264,49 @@ export class ChallengeRulesCardComponent {
 
   updateAttempts(value: number | null): void {
     if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  }
+
+  /** The retry choices, plus the value already held when it is not one of them (an edit). */
+  readonly retryOptions = computed<GenericSelectOption[]>(() => {
+    const current = Number(this.retries());
+    const held = Number.isInteger(current) && current >= 0 ? [current] : [];
+    return [...new Set([...(this.retryChoices() ?? []), ...held])]
+      .sort((a, b) => a - b)
+      .map(value => ({ value: String(value), label: String(value) }));
+  });
+
+  /** «No limit» and the minute choices, plus the value already held when it is not one of them. */
+  readonly timeLimitOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const current = this.timeLimit();
+    const minutes = [
+      ...new Set([...(this.timeLimitChoices() ?? []), ...(current ? [current] : [])]),
+    ]
+      .sort((a, b) => a - b)
+      .map(value => ({
+        value: String(value),
+        label: this.i18n.t('challengeCreate.rules.timeLimitOption', { count: value }),
+      }));
+    return [
+      { value: '', label: this.i18n.t('challengeCreate.rules.timeLimitPlaceholder') },
+      ...minutes,
+    ];
+  });
+
+  setRetries(value: string): void {
+    if (/^\d+$/.test(value)) this.retries.set(value);
+  }
+
+  setTimeLimitChoice(value: string): void {
+    this.updateTimeLimit(value === '' ? null : Number(value));
+  }
+
+  /** One AI use switched on or off; the other keeps its state. */
+  setAiUse(use: 'tutor' | 'evaluator', on: boolean): void {
+    const uses = new Set(this.aiUses());
+    if (on) uses.add(use);
+    else uses.delete(use);
+    this.setAiUses([...uses]);
   }
 
   updateTimeLimit(value: number | null): void {

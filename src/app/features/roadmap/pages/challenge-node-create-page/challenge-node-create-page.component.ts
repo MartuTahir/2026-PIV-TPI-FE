@@ -22,10 +22,12 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericCoinCounter,
   GenericConfirmModal,
   GenericDataList,
   type GenericDataItem,
   GenericDateTimeField,
+  type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
   GenericIconPickerPreview,
@@ -34,7 +36,12 @@ import {
   GenericSegmented,
   type GenericSegmentedOption,
   type GenericStep,
-  GenericStepper,
+  GenericBadge,
+  GenericButtonStyle,
+  GenericDataValue,
+  GenericItemIcon,
+  GenericStat,
+  type ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -44,6 +51,8 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
 import { challengeMutationErrorKey } from '../../../challenges/data-access/challenge-page-errors';
@@ -62,8 +71,15 @@ import {
   WriteHttpError,
   languageFailureKey,
 } from '../../../challenges/practical-challenges/data-access/write-http-error';
-import type { Challenge } from '../../../challenges/types/challenge-response';
-import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
+import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
+import type {
+  Challenge,
+  CreateChallengeRequest,
+} from '../../../challenges/types/challenge-response';
+import {
+  CHALLENGE_ITEM_EFFECTS,
+  type SettingsContext,
+} from '../../../challenges/types/challenge-settings';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import type { ChallengeAuthoringContext } from '../../../challenges/utils/challenge-authoring-context.util';
@@ -72,17 +88,19 @@ import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
-import { SectionsService } from '../../../courses/data-access/sections.service';
 import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import type {
+  BaseTemplate,
+  CourseCatalogManageOffer,
+} from '../../../marketplace/data-access/catalog-manage.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
+  XP_BY_DIFFICULTY,
   type Activity,
   type IconKey,
   type ItemEffect,
@@ -91,9 +109,16 @@ import {
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
+import {
+  prerequisiteOptionsForNewNode,
+  type PrerequisiteSection,
+} from '../../domain/prerequisite-options';
 import { flatRule } from '../../domain/rule-tree';
-import { AllowedItemsPickerComponent } from '../../ui/allowed-items-picker/allowed-items-picker.component';
+import {
+  AllowedItemsPickerComponent,
+  KIND_OF_TYPE,
+  TYPE_OF_EFFECT,
+} from '../../ui/allowed-items-picker/allowed-items-picker.component';
 import {
   dateTimeFieldValue,
   localDateTimeToIso,
@@ -101,7 +126,6 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
-import { PrerequisitePickerComponent } from '../../ui/prerequisite-picker/prerequisite-picker.component';
 
 /** Steps of the page, in order: the challenge, its rules, its place in the course, a review. */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'review';
@@ -113,6 +137,31 @@ type ChallengeSource = 'new' | 'existing';
 /** Node names the roadmap accepts (`GraphValidation`). */
 const NODE_NAME_MIN_LENGTH = 2;
 const NODE_NAME_MAX_LENGTH = 80;
+
+/** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
+const MAX_RETRY_CHOICE = 3;
+/** Minutes per attempt to choose from: every quarter of an hour up to two hours. */
+const TIME_LIMIT_CHOICES: readonly number[] = [15, 30, 45, 60, 75, 90, 105, 120];
+/** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
+const MAX_XP = 1000;
+/** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
+const NO_PREREQUISITE = 'none';
+
+/** A large figure of the review: a value with its label. */
+interface ReviewStat {
+  readonly label: string;
+  readonly value: number;
+  readonly of?: string;
+  /** A line icon of the kit, coloured by `tone`: what passing, a retry and XP look like. */
+  readonly icon: GenericIconName;
+  readonly tone: 'pass' | 'retry' | 'xp';
+}
+
+/** A kind of store item the challenge allows, drawn with its sprite. */
+interface ReviewItem {
+  readonly kind: ItemKind;
+  readonly label: string;
+}
 
 /** What is already saved, so a retry continues from the step that failed instead of repeating it. */
 interface Progress {
@@ -147,6 +196,7 @@ const NOTHING_SAVED: Progress = {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericCoinCounter,
     GenericConfirmModal,
     GenericDataList,
     GenericDateTimeField,
@@ -155,10 +205,14 @@ const NOTHING_SAVED: Progress = {
     GenericPageLoading,
     GenericSectionCard,
     GenericSegmented,
-    GenericStepper,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericDataValue,
+    GenericItemIcon,
+    GenericStat,
     Icon3dComponent,
     PageComponent,
-    PrerequisitePickerComponent,
+    MultiSelectDropdownComponent,
     SearchableSelectComponent,
     TPipe,
   ],
@@ -173,8 +227,14 @@ const NOTHING_SAVED: Progress = {
     './challenge-node-create-page.component.css',
   ],
   encapsulation: ViewEncapsulation.None,
-  // One task in the whole window: the course header steps aside and only its tabs stay.
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)', 'data-hide-course-header': '' },
+  // One task in the whole window: the course header and tabs step aside and the page fits the
+  // window instead of the course's full-height layout.
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    'data-hide-course-header': '',
+    'data-hide-course-nav': '',
+    'data-fit-viewport': '',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
@@ -182,6 +242,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly regional = inject(RegionalFormatService);
+  private readonly authoring = inject(AuthoringParametersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -205,7 +266,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly form = createChallengeDraftForm();
 
   // ---- Context.
-  private readonly sectionResource = inject(SectionsService).getSectionById(() => this.sectionId());
   readonly unit = computed(() => {
     const id = this.nodeUnitId();
     return id ? this.store.sectionById(id) : undefined;
@@ -215,15 +275,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   );
   readonly unitMissing = computed(() => !this.loading() && !this.unit());
   readonly canWrite = this.facade.canWrite;
-  /** «Course · Section» under the title. */
-  readonly context = computed(() => {
-    this.i18n.lang();
-    const cohort = this.facade.cohort();
-    const section = this.sectionResource.hasValue() ? this.sectionResource.value() : undefined;
-    return [cohort ? cohortDisplayName(cohort) : '', section?.title ?? this.unit()?.name ?? '']
-      .filter(part => !!part.trim())
-      .join(' · ');
-  });
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
@@ -260,6 +311,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     ];
   });
   readonly existingId = signal('');
+  /** Height the first step had with the form, kept while an existing challenge is chosen. */
+  readonly sideMinHeight = signal<number | null>(null);
   readonly poolItems = computed<ChallengePoolItem[]>(() => {
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
@@ -305,6 +358,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
         })
       : '';
   });
+  /** «Teórico · Medio» under the node preview: what students will open. */
+  readonly previewMeta = computed(() => {
+    this.i18n.lang();
+    const existing = this.existing();
+    if (this.source() === 'existing' && !existing) return '';
+    const type = existing?.type ?? this.form.type();
+    const difficulty = existing?.difficulty ?? this.form.difficulty();
+    return `${this.i18n.t('teacherCatalog.types.' + type)} · ${this.i18n.t(
+      'teacherCatalog.difficulties.' + difficulty,
+    )}`;
+  });
   /** The title error the definition card shows: the engine's rule first, then the node's length. */
   readonly titleError = computed(() => this.form.titleError() || this.nodeNameError());
   readonly existingError = computed(() => {
@@ -341,18 +405,36 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly aiHidden = computed(() => ['none', 'denied'].includes(this.aiPermission()));
 
   // ---- 2. Rules (the Motor's).
+  /** Retries the teacher picks from: none to three, never above the engine's ceiling (PAR-13). */
+  readonly retryChoices = computed(() => {
+    const ceiling = Math.min(MAX_RETRY_CHOICE, this.authoring.maxRetries() ?? MAX_RETRY_CHOICE);
+    return Array.from({ length: ceiling + 1 }, (_, retries) => retries);
+  });
+  readonly timeLimitChoices = TIME_LIMIT_CHOICES;
+  /** XP the course gives for the chosen difficulty when the field is left empty. */
+  readonly defaultXp = computed(() => XP_BY_DIFFICULTY[this.form.difficulty()]);
+  /** The rules card reads the XP default and range of this page, not the engine's PAR-01 window. */
+  readonly rulesContext = computed<SettingsContext>(() => ({
+    ...this.form.settingsContext(),
+    baseXp: this.defaultXp(),
+    xpRange: { min: 0, max: MAX_XP },
+  }));
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
     () => this.form.rulesValid() && !this.rulesCard()?.hasErrors(),
   );
-  private readonly marketOffers = inject(CatalogManageService).catalogResource(() =>
-    this.cohortId(),
-  );
+  private readonly market = inject(CatalogManageService);
+  private readonly marketOffers = this.market.catalogResource(() => this.cohortId());
   readonly itemOffers = computed<CourseCatalogManageOffer[]>(() => {
     if (this.marketOffers.error()) return [];
     return (this.marketOffers.value() ?? []).map(mapOffer);
   });
+  /** Every item the market sells: the challenge allows kinds of items, not this course's stock. */
+  private readonly marketTemplates = this.market.templatesResource();
+  readonly itemTemplates = computed<BaseTemplate[]>(() =>
+    this.marketTemplates.error() ? [] : (this.marketTemplates.value() ?? []),
+  );
   /** Effects the challenge allows, with the wire codes the picker uses (the Motor keeps aliases). */
   readonly itemEffects = computed<ItemEffect[]>(() =>
     CHALLENGE_ITEM_EFFECTS.filter(
@@ -363,7 +445,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   );
 
   // ---- 3. The node in the course (the roadmap's).
-  readonly availableFrom = signal(dateTimeFieldValue());
+  /** When the page opened: the node cannot open before it, to the minute. */
+  readonly openedAt = dateTimeFieldValue();
+  readonly availableFrom = signal(this.openedAt);
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
@@ -391,6 +475,71 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       this.nodeUnitId() ?? '',
     ),
   );
+  private readonly prerequisiteById = computed(
+    () => new Map(this.prerequisiteOptions().elements.map(element => [element.id, element])),
+  );
+  /** The chosen challenges (nodes) and units, each in its own select; one rule holds both. */
+  readonly prerequisiteNodeIds = computed(() =>
+    this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'node'),
+  );
+  readonly prerequisiteUnitIds = computed(() =>
+    this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
+  );
+  /** «No challenge» first, then every node the rule can require, with the unit it lives in. */
+  readonly prerequisiteNodeOptions = computed<MultiSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: MultiSelectOption[] = [
+      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
+    ];
+    const walk = (sections: readonly PrerequisiteSection[]): void => {
+      for (const section of sections) {
+        for (const node of section.nodes) {
+          if (!node.blocked) {
+            options.push({ value: node.id, label: `${node.name} · ${section.element.name}` });
+          }
+        }
+        walk(section.sections);
+      }
+    };
+    walk(this.prerequisiteOptions().sections);
+    return options;
+  });
+  /** «No unit» first, then every unit or subsection the node can wait for. */
+  readonly prerequisiteUnitOptions = computed<MultiSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noUnit') },
+      ...this.prerequisiteOptions()
+        .elements.filter(element => element.kind === 'section' && !element.blocked)
+        .map(element => ({
+          value: element.id,
+          label: element.path ? `${element.path} › ${element.name}` : element.name,
+        })),
+    ];
+  });
+  /** What each select shows as chosen: «No challenge» / «No unit» while it holds nothing. */
+  readonly prerequisiteNodeSelection = computed(() =>
+    this.prerequisiteNodeIds().length ? this.prerequisiteNodeIds() : [NO_PREREQUISITE],
+  );
+  readonly prerequisiteUnitSelection = computed(() =>
+    this.prerequisiteUnitIds().length ? this.prerequisiteUnitIds() : [NO_PREREQUISITE],
+  );
+  /** What the student has to finish first, in the order it was chosen. */
+  readonly prerequisiteSummary = computed(() => {
+    this.i18n.lang();
+    return this.prerequisiteIds().map(id => {
+      const element = this.prerequisiteById().get(id);
+      return {
+        id,
+        name: element?.name ?? id,
+        kind: this.i18n.t(
+          element?.kind === 'section'
+            ? 'challengeNodeCreate.course.kindUnit'
+            : 'challengeNodeCreate.course.kindChallenge',
+        ),
+      };
+    });
+  });
   readonly windowError = computed(() => {
     this.i18n.lang();
     return windowClosesBeforeItOpens(
@@ -400,58 +549,112 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       ? this.i18n.t('entityEditor.windowOrder')
       : '';
   });
-  readonly courseStepValid = computed(() => !this.windowError());
-
-  // ---- 4. Review.
-  readonly summary = computed(() => {
+  /** The opening cannot be in the past: the calendar stops at today, this checks the hour too. */
+  readonly fromError = computed(() => {
     this.i18n.lang();
-    const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
-    const existing = this.existing();
-    const type = existing?.type ?? this.form.type();
-    const difficulty = existing?.difficulty ?? this.form.difficulty();
-    const challenge: GenericDataItem[] = [
-      { label: t('challengeNodeCreate.review.name'), value: this.nodeName(), wide: true },
-      { label: t('challengeNodeCreate.review.type'), value: t('teacherCatalog.types.' + type) },
+    const from = localDateTimeToIso(this.availableFrom());
+    const opened = localDateTimeToIso(this.openedAt);
+    return from && opened && from < opened
+      ? this.i18n.t('challengeNodeCreate.course.fromPast')
+      : '';
+  });
+  readonly courseStepValid = computed(() => !this.windowError() && !this.fromError());
+
+  // ---- 4. Review: the node as students will meet it, then what the challenge and the node keep.
+  readonly reviewTypeLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('teacherCatalog.types.' + (this.existing()?.type ?? this.form.type()));
+  });
+  readonly reviewDifficultyLabel = computed(() => {
+    this.i18n.lang();
+    const difficulty = this.existing()?.difficulty ?? this.form.difficulty();
+    return this.i18n.t('teacherCatalog.difficulties.' + difficulty);
+  });
+  /**
+   * The figures of the challenge, large: what it takes to pass and the XP it gives. Short labels
+   * on one line, each with a line icon, so the three values line up.
+   */
+  readonly reviewStats = computed<ReviewStat[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    const settings = this.form.settings();
+    return [
       {
-        label: t('challengeNodeCreate.review.difficulty'),
-        value: t('teacherCatalog.difficulties.' + difficulty),
+        label: t('challengeNodeCreate.review.statThreshold'),
+        value: Number(this.form.approvalThreshold()),
+        of: `/ ${settings.maxScore}`,
+        icon: 'check',
+        tone: 'pass',
+      },
+      {
+        label: t('challengeNodeCreate.review.retries'),
+        value: Number(this.form.retries()),
+        icon: 'heart',
+        tone: 'retry',
+      },
+      {
+        label: t('challengeNodeCreate.review.statXp'),
+        value: settings.xp ?? this.defaultXp(),
+        icon: 'star',
+        tone: 'xp',
       },
     ];
+  });
+  /** The coins it pays, apart from the figures: the kit draws them with their own sprite. */
+  readonly reviewCoins = computed(() => this.form.settings().coins ?? 0);
+  /** The rest of the challenge's rules; items and AI show as icons and badges. */
+  readonly reviewChallenge = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
     const settings = this.form.settings();
-    const attempts = Number(this.form.retries()) + 1;
-    const rules: GenericDataItem[] =
-      this.source() === 'existing'
-        ? []
-        : [
-            {
-              label: t('challengeNodeCreate.review.threshold'),
-              value: `${this.form.approvalThreshold()} / ${settings.maxScore}`,
-            },
-            { label: t('challengeNodeCreate.review.attempts'), value: attempts },
-            {
-              label: t('challengeNodeCreate.review.timeLimit'),
-              value: settings.timeLimitMinutes
-                ? t('challengeNodeCreate.review.minutes', { count: settings.timeLimitMinutes })
-                : t('challengeNodeCreate.review.noLimit'),
-            },
-            { label: t('challengeNodeCreate.review.coins'), value: settings.coins },
-            {
-              label: t('challengeNodeCreate.review.items'),
-              value: settings.itemsAllowed
-                ? t('challengeNodeCreate.review.itemsCount', {
-                    count: settings.allowedItemEffects.length,
-                  })
-                : t('challengeNodeCreate.review.none'),
-            },
-          ];
-    const prerequisites = this.prerequisiteIds().length;
-    const course: GenericDataItem[] = [
+    return [
       {
-        label: t('challengeNodeCreate.review.window'),
-        value: `${this.formatDate(this.availableFrom())} → ${this.formatDate(this.availableUntil())}`,
-        wide: true,
+        label: t('challengeNodeCreate.review.timeLimit'),
+        value: settings.timeLimitMinutes
+          ? t('challengeNodeCreate.review.minutes', { count: settings.timeLimitMinutes })
+          : t('challengeNodeCreate.review.noLimit'),
       },
+      { key: 'ai', label: t('challengeNodeCreate.review.ai'), value: '-' },
+      // A row of its own, so its items sit side by side and every column keeps its alignment.
+      { key: 'items', label: t('challengeNodeCreate.review.items'), value: '-', wide: true },
+    ];
+  });
+  /** Kinds of store items the challenge allows, each with its icon and name. */
+  readonly reviewItems = computed<ReviewItem[]>(() => {
+    this.i18n.lang();
+    const settings = this.form.settings();
+    if (!settings.itemsAllowed) return [];
+    return this.itemEffects().map(effect => {
+      const type = TYPE_OF_EFFECT[effect];
+      return {
+        kind: KIND_OF_TYPE[type],
+        label: this.i18n.t('entityEditor.itemList.types.' + type),
+      };
+    });
+  });
+  /** The AI uses the challenge has on: the tutor and the evaluator, each on its own. */
+  readonly reviewAi = computed(() => {
+    this.i18n.lang();
+    const allowed = this.aiPermission() === 'allowed';
+    return [
+      ...(allowed && this.form.settings().llmAllowed
+        ? [this.i18n.t('challengeCreate.rules.aiTutor')]
+        : []),
+      ...(allowed && this.form.aiEvaluator()
+        ? [this.i18n.t('challengeCreate.rules.aiEvaluator')]
+        : []),
+    ];
+  });
+  /** What only this course decides: when and how its students meet the challenge. */
+  readonly reviewNode = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    const unlock = this.reviewUnlock();
+    return [
+      { label: t('challengeNodeCreate.review.from'), value: this.formatDate(this.availableFrom()) },
+      { label: t('challengeNodeCreate.review.to'), value: this.formatDate(this.availableUntil()) },
       {
+        key: 'mandatory',
         label: t('challengeNodeCreate.review.mandatory'),
         value: t(
           this.isMandatory() ? 'challengeNodeCreate.review.yes' : 'challengeNodeCreate.review.no',
@@ -465,22 +668,49 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
             : 'entityEditor.lives.consume',
         ),
       },
-      {
-        label: t('challengeNodeCreate.review.prerequisites'),
-        value: prerequisites
-          ? t('challengeNodeCreate.review.prerequisitesCount', { count: prerequisites })
-          : t('challengeNodeCreate.review.afterPrevious'),
-      },
-      {
-        label: t('challengeNodeCreate.review.visible'),
-        value: t(
-          this.publishVisible()
-            ? 'challengeNodeCreate.review.visibleOnPublish'
-            : 'challengeNodeCreate.review.hidden',
-        ),
-      },
+      // Only the groups the rule has: the challenges, the units, or the default unlock.
+      ...(unlock.nodes.length
+        ? [{ key: 'nodes', label: unlock.nodesLabel, value: '-', wide: true }]
+        : []),
+      ...(unlock.units.length
+        ? [{ key: 'units', label: unlock.unitsLabel, value: '-', wide: true }]
+        : []),
+      ...(unlock.nodes.length || unlock.units.length
+        ? []
+        : [
+            {
+              label: t('challengeNodeCreate.review.prerequisites'),
+              value: t('challengeNodeCreate.review.afterPrevious'),
+              wide: true,
+            },
+          ]),
     ];
-    return { challenge, rules, course };
+  });
+
+  /**
+   * The unlock rule in words, a group per kind: «when completing the node(s)» and «and the
+   * unit(s)», in singular or plural, and «any of» when the student needs only one of them.
+   */
+  readonly reviewUnlock = computed(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t('challengeNodeCreate.review.' + key);
+    const names = (ids: readonly string[]): string[] =>
+      ids.map(id => this.prerequisiteById().get(id)?.name ?? id);
+    const nodes = names(this.prerequisiteNodeIds());
+    const units = names(this.prerequisiteUnitIds());
+    const any = this.prerequisiteMode() === 'OR' && nodes.length + units.length > 1;
+    const one = (list: readonly string[], single: string, many: string, anyOf: string): string =>
+      t(list.length === 1 ? single : any ? anyOf : many);
+    return {
+      nodes,
+      units,
+      nodesLabel: one(nodes, 'unlockNode', 'unlockNodes', 'unlockAnyNode'),
+      unitsLabel: nodes.length
+        ? any
+          ? one(units, 'orUnit', 'orAnyUnit', 'orAnyUnit')
+          : one(units, 'andUnit', 'andUnits', 'andUnits')
+        : one(units, 'unlockUnit', 'unlockUnits', 'unlockAnyUnit'),
+    };
   });
 
   // ---- Saving.
@@ -519,6 +749,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   );
 
   constructor() {
+    // A challenge added to a course starts with one attempt: retries are a choice, not a default.
+    this.form.retries.set('0');
     effect(() => this.store.ensureOpen(this.cohortId()));
     effect(() => {
       if (this.source() === 'new' && this.form.type() === 'PRACTICAL') this.teaching.load();
@@ -556,8 +788,32 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     );
   }
 
+  /**
+   * A select of prerequisites changed. Ticking «No challenge» / «No unit» on its own empties that
+   * select; anything else keeps the real choices. The other select is left as it was.
+   */
+  pickPrerequisites(kind: 'node' | 'section', values: string[]): void {
+    const current = kind === 'node' ? this.prerequisiteNodeIds() : this.prerequisiteUnitIds();
+    const chosen = values.filter(value => value !== NO_PREREQUISITE);
+    const onlyNoneTicked =
+      values.includes(NO_PREREQUISITE) && current.length > 0 && chosen.length === current.length;
+    const kept = this.prerequisiteIds().filter(
+      id => this.prerequisiteById().get(id)?.kind !== kind,
+    );
+    this.prerequisiteIds.set([...kept, ...(onlyNoneTicked ? [] : chosen)]);
+  }
+
   setSource(value: string): void {
-    this.source.set(value === 'existing' ? 'existing' : 'new');
+    const source: ChallengeSource = value === 'existing' ? 'existing' : 'new';
+    // The existing challenge asks for less than the form: it keeps the form's height, so the
+    // columns do not shrink under the pointer when the teacher switches.
+    if (source === 'existing' && this.source() === 'new') {
+      const grid = this.host.nativeElement.querySelector<HTMLElement>('.cn-grid-side');
+      this.sideMinHeight.set(grid ? Math.round(grid.getBoundingClientRect().height) : null);
+    } else if (source === 'new') {
+      this.sideMinHeight.set(null);
+    }
+    this.source.set(source);
     this.triedStep.set(null);
   }
 
@@ -579,12 +835,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     const target = STEPS[index];
     if (!target || index > this.reached()) return;
     this.show(target);
-  }
-
-  back(): void {
-    let index = this.stepIndex() - 1;
-    if (STEPS[index] === 'rules' && this.source() === 'existing') index -= 1;
-    if (index >= 0) this.show(STEPS[index]);
   }
 
   /** Goes on when the current step is valid; otherwise marks its fields and focuses the first. */
@@ -634,7 +884,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     const llmAllowed =
       Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
     this.challenges
-      .createChallenge(this.form.createRequest(llmAllowed), {
+      .createChallenge(this.requestWithXp(llmAllowed), {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -654,6 +904,24 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
           );
         },
       });
+  }
+
+  /**
+   * The engine request with the XP always written: left empty, the engine would use its own PAR-01
+   * base, while this page offers the course's amount for the difficulty. A default stays flat.
+   */
+  private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
+    const request = this.form.createRequest(llmAllowed);
+    const settings = this.form.settingsToSend(llmAllowed);
+    if (settings.xp !== null) return request;
+    return {
+      ...request,
+      settings: {
+        ...settings,
+        xp: XP_BY_DIFFICULTY[request.difficulty],
+        xpSemantics: 'FLAT',
+      },
+    };
   }
 
   private preparePractical(): void {

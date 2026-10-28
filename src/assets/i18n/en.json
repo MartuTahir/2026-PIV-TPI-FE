@@ -28006,7 +28006,9 @@
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
-      "gradingLockedTheoretical": "Theory challenges do not choose their grading method."
+      "gradingLockedTheoretical": "Theory challenges do not choose their grading method.",
+      "retriesLabel": "Retries",
+      "timeLimitOption": "{{ count }} min"
     },
     "ui": {
       "difficultyCarousel": {
@@ -28893,12 +28895,14 @@
       "challenge": "Challenge",
       "rules": "Rules",
       "course": "In the course",
-      "review": "Review"
+      "review": "Review",
+      "label": "Steps",
+      "goTo": "Go to step {{ number }}: {{ name }}"
     },
     "source": {
       "label": "Challenge source",
-      "new": "Create a new one",
-      "existing": "Use one I already have"
+      "new": "New",
+      "existing": "Existing"
     },
     "existing": {
       "title": "Existing challenge",
@@ -28919,10 +28923,20 @@
       "visible": "Visible to students",
       "visibleHint": "It stays hidden while you write its content. It shows once you publish it, if this stays checked.",
       "visibleHintExisting": "Unchecked, the challenge stays hidden until you enable it.",
-      "prerequisitesTitle": "Prerequisites",
+      "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
       "modeAll": "All of them",
-      "modeAny": "Any of them"
+      "modeAny": "Any of them",
+      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "pickChallenges": "Choose the challenge that unlocks this one",
+      "pickUnits": "Choose the unit to complete to enable it",
+      "noNode": "No node",
+      "noUnit": "No unit",
+      "ruleLabel": "Students must complete",
+      "ruleAfterPrevious": "No prerequisites: it unlocks when the previous one of its unit is completed.",
+      "kindChallenge": "Challenge",
+      "kindUnit": "Unit",
+      "fromPast": "It cannot open before now: choose this moment or a later one."
     },
     "review": {
       "name": "Name",
@@ -28937,7 +28951,6 @@
       "items": "Store items",
       "itemsCount": "{{ count }} allowed",
       "none": "None",
-      "window": "Available",
       "mandatory": "Mandatory",
       "yes": "Yes",
       "no": "No",
@@ -28949,7 +28962,35 @@
       "hidden": "Hidden",
       "change": "Change",
       "nextNew": "Saving keeps the challenge as a draft and its node hidden. Then you write its content and come back to the course.",
-      "nextExisting": "Saving adds the challenge to the section and takes you back to the course."
+      "nextExisting": "Saving adds the challenge to the section and takes you back to the course.",
+      "xp": "XP awarded",
+      "badgeTitle": "How it looks on the map",
+      "challengeTitle": "Challenge settings",
+      "challengeHint": "They travel with the challenge: the same in every course that uses it.",
+      "nodeTitle": "Node settings",
+      "nodeHint": "For this course only: when and how students find it.",
+      "retries": "Retries",
+      "ai": "AI use",
+      "aiOff": "No AI",
+      "existingRules": "It keeps the rules the challenge already has: grade, retries, time and rewards.",
+      "editChallenge": "Edit challenge",
+      "editRules": "Edit rules",
+      "editNode": "Edit node",
+      "statThreshold": "Pass",
+      "statXp": "XP",
+      "from": "From",
+      "to": "Until",
+      "unlockNode": "Unlocks when completing the node",
+      "unlockNodes": "Unlocks when completing the nodes",
+      "unlockAnyNode": "Unlocks when completing any of the nodes",
+      "andUnit": "And the unit",
+      "andUnits": "And the units",
+      "orUnit": "Or the unit",
+      "orAnyUnit": "Or any of the units",
+      "unlockUnit": "Unlocks when completing the unit",
+      "unlockUnits": "Unlocks when completing the units",
+      "unlockAnyUnit": "Unlocks when completing any of the units",
+      "coinsUnit": "coins"
     },
     "actions": {
       "addToCourse": "Add to the course",
@@ -28965,6 +29006,11 @@
     },
     "toast": {
       "added": "«{{ name }}» was added to the section."
+    },
+    "node": {
+      "title": "Challenge source and icon",
+      "preview": "Node preview",
+      "untitled": "Your challenge"
     }
   }
 }
