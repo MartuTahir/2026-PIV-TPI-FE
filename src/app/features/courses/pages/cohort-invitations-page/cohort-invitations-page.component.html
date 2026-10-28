@@ -192,34 +192,15 @@
     }
   </section>
 
-  <generic-modal
+  <generic-confirm-modal
     [(open)]="confirmSendOpen"
     [title]="'cohort.invitations.confirm.title' | t"
-    [subtitle]="'cohort.invitations.confirm.subtitle' | t"
-    tone="cyan"
-    size="md"
-    [dismissable]="!isLoadingActions()"
-    [closeLabel]="'cohort.invitations.confirm.close' | t"
-  >
-    <p class="modal-message">
-      {{ 'cohort.invitations.confirm.message' | t }}
-    </p>
-    <div footer class="modal-actions">
-      <generic-button
-        variant="ghost"
-        [disabled]="isLoadingActions()"
-        (click)="closeSendConfirmation()"
-      >
-        {{ 'cohort.invitations.confirm.cancel' | t }}
-      </generic-button>
-      <generic-button variant="primary" [disabled]="isLoadingActions()" (click)="sendPending()">
-        {{
-          (isLoadingActions()
-            ? 'cohort.invitations.confirm.sending'
-            : 'cohort.invitations.confirm.submit'
-          ) | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'cohort.invitations.confirm.message' | t"
+    [confirmLabel]="'cohort.invitations.confirm.submit' | t"
+    [cancelLabel]="'cohort.invitations.confirm.cancel' | t"
+    [confirmDisabled]="isLoadingActions()"
+    [cancelDisabled]="isLoadingActions()"
+    (confirmed)="sendPending()"
+    (cancelled)="closeSendConfirmation()"
+  />
 </section>

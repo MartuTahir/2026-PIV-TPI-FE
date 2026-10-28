@@ -2,7 +2,7 @@
   @switch (status()) {
     @case ('ready') {
       <div class="notice">
-        <div class="notice-icon">🎓</div>
+        <generic-icon class="notice-icon" name="book" [size]="32" aria-hidden="true" />
         @if (peek(); as invitation) {
           <p>
             <strong>{{ invitation.courseName }}</strong>
@@ -12,7 +12,7 @@
         }
       </div>
       @if (hasOtherSession()) {
-        <div class="session-warning" role="status">
+        <div class="session-warning" role="alert">
           <p>
             {{ 'invitation.page.otherSession.prefix' | t }}
             <strong>{{ sessionEmail() }}</strong>
@@ -46,7 +46,7 @@
     }
     @case ('error') {
       <div class="notice">
-        <div class="notice-icon">⚠️</div>
+        <generic-icon class="notice-icon" name="alert" [size]="32" aria-hidden="true" />
         <p role="alert" class="notice-error">{{ errorMessage() }}</p>
       </div>
       <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
@@ -55,7 +55,7 @@
     }
     @default {
       <div class="notice">
-        <div class="notice-icon">📨</div>
+        <generic-icon class="notice-icon" name="inbox" [size]="32" aria-hidden="true" />
         <p>
           {{ 'invitation.page.intro' | t }}
         </p>

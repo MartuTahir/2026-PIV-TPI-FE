@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericIcon } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -44,7 +44,7 @@ function normalizeEmail(email: string): string {
 @Component({
   selector: 'app-invitation-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericConfirmModal, TPipe],
+  imports: [AuthShell, GenericButton, GenericConfirmModal, GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-page.component.html',
   styleUrl: './invitation-page.component.css',

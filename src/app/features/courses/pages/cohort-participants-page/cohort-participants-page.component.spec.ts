@@ -1144,7 +1144,7 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: group.id,
     });
-    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+    expect(toastService.lastMessage).toContain('Se agregó Grupo Beta al participante');
 
     // 2. Remove student from group Alpha
     const groupAlpha = cohortGroupsService.groupsData()[0];
@@ -1159,7 +1159,7 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: groupAlpha.id,
     });
-    expect(toastService.lastMessage).toContain('Removido de Grupo Alpha');
+    expect(toastService.lastMessage).toContain('Se quitó Grupo Alpha del participante');
   });
 
   describe('Status filtering and deactivation flows', () => {

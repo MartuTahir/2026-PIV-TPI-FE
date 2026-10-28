@@ -6,7 +6,7 @@
 }
 
 .notice-icon {
-  font-size: 2rem;
+  color: var(--tpi-primary);
 }
 
 .notice p {

@@ -17,11 +17,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericCellName,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   type GenericMenuItem,
-  GenericModal,
   GenericPagination,
   GenericPopover,
   GenericSearchField,
@@ -34,7 +34,6 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
@@ -88,7 +87,7 @@ interface InvitationRow {
     GenericDropdown,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericPagination,
     GenericPopover,
     GenericSearchField,
@@ -97,7 +96,6 @@ interface InvitationRow {
     GenericTable,
     GenericTableCell,
     TPipe,
-    OverlayFocusDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-invitations-page.component.html',

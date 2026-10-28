@@ -241,7 +241,7 @@ function deleteCohortErrorKey(status: number): string {
       }
 
       @if (cloneSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.clonedTitle' | t">
+        <generic-callout tone="success" [title]="'courses.settings.clonedTitle' | t">
           <p>{{ cloneSuccess() }}</p>
         </generic-callout>
       }
@@ -253,7 +253,7 @@ function deleteCohortErrorKey(status: number): string {
       }
 
       @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.settings.activatedTitle' | t">
+        <generic-callout tone="success" [title]="'courses.settings.activatedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
@@ -271,7 +271,7 @@ function deleteCohortErrorKey(status: number): string {
       }
 
       @if (archiveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
+        <generic-callout tone="success" [title]="'courses.settings.archivedTitle' | t">
           <p>{{ 'courses.settings.archivedBody' | t }}</p>
         </generic-callout>
       }
@@ -739,9 +739,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
     return 'courses.settings.status.DRAFT';
   });
-  readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
+  readonly statusTone = computed<'gold' | 'success' | 'neutral'>(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'green';
+    if (status === 'ACTIVE') return 'success';
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });

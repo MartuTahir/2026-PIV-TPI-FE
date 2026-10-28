@@ -137,7 +137,7 @@ function errorCode(error: unknown): string | undefined {
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (sectionSuccess()) {
-        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
+        <generic-callout tone="success" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
         </generic-callout>
       }
@@ -238,7 +238,7 @@ function errorCode(error: unknown): string | undefined {
         </div>
       } @else if (contentError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
             <p>{{ 'courses.general.loadErrorBody' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="reloadContent()">
               {{ 'courses.common.retry' | t }}
