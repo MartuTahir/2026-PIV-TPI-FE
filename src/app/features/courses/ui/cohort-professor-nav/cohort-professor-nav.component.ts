@@ -248,6 +248,12 @@ export class CohortProfessorNavComponent {
       icon: 'check',
     },
     {
+      id: 'ranking',
+      label: 'courses.nav.ranking',
+      path: 'ranking',
+      icon: 'trophy',
+    },
+    {
       id: 'community',
       label: 'courses.nav.community',
       path: 'community',

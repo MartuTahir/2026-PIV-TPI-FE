@@ -124,7 +124,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
-  it('shows student navigation with community and wellbeing', () => {
+  it('shows student navigation with ranking, community and wellbeing', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -138,6 +138,7 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
+      '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/wellbeing',
     ]);

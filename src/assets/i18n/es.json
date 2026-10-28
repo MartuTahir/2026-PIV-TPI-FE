@@ -14629,6 +14629,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "ranking": "Ranking",
       "myProgress": "Mi progreso",
       "myAttempts": "Mis intentos",
       "general": "General",

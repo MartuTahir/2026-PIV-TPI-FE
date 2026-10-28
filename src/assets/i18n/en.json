@@ -14629,6 +14629,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "ranking": "Ranking",
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
