@@ -128,7 +128,7 @@
           [routerLink]="['/ranking', course().id]"
           [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
         >
-          <generic-icon name="trophy" [size]="16" />
+          <generic-insignia-icon kind="trophy" color="var(--accent-gold-fill)" [size]="16" />
         </a>
       </div>
     </div>
@@ -259,7 +259,7 @@
         [routerLink]="['/ranking', course().id]"
         [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
       >
-        <generic-icon name="trophy" [size]="16" />
+        <generic-insignia-icon kind="trophy" color="var(--accent-gold-fill)" [size]="16" />
       </a>
     </footer>
   </article>
