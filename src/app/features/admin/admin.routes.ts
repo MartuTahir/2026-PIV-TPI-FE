@@ -220,7 +220,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
           ),
-        data: { sectionTitle: 'Consumo del curso', usageDetail: true },
+        data: { usageDetail: true },
       },
       {
         path: 'ai-consumption/users',
