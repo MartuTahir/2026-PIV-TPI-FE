@@ -1024,3 +1024,28 @@ describe('nested frame presentation', () => {
     expect(canvas.sectionAt({ x: rect.x + 8, y: rect.y + 8 })?.id).toBe('child');
   });
 });
+
+describe('typed edge endpoints', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('routes a section to a node with the same id using their distinct rectangles', () => {
+    fixture = mount(
+      [
+        unitOf('same', 'Section', 'unused', 0),
+        { ...unitOf('other', 'Other', 'unused', 0), nodes: [node('same', 'Node')] },
+      ],
+      [relation('mixed', 'same', 'same', { sourceKind: 'section', targetKind: 'node' })],
+    );
+    const read = fixture.componentInstance as unknown as {
+      drawn: () => { route: { points: readonly { x: number; y: number }[] } }[];
+    };
+    const sectionBox = layout().regions.get('same')!;
+    const nodeBox = layout().nodes.get('same')!;
+    const points = read.drawn()[0].route.points;
+    expect([sectionBox.x, sectionBox.x + sectionBox.width]).toContain(points[0].x);
+    expect(
+      Math.abs(points.at(-1)!.x - nodeBox.x) <= 7 ||
+        Math.abs(points.at(-1)!.x - nodeBox.x - nodeBox.width) <= 7,
+    ).toBe(true);
+  });
+});

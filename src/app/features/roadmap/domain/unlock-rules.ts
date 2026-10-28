@@ -14,7 +14,7 @@ import {
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { flatRule, ruleLeaves } from './rule-tree';
+import { flatRule, ruleLeavesTyped } from './rule-tree';
 import { missingRuleOf } from './missing-rule';
 import { prerequisitePolicy, type PrerequisiteRejection } from './prerequisite-policy';
 
@@ -82,7 +82,13 @@ export function nodeRuleCandidates(
   const owner = unitOfNode(sections, nodeId)?.activities.find(node => node.id === nodeId);
   if (!owner) return [];
   // A saved tree is authoritative; the incoming edges only stand in for a node saved without one.
-  const saved = new Set(owner.rule ? ruleLeaves(owner.rule) : prerequisitesOf(connections, nodeId));
+  const saved = new Set(
+    owner.rule
+      ? ruleLeavesTyped(owner.rule, 'node')
+          .filter(ref => ref.kind === 'node')
+          .map(ref => ref.id)
+      : prerequisitesOf(connections, nodeId),
+  );
   const validate = prerequisitePolicy(sections, connections);
   const all = [
     ...new Map(withSubsections(sections).map(section => [section.id, section])).values(),
@@ -156,7 +162,13 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
   ];
   const own = all.find(section => section.id === sectionId);
   if (!own) return [];
-  const saved = new Set(own.rule ? ruleLeaves(own.rule) : (own.prerequisiteSectionIds ?? []));
+  const saved = new Set(
+    own.rule
+      ? ruleLeavesTyped(own.rule, 'section')
+          .filter(ref => ref.kind === 'section')
+          .map(ref => ref.id)
+      : (own.prerequisiteSectionIds ?? []),
+  );
   // No connections: the cycle check here follows saved rules and containment, not legacy edges.
   const validate = prerequisitePolicy(sections, []);
   const candidates = all

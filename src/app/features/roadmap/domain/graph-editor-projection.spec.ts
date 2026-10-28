@@ -365,6 +365,8 @@ describe('editorRelationsOf', () => {
       type: 'REQUIRES',
       sourceId: 'a',
       targetId: 'd',
+      sourceKind: 'node',
+      targetKind: 'node',
       visible: true,
     });
   });
@@ -463,6 +465,8 @@ describe('editorRelationsOf', () => {
         type: 'RECOMMENDS',
         sourceId: 'a',
         targetId: 'b',
+        sourceKind: 'node',
+        targetKind: 'node',
         label: 'Repaso',
         visible: false,
         relationId: 'r1',
@@ -473,6 +477,8 @@ describe('editorRelationsOf', () => {
         type: 'RELATED_TO',
         sourceId: 'a',
         targetId: 'b',
+        sourceKind: 'node',
+        targetKind: 'node',
         label: undefined,
         visible: true,
         relationId: 'r2',
@@ -668,7 +674,7 @@ describe('editor canvas projections', () => {
       section('b', [], { prerequisiteSectionIds: ['a'] }),
     ];
     expect(editorRegionLinksOf(sections)).toEqual([{ source: 'a', target: 'b' }]);
-    const theme = () => ({ icon: 'tree' });
+    const theme = (): { icon: string } => ({ icon: 'tree' });
     expect(editorSelectedUnitOf(sections, 'a', theme, biome => biome)).toEqual({
       id: 'a',
       name: 'Unidad a',
@@ -679,5 +685,70 @@ describe('editor canvas projections', () => {
     });
     expect(editorSelectedUnitOf(sections, 'b', theme, biome => biome)?.biome).toBe('');
     expect(editorSelectedUnitOf(sections, 'missing', theme, biome => biome)).toBeNull();
+  });
+});
+
+describe('mixed prerequisite projection', () => {
+  it('keeps same-id node and section endpoints as distinct prerequisite identities', () => {
+    const sections = [
+      section('same'),
+      section('other', [
+        node('same'),
+        node('target', {
+          rule: {
+            op: 'OR',
+            operands: [
+              { elementId: 'same', elementType: 'NODE' },
+              { elementId: 'same', elementType: 'SECTION' },
+            ],
+          },
+        }),
+      ]),
+    ];
+    const projected = editorRelationsOf(sections, []);
+    expect(projected.map(item => item.sourceKind)).toEqual(['node', 'section']);
+    expect(new Set(projected.map(item => item.key)).size).toBe(2);
+  });
+
+  it('projects NODE to section and SECTION to node through to the canvas', () => {
+    const sections = [
+      section('one', [node('a')]),
+      section(
+        'two',
+        [
+          node('b', {
+            rule: { op: 'AND', operands: [{ elementId: 'one', elementType: 'SECTION' }] },
+          }),
+        ],
+        {
+          rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+        },
+      ),
+    ];
+    const projected = editorRelationsOf(sections, []);
+    expect(projected.map(item => [item.sourceKind, item.targetKind])).toEqual([
+      ['section', 'node'],
+      ['node', 'section'],
+    ]);
+    expect(projected.map(item => [item.sourceId, item.targetId])).toEqual([
+      ['one', 'b'],
+      ['a', 'two'],
+    ]);
+    expect(editorRegionLinksOf(sections)).toEqual([]);
+    const canvas = editorCanvasRelationsOf(
+      projected,
+      () => 'solid',
+      () => 'Requires',
+      () => 'Requires',
+      value => value,
+    );
+    expect(canvas.map(item => [item.sourceKind, item.targetKind])).toEqual([
+      ['section', 'node'],
+      ['node', 'section'],
+    ]);
+    expect(canvas.map(item => [item.sourceId, item.targetId])).toEqual([
+      ['one', 'b'],
+      ['a', 'two'],
+    ]);
   });
 });

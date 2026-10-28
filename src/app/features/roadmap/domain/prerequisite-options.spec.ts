@@ -199,3 +199,18 @@ describe('prerequisiteOptionsOf', () => {
     expect(ruleNamesSection(options, ['a', 'u2'])).toBe(true);
   });
 });
+
+describe('mixed prerequisite options', () => {
+  it('blocks a node whose dependency through a typed section rule creates a cycle', () => {
+    const sections = [
+      section('u1', [node('a')]),
+      section('u2', [node('b')], {
+        rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+      }),
+    ];
+    const options = prerequisiteOptionsOf(sections, [], 'a');
+    expect(options.elements.find(item => item.kind === 'node' && item.id === 'b')?.blocked).toBe(
+      true,
+    );
+  });
+});

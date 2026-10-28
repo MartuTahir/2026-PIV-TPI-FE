@@ -107,6 +107,8 @@ export interface LearningMapRelation {
   readonly key: string;
   /** Where the line starts: the prerequisite of a `requires`, the stored source otherwise. */
   readonly sourceId: string;
+  readonly sourceKind?: 'node' | 'section';
+  readonly targetKind?: 'node' | 'section';
   /** Where the line ends: for a `requires`, the node that needs the prerequisite. */
   readonly targetId: string;
   /**
@@ -542,16 +544,34 @@ export class LearningMapCanvasComponent {
     };
     for (const relation of this.relations().filter(item => item.kind === 'requires')) {
       const sourceOriginal =
-        units.get(relation.sourceId) ??
-        (byId.has(relation.sourceId) ? relation.sourceId : undefined);
+        relation.sourceKind === 'section'
+          ? byId.has(relation.sourceId)
+            ? relation.sourceId
+            : undefined
+          : relation.sourceKind === 'node'
+            ? units.get(relation.sourceId)
+            : (units.get(relation.sourceId) ??
+              (byId.has(relation.sourceId) ? relation.sourceId : undefined));
       const targetOriginal =
-        units.get(relation.targetId) ??
-        (byId.has(relation.targetId) ? relation.targetId : undefined);
+        relation.targetKind === 'section'
+          ? byId.has(relation.targetId)
+            ? relation.targetId
+            : undefined
+          : relation.targetKind === 'node'
+            ? units.get(relation.targetId)
+            : (units.get(relation.targetId) ??
+              (byId.has(relation.targetId) ? relation.targetId : undefined));
       if (!sourceOriginal || !targetOriginal) continue;
       const sourceRegion = visibleRegion(sourceOriginal);
       const targetRegion = visibleRegion(targetOriginal);
-      const sourceShown = sourceRegion === sourceOriginal && layout.nodes.has(relation.sourceId);
-      const targetShown = targetRegion === targetOriginal && layout.nodes.has(relation.targetId);
+      const sourceShown =
+        relation.sourceKind !== 'section' &&
+        sourceRegion === sourceOriginal &&
+        layout.nodes.has(relation.sourceId);
+      const targetShown =
+        relation.targetKind !== 'section' &&
+        targetRegion === targetOriginal &&
+        layout.nodes.has(relation.targetId);
       const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
       const target = targetShown ? relation.targetId : `region:${targetRegion}`;
       if (source === target) continue;

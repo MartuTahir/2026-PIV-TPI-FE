@@ -724,3 +724,23 @@ describe('unitLockNextStep (what the student has to do next)', () => {
     expect(unitLockNextStep(null, 'unknown').key).toBe('worldsPage.unitLocked.nextStep.generic');
   });
 });
+
+describe('mixed rule candidate kinds', () => {
+  it('does not list a saved section leaf as a missing node', () => {
+    const first = section('u1', ['a']);
+    first.activities[0].rule = {
+      op: 'AND',
+      operands: [{ elementId: 'u2', elementType: 'SECTION' }],
+    };
+    expect(
+      nodeRuleCandidates([first, section('u2', [])], [], 'a').some(item => item.id === 'u2'),
+    ).toBe(false);
+  });
+
+  it('does not list a saved node leaf as a missing section', () => {
+    const first = section('u1', ['a']);
+    const second = section('u2', []);
+    second.rule = { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] };
+    expect(unitRuleCandidates([first, second], 'u2').some(item => item.id === 'a')).toBe(false);
+  });
+});
