@@ -236,8 +236,10 @@ export class AdminDashboardHomeComponent {
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
-  /** Administrative audit is available only on the platform, without organization context. */
-  readonly canReadPlatformAudit = this.permissions.can('readPlatformAccess');
+  /** A platform session (no organization): its courses are not limited to an organization catalog. */
+  readonly isPlatformSession = this.permissions.can('readPlatformAccess');
+  /** The administrative audit is the organization's: only an ADMIN holding its permission reads it. */
+  readonly canReadAudit = this.permissions.can('readAdministrativeAudit');
   readonly canManageUsers = this.permissions.can('manageUsers');
   readonly canManageWhitelist = this.permissions.can('manageWhitelist');
 
@@ -318,7 +320,7 @@ export class AdminDashboardHomeComponent {
   /** Organization admins can only select cohorts that T02 lists for their organization. */
   private isCourseAvailable(courseId: string): boolean {
     return (
-      this.canReadPlatformAudit ||
+      this.isPlatformSession ||
       (this.courseCatalog.state() === 'ready' && this.catalogCourseIds().has(courseId))
     );
   }
@@ -347,7 +349,7 @@ export class AdminDashboardHomeComponent {
     }
     const busiest = [...alertsPerCourse].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     const catalogDefault =
-      !this.canReadPlatformAudit && this.courseCatalog.state() === 'ready'
+      !this.isPlatformSession && this.courseCatalog.state() === 'ready'
         ? (this.courseCatalog.entries()[0]?.id ?? null)
         : null;
     return { ids: [...ids].sort(), busiest, catalogDefault };
@@ -375,7 +377,7 @@ export class AdminDashboardHomeComponent {
     ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
     : undefined;
 
-  private readonly audit = this.canReadPlatformAudit
+  private readonly audit = this.canReadAudit
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
     : undefined;
 
