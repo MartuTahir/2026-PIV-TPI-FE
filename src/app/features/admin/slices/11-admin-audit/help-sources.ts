@@ -30,9 +30,9 @@ const SYSTEM_ACTOR = '2026-PIV-TPI-FE@d388c7a7:src/app/features/admin/data-acces
 const DIFF_VIEW =
   '2026-PIV-TPI-FE@d388c7a7:src/app/features/admin/slices/11-admin-audit/data-access/audit-diff.view.ts';
 
-/** "Cambió" on a changed row, and "nuevo registro" whenever there is no previous value. */
+/** "Cambió" on a changed row, "Valor inicial" for a created record, "Sin valor previo" otherwise. */
 const DIFF_TABLE =
-  '2026-PIV-TPI-FE@eaaf41da:src/app/features/admin/slices/11-admin-audit/ui/audit-diff/audit-diff.component.ts';
+  '2026-PIV-TPI-FE@1bca98998:src/app/features/admin/slices/11-admin-audit/ui/audit-diff/audit-diff.component.ts';
 
 /** The definitions were written and approved by the owner of the screen. */
 const OWNER =
