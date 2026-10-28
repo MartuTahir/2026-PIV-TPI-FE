@@ -841,9 +841,22 @@ describe('ManualCorrectionPageComponent', () => {
     it('says the challenge is done once every answer is graded', () => {
       pendingValue.set([answer({ currentScore: 20 })]);
 
-      expect(text(render('content-1'))).toContain(
-        '¡Listo! Corregiste todas las respuestas de este desafío',
+      const fixture = render('content-1');
+      expect(text(fixture)).toContain('¡Listo! Corregiste todas las respuestas de este desafío');
+      expect(text(fixture)).not.toContain('Seguir con');
+    });
+
+    it('offers the next challenge with answers waiting once this one is done', () => {
+      pendingValue.set([
+        answer({ currentScore: 20 }),
+        answer({ correctionId: 'corr-2', contentId: 'content-2' }),
+      ]);
+
+      const fixture = render('content-1');
+      const next = [...host(fixture).querySelectorAll('generic-empty-state a')].find(link =>
+        link.textContent?.includes('Seguir con'),
       );
+      expect(next?.getAttribute('href')).toContain('content=content-2');
     });
   });
 

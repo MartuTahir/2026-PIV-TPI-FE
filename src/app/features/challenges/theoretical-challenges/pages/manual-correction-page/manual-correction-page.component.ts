@@ -533,7 +533,24 @@ interface GroupDeadline {
                 tabindex="-1"
                 [title]="'manualCorrection.focus.doneTitle' | t"
               >
-                <a action genericButton variant="primary" [routerLink]="backLink()">
+                <!-- The next challenge with answers waiting, so the professor does not go back to the list. -->
+                @if (nextGroup(); as next) {
+                  <a
+                    action
+                    genericButton
+                    variant="primary"
+                    [routerLink]="[]"
+                    [queryParams]="{ content: next.contentId }"
+                  >
+                    {{ 'manualCorrection.focus.nextChallenge' | t: { title: titleOf(next) } }}
+                  </a>
+                }
+                <a
+                  action
+                  genericButton
+                  [variant]="nextGroup() ? 'secondary' : 'primary'"
+                  [routerLink]="backLink()"
+                >
                   {{ 'manualCorrection.focus.back' | t }}
                 </a>
               </generic-empty-state>
@@ -1332,6 +1349,13 @@ export class ManualCorrectionPageComponent {
   /** HU123: the group being graded, if `?content=` names one of the queue. */
   protected readonly selectedGroup = computed(
     () => this.groups().find(group => group.contentId === this.content()) ?? null,
+  );
+
+  /** The first other challenge that still has answers to grade, to go on with; null when none. */
+  protected readonly nextGroup = computed(
+    () =>
+      this.groups().find(group => group.contentId !== this.content() && group.pending.length > 0) ??
+      null,
   );
 
   /**
