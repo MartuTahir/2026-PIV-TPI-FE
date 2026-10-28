@@ -71,7 +71,7 @@ describe('GoalStudentCardComponent', () => {
   it('has a single link to the detail, named after the goal', () => {
     const links = native().querySelectorAll('a');
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/goals/42');
+    expect(links[0].getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
     expect(links[0].getAttribute('aria-label')).toBe('Ver la meta Escudo para el parcial');
   });
 

@@ -25,7 +25,11 @@ import { CoursesService } from '../courses/data-access/courses.service';
 import { COURSES_ROUTES } from '../courses/courses.routes';
 import { CatalogSummaryService } from './data-access/catalog-summary.service';
 import { DEFAULT_HEADING } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
-import { MANAGE_COURSE_ROUTES, MARKETPLACE_ROUTES } from './marketplace.routes';
+import {
+  MANAGE_COURSE_ROUTES,
+  MARKETPLACE_ROUTES,
+  STUDENT_COURSE_ROUTES,
+} from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
 class Blank {}
@@ -68,17 +72,18 @@ function screenPath(router: Router): string {
   return parts.join('/');
 }
 
-/** The real `market` route of the course shell, exactly as COURSES_ROUTES declares it. */
-function courseMarketRoute(): Route {
+/** The real `market` routes of the course shell (professor, then student), as COURSES_ROUTES declares them. */
+function courseMarketRoutesOf(): [Route, Route] {
   const cohortShell = COURSES_ROUTES.find(route => route.path === ':cohortId');
-  const market = cohortShell?.children?.find(route => route.path === 'market');
-  if (!market) throw new Error('COURSES_ROUTES no longer declares :cohortId/market');
-  return market;
+  const markets = cohortShell?.children?.filter(route => route.path === 'market') ?? [];
+  if (markets.length !== 2)
+    throw new Error('COURSES_ROUTES no longer declares both :cohortId/market');
+  return [markets[0], markets[1]];
 }
 
 /**
- * The course shell slice the legacy redirect lands on: the real `market` route (title, guard and
- * `courseId` resolver) with its lazy MANAGE_COURSE_ROUTES loaded eagerly as blank screens.
+ * The course shell slice the legacy redirects land on: the real `market` routes (title, guards and
+ * `courseId` resolver) with their lazy routes loaded eagerly as blank screens.
  */
 function courseMarketRoutes(): Routes {
   return [
@@ -87,9 +92,14 @@ function courseMarketRoutes(): Routes {
       path: 'courses/:cohortId',
       children: [
         {
-          ...courseMarketRoute(),
+          ...courseMarketRoutesOf()[0],
           loadChildren: undefined,
           children: blankRoutes(MANAGE_COURSE_ROUTES),
+        },
+        {
+          ...courseMarketRoutesOf()[1],
+          loadChildren: undefined,
+          children: blankRoutes(STUDENT_COURSE_ROUTES),
         },
       ],
     },
@@ -254,16 +264,16 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   });
 
   it('keeps cohortProfessorGuard on the real course market route', () => {
-    expect(courseMarketRoute().canActivate).toContain(cohortProfessorGuard);
+    expect(courseMarketRoutesOf()[0].canActivate).toContain(cohortProfessorGuard);
   });
 
   it.each<[string, string]>([
-    [MembershipRole.Student, '/courses/c-1/general'],
+    [MembershipRole.Student, '/courses/c-1/market'],
     [MembershipRole.Professor, '/courses/c-1/market/publish'],
     [MembershipRole.Manager, '/courses/c-1/market/publish'],
     [MembershipRole.ReadOnlyProfessor, '/courses/c-1/market/publish'],
   ])(
-    'lets the real cohortProfessorGuard decide where a cohort %s lands after the redirect',
+    'lets the cohort role decide where a cohort %s lands after the redirect',
     async (cohortRole, expectedUrl) => {
       const router = setup(['PROFESSOR'], { role: cohortRole });
       const harness = await RouterTestingHarness.create();
@@ -363,28 +373,39 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
   });
 });
 
-describe('MARKETPLACE_ROUTES · course market sections', () => {
-  it('resolves /marketplace/course/:courseId/auctions', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/auctions');
-
-    expect(router.url).toBe('/marketplace/course/c-1/auctions');
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
-  });
+describe('MARKETPLACE_ROUTES · student course market (NAV-11)', () => {
+  const student = { role: MembershipRole.Student };
 
   it.each([
-    ['/marketplace/course/c-1/goals', 'course/:courseId/goals'],
-    ['/marketplace/course/c-1/goals/42', 'course/:courseId/goals/:goalId'],
-  ])('resolves %s to %s', async (url, expectedPath) => {
-    const router = setup(['STUDENT']);
+    ['/marketplace/course/c-1', '/courses/c-1/market', ''],
+    ['/marketplace/course/c-1/catalog', '/courses/c-1/market/catalog', 'catalog'],
+    ['/marketplace/course/c-1/offers/7', '/courses/c-1/market/offers/7', 'offers/:offerId'],
+    ['/marketplace/course/c-1/orders', '/courses/c-1/market/orders', 'orders'],
+    ['/marketplace/course/c-1/inventory', '/courses/c-1/market/inventory', 'inventory'],
+    ['/marketplace/course/c-1/auctions', '/courses/c-1/market/auctions', 'auctions'],
+    ['/marketplace/course/c-1/goals', '/courses/c-1/market/goals', 'goals'],
+    ['/marketplace/course/c-1/goals/42', '/courses/c-1/market/goals/42', 'goals/:goalId'],
+    ['/marketplace/course/c-1/chests', '/courses/c-1/market/chests', 'chests'],
+  ])('redirects %s to %s, the student market', async (from, to, path) => {
+    const router = setup(['STUDENT'], student);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url);
+    await harness.navigateByUrl(from);
 
-    expect(router.url).toBe(url);
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe(expectedPath);
+    expect(router.url).toBe(to);
+    const market = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(market?.data['courseId']).toBe('c-1');
+    expect(market?.firstChild?.routeConfig?.path).toBe(path);
+    expect(market?.routeConfig?.canActivate).toBeUndefined();
+  });
+
+  it('keeps the professor on the management market at the same path', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/c-1/market/goals');
+
+    expect(router.url).toBe('/courses/c-1/market/goals');
+    const market = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(market?.routeConfig?.canActivate).toBeDefined();
   });
 });
 
@@ -409,42 +430,6 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
       expect(router.url).toBe('/marketplace');
     },
   );
-
-  it.each([['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId']])(
-    'resolves %s under the course',
-    async (url, path) => {
-      const router = setup(['STUDENT']);
-      const harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl(url);
-
-      expect(router.url).toBe(url);
-      expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
-    },
-  );
-});
-
-describe('course inventory route', () => {
-  it('keeps the per-course item list reachable from the course market', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/inventory');
-    expect(router.url).toBe('/marketplace/course/c-1/inventory');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
-      'course/:courseId/inventory',
-    );
-  });
-});
-
-describe('personal course purchase history route', () => {
-  it('keeps the selected course in the personal-history route', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/course-1/orders');
-    expect(router.url).toBe('/marketplace/course/course-1/orders');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.paramMap.get('courseId')).toBe(
-      'course-1',
-    );
-  });
 });
 
 describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
@@ -488,17 +473,5 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);
-  });
-});
-
-describe('course chests student route', () => {
-  it('resolves student chests route under the course', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/chests');
-    expect(router.url).toBe('/marketplace/course/c-1/chests');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
-      'course/:courseId/chests',
-    );
   });
 });

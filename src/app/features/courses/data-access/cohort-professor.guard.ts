@@ -1,5 +1,11 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  CanActivateFn,
+  CanMatchFn,
+  Router,
+  UrlTree,
+} from '@angular/router';
 import { catchError, map, Observable, of } from 'rxjs';
 
 import { CohortContextFacade } from './cohort-context.facade';
@@ -52,5 +58,24 @@ export const cohortProfessorGuard: CanActivateFn = (
       return true;
     }),
     catchError(() => of(router.parseUrl(ACCESS_DENIED_PATH))),
+  );
+};
+
+/**
+ * Matches a route only for the cohort's teaching members, so a path shared with the
+ * student version (`market`) falls through to the student route for everyone else.
+ * `canMatch` runs before route params exist, so the cohort id is read from the URL
+ * being navigated to (`/courses/:cohortId/...`). Reuses the cached membership.
+ */
+export const cohortProfessorMatch: CanMatchFn = () => {
+  const membershipService = inject(CohortMembershipService);
+  const segments =
+    inject(Router).currentNavigation()?.extractedUrl.root.children['primary']?.segments ?? [];
+  const coursesAt = segments.findIndex(s => s.path === 'courses');
+  const cohortId = coursesAt < 0 ? undefined : segments[coursesAt + 1]?.path;
+  if (!cohortId) return false;
+  return membershipService.getMembership(cohortId).pipe(
+    map(m => ALLOWED_PROFESSOR_ROLES.has(m.role) && m.canRead),
+    catchError(() => of(false)),
   );
 };

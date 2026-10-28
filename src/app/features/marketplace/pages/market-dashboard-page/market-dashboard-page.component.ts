@@ -102,14 +102,14 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           icon="clock"
           [heading]="'marketplace.dashboard.teasers.auction' | t"
           [description]="'marketplace.dashboard.auctionDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'auctions']"
+          [link]="['/courses', courseId(), 'market', 'auctions']"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
         />
         <app-market-section-card
           icon="users"
           [heading]="'marketplace.dashboard.teasers.community' | t"
           [description]="'marketplace.dashboard.communityDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'goals']"
+          [link]="['/courses', courseId(), 'market', 'goals']"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
         />
         <app-market-section-card

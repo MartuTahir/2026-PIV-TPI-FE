@@ -1,5 +1,13 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Router, Routes, UrlMatcher, UrlSegment, UrlTree } from '@angular/router';
+import {
+  CanMatchFn,
+  CanActivateFn,
+  Router,
+  Routes,
+  UrlMatcher,
+  UrlSegment,
+  UrlTree,
+} from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
@@ -157,7 +165,8 @@ export const MANAGE_COURSE_ROUTES: Routes = [
 
 /**
  * Matches any course management sub-path under `manage/` (`manage/:courseId` and its children)
- * to redirect to the embedded course market at `/courses/:courseId/market/**`.
+ * (and the old student `course/:courseId` paths) to redirect to the embedded course market at
+ * `/courses/:courseId/market/**`.
  */
 export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) => {
   if (segments.length === 0) return null;
@@ -165,6 +174,51 @@ export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) 
     consumed: segments,
     posParams: { courseId: segments[0] },
   };
+};
+
+/** The student routes of one course's market, embedded at `/courses/:cohortId/market`. */
+export const STUDENT_COURSE_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', component: MarketDashboardPageComponent },
+  { path: 'catalog', component: CatalogPageComponent },
+  {
+    path: 'offers/:offerId',
+    title: () => inject(I18nPort).t('breadcrumb.offer'),
+    component: OfferDetailPageComponent,
+  },
+  { path: 'orders', component: StudentOrdersPageComponent },
+  { path: 'inventory', component: CourseInventoryPageComponent },
+  {
+    path: 'auctions',
+    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
+    component: CourseAuctionsStudentPageComponent,
+  },
+  { path: 'goals', component: CourseGoalsStudentPageComponent },
+  {
+    path: 'goals/:goalId',
+    title: () => inject(I18nPort).t('breadcrumb.goal'),
+    component: GoalDetailStudentPageComponent,
+  },
+  {
+    path: 'chests',
+    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
+    component: CourseChestsStudentPageComponent,
+  },
+  // A management path (publish, sales...) opened by a student lands on their market.
+  { path: '**', redirectTo: '' },
+];
+
+/**
+ * Sends `<prefix>/:courseId/**` to the embedded course market at `/courses/:courseId/market/**`.
+ * A guard, not `redirectTo`: it starts a new navigation, so the course shell's `cohortProfessorMatch`
+ * reads the course id from the new URL instead of the legacy one.
+ */
+const toCourseMarket: CanActivateFn = ({ url, queryParams, fragment }): UrlTree => {
+  const courseId = url[0]?.path;
+  const rest = url.slice(1).map(s => s.path);
+  return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
+    queryParams,
+    fragment: fragment ?? undefined,
+  });
 };
 
 export const MARKETPLACE_ROUTES: Routes = [
@@ -189,30 +243,12 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: STUDENT_SUBTITLE,
     },
   },
-  { path: 'course/:courseId', component: MarketDashboardPageComponent },
-  { path: 'course/:courseId/catalog', component: CatalogPageComponent },
+  // NAV-11: a course's market lives inside the course now; old links land there.
   {
-    path: 'course/:courseId/offers/:offerId',
-    title: () => inject(I18nPort).t('breadcrumb.offer'),
-    component: OfferDetailPageComponent,
-  },
-  { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
-  { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
-  {
-    path: 'course/:courseId/auctions',
-    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
-    component: CourseAuctionsStudentPageComponent,
-  },
-  { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
-  {
-    path: 'course/:courseId/goals/:goalId',
-    title: () => inject(I18nPort).t('breadcrumb.goal'),
-    component: GoalDetailStudentPageComponent,
-  },
-  {
-    path: 'course/:courseId/chests',
-    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
-    component: CourseChestsStudentPageComponent,
+    path: 'course',
+    children: [
+      { matcher: manageCourseRedirectMatcher, canActivate: [toCourseMarket], children: [] },
+    ],
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.
@@ -236,14 +272,8 @@ export const MARKETPLACE_ROUTES: Routes = [
       },
       {
         matcher: manageCourseRedirectMatcher,
-        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
-          const courseId = url[0]?.path;
-          const rest = url.slice(1).map(s => s.path);
-          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
-            queryParams,
-            fragment: fragment ?? undefined,
-          });
-        },
+        canActivate: [toCourseMarket],
+        children: [],
       },
     ],
   },

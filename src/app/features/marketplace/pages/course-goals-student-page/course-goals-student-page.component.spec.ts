@@ -276,8 +276,9 @@ describe('CourseGoalsStudentPageComponent', () => {
 
     fixture.componentInstance.goToDetail(2);
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
       2,
     ]);
@@ -292,8 +293,9 @@ describe('CourseGoalsStudentPageComponent', () => {
     ).find(button => button.textContent?.trim() === 'Ver meta');
     action?.click();
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
       1,
     ]);

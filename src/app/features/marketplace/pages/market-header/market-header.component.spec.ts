@@ -47,7 +47,7 @@ describe('shared market header', () => {
     accountResponse: 'ok' | 'error' = 'ok',
   ): Promise<{ fixture: ComponentFixture<MarketHeaderComponent>; element: HTMLElement }> {
     await TestBed.inject(Router).navigateByUrl(
-      '/marketplace/course/c-1' + (section ? '/' + section : ''),
+      '/courses/c-1/market' + (section ? '/' + section : ''),
     );
     const fixture = TestBed.createComponent(MarketHeaderComponent);
     fixture.componentRef.setInput('courseId', 'c-1');
@@ -83,11 +83,11 @@ describe('shared market header', () => {
           link.getAttribute('href'),
         ),
       ).toEqual([
-        '/marketplace/course/c-1',
-        '/marketplace/course/c-1/catalog',
-        '/marketplace/course/c-1/auctions',
-        '/marketplace/course/c-1/goals',
-        '/marketplace/course/c-1/chests',
+        '/courses/c-1/market',
+        '/courses/c-1/market/catalog',
+        '/courses/c-1/market/auctions',
+        '/courses/c-1/market/goals',
+        '/courses/c-1/market/chests',
       ]);
 
       // The shop reloads this very account after a final order status: the header follows.

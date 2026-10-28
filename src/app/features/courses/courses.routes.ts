@@ -9,7 +9,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
-import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { cohortProfessorGuard, cohortProfessorMatch } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
@@ -28,6 +28,10 @@ import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
  * language; the key is the one the route already carries in `data.title`.
  */
 const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
+
+/** Hands the course shell's `:cohortId` to market pages, which read `courseId`. */
+const resolveCohortId = (route: ActivatedRouteSnapshot): string =>
+  route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string;
 
 /**
  * Routes for the courses feature.
@@ -505,13 +509,19 @@ export const COURSES_ROUTES: Routes = [
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
         path: 'market',
         title: titleOf('courses.nav.market'),
+        canMatch: [cohortProfessorMatch],
         canActivate: [cohortProfessorGuard],
-        resolve: {
-          courseId: (route: ActivatedRouteSnapshot) =>
-            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
-        },
+        resolve: { courseId: resolveCohortId },
         loadChildren: () =>
           import('../marketplace/marketplace.routes').then(m => m.MANAGE_COURSE_ROUTES),
+      },
+      {
+        // NAV-11: the student's course market (shop, auctions, goals, chests) on the same path.
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        resolve: { courseId: resolveCohortId },
+        loadChildren: () =>
+          import('../marketplace/marketplace.routes').then(m => m.STUDENT_COURSE_ROUTES),
       },
       {
         path: 'groups',

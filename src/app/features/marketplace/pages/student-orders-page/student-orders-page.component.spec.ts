@@ -115,7 +115,7 @@ describe('StudentOrdersPageComponent', () => {
     expect(row.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
     const link = row.querySelector('.actions a')!;
     expect(link.textContent).toContain('Volver a comprar');
-    expect(link.getAttribute('href')).toBe('/marketplace/course/c-1/catalog');
+    expect(link.getAttribute('href')).toBe('/courses/c-1/market/catalog');
   });
 
   it('never offers to buy again a purchase that was charged without the item', () => {
@@ -286,7 +286,7 @@ describe('StudentOrdersPageComponent', () => {
     show([]);
     expect(host.textContent).toContain('Todavía no hay compras');
     const link = host.querySelector('generic-empty-state a')!;
-    expect(link.getAttribute('href')).toBe('/marketplace/course/c-1/catalog');
+    expect(link.getAttribute('href')).toBe('/courses/c-1/market/catalog');
   });
 
   it('shows the unavailable state instead of the history to someone who cannot see it', () => {

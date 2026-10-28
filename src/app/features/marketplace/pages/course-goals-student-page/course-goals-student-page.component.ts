@@ -587,7 +587,7 @@ export class CourseGoalsStudentPageComponent {
   }
 
   goToDetail(goalId: number): void {
-    void this.router.navigate(['/marketplace/course', this.courseId(), 'goals', goalId]);
+    void this.router.navigate(['/courses', this.courseId(), 'market', 'goals', goalId]);
   }
 
   private readInitialView(): ViewMode {

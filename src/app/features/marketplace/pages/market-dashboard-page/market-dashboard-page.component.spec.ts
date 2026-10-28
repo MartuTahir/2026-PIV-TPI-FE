@@ -191,12 +191,12 @@ describe('MarketDashboardPageComponent', () => {
       element().querySelectorAll('app-market-section-card'),
     );
     const goalsLink = goals.querySelector('a');
-    expect(goalsLink?.getAttribute('href')).toBe('/marketplace/course/c-1/goals');
+    expect(goalsLink?.getAttribute('href')).toBe('/courses/c-1/market/goals');
     expect(goalsLink?.textContent?.trim()).toBe('Ver metas');
     expect(goals.querySelector('generic-badge')).toBeNull();
 
     const auctionLink = auction.querySelector('a');
-    expect(auctionLink?.getAttribute('href')).toBe('/marketplace/course/c-1/auctions');
+    expect(auctionLink?.getAttribute('href')).toBe('/courses/c-1/market/auctions');
     expect(auctionLink?.textContent?.trim()).toBe('Ver subastas');
     expect(auction.querySelector('generic-badge')).toBeNull();
 

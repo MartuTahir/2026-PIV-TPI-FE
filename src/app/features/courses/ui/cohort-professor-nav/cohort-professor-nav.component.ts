@@ -253,6 +253,7 @@ export class CohortProfessorNavComponent {
       path: 'ranking',
       icon: 'trophy',
     },
+    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {
       id: 'community',
       label: 'courses.nav.community',

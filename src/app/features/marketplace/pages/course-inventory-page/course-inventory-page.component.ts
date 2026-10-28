@@ -51,7 +51,7 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
               action
               variant="gold"
               size="sm"
-              [routerLink]="['/marketplace/course', courseId()]"
+              [routerLink]="['/courses', courseId(), 'market']"
             >
               {{ 'marketplace.misc.inventory.toShowcase' | t }}
             </a>
@@ -80,7 +80,7 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
               action
               variant="gold"
               size="sm"
-              [routerLink]="['/marketplace/course', courseId()]"
+              [routerLink]="['/courses', courseId(), 'market']"
             >
               {{ 'marketplace.misc.inventory.toShowcase' | t }}
             </a>

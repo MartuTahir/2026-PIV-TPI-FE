@@ -199,7 +199,7 @@ interface OrderRow {
                     action
                     variant="gold"
                     size="sm"
-                    [routerLink]="['/marketplace/course', courseId(), 'catalog']"
+                    [routerLink]="['/courses', courseId(), 'market', 'catalog']"
                   >
                     {{ 'marketplace.purchases.storefront' | t }}
                   </a>
@@ -238,7 +238,7 @@ interface OrderRow {
                               genericButton
                               variant="secondary"
                               size="sm"
-                              [routerLink]="['/marketplace/course', courseId(), 'catalog']"
+                              [routerLink]="['/courses', courseId(), 'market', 'catalog']"
                             >
                               {{ 'marketplace.orders.buyAgain' | t }}
                             </a>

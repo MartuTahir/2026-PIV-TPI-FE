@@ -152,7 +152,7 @@ interface CardBadge {
             genericButton
             variant="secondary"
             size="sm"
-            [routerLink]="['/marketplace/course', courseId(), 'goals', goal().goalId]"
+            [routerLink]="['/courses', courseId(), 'market', 'goals', goal().goalId]"
             [attr.aria-label]="
               'marketplace.goals.student.card.viewDetailFor' | t: { title: goal().title }
             "

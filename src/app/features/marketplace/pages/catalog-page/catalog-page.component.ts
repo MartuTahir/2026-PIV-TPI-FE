@@ -484,8 +484,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
                         [livesRoom]="livesRoomOf(shopOffer.offer)"
                         [detailLink]="[
-                          '/marketplace/course',
+                          '/courses',
                           shopOffer.offer.courseId,
+                          'market',
                           'offers',
                           shopOffer.offer.id,
                         ]"
