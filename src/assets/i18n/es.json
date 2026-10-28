@@ -3540,6 +3540,8 @@
       "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",
+      "cardPick": "Elegir",
+      "cardPicked": "Elegida",
       "panelHelp": "Elegí cuáles querés crear en este curso. Después podés editarlas o quitarlas.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",

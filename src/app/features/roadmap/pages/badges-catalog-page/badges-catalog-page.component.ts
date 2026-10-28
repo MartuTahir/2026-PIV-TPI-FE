@@ -34,7 +34,8 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
-  GenericCheckbox,
+  GenericModal,
+  GenericTypeCard,
   GenericCombobox,
   type GenericComboboxOption,
   GenericConfirmModal,
@@ -213,7 +214,8 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericCheckbox,
+    GenericModal,
+    GenericTypeCard,
     GenericCombobox,
     GenericConfirmModal,
     GenericEmptyState,
@@ -781,14 +783,10 @@ export class BadgesCatalogPageComponent {
   }
 
   // ── suggested badges ───────────────────────────────────────
-  /** The panel that lists the suggested badges to pick from is open. */
+  /** Two-way `open` of the modal that shows the suggested badges to pick from. */
   protected readonly suggestedPanelOpen = signal(false);
-  /** Keys of the suggested badges the teacher left ticked. */
+  /** Keys of the suggested badges the teacher left picked. */
   protected readonly suggestedPicked = signal<ReadonlySet<string>>(new Set());
-  /** Host of the panel; its first checkbox gets the focus when it opens. */
-  private readonly suggestedPanel = viewChild<string, ElementRef<HTMLElement>>('suggestedPanel', {
-    read: ElementRef,
-  });
   /** True while the suggested badges are being created, one request after another. */
   protected readonly suggestedRunning = signal(false);
   /** How the last creation ended: what was made and what already existed, or the failure. */
@@ -844,7 +842,7 @@ export class BadgesCatalogPageComponent {
     () => this.suggestedItems().filter(i => !i.exists && this.suggestedPicked().has(i.key)).length,
   );
 
-  /** Opens the panel with every badge that can be created already ticked. */
+  /** Opens the modal with every badge that can be created already picked. */
   protected openSuggested(): void {
     this.suggestedOutcome.set(null);
     this.suggestedPicked.set(
@@ -855,16 +853,9 @@ export class BadgesCatalogPageComponent {
       ),
     );
     this.suggestedPanelOpen.set(true);
-    afterNextRender(
-      () =>
-        this.suggestedPanel()
-          ?.nativeElement.querySelector<HTMLElement>('input:not(:disabled)')
-          ?.focus(),
-      { injector: this.injector },
-    );
   }
 
-  /** Closes the panel; nothing is created. It stays open while the badges are being created. */
+  /** Closes the modal; nothing is created. It stays open while the badges are being created. */
   protected closeSuggested(): void {
     if (this.suggestedRunning()) return;
     this.suggestedPanelOpen.set(false);

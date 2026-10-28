@@ -3540,6 +3540,8 @@
       "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
+      "cardPick": "Pick",
+      "cardPicked": "Picked",
       "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
       "selectAll": "Select all",
       "selectNone": "None",

@@ -911,7 +911,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.valueInvalid()).toBe(true);
     });
 
-    it('opens the panel with every suggested badge ticked and shows them all', async () => {
+    it('opens the modal with every suggested badge picked, as cards', async () => {
       const comp = await open([NODE_BADGE]);
 
       comp.openSuggested();
@@ -921,7 +921,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedCount()).toBe(7);
       expect(comp.suggestedAvailable()).toBe(7);
       const root = harness.routeNativeElement!;
-      expect(root.querySelectorAll('.suggested-item')).toHaveLength(7);
+      expect(root.querySelectorAll('generic-type-card')).toHaveLength(7);
       expect(root.querySelector('.suggested-count')?.textContent).toContain('7 de 7 elegidas');
     });
 
@@ -969,14 +969,13 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedItems().find(i => i.key === 'xpBronze')?.exists).toBe(true);
       expect(comp.suggestedAvailable()).toBe(6);
       expect(comp.suggestedCount()).toBe(6);
-      expect(
-        harness.routeNativeElement!.querySelectorAll('.suggested-item generic-badge'),
-      ).toHaveLength(1);
+      const cards = [...harness.routeNativeElement!.querySelectorAll('generic-type-card')];
+      expect(cards.filter(card => card.textContent?.includes('Ya existe'))).toHaveLength(1);
       comp.createSuggested();
       expect(badgesDataMock.create).toHaveBeenCalledTimes(6);
     });
 
-    it('closes the panel without creating anything', async () => {
+    it('closes the modal without creating anything', async () => {
       const comp = await open([NODE_BADGE]);
       comp.openSuggested();
 
