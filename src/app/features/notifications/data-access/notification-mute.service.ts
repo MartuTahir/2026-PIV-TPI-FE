@@ -22,7 +22,13 @@ export class NotificationMuteService {
       const categories = this.preferences.categories();
       const muted = new Set<NotificationFilterTabId>();
       for (const [code, enabled] of Object.entries(categories)) {
-        if (enabled === false) muted.add(tabForCategory(code));
+        if (enabled === false) {
+          const tab = tabForCategory(code);
+          muted.add(tab);
+          if (tab === 'GRADES') {
+            muted.add('ALERTS');
+          }
+        }
       }
       this.mutedState.set(muted);
     });

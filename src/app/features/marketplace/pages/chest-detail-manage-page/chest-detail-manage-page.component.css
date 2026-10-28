@@ -1,0 +1,214 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 56rem;
+  margin: 0 auto;
+}
+
+.head-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.card-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.description-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.data-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.data-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--fs-small);
+}
+
+.data-item dt {
+  color: var(--text-muted);
+}
+
+.data-item dd {
+  margin: 0;
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+.price-val {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gold);
+}
+
+.section-desc {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.weights-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.weight-badge-item {
+  display: inline-flex;
+}
+
+.prizes-card {
+  display: block;
+}
+
+.prizes-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.prizes-count-badge {
+  display: inline-flex;
+}
+
+.prizes-table-wrapper {
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+.prizes-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prizes-table th {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: left;
+  border-bottom: var(--border-width) solid var(--color-line);
+}
+
+.prizes-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-line);
+  vertical-align: middle;
+  font-size: var(--fs-small);
+}
+
+.prizes-table tr:last-child td {
+  border-bottom: none;
+}
+
+.prize-name-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.prize-name {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.item-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gold);
+}
+
+.warnings-list {
+  margin: var(--space-1) 0 0 var(--space-3);
+  padding: 0;
+  font-size: var(--fs-small);
+
+  /* A long prize name inside a warning wraps instead of overflowing the callout. */
+  overflow-wrap: anywhere;
+}
+
+.empty-notice {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.loading-state {
+  padding: var(--space-4) 0;
+}
+
+@media (width <= 768px) {
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

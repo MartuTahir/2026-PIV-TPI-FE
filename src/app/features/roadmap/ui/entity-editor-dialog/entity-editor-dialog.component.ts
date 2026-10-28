@@ -66,6 +66,7 @@ import {
   emptyChallengePoolCatalog,
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
+  type ChallengePoolItem,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
@@ -156,6 +157,11 @@ const BIOME_VALUES: readonly Biome[] = [
 /** Unknown biome value -> meadow, so an unrecognized option never leaks into the model. */
 function normalizeBiome(value: string): Biome {
   return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
+}
+
+/** Course-level publications must omit an empty Courses section id. */
+function normalizeCourseSectionId(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
 }
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
@@ -365,7 +371,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
-  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  /** The Courses section for publications; absent for course-level OWN-unit content. */
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
@@ -510,7 +516,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlCanSave = computed(
     () =>
       !!this.courseCohortId() &&
-      !!this.courseSectionId() &&
       !!this.title().trim() &&
       !this.htmlLoading() &&
       !this.htmlSaving() &&
@@ -704,10 +709,30 @@ export class EntityEditorDialogComponent implements OnInit {
     if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
       return { status: 'loading', challenges: [] };
     }
-    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const pooled = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const linked = this.linkedOutOfPool();
+    const challenges =
+      linked && !pooled.some(c => c.challengeId === linked.challengeId)
+        ? [linked, ...pooled]
+        : pooled;
     if (challenges.length) return { status: 'ready', challenges };
     const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
     return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /**
+   * The challenge the node arrives linked to when the pool cannot list it: the pool only holds
+   * published challenges, so one just authored from this node (still a draft) is listed from what
+   * the node knows, and shows selected instead of an empty catalog. Null without a known title,
+   * type and difficulty, or when the challenge is archived (its own notice covers it).
+   */
+  private readonly linkedOutOfPool = computed<ChallengePoolItem | null>(() => {
+    const challengeId = this.initialChallengeId();
+    const title = this.initialChallengeTitle().trim();
+    const type = challengePoolTypeOf(this.initialNodeType());
+    const difficulty = this.initialDifficulty();
+    if (!challengeId || !title || !type || !difficulty || this.challengeUnavailable()) return null;
+    return { challengeId, type, title, difficulty, authorId: '' };
   });
 
   /**
@@ -1152,12 +1177,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   saveHtmlEditor(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const htmlService = this.courseHtmlPageService;
     const contentService = this.courseContentService;
     if (
       !cohortId ||
-      !sectionId ||
       !this.htmlCanSave() ||
       (this.richContentFormat() === 'html' && !htmlService) ||
       (this.richContentFormat() === 'markdown' && !contentService)
@@ -1232,11 +1256,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   submitExternalResource(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
     const url = this.externalUrl().trim();
     const service = this.courseContentService;
-    if (!cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!cohortId || !service || this.uploadingResource()) return;
     if (!this.isValidExternalUrl(url)) {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
@@ -1280,9 +1304,9 @@ export class EntityEditorDialogComponent implements OnInit {
   submitUpload(): void {
     const [file] = this.selectedUploadFiles();
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
-    if (!file || !cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!file || !cohortId || !service || this.uploadingResource()) return;
 
     this.uploadingResource.set(true);
     this.uploadError.set('');

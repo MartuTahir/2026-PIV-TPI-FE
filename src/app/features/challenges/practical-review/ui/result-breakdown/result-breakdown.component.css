@@ -136,6 +136,10 @@
   background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
 }
 
+.row.is-linked {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
 /* The outline of the row says how it did against its minimum: red under it, green over it. */
 .row[data-tone='danger'] td:first-child {
   box-shadow: inset 3px 0 0 var(--tpi-danger);

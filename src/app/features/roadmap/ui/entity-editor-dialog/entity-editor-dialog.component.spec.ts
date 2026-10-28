@@ -1,7 +1,12 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import {
@@ -45,6 +50,10 @@ const CHALLENGE_POOL: ChallengePoolCatalog = {
   },
 };
 
+const PUBLISHED_CONTENT = { id: 'content-1', title: 'Lectura propia' } as CourseContent;
+const publishContent = vi.fn(() => of(PUBLISHED_CONTENT));
+const publishHtml = vi.fn(() => of(PUBLISHED_CONTENT));
+
 describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;
@@ -75,10 +84,76 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   }
 
   beforeEach(() => {
+    publishContent.mockClear();
+    publishHtml.mockClear();
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: CourseContentService, useValue: { publish: publishContent } },
+        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+      ],
     });
+  });
+
+  it('publishes Markdown from an OWN unit without a Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', '');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Lectura propia');
+    component.setMaterialSource('html');
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Contenido propio');
+    fixture.detectChanges();
+
+    expect(component.htmlCanSave()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-button[disabled]'),
+    ).toBeNull();
+    component.saveHtmlEditor();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      expect.objectContaining({ type: 'FILE', title: 'Lectura propia' }),
+      undefined,
+    );
+  });
+
+  it('publishes HTML from an OWN unit without a Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', '');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Lectura propia');
+    component.setMaterialSource('html');
+    component.setRichContentSource('<p>Contenido propio</p>');
+    fixture.detectChanges();
+
+    expect(component.htmlCanSave()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-button[disabled]'),
+    ).toBeNull();
+    component.saveHtmlEditor();
+
+    expect(publishHtml).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'Lectura propia',
+      '<p>Contenido propio</p>',
+    );
   });
 
   it('keeps an existing material linked without rendering the removed picker', async () => {
@@ -1232,6 +1307,63 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
 
     expect(text()).not.toContain('El Motor dio de baja este desafío');
     expect(component.challengeOptions()[0].label).toBe('Desafío actual (no está en el catálogo)');
+  });
+});
+
+describe('EntityEditorDialogComponent — challenge handed back by the authoring flow', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** The node dialog as the course reopens it with a challenge just authored (still a draft). */
+  async function openWithDraft(pool: ChallengePoolCatalog): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Nodo de práctica');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'draft-1');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Práctica recién creada');
+    fixture.componentRef.setInput('initialDifficulty', 'BASIC');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectedOption(): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-option.selected');
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('lists the draft as the chosen challenge although the pool only holds published ones', async () => {
+    await openWithDraft({
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+
+    expect(component.challengeCatalog().status).toBe('ready');
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.challengePool.emptyTitle,
+    );
+  });
+
+  it('keeps the published challenges of the pool next to the draft', async () => {
+    await openWithDraft(CHALLENGE_POOL);
+
+    const ids = component.challengeCatalog().challenges.map(c => c.challengeId);
+    expect(ids[0]).toBe('draft-1');
+    expect(ids.length).toBe(
+      CHALLENGE_POOL.PRACTICAL.challenges.length + CHALLENGE_POOL.THEORETICAL.challenges.length + 1,
+    );
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
   });
 });
 

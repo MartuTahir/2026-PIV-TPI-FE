@@ -31,6 +31,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
@@ -169,6 +170,7 @@ function gitLinkErrorKey(error: unknown): string {
   styleUrl: './system-settings-page.component.css',
 })
 export class SystemSettingsPageComponent implements LeaveConfirmable {
+  protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly settingsService = inject(SystemSettingsService);
   private readonly globalGitService = inject(GlobalGitIntegrationService);
   private readonly route = inject(ActivatedRoute);
@@ -185,7 +187,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly parametersService = inject(ParametersService);
 
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isReadOnly = computed(() => !this.permissions.can('manageSystemSettings'));
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);

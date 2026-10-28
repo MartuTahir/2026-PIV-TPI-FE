@@ -201,10 +201,11 @@ export class AttemptFeedbackService {
       params: ref,
       stream: ({ params }) =>
         this.remember(
-          `counted:${params.courseId}:${params.nodeId}:${params.challengeId}`,
+          `counted:${params.courseId}:${params.studentId ?? 'me'}:${params.nodeId}:${params.challengeId}`,
           () =>
             this.http.get<NodeCountedAttempt>(
-              `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
+              `/engine-challenge/courses/${encode(params.courseId)}/students/` +
+                `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                 `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
             ),
           value => value.state === 'COUNTED',

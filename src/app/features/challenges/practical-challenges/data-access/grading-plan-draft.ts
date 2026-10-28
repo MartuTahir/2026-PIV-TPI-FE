@@ -269,6 +269,7 @@ export function countPlanChanges(base: GradingPlanDocument, draft: GradingPlanDo
     if (original.title !== section.title) changed++;
     if (original.content !== section.content) changed++;
   }
+  if ((base.promptInstructions ?? null) !== (draft.promptInstructions ?? null)) changed++;
   return changed + sections.size;
 }
 

@@ -63,7 +63,6 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
-  isSamePrompt,
   GradingPlanSimulationResponse,
   PlanSimulationCaseInput,
   adjustPlanWeights,
@@ -513,11 +512,19 @@ export class GradingPlanTabComponent {
     this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
       next: saved => {
         this.state.set(saved);
-        this.approveShownPrompts(saved);
         this.clearConflict();
         this.saving.set(false);
         this.serverIssues.set([]);
         this.rejectedAsWhole.set(false);
+        // A backend that does not know the teacher's rules ignores them and answers the plan it already
+        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+        const sent = draft.promptInstructions ?? null;
+        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+          this.draft.set(draft);
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+          options?.onSettled?.(false);
+          return;
+        }
         if (!options?.quietSuccess) {
           const active =
             !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
@@ -813,15 +820,32 @@ export class GradingPlanTabComponent {
   );
 
   /**
-   * The prompt review of the plan: shown while an AI item waits for approval, and only once every
-   * AI item on screen is the saved one, so what is read is what would be approved.
+   * The saved prompt of the plan, waiting for approval or already approved: shown only once every AI
+   * item on screen and the rules are the saved ones, so what is read is what would be (or was)
+   * approved. Anything else is the draft.
    */
   readonly showReview = computed(
     () =>
-      this.pendingItemIds().length > 0 &&
+      this.savedHasAi() &&
       this.reviewItems().length > 0 &&
-      this.reviewItems().every(item => this.matchesSaved(item)),
+      this.reviewItems().every(item => this.matchesSaved(item)) &&
+      (this.draft()?.promptInstructions ?? null) ===
+        (this.stored()?.candidate?.document.promptInstructions ?? null),
   );
+  /** The saved plan has criteria the AI grades, so it has a saved prompt: waiting for approval or approved. */
+  private readonly savedHasAi = computed(
+    () =>
+      this.stored()?.candidate?.document.items.some(item => item.source === 'NON_DETERMINISTIC') ??
+      false,
+  );
+  /** The prompt panel: the saved prompt to approve, or the draft while it is being written. */
+  readonly showPromptPanel = computed(() => this.showReview() || this.showDraftPreview());
+
+  /** An edit of the base rules of the prompt, made in the prompt itself. */
+  changePromptInstructions(text: string | null): void {
+    const draft = this.draft();
+    if (draft && !this.saving()) this.edit({ ...draft, promptInstructions: text });
+  }
 
   /** The prompts of the AI items, in the order of the plan. */
   readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
@@ -867,29 +891,6 @@ export class GradingPlanTabComponent {
       error: () => {
         this.draftLoading.set(false);
         this.draftFailed.set(true);
-      },
-    });
-  }
-
-  /**
-   * After a save that left prompts to approve: approves the ones identical to the prompt the teacher
-   * was reading, so saving and approving is one step. Any prompt that differs stays pending, to be
-   * read and approved by hand.
-   */
-  approveShownPrompts(saved: GradingPlanState): void {
-    const version = saved.candidate?.planVersionId;
-    const read = this.draftPrompts();
-    if (!version || saved.pendingPromptItemIds.length === 0 || read.length === 0) return;
-    this.service.prompts(this.challengeId(), version).subscribe({
-      next: entries => {
-        const seen = entries.filter(
-          entry =>
-            entry.prompt.approvalStatus !== 'APPROVED' &&
-            read.some(
-              shown => shown.itemId === entry.itemId && isSamePrompt(shown.prompt, entry.prompt),
-            ),
-        );
-        this.approvePrompts(seen);
       },
     });
   }
@@ -1023,7 +1024,10 @@ export class GradingPlanTabComponent {
     this.promptRequest?.unsubscribe();
     const version = stored?.candidate?.planVersionId;
     this.promptsFailed.set(false);
-    if (!version || (stored?.pendingPromptItemIds.length ?? 0) === 0) {
+    const hasAi = stored?.candidate?.document.items.some(
+      item => item.source === 'NON_DETERMINISTIC',
+    );
+    if (!version || !hasAi) {
       this.prompts.set([]);
       this.promptsLoading.set(false);
       return;

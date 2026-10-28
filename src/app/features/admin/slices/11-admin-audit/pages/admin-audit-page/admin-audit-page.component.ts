@@ -25,6 +25,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -99,11 +100,12 @@ export class AuditPdfJobError extends Error {
   imports: [
     AnnouncePaginationDirective,
     GenericSkeleton,
-    GenericCallout,
     GenericButton,
+    GenericCallout,
     GenericPagination,
     GenericTabs,
     GenericTitle,
+    ErrorStateComponent,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,

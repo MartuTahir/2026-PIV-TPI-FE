@@ -45,6 +45,8 @@ const fileAt = (path: string, content: string | null): RepositoryFile => ({
 describe('RepositoryFilePageComponent', () => {
   let fixture: ComponentFixture<RepositoryFilePageComponent>;
   let served: RepositoryFile;
+  let requestedSectionId: (() => string | undefined) | undefined;
+  let requestedIncludeSections: (() => boolean) | undefined;
 
   beforeEach(async () => {
     served = fileAt('docs/README.md', '# Hola\n\nUn *TP*.');
@@ -57,12 +59,20 @@ describe('RepositoryFilePageComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listContents: (): unknown => ({
-              error: () => undefined,
-              isLoading: () => false,
-              value: () => [REPOSITORY],
-              reload: () => undefined,
-            }),
+            listContents: (
+              _cohortId: () => string | undefined,
+              sectionId: () => string | undefined,
+              includeSections: () => boolean,
+            ): unknown => {
+              requestedSectionId = sectionId;
+              requestedIncludeSections = includeSections;
+              return {
+                error: () => undefined,
+                isLoading: () => false,
+                value: () => [REPOSITORY],
+                reload: () => undefined,
+              };
+            },
             repositoryFile: (): unknown => ({
               error: () => undefined,
               isLoading: () => false,
@@ -99,6 +109,14 @@ describe('RepositoryFilePageComponent', () => {
     const back = host('docs/README.md').querySelector('app-back-link a');
 
     expect(back?.getAttribute('href')).toBe('/courses/cohort-1/general');
+  });
+
+  it('queries course-level content without a section filter', () => {
+    fixture.componentRef.setInput('sectionId', undefined);
+    fixture.detectChanges();
+
+    expect(requestedSectionId?.()).toBeUndefined();
+    expect(requestedIncludeSections?.()).toBe(true);
   });
 
   it('shows code as text and says, like for a material, when it cannot show a file', () => {

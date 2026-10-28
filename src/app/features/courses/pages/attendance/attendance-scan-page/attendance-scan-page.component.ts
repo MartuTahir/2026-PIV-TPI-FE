@@ -7,10 +7,13 @@ import { GenericButton, GenericCallout, GenericCard, GenericSkeleton } from '@20
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { organizationLoginTree } from '../../../../../core/organization/organization-route.util';
+import { organizationSlugFromUrl } from '../../../../../core/organization/organization-slug.util';
 import {
   attendanceErrorCode,
   attendanceErrorMessage,
 } from '../../../data-access/attendance/attendance-errors';
+import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path';
 import { AttendanceClaim } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 
@@ -18,7 +21,7 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 export type ScanState =
   'claiming' | 'login' | 'loading' | 'confirm' | 'confirming' | 'registered' | 'expired' | 'error';
 
-/** Path of this page; it is also where the login sends the student back to, without the fragment. */
+/** Legacy, organization-less path of this page; QRs printed before the slug existed still open it. */
 export const ATTENDANCE_SCAN_PATH = '/attendance/scan';
 
 /** The QR carries the class and the token in the URL fragment: `#c=<classId>&t=<token>`. */
@@ -186,8 +189,18 @@ export class AttendanceScanPageComponent {
     return this.claim() !== undefined || this.state() === 'error';
   }
 
+  /**
+   * Sends the student to the login of the organization the scan belongs to and back to this page
+   * (without the fragment). The root `/login` would guess the organization from nothing.
+   */
   protected goToLogin(): void {
-    void this.router.navigate(['/login'], { queryParams: { returnUrl: ATTENDANCE_SCAN_PATH } });
+    const slug = attendanceScanSlug(
+      organizationSlugFromUrl(this.router.url),
+      this.tokenStore.organizationSlug(),
+    );
+    void this.router.navigateByUrl(
+      organizationLoginTree(this.router, attendanceScanPath(slug), slug),
+    );
   }
 
   protected switchAccount(): void {

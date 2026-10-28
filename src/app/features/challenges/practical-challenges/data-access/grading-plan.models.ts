@@ -66,6 +66,11 @@ export interface GradingPlanDocument {
   readonly passingThreshold: number;
   readonly items: readonly GradingPlanItem[];
   readonly instructionSections: readonly LlmGradingInstructionSection[];
+  /**
+   * Base rules of the AI prompt written by the teacher in place of the platform's; absent or null keeps
+   * the platform's.
+   */
+  readonly promptInstructions?: string | null;
 }
 
 /** An immutable version of the plan. */
@@ -165,27 +170,14 @@ export interface PlanPrompt {
   readonly approvedAt: string | null;
 }
 
-/**
- * Whether two prompts are the same text for the model: the rules it receives, the criterion and
- * guidance it is given and the schema it must answer with. Approving a saved prompt is only
- * the same decision as the one shown when every part matches.
- */
-export function isSamePrompt(
-  shown: Pick<PlanPrompt, 'systemInstructions' | 'inputJson' | 'outputSchemaJson'>,
-  saved: Pick<PlanPrompt, 'systemInstructions' | 'inputJson' | 'outputSchemaJson'>,
-): boolean {
-  return (
-    shown.systemInstructions === saved.systemInstructions &&
-    shown.inputJson === saved.inputJson &&
-    shown.outputSchemaJson === saved.outputSchemaJson
-  );
-}
-
 /** `GET /versions/{id}/prompts` entry. */
 export interface PlanPromptEntry {
   readonly planVersionId: string;
   readonly itemId: string;
   readonly prompt: PlanPrompt;
+  /** Only a draft preview carries them: the base rules in force (the part the teacher edits) and the platform's own. */
+  readonly editableInstructions?: string;
+  readonly defaultInstructions?: string;
 }
 
 /** A catalog criterion as much as the plan needs of it. */

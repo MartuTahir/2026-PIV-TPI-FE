@@ -228,7 +228,7 @@ const CATALOG_PAGE_SIZE = 100;
  * which `RoadmapCourseStatusComponent` does once for the whole page.
  */
 /** What the teacher leaves to make for a new reading: a file, or an HTML page. */
-export type ResourceTarget = 'file' | 'html';
+export type ResourceTarget = 'file' | 'html' | 'repository';
 
 @Component({
   selector: 'app-roadmap-section-nodes',
@@ -1451,8 +1451,12 @@ export class RoadmapSectionNodesComponent {
         }
       : edit.type === 'PRACTICAL'
         ? {
-            commands: ['/challenges', 'practical', 'edit', edit.challengeId],
-            queryParams: context,
+            // The challenge data first; from there the professor continues to its content.
+            commands: ['/challenges', edit.challengeId, 'edit'],
+            queryParams: {
+              ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+              ...context,
+            },
           }
         : {
             commands: ['/challenges', 'theoretical', 'authoring', edit.challengeId],
@@ -1480,6 +1484,17 @@ export class RoadmapSectionNodesComponent {
   addContent(): boolean {
     this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
     return true;
+  }
+
+  /**
+   * «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap: the repository is
+   * published for the course and comes back linked to a new reading, as a file does.
+   */
+  addRepository(): void {
+    this.ensureUnit(unit => {
+      this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+      this.leaveToAddResource({ title: '', description: '' }, 'repository');
+    });
   }
 
   /**
@@ -1730,6 +1745,8 @@ export class RoadmapSectionNodesComponent {
           nodeType: type,
           challengeId: challenge.id,
           challengeTitle: challenge.title,
+          // Checked above: the created challenge is not archived, whatever the node had before.
+          challengeUnavailable: false,
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });

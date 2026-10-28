@@ -236,8 +236,8 @@ function errorCode(error: unknown): string | undefined {
 
       @if (hasNoVisibleRoadmaps()) {
         <generic-empty-state
-          [title]="'courses.general.noRoadmapTitle' | t"
-          [description]="'courses.general.noRoadmapDescription' | t"
+          [title]="'courseEditor.noRoadmapTitle' | t"
+          [description]="'courseEditor.noRoadmapDescription' | t"
         />
       } @else if (isContentLoading()) {
         <div class="loading-state">
@@ -347,7 +347,7 @@ function errorCode(error: unknown): string | undefined {
       >
         <app-repository-selection-page
           [embedded]="true"
-          [sectionId]="target.id"
+          [sectionId]="target.linkedCourseSectionId ?? target.id"
           (finished)="onRepositoryFinished()"
         />
       </generic-drawer>
@@ -681,6 +681,7 @@ export class CohortGeneralPageComponent {
         description: '',
         orderIndex,
         ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+        ...(section.courseSectionId ? { linkedCourseSectionId: section.courseSectionId } : {}),
         isVisible: section.visible !== false,
         isActive: true,
         activeActivityCount: section.activities.length,
