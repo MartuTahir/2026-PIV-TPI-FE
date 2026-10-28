@@ -32,6 +32,8 @@ interface BadgesCatalogInternals {
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
   canSuggest: Signal<boolean>;
+  valueInvalid: Signal<boolean>;
+  valueError: Signal<string>;
   createSuggested: () => void;
   suggestedOutcome: Signal<{ tone: string; message: string } | null>;
   valueHint: Signal<string>;
@@ -834,6 +836,35 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(2);
       expect(comp.suggestedOutcome()?.tone).toBe('danger');
+    });
+
+    it('rejects a value beyond what the backend stores instead of sending it', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.changeReward('MIN_XP');
+      comp.name.set('Enorme');
+      comp.iconSel.set('generic_star');
+
+      comp.valueCriterion.set(1_000_000_000_000_000);
+      expect(comp.valueInvalid()).toBe(true);
+      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 1000000.');
+      expect(comp.formValid()).toBe(false);
+
+      comp.valueCriterion.set(1_000_000);
+      expect(comp.valueInvalid()).toBe(false);
+      expect(comp.formValid()).toBe(true);
+    });
+
+    it('rejects a decimal value and has a different limit for each reward', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.changeReward('LEVEL_REACHED');
+      comp.valueCriterion.set(1.5);
+      expect(comp.valueInvalid()).toBe(true);
+
+      comp.valueCriterion.set(1_001);
+      expect(comp.valueInvalid()).toBe(true);
+      comp.changeReward('MAX_STREAK');
+      comp.valueCriterion.set(1_001);
+      expect(comp.valueInvalid()).toBe(false);
     });
 
     it('says the unit of the value of each reward', async () => {

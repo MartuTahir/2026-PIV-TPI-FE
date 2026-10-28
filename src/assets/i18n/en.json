@@ -3578,6 +3578,7 @@
       },
       "rewardLabel": "What does it reward?",
       "rewardPick": "Pick what it rewards and what it asks for shows up here.",
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
       "repeatedRuleTitle": "A badge with this rule already exists",
       "repeatedRule": "«{{ name }}» already has this rule. If you create it anyway, students will receive both.",
       "reward": {

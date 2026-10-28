@@ -3578,6 +3578,7 @@
       },
       "rewardLabel": "O que premia?",
       "rewardPick": "Escolha o que premia e aqui aparece o que é pedido.",
+      "valueInvalid": "Informe um número inteiro entre 1 e {{ max }}.",
       "repeatedRuleTitle": "Já existe uma insígnia com esta regra",
       "repeatedRule": "«{{ name }}» já tem esta regra. Se você criá-la mesmo assim, os alunos receberão as duas.",
       "reward": {

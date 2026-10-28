@@ -132,6 +132,15 @@ const SUGGESTED_BADGES: {
   { key: 'streak60', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 60 },
   { key: 'streak90', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 90 },
 ];
+/**
+ * Highest value a teacher can put on each numeric criterion. The backend stores a 32-bit integer and
+ * answers 400 beyond it, which the form could only show as «invalid criterion, value or icon».
+ */
+const VALUE_MAX: Partial<Record<BadgeCriterion, number>> = {
+  MIN_XP: 1_000_000,
+  LEVEL_REACHED: 1_000,
+  MAX_STREAK: 3_650,
+};
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
@@ -619,6 +628,27 @@ export class BadgesCatalogPageComponent {
     return same ? this.i18n.t('badges.editor.repeatedRule', { name: same.name }) : '';
   });
 
+  /** Highest value the chosen criterion accepts, or null when it has no value. */
+  protected readonly valueMax = computed(() => {
+    const criterion = this.criterion();
+    return criterion ? (VALUE_MAX[criterion] ?? null) : null;
+  });
+
+  /** The value typed is not a whole number within the allowed range. */
+  protected readonly valueInvalid = computed(() => {
+    const value = this.valueCriterion();
+    const max = this.valueMax();
+    return value !== null && max !== null && (!Number.isInteger(value) || value > max);
+  });
+
+  /** Error text under the value field; empty while the value is fine. */
+  protected readonly valueError = computed(() => {
+    this.i18n.lang();
+    return this.valueInvalid()
+      ? this.i18n.t('badges.editor.valueInvalid', { max: this.valueMax() ?? '' })
+      : '';
+  });
+
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
     // Editing only changes the name, the description and the icon: the rule stays as it was.
@@ -626,6 +656,7 @@ export class BadgesCatalogPageComponent {
     if (this.type() === 'CROSS_CUTTING') {
       if (!this.criterion()) return false;
       if (this.needsValue() && !(this.valueCriterion() && this.valueCriterion()! > 0)) return false;
+      if (this.valueInvalid()) return false;
       if (this.needsNodeByCriterion() && !this.nodeId()) return false;
       return true;
     }

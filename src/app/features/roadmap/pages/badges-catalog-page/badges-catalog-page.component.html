@@ -124,8 +124,10 @@
                         type="number"
                         name="valor"
                         [min]="1"
+                        [max]="valueMax() ?? undefined"
                         [label]="'badges.catalog.value' | t"
                         [hint]="valueHint()"
+                        [error]="valueError()"
                         [value]="valueCriterion()?.toString() ?? ''"
                         (valueChange)="valueCriterion.set(toPositiveNumber($event))"
                       />
