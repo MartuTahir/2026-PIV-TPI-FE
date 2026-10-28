@@ -16,6 +16,10 @@ export interface MapRect {
 export interface LayoutRegionInput {
   /** Unit or subsection id; also the key of the region in {@link LayoutResult.regions}. */
   readonly id: string;
+  /** Parent region id, absent or null for a top-level region. */
+  readonly parentId?: string | null;
+  /** Zero-based nesting depth, when known by the caller. */
+  readonly depth?: number;
   /** Every node of the region, in display order: the summary is laid out from the full graph. */
   readonly nodeIds: readonly string[];
   /** Nodes shown by the current view; empty when collapsed. */
@@ -73,6 +77,10 @@ export interface LayoutInput {
 
 /** A placed region with the channels its relations use. */
 export interface RegionLayout extends MapRect {
+  /** Parent region id, or null for a top-level region. */
+  readonly parentId?: string | null;
+  /** Zero-based nesting depth derived from the hierarchy. */
+  readonly depth?: number;
   /**
    * Left edge of each card column, in world coordinates. Every band shares the same columns, so
    * there are at most {@link MAP_METRICS.maxColumns}; empty when the region shows no cards.

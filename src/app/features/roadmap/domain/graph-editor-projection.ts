@@ -309,10 +309,26 @@ export function editorCanvasUnitsOf<TTheme extends object, TNode>(
   nodes: ReadonlyMap<string, EditorNode>,
   themeOf: (biome: Biome | undefined) => TTheme,
   nodeOf: (node: EditorNode) => TNode,
-): ({ id: string; name: string; nodes: TNode[] } & TTheme)[] {
+): ({
+  id: string;
+  name: string;
+  parentId: string | null;
+  depth: number;
+  nodes: TNode[];
+} & TTheme)[] {
+  const hierarchy = new Map<string, { parentId: string | null; depth: number }>();
+  const visit = (items: readonly Section[], parentId: string | null, depth: number): void => {
+    for (const section of items) {
+      if (hierarchy.has(section.id)) continue;
+      hierarchy.set(section.id, { parentId, depth });
+      visit(section.subsections ?? [], section.id, depth + 1);
+    }
+  };
+  visit(sections, null, 0);
   return editorUnitsOf(sections).map(unit => ({
     id: unit.id,
     name: unit.name,
+    ...hierarchy.get(unit.id)!,
     ...themeOf(unit.biome),
     nodes: unit.nodeIds.flatMap(id => {
       const node = nodes.get(id);

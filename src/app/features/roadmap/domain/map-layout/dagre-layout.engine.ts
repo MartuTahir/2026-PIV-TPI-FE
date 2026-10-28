@@ -88,44 +88,121 @@ export class DagreLayoutEngine implements MapLayoutEngine {
       if (source && target && source !== target) links.push({ source, target, weight: 1 });
     }
 
-    const positions = packRegions(
-      input.regions.map(region => ({
-        id: region.id,
-        width: inner.get(region.id)!.width,
-        height: inner.get(region.id)!.height,
-      })),
-      links,
-      this.previous,
-      input.aspect ?? 1.6,
-    );
-    this.previous = new Map(positions);
+    // A malformed parent reference or cycle is treated as a root rather than losing a region.
+    const byId = new Map(input.regions.map(region => [region.id, region]));
+    const parentOf = new Map<string, string | null>();
+    for (const region of input.regions) {
+      let parent = region.parentId ?? null;
+      const seen = new Set([region.id]);
+      let cursor = parent;
+      while (cursor !== null) {
+        if (seen.has(cursor) || !byId.has(cursor)) {
+          parent = null;
+          break;
+        }
+        seen.add(cursor);
+        cursor = byId.get(cursor)?.parentId ?? null;
+      }
+      parentOf.set(region.id, parent);
+    }
+    const children = new Map<string | null, LayoutRegionInput[]>();
+    for (const region of input.regions) {
+      const parent = parentOf.get(region.id) ?? null;
+      children.set(parent, [...(children.get(parent) ?? []), region]);
+    }
+    const localPositions = new Map<string, { x: number; y: number }>();
+    const sizes = new Map<string, { width: number; height: number }>();
+    const packChildren = (parent: string | null): void => {
+      const siblings = children.get(parent) ?? [];
+      for (const child of siblings) packChildren(child.id);
+      const positions = packRegions(
+        siblings.map(child => ({ id: child.id, ...sizes.get(child.id)! })),
+        links,
+        this.previous,
+        input.aspect ?? 1.6,
+      );
+      for (const [id, position] of positions) localPositions.set(id, position);
+      if (parent === null) return;
+      const own = inner.get(parent)!;
+      if (!siblings.length) {
+        sizes.set(parent, { width: own.width, height: own.height });
+        return;
+      }
+      // Own cards precede nested frames; an empty parent needs only its header and padding.
+      const childTop = own.nodes.size
+        ? own.height + M.regionPadding
+        : M.regionHeader + M.regionPadding;
+      let right = 0;
+      let bottom = 0;
+      for (const child of siblings) {
+        const position = positions.get(child.id)!;
+        const size = sizes.get(child.id)!;
+        right = Math.max(right, position.x + size.width);
+        bottom = Math.max(bottom, position.y + size.height);
+        localPositions.set(child.id, {
+          x: position.x + M.regionPadding,
+          y: position.y + childTop,
+        });
+      }
+      sizes.set(parent, {
+        width: Math.max(own.width, right + 2 * M.regionPadding),
+        height: Math.max(own.height, childTop + bottom + M.regionPadding),
+      });
+    };
+    packChildren(null);
+    // Store sibling-relative positions, excluding parent padding, for stable repacking.
+    this.previous = new Map();
+    for (const [id, position] of localPositions) {
+      const parent = parentOf.get(id);
+      const own = parent ? inner.get(parent)! : null;
+      this.previous.set(
+        id,
+        parent && own
+          ? {
+              x: position.x - M.regionPadding,
+              y:
+                position.y -
+                (own.nodes.size ? own.height + M.regionPadding : M.regionHeader + M.regionPadding),
+            }
+          : position,
+      );
+    }
 
-    // Move each region and its cards to world coordinates, tracking the far edges of the map. They
-    // start at the margin, so a course without regions frames an empty box there.
     const regions = new Map<string, RegionLayout>();
     const nodes = new Map<string, NodeLayout>();
     let right: number = M.margin;
     let bottom: number = M.margin;
-    for (const region of input.regions) {
-      const box = inner.get(region.id)!;
-      const at = positions.get(region.id) ?? { x: 0, y: 0 };
-      const x = M.margin + at.x;
-      const y = M.margin + at.y;
-      regions.set(region.id, {
-        x,
-        y,
-        width: box.width,
-        height: box.height,
-        columnX: box.columnX.map(column => x + column),
-        laneY: box.laneY.map(lane => y + lane),
-        topLaneY: y + box.topLaneY,
-      });
-      right = Math.max(right, x + box.width);
-      bottom = Math.max(bottom, y + box.height);
-      for (const [id, node] of box.nodes) {
-        nodes.set(id, { ...node, x: x + node.x, y: y + node.y, regionId: region.id });
+    const place = (
+      parent: string | null,
+      originX: number,
+      originY: number,
+      depth: number,
+    ): void => {
+      for (const region of children.get(parent) ?? []) {
+        const box = inner.get(region.id)!;
+        const size = sizes.get(region.id)!;
+        const at = localPositions.get(region.id)!;
+        const x = originX + at.x;
+        const y = originY + at.y;
+        regions.set(region.id, {
+          x,
+          y,
+          ...size,
+          parentId: parent,
+          depth,
+          columnX: box.columnX.map(column => x + column),
+          laneY: box.laneY.map(lane => y + lane),
+          topLaneY: y + box.topLaneY,
+        });
+        right = Math.max(right, x + size.width);
+        bottom = Math.max(bottom, y + size.height);
+        for (const [id, node] of box.nodes) {
+          nodes.set(id, { ...node, x: x + node.x, y: y + node.y, regionId: region.id });
+        }
+        place(region.id, x, y, depth + 1);
       }
-    }
+    };
+    place(null, M.margin, M.margin, 0);
     return {
       regions,
       nodes,

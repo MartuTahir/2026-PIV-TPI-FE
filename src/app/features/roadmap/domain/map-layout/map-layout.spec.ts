@@ -752,3 +752,37 @@ describe('map layout contract', () => {
     expect(M.maxColumns).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('nested region layout', () => {
+  it('packs three levels and empty siblings within their parent without overlapping cards', () => {
+    const result = new DagreLayoutEngine().calculate({
+      regions: [
+        { id: 'unit', nodeIds: ['a'], shownIds: ['a'], collapsed: false },
+        { id: 'section', parentId: 'unit', nodeIds: ['b'], shownIds: ['b'], collapsed: false },
+        { id: 'empty', parentId: 'unit', nodeIds: [], shownIds: [], collapsed: false },
+        { id: 'nested', parentId: 'section', nodeIds: [], shownIds: [], collapsed: false },
+      ],
+      edges: [],
+      regionLinks: [],
+    });
+    const unit = result.regions.get('unit')!;
+    const section = result.regions.get('section')!;
+    const empty = result.regions.get('empty')!;
+    const nested = result.regions.get('nested')!;
+    const inside = (child: MapRect, parent: MapRect): boolean =>
+      child.x >= parent.x + M.regionPadding &&
+      child.y >= parent.y + M.regionHeader &&
+      child.x + child.width <= parent.x + parent.width - M.regionPadding &&
+      child.y + child.height <= parent.y + parent.height - M.regionPadding;
+    expect(inside(section, unit)).toBe(true);
+    expect(inside(empty, unit)).toBe(true);
+    expect(inside(nested, section)).toBe(true);
+    expect(overlaps(section, empty)).toBe(false);
+    expect(overlaps(result.nodes.get('a')!, section)).toBe(false);
+    expect(overlaps(result.nodes.get('b')!, nested)).toBe(false);
+    expect(empty.height).toBe(M.emptyRegionHeight);
+    expect(empty.width).toBe(M.minRegionWidth);
+    expect(nested.parentId).toBe('section');
+    expect(nested.depth).toBe(2);
+  });
+});
