@@ -28865,7 +28865,7 @@
       "title": "A correção não foi salva",
       "invalid": "Verifique este dado.",
       "saveFailed": "Não foi possível salvar as alterações. Verifique os dados e tente de novo.",
-      "pointsRange": "A pontuação tem que estar entre -{{ max }} e {{ max }}.",
+      "pointsRange": "A pontuação tem que estar entre 0 e {{ max }}.",
       "totalRange": "A nota total tem que estar entre 0 e {{ max }}."
     },
     "leave": {

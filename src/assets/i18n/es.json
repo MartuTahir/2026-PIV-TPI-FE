@@ -28881,7 +28881,7 @@
       "title": "No se guardó la corrección",
       "invalid": "Revisá este dato.",
       "saveFailed": "No pudimos guardar los cambios. Revisá los datos e intentá de nuevo.",
-      "pointsRange": "El puntaje tiene que estar entre -{{ max }} y {{ max }}.",
+      "pointsRange": "El puntaje tiene que estar entre 0 y {{ max }}.",
       "totalRange": "La nota total tiene que estar entre 0 y {{ max }}."
     },
     "leave": {

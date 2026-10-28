@@ -28881,7 +28881,7 @@
       "title": "The correction was not saved",
       "invalid": "Check this value.",
       "saveFailed": "We could not save the changes. Check the data and try again.",
-      "pointsRange": "Points must be between -{{ max }} and {{ max }}.",
+      "pointsRange": "Points must be between 0 and {{ max }}.",
       "totalRange": "The total grade must be between 0 and {{ max }}."
     },
     "leave": {

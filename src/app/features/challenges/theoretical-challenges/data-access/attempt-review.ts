@@ -58,13 +58,17 @@ const optionAt = (
     ? options[index]
     : t('theoretical.attempt.review.noChoice');
 
+/** A response value as text; a missing one is shown empty instead of as "undefined". */
+const shown = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 const matchingLines = (payload: MatchingPayload | null, response: unknown): ReviewAnswerLine[] => {
   const pairs = responseField(response, 'pairs');
   if (!Array.isArray(pairs)) {
     return [];
   }
   const chosen = new Map<string, string>(
-    pairs.map(pair => [String(responseField(pair, 'left')), String(responseField(pair, 'right'))]),
+    pairs.map(pair => [shown(responseField(pair, 'left')), shown(responseField(pair, 'right'))]),
   );
   const lefts = payload?.left ?? [...chosen.keys()];
   return lefts.flatMap(left => {
@@ -129,7 +133,7 @@ export const describeResponse = (
     case 'ORDERING': {
       const order = responseField(response, 'order');
       return Array.isArray(order)
-        ? order.map((item, index) => line(String(item), String(index + 1)))
+        ? order.map((item, index) => line(shown(item), String(index + 1)))
         : [];
     }
     case 'MATCHING':
@@ -226,7 +230,7 @@ export const describeCriterion = (
     case 'ORDERING': {
       const order = responseField(criterion, 'order');
       return Array.isArray(order)
-        ? order.map((item, index) => line(String(item), String(index + 1)))
+        ? order.map((item, index) => line(shown(item), String(index + 1)))
         : [];
     }
     case 'MATCHING':
@@ -234,7 +238,7 @@ export const describeCriterion = (
       const pairs = responseField(criterion, 'pairs');
       return Array.isArray(pairs)
         ? pairs.map(pair =>
-            line(String(responseField(pair, 'right')), String(responseField(pair, 'left'))),
+            line(shown(responseField(pair, 'right')), shown(responseField(pair, 'left'))),
           )
         : [];
     }
