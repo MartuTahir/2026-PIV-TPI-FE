@@ -72,8 +72,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           class="filter-from"
           type="date"
           [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
-          [value]="dateFrom() ?? ''"
-          [max]="dateTo() ?? ''"
+          [value]="from() ?? ''"
+          [max]="to() ?? ''"
           (valueChange)="onFromChange($event)"
         />
 
@@ -81,8 +81,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           class="filter-to"
           type="date"
           [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
-          [value]="dateTo() ?? ''"
-          [min]="dateFrom() ?? ''"
+          [value]="to() ?? ''"
+          [min]="from() ?? ''"
           [max]="today"
           (valueChange)="onToChange($event)"
         />
@@ -149,8 +149,8 @@ export class DomainsRankingPageComponent {
   readonly today = todayIsoDate();
   readonly defaultFrom = weekAgoIsoDate();
 
-  readonly dateFrom = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
-  readonly dateTo = computed(() => this.queryParamMap().get('to') ?? this.today);
+  readonly from = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
+  readonly to = computed(() => this.queryParamMap().get('to') ?? this.today);
   readonly searchTerm = signal<string>(this.queryParamMap().get('q') ?? '');
   readonly viewMode = computed<ViewMode>(() => {
     const v = this.queryParamMap().get('view');
@@ -159,8 +159,8 @@ export class DomainsRankingPageComponent {
 
   readonly filters = computed<ConsumptionFilters>(() => {
     return normalizeConsumptionFilters({
-      from: this.dateFrom(),
-      to: this.dateTo(),
+      from: this.from(),
+      to: this.to(),
       includeNonAi: false,
     });
   });
@@ -228,7 +228,7 @@ export class DomainsRankingPageComponent {
     if (val > this.today) {
       val = this.today;
     }
-    const currentTo = this.dateTo();
+    const currentTo = this.to();
     let newTo = currentTo;
     if (val > currentTo) {
       newTo = val;
@@ -252,7 +252,7 @@ export class DomainsRankingPageComponent {
     if (val > this.today) {
       val = this.today;
     }
-    const currentFrom = this.dateFrom();
+    const currentFrom = this.from();
     let newFrom = currentFrom;
     if (val < currentFrom) {
       newFrom = val;

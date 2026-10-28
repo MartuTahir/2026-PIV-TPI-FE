@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { CsvImportResult } from './csv-import.models';
@@ -156,6 +156,58 @@ describe('RosterUploadFacade', () => {
     expect(facade.csvError()).toBe(
       'Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.',
     );
+  });
+
+  it('clears only the CSV feedback, leaving the manual result untouched', () => {
+    facade.enrollManually('cohort-1', 'alumno@academia.utn.edu.ar').subscribe();
+    upload.csv = throwError(() => new RosterUploadError('El servicio no está respondiendo bien.'));
+    facade.importCsv('cohort-1', new File(['x'], 'padron.csv')).subscribe();
+
+    expect(facade.csvError()).not.toBe('');
+
+    facade.clearCsvMessages();
+
+    expect(facade.csvError()).toBe('');
+    expect(facade.csvSuccess()).toBe('');
+    expect(facade.csvSummary()).toBeNull();
+    expect(facade.manualSuccess()).toContain('alumno@academia.utn.edu.ar');
+    expect(facade.manualResult()).toEqual(manualResult());
+  });
+
+  it('ignores the answer of a request the page cancelled when the modal closed', () => {
+    const response = new Subject<CsvImportResult>();
+    upload.csv = response.asObservable();
+    const outcomes: unknown[] = [];
+
+    facade.importCsv('cohort-1', new File(['x'], 'padron.csv')).subscribe(outcome => {
+      outcomes.push(outcome);
+    });
+    facade.reset();
+    response.next(csvResult());
+    response.complete();
+
+    expect(facade.csvSummary()).toBeNull();
+    expect(facade.csvSuccess()).toBe('');
+    expect(facade.isCsvSubmitting()).toBe(false);
+    expect(outcomes).toEqual([null]);
+  });
+
+  it('ignores the answer of a manual request the page cancelled when the modal closed', () => {
+    const response = new Subject<ManualEnrollmentResult>();
+    upload.manual = response.asObservable();
+    const outcomes: unknown[] = [];
+
+    facade.enrollManually('cohort-1', 'alumno@academia.utn.edu.ar').subscribe(outcome => {
+      outcomes.push(outcome);
+    });
+    facade.reset();
+    response.next(manualResult());
+    response.complete();
+
+    expect(facade.manualResult()).toBeNull();
+    expect(facade.manualSuccess()).toBe('');
+    expect(facade.isManualSubmitting()).toBe(false);
+    expect(outcomes).toEqual([null]);
   });
 
   it('returns both channels to idle so a reopened modal starts clean', () => {

@@ -1,5 +1,13 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
@@ -1255,7 +1263,7 @@ export class CohortParticipantsPageComponent {
       .enrollManually(this.effectiveCohortId(), email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
+        if (outcome) this.onUploadCompleted(outcome);
       });
   }
 
@@ -1265,11 +1273,13 @@ export class CohortParticipantsPageComponent {
       .importCsv(this.effectiveCohortId(), file)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
-        if (outcome && !this.destroyRef.destroyed) this.onUploadCompleted(outcome);
+        if (outcome) this.onUploadCompleted(outcome);
       });
   }
 
+  /** Closes the import modal, resetting the upload state first. */
   closeImportModal(): void {
+    this.upload.reset();
     this.isImportModalOpen.set(false);
   }
 

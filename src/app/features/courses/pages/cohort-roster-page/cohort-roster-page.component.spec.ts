@@ -361,6 +361,35 @@ describe('CohortRosterPageComponent', () => {
     expect(facade.reloadCalled).toBe(true);
   });
 
+  it('clears the CSV feedback when the modal reports a new file', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.csvSuccess.set('Se procesaron 4 filas.');
+    component.upload.csvError.set('El servicio no está respondiendo bien.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('fileChanged', undefined);
+
+    expect(component.upload.csvSuccess()).toBe('');
+    expect(component.upload.csvError()).toBe('');
+    expect(component.upload.csvSummary()).toBeNull();
+  });
+
+  it('resets the upload state when the modal is cancelled', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.manualSuccess.set('alumno@academia.utn.edu.ar se agregó al padrón.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('cancelled', undefined);
+    fixture.detectChanges();
+
+    expect(component.isUploadModalOpen()).toBe(false);
+    expect(component.upload.manualSuccess()).toBe('');
+  });
+
   it('exports the full roster as a CSV file when "Exportar" is clicked', () => {
     fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))

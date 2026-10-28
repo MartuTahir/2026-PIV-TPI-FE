@@ -190,6 +190,31 @@ describe('RosterUploadModalComponent', () => {
     expect(component.fileError()).toBe('');
   });
 
+  it('emits fileChanged when a validated CSV file is accepted', () => {
+    let emitted = false;
+    component.fileChanged.subscribe(() => {
+      emitted = true;
+    });
+
+    component.acceptFile(csvFile('padron.csv', 2048));
+
+    expect(emitted).toBe(true);
+    expect(component.selectedFile()?.name).toBe('padron.csv');
+  });
+
+  it('emits fileChanged even for a rejected file, so the page drops stale feedback', () => {
+    let emitted = false;
+    component.fileChanged.subscribe(() => {
+      emitted = true;
+    });
+
+    component.acceptFile(new File(['x'], 'padron.txt'));
+
+    expect(emitted).toBe(true);
+    expect(component.selectedFile()).toBeNull();
+    expect(component.fileError()).toContain('.csv');
+  });
+
   it('marks the dropzone as dragging and cancels the browser default on dragover', () => {
     const dropzone = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dropzone');
 
@@ -254,12 +279,10 @@ describe('RosterUploadModalComponent', () => {
   });
 
   it('renders the CSV confirmation and summary the page reported', () => {
-    fixture.componentRef.setInput('csvSuccess', 'Se procesaron 4 filas y se agregaron 3 alumnos.');
     fixture.componentRef.setInput('csvSummary', csvResult());
     fixture.detectChanges();
 
-    expect(text()).toContain('Archivo procesado');
-    expect(text()).toContain('Se procesaron 4 filas y se agregaron 3 alumnos.');
+    expect(text()).toContain('Resultado de la importación');
     expect(fixture.debugElement.query(By.css('app-csv-import-summary'))).not.toBeNull();
   });
 

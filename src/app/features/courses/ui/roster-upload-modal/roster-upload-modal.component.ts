@@ -22,8 +22,6 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { RosterUploadFacade } from '../../data-access/roster-upload.facade';
-
 import {
   CSV_FILE_EXTENSION,
   CSV_MAX_SIZE_BYTES,
@@ -287,7 +285,6 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
 })
 export class RosterUploadModalComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly upload = inject(RosterUploadFacade);
 
   /**
    * Whether the professor may write in this cohort.
@@ -450,7 +447,6 @@ export class RosterUploadModalComponent {
   acceptFile(file: File): void {
     this.fileError.set('');
     this.csvBlocked.set(false);
-    this.upload.clearCsvMessages();
     this.fileChanged.emit();
 
     if (!file.name.toLowerCase().endsWith(CSV_FILE_EXTENSION)) {
