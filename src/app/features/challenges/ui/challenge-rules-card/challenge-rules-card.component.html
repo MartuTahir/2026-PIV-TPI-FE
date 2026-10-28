@@ -6,7 +6,7 @@
     <span class="meta" id="based" hidden></span>
   </div>
   <div class="grid2">
-    <div class="field">
+    <div class="field field-grading">
       <div class="lbl">
         {{ 'challengeCreate.rules.gradingLabel' | t }}
         <app-field-help id="gradingHelp" placement="right" field="gradingMode" />
@@ -27,7 +27,7 @@
       }
     </div>
 
-    <div class="field">
+    <div class="field field-rounding">
       <div class="lbl">
         {{ 'challengeCreate.rules.roundingLabel' | t }}
         <app-field-help placement="right" field="scoreRounding" />
@@ -145,21 +145,49 @@
       }
     </div>
 
-    <div class="field">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.timeLimitLabel' | t }}
-        <app-field-help placement="right" field="timeLimitMinutes" />
-      </div>
-      @if (timeLimitChoices()) {
-        <generic-select
-          [label]="'challengeCreate.rules.timeLimitLabel' | t"
-          [labelHidden]="true"
-          [options]="timeLimitOptions()"
-          [value]="timeLimit() === null ? '' : '' + timeLimit()"
-          [disabled]="disabled()"
-          (valueChange)="setTimeLimitChoice($event)"
-        />
+    <div class="field field-time">
+      @if (timeLimitMax()) {
+        <!-- The switch is the field's label: off is no limit. On: hours and minutes, combined. -->
+        <div class="lbl">
+          <generic-switch
+            [label]="'challengeCreate.rules.timeLimitLabel' | t"
+            [disabled]="disabled()"
+            [checked]="timeLimit() !== null"
+            (checkedChange)="setTimeLimitOn($event)"
+          />
+          <app-field-help placement="right" field="timeLimitMinutes" />
+        </div>
+        <div class="time-parts" [class.is-off]="timeLimit() === null">
+          <generic-select
+            [label]="'challengeCreate.rules.timeHours' | t"
+            [labelHidden]="true"
+            [options]="timeHourOptions()"
+            [value]="'' + timeHours()"
+            [disabled]="disabled() || timeLimit() === null"
+            (valueChange)="setTimeHours($event)"
+          />
+          <generic-select
+            [label]="'challengeCreate.rules.timeMinutes' | t"
+            [labelHidden]="true"
+            [options]="timeMinuteOptions()"
+            [value]="'' + timeMinutes()"
+            [disabled]="disabled() || timeLimit() === null"
+            (valueChange)="setTimeMinutes($event)"
+          />
+        </div>
+        <!-- One line kept for it, so the row never moves: the cap, or why zero cannot be. -->
+        <p class="time-note" [class.is-error]="timeLimit() === 0" role="status">
+          @if (timeLimit() === 0) {
+            {{ 'challengeCreate.rules.timeLimitZero' | t }}
+          } @else {
+            {{ 'challengeCreate.rules.timeLimitMax' | t: timeMaxParams() }}
+          }
+        </p>
       } @else {
+        <div class="lbl">
+          {{ 'challengeCreate.rules.timeLimitLabel' | t }}
+          <app-field-help placement="right" field="timeLimitMinutes" />
+        </div>
         <app-number-stepper
           [label]="'challengeCreate.rules.timeLimitLabel' | t"
           [min]="1"

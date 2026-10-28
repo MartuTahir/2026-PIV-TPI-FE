@@ -14,7 +14,9 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
 2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
    item picker. Skipped for an existing challenge: its rules are already set.
 3. **En el curso**: availability window, lives, mandatory, visible once published and
-   the prerequisites (none means «after the previous node of the unit»).
+   the prerequisites (none means «after the previous node of the unit»). The window is
+   a switch: off (the default) sends no dates, so the node is open from its creation;
+   the dates stay on screen, dimmed, while it is off.
 4. **Revisión**: a summary per step with a way back to each, and one action.
 
 Every value is asked once and has one owner. The Motor keeps the challenge's rules
@@ -30,6 +32,14 @@ The authoring context carries `nodeId` and `publishVisible`; on the way back the
 course page does not reopen the drawer: it reports the challenge and, when it is
 published and the teacher asked for it, makes the node visible. An existing
 challenge skips the content step and goes straight back to the course.
+
+**Pending in the roadmap: lives per node.** The page offers «No consume vida»,
+«Consume vida» or «Recupera vida», and for the last two how many lives (1 to 5),
+warning above 3, the most a student holds (PAR-12). The roadmap keeps only
+`livesPolicy` (`STANDARD`, `RECOVERY`, `LLM`): «Consume» saves `STANDARD`,
+«Recupera» saves `RECOVERY`, and «No consume» saves `STANDARD` too, while the
+amount is not sent. The roadmap needs a «no life» policy and an amount field before
+the page can save them (`LivesMode` in the page says the same).
 
 The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
 still picks an existing challenge and edits the linked one. The challenge editor

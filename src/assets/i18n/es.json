@@ -28008,7 +28008,12 @@
       "aiGroupLabel": "Dónde se usa la IA",
       "gradingLockedTheoretical": "En los desafíos teóricos la forma de corrección no se elige.",
       "retriesLabel": "Reintentos",
-      "timeLimitOption": "{{ count }} min"
+      "timeHours": "Horas",
+      "timeMinutes": "Minutos",
+      "timeHoursOption": "{{ count }} h",
+      "timeMinutesOption": "{{ count }} min",
+      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeLimitZero": "El tiempo no puede ser 0: elegí al menos 1 minuto."
     },
     "ui": {
       "difficultyCarousel": {
@@ -28922,7 +28927,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Mientras armás el contenido queda oculto. Se muestra cuando lo publiques, si dejás esto marcado.",
+      "visibleHint": "Queda oculto mientras armás el contenido y se muestra al publicarlo.",
       "visibleHintExisting": "Si lo desmarcás, el desafío queda oculto hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -28937,7 +28942,17 @@
       "ruleAfterPrevious": "Sin prerrequisitos: se desbloquea al completar el anterior de su unidad.",
       "kindChallenge": "Desafío",
       "kindUnit": "Unidad",
-      "fromPast": "No puede abrir antes de ahora: elegí este momento o uno posterior."
+      "fromPast": "No puede abrir antes de ahora: elegí este momento o uno posterior.",
+      "windowSwitch": "Definir fechas de disponibilidad",
+      "windowOff": "Sin fechas: el nodo queda disponible desde que se crea.",
+      "livesNone": "No consume vida",
+      "livesConsume": "Consume vida",
+      "livesRecover": "Recupera vida",
+      "livesOne": "{{ count }} vida",
+      "livesMany": "{{ count }} vidas",
+      "livesToTake": "Vidas que descuenta",
+      "livesToRecover": "Vidas que recupera",
+      "livesWarning": "Algunos alumnos pueden no tener las vidas necesarias."
     },
     "review": {
       "name": "Nombre",
@@ -28991,12 +29006,19 @@
       "unlockUnit": "Se desbloquea al completar la unidad",
       "unlockUnits": "Se desbloquea al completar las unidades",
       "unlockAnyUnit": "Se desbloquea al completar alguna de las unidades",
-      "coinsUnit": "monedas"
+      "coinsUnit": "monedas",
+      "window": "Disponible",
+      "alwaysOpen": "Desde que se crea, sin fecha de cierre",
+      "livesConsumeOne": "Consume {{ count }} vida",
+      "livesConsumeMany": "Consume {{ count }} vidas",
+      "livesRecoverOne": "Recupera {{ count }} vida",
+      "livesRecoverMany": "Recupera {{ count }} vidas"
     },
     "actions": {
       "addToCourse": "Agregar al curso",
       "createTheoretical": "Guardar y armar las preguntas",
-      "createPractical": "Guardar y armar el enunciado"
+      "createPractical": "Guardar y armar el enunciado",
+      "back": "Atrás"
     },
     "errors": {
       "saveTitle": "No se pudo guardar",

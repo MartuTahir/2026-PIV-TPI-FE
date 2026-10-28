@@ -100,8 +100,35 @@ export class ChallengeRulesCardComponent {
    * choices passes them; without them the attempts stepper stays.
    */
   readonly retryChoices = input<readonly number[] | null>(null);
-  /** Minutes per attempt to choose from, plus «no limit», instead of typing them. */
-  readonly timeLimitChoices = input<readonly number[] | null>(null);
+  /**
+   * Most minutes per attempt. A page that sets it shows the time as a switch (off: no limit) and,
+   * on, hours and minutes to combine up to this; without it the minutes stepper stays.
+   */
+  readonly timeLimitMax = input<number | null>(null);
+  /** Minutes the switch gives back when it is turned on again. */
+  private lastTimeLimit = 30;
+  readonly timeHours = computed(() => Math.floor((this.timeLimit() ?? 0) / 60));
+  readonly timeMinutes = computed(() => (this.timeLimit() ?? 0) % 60);
+  readonly timeHourOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const hours = Math.floor((this.timeLimitMax() ?? 0) / 60);
+    return Array.from({ length: hours + 1 }, (_, count) => ({
+      value: String(count),
+      label: this.i18n.t('challengeCreate.rules.timeHoursOption', { count }),
+    }));
+  });
+  readonly timeMinuteOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return Array.from({ length: 60 }, (_, count) => ({
+      value: String(count),
+      label: this.i18n.t('challengeCreate.rules.timeMinutesOption', { count }),
+    }));
+  });
+  /** The cap in hours and minutes, for the note under the time. */
+  readonly timeMaxParams = computed(() => {
+    const max = this.timeLimitMax() ?? 0;
+    return { hours: Math.floor(max / 60), minutes: max % 60 };
+  });
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
@@ -277,30 +304,34 @@ export class ChallengeRulesCardComponent {
       .map(value => ({ value: String(value), label: String(value) }));
   });
 
-  /** «No limit» and the minute choices, plus the value already held when it is not one of them. */
-  readonly timeLimitOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const current = this.timeLimit();
-    const minutes = [
-      ...new Set([...(this.timeLimitChoices() ?? []), ...(current ? [current] : [])]),
-    ]
-      .sort((a, b) => a - b)
-      .map(value => ({
-        value: String(value),
-        label: this.i18n.t('challengeCreate.rules.timeLimitOption', { count: value }),
-      }));
-    return [
-      { value: '', label: this.i18n.t('challengeCreate.rules.timeLimitPlaceholder') },
-      ...minutes,
-    ];
-  });
-
   setRetries(value: string): void {
     if (/^\d+$/.test(value)) this.retries.set(value);
   }
 
-  setTimeLimitChoice(value: string): void {
-    this.updateTimeLimit(value === '' ? null : Number(value));
+  /** The time switch: off is no limit; on gives back the time last set, or half an hour. */
+  setTimeLimitOn(on: boolean): void {
+    if (!on) {
+      // A zero is not worth giving back: the switch then returns to the time before it.
+      const current = this.timeLimit();
+      if (current) this.lastTimeLimit = current;
+      this.updateTimeLimit(null);
+      return;
+    }
+    this.updateTimeLimit(Math.min(this.lastTimeLimit, this.timeLimitMax() ?? Infinity));
+  }
+
+  setTimeHours(value: string): void {
+    this.setTimeParts(Number(value), this.timeMinutes());
+  }
+
+  setTimeMinutes(value: string): void {
+    this.setTimeParts(this.timeHours(), Number(value));
+  }
+
+  /** Hours and minutes back into minutes, within the maximum. Zero stays, flagged as an error. */
+  private setTimeParts(hours: number, minutes: number): void {
+    if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return;
+    this.updateTimeLimit(Math.min(hours * 60 + minutes, this.timeLimitMax() ?? Infinity));
   }
 
   /** One AI use switched on or off; the other keeps its state. */

@@ -266,6 +266,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto.allowedRetries).toBeUndefined();
     expect(dto.timeLimitMinutes).toBeUndefined();
     expect(dto.allowedItemEffects).toBeUndefined();
+    // Without the dates switch on, the node is open from its creation: no window is sent.
+    expect(dto.availableFrom).toBeUndefined();
+    expect(dto.availableUntil).toBeUndefined();
     // The roadmap creates nodes available whatever the body says: the page hides it right after.
     expect(store.updateAvailability).toHaveBeenCalledWith(
       'node-1',
@@ -372,7 +375,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('offers none to three retries and the XP of each difficulty up to 1000', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitChoices).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+    expect(page.timeLimitMax).toBe(599);
 
     page.form.difficulty.set('BASIC');
     expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
@@ -451,6 +454,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const labels = (): string[] => page.reviewNode().map(item => item.label);
 
     expect(labels()).toContain('Se desbloquea');
+    // Without dates it says it is always open; with them, from and until on their own.
+    expect(labels()).toContain('Disponible');
+    page.hasWindow.set(true);
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
 
     page.prerequisiteIds.set(['node-a', 'node-b', 'unit-c']);
@@ -488,12 +494,55 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('does not let the node open before the page was opened, to the minute', () => {
+    page.hasWindow.set(true);
     expect(page.fromError()).toBe('');
 
     page.availableFrom.set('2000-01-01T00:00');
 
     expect(page.fromError()).not.toBe('');
     expect(page.courseStepValid()).toBe(false);
+  });
+
+  it('checks the dates only while they are switched on', () => {
+    page.availableFrom.set('2000-01-01T00:00');
+
+    expect(page.courseStepValid()).toBe(true);
+    page.hasWindow.set(true);
+    expect(page.courseStepValid()).toBe(false);
+  });
+
+  it('saves the lives policy the roadmap keeps and warns past the lives a student holds', () => {
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    page.setLivesMode('RECOVERY');
+    page.setLivesAmount('3');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.livesWarning()).toBe(false);
+
+    page.setLivesAmount('4');
+    expect(page.livesWarning()).toBe(true);
+    page.setLivesAmount('9');
+    expect(page.livesAmount()).toBe(4);
+
+    // «No life» has no value in the roadmap yet: the node keeps the standard policy.
+    page.setLivesMode('NONE');
+    expect(page.livesPolicy()).toBe('STANDARD');
+    expect(page.livesWarning()).toBe(false);
+  });
+
+  it('goes back a step, skipping the rules of an existing challenge', () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.next();
+    expect(page.step()).toBe('course');
+
+    page.back();
+
+    expect(page.step()).toBe('challenge');
+  });
+
+  it('opens the description as rich text', () => {
+    expect(page.form.descriptionMode()).toBe('rich');
   });
 
   it('asks before leaving once something was typed', () => {

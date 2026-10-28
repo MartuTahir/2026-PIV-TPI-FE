@@ -28008,7 +28008,12 @@
       "aiGroupLabel": "Where AI is used",
       "gradingLockedTheoretical": "Theory challenges do not choose their grading method.",
       "retriesLabel": "Retries",
-      "timeLimitOption": "{{ count }} min"
+      "timeHours": "Hours",
+      "timeMinutes": "Minutes",
+      "timeHoursOption": "{{ count }} h",
+      "timeMinutesOption": "{{ count }} min",
+      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {
       "difficultyCarousel": {
@@ -28922,7 +28927,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "It stays hidden while you write its content. It shows once you publish it, if this stays checked.",
+      "visibleHint": "Hidden while you write the content, shown once you publish it.",
       "visibleHintExisting": "Unchecked, the challenge stays hidden until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -28937,7 +28942,17 @@
       "ruleAfterPrevious": "No prerequisites: it unlocks when the previous one of its unit is completed.",
       "kindChallenge": "Challenge",
       "kindUnit": "Unit",
-      "fromPast": "It cannot open before now: choose this moment or a later one."
+      "fromPast": "It cannot open before now: choose this moment or a later one.",
+      "windowSwitch": "Set availability dates",
+      "windowOff": "No dates: the node is available from the moment it is created.",
+      "livesNone": "Takes no life",
+      "livesConsume": "Takes lives",
+      "livesRecover": "Gives lives back",
+      "livesOne": "{{ count }} life",
+      "livesMany": "{{ count }} lives",
+      "livesToTake": "Lives it takes",
+      "livesToRecover": "Lives it gives back",
+      "livesWarning": "Some students may not have the lives it needs."
     },
     "review": {
       "name": "Name",
@@ -28991,12 +29006,19 @@
       "unlockUnit": "Unlocks when completing the unit",
       "unlockUnits": "Unlocks when completing the units",
       "unlockAnyUnit": "Unlocks when completing any of the units",
-      "coinsUnit": "coins"
+      "coinsUnit": "coins",
+      "window": "Available",
+      "alwaysOpen": "From its creation, with no closing date",
+      "livesConsumeOne": "Takes {{ count }} life",
+      "livesConsumeMany": "Takes {{ count }} lives",
+      "livesRecoverOne": "Gives back {{ count }} life",
+      "livesRecoverMany": "Gives back {{ count }} lives"
     },
     "actions": {
       "addToCourse": "Add to the course",
       "createTheoretical": "Save and write the questions",
-      "createPractical": "Save and write the statement"
+      "createPractical": "Save and write the statement",
+      "back": "Back"
     },
     "errors": {
       "saveTitle": "It could not be saved",

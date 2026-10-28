@@ -204,9 +204,15 @@
             @case ('rules') {
               <!-- The store items on the left, switched on or off on top; the rules on the right. -->
               <div class="cn-grid cn-grid-items">
+                <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
                 <generic-section-card
                   [title]="'entityEditor.allowedItems' | t"
-                  [description]="'entityEditor.allowedItemsHint' | t"
+                  [description]="
+                    (form.settings().itemsAllowed
+                      ? 'entityEditor.allowedItemsHint'
+                      : 'challengeNodeCreate.items.offHint'
+                    ) | t
+                  "
                   [headingLevel]="3"
                   fill
                   stack
@@ -221,18 +227,16 @@
                         (valueChange)="setItemsAllowed($event)"
                       />
                     </div>
-                    @if (form.settings().itemsAllowed) {
-                      <app-allowed-items-picker
-                        [fill]="true"
-                        [showEffect]="false"
-                        [templates]="itemTemplates()"
-                        [offers]="itemOffers()"
-                        [selected]="itemEffects()"
-                        (selectedChange)="setItemEffects($event)"
-                      />
-                    } @else {
-                      <p class="cn-items-off">{{ 'challengeNodeCreate.items.offHint' | t }}</p>
-                    }
+                    <app-allowed-items-picker
+                      [class.is-off]="!form.settings().itemsAllowed"
+                      [attr.inert]="form.settings().itemsAllowed ? null : ''"
+                      [fill]="true"
+                      [showEffect]="false"
+                      [templates]="itemTemplates()"
+                      [offers]="itemOffers()"
+                      [selected]="itemEffects()"
+                      (selectedChange)="setItemEffects($event)"
+                    />
                   </div>
                 </generic-section-card>
                 <div class="create-page cn-cards">
@@ -243,7 +247,7 @@
                       [(retries)]="form.retries"
                       [context]="rulesContext()"
                       [retryChoices]="retryChoices()"
-                      [timeLimitChoices]="timeLimitChoices"
+                      [timeLimitMax]="timeLimitMax"
                       [itemsField]="false"
                       [aiSwitches]="true"
                       [type]="form.type()"
@@ -266,21 +270,34 @@
             @case ('course') {
               <div class="cn-grid cn-grid-even">
                 <!-- Fills the row: on a wide screen the prerequisites card is the taller one. -->
+                <!-- The description says what the dates switch means in its current state. -->
                 <generic-section-card
                   [title]="'challengeNodeCreate.course.availabilityTitle' | t"
-                  [description]="'entityEditor.windowHint' | t"
+                  [description]="
+                    (hasWindow()
+                      ? 'entityEditor.windowHint'
+                      : 'challengeNodeCreate.course.windowOff'
+                    ) | t
+                  "
                   [headingLevel]="3"
                   fill
                 >
-                  <div class="cn-stack">
-                    <div class="cn-pair">
+                  <div class="cn-stack cn-course">
+                    <!-- Off: open from creation. The dates stay in place, dimmed, while off. -->
+                    <generic-switch
+                      [label]="'challengeNodeCreate.course.windowSwitch' | t"
+                      [disabled]="saving()"
+                      [checked]="hasWindow()"
+                      (checkedChange)="hasWindow.set($event)"
+                    />
+                    <div class="cn-pair" [class.is-off]="!hasWindow()">
                       <generic-date-time-field
                         [label]="'entityEditor.availableFrom' | t"
                         [dateLabel]="'entityEditor.date' | t"
                         [min]="openedAt"
                         [max]="availableUntil()"
                         [error]="fromError()"
-                        [disabled]="saving()"
+                        [disabled]="saving() || !hasWindow()"
                         [(value)]="availableFrom"
                       />
                       <generic-date-time-field
@@ -288,20 +305,48 @@
                         [dateLabel]="'entityEditor.date' | t"
                         [min]="availableFrom()"
                         [error]="windowError()"
-                        [disabled]="saving()"
+                        [disabled]="saving() || !hasWindow()"
                         [(value)]="availableUntil"
                       />
                     </div>
                     <div class="cn-field">
-                      <span class="cn-field-label" aria-hidden="true">
-                        {{ 'entityEditor.sections.lives' | t }}
-                      </span>
-                      <generic-segmented
-                        [label]="'entityEditor.livesPolicy' | t"
-                        [options]="livesOptions()"
-                        [value]="livesPolicy()"
-                        (valueChange)="setLivesPolicy($event)"
-                      />
+                      <!-- The warning shares the label's line, so it never adds a row. -->
+                      <div class="cn-field-head">
+                        <span class="cn-field-label" aria-hidden="true">
+                          {{ 'entityEditor.sections.lives' | t }}
+                        </span>
+                        @if (livesWarning()) {
+                          <p class="cn-lives-warn" role="status">
+                            <generic-status-icon tone="warning" aria-hidden="true" />
+                            {{ 'challengeNodeCreate.course.livesWarning' | t }}
+                          </p>
+                        }
+                      </div>
+                      <div class="cn-lives">
+                        <generic-select
+                          [label]="'entityEditor.livesPolicy' | t"
+                          [labelHidden]="true"
+                          [options]="livesModeOptions()"
+                          [value]="livesMode()"
+                          [disabled]="saving()"
+                          (valueChange)="setLivesMode($event)"
+                        />
+                        @if (livesMode() !== 'NONE') {
+                          <generic-select
+                            [label]="
+                              (livesMode() === 'RECOVERY'
+                                ? 'challengeNodeCreate.course.livesToRecover'
+                                : 'challengeNodeCreate.course.livesToTake'
+                              ) | t
+                            "
+                            [labelHidden]="true"
+                            [options]="livesAmountOptions()"
+                            [value]="'' + livesAmount()"
+                            [disabled]="saving()"
+                            (valueChange)="setLivesAmount($event)"
+                          />
+                        }
+                      </div>
                     </div>
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
@@ -557,8 +602,18 @@
         </section>
 
         <footer class="cn-actions">
-          <!-- Going back is the step numbers above: the bar only cancels or goes on. -->
-          <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
+          <!-- Back on the far left (from the second step); cancel and go on on the right. -->
+          @if (stepIndex() > 0) {
+            <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
+              {{ 'challengeNodeCreate.actions.back' | t }}
+            </generic-button>
+          }
+          <generic-button
+            class="cn-cancel"
+            variant="ghost"
+            [disabled]="saving()"
+            (click)="cancel()"
+          >
             {{ 'common.actions.cancel' | t }}
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->

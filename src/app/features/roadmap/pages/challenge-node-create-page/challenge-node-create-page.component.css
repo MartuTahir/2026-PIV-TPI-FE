@@ -61,6 +61,23 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .
   }
 }
 
+/* The first row of rules here: the time per attempt, then the rounding, then how it is graded. */
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field {
+  order: 1;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time {
+  order: -3;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-rounding {
+  order: -2;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-grading {
+  order: -1;
+}
+
 /* The step takes the height the window leaves, so the bar sits at the same place on every step;
    the cards keep the height of their content above it. */
 app-challenge-node-create-page .cn-wizard {
@@ -210,6 +227,12 @@ app-challenge-node-create-page .create-page.cn-cards app-challenge-definition-ca
   grid-column: 1 / -1;
 }
 
+/* The description is a short summary here (the content comes in the last step): three lines, a
+   fixed height, so typing in it never moves the card or the bar under it. */
+app-challenge-node-create-page .create-page.cn-cards app-challenge-definition-card .rt-doc {
+  height: 4.5rem;
+}
+
 /* Two panels side by side while there is room, as tall as their content: only the bar goes down. */
 app-challenge-node-create-page .cn-grid {
   display: grid;
@@ -224,10 +247,9 @@ app-challenge-node-create-page .cn-grid-items {
   grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
 }
 
-/* With items off, the card says so where the list would be. */
-app-challenge-node-create-page .cn-items-off {
-  margin: 0;
-  color: var(--tpi-text-secondary);
+/* With items off the list stays in place, dimmed (and inert), so the step keeps its size. */
+app-challenge-node-create-page app-allowed-items-picker.is-off {
+  opacity: 0.5;
 }
 
 app-challenge-node-create-page .cn-grid-even {
@@ -430,6 +452,16 @@ app-challenge-node-create-page .cn-pair {
   gap: var(--space-3);
 }
 
+/* The course card holds the most controls of any step: a tighter rhythm keeps it in the window. */
+app-challenge-node-create-page .cn-stack.cn-course {
+  gap: var(--space-2);
+}
+
+/* Dates switched off: still in place, dimmed, so turning them on does not move anything. */
+app-challenge-node-create-page .cn-pair.is-off {
+  opacity: 0.5;
+}
+
 /* The course outline can be long: it takes the card's free height and scrolls inside it, so the
    page itself does not and no room is left empty under a short one. */
 app-challenge-node-create-page .cn-stack.cn-fill {
@@ -531,6 +563,32 @@ app-challenge-node-create-page .cn-field-label {
   font-weight: 600;
 }
 
+/* What a failed attempt does to the lives, and how many, side by side. */
+app-challenge-node-create-page .cn-lives {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* The field's label with, on its right, the lives warning when there is one. */
+app-challenge-node-create-page .cn-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* More lives than a student holds: a warning in the warning colour, with its icon. */
+app-challenge-node-create-page .cn-lives-warn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--tpi-warning);
+  font-size: var(--fs-small);
+}
+
 /* Eight compact choices: two rows beside the definition, instead of a column of large tiles. */
 app-challenge-node-create-page .cn-icons {
   display: block;
@@ -550,7 +608,7 @@ app-challenge-node-create-page .cn-next {
   font-size: var(--fs-small);
 }
 
-/* Every action on the right, cancel first: the primary is always the rightmost button. The bar
+/* Back alone on the far left; cancel and go on on the right, the primary always rightmost. The bar
    stays at the bottom of the window, so on a short screen the way on never scrolls out of view. */
 app-challenge-node-create-page .cn-actions {
   position: sticky;
@@ -563,6 +621,10 @@ app-challenge-node-create-page .cn-actions {
   padding-block: var(--space-3);
   border-top: 1px solid var(--tpi-border);
   background: var(--tpi-bg);
+}
+
+app-challenge-node-create-page .cn-actions .cn-back {
+  margin-inline-end: auto;
 }
 
 /* At the shell's mobile breakpoint the app's bottom navigation covers the window's bottom edge:

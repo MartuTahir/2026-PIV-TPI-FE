@@ -59,16 +59,31 @@ describe('ChallengeRulesCardComponent', () => {
       expect(component.retries()).toBe('2');
     });
 
-    it('picks the minutes per attempt, or none, from the given choices', () => {
-      fixture.componentRef.setInput('timeLimitChoices', [15, 30]);
+    it('switches the time on and off and combines its hours and minutes up to the maximum', () => {
+      fixture.componentRef.setInput('timeLimitMax', 599);
       fixture.detectChanges();
 
-      expect(component.timeLimitOptions().map(option => option.value)).toEqual(['', '15', '30']);
-      component.setTimeLimitChoice('30');
+      expect(component.timeHourOptions().length).toBe(10);
+      expect(component.timeMinuteOptions().length).toBe(60);
+      component.setTimeLimitOn(true);
       expect(component.settings().timeLimitMinutes).toBe(30);
       expect(component.settings().onTimeLimit).not.toBeNull();
-      component.setTimeLimitChoice('');
+
+      component.setTimeHours('2');
+      expect(component.settings().timeLimitMinutes).toBe(150);
+      expect([component.timeHours(), component.timeMinutes()]).toEqual([2, 30]);
+
+      // Zero is kept so the teacher sees why it cannot be, and the card reports it.
+      component.setTimeHours('0');
+      component.setTimeMinutes('0');
+      expect(component.settings().timeLimitMinutes).toBe(0);
+      expect(component.hasErrors()).toBe(true);
+
+      component.setTimeMinutes('45');
+      component.setTimeLimitOn(false);
       expect(component.settings().timeLimitMinutes).toBeNull();
+      component.setTimeLimitOn(true);
+      expect(component.settings().timeLimitMinutes).toBe(45);
     });
 
     it('switches each AI use on and off on its own', () => {

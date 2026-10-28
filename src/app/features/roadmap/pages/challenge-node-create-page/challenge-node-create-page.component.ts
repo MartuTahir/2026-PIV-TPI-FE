@@ -35,7 +35,11 @@ import {
   GenericSectionCard,
   GenericSegmented,
   type GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
+  GenericStatusIcon,
   type GenericStep,
+  GenericSwitch,
   GenericBadge,
   GenericButtonStyle,
   GenericDataValue,
@@ -141,8 +145,18 @@ const NODE_NAME_MAX_LENGTH = 80;
 
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
-/** Minutes per attempt to choose from: every five minutes up to an hour. */
-const TIME_LIMIT_CHOICES: readonly number[] = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+/** Most time per attempt a course challenge allows: 9 h 59 min (the engine accepts more). */
+const TIME_LIMIT_MAX = 9 * 60 + 59;
+/** Lives a student can hold (PAR-12): a node that takes or gives more is flagged. */
+const MAX_STUDENT_LIVES = 3;
+/** Lives a node can take or give, to choose from. */
+const LIVES_AMOUNTS: readonly number[] = [1, 2, 3, 4, 5];
+/**
+ * What a failed attempt does to the student's lives. The roadmap keeps only STANDARD or RECOVERY
+ * today: «none» and the amount have no field yet, so the node saves STANDARD for «none» and drops
+ * the amount (pending in the roadmap, see docs/roadmap/e02-challenge-source.md).
+ */
+type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
 const MAX_XP = 1000;
 /** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
@@ -206,6 +220,9 @@ const NOTHING_SAVED: Progress = {
     GenericPageLoading,
     GenericSectionCard,
     GenericSegmented,
+    GenericSelect,
+    GenericStatusIcon,
+    GenericSwitch,
     GenericBadge,
     GenericButtonStyle,
     GenericDataValue,
@@ -412,7 +429,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     const ceiling = Math.min(MAX_RETRY_CHOICE, this.authoring.maxRetries() ?? MAX_RETRY_CHOICE);
     return Array.from({ length: ceiling + 1 }, (_, retries) => retries);
   });
-  readonly timeLimitChoices = TIME_LIMIT_CHOICES;
+  readonly timeLimitMax = TIME_LIMIT_MAX;
   /** XP the course gives for the chosen difficulty when the field is left empty. */
   readonly defaultXp = computed(() => XP_BY_DIFFICULTY[this.form.difficulty()]);
   /** The rules card reads the XP default and range of this page, not the engine's PAR-01 window. */
@@ -459,18 +476,45 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   // ---- 3. The node in the course (the roadmap's).
   /** When the page opened: the node cannot open before it, to the minute. */
   readonly openedAt = dateTimeFieldValue();
+  /**
+   * Off: the node is open from the moment it is created, with no dates. On: it opens and closes
+   * on the dates below. The dates stay on screen while off, dimmed and not editable.
+   */
+  readonly hasWindow = signal(false);
   readonly availableFrom = signal(this.openedAt);
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
-  readonly livesPolicy = signal<LivesPolicy>('STANDARD');
-  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly livesMode = signal<LivesMode>('STANDARD');
+  readonly livesAmount = signal(1);
+  readonly livesModeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
-      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+      { value: 'NONE', label: this.i18n.t('challengeNodeCreate.course.livesNone') },
+      { value: 'STANDARD', label: this.i18n.t('challengeNodeCreate.course.livesConsume') },
+      { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
     ];
   });
+  readonly livesAmountOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return LIVES_AMOUNTS.map(count => ({
+      value: String(count),
+      label: this.i18n.t(
+        count === 1
+          ? 'challengeNodeCreate.course.livesOne'
+          : 'challengeNodeCreate.course.livesMany',
+        { count },
+      ),
+    }));
+  });
+  /** More lives than a student can hold: some may not have them (or not have room for them). */
+  readonly livesWarning = computed(
+    () => this.livesMode() !== 'NONE' && this.livesAmount() > MAX_STUDENT_LIVES,
+  );
+  /** The policy the roadmap keeps today (see {@link LivesMode}). */
+  readonly livesPolicy = computed<LivesPolicy>(() =>
+    this.livesMode() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD',
+  );
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
@@ -556,6 +600,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   });
   readonly windowError = computed(() => {
     this.i18n.lang();
+    if (!this.hasWindow()) return '';
     return windowClosesBeforeItOpens(
       localDateTimeToIso(this.availableFrom()),
       localDateTimeToIso(this.availableUntil()),
@@ -566,6 +611,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   /** The opening cannot be in the past: the calendar stops at today, this checks the hour too. */
   readonly fromError = computed(() => {
     this.i18n.lang();
+    if (!this.hasWindow()) return '';
     const from = localDateTimeToIso(this.availableFrom());
     const opened = localDateTimeToIso(this.openedAt);
     return from && opened && from < opened
@@ -664,9 +710,26 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const unlock = this.reviewUnlock();
+    const lives = this.livesMode();
     return [
-      { label: t('challengeNodeCreate.review.from'), value: this.formatDate(this.availableFrom()) },
-      { label: t('challengeNodeCreate.review.to'), value: this.formatDate(this.availableUntil()) },
+      ...(this.hasWindow()
+        ? [
+            {
+              label: t('challengeNodeCreate.review.from'),
+              value: this.formatDate(this.availableFrom()),
+            },
+            {
+              label: t('challengeNodeCreate.review.to'),
+              value: this.formatDate(this.availableUntil()),
+            },
+          ]
+        : [
+            {
+              label: t('challengeNodeCreate.review.window'),
+              value: t('challengeNodeCreate.review.alwaysOpen'),
+              wide: true,
+            },
+          ]),
       {
         key: 'mandatory',
         label: t('challengeNodeCreate.review.mandatory'),
@@ -676,11 +739,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       },
       {
         label: t('entityEditor.sections.lives'),
-        value: t(
-          this.livesPolicy() === 'RECOVERY'
-            ? 'entityEditor.lives.recovery'
-            : 'entityEditor.lives.consume',
-        ),
+        value:
+          lives === 'NONE'
+            ? t('challengeNodeCreate.course.livesNone')
+            : this.i18n.t(
+                'challengeNodeCreate.review.' +
+                  (lives === 'RECOVERY' ? 'livesRecover' : 'livesConsume') +
+                  (this.livesAmount() === 1 ? 'One' : 'Many'),
+                { count: this.livesAmount() },
+              ),
       },
       // Only the groups the rule has: the challenges, the units, or the default unlock.
       ...(unlock.nodes.length
@@ -765,6 +832,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
     this.form.retries.set('0');
+    // The description opens as rich text, the editor teachers use most.
+    this.form.descriptionMode.set('rich');
     effect(() => this.store.ensureOpen(this.cohortId()));
     effect(() => {
       if (this.source() === 'new' && this.form.type() === 'PRACTICAL') this.teaching.load();
@@ -835,8 +904,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     this.triedStep.set(null);
   }
 
-  setLivesPolicy(value: string): void {
-    this.livesPolicy.set(value === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+  setLivesMode(value: string): void {
+    this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
+  }
+
+  setLivesAmount(value: string): void {
+    const count = Number(value);
+    if (LIVES_AMOUNTS.includes(count)) this.livesAmount.set(count);
+  }
+
+  /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
+  back(): void {
+    let index = this.stepIndex() - 1;
+    if (STEPS[index] === 'rules' && this.source() === 'existing') index -= 1;
+    if (index >= 0) this.show(STEPS[index]);
   }
 
   setPrerequisiteMode(value: string): void {
@@ -1041,8 +1122,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     const existing = this.existing();
     const challenge = this.progress().challenge;
     const type = existing?.type ?? challenge?.type ?? this.form.type();
-    const availableFrom = localDateTimeToIso(this.availableFrom());
-    const availableUntil = localDateTimeToIso(this.availableUntil());
+    // Without dates the node is open from the moment it is created.
+    const availableFrom = this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined;
+    const availableUntil = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined;
     return {
       name: this.nodeName(),
       type: type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
