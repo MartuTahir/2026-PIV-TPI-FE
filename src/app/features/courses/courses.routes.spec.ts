@@ -47,14 +47,7 @@ describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];
-    for (const subroute of [
-      'participants',
-      'invitations',
-      'attendance',
-      'grades',
-      'groups',
-      'settings',
-    ]) {
+    for (const subroute of ['participants', 'invitations', 'attendance', 'grades', 'settings']) {
       const child = children.find(c => c.path === subroute);
       if (subroute === 'attendance') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
@@ -189,7 +182,8 @@ describe('COURSES_ROUTES', () => {
 
   it('lazy loads the participants page for the participants section', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const participants = children.find(child => child.path === 'participants');
+    const shell = children.find(child => child.path === 'participants');
+    const participants = shell?.children?.find(child => child.path === '');
     if (!participants?.loadComponent) {
       throw new Error('participants is not lazy loaded');
     }
@@ -215,9 +209,11 @@ describe('COURSES_ROUTES', () => {
     expect((await loadComponent()) as Type<unknown>).toBe(OfferDetailPageComponent);
   });
 
-  it('lazy loads the groups page for the groups section', async () => {
+  it('lazy loads the groups page as a section of the students', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const groups = children.find(child => child.path === 'groups');
+    expect(children.find(child => child.path === 'groups')?.redirectTo).toBe('participants/groups');
+    const participants = children.find(child => child.path === 'participants');
+    const groups = participants?.children?.find(child => child.path === 'groups');
     if (!groups?.loadComponent) {
       throw new Error('groups is not lazy loaded');
     }

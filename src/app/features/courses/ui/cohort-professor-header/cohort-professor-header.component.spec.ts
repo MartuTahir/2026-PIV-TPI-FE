@@ -202,11 +202,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
   describe('admin menu', () => {
     it('groups the write actions for a professor who can write', () => {
-      expect(component.adminItems().map(item => item.id)).toEqual([
-        'settings',
-        'groups',
-        'question-bank',
-      ]);
+      expect(component.adminItems().map(item => item.id)).toEqual(['settings', 'question-bank']);
       expect(compiled().textContent).toContain('Administrar curso');
     });
 
@@ -217,7 +213,6 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
         'assign-professors',
         'settings',
-        'groups',
         'question-bank',
       ]);
     });
@@ -226,11 +221,7 @@ describe('CohortProfessorHeaderComponent', () => {
       fixture.componentRef.setInput('canWrite', false);
       fixture.detectChanges();
 
-      expect(component.adminItems().map(item => item.id)).toEqual([
-        'settings',
-        'groups',
-        'question-bank',
-      ]);
+      expect(component.adminItems().map(item => item.id)).toEqual(['settings', 'question-bank']);
       expect(compiled().textContent).toContain('Administrar curso');
     });
 

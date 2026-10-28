@@ -181,7 +181,6 @@ export class CohortProfessorHeaderComponent {
     }
     if (!this.isStudent()) {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
-      items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
       // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
       items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
     }

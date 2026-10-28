@@ -313,13 +313,34 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.routes.participants.title'),
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-participants-page/cohort-participants-page.component').then(
-            m => m.CohortParticipantsPageComponent,
+          import('./pages/cohort-students-layout-page/cohort-students-layout-page.component').then(
+            m => m.CohortStudentsLayoutPageComponent,
           ),
-        data: {
-          title: 'courses.routes.participants.title',
-          description: 'courses.routes.participants.description',
-        },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/cohort-participants-page/cohort-participants-page.component').then(
+                m => m.CohortParticipantsPageComponent,
+              ),
+            data: {
+              title: 'courses.routes.participants.title',
+              description: 'courses.routes.participants.description',
+            },
+          },
+          {
+            path: 'groups',
+            title: titleOf('courses.routes.groups.title'),
+            loadComponent: () =>
+              import('./pages/cohort-groups-page/cohort-groups-page.component').then(
+                m => m.CohortGroupsPageComponent,
+              ),
+            data: {
+              title: 'courses.routes.groups.title',
+              description: 'courses.routes.groups.description',
+            },
+          },
+        ],
       },
       {
         path: 'roster',
@@ -537,19 +558,8 @@ export const COURSES_ROUTES: Routes = [
         loadChildren: () =>
           import('../marketplace/marketplace.routes').then(m => m.STUDENT_COURSE_ROUTES),
       },
-      {
-        path: 'groups',
-        title: titleOf('courses.routes.groups.title'),
-        canActivate: [cohortProfessorGuard],
-        loadComponent: () =>
-          import('./pages/cohort-groups-page/cohort-groups-page.component').then(
-            m => m.CohortGroupsPageComponent,
-          ),
-        data: {
-          title: 'courses.routes.groups.title',
-          description: 'courses.routes.groups.description',
-        },
-      },
+      // NAV-21: the groups are a section of the students.
+      { path: 'groups', redirectTo: 'participants/groups' },
       // NAV-20: parameters and the AI consumption moved into the configuration.
       { path: 'parameters', redirectTo: 'settings/parameters' },
       { path: 'ai-consumption', redirectTo: 'settings/ai-consumption' },
