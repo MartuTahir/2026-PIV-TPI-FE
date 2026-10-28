@@ -1,20 +1,8 @@
-import { inject } from '@angular/core';
-import { ResolveFn, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
+
 import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
-import { permissionGuard } from './core/guards/permission.guard';
-import { I18nPort } from './core/i18n';
-import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
-import { onboardingGuard } from './features/onboarding/onboarding.guard';
-
-/**
- * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
- * read again when the language changes (see `LocalizedTitleStrategy`).
- */
-const sectionTitle =
-  (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
-  () =>
-    inject(I18nPort).t(`navbar.items.${item}`);
+import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.routes';
 
 /**
  * Root application routes.
@@ -25,6 +13,16 @@ const sectionTitle =
  * (navbar + router-outlet) and lazy-loaded per feature.
  */
 export const routes: Routes = [
+  {
+    path: 'o/:slug',
+    loadChildren: () =>
+      import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
+  },
+  {
+    path: 'platform',
+    loadChildren: () =>
+      import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
+  },
   // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {
     path: '',
@@ -58,147 +56,7 @@ export const routes: Routes = [
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
-  {
-    path: '',
-    component: MainLayoutComponent,
-    canActivate: [authGuard],
-    children: [
-      {
-        path: 'onboarding',
-        canActivate: [onboardingGuard],
-        loadChildren: () =>
-          import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
-      },
-      {
-        // Legacy alias of `onboarding/github/callback`, kept because the GitHub
-        // OAuth App and GITHUB_REDIRECT_URI (tpi-compose) still point here.
-        // Same component, not a redirect: `code` and `state` are single-use.
-        // Delete once both are switched, planned with the next OAuth key rotation.
-        path: 'vinculacion/callback',
-        loadComponent: () =>
-          import('./features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
-            m => m.GitLinkCallbackPageComponent,
-          ),
-      },
-      // Account-ready check. Onboarding and the GitHub return stay outside:
-      // they are the screens this guard sends people to while setup is unfinished.
-      {
-        path: '',
-        canActivate: [gatesGuard],
-        children: [
-          {
-            path: 'profile',
-            loadChildren: () =>
-              import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
-          },
-
-          // ── G02: Courses & Enrollment ──────────────────────────────
-          {
-            path: 'courses',
-            title: sectionTitle('courses'),
-            loadChildren: () =>
-              import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
-          },
-
-          // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ─
-          {
-            path: 'challenges',
-            loadChildren: () =>
-              import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
-          },
-
-          // Student attempt history: its own mount so it does not depend on the
-          // authoring hub above, which only PROFESSOR opens.
-          {
-            path: 'attempts',
-            loadChildren: () =>
-              import('./features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
-          },
-
-          // ── G08: Accounting (Gamification Ledger) ──────────────────
-          {
-            path: 'accounting',
-            title: sectionTitle('wallet'),
-            loadChildren: () =>
-              import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
-          },
-
-          // ── G09: Marketplace & Auctions ─────────────────────────────
-          {
-            path: 'marketplace',
-            title: sectionTitle('marketplace'),
-            loadChildren: () =>
-              import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
-          },
-
-          // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ─
-          {
-            path: 'roadmap',
-            loadChildren: () =>
-              import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
-          },
-
-          // ── G10: Ranking ────────────────────────────────────────────
-          {
-            path: 'ranking',
-            title: sectionTitle('ranking'),
-            loadChildren: () =>
-              import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
-          },
-
-          // ── G11: Social (Chat & Notifications) ──────────────────────
-          {
-            path: 'chat',
-            loadChildren: () => import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
-          },
-
-          // ── G11: Notifications ──────────────────────────────────────
-          {
-            path: 'notifications',
-            loadChildren: () =>
-              import('./features/notifications/notifications.routes').then(
-                m => m.NOTIFICATIONS_ROUTES,
-              ),
-          },
-
-          // ── G04: Surveys (CSAT) ──────────────────────────────────────
-          {
-            path: 'surveys',
-            loadChildren: () =>
-              import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
-          },
-
-          // ── G11: AI governance (HU 2/6) ─────────────────────────────
-          // Before `admin`: notifications stamps `/admin/ia-governance/...` into
-          // alerts, and the recipients are the professor and ADMIN, not the
-          // backoffice pair that guards the route below.
-          {
-            path: 'admin/ia-governance',
-            canMatch: [permissionGuard('viewIaGovernanceAlerts')],
-            loadChildren: () =>
-              import('./features/ia-governance/ia-governance.routes').then(
-                m => m.IA_GOVERNANCE_ROUTES,
-              ),
-          },
-
-          // ── G12: Backoffice (Admin) ──────────────────────────────────
-          {
-            path: 'admin',
-            canMatch: [permissionGuard('manageUsers')],
-            loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
-          },
-
-          // ── Dashboard ─────────────────────────────────────────────────
-          {
-            path: 'dashboard',
-            title: sectionTitle('dashboard'),
-            loadChildren: () =>
-              import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
-          },
-        ],
-      },
-    ],
-  },
+  AUTHENTICATED_SHELL_ROUTE,
 
   // ── Fallback ───────────────────────────────────────────────────
   {
