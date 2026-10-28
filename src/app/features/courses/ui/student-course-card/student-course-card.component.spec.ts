@@ -100,7 +100,6 @@ describe('StudentCourseCardComponent', () => {
         const row = element().querySelector('.row-card');
         expect(row?.classList).toContain('tile-card');
         expect(row?.classList).toContain('tpi-card');
-        fixture.componentRef.setInput('opensAdventure', true);
         fixture.detectChanges();
         expect(element().querySelector('.row-action generic-icon')).not.toBeNull();
       });

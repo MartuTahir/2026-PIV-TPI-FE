@@ -79,7 +79,6 @@
         aria-haspopup="dialog"
         [attr.data-student]="row['id']"
         [attr.aria-label]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
-        [attr.title]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
         (click)="select(row)"
       >
         <generic-icon name="eye" [size]="16" label="" />
@@ -142,7 +141,6 @@
         aria-haspopup="dialog"
         [attr.data-student]="row['id']"
         [attr.aria-label]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
-        [attr.title]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
         (click)="select(row)"
       >
         <generic-icon name="eye" [size]="16" label="" />
