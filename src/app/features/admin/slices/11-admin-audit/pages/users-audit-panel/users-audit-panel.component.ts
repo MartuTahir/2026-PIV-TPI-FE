@@ -36,11 +36,12 @@ import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audi
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
-import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
+import { AuditErrorView, describeUsersAuditError } from '../../data-access/audit-error';
 import {
   AuditPerson,
   ORGANIZATION_AUDIT_KINDS,
   UserAuditEntry,
+  UserAuditPage,
   USERS_AUDIT_PAGE_SIZE,
   UserAuditQuery,
 } from '../../data-access/users-audit.models';
@@ -191,17 +192,25 @@ export class UsersAuditPanelComponent {
 
   readonly auditResource = this.service.usersAuditResource(() => this.query());
 
+  /**
+   * The page the resource holds. `value()` throws while a resource is in error, so it is only read
+   * once `hasValue()` says so: a failure reads as no page, not as an exception.
+   */
+  private readonly loadedPage = computed<UserAuditPage | undefined>(() =>
+    this.auditResource.hasValue() ? this.auditResource.value() : undefined,
+  );
+
   /** Only the first load shows the skeleton: a refresh keeps the table on screen. */
   readonly loading = computed(
-    () => this.auditResource.isLoading() && this.auditResource.value() === undefined,
+    () => this.auditResource.isLoading() && this.loadedPage() === undefined,
   );
-  readonly entries = computed(() => this.auditResource.value()?.items ?? []);
-  readonly total = computed(() => this.auditResource.value()?.total ?? 0);
+  readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  readonly total = computed(() => this.loadedPage()?.total ?? 0);
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
     this.i18n.lang();
-    return error ? describeAuditError(error, this.i18n) : null;
+    return error ? describeUsersAuditError(error, this.i18n) : null;
   });
 
   /** Full name of each account read so far, by account id. */
@@ -331,7 +340,7 @@ export class UsersAuditPanelComponent {
   readonly exportFailure = computed<AuditErrorView | null>(() => {
     this.i18n.lang();
     const error = this.exportError();
-    return error ? describeAuditError(error, this.i18n) : null;
+    return error ? describeUsersAuditError(error, this.i18n) : null;
   });
 
   /**

@@ -338,6 +338,44 @@ describe('UsersAuditPanelComponent', () => {
     expect(JSON.stringify(exportService.exportToJson.mock.calls[0][0])).not.toContain('00-abc-01');
   });
 
+  it('listFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
+    // GIVEN / WHEN the users history cannot be read
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.url === API.usersAdminAudit)
+      .flush('unavailable', { status: 503, statusText: 'Service Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(
+      'El servicio de usuarios no está disponible. Reintentá en unos minutos.',
+    );
+    expect(text).not.toContain('Backoffice');
+  });
+
+  it('exportFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN the export is refused
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush('forbidden', { status: 403, statusText: 'Forbidden' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN the callout speaks of the users history of the organization
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(
+      'No tenés permisos para ver el historial de usuarios y accesos de tu organización.',
+    );
+    expect(text).not.toContain('auditoría administrativa');
+  });
+
   it('detailOpened_readsThePreviousStateOfThatRecord', async () => {
     // GIVEN
     await answer();

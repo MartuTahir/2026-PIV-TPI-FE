@@ -20,7 +20,27 @@ export interface AuditErrorView {
  * English for its logs, and it may name internal fields or services.
  */
 export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorView {
-  const t = (key: string): string => i18n.t(`admin.backoffice.audit.errors.${key}`);
+  return describeByStatus(error, i18n, 'admin.backoffice.audit.errors');
+}
+
+/**
+ * Maps a failed `GET /api/users/admin/audit` to a message for the ADMIN. The statuses and the
+ * rules are the ones of {@link describeAuditError}; the wording is the users service's, because
+ * this tab is not served by the Backoffice and its 403 is about another permission.
+ */
+export function describeUsersAuditError(error: unknown, i18n: I18nPort): AuditErrorView {
+  return describeByStatus(error, i18n, 'admin.backoffice.audit.users.errors');
+}
+
+/**
+ * Reads the status of the failure and words it with the texts under `prefix`.
+ *
+ * @param error the failure
+ * @param i18n translations
+ * @param prefix i18n key that holds the eight texts (`invalidFilter`... `generic`)
+ */
+function describeByStatus(error: unknown, i18n: I18nPort, prefix: string): AuditErrorView {
+  const t = (key: string): string => i18n.t(`${prefix}.${key}`);
   switch (backofficeErrorStatus(error)) {
     case 400:
       return {

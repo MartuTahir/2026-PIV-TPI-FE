@@ -11125,6 +11125,16 @@
             "peoplePlaceholder": "Name, email or file number",
             "noPeople": "No active account matches"
           },
+          "errors": {
+            "invalidFilter": "One of the filters of the users and access history is not valid. Check the dates and the other filters, and search again.",
+            "invalidSession": "Your session is not valid. Sign in again.",
+            "forbidden": "You do not have permission to see the users and access history of your organization.",
+            "notFound": "The users and access history is not available in this context. Open it from inside an organization.",
+            "network": "We could not reach the users service. Check your internet connection and try again.",
+            "unavailable": "The users service is not available. Try again in a few minutes.",
+            "timeout": "The users service could not return the history in time. Try again in a few moments.",
+            "generic": "The users and access history could not be loaded. Try again in a few moments; if it keeps happening, tell the users team."
+          },
           "kinds": {
             "USER": "Accounts",
             "WHITELIST_ENTRY": "Whitelist",

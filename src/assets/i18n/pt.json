@@ -11086,6 +11086,16 @@
             "peoplePlaceholder": "Nome, email ou matrícula",
             "noPeople": "Nenhuma conta ativa corresponde"
           },
+          "errors": {
+            "invalidFilter": "Algum filtro do histórico de usuários e acessos não é válido. Revise as datas e os demais filtros e busque novamente.",
+            "invalidSession": "Sua sessão não é válida. Faça login novamente.",
+            "forbidden": "Você não tem permissão para ver o histórico de usuários e acessos da sua organização.",
+            "notFound": "O histórico de usuários e acessos não está disponível neste contexto. Abra-o de dentro de uma organização.",
+            "network": "Não conseguimos nos conectar ao serviço de usuários. Verifique sua conexão com a internet e tente novamente.",
+            "unavailable": "O serviço de usuários não está disponível. Tente novamente em alguns minutos.",
+            "timeout": "O serviço de usuários não conseguiu devolver o histórico a tempo. Tente novamente em instantes.",
+            "generic": "Não foi possível carregar o histórico de usuários e acessos. Tente novamente em instantes; se continuar acontecendo, avise a equipe de usuários."
+          },
           "kinds": {
             "USER": "Contas",
             "WHITELIST_ENTRY": "Lista branca",
