@@ -9674,7 +9674,7 @@
           "zero": "The budget is 0: there are no credits to distribute.",
           "pool": {
             "title": "View budget details",
-            "allocated": "Allocated to students",
+            "allocated": "Credits allocated to students",
             "committed": "Adjustments and pending commitments",
             "available": "Pool accounting balance",
             "version": "Budget version",

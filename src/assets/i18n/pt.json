@@ -9674,7 +9674,7 @@
           "zero": "O orçamento é 0: não há créditos para distribuir.",
           "pool": {
             "title": "Ver detalhes do orçamento",
-            "allocated": "Atribuído aos alunos",
+            "allocated": "Créditos atribuídos aos alunos",
             "committed": "Ajustes e compromissos pendentes",
             "available": "Saldo contábil da bolsa",
             "version": "Versão do orçamento",
