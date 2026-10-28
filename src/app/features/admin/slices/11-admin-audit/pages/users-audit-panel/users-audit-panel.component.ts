@@ -6,6 +6,7 @@ import {
   DestroyRef,
   Injector,
   inject,
+  linkedSignal,
   ResourceRef,
   signal,
   viewChild,
@@ -30,6 +31,7 @@ import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
@@ -88,6 +90,7 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
   imports: [
     AdminAuditExportComponent,
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericButton,
     GenericCallout,
     GenericCombobox,
@@ -193,11 +196,21 @@ export class UsersAuditPanelComponent {
   readonly auditResource = this.service.usersAuditResource(() => this.query());
 
   /**
-   * The page the resource holds. `value()` throws while a resource is in error, so it is only read
-   * once `hasValue()` says so: a failure reads as no page, not as an exception.
+   * The last page read for the query on screen. A failed refresh leaves the resource in error,
+   * where it holds no value; this keeps the rows already read so the failure can show inline above
+   * them. A new query drops it: the rows of another filter must never sit under this one.
+   */
+  private readonly lastPage = linkedSignal<UserAuditQuery | undefined, UserAuditPage | undefined>({
+    source: () => this.query(),
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show. `value()` throws while a resource is in error, so it is only read once
+   * `hasValue()` says so; after a failure the page of the last successful read stays.
    */
   private readonly loadedPage = computed<UserAuditPage | undefined>(() =>
-    this.auditResource.hasValue() ? this.auditResource.value() : undefined,
+    this.auditResource.hasValue() ? this.auditResource.value() : this.lastPage(),
   );
 
   /** Only the first load shows the skeleton: a refresh keeps the table on screen. */
@@ -233,6 +246,12 @@ export class UsersAuditPanelComponent {
     });
     // The actors and the people inside the snapshots of the page on screen are asked by name.
     effect(() => this.userLookup.request(userAuditPersonIds(this.entries())));
+    // Remembers the page of every successful read, for the case where the next refresh fails.
+    effect(() => {
+      if (this.auditResource.hasValue()) {
+        this.lastPage.set(this.auditResource.value());
+      }
+    });
   }
 
   readonly rangeLabel = computed(() => {

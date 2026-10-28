@@ -355,6 +355,92 @@ describe('UsersAuditPanelComponent', () => {
     expect(text).not.toContain('Backoffice');
   });
 
+  /** Answers the open request for the users history with a failure and renders it. */
+  async function fail(status: number): Promise<void> {
+    TestBed.tick();
+    http
+      .expectOne(
+        candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
+      )
+      .flush('failure', { status, statusText: 'Failure' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+  }
+
+  function retryButton(): HTMLButtonElement | undefined {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+  }
+
+  it('firstLoadFails_showsAnErrorStateWhoseRetryReloadsTheHistory', async () => {
+    // GIVEN the first load fails, so there is nothing else to show
+    await fail(503);
+    const element = fixture.nativeElement as HTMLElement;
+
+    // THEN an alert region states the failure in the users wording
+    const state = element.querySelector('app-error-state');
+    expect(state?.textContent).toContain('No se pudo cargar el historial de usuarios y accesos');
+    expect(state?.textContent).toContain('El servicio de usuarios no está disponible');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(element.querySelector('app-users-audit-table')).toBeNull();
+    // The filters stay on screen, so the ADMIN can change them
+    expect(element.querySelector('app-multi-select-dropdown')).not.toBeNull();
+
+    // WHEN the ADMIN retries
+    retryButton()?.click();
+    await answer();
+
+    // THEN the history is asked again and replaces the error
+    const text = element.textContent ?? '';
+    expect(element.querySelector('app-error-state')).toBeNull();
+    expect(text).toContain('Beto Gómez');
+  });
+
+  it('firstLoadFailsWithoutPermission_showsTheErrorStateWithoutRetry', async () => {
+    // GIVEN / WHEN a 403: asking again cannot help
+    await fail(403);
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-error-state')?.textContent).toContain(
+      'No tenés permisos para ver el historial de usuarios y accesos de tu organización.',
+    );
+    expect(retryButton()).toBeUndefined();
+  });
+
+  it('refreshFailsWithEntriesOnScreen_showsADangerCalloutAndKeepsTheTable', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN a refresh of the same query fails
+    fixture.componentInstance.retry();
+    await fail(503);
+
+    // THEN the failure is inline above the table, which keeps what was read
+    const element = fixture.nativeElement as HTMLElement;
+    const callout = element.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar el historial de usuarios y accesos');
+    expect(callout?.textContent).toContain('El servicio de usuarios no está disponible');
+    expect(element.querySelector('app-error-state')).toBeNull();
+    expect(element.querySelector('app-users-audit-table')?.textContent).toContain('Beto Gómez');
+  });
+
+  it('newFilterFails_doesNotKeepTheTableOfTheOldFilter', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN another filter is chosen and its first answer fails
+    fixture.componentInstance.setKinds(['STAFF_INVITATION']);
+    await fail(500);
+
+    // THEN the old rows are not shown under the new filter: it is a first-load failure
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-error-state')).not.toBeNull();
+    expect(element.querySelector('app-users-audit-table')).toBeNull();
+    expect(element.textContent).not.toContain('Beto Gómez');
+  });
+
   it('exportFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
     // GIVEN the history on screen
     await answer();
