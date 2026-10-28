@@ -1,0 +1,284 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  signal,
+  untracked,
+} from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDrawer,
+  GenericEmptyState,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericStatusLabel,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { eventScope, IngestedEvent } from '../../data-access/ingestion-event.model';
+import {
+  FAILURE_STATUS_GUIDE,
+  MONITOR_KEY,
+  reasonGuide,
+} from '../../data-access/ingestion-guidance';
+import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
+import {
+  INGESTION_PAGE_SIZE,
+  IngestionHistoryFilters,
+  IngestionPage,
+  IngestionSourceOverview,
+} from '../../data-access/ingestion-monitor.model';
+import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+
+/**
+ * Events received in the period, newest first, filtered by source and event. Only the events that
+ * were stored are listed, so every row arrived fine: the errors have their own list. A row opens
+ * the event in a drawer, in plain words, with its history: the errors of the same event before it
+ * arrived fine. No identifier or technical name is shown.
+ */
+@Component({
+  selector: 'app-ingestion-history-panel',
+  standalone: true,
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericEmptyState,
+    GenericSelect,
+    GenericSkeleton,
+    GenericStatusLabel,
+    GenericTable,
+    GenericTableCell,
+    OverlayFocusDirective,
+    TPipe,
+  ],
+  templateUrl: './ingestion-history-panel.component.html',
+  styleUrl: '../ingestion-failures-panel/ingestion-failures-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class IngestionHistoryPanelComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
+  private readonly service = inject(IngestionMonitorService);
+  protected readonly courses = inject(CourseLookupService);
+
+  /** Start of the period; it moves on every refresh of the page. */
+  readonly from = input.required<string>();
+  /** Every known source, for the source filter and the events seen in the period. */
+  readonly sources = input.required<IngestionSourceOverview[]>();
+  /** Source filter, shared with the sources table and the errors. */
+  readonly sourceTeam = model('');
+
+  readonly eventType = signal('');
+  readonly order = signal<IngestionHistoryFilters['order']>('DESC');
+  readonly page = signal(0);
+  /** Row of the event open in the drawer; empty while closed. */
+  readonly selectedId = signal('');
+
+  // Same rule as the errors: only the first page follows the moving period.
+  private readonly queryFrom = linkedSignal<{ from: string; page: number }, string>({
+    source: () => ({ from: this.from(), page: this.page() }),
+    computation: (current, previous) =>
+      current.page === 0 || previous?.source.page !== current.page ? current.from : previous.value,
+  });
+
+  readonly resource = this.service.historyResource(() => ({
+    from: this.queryFrom(),
+    page: this.page(),
+    filters: {
+      sourceTeam: this.sourceTeam(),
+      eventType: this.eventType(),
+      order: this.order(),
+    },
+  }));
+
+  readonly detailResource = this.service.eventDetailResource(() => this.selectedId());
+
+  private readonly lastPage = linkedSignal<
+    IngestionPage<IngestedEvent> | undefined,
+    IngestionPage<IngestedEvent> | undefined
+  >({
+    source: () => (this.resource.hasValue() ? this.resource.value() : undefined),
+    computation: (current, previous) => current ?? previous?.value,
+  });
+
+  readonly hasPage = computed(() => this.lastPage() !== undefined);
+  readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
+  readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
+  readonly pageSize = INGESTION_PAGE_SIZE;
+
+  readonly sourceOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t(`${MONITOR_KEY}.filters.allSources`) },
+      ...this.sources().map(source => ({
+        value: source.sourceTeam,
+        label: sourceLabel(source.sourceTeam, this.i18n),
+      })),
+    ];
+  });
+
+  /** Events seen in the period, of the filtered source or of every source, by their name. */
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const types = new Set<string>();
+    for (const source of this.sources()) {
+      if (this.sourceTeam() === '' || source.sourceTeam === this.sourceTeam()) {
+        source.eventTypes.forEach(count => types.add(count.eventType));
+      }
+    }
+    if (this.eventType() !== '') {
+      types.add(this.eventType());
+    }
+    return [
+      { value: '', label: this.i18n.t(`${MONITOR_KEY}.filters.allTypes`) },
+      ...[...types]
+        .map(type => ({ value: type, label: eventLabel(type, this.i18n) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  });
+
+  readonly orderOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'DESC', label: this.i18n.t(`${MONITOR_KEY}.filters.newestFirst`) },
+      { value: 'ASC', label: this.i18n.t(`${MONITOR_KEY}.filters.oldestFirst`) },
+    ];
+  });
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.history.${key}`);
+    return [
+      { key: 'receivedAt', header: header('colReceivedAt'), priority: 'primary' },
+      { key: 'source', header: header('colSource') },
+      { key: 'eventType', header: header('colEventType'), priority: 'primary' },
+      { key: 'scope', header: header('colScope'), priority: 'secondary' },
+    ];
+  });
+
+  readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    const names = this.courses.names();
+    return (this.lastPage()?.content ?? []).map((event, index) => ({
+      id: event.id ?? `row-${index}`,
+      receivedAt: this.format.dateTime(event.receivedAt),
+      source: sourceLabel(event.sourceTeam, this.i18n),
+      eventType: eventLabel(event.eventType, this.i18n),
+      scopeKind: eventScope(event),
+      scope: this.scopeText(event, names),
+    }));
+  });
+
+  /** What the drawer says of the open event, once its detail loaded. */
+  readonly detail = computed(() => {
+    this.i18n.lang();
+    const loaded = this.detailResource.hasValue() ? this.detailResource.value() : undefined;
+    if (loaded?.event.id !== this.selectedId()) {
+      return null;
+    }
+    const event = loaded.event;
+    return {
+      title: eventLabel(event.eventType, this.i18n),
+      subtitle: `${sourceLabel(event.sourceTeam, this.i18n)} · ${this.format.dateTime(event.receivedAt)}`,
+      source: sourceLabel(event.sourceTeam, this.i18n),
+      eventType: eventLabel(event.eventType, this.i18n),
+      receivedAt: this.format.dateTime(event.receivedAt),
+      occurredAt: this.format.dateTime(event.occurredAt),
+      scope: this.scopeText(event, this.courses.names()),
+      failures: loaded.failures.map(failure => ({
+        id: failure.id,
+        reason: this.i18n.t(`${MONITOR_KEY}.history.traceFailed`, {
+          reason: this.i18n.t(reasonGuide(failure.reasonCode).labelKey),
+        }),
+        failedAt: this.format.dateTime(failure.failedAt),
+        status: this.i18n.t(FAILURE_STATUS_GUIDE[failure.status].labelKey),
+        tone: FAILURE_STATUS_GUIDE[failure.status].tone,
+      })),
+    };
+  });
+
+  constructor() {
+    effect(() => {
+      this.sourceTeam();
+      untracked(() => {
+        this.page.set(0);
+        this.eventType.set('');
+      });
+    });
+    // A course is shown by its name: ask for the courses of the page once it loaded.
+    effect(() => {
+      const ids = new Set<string>();
+      for (const event of this.lastPage()?.content ?? []) {
+        const courseId = (event.courseId ?? '').trim();
+        if (eventScope(event) === 'COURSE' && courseId !== '') {
+          ids.add(courseId);
+        }
+      }
+      if (ids.size > 0) {
+        untracked(() => this.courses.request(ids));
+      }
+    });
+  }
+
+  /** Reloads the current page. */
+  reload(): void {
+    this.resource.reload();
+  }
+
+  protected setSource(value: string): void {
+    this.sourceTeam.set(value);
+  }
+
+  protected setType(value: string): void {
+    this.eventType.set(value);
+    this.page.set(0);
+  }
+
+  protected setOrder(value: string): void {
+    this.order.set(value === 'ASC' ? 'ASC' : 'DESC');
+    this.page.set(0);
+  }
+
+  protected open(row: GenericTableRow): void {
+    const id = String(row['id']);
+    // A backend without the row id (before V57) cannot open the detail of an event.
+    this.selectedId.set(id.startsWith('row-') ? '' : id);
+  }
+
+  protected close(): void {
+    this.selectedId.set('');
+  }
+
+  // The course name, or "Curso sin nombre": never a piece of the id.
+  private scopeText(event: IngestedEvent, names: ReadonlyMap<string, string>): string {
+    switch (eventScope(event)) {
+      case 'PLATFORM':
+        return this.i18n.t('admin.backoffice.ingestion.scopePlatform');
+      case 'COURSE':
+        return (
+          names.get((event.courseId ?? '').trim()) ??
+          this.i18n.t(`${MONITOR_KEY}.history.unnamedCourse`)
+        );
+      default:
+        return this.i18n.t('admin.backoffice.ingestion.scopeUnknown');
+    }
+  }
+}

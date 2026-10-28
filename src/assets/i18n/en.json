@@ -10447,15 +10447,15 @@
         "help": {
           "dataMonitor": {
             "title": "Data monitor",
-            "step1": "It shows the events the other topics of the platform send to the Backoffice, grouped by the topic that publishes them.",
-            "step2": "Processed are the accepted events; Duplicates, resends of an event already received, which are discarded; Errors, the ones that could not be processed.",
-            "step3": "They are cumulative totals. Last hour counts the ones accepted in the last 60 minutes. The screen updates itself every 5 seconds while it is on screen."
+            "step1": "It shows the events the other systems of the platform send to the Backoffice. The figures are of the chosen period, except the ones marked as total.",
+            "step2": "An error is an event that could not be stored. It stays unresolved until the same event arrives fine, then it is resolved. Repeated events are discarded and are not errors.",
+            "step3": "The error rate is the share of the events of the period that could not be stored; without events it shows \"No data\". The screen refreshes on its own every 10 seconds."
           },
           "sourceStates": {
-            "title": "State of each topic",
-            "step1": "Delayed: more minutes than the freshness threshold (PAR-23, 15 by default) went by without accepted events. No events: the topic has none accepted yet.",
-            "step2": "With errors: it is up to date, but more than 5% of its events failed. The error ratio is Errors ÷ (Processed + Errors) since the start; duplicates do not count.",
-            "step3": "Up to date: it received events within the threshold and no more than 5% failed. Topics that need attention come first."
+            "title": "State of each source",
+            "step1": "Turned off: the Backoffice does not receive events from that source. Disconnected: it should receive them, but they are not arriving.",
+            "step2": "Failing: it has unresolved errors in the period. Working: events arrived and no error is pending.",
+            "step3": "No events: it is connected and without errors, but sent nothing in the period. Not a problem by itself."
           }
         },
         "health": {
@@ -10474,6 +10474,199 @@
             "label": "Up to date",
             "detail": "Up to date: it received events in the last {{ minutes }} min.",
             "detailWithErrors": "Up to date: it received events in the last {{ minutes }} min and no more than {{ percent }}% of its events failed."
+          }
+        },
+        "monitor": {
+          "pageDescription": "Shows whether the events the other systems of the platform send arrive and are stored correctly, what failed and what to do.",
+          "close": "Close",
+          "updatedAt": "Updated at {{ time }} · refreshes on its own",
+          "overviewStale": "Could not refresh. The data is from {{ time }}.",
+          "overviewError": "Could not load the state of the events. Try again in a few seconds.",
+          "period": {
+            "label": "Period",
+            "1h": "Last hour",
+            "24h": "Last 24 h",
+            "7d": "Last 7 days",
+            "30d": "Last 30 days"
+          },
+          "tabs": {
+            "failures": "Errors",
+            "history": "Received events"
+          },
+          "summary": {
+            "sourcesLabel": "Sources with problems",
+            "sourcesValue": "{{ problems }} of {{ total }}",
+            "sourcesHint": "Failing or disconnected. {{ active }} working, {{ idle }} without events, {{ disabled }} turned off.",
+            "processedLabel": "Received events",
+            "processedHint": "Received and stored in the period. Repeated ones are not counted.",
+            "openLabel": "Unresolved errors",
+            "openHint": "Of the period, still pending. {{ recovered }} were already resolved.",
+            "rateLabel": "Error rate",
+            "rateHint": "Share of the events of the period that could not be stored ({{ failures }} errors).",
+            "rateNoDataHint": "There were no events in the period, so it cannot be computed.",
+            "noData": "No data",
+            "lastLabel": "Last received event",
+            "lastHint": "From any source: {{ at }}.",
+            "never": "Never",
+            "neverHint": "No source has sent events yet."
+          },
+          "sources": {
+            "title": "Event sources",
+            "caption": "State of each system that sends events to the Backoffice",
+            "actions": "Actions",
+            "actionsOf": "Actions of {{ source }}",
+            "viewFailures": "View errors",
+            "viewHistory": "View events",
+            "colSource": "Source",
+            "colStatus": "State",
+            "colLastEvent": "Last event",
+            "colProcessed": "Received events",
+            "colOpenFailures": "Unresolved errors",
+            "colRecovered": "Resolved errors",
+            "colDuplicates": "Repeated, discarded (total)",
+            "neverPublished": "Never sent events",
+            "cardLastEvent": "Last event {{ age }}",
+            "cardOpen": "unresolved",
+            "cardRecovered": "resolved",
+            "cardNever": "Has not sent events yet",
+            "cardInPeriod": "received in the period",
+            "cardErrorRate": "of errors in the period",
+            "cardDuplicates": "repeated (total)"
+          },
+          "status": {
+            "ACTIVE": "Working",
+            "ACTIVE_description": "Receives events normally.",
+            "IDLE": "No events",
+            "IDLE_description": "It is connected, but sent no events in this period. Not a problem by itself.",
+            "FAILING": "Failing",
+            "FAILING_description": "Has errors that are not resolved yet.",
+            "DISCONNECTED": "Disconnected",
+            "DISCONNECTED_description": "The Backoffice is not receiving the events of this source.",
+            "DISABLED": "Turned off",
+            "DISABLED_description": "The Backoffice does not receive events from this source."
+          },
+          "connection": {
+            "NO_PARTITIONS": "The Backoffice is not receiving its events. It may be starting or there may be a connection problem.",
+            "STOPPED": "The reception of its events is stopped.",
+            "NO_LISTENER": "Nothing is listening to its events."
+          },
+          "disabledReason": {
+            "FLAG_OFF": "The reception of events from this source is turned off.",
+            "NO_AGREED_EVENT_TYPES": "Which events of this source are stored has not been agreed yet."
+          },
+          "stage": {
+            "ENVELOPE": "Message format",
+            "PAYLOAD": "Event data",
+            "PROCESSING": "Storing"
+          },
+          "failureStatus": {
+            "FAILED": "Unresolved",
+            "RECOVERED": "Resolved"
+          },
+          "reason": {
+            "MALFORMED_ENVELOPE": {
+              "label": "Unreadable message",
+              "cause": "The message arrived damaged or in a format the Backoffice cannot read.",
+              "action": "Let the {{ source }} team know so they check how they send their events."
+            },
+            "MISSING_IDENTIFIERS": {
+              "label": "Incomplete message",
+              "cause": "The message lacks the data that identifies the event.",
+              "action": "Let the {{ source }} team know so they fill in the required data of the event."
+            },
+            "MISSING_PRODUCER": {
+              "label": "Unknown origin",
+              "cause": "The message does not say which system sent it, so it cannot be attributed.",
+              "action": "Let the {{ source }} team know so they state the system that sends the event."
+            },
+            "INVALID_PAYLOAD": {
+              "label": "Data in the wrong format",
+              "cause": "Some data of the event does not have the agreed format (for example, text where a number was expected).",
+              "action": "Let the {{ source }} team know. If they resend the fixed event, the error is marked as resolved on its own."
+            },
+            "PROCESSING_ERROR": {
+              "label": "Could not be stored",
+              "cause": "The message was correct, but the Backoffice could not store it. The exact cause could not be determined.",
+              "action": "Check that the Backoffice and its database are working. If it happens again, tell the Backoffice team, with the technical detail."
+            }
+          },
+          "filters": {
+            "source": "Source",
+            "status": "State",
+            "stage": "Kind of problem",
+            "eventType": "Event",
+            "order": "Order",
+            "allSources": "All sources",
+            "allStages": "All problems",
+            "allTypes": "All events",
+            "statusOpen": "Unresolved",
+            "statusRecovered": "Resolved",
+            "statusAll": "All",
+            "newestFirst": "Newest first",
+            "oldestFirst": "Oldest first"
+          },
+          "failures": {
+            "filtersLabel": "Error filters",
+            "caption": "Errors of the period",
+            "noun": "errors",
+            "navLabel": "Error pages",
+            "loading": "Loading errors",
+            "errorTitle": "Could not load the errors",
+            "error": "Try again in a few seconds.",
+            "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
+            "emptyTitle": "No errors",
+            "emptyDescription": "No errors match these filters in the period.",
+            "withoutDetailTitle": "Earlier errors without detail",
+            "withoutDetail": "There are {{ count }} earlier errors of which only the number is known: they happened before the monitor kept the detail of each one.",
+            "colFailedAt": "Date",
+            "colSource": "Source",
+            "colEventType": "Event",
+            "colReason": "What happened",
+            "colStatus": "State",
+            "unknownType": "Unknown",
+            "whatHappened": "What happened",
+            "whatHappenedUnknown": "What happened (cause not determined)",
+            "action": "What to do",
+            "fieldSource": "Source",
+            "fieldEventType": "Event",
+            "fieldProblem": "Kind of problem",
+            "fieldFailedAt": "When it happened",
+            "fieldRecoveredAt": "Resolved",
+            "fieldAttempts": "Attempts",
+            "attempts": "It was tried {{ attempts }} times before it was discarded.",
+            "technicalTitle": "Technical detail",
+            "technicalSummary": "For the development team",
+            "techMessage": "System message",
+            "techLocation": "Location of the message",
+            "techLocationValue": "{{ topic }}, partition {{ partition }}, position {{ offset }}",
+            "techCopy": "Copy of the message",
+            "copyYes": "Kept in {{ topic }}",
+            "copyNo": "No copy was kept: it was discarded after retrying"
+          },
+          "history": {
+            "filtersLabel": "Event filters",
+            "noun": "events",
+            "navLabel": "Event pages",
+            "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
+            "emptyDescription": "No events match these filters in the period.",
+            "colReceivedAt": "Received",
+            "colSource": "Source",
+            "colEventType": "Event",
+            "colScope": "Scope",
+            "unnamedCourse": "Unnamed course",
+            "detailTitle": "Event detail",
+            "detailLoading": "Loading the event",
+            "detailErrorTitle": "Could not load the event",
+            "detailError": "Try again in a few seconds.",
+            "fieldResult": "Result",
+            "processed": "Stored correctly",
+            "fieldSource": "Source",
+            "fieldEventType": "Event",
+            "fieldOccurredAt": "Happened",
+            "fieldReceivedAt": "Reached the Backoffice",
+            "trace": "History of this event",
+            "noFailures": "It arrived and was stored without errors.",
+            "traceFailed": "Failed: {{ reason }}"
           }
         }
       },

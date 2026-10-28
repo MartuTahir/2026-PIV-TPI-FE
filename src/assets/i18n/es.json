@@ -10447,15 +10447,15 @@
         "help": {
           "dataMonitor": {
             "title": "Monitor de datos",
-            "step1": "Muestra los eventos que los demás temas de la plataforma le envían al Backoffice, agrupados por el tema que los publica.",
-            "step2": "Procesados son los eventos aceptados; Duplicados, reenvíos de un evento ya recibido, que se descartan; Errores, los que no se pudieron procesar.",
-            "step3": "Son totales acumulados. Última hora cuenta los aceptados en los últimos 60 minutos. La pantalla se actualiza sola cada 5 segundos mientras está a la vista."
+            "step1": "Muestra los eventos que los demás sistemas de la plataforma le envían al Backoffice. Las cifras son del período elegido, salvo las marcadas como total.",
+            "step2": "Un error es un evento que no se pudo guardar. Queda sin resolver hasta que el mismo evento llega bien, y ahí pasa a resuelto. Los repetidos se descartan y no son errores.",
+            "step3": "La tasa de error es el porcentaje de eventos del período que no se pudieron guardar; sin eventos muestra \"Sin datos\". La pantalla se actualiza sola cada 10 segundos."
           },
           "sourceStates": {
-            "title": "Estado de cada tema",
-            "step1": "Atrasado: pasaron más minutos que el umbral de frescura (PAR-23, 15 por defecto) sin eventos aceptados. Sin eventos: el tema todavía no tiene ninguno aceptado.",
-            "step2": "Con errores: está al día, pero más del 5 % de sus eventos fallaron. La tasa de error es Errores ÷ (Procesados + Errores) desde el inicio; los duplicados no cuentan.",
-            "step3": "Al día: recibió eventos dentro del umbral y no más del 5 % falló. Los temas que necesitan atención aparecen primero."
+            "title": "Estado de cada fuente",
+            "step1": "Apagada: el Backoffice no recibe eventos de esa fuente. Sin conexión: debería recibirlos, pero no le están llegando.",
+            "step2": "Con errores: tiene errores del período sin resolver. Funcionando: llegaron eventos y no hay errores pendientes.",
+            "step3": "Sin eventos: está conectada y sin errores, pero no envió nada en el período. No es un problema por sí solo."
           }
         },
         "health": {
@@ -10474,6 +10474,199 @@
             "label": "Al día",
             "detail": "Al día: recibió eventos en los últimos {{ minutes }} min.",
             "detailWithErrors": "Al día: recibió eventos en los últimos {{ minutes }} min y no más del {{ percent }} % de sus eventos fallaron."
+          }
+        },
+        "monitor": {
+          "pageDescription": "Muestra si los eventos que envían los demás sistemas de la plataforma llegan y se guardan bien, qué falló y qué hacer.",
+          "close": "Cerrar",
+          "updatedAt": "Actualizado a las {{ time }} · se actualiza solo",
+          "overviewStale": "No se pudo actualizar. Los datos son de las {{ time }}.",
+          "overviewError": "No se pudo cargar el estado de los eventos. Reintentá en unos segundos.",
+          "period": {
+            "label": "Período",
+            "1h": "Última hora",
+            "24h": "Últimas 24 h",
+            "7d": "Últimos 7 días",
+            "30d": "Últimos 30 días"
+          },
+          "tabs": {
+            "failures": "Errores",
+            "history": "Eventos recibidos"
+          },
+          "summary": {
+            "sourcesLabel": "Fuentes con problemas",
+            "sourcesValue": "{{ problems }} de {{ total }}",
+            "sourcesHint": "Con errores o sin conexión. {{ active }} funcionando, {{ idle }} sin eventos, {{ disabled }} apagadas.",
+            "processedLabel": "Eventos recibidos",
+            "processedHint": "Recibidos y guardados en el período. Los repetidos no se cuentan.",
+            "openLabel": "Errores sin resolver",
+            "openHint": "Del período, todavía pendientes. {{ recovered }} ya se resolvieron.",
+            "rateLabel": "Tasa de error",
+            "rateHint": "Porcentaje de eventos del período que no se pudieron guardar ({{ failures }} errores).",
+            "rateNoDataHint": "No hubo eventos en el período, así que no se puede calcular.",
+            "noData": "Sin datos",
+            "lastLabel": "Último evento recibido",
+            "lastHint": "De cualquier fuente: {{ at }}.",
+            "never": "Nunca",
+            "neverHint": "Ninguna fuente envió eventos todavía."
+          },
+          "sources": {
+            "title": "Fuentes de eventos",
+            "caption": "Estado de cada sistema que envía eventos al Backoffice",
+            "actions": "Acciones",
+            "actionsOf": "Acciones de {{ source }}",
+            "viewFailures": "Ver errores",
+            "viewHistory": "Ver eventos",
+            "colSource": "Fuente",
+            "colStatus": "Estado",
+            "colLastEvent": "Último evento",
+            "colProcessed": "Eventos recibidos",
+            "colOpenFailures": "Errores sin resolver",
+            "colRecovered": "Errores resueltos",
+            "colDuplicates": "Repetidos descartados (total)",
+            "neverPublished": "Nunca envió eventos",
+            "cardLastEvent": "Último evento {{ age }}",
+            "cardOpen": "sin resolver",
+            "cardRecovered": "resueltos",
+            "cardNever": "Todavía no envió eventos",
+            "cardInPeriod": "recibidos en el período",
+            "cardErrorRate": "de errores en el período",
+            "cardDuplicates": "repetidos (total)"
+          },
+          "status": {
+            "ACTIVE": "Funcionando",
+            "ACTIVE_description": "Recibe eventos con normalidad.",
+            "IDLE": "Sin eventos",
+            "IDLE_description": "Está conectada, pero no envió eventos en este período. No es un problema por sí solo.",
+            "FAILING": "Con errores",
+            "FAILING_description": "Tiene errores que todavía no se resolvieron.",
+            "DISCONNECTED": "Sin conexión",
+            "DISCONNECTED_description": "El Backoffice no está recibiendo los eventos de esta fuente.",
+            "DISABLED": "Apagada",
+            "DISABLED_description": "El Backoffice no recibe eventos de esta fuente."
+          },
+          "connection": {
+            "NO_PARTITIONS": "El Backoffice no está recibiendo sus eventos. Puede estar iniciando o haber un problema de conexión.",
+            "STOPPED": "La recepción de sus eventos está detenida.",
+            "NO_LISTENER": "No hay nada escuchando sus eventos."
+          },
+          "disabledReason": {
+            "FLAG_OFF": "La recepción de eventos de esta fuente está apagada.",
+            "NO_AGREED_EVENT_TYPES": "Todavía no se acordó qué eventos de esta fuente se guardan."
+          },
+          "stage": {
+            "ENVELOPE": "Formato del mensaje",
+            "PAYLOAD": "Datos del evento",
+            "PROCESSING": "Guardado"
+          },
+          "failureStatus": {
+            "FAILED": "Sin resolver",
+            "RECOVERED": "Resuelto"
+          },
+          "reason": {
+            "MALFORMED_ENVELOPE": {
+              "label": "Mensaje ilegible",
+              "cause": "El mensaje llegó dañado o con un formato que el Backoffice no puede leer.",
+              "action": "Avisale al equipo de {{ source }} para que revise cómo envía sus eventos."
+            },
+            "MISSING_IDENTIFIERS": {
+              "label": "Mensaje incompleto",
+              "cause": "Al mensaje le faltan los datos que identifican al evento.",
+              "action": "Avisale al equipo de {{ source }} para que complete los datos obligatorios del evento."
+            },
+            "MISSING_PRODUCER": {
+              "label": "Origen desconocido",
+              "cause": "El mensaje no indica qué sistema lo envió, así que no se puede atribuir.",
+              "action": "Avisale al equipo de {{ source }} para que indique el sistema que envía el evento."
+            },
+            "INVALID_PAYLOAD": {
+              "label": "Datos con formato incorrecto",
+              "cause": "Algunos datos del evento no tienen el formato acordado (por ejemplo, un texto donde se esperaba un número).",
+              "action": "Avisale al equipo de {{ source }}. Si reenvían el evento corregido, el error se marca como resuelto solo."
+            },
+            "PROCESSING_ERROR": {
+              "label": "No se pudo guardar",
+              "cause": "El mensaje era correcto, pero el Backoffice no pudo guardarlo. No se pudo determinar la causa exacta.",
+              "action": "Revisá que el Backoffice y su base de datos estén funcionando. Si se repite, avisale al equipo de Backoffice con el detalle técnico."
+            }
+          },
+          "filters": {
+            "source": "Fuente",
+            "status": "Estado",
+            "stage": "Tipo de problema",
+            "eventType": "Evento",
+            "order": "Orden",
+            "allSources": "Todas las fuentes",
+            "allStages": "Todos los problemas",
+            "allTypes": "Todos los eventos",
+            "statusOpen": "Sin resolver",
+            "statusRecovered": "Resueltos",
+            "statusAll": "Todos",
+            "newestFirst": "Más recientes primero",
+            "oldestFirst": "Más antiguos primero"
+          },
+          "failures": {
+            "filtersLabel": "Filtros de errores",
+            "caption": "Errores del período",
+            "noun": "errores",
+            "navLabel": "Páginas de errores",
+            "loading": "Cargando errores",
+            "errorTitle": "No se pudieron cargar los errores",
+            "error": "Reintentá en unos segundos.",
+            "reloadFailed": "No se pudo actualizar la lista: se muestra la última que cargó.",
+            "emptyTitle": "Sin errores",
+            "emptyDescription": "No hay errores con estos filtros en el período.",
+            "withoutDetailTitle": "Errores anteriores sin detalle",
+            "withoutDetail": "Hay {{ count }} errores anteriores de los que solo se conoce la cantidad: ocurrieron antes de que el monitor guardara el detalle de cada uno.",
+            "colFailedAt": "Fecha",
+            "colSource": "Fuente",
+            "colEventType": "Evento",
+            "colReason": "Qué pasó",
+            "colStatus": "Estado",
+            "unknownType": "Desconocido",
+            "whatHappened": "Qué pasó",
+            "whatHappenedUnknown": "Qué pasó (causa no determinada)",
+            "action": "Qué hacer",
+            "fieldSource": "Fuente",
+            "fieldEventType": "Evento",
+            "fieldProblem": "Tipo de problema",
+            "fieldFailedAt": "Cuándo ocurrió",
+            "fieldRecoveredAt": "Se resolvió",
+            "fieldAttempts": "Intentos",
+            "attempts": "Se intentó {{ attempts }} veces antes de descartarlo.",
+            "technicalTitle": "Detalle técnico",
+            "technicalSummary": "Para el equipo de desarrollo",
+            "techMessage": "Mensaje del sistema",
+            "techLocation": "Ubicación del mensaje",
+            "techLocationValue": "{{ topic }}, partición {{ partition }}, posición {{ offset }}",
+            "techCopy": "Copia del mensaje",
+            "copyYes": "Guardada en {{ topic }}",
+            "copyNo": "No se guardó copia: se descartó después de reintentar"
+          },
+          "history": {
+            "filtersLabel": "Filtros de eventos",
+            "noun": "eventos",
+            "navLabel": "Páginas de eventos",
+            "reloadFailed": "No se pudo actualizar la lista: se muestra la última que cargó.",
+            "emptyDescription": "No llegaron eventos con estos filtros en el período.",
+            "colReceivedAt": "Recibido",
+            "colSource": "Fuente",
+            "colEventType": "Evento",
+            "colScope": "Alcance",
+            "unnamedCourse": "Curso sin nombre",
+            "detailTitle": "Detalle del evento",
+            "detailLoading": "Cargando el evento",
+            "detailErrorTitle": "No se pudo cargar el evento",
+            "detailError": "Reintentá en unos segundos.",
+            "fieldResult": "Resultado",
+            "processed": "Guardado correctamente",
+            "fieldSource": "Fuente",
+            "fieldEventType": "Evento",
+            "fieldOccurredAt": "Ocurrió",
+            "fieldReceivedAt": "Llegó al Backoffice",
+            "trace": "Historial de este evento",
+            "noFailures": "Llegó y se guardó sin errores.",
+            "traceFailed": "Falló: {{ reason }}"
           }
         }
       },
