@@ -82,6 +82,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
   let detail: WritableSignal<IntegrityReviewDetail | undefined>;
   let reload: ReturnType<typeof vi.fn>;
+  let reloadQueue: ReturnType<typeof vi.fn>;
   let http: HttpTestingController;
 
   const buttonWith = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
@@ -108,7 +109,9 @@ describe('IntegrityReviewDetailPageComponent', () => {
   beforeEach(() => {
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
+    reloadQueue = vi.fn();
     const service = {
+      list: { reload: reloadQueue },
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
       detail: vi.fn(() => ({
         value: detail,
@@ -287,7 +290,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(back?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
   });
 
-  it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {
+  it('a confirmed discard sends the PATCH for that alert and reloads the review and the queue (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     discardFirstAlert(host);
@@ -302,6 +305,8 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(reload).toHaveBeenCalledTimes(1);
+    // The way back to the queue must not show the attempt with its alert still open.
+    expect(reloadQueue).toHaveBeenCalledTimes(1);
     http.verify();
   });
 
@@ -318,6 +323,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
       'La alerta no se puede resolver en este estado.',
     );
     expect(reload).not.toHaveBeenCalled();
+    expect(reloadQueue).not.toHaveBeenCalled();
     http.verify();
   });
 

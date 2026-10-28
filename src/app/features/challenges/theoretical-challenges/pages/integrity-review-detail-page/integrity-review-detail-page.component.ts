@@ -575,6 +575,8 @@ export class IntegrityReviewDetailPageComponent {
       next: () => {
         this.setState(scope, IDLE);
         this.detail.reload();
+        // The queue is shared with the list page: refresh it so the way back shows what is left.
+        this.review.list.reload();
       },
       error: (error: unknown) => {
         this.setState(scope, { busy: false, errorKey: resolutionErrorKey(error) });
