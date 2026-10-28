@@ -2,19 +2,29 @@
 export const USERS_AUDIT_PAGE_SIZE = 10;
 
 /**
- * Kinds of record users-service audits (`AuditEntityType` of tpi-users), in the order the filter
- * offers them. Each one is a table with its own history.
+ * Kinds of record an organization ADMIN can filter by, in the order the filter offers them. Each
+ * one is a table of users-service with its own history, and it belongs to the organization.
  */
-export const USER_AUDIT_KINDS = [
+export const ORGANIZATION_AUDIT_KINDS = [
   'USER',
   'WHITELIST_ENTRY',
   'WHITELIST_REQUEST',
   'STAFF_INVITATION',
-  'SERVICE_CLIENT',
   'GIT_PROVIDER_LINK',
+] as const;
+
+/**
+ * Kinds of record that belong to the platform, not to an organization. The filter no longer offers
+ * them, but an old or platform-written entry of one of them still renders with its label.
+ */
+export const PLATFORM_AUDIT_KINDS = [
+  'SERVICE_CLIENT',
   'PLATFORM_SETTINGS',
   'LEGAL_SETTINGS',
 ] as const;
+
+/** Every kind users-service audits (`AuditEntityType` of tpi-users). */
+export const USER_AUDIT_KINDS = [...ORGANIZATION_AUDIT_KINDS, ...PLATFORM_AUDIT_KINDS] as const;
 
 /**
  * One entry of `GET /api/users/admin/audit`: a state of an audited record, who wrote it and when.

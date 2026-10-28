@@ -143,6 +143,54 @@ describe('UsersAuditPanelComponent', () => {
     );
   });
 
+  it('kindFilter_offersOnlyTheFiveOrganizationKinds', async () => {
+    // GIVEN / WHEN an organization ADMIN opens the tab
+    await answer();
+
+    // THEN the platform-only kinds are not offered
+    const options = fixture.componentInstance.kindOptions();
+    expect(options.map(option => option.value)).toEqual([
+      'USER',
+      'WHITELIST_ENTRY',
+      'WHITELIST_REQUEST',
+      'STAFF_INVITATION',
+      'GIT_PROVIDER_LINK',
+    ]);
+    expect(options.map(option => option.label)).toEqual([
+      'Cuentas',
+      'Lista blanca',
+      'Solicitudes de acceso',
+      'Invitaciones de personal',
+      'Vínculos con Git',
+    ]);
+  });
+
+  it('entryOfAPlatformKind_stillRendersWithItsLabel', async () => {
+    // GIVEN / WHEN an old entry of a kind the filter no longer offers comes back
+    await answer({
+      items: [
+        {
+          entity_type: 'SERVICE_CLIENT',
+          entity_id: 'accounting-service',
+          version: 2,
+          changed_at: '2026-10-27T15:00:00Z',
+          actor_user: null,
+          actor_service: 'users-service',
+          snapshot: { client_id: 'accounting-service' },
+          current: false,
+          changed_fields: ['description'],
+        },
+      ],
+      total: 1,
+    });
+
+    // THEN it is listed by its module and record, with no error
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Clientes de servicio');
+    expect(text).toContain('accounting-service');
+    expect(fixture.componentInstance.failure()).toBeNull();
+  });
+
   it('dateRange_asksFromTheFirstDayToTheEndOfTheLastOne', async () => {
     // GIVEN
     await answer();

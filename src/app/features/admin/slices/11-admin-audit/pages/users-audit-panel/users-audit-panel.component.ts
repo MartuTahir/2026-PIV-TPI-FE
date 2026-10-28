@@ -39,9 +39,9 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import {
   AuditPerson,
+  ORGANIZATION_AUDIT_KINDS,
   UserAuditEntry,
   USERS_AUDIT_PAGE_SIZE,
-  USER_AUDIT_KINDS,
   UserAuditQuery,
 } from '../../data-access/users-audit.models';
 import {
@@ -152,7 +152,7 @@ export class UsersAuditPanelComponent {
 
   readonly kindOptions = computed<MultiSelectOption[]>(() => {
     this.i18n.lang();
-    return USER_AUDIT_KINDS.map(kind => ({
+    return ORGANIZATION_AUDIT_KINDS.map(kind => ({
       value: kind,
       label: userAuditKindLabel(this.i18n, kind),
     }));
