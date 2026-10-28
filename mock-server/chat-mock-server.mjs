@@ -158,47 +158,6 @@ const CHANNELS = {
   },
 };
 
-// ─── In-memory state for pins, polls, broadcasts ──────────────────────────────
-
-/** channelId → [PinnedMessage, ...] (max 3) */
-const PINS = {
-  [CHAN_COURSE]: [
-    {
-      id: 'msg-c-001',
-      author_id: '00000000-0000-4000-8000-000000000002',
-      author_role: 'PROFESSOR',
-      author_type: 'USER',
-      content: '¡Bienvenidos al canal del curso! Acá coordinamos entregas y consultas.',
-      created_at: '2026-10-21T08:00:00Z',
-      kind: 'TEXT',
-    },
-    {
-      id: 'msg-c-003',
-      author_id: '00000000-0000-4000-8000-000000000001',
-      author_role: 'STUDENT',
-      author_type: 'USER',
-      content: 'Hola profe! Tengo una duda sobre el TP3, ¿podemos coordinarlo acá?',
-      created_at: '2026-10-21T09:00:00Z',
-      kind: 'TEXT',
-    },
-    {
-      id: 'msg-c-004',
-      author_id: '00000000-0000-4000-8000-000000000002',
-      author_role: 'PROFESSOR',
-      author_type: 'USER',
-      content: 'Meet el jueves a las 18hs para ver esos temas juntos.',
-      created_at: '2026-10-22T10:00:00Z',
-      kind: 'TEXT',
-    },
-  ],
-};
-
-/** pollId → ChatPoll */
-const POLLS = {};
-
-/** broadcastId → BroadcastSummary */
-const BROADCASTS = {};
-
 // Messages per channel (newest-first for the page, but stored oldest-first here)
 const MESSAGES = {
   [CHAN_COURSE]: [
@@ -206,8 +165,6 @@ const MESSAGES = {
       id: 'msg-c-001',
       author_id: '00000000-0000-4000-8000-000000000002',
       author_role: 'PROFESSOR',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: '¡Bienvenidos al canal del curso! Acá coordinamos entregas y consultas.',
       created_at: '2026-10-20T10:00:00Z',
     },
@@ -215,8 +172,6 @@ const MESSAGES = {
       id: 'msg-c-002',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Hola profe! Tengo una duda sobre el TP3, ¿podemos coordinarlo acá?',
       created_at: '2026-10-21T14:30:00Z',
     },
@@ -224,8 +179,6 @@ const MESSAGES = {
       id: 'msg-c-003',
       author_id: '00000000-0000-4000-8000-000000000002',
       author_role: 'PROFESSOR',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Sí, perfectamente. ¿Cuál es tu duda puntual?',
       created_at: '2026-10-21T14:35:00Z',
     },
@@ -233,8 +186,6 @@ const MESSAGES = {
       id: 'msg-c-004',
       author_id: '00000000-0000-4000-8000-000000000005',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Yo también tengo dudas con la parte de STOMP del TP3 😅',
       created_at: '2026-10-22T09:15:00Z',
     },
@@ -242,45 +193,13 @@ const MESSAGES = {
       id: 'msg-c-005',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
-      content: 'A mí también! En especial el reconnect con backoff. @agente podés explicarlo?',
+      content: 'A mí también! En especial el reconnect con backoff.',
       created_at: '2026-10-22T09:20:00Z',
-    },
-    {
-      id: 'msg-c-agent-001',
-      author_id: '00000000-0000-4000-8000-000000000099',
-      author_role: 'AGENT',
-      author_type: 'AGENT',
-      kind: 'TEXT',
-      content:
-        'El reconnect con backoff exponencial funciona así: ante una desconexión, el cliente espera un tiempo base (p.ej. 1 s), y lo duplica con cada intento fallido hasta un máximo (p.ej. 32 s). El objetivo es no saturar el servidor con reintentos simultáneos de muchos clientes. En STOMP la librería `@stomp/stompjs` lo gestiona automáticamente con `reconnectDelay`.',
-      created_at: '2026-10-22T09:22:00Z',
-      citations: [
-        {
-          document_id: 'doc-stomp-001',
-          document_name: 'WebSockets y STOMP — Módulo 3',
-          page_number: 12,
-          chunk_index: 4,
-          excerpt:
-            'El backoff exponencial duplica el tiempo de espera en cada reintento (base × 2ⁿ), con un techo máximo para evitar esperas indefinidas. Esto distribuye los reconectos en el tiempo y protege el servidor de picos de carga.',
-        },
-        {
-          document_id: 'doc-stomp-002',
-          document_name: 'WebSockets y STOMP — Módulo 3',
-          page_number: 15,
-          chunk_index: 7,
-          excerpt:
-            'La propiedad `reconnectDelay` de @stomp/stompjs acepta un número de milisegundos o una función que devuelve el delay dinámicamente, lo que permite implementar estrategias de backoff personalizadas.',
-        },
-      ],
     },
     {
       id: 'msg-c-006',
       author_id: '00000000-0000-4000-8000-000000000002',
       author_role: 'PROFESSOR',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Armamos un meet el jueves a las 18hs para ver esos temas juntos.',
       created_at: '2026-10-22T10:00:00Z',
     },
@@ -288,40 +207,8 @@ const MESSAGES = {
       id: 'msg-c-007',
       author_id: '00000000-0000-4000-8000-000000000006',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: '👍',
       created_at: '2026-10-22T10:02:00Z',
-    },
-    // Seed poll message (kind POLL)
-    {
-      id: 'msg-c-poll-001',
-      author_id: '00000000-0000-4000-8000-000000000002',
-      author_role: 'PROFESSOR',
-      author_type: 'USER',
-      kind: 'POLL',
-      content: '¿Cuándo prefieren hacer la defensa del TP?',
-      created_at: '2026-10-23T08:00:00Z',
-      poll: {
-        poll_id: 'poll-seed-001',
-        message_id: 'msg-c-poll-001',
-        channel_id: CHAN_COURSE,
-        creator_id: '00000000-0000-4000-8000-000000000002',
-        question: '¿Cuándo prefieren hacer la defensa del TP?',
-        selection_mode: 'SINGLE',
-        max_selections: 1,
-        status: 'OPEN',
-        options: [
-          { option_id: 'opt-1', text: 'Jueves 14hs', votes: 2 },
-          { option_id: 'opt-2', text: 'Viernes 10hs', votes: 1 },
-          { option_id: 'opt-3', text: 'Sábado 9hs', votes: 0 },
-        ],
-        total_voters: 3,
-        my_option_ids: [],
-        can_close: true,
-        created_at: '2026-10-23T08:00:00Z',
-        closed_at: null,
-      },
     },
   ],
   [CONV_DM_BRUNO]: [
@@ -329,8 +216,6 @@ const MESSAGES = {
       id: 'msg-b-001',
       author_id: '00000000-0000-4000-8000-000000000005',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Ey, ¿ya terminaste la parte del frontend del chat?',
       created_at: '2026-10-23T11:00:00Z',
     },
@@ -338,8 +223,6 @@ const MESSAGES = {
       id: 'msg-b-002',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Casi! Me falta conectar el STOMP, pero la UI ya está.',
       created_at: '2026-10-23T11:05:00Z',
     },
@@ -347,8 +230,6 @@ const MESSAGES = {
       id: 'msg-b-003',
       author_id: '00000000-0000-4000-8000-000000000005',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Genial 🚀. Yo avanzo con el backend de presencia hoy.',
       created_at: '2026-10-23T11:07:00Z',
     },
@@ -356,8 +237,6 @@ const MESSAGES = {
       id: 'msg-b-004',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Dale, cualquier cosa avisame.',
       created_at: '2026-10-23T11:10:00Z',
     },
@@ -367,8 +246,6 @@ const MESSAGES = {
       id: 'msg-p-001',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Profe, ¿podría revisar mi implementación del guard del chat?',
       created_at: '2026-10-22T15:00:00Z',
     },
@@ -376,8 +253,6 @@ const MESSAGES = {
       id: 'msg-p-002',
       author_id: '00000000-0000-4000-8000-000000000002',
       author_role: 'PROFESSOR',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Claro, mandame el link al PR y lo veo esta tarde.',
       created_at: '2026-10-22T16:30:00Z',
     },
@@ -385,8 +260,6 @@ const MESSAGES = {
       id: 'msg-p-003',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: '¡Gracias! Ya lo compartí por el canal del curso.',
       created_at: '2026-10-22T16:35:00Z',
     },
@@ -396,8 +269,6 @@ const MESSAGES = {
       id: 'msg-a-001',
       author_id: '00000000-0000-4000-8000-000000000006',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: '¿Alguien para estudiar el sábado para el parcial?',
       created_at: '2026-10-22T18:00:00Z',
     },
@@ -405,8 +276,6 @@ const MESSAGES = {
       id: 'msg-a-002',
       author_id: '00000000-0000-4000-8000-000000000004',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Yo me apunto!',
       created_at: '2026-10-22T18:05:00Z',
     },
@@ -414,8 +283,6 @@ const MESSAGES = {
       id: 'msg-a-003',
       author_id: '00000000-0000-4000-8000-000000000005',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Yo también, ¿dónde?',
       created_at: '2026-10-22T18:10:00Z',
     },
@@ -423,16 +290,11 @@ const MESSAGES = {
       id: 'msg-a-004',
       author_id: '00000000-0000-4000-8000-000000000006',
       author_role: 'STUDENT',
-      author_type: 'USER',
-      kind: 'TEXT',
       content: 'Biblioteca central, 10hs.',
       created_at: '2026-10-22T18:15:00Z',
     },
   ],
 };
-
-// Pre-register seed poll
-POLLS['poll-seed-001'] = MESSAGES[CHAN_COURSE].find(m => m.id === 'msg-c-poll-001').poll;
 
 // ─── Session store ────────────────────────────────────────────────────────────
 
@@ -682,26 +544,7 @@ app.put('/api/notifications/chat/channels/:id/mute', (req, res) => {
   res.json({ channel_id: req.params.id, muted: req.body?.muted ?? false });
 });
 
-// ── Chat – directory (GET) — used by ChatPanelDataService.loadStaff() ────────
-
-app.get('/api/notifications/chat/directory', (_req, res) => {
-  const people = USERS.map(u => ({
-    user_id: u.id,
-    first_names: u.first_names,
-    last_names: u.last_names,
-    full_name: `${u.first_names} ${u.last_names}`,
-    role: u.role,
-  }));
-  res.json({
-    content: people,
-    page: 0,
-    size: people.length,
-    total_elements: people.length,
-    total_pages: 1,
-  });
-});
-
-// ── Chat – directory (POST) — legacy endpoint kept for backward compat ────────
+// ── Chat – directory ──────────────────────────────────────────────────────────
 
 app.post('/api/notifications/chat/directory', (_req, res) => {
   res.json([
@@ -724,41 +567,6 @@ app.post('/api/notifications/chat/directory', (_req, res) => {
       access: 'OPEN',
     },
   ]);
-});
-
-// ── Admin – user search (GET) — used by AdminSupportService ──────────────────
-
-app.get('/api/chat/admin/users', (req, res) => {
-  const q = (req.query.q ?? '').trim().toLowerCase();
-  const page = Number(req.query.page ?? 0);
-  const size = Number(req.query.size ?? 20);
-
-  const filtered =
-    q.length < 2
-      ? []
-      : USERS.filter(u => {
-          const full = `${u.first_names} ${u.last_names} ${u.email}`.toLowerCase();
-          return full.includes(q);
-        });
-
-  const start = page * size;
-  const slice = filtered.slice(start, start + size);
-  const totalPages = Math.ceil(filtered.length / size) || 1;
-
-  res.json({
-    content: slice.map(u => ({
-      id: u.id,
-      first_names: u.first_names,
-      last_names: u.last_names,
-      full_name: `${u.first_names} ${u.last_names}`,
-      email: u.email,
-      role: u.role,
-    })),
-    page,
-    size,
-    total_elements: filtered.length,
-    total_pages: totalPages,
-  });
 });
 
 // ── Chat – open conversation ──────────────────────────────────────────────────
@@ -815,365 +623,6 @@ app.post('/api/notifications/chat/groups/invitations/:id/decline', (_req, res) =
   res.status(204).end(),
 );
 
-// ── Chat – blocks ─────────────────────────────────────────────────────────────
-
-const USER_BLOCKS = {};
-
-app.post('/api/notifications/chat/blocks/:userId', (req, res) => {
-  USER_BLOCKS[req.params.userId] = {
-    blocked_user_id: req.params.userId,
-    created_at: new Date().toISOString(),
-    active: true,
-  };
-  res.status(201).json(USER_BLOCKS[req.params.userId]);
-});
-
-app.delete('/api/notifications/chat/blocks/:userId', (req, res) => {
-  delete USER_BLOCKS[req.params.userId];
-  res.status(204).end();
-});
-
-// ── Chat – pins ───────────────────────────────────────────────────────────────
-
-app.get('/api/notifications/chat/channels/:channelId/pins', (req, res) => {
-  const pins = PINS[req.params.channelId] ?? [];
-  res.json({ pinned_messages: pins });
-});
-
-app.post('/api/notifications/chat/channels/:channelId/pins', (req, res) => {
-  const { messageId } = req.body ?? {};
-  const msgs = MESSAGES[req.params.channelId] ?? [];
-  const msg = msgs.find(m => m.id === messageId);
-  if (!msg) return res.status(404).json({ error: 'Message not found' });
-  if (!PINS[req.params.channelId]) PINS[req.params.channelId] = [];
-  const pins = PINS[req.params.channelId];
-  if (pins.length >= 3) return res.status(409).json({ error: 'Pin limit reached' });
-  if (!pins.find(p => p.id === messageId)) {
-    pins.push({
-      id: msg.id,
-      author_id: msg.author_id,
-      author_role: msg.author_role,
-      author_type: msg.author_type ?? 'USER',
-      content: msg.content,
-      created_at: msg.created_at,
-      kind: msg.kind ?? 'TEXT',
-    });
-  }
-  res.json({ pinned_messages: pins });
-});
-
-app.delete('/api/notifications/chat/channels/:channelId/pins/:messageId', (req, res) => {
-  if (!PINS[req.params.channelId]) PINS[req.params.channelId] = [];
-  PINS[req.params.channelId] = PINS[req.params.channelId].filter(
-    p => p.id !== req.params.messageId,
-  );
-  res.json({ pinned_messages: PINS[req.params.channelId] });
-});
-
-// ── Chat – polls ──────────────────────────────────────────────────────────────
-
-app.post('/api/notifications/chat/channels/:channelId/polls', (req, res) => {
-  const { question, options, selection_mode } = req.body ?? {};
-  const pollId = randomUUID();
-  const messageId = randomUUID();
-  const poll = {
-    poll_id: pollId,
-    message_id: messageId,
-    channel_id: req.params.channelId,
-    creator_id: resolveUser(req)?.id ?? '00000000-0000-4000-8000-000000000004',
-    question: question ?? '',
-    selection_mode: selection_mode ?? 'SINGLE',
-    max_selections: 1,
-    status: 'OPEN',
-    options: (options ?? []).map((text, i) => ({
-      option_id: `opt-${pollId}-${i}`,
-      text,
-      votes: 0,
-    })),
-    total_voters: 0,
-    my_option_ids: [],
-    can_close: true,
-    created_at: new Date().toISOString(),
-    closed_at: null,
-  };
-  POLLS[pollId] = poll;
-  const user = resolveUser(req) ?? USERS[3];
-  const msg = {
-    id: messageId,
-    author_id: user.id,
-    author_role: user.role,
-    author_type: 'USER',
-    kind: 'POLL',
-    content: question ?? '',
-    created_at: poll.created_at,
-    poll,
-  };
-  if (MESSAGES[req.params.channelId]) MESSAGES[req.params.channelId].push(msg);
-  broadcastToChannel(req.params.channelId, {
-    message_id: messageId,
-    channel_id: req.params.channelId,
-    author_id: user.id,
-    body: question ?? '',
-    created_at: poll.created_at,
-    author_role: user.role,
-    author_type: 'USER',
-    kind: 'POLL',
-    poll,
-  });
-  res.status(201).json(poll);
-});
-
-app.get('/api/notifications/chat/polls/:pollId', (req, res) => {
-  const poll = POLLS[req.params.pollId];
-  if (!poll) return res.status(404).json({ error: 'Poll not found' });
-  res.json(poll);
-});
-
-app.post('/api/notifications/chat/polls/:pollId/votes', (req, res) => {
-  const poll = POLLS[req.params.pollId];
-  if (!poll) return res.status(404).json({ error: 'Poll not found' });
-  const { option_ids } = req.body ?? {};
-  const voterId = resolveUser(req)?.id ?? '00000000-0000-4000-8000-000000000004';
-  const prevVote = poll.my_option_ids ?? [];
-  // decrement previous
-  for (const oid of prevVote) {
-    const opt = poll.options.find(o => o.option_id === oid);
-    if (opt) opt.votes = Math.max(0, opt.votes - 1);
-  }
-  // increment new
-  for (const oid of option_ids ?? []) {
-    const opt = poll.options.find(o => o.option_id === oid);
-    if (opt) opt.votes++;
-  }
-  poll.my_option_ids = option_ids ?? [];
-  poll.total_voters = poll.options.reduce((sum, o) => sum + o.votes, 0);
-  broadcastToChannel(poll.channel_id, {
-    event_type: 'POLL_UPDATED',
-    channel_id: poll.channel_id,
-    poll,
-  });
-  res.json(poll);
-});
-
-app.post('/api/notifications/chat/polls/:pollId/close', (req, res) => {
-  const poll = POLLS[req.params.pollId];
-  if (!poll) return res.status(404).json({ error: 'Poll not found' });
-  poll.status = 'CLOSED';
-  poll.closed_at = new Date().toISOString();
-  broadcastToChannel(poll.channel_id, {
-    event_type: 'POLL_UPDATED',
-    channel_id: poll.channel_id,
-    poll,
-  });
-  res.json(poll);
-});
-
-// ── Chat – broadcasts ─────────────────────────────────────────────────────────
-
-app.post('/api/notifications/chat/broadcasts', (req, res) => {
-  const { name, body, recipients } = req.body ?? {};
-  const broadcastId = randomUUID();
-  const messageId = randomUUID();
-  const now = new Date().toISOString();
-  const msg = {
-    message_id: messageId,
-    body: body ?? '',
-    sent_at: now,
-    recipient_count: (recipients ?? []).length,
-    sent_count: (recipients ?? []).length,
-    failed_count: 0,
-  };
-  const broadcast = {
-    broadcast_id: broadcastId,
-    name: name ?? '',
-    created_at: now,
-    recipient_count: (recipients ?? []).length,
-    course_names: ['Programación IV'],
-    message_count: 1,
-    last_message: msg,
-    recipients: recipients ?? [],
-    messages: [msg],
-  };
-  BROADCASTS[broadcastId] = broadcast;
-  res.status(201).json({
-    broadcast_id: broadcastId,
-    name: broadcast.name,
-    created_at: now,
-    recipient_count: broadcast.recipient_count,
-    course_names: broadcast.course_names,
-    message: { ...msg, broadcast_id: broadcastId, recipients: [] },
-  });
-});
-
-app.get('/api/notifications/chat/broadcasts', (_req, res) => {
-  const content = Object.values(BROADCASTS).map(b => ({
-    broadcast_id: b.broadcast_id,
-    name: b.name,
-    created_at: b.created_at,
-    recipient_count: b.recipient_count,
-    course_names: b.course_names,
-    message_count: b.message_count,
-    last_message: b.last_message,
-  }));
-  res.json({ content, page: 0, size: 20, total_elements: content.length, total_pages: 1 });
-});
-
-app.get('/api/notifications/chat/broadcasts/:broadcastId', (req, res) => {
-  const b = BROADCASTS[req.params.broadcastId];
-  if (!b) return res.status(404).json({ error: 'Not found' });
-  res.json({
-    broadcast_id: b.broadcast_id,
-    name: b.name,
-    created_at: b.created_at,
-    recipient_count: b.recipient_count,
-    course_names: b.course_names,
-    message_count: b.message_count,
-    recipients: b.recipients,
-  });
-});
-
-app.get('/api/notifications/chat/broadcasts/:broadcastId/messages', (req, res) => {
-  const b = BROADCASTS[req.params.broadcastId];
-  if (!b) return res.status(404).json({ error: 'Not found' });
-  res.json({
-    content: b.messages ?? [],
-    page: 0,
-    size: 5,
-    total_elements: (b.messages ?? []).length,
-    total_pages: 1,
-  });
-});
-
-app.post('/api/notifications/chat/broadcasts/:broadcastId/messages', (req, res) => {
-  const b = BROADCASTS[req.params.broadcastId];
-  if (!b) return res.status(404).json({ error: 'Not found' });
-  const { body } = req.body ?? {};
-  const messageId = randomUUID();
-  const now = new Date().toISOString();
-  const msg = {
-    message_id: messageId,
-    body: body ?? '',
-    sent_at: now,
-    recipient_count: b.recipient_count,
-    sent_count: b.recipient_count,
-    failed_count: 0,
-  };
-  b.messages = [...(b.messages ?? []), msg];
-  b.message_count = b.messages.length;
-  b.last_message = msg;
-  res.status(201).json({ ...msg, broadcast_id: b.broadcast_id, recipients: [] });
-});
-
-app.delete('/api/notifications/chat/broadcasts/:broadcastId', (req, res) => {
-  delete BROADCASTS[req.params.broadcastId];
-  res.status(204).end();
-});
-
-// ── Chat – read state ─────────────────────────────────────────────────────────
-
-app.get('/api/notifications/chat/channels/:channelId/read-state', (req, res) => {
-  const channel = CHANNELS[req.params.channelId];
-  const members = (channel?.members ?? []).map(m => ({
-    user_id: m.user_id,
-    last_read_at: new Date().toISOString(),
-  }));
-  res.json({
-    channel_id: req.params.channelId,
-    members,
-    page: 0,
-    size: 50,
-    total_elements: members.length,
-    total_pages: 1,
-  });
-});
-
-// ── Chat – friend groups (create / invite / leave) ────────────────────────────
-
-app.post('/api/notifications/chat/groups', (req, res) => {
-  const { title, member_ids } = req.body ?? {};
-  const user = resolveUser(req) ?? USERS[3];
-  const groupId = `grp-${randomUUID().slice(0, 8)}`;
-  const all = [user.id, ...(member_ids ?? [])];
-  const conv = {
-    id: groupId,
-    kind: 'FRIEND_GROUP',
-    course_id: null,
-    access: 'OPEN',
-    can_write: true,
-    archive: {
-      archive_effect: 'NONE',
-      ai_interactions_preserved: false,
-      pending_moderation_kept: false,
-    },
-    member_ids: all,
-    members: all.map(id => ({ user_id: id, role: 'STUDENT' })),
-    muted: false,
-    title: title || 'Grupo',
-  };
-  CHANNELS[groupId] = conv;
-  MESSAGES[groupId] = [];
-  res.status(201).json(conv);
-});
-
-app.post('/api/notifications/chat/groups/:groupId/members', (req, res) => {
-  const conv = CHANNELS[req.params.groupId];
-  if (!conv) return res.status(404).json({ error: 'Not found' });
-  const { member_ids } = req.body ?? {};
-  for (const id of member_ids ?? []) {
-    if (!conv.member_ids.includes(id)) {
-      conv.member_ids = [...conv.member_ids, id];
-      conv.members = [...(conv.members ?? []), { user_id: id, role: 'STUDENT' }];
-    }
-  }
-  res.json(conv);
-});
-
-app.delete('/api/notifications/chat/groups/:groupId/members/me', (req, res) => {
-  const user = resolveUser(req);
-  const conv = CHANNELS[req.params.groupId];
-  if (conv && user) {
-    conv.member_ids = conv.member_ids.filter(id => id !== user.id);
-    conv.members = (conv.members ?? []).filter(m => m.user_id !== user.id);
-  }
-  res.status(204).end();
-});
-
-// ── Chat – audio stubs (accept upload, return minimal attachment) ─────────────
-
-app.post('/api/notifications/chat/channels/:channelId/audio', (_req, res) => {
-  res.status(201).json({
-    attachment_id: randomUUID(),
-    url: '/api/notifications/chat/attachments/stub',
-    mime_type: 'audio/webm',
-    size_bytes: 0,
-    duration_ms: null,
-  });
-});
-
-app.post('/api/notifications/chat/channels/:channelId/audio-messages', (req, res) => {
-  const channelId = req.params.channelId;
-  const messageId = randomUUID();
-  res.status(201).json({
-    message_id: messageId,
-    channel_id: channelId,
-    audio: {
-      attachment_id: req.body?.attachment_id ?? randomUUID(),
-      url: '/stub',
-      mime_type: 'audio/webm',
-      size_bytes: 0,
-      duration_ms: null,
-    },
-  });
-});
-
-app.get('/api/notifications/chat/attachments/:attachmentId', (_req, res) => {
-  res.status(404).end();
-});
-
-// ── Chat-live read marker ──────────────────────────────────────────────────────
-
-app.post('/api/notifications/chat-live/read', (_req, res) => res.status(204).end());
-
 // ── Presence stubs ────────────────────────────────────────────────────────────
 
 // GET /api/notifications/chat/presence?userIds=id1,id2,...
@@ -1216,12 +665,6 @@ app.get('/api/course/course-cohorts/:cohortId/attendance/me', (_req, res) => {
 app.get('/api/engine-challenge/attempts/me', (_req, res) => {
   res.json({ content: [], total_elements: 0, total_pages: 0, number: 0, size: 10 });
 });
-
-// ── Stub: /api/notifications endpoints the app loads but chat mock doesn't need ─
-app.get('/api/notifications/external-invitations', (_req, res) => res.json([]));
-app.get('/api/notifications/bell', (_req, res) => res.json({ count: 0, items: [] }));
-app.get('/api/notifications/wellbeing', (_req, res) => res.json([]));
-app.get('/api/notifications/chat/directory/people', (_req, res) => res.json([]));
 
 // Catch-all for any other /api/notifications path
 app.use((req, res, next) => {
@@ -1418,14 +861,6 @@ setInterval(() => {
     author_role: 'STUDENT',
   });
 }, 15_000);
-
-// ── Stub: endpoints the platform loads but the chat mock doesn't implement ────
-app.get('/api/notifications/external-invitations', (_req, res) => res.json([]));
-app.get('/api/notifications/bell', (_req, res) => res.json({ count: 0, items: [] }));
-app.get('/api/notifications/wellbeing', (_req, res) => res.json([]));
-app.get('/api/users/me/activity', (_req, res) => res.json([]));
-app.get('/api/users/preferences', (_req, res) => res.json({}));
-app.get('/api/notifications/chat/directory/people', (_req, res) => res.json([]));
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
