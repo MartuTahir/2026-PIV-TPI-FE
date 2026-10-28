@@ -19863,6 +19863,12 @@
     "viewDetail": "View detail",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
+    "startSheet": {
+      "noDescription": "This challenge has no description.",
+      "timeLimit": "You have {{ n }} minutes to solve it.",
+      "start": "Start",
+      "cancel": "Not now"
+    },
     "failedScore": "Not passed · score {{ score }}",
     "noAttemptsLeft": "No attempts left",
     "viewReview": "View review",

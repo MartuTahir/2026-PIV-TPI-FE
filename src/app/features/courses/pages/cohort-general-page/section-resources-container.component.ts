@@ -422,14 +422,40 @@ export class SectionResourcesContainerComponent {
     void this.router.navigate(['/attempts']);
   }
 
+  /** Challenge the student is reading before starting it: tapping it never creates an attempt. */
+  readonly challengeToStart = signal<Activity | null>(null);
+
+  /** What the start sheet tells about the challenge: its description and its time limit. */
+  readonly challengeToStartMessage = computed(() => {
+    const node = this.challengeToStart();
+    if (!node) return '';
+    const text = node.description?.trim() ?? '';
+    const description = text.length > 0 ? text : this.i18n.t('hexWorld.startSheet.noDescription');
+    return node.timeLimitMinutes
+      ? `${description} ${this.i18n.t('hexWorld.startSheet.timeLimit', { n: node.timeLimitMinutes })}`
+      : description;
+  });
+
   /**
-   * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
-   * attempt screen can offer a way back to that unit in the roadmap.
+   * Shows the challenge before its attempt exists, so a tap only reads it.
    * @param node the challenge node tapped
    */
   openChallenge(node: Activity): void {
+    if (!node.challengeId || !this.unit()) return;
+    this.challengeToStart.set(node);
+    // Its attempt is already being created: going back to it needs no second read.
+    if (this.attempts.canReattach(node.id)) this.startChallenge();
+  }
+
+  /**
+   * Opens the attempt of the challenge on the sheet. The unit travels with the attempt so the
+   * attempt screen can offer a way back to that unit in the roadmap.
+   */
+  startChallenge(): void {
+    const node = this.challengeToStart();
     const unit = this.unit();
-    if (!node.challengeId || !unit) return;
+    this.challengeToStart.set(null);
+    if (!node?.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
     this.attempts.open({
       courseId: this.courseCohortId(),

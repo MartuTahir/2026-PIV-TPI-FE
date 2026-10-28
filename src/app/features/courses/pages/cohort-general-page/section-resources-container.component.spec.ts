@@ -97,6 +97,7 @@ describe('SectionResourcesContainerComponent', () => {
             opening: attemptOpening,
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
+            canReattach: (): boolean => false,
           },
         },
       ],
@@ -454,6 +455,7 @@ describe('SectionResourcesContainerComponent', () => {
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Repetir'))
         ?.click();
+      startOnSheet();
       expect(attempts.open).toHaveBeenCalledWith({
         courseId: 'cohort-1',
         nodeId: passedNode.id,
@@ -464,7 +466,15 @@ describe('SectionResourcesContainerComponent', () => {
       });
     });
 
-    it('keeps opening an incomplete challenge from its title', () => {
+    /** Presses Comenzar on the sheet the tapped challenge opened. */
+    const startOnSheet = (): void => {
+      fixture.detectChanges();
+      Array.from(document.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+        .find(button => button.textContent?.includes('Comenzar'))
+        ?.click();
+    };
+
+    it('shows an incomplete challenge on a sheet and opens its attempt only on Comenzar', () => {
       prepareNode(false);
       const attempts = TestBed.inject(ChallengeAttemptService);
       const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
@@ -472,6 +482,14 @@ describe('SectionResourcesContainerComponent', () => {
       );
 
       titleButton?.click();
+      fixture.detectChanges();
+
+      expect(attempts.open).not.toHaveBeenCalled();
+      expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        passedNode.name,
+      );
+
+      startOnSheet();
 
       expect(attempts.open).toHaveBeenCalledWith({
         courseId: 'cohort-1',
@@ -851,6 +869,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
   it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
     expect(buttons()).toHaveLength(2);
     buttons()[0].click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.includes('Comenzar'))
+      ?.click();
     expect(navigate).toHaveBeenCalledTimes(1);
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);

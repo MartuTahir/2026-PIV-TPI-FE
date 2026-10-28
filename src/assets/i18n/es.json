@@ -19863,6 +19863,12 @@
     "viewDetail": "Ver detalle",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
+    "startSheet": {
+      "noDescription": "Este desafío no tiene descripción.",
+      "timeLimit": "Tenés {{ n }} minutos para resolverlo.",
+      "start": "Comenzar",
+      "cancel": "Ahora no"
+    },
     "failedScore": "Desaprobado · nota {{ score }}",
     "noAttemptsLeft": "Sin intentos disponibles",
     "viewReview": "Ver revisión",

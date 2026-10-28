@@ -152,3 +152,13 @@
   (confirmed)="confirmRemoveResource()"
   (cancelled)="resourceToRemove.set(null)"
 />
+
+<generic-confirm-modal
+  [open]="challengeToStart() !== null"
+  [title]="challengeToStart()?.name ?? ''"
+  [message]="challengeToStartMessage()"
+  [confirmLabel]="'hexWorld.startSheet.start' | t"
+  [cancelLabel]="'hexWorld.startSheet.cancel' | t"
+  (confirmed)="startChallenge()"
+  (cancelled)="challengeToStart.set(null)"
+/>
