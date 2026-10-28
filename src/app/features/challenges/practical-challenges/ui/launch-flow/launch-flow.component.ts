@@ -25,6 +25,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PairingCode } from '../../data-access/assessment-pairing.models';
+import { LaunchRuntime } from '../../data-access/launch-runtime';
 import {
   LaunchState,
   LaunchStepId,
@@ -37,6 +38,7 @@ import { vmLaunchUri } from '../../data-access/vm-launch-uri';
 import { LaunchPreparingComponent } from '../launch-preparing/launch-preparing.component';
 import {
   LaunchOs,
+  LAUNCH_OS_IDS,
   LaunchShortCommandComponent,
   detectLaunchOs,
 } from '../launch-short-command/launch-short-command.component';
@@ -134,6 +136,30 @@ const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
           @case ('closed') {}
           @case ('empty') {
             <div class="generate">
+              <generic-segmented
+                [options]="osOptions()"
+                [value]="os()"
+                (valueChange)="onOs($event)"
+                [label]="'attemptLaunch.shortCommand.osLabel' | t"
+                data-testid="runtime-selector"
+              />
+              @if (showsMacos()) {
+                <p class="flow-note">{{ 'attemptLaunch.shortCommand.macos.intro' | t }}</p>
+                <p class="flow-note">{{ 'attemptLaunch.shortCommand.macos.install' | t }}</p>
+                @if (macosInstallCommand(); as install) {
+                  <generic-code-block
+                    [code]="install"
+                    filename="Terminal"
+                    [showCopyButton]="true"
+                    data-testid="macos-install-before-code"
+                  />
+                  <p class="flow-note">{{ 'attemptLaunch.shortCommand.macos.installed' | t }}</p>
+                } @else {
+                  <p class="flow-note" data-testid="macos-unpublished-before-code">
+                    {{ 'attemptLaunch.shortCommand.macos.unpublished' | t }}
+                  </p>
+                }
+              }
               <button
                 genericButton
                 type="button"
@@ -141,7 +167,7 @@ const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
                 size="lg"
                 class="generate-button"
                 [disabled]="!canRequest()"
-                (click)="requestCode.emit()"
+                (click)="requestCode.emit(selectedRuntime())"
                 data-testid="request-command"
               >
                 <span>{{ 'attemptLaunch.generate' | t }}</span>
@@ -162,14 +188,24 @@ const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
             </ul>
             <p class="flow-note">{{ 'attemptLaunch.connectedReopen' | t }}</p>
             <div>
-              <generic-button
-                variant="secondary"
-                [disabled]="!canRequest()"
-                (click)="requestCode.emit()"
-                data-testid="request-command"
-              >
-                {{ 'attemptLaunch.requestAnother' | t }}
-              </generic-button>
+              @if (showsMacos()) {
+                <generic-button
+                  variant="secondary"
+                  (click)="openMacosApp.emit()"
+                  data-testid="reopen-macos-app"
+                >
+                  {{ 'attemptLaunch.shortCommand.macos.reopenButton' | t }}
+                </generic-button>
+              } @else {
+                <generic-button
+                  variant="secondary"
+                  [disabled]="!canRequest()"
+                  (click)="requestCode.emit('container')"
+                  data-testid="request-command"
+                >
+                  {{ 'attemptLaunch.requestAnother' | t }}
+                </generic-button>
+              }
             </div>
           }
           @default {
@@ -303,7 +339,7 @@ const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
                             variant="primary"
                             size="sm"
                             [disabled]="!canRequest()"
-                            (click)="requestCode.emit()"
+                            (click)="requestCode.emit(selectedRuntime())"
                             data-testid="request-command"
                             data-focus-target="expired"
                           >
@@ -386,7 +422,7 @@ const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
               variant="ghost"
               class="regenerate-button"
               [disabled]="!canRequest()"
-              (click)="requestCode.emit()"
+              (click)="requestCode.emit(selectedRuntime())"
               data-testid="request-command"
             >
               {{ 'attemptLaunch.requestAnother' | t }}
@@ -436,7 +472,9 @@ export class LaunchFlowComponent {
   readonly canRequest = input(false);
 
   /** The student asks for a new pairing code. */
-  readonly requestCode = output<void>();
+  readonly requestCode = output<LaunchRuntime>();
+  /** The student opens the macOS app again, on the session it already holds. */
+  readonly openMacosApp = output<void>();
   /** The student picked another terminal. */
   readonly shellChange = output<RunCommandShell>();
   /** The countdown of the current code reached zero. */
@@ -468,6 +506,19 @@ export class LaunchFlowComponent {
   protected readonly showsMacos = computed(() => (this.pickedOs() ?? this.detectedOs) === 'macos');
   /** The pairing link of the code, for the macOS app. */
   protected readonly macosLaunchUri = computed(() => vmLaunchUri(this.code()?.launchUri));
+  /** The system shown: the student's pick, or the guess from the browser. */
+  protected readonly os = computed((): LaunchOs => this.pickedOs() ?? this.detectedOs);
+  /** The app the next code is for: the macOS app on a Mac, the container app anywhere else. */
+  protected readonly selectedRuntime = computed((): LaunchRuntime =>
+    this.showsMacos() ? 'vm' : 'container',
+  );
+  protected readonly osOptions = computed(() => {
+    this.i18n.lang();
+    return LAUNCH_OS_IDS.map(id => ({
+      value: id,
+      label: this.i18n.t(`attemptLaunch.shortCommand.os.${id}`),
+    }));
+  });
   protected readonly fullCommandOpen = signal(false);
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),
@@ -526,6 +577,13 @@ export class LaunchFlowComponent {
    */
   protected secondsLeft(instant: string): number {
     return secondsUntil(instant, Date.now());
+  }
+
+  protected onOs(value: string): void {
+    const picked = LAUNCH_OS_IDS.find(id => id === value);
+    if (picked) {
+      this.pickedOs.set(picked);
+    }
   }
 
   protected onShell(value: string): void {

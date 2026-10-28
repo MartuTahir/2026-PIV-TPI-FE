@@ -288,7 +288,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'container');
       const text = textOf(fixture);
       expect(text).toContain(`docker pull '${IMAGE}'`);
       expect(text).toContain('docker run --rm --name tpi-desktop');
@@ -369,7 +369,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'container');
       expect(textOf(fixture)).toContain('docker run');
     });
 
@@ -614,7 +614,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(textOf(fixture)).not.toContain('30 segundos');
       click('request-command');
-      expect(requestCode).toHaveBeenLastCalledWith(OTHER);
+      expect(requestCode).toHaveBeenLastCalledWith(OTHER, 'container');
       expect(textOf(fixture)).toContain('docker run');
     });
 
@@ -1300,7 +1300,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'container');
       expect(query('[data-testid="run-command"]')).not.toBeNull();
       fixture.detectChanges();
       expect(requestCode).toHaveBeenCalledTimes(1);
@@ -1320,7 +1320,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'container');
     });
 
     it('never requests a code when the late navigation is refused', () => {

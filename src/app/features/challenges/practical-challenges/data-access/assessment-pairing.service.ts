@@ -6,6 +6,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 
 import { AssessmentSessionStatus, PairingCode } from './assessment-pairing.models';
+import { LaunchRuntime } from './launch-runtime';
 import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 import {
   WriteHttpError,
@@ -62,9 +63,10 @@ export class AssessmentPairingService {
    * @param attemptId attempt identifier
    * @returns the code, its expiry and the launch link
    */
-  requestCode(attemptId: string): Observable<PairingCode> {
+  requestCode(attemptId: string, runtime: LaunchRuntime = 'container'): Observable<PairingCode> {
     const path = pairingCodesEndpoint(attemptId);
-    return this.httpService.post<PairingCode>(path, {}).pipe(
+    const endpoint = runtime === 'vm' ? `${path}?runtime=vm` : path;
+    return this.httpService.post<PairingCode>(endpoint, {}).pipe(
       catchError(error => throwError(() => this.toError(error, `POST ${path}`))),
       map(code => {
         if (!code?.code || !code.expiresAt || !code.launchUri) {

@@ -18538,7 +18538,10 @@
         "unpublished": "The Mac app is not published yet. Ask your teacher.",
         "open": "2. Open the app with your code.",
         "openButton": "Open the app",
-        "typeCode": "If it does not open by itself, open TPI Assessment and type the code {{ code }}."
+        "typeCode": "If it does not open by itself, open TPI Assessment and type the code {{ code }}.",
+        "keychainTitle": "Before opening it: the macOS Keychain",
+        "keychainBody": "The first time, and after each app update, macOS asks for your password so the app can keep the session in the Keychain. Type it and choose \"Always Allow\". If you choose \"Deny\", the app cannot keep the session and asks you for a new code.",
+        "reopenButton": "Open the app again"
       }
     },
     "helpLead": "Open the help that matches your case.",

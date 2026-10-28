@@ -4,6 +4,9 @@
  */
 export const VM_URI_SCHEME = 'tpi-assessment-vm';
 
+/** Opens the macOS app without a code: an app already linked to the attempt reopens its session. */
+export const VM_OPEN_URI = `${VM_URI_SCHEME}://open`;
+
 /**
  * The link that opens the macOS app on the attempt: the pairing link of the code with the macOS app's
  * scheme, the same rewrite the backend applies for that app. The code is the same for every app.

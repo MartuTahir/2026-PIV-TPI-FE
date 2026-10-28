@@ -18538,7 +18538,10 @@
         "unpublished": "La app para Mac todavía no está publicada. Consultá con tu docente.",
         "open": "2. Abrí la app con tu código.",
         "openButton": "Abrir la app",
-        "typeCode": "Si no se abre sola, abrí TPI Assessment y escribí el código {{ code }}."
+        "typeCode": "Si no se abre sola, abrí TPI Assessment y escribí el código {{ code }}.",
+        "keychainTitle": "Antes de abrirla: el Llavero de macOS",
+        "keychainBody": "La primera vez, y después de cada actualización de la app, macOS pide tu contraseña para que la app guarde la sesión en el Llavero. Escribila y elegí «Permitir siempre». Si elegís «Denegar», la app no puede guardar la sesión y te pide un código nuevo.",
+        "reopenButton": "Abrir la app de nuevo"
       }
     },
     "helpLead": "Abrí la ayuda que corresponda a tu caso.",

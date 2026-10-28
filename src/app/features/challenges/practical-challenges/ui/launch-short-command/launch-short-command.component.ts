@@ -1,14 +1,15 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
-import { GenericButton, GenericCodeBlock, GenericSegmented } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCodeBlock, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** Operating systems the student can pick for the short command. */
 export type LaunchOs = 'windows' | 'linux' | 'macos';
 
-const LAUNCH_OS_IDS: readonly LaunchOs[] = ['windows', 'linux', 'macos'];
+/** Every system the page offers, in the order it shows them. */
+export const LAUNCH_OS_IDS: readonly LaunchOs[] = ['windows', 'linux', 'macos'];
 
 /** Minimal slice of `Navigator` used to guess the operating system. */
 interface NavigatorLike {
@@ -47,7 +48,14 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
  */
 @Component({
   selector: 'app-launch-short-command',
-  imports: [GenericButton, GenericCodeBlock, GenericSegmented, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCodeBlock,
+    GenericSegmented,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   template: `
     <section class="short" aria-labelledby="launch-short-title" data-testid="short-command">
       <header class="short-head">
@@ -70,25 +78,17 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
       </p>
 
       @if (os() === 'macos') {
-        <p class="short-note" data-testid="short-macos">
-          {{ 'attemptLaunch.shortCommand.macos.intro' | t }}
-        </p>
-        <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.install' | t }}</p>
-        @if (macosInstallCommand(); as install) {
-          <generic-code-block
-            [code]="install"
-            filename="Terminal"
-            [showCopyButton]="true"
-            data-testid="short-macos-install"
-          />
-          <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.installed' | t }}</p>
-        } @else {
-          <p class="short-note" data-testid="short-macos-unpublished">
-            {{ 'attemptLaunch.shortCommand.macos.unpublished' | t }}
-          </p>
-        }
+        <ng-container [ngTemplateOutlet]="macosInstall" />
         <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.open' | t }}</p>
         @if (macosLaunchUri()) {
+          <generic-callout
+            tone="info"
+            [live]="false"
+            [title]="'attemptLaunch.shortCommand.macos.keychainTitle' | t"
+            data-testid="short-macos-keychain"
+          >
+            <p>{{ 'attemptLaunch.shortCommand.macos.keychainBody' | t }}</p>
+          </generic-callout>
           <div>
             <generic-button
               variant="primary"
@@ -124,6 +124,26 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         }
       }
     </section>
+
+    <ng-template #macosInstall>
+      <p class="short-note" data-testid="short-macos">
+        {{ 'attemptLaunch.shortCommand.macos.intro' | t }}
+      </p>
+      <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.install' | t }}</p>
+      @if (macosInstallCommand(); as install) {
+        <generic-code-block
+          [code]="install"
+          filename="Terminal"
+          [showCopyButton]="true"
+          data-testid="short-macos-install"
+        />
+        <p class="short-note">{{ 'attemptLaunch.shortCommand.macos.installed' | t }}</p>
+      } @else {
+        <p class="short-note" data-testid="short-macos-unpublished">
+          {{ 'attemptLaunch.shortCommand.macos.unpublished' | t }}
+        </p>
+      }
+    </ng-template>
   `,
   styleUrl: './launch-short-command.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

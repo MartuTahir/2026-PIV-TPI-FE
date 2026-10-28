@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatDate } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, formatDate } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -41,6 +41,7 @@ import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
+import { LaunchRuntime } from '../../data-access/launch-runtime';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   RunCommandResult,
@@ -49,6 +50,7 @@ import {
   buildRunCommand,
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
+import { VM_OPEN_URI } from '../../data-access/vm-launch-uri';
 import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
 import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
@@ -189,7 +191,8 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [code]="visibleCode()"
             [macosInstallCommand]="macosInstallCommand()"
             [canRequest]="canRequest()"
-            (requestCode)="requestCode()"
+            (requestCode)="requestCode($event)"
+            (openMacosApp)="openMacosApp()"
             (shellChange)="shell.set($event)"
             (codeExpired)="timerExpired.set(true)"
           >
@@ -243,6 +246,7 @@ export class AttemptLaunchPageComponent {
   private readonly palette = inject(PaletteService);
   private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
+  private readonly document = inject(DOCUMENT);
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
@@ -648,14 +652,23 @@ export class AttemptLaunchPageComponent {
   }
 
   /** Requests a new code for the attempt; the previous one stops working. */
-  requestCode(): void {
+  /** Opens the macOS app on the session it already holds: no new code is needed. */
+  protected openMacosApp(): void {
+    this.document.defaultView?.location.assign(VM_OPEN_URI);
+  }
+
+  /**
+   * Asks for a new pairing code.
+   * @param runtime the app the code opens: the container app or the macOS app
+   */
+  requestCode(runtime: LaunchRuntime = 'container'): void {
     const attemptId = this.attemptId();
     if (!this.canRequest() || attemptId === undefined) {
       return;
     }
     this.requesting.set(true);
     this.failure.set(null);
-    this.pairing.requestCode(attemptId).subscribe({
+    this.pairing.requestCode(attemptId, runtime).subscribe({
       next: code => {
         if (this.attemptId() !== attemptId) {
           return;
