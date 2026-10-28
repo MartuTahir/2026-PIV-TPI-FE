@@ -4,13 +4,18 @@ import {
   computed,
   effect,
   inject,
+  ResourceRef,
   signal,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { switchMap, timer } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericCombobox,
+  GenericComboboxOption,
   GenericInput,
   GenericPagination,
   GenericSelect,
@@ -26,6 +31,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import {
+  AuditPerson,
   USERS_AUDIT_PAGE_SIZE,
   USER_AUDIT_KINDS,
   UserAuditQuery,
@@ -46,6 +52,12 @@ import {
 } from '../../ui/users-audit-drawer/users-audit-drawer.component';
 import { UsersAuditTableComponent } from '../../ui/users-audit-table/users-audit-table.component';
 
+/** How long the people search waits after the last key before it asks. */
+export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
+
+/** Fewest characters the people search asks for: one letter matches half the directory. */
+const PEOPLE_SEARCH_MIN_CHARS = 2;
+
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
  * whitelist, access requests, staff invitations, service clients, Git links and settings
@@ -60,6 +72,7 @@ import { UsersAuditTableComponent } from '../../ui/users-audit-table/users-audit
     AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
+    GenericCombobox,
     GenericInput,
     GenericPagination,
     GenericSelect,
@@ -86,6 +99,28 @@ export class UsersAuditPanelComponent {
   readonly customFrom = signal('');
   readonly customTo = signal('');
   readonly page = signal(0);
+  /** Account id of the responsible person chosen, or '' for anyone. */
+  readonly actorId = signal('');
+  /** Account id whose own changes are chosen, or '' for any. */
+  readonly accountId = signal('');
+
+  // users-service has no text search over its audit: the ADMIN finds an active account by name,
+  // email or file number in the directory, and the history is filtered by its id on the server.
+  // TODO(ui-kit): GenericCombobox has no output for the typed text; its public `query` is read.
+  private readonly actorPicker = viewChild('actorPicker', { read: GenericCombobox });
+  private readonly accountPicker = viewChild('accountPicker', { read: GenericCombobox });
+  private readonly actorSearch = this.peopleSearch(() => this.actorPicker());
+  private readonly accountSearch = this.peopleSearch(() => this.accountPicker());
+  /** The people chosen, kept so their names stay on screen after a new search. */
+  private readonly actorPerson = signal<AuditPerson | null>(null);
+  private readonly accountPerson = signal<AuditPerson | null>(null);
+
+  readonly actorOptions = computed(() =>
+    this.personOptions(this.actorSearch.value() ?? [], this.actorPerson()),
+  );
+  readonly accountOptions = computed(() =>
+    this.personOptions(this.accountSearch.value() ?? [], this.accountPerson()),
+  );
 
   readonly kindOptions = computed<MultiSelectOption[]>(() => {
     this.i18n.lang();
@@ -116,7 +151,14 @@ export class UsersAuditPanelComponent {
       return undefined;
     }
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
-    return { kinds: this.kinds(), from, to, page: this.page() };
+    return {
+      kinds: this.kinds(),
+      from,
+      to,
+      page: this.page(),
+      actor: this.actorId(),
+      account: this.accountId(),
+    };
   });
 
   readonly auditResource = this.service.usersAuditResource(() => this.query());
@@ -230,6 +272,20 @@ export class UsersAuditPanelComponent {
     this.restart();
   }
 
+  /** Filters by who wrote the states; '' for anyone. */
+  setActor(id: string): void {
+    this.actorPerson.set(this.findPerson(this.actorSearch.value(), id));
+    this.actorId.set(id);
+    this.restart();
+  }
+
+  /** Filters by the account whose own changes are wanted; '' for any. */
+  setAccount(id: string): void {
+    this.accountPerson.set(this.findPerson(this.accountSearch.value(), id));
+    this.accountId.set(id);
+    this.restart();
+  }
+
   goToPage(index: number): void {
     this.openRowId.set(null);
     this.page.set(Math.max(0, index));
@@ -250,5 +306,39 @@ export class UsersAuditPanelComponent {
   private restart(): void {
     this.openRowId.set(null);
     this.page.set(0);
+  }
+
+  /** Searches the directory with what is typed in a picker, once the typing stops. */
+  private peopleSearch(
+    picker: () => GenericCombobox | undefined,
+  ): ResourceRef<AuditPerson[] | undefined> {
+    return rxResource({
+      params: () => {
+        const text = picker()?.query().trim() ?? '';
+        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : undefined;
+      },
+      // A newer text cancels the wait, so only the last one is asked for.
+      stream: ({ params }) =>
+        timer(PEOPLE_SEARCH_DEBOUNCE_MS).pipe(switchMap(() => this.service.searchPeople(params))),
+    });
+  }
+
+  /** "Anyone" first, then the person already chosen, then the matches of the last search. */
+  private personOptions(found: AuditPerson[], chosen: AuditPerson | null): GenericComboboxOption[] {
+    this.i18n.lang();
+    const people =
+      chosen && !found.some(person => person.id === chosen.id) ? [chosen, ...found] : found;
+    return [
+      { value: '', label: this.i18n.t('admin.backoffice.audit.users.filters.anyone') },
+      ...people.map(person => ({
+        value: person.id,
+        label: person.name || (person.email ?? person.id),
+        description: [person.email, person.legajo].filter(Boolean).join(' · '),
+      })),
+    ];
+  }
+
+  private findPerson(found: AuditPerson[] | undefined, id: string): AuditPerson | null {
+    return id === '' ? null : (found?.find(person => person.id === id) ?? null);
   }
 }

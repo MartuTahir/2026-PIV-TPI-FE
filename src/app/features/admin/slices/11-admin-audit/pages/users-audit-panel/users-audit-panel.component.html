@@ -12,6 +12,29 @@
       [selected]="kinds()"
       (selectionChange)="setKinds($event)"
     />
+    <!-- People: found by name, email or file number among active accounts, filtered by id. -->
+    <generic-combobox
+      #actorPicker
+      class="actor-picker"
+      searchable
+      [label]="'admin.backoffice.audit.users.filters.actor' | t"
+      [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
+      [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
+      [options]="actorOptions()"
+      [value]="actorId()"
+      (valueChange)="setActor($event)"
+    />
+    <generic-combobox
+      #accountPicker
+      class="account-picker"
+      searchable
+      [label]="'admin.backoffice.audit.users.filters.account' | t"
+      [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
+      [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
+      [options]="accountOptions()"
+      [value]="accountId()"
+      (valueChange)="setAccount($event)"
+    />
     <generic-select
       [label]="'admin.backoffice.audit.users.filters.period' | t"
       [options]="periodOptions()"

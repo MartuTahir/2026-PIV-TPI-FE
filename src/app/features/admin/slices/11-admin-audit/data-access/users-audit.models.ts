@@ -63,7 +63,22 @@ export interface UserAuditQuery {
   from: string;
   to: string;
   page: number;
+  /** Account id of the person who wrote the states; empty or missing for anyone. */
+  actor?: string;
+  /** Account id whose own changes are asked for (`entity_id`); empty or missing for any. */
+  account?: string;
 }
+
+/** An active account found by the people search, to filter the history by it. */
+export interface AuditPerson {
+  id: string;
+  name: string;
+  email: string | null;
+  legajo: string | null;
+}
+
+/** Most accounts one people search offers. */
+export const PEOPLE_SEARCH_SIZE = 8;
 
 /** Query parameters of `GET /api/users/admin/audit`, by their wire names. */
 export interface UsersAuditParams {
@@ -71,6 +86,7 @@ export interface UsersAuditParams {
   size: number;
   entity?: string;
   entity_id?: string;
+  actor?: string;
   from?: string;
   to?: string;
 }

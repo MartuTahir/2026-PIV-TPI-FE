@@ -9,7 +9,10 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { UsersAuditPanelComponent } from './users-audit-panel.component';
+import { By } from '@angular/platform-browser';
+import { GenericCombobox } from '@2026-p4-fe/ui';
+
+import { PEOPLE_SEARCH_DEBOUNCE_MS, UsersAuditPanelComponent } from './users-audit-panel.component';
 
 const ADMIN = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
 const STUDENT = '22222222-2222-4222-8222-222222222222';
@@ -39,8 +42,9 @@ describe('UsersAuditPanelComponent', () => {
     body: Record<string, unknown> = { items: [ROLE_CHANGE_WIRE], total: 1 },
   ): Promise<URLSearchParams> {
     TestBed.tick();
+    // The list, not the previous state of an open detail (which asks for a single entry)
     const request = http.expectOne(
-      candidate => candidate.url === API.usersAdminAudit && !candidate.params.has('entity_id'),
+      candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
     );
     request.flush(body);
     await TestBed.inject(ApplicationRef).whenStable();
@@ -73,7 +77,10 @@ describe('UsersAuditPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   it('firstLoad_asksTheFirstPageOfTheLast7DaysOfEveryKind', async () => {
     // GIVEN / WHEN
@@ -162,6 +169,58 @@ describe('UsersAuditPanelComponent', () => {
     http.expectNone(candidate => candidate.url === API.usersAdminAudit);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'La fecha "desde" debe ser anterior a la fecha "hasta".',
+    );
+  });
+
+  it('responsibleChosen_asksOnlyWhatThatPersonDid', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setActor(ADMIN);
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN users-service filters the whole log by who wrote each state
+    expect(params.get('actor')).toBe(ADMIN);
+    expect(params.get('page')).toBe('0');
+  });
+
+  it('accountChosen_asksOnlyTheChangesOfThatAccount', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setAccount(STUDENT);
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN for an account entry the record id is the account itself
+    expect(params.get('entity_id')).toBe(STUDENT);
+  });
+
+  it('typingInTheResponsibleSearch_offersTheMatchingActiveAccounts', async () => {
+    // GIVEN (fake timers only after the first answer: whenStable waits on real ones)
+    await answer();
+    vi.useFakeTimers();
+    const picker = fixture.debugElement.query(By.css('generic-combobox.actor-picker'))
+      .componentInstance as GenericCombobox;
+
+    // WHEN the ADMIN types and stops
+    picker.query.set('ana');
+    fixture.detectChanges();
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(PEOPLE_SEARCH_DEBOUNCE_MS);
+    const search = http.expectOne(candidate => candidate.url === API.users);
+    search.flush({
+      items: [{ id: ADMIN, first_names: 'Ana', last_names: 'Pérez', email: 'ana@utn.edu.ar' }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    vi.useRealTimers();
+
+    // THEN
+    expect(search.request.params.get('q')).toBe('ana');
+    expect(fixture.componentInstance.actorOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez', description: 'ana@utn.edu.ar' }),
     );
   });
 

@@ -10822,7 +10822,12 @@
             "allKinds": "All modules",
             "period": "Period",
             "from": "From",
-            "to": "To"
+            "to": "To",
+            "actor": "Responsible",
+            "account": "Affected account",
+            "anyone": "All",
+            "peoplePlaceholder": "Name, email or file number",
+            "noPeople": "No active account matches"
           },
           "kinds": {
             "USER": "Accounts",

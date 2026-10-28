@@ -10822,7 +10822,12 @@
             "allKinds": "Todos os módulos",
             "period": "Período",
             "from": "De",
-            "to": "Até"
+            "to": "Até",
+            "actor": "Responsável",
+            "account": "Conta afetada",
+            "anyone": "Todas",
+            "peoplePlaceholder": "Nome, email ou matrícula",
+            "noPeople": "Nenhuma conta ativa corresponde"
           },
           "kinds": {
             "USER": "Contas",

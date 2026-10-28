@@ -10,6 +10,8 @@ import { skipCaseConversion } from '../../../../../core/interceptors/case-conver
 
 import { toIsoInstant } from './admin-audit.service';
 import {
+  AuditPerson,
+  PEOPLE_SEARCH_SIZE,
   USERS_AUDIT_PAGE_SIZE,
   UserAuditEntry,
   UserAuditPage,
@@ -59,6 +61,32 @@ export class UsersAuditService {
   }
 
   /**
+   * Active accounts whose names, email or file number match a text (`GET /api/users?q=`, ADMIN
+   * directory), to filter the history by a person. Accounts that were removed are not found.
+   *
+   * @param text what the ADMIN typed
+   */
+  searchPeople(text: string): Observable<AuditPerson[]> {
+    return this.httpService
+      .get<{ items?: DirectoryItem[] | null }>(API.users, {
+        params: { q: text.trim(), page: 0, size: PEOPLE_SEARCH_SIZE },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        map(page =>
+          (page.items ?? [])
+            .filter((item): item is DirectoryItem & { id: string } => typeof item.id === 'string')
+            .map(item => ({
+              id: item.id,
+              name: `${item.firstNames ?? ''} ${item.lastNames ?? ''}`.trim(),
+              email: item.email ?? null,
+              legajo: item.legajo ?? null,
+            })),
+        ),
+      );
+  }
+
+  /**
    * The state the record had right before an entry: the newest state of the same record written
    * before it (`to` is exclusive in users-service). A creation has none, and asks nothing.
    *
@@ -82,6 +110,15 @@ export class UsersAuditService {
   }
 }
 
+/** One row of the users directory, as the case converter leaves it. */
+interface DirectoryItem {
+  id?: string;
+  firstNames?: string | null;
+  lastNames?: string | null;
+  email?: string | null;
+  legajo?: string | null;
+}
+
 /**
  * Query parameters of one page: empty filters are left out, the kinds travel comma-separated and
  * the local bounds as ISO-8601 instants. users-service reads `to` as exclusive, so the upper bound
@@ -93,6 +130,12 @@ export function buildUsersAuditParams(query: UserAuditQuery): UsersAuditParams {
   const params: UsersAuditParams = { page: query.page, size: USERS_AUDIT_PAGE_SIZE };
   if (query.kinds.length > 0) {
     params.entity = query.kinds.join(',');
+  }
+  if (query.actor) {
+    params.actor = query.actor;
+  }
+  if (query.account) {
+    params.entity_id = query.account;
   }
   const from = toIsoInstant(query.from);
   if (from !== null) {

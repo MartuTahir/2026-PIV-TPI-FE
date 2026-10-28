@@ -140,4 +140,51 @@ describe('UsersAuditService', () => {
     // WHEN / THEN
     expect(await firstValueFrom(service.previousState(created))).toBeNull();
   });
+
+  it('searchPeople_asksTheDirectoryForActiveAccountsByNameEmailOrFileNumber', async () => {
+    // GIVEN / WHEN
+    const people = firstValueFrom(service.searchPeople(' ana '));
+    const request = http.expectOne(candidate => candidate.url === API.users);
+    request.flush({
+      items: [
+        {
+          id: ACCOUNT,
+          first_names: 'Ana',
+          last_names: 'Pérez',
+          email: 'ana@utn.edu.ar',
+          legajo: '51234',
+          role: 'ADMIN',
+        },
+      ],
+      page: 0,
+      size: 8,
+      total_elements: 1,
+      total_pages: 1,
+    });
+
+    // THEN
+    expect(request.request.params.get('q')).toBe('ana');
+    expect(request.request.params.get('size')).toBe('8');
+    expect(await people).toEqual([
+      { id: ACCOUNT, name: 'Ana Pérez', email: 'ana@utn.edu.ar', legajo: '51234' },
+    ]);
+  });
+});
+
+describe('buildUsersAuditParams with people', () => {
+  it('responsibleAndAccount_travelAsActorAndEntityId', () => {
+    // GIVEN / WHEN
+    const params = buildUsersAuditParams({
+      kinds: [],
+      from: '',
+      to: '',
+      page: 0,
+      actor: ACCOUNT,
+      account: '33333333-3333-4333-8333-333333333333',
+    });
+
+    // THEN
+    expect(params.actor).toBe(ACCOUNT);
+    expect(params.entity_id).toBe('33333333-3333-4333-8333-333333333333');
+  });
 });
