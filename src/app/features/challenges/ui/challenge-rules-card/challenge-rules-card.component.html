@@ -173,6 +173,7 @@
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
+        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
         [disabled]="disabled() || timeLimit() === null"

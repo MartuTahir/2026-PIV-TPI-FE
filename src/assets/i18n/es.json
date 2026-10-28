@@ -210,6 +210,7 @@
       "USERS_LAST_ADMIN": "Tiene que quedar al menos un administrador activo. Asigná el rol de administrador a otra persona antes de desactivar esta cuenta o cambiar su rol.",
       "USERS_INVALID_TRANSITION": "Ese cambio no está permitido para el estado actual de la cuenta. Actualizá la página para ver su estado y probá de nuevo.",
       "USERS_DUPLICATE_EMAIL": "Ya hay una cuenta activa con ese email. Usá otro o iniciá sesión con la cuenta existente.",
+      "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar.",
       "USERS_ALREADY_REGISTERED": "Ese email ya está registrado con ese rol. Iniciá sesión en lugar de registrarte de nuevo.",
       "USERS_ALREADY_REGISTERED_OTHER_ROLE": "Ese email ya está registrado con otro rol. Si necesitás cambiarlo, hacelo desde el panel de administración de usuarios.",
       "USERS_DUPLICATE_LEGAJO": "Ya existe una cuenta con ese legajo. Revisá el número ingresado.",
@@ -28042,6 +28043,7 @@
       "timeLimitLabel": "Tiempo por intento",
       "minutesSuffix": "minutos",
       "timeLimitActionLabel": "Cuando se acaba el tiempo",
+      "timeLimitActionHint": "Cargá el tiempo límite para elegir qué hacer al vencerlo.",
       "timeLimitAction": {
         "SUBMIT": "Se entrega lo hecho",
         "CLOSE": "Se cierra sin entregar",
