@@ -36,6 +36,8 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
+import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
 import { challengeEndpoint } from '../../practical-challenges/data-access/practical-challenges.service';
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
@@ -95,8 +97,9 @@ import {
 } from '../../data-access/challenge-refusal';
 import { baseXpFor, settingsContext, xpRangeFor } from '../../utils/challenge-authoring.util';
 import {
-  type ChallengeAuthoringContext,
+  nodeHandBackState,
   readChallengeAuthoringContext,
+  type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 
 /** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
@@ -310,7 +313,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     Record<string, unknown>
   >(() => {
     const id = this.activeChallengeId();
-    if (!id || this.authoringContext().courseCohortId) return undefined;
+    if (!id) return undefined;
     return {
       url: challengeEndpoint(id),
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -356,6 +359,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
 
   readonly aiEvaluator = signal(false);
+
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  /** The saved plan of a challenge being edited: its AI criteria say whether the Evaluator is in use. */
+  private readonly savedPlan = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled && this.isEditing() ? this.activeChallengeId() : undefined,
+  );
+  private evaluatorSeeded = false;
 
   readonly evaluatorAvailable = computed(
     () =>
@@ -909,6 +919,24 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       }
     });
 
+    // Editing starts the Evaluator from the saved plan, once: AI criteria already there mean it is on.
+    effect(() => {
+      if (this.evaluatorSeeded || !this.savedPlan.hasValue()) return;
+      this.evaluatorSeeded = true;
+      const plan = this.savedPlan.value();
+      const version = plan?.candidate ?? plan?.active;
+      const usesAi = version?.document.items.some(item => item.source === 'NON_DETERMINISTIC');
+      if (usesAi) untracked(() => this.aiEvaluator.set(true));
+    });
+
+    // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
+    // applies to workspace challenges, never to an inline one.
+    effect(() => {
+      if (!this.isEditing() || !this.editedPracticalChallenge.hasValue()) return;
+      const kind = this.editedPracticalChallenge.value()?.['type'];
+      if (typeof kind === 'string' && kind) untracked(() => this.practicalType.set(kind));
+    });
+
     // Warns before the tab is closed or reloaded with an unsaved draft.
     // In-app navigation is covered by the leave guard; the browser shows its
     // own confirmation text for this event.
@@ -1163,15 +1191,46 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }
 
+  /** The edit was opened from a roadmap node: it can continue to the content or go back to the node. */
+  readonly canContinueToContent = computed(
+    () => this.isEditing() && this.type() === 'PRACTICAL' && !!this.authoringContext().nodeUnitId,
+  );
+  /** Set by the "save and continue" action: the next save goes on to the content editor. */
+  private readonly continueToContent = signal(false);
+
   /**
-   * Where an edit goes once saved. An AI Evaluator chosen while editing continues on the authoring
-   * screen, where its criteria are written; the plan keeps them from then on. Otherwise the list.
+   * Saves an edit and then goes on to the content editor (`true`) or back to where it came from.
+   * @param toContent whether to continue to the content of the challenge
+   */
+  submitEdit(toContent: boolean): void {
+    this.continueToContent.set(toContent);
+    this.onSubmit();
+  }
+
+  /**
+   * Where an edit goes once saved. Continuing, or choosing the AI Evaluator while editing, opens the
+   * content editor with the same course context (the plan keeps the AI criteria written there).
+   * From a node the edit goes back to it, handing the challenge back; otherwise to the list.
    */
   private afterEditNavigation(id: string): Promise<boolean> {
-    const cohortId = this.aiCohortId();
-    if (this.type() === 'PRACTICAL' && this.aiEvaluator() && this.aiPermission() === 'allowed') {
+    const context = this.authoringContext();
+    const practical = this.type() === 'PRACTICAL';
+    const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
+    const toContent = this.continueToContent();
+    this.continueToContent.set(false);
+    if (practical && (toContent || (aiOffered && this.aiEvaluator()))) {
+      const cohortId = this.aiCohortId();
       return this.router.navigate(['/challenges', 'practical', 'edit', id], {
-        queryParams: { ...(cohortId ? { courseCohortId: cohortId } : {}), aiEvaluator: 'LLM' },
+        queryParams: {
+          ...context,
+          ...(cohortId && !context.courseCohortId ? { courseCohortId: cohortId } : {}),
+          ...(aiOffered ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' } : {}),
+        },
+      });
+    }
+    if (context.returnUrl) {
+      return this.router.navigateByUrl(context.returnUrl, {
+        state: nodeHandBackState(context, id),
       });
     }
     return this.router.navigate(['/challenges']);

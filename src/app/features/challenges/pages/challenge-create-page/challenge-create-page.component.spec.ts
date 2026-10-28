@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal, WritableSignal } from '@angular/core';
+import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
@@ -27,6 +27,7 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
@@ -1804,6 +1805,7 @@ describe('ChallengeCreatePageComponent', () => {
     async function setupAiTest(
       queryParams: Record<string, string> = {},
       challengeId: string | null = null,
+      extraProviders: Provider[] = [],
     ): Promise<{
       setQuery: (params: Record<string, string>) => void;
       httpMock: HttpTestingController;
@@ -1837,6 +1839,7 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
           { provide: Router, useValue: { navigate, navigateByUrl } },
+          ...extraProviders,
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':
               'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -2065,6 +2068,211 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.isEditing()).toBe(true);
       expect(component.aiCohortId()).toBe(COHORT_A);
       expect(component.aiPermission()).toBe('allowed');
+    });
+
+    describe('editing a challenge from a roadmap node', () => {
+      const RETURN_URL = '/courses/12/general';
+      const nodeParams = {
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        nodeUnitId: 'unit-1',
+        returnUrl: RETURN_URL,
+      };
+
+      const openEdit = async (
+        id: string,
+        queryParams: Record<string, string>,
+      ): Promise<HttpTestingController> => {
+        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
+        const { httpMock } = await setupAiTest(queryParams, id);
+        // The edit always reads the practical challenge (its kind, and its course when the URL has none).
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        if (queryParams['courseCohortId']) {
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        }
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+        serviceStub.catalog.value.set(editChallenge);
+        serviceStub.versions.value.set([
+          {
+            ...editChallenge,
+            versionNumber: 1,
+            changedFields: [],
+            createdBy: editChallenge.authorId,
+          },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        return httpMock;
+      };
+
+      it('offers to save and continue to the content, or to save and go back to the node', async () => {
+        await openEdit('challenge-node-1', nodeParams);
+
+        expect(component.canContinueToContent()).toBe(true);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="submit-challenge"]')?.textContent).toContain(
+          'continuar al contenido',
+        );
+      });
+
+      it('goes back to the node, handing the challenge back, when saved with "volver"', async () => {
+        await openEdit('challenge-node-2', nodeParams);
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+          state: {
+            createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId: 'challenge-node-2' },
+          },
+        });
+      });
+
+      it('continues to the content editor with the same course context when saved with "continuar"', async () => {
+        await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
+
+        component.submitEdit(true);
+        await fixture.whenStable();
+
+        const call = navigate.mock.calls.at(-1);
+        expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', 'challenge-node-3']);
+        expect(call?.[1]?.queryParams).toMatchObject({
+          origin: 'course',
+          courseCohortId: COHORT_A,
+          nodeUnitId: 'unit-1',
+          returnUrl: RETURN_URL,
+          usesAi: true,
+          aiEvaluator: 'INTERNAL',
+        });
+      });
+
+      it('keeps the plain save to the list when the edit did not come from a node', async () => {
+        await openEdit('challenge-plain-1', {});
+
+        expect(component.canContinueToContent()).toBe(false);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).toBeNull();
+
+        component.onSubmit();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('turning AI on while editing', () => {
+      const openWithTutor = async (id: string, llmAllowed: boolean): Promise<void> => {
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+      };
+
+      it('lets a challenge saved without AI turn on the Tutor and the Evaluator', async () => {
+        await openWithTutor('challenge-ai-off', false);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.length).toBe(2);
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+
+        chips[0].click();
+        chips[1].click();
+        fixture.detectChanges();
+        expect(component.settings().llmAllowed).toBe(true);
+        expect(component.aiEvaluator()).toBe(true);
+
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
+      });
+
+      it('starts the Evaluator on when the saved plan already has AI criteria', async () => {
+        const id = 'challenge-with-plan';
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed: false },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+          [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        httpMock
+          .expectOne(request =>
+            request.url.endsWith(`/practical-challenge/challenges/${id}/grading-plan`),
+          )
+          .flush({
+            candidate: {
+              document: { items: [{ item_id: 'design', source: 'NON_DETERMINISTIC' }] },
+            },
+            active: null,
+            pending_prompt_item_ids: [],
+          });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+
+        expect(component.aiEvaluator()).toBe(true);
+      });
+
+      it('keeps the AI editable once the challenge uses it, and sends the Motor every state', async () => {
+        await openWithTutor('challenge-ai-on', true);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+        expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+
+        // Turning the Tutor off reaches the Motor with the next save.
+        chips[0].click();
+        fixture.detectChanges();
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls.at(-1)?.[1]?.settings?.llmAllowed).toBe(
+          false,
+        );
+      });
     });
 
     it('9) Import does not change llmAllowed', () => {
