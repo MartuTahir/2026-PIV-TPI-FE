@@ -485,97 +485,40 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 </div>
               }
               <div class="save-block">
-                @if (activeTab() !== 'execution' || savePromptOpen()) {
-                  <div class="action-group action-group-save" data-testid="action-group-save">
-                    <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
-                      <generic-button
-                        data-testid="exit-without-saving"
-                        variant="ghost"
-                        size="md"
-                        [disabled]="headerSaving() || exitBlocked()"
-                        (click)="cancelHeader()"
-                      >
-                        {{ exitLabel() }}
-                      </generic-button>
-                    </generic-tooltip>
-                    <generic-tooltip
-                      position="left"
-                      [text]="headerHint() ?? ''"
-                      [disabled]="!headerHint()"
+                <div class="action-group action-group-save" data-testid="action-group-save">
+                  <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
+                    <generic-button
+                      data-testid="exit-without-saving"
+                      variant="ghost"
+                      size="md"
+                      [disabled]="headerSaving() || exitBlocked()"
+                      (click)="cancelHeader()"
                     >
-                      @if (canSave()) {
-                        <generic-popover
-                          [triggerLabel]="'practicalAuthoringV2.save' | t"
-                          [panelLabel]="'practicalAuthoringV2.commitMessageLabel' | t"
-                          placement="bottom"
-                          alignment="end"
-                          [width]="360"
-                          [(open)]="savePromptOpen"
-                          (openChange)="onSavePromptOpenChange($event)"
-                          (opened)="focusCommitMessage()"
-                          [disabled]="saveNativeDisabled()"
-                        >
-                          <span
-                            popoverTrigger
-                            class="save-trigger save-button"
-                            aria-hidden="true"
-                            data-testid="save-challenge"
-                          >
-                            {{
-                              (headerSaving()
-                                ? isBugFixing()
-                                  ? 'practicalAuthoringV2.validatingSave'
-                                  : 'practicalAuthoringV2.saving'
-                                : 'practicalAuthoringV2.save'
-                              ) | t
-                            }}
-                          </span>
-                          <form class="save-prompt" novalidate (submit)="confirmSave($event)">
-                            <div #commitMessageField>
-                              <generic-textarea
-                                [label]="'practicalAuthoringV2.commitMessageLabel' | t"
-                                [required]="true"
-                                [error]="commitMessageError() ?? ''"
-                                [value]="commitMessage()"
-                                (valueChange)="onCommitMessageChange($event)"
-                                [rows]="3"
-                              />
-                            </div>
-                            <div class="save-prompt-actions">
-                              <generic-button
-                                variant="ghost"
-                                size="md"
-                                type="button"
-                                (click)="cancelSavePrompt()"
-                              >
-                                {{ 'common.actions.cancel' | t }}
-                              </generic-button>
-                              <generic-button
-                                variant="primary"
-                                size="md"
-                                type="submit"
-                                [disabled]="saving()"
-                              >
-                                {{
-                                  (saving()
-                                    ? 'practicalAuthoringV2.saving'
-                                    : 'practicalAuthoringV2.send'
-                                  ) | t
-                                }}
-                              </generic-button>
-                            </div>
-                          </form>
-                        </generic-popover>
-                      } @else {
-                        <button
-                          genericButton
-                          type="button"
-                          variant="primary"
-                          size="md"
-                          class="save-button"
-                          [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                          [disabled]="saveNativeDisabled()"
-                          (click)="saveHeader()"
+                      {{ exitLabel() }}
+                    </generic-button>
+                  </generic-tooltip>
+                  <generic-tooltip
+                    position="left"
+                    [text]="headerHint() ?? ''"
+                    [disabled]="!headerHint()"
+                  >
+                    @if (canSave()) {
+                      <generic-popover
+                        [triggerLabel]="'practicalAuthoringV2.save' | t"
+                        [panelLabel]="'practicalAuthoringV2.commitMessageLabel' | t"
+                        placement="bottom"
+                        alignment="end"
+                        [width]="360"
+                        [(open)]="savePromptOpen"
+                        (openChange)="onSavePromptOpenChange($event)"
+                        (opened)="focusCommitMessage()"
+                        [disabled]="saveNativeDisabled()"
+                      >
+                        <span
+                          popoverTrigger
+                          class="save-trigger save-button"
+                          aria-hidden="true"
+                          data-testid="save-challenge"
                         >
                           {{
                             (headerSaving()
@@ -585,11 +528,66 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                               : 'practicalAuthoringV2.save'
                             ) | t
                           }}
-                        </button>
-                      }
-                    </generic-tooltip>
-                  </div>
-                }
+                        </span>
+                        <form class="save-prompt" novalidate (submit)="confirmSave($event)">
+                          <div #commitMessageField>
+                            <generic-textarea
+                              [label]="'practicalAuthoringV2.commitMessageLabel' | t"
+                              [required]="true"
+                              [error]="commitMessageError() ?? ''"
+                              [value]="commitMessage()"
+                              (valueChange)="onCommitMessageChange($event)"
+                              [rows]="3"
+                            />
+                          </div>
+                          <div class="save-prompt-actions">
+                            <generic-button
+                              variant="ghost"
+                              size="md"
+                              type="button"
+                              (click)="cancelSavePrompt()"
+                            >
+                              {{ 'common.actions.cancel' | t }}
+                            </generic-button>
+                            <generic-button
+                              variant="primary"
+                              size="md"
+                              type="submit"
+                              [disabled]="saving()"
+                            >
+                              {{
+                                (saving()
+                                  ? 'practicalAuthoringV2.saving'
+                                  : 'practicalAuthoringV2.send'
+                                ) | t
+                              }}
+                            </generic-button>
+                          </div>
+                        </form>
+                      </generic-popover>
+                    } @else {
+                      <button
+                        genericButton
+                        type="button"
+                        variant="primary"
+                        size="md"
+                        class="save-button"
+                        [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                        [disabled]="saveNativeDisabled()"
+                        (click)="saveHeader()"
+                      >
+                        {{
+                          (headerSaving()
+                            ? isBugFixing()
+                              ? 'practicalAuthoringV2.validatingSave'
+                              : 'practicalAuthoringV2.saving'
+                            : 'practicalAuthoringV2.save'
+                          ) | t
+                        }}
+                      </button>
+                    }
+                  </generic-tooltip>
+                </div>
               </div>
             </div>
           </div>
@@ -1107,7 +1105,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [publishedGradingYaml]="publishedGradingYamlPreview()"
                 [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
-                (saveRequested)="saveFromExecution($event)"
+                [showSaveBar]="false"
               />
             } @else {
               <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
@@ -1339,6 +1337,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly shownTab = signal<string>('content');
   private readonly rubricTab = viewChild(RubricAuthoringTabComponent);
+  private readonly autoGradingPage = viewChild(AutoGradingPageComponent);
   /**
    * Whether the rubric has edits that were not saved. The rubric tab mounts the first time it
    * opens and then stays mounted (hidden), so the header sees its draft from every tab.
@@ -3528,6 +3527,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   saveHeader(): void {
     if (this.headerSaving()) return;
+    // The execution tab holds its CI choice outside the draft files, so the save carries it first.
+    const grading = this.autoGradingPage();
+    if (!grading) {
+      this.persistHeaderSave();
+      return;
+    }
+    grading.applyPendingTarget(settled => {
+      if (settled) {
+        this.persistHeaderSave();
+      } else {
+        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saveError'));
+      }
+    });
+  }
+
+  /**
+   * Opens the save prompt (or saves the rubric) for every part that is ready, and says why when
+   * nothing can be saved. The CI of the execution tab is settled before this runs.
+   */
+  private persistHeaderSave(): void {
     // Save stays focusable while blocked (aria-disabled), so a blocked part stops here.
     const files = this.canSave();
     const rubric = this.rubricSavable();
@@ -3920,39 +3939,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Signature of the files the preview would evaluate now, used to detect a stale result. */
   private refactoringDraftSignature(): string {
     return draftFilesSignature(this.refactoringPreviewFiles());
-  }
-
-  /**
-   * The "Ejecución y límites" tab asks for the global save, as the Guardar of the header does. It
-   * always answers: `save` stays silent when there is nothing it can send, and the tab must not
-   * wait forever.
-   * @param done answered once with whether the draft was saved
-   */
-  saveFromExecution(done: (saved: boolean) => void): void {
-    if (!this.canSave()) {
-      done(false);
-      return;
-    }
-    const invokingControl =
-      this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
-    const restoreFocus = (): void => {
-      afterNextRender(
-        () => {
-          if (invokingControl?.isConnected) invokingControl.focus();
-        },
-        { injector: this.injector },
-      );
-    };
-    this.openSavePrompt(
-      saved => {
-        done(saved);
-        restoreFocus();
-      },
-      () => {
-        done(false);
-        restoreFocus();
-      },
-    );
   }
 
   /**

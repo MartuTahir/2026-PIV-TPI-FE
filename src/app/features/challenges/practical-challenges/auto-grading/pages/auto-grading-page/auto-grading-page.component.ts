@@ -140,6 +140,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * screen read "Guardado".
    */
   readonly saveRequested = output<(saved: boolean) => void>();
+  /** Embedded in a screen that owns the save bar: the bottom bar would duplicate its actions. */
+  readonly showSaveBar = input(true);
 
   /** Parse error the last limits patch hit, or `null` when it applied. */
   readonly patchError = signal<GradingYamlParseError | null>(null);
@@ -623,7 +625,33 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * were made; the target is the only part saved now, and the form stays open if that fails.
    */
   saveLimitsEditing(): void {
-    this.applyTarget(() => this.limitsSnapshot.set(null));
+    this.applyPendingTarget(saved => {
+      if (saved) this.limitsSnapshot.set(null);
+    });
+  }
+
+  /**
+   * Persists the CI chosen in the form when it differs from the one it opened with, so every save
+   * path carries it: this screen has no save button of its own anymore, the header owns the save.
+   * A choice whose kind left the catalog is dropped instead of blocking the save of the rest.
+   * @param settled answers once: true when nothing else was pending, or the choice was saved
+   */
+  applyPendingTarget(settled: (saved: boolean) => void): void {
+    const scope = this.testsScope();
+    const snapshot = this.limitsSnapshot();
+    if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
+      settled(true);
+      return;
+    }
+    const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
+    if (target === null) {
+      settled(true);
+      return;
+    }
+    // Choosing the CI of the default target goes back to the default instead of pinning it.
+    this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved =>
+      settled(saved),
+    );
   }
 
   /**
@@ -640,7 +668,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return;
     }
     this.isSaving.set(true);
-    this.applyTarget(() => {
+    this.applyPendingTarget(settled => {
+      if (!settled) {
+        this.isSaving.set(false);
+        return;
+      }
       this.limitsSnapshot.set(null);
       const compiled = this.yamlToSave();
       // What the page compares against is the canonical YAML of the form at this moment, not the
@@ -709,29 +741,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         }
       }, 50);
     }
-  }
-
-  /**
-   * Saves the CI chosen in the form when it differs from the one the form opened with.
-   * @param onSettled runs once there is nothing left to save, right away when nothing changed
-   */
-  private applyTarget(onSettled: () => void): void {
-    const scope = this.testsScope();
-    const snapshot = this.limitsSnapshot();
-    if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
-      onSettled();
-      return;
-    }
-    const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
-    if (target === null) {
-      return;
-    }
-    // Choosing the CI of the default target goes back to the default instead of pinning it.
-    this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved => {
-      if (saved) {
-        onSettled();
-      }
-    });
   }
 
   onProfileChange(profileId: string): void {
