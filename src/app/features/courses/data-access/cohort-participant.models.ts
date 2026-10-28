@@ -391,10 +391,11 @@ export function formatRelativeTime(
 /**
  * Maps participant enrollment/assignment status string to accessible GenericBadge tone and the
  * i18n key of its label (an unknown status is returned as is).
- * Acceptance criteria requirement: tone must be 'green' | 'gold' | 'neutral'.
+ * Active states use the UI kit's success tone; pending and inactive states remain distinguishable
+ * without relying on color alone because the badge also includes a translated label.
  */
 export function getParticipantStatusBadge(status: string | null | undefined): {
-  tone: 'green' | 'gold' | 'neutral';
+  tone: 'success' | 'gold' | 'neutral';
   label: string;
 } {
   const normalized = (status ?? '').trim().toUpperCase();
@@ -403,7 +404,7 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
     case 'VALIDATED':
     case 'CONFIRMED':
     case 'ENROLLED':
-      return { tone: 'green', label: 'courses.participantStatus.active' };
+      return { tone: 'success', label: 'courses.participantStatus.active' };
     case 'PENDING':
     case 'PENDING_REVIEW':
       return { tone: 'gold', label: 'courses.participantStatus.pending' };
@@ -424,16 +425,16 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
  * Maps participant role to the i18n key of its label and badge tone (an unknown role is returned as is).
  */
 export function getParticipantRoleBadge(role: CohortParticipantRole): {
-  tone: 'cyan' | 'neutral';
+  tone: 'primary' | 'neutral';
   label: string;
 } {
   switch (role) {
     case 'PROFESSOR':
-      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR' };
+      return { tone: 'primary', label: 'courses.participantRole.PROFESSOR' };
     case 'PROFESSOR_READ_ONLY':
-      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
+      return { tone: 'primary', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
     case 'GESTOR':
-      return { tone: 'cyan', label: 'courses.participantRole.GESTOR' };
+      return { tone: 'primary', label: 'courses.participantRole.GESTOR' };
     case 'STUDENT':
       return { tone: 'neutral', label: 'courses.participantRole.STUDENT' };
     default:

@@ -187,7 +187,7 @@
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>
       } @else if (hasError() && paginatedParticipants().length === 0) {
-        <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
+        <generic-empty-state role="alert" [title]="errorTitle()" [description]="errorMessage()" />
       } @else {
         <app-cohort-participants-table
           [participants]="paginatedParticipants()"

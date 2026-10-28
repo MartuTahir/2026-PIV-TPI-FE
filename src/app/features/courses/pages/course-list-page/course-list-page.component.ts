@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -239,7 +247,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [label]="'courses.list.searchLabel' | t"
               [placeholder]="'courses.list.searchPlaceholder' | t"
               [clearLabel]="'courses.list.searchClear' | t"
-              [(value)]="search"
+              [value]="search()"
+              (valueChange)="onSearchChange($event)"
             />
             <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
               <generic-select
@@ -285,7 +294,13 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 (search().trim().length > 0 ? 'courses.list.emptySearch' : emptyStateDescription())
                   | t
               "
-            />
+            >
+              @if (search().trim().length > 0) {
+                <generic-button action variant="ghost" size="sm" (click)="clearSearch()">
+                  {{ 'courses.list.searchClear' | t }}
+                </generic-button>
+              }
+            </generic-empty-state>
           } @else if (view() === 'list') {
             <div class="cohorts-rows" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
@@ -677,8 +692,16 @@ export class CourseListPageComponent {
   readonly page = this.facade.page;
   readonly pageSize = this.facade.pageSize;
   readonly cohorts = this.facade.cohorts;
-  readonly totalElements = this.facade.totalElements;
-  readonly totalPages = this.facade.totalPages;
+  private readonly serverTotalElements = this.facade.totalElements;
+  readonly totalElements = computed(() => {
+    const filteredTotal = this.filteredCohorts().length;
+    return this.search().trim().length > 0
+      ? filteredTotal
+      : Math.max(filteredTotal, this.serverTotalElements());
+  });
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.totalElements() / this.pageSize())),
+  );
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
@@ -713,7 +736,7 @@ export class CourseListPageComponent {
     ];
   });
 
-  readonly visibleCohorts = computed(() => {
+  private readonly filteredCohorts = computed(() => {
     let list = this.cohorts();
     const query = this.search().trim().toLowerCase();
     if (query.length > 0) {
@@ -749,9 +772,31 @@ export class CourseListPageComponent {
     return list;
   });
 
+  readonly visibleCohorts = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredCohorts().slice(start, start + this.pageSize());
+  });
+
+  private readonly keepPageInBounds = effect(() => {
+    const lastPage = this.totalPages() - 1;
+    if (this.page() > lastPage) {
+      untracked(() => this.page.set(Math.max(0, lastPage)));
+    }
+  });
+
+  onSearchChange(value: string): void {
+    this.search.set(value);
+    this.page.set(0);
+  }
+
+  clearSearch(): void {
+    this.onSearchChange('');
+  }
+
   onSortChange(value: string): void {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
+      this.page.set(0);
     }
   }
 
@@ -799,7 +844,9 @@ export class CourseListPageComponent {
   }
 
   goToPage(page: number): void {
-    this.facade.goToPage(page);
+    if (page >= 0 && page < this.totalPages()) {
+      this.page.set(page);
+    }
   }
 
   reloadCohorts(): void {

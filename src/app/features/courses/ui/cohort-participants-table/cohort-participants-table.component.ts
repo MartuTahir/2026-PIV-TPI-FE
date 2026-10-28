@@ -190,7 +190,7 @@ export class CohortParticipantsTableComponent {
       : this.i18n.t('courses.participantsTable.noConnectionRecord');
   }
 
-  getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
+  getRoleTone(role: CohortParticipantRole): 'primary' | 'neutral' {
     return getParticipantRoleBadge(role).tone;
   }
 
@@ -198,7 +198,7 @@ export class CohortParticipantsTableComponent {
     return this.translateLabel(getParticipantRoleBadge(role).label);
   }
 
-  getStatusTone(status: string): 'green' | 'gold' | 'neutral' {
+  getStatusTone(status: string): 'success' | 'gold' | 'neutral' {
     return getParticipantStatusBadge(status).tone;
   }
 

@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -34,21 +34,65 @@ export class CohortFacade {
   readonly pageSize = signal<number>(10);
 
   /**
+   * The API is paginated but does not accept search or ordering parameters.
+   * Keep the server request page separate from the UI page so the complete
+   * result set can be assembled before applying local list controls.
+   */
+  private readonly queryPage = signal<number>(0);
+  private readonly queryPageSize = 100;
+  private readonly loadedCohorts = signal<CourseCohortItem[]>([]);
+  private readonly collectionComplete = signal<boolean>(false);
+
+  /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
    */
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
-    () => this.page(),
-    () => this.pageSize(),
+    () => this.queryPage(),
+    () => this.queryPageSize,
   );
+
+  private readonly resetCollectionOnTabChange = effect(() => {
+    this.selectedTab();
+    untracked(() => {
+      this.loadedCohorts.set([]);
+      this.collectionComplete.set(false);
+      this.queryPage.set(0);
+      this.page.set(0);
+    });
+  });
+
+  private readonly collectCohortPages = effect(() => {
+    const response = this.cohortsResource.value();
+    const requestedPage = this.queryPage();
+    if (!response || this.cohortsResource.isLoading() || response.page !== requestedPage) {
+      return;
+    }
+
+    untracked(() => {
+      const current = requestedPage === 0 ? [] : this.loadedCohorts();
+      const next = [...current, ...response.content];
+      this.loadedCohorts.set(next);
+
+      if (requestedPage + 1 < response.totalPages) {
+        this.queryPage.set(requestedPage + 1);
+      } else {
+        this.collectionComplete.set(true);
+      }
+    });
+  });
 
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
   private readonly codeOverrides = signal<Record<string, string>>({});
 
-  /** List of cohort items for the current page and filter. */
+  /** List of cohort items for the complete active filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
     const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
-    const list = data?.content ?? [];
+    const list = this.collectionComplete()
+      ? this.loadedCohorts()
+      : data?.totalPages === 1
+        ? data.content
+        : [];
     const overrides = this.codeOverrides();
     if (Object.keys(overrides).length === 0) {
       return list;
@@ -65,17 +109,25 @@ export class CohortFacade {
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {
+    if (this.collectionComplete()) {
+      return this.loadedCohorts().length;
+    }
     return this.cohortsResource.value()?.totalElements ?? 0;
   });
 
   /** Total number of pages available. */
   readonly totalPages = computed<number>(() => {
-    return this.cohortsResource.value()?.totalPages ?? 0;
+    return Math.max(1, Math.ceil(this.totalElements() / this.pageSize()));
   });
 
   /** Whether the cohort query is currently loading. */
   readonly isLoading = computed<boolean>(() => {
-    return this.cohortsResource.isLoading();
+    const data = this.cohortsResource.value();
+    const collectingAdditionalPages = !this.collectionComplete() && (data?.totalPages ?? 0) > 1;
+    return (
+      this.cohortsResource.isLoading() ||
+      (collectingAdditionalPages && !this.cohortsResource.error())
+    );
   });
 
   /** Error state if the cohort request fails. */
@@ -187,7 +239,13 @@ export class CohortFacade {
    * Reloads the underlying reactive HTTP resource.
    */
   reload(): void {
-    this.cohortsResource.reload();
+    this.loadedCohorts.set([]);
+    this.collectionComplete.set(false);
+    if (this.queryPage() === 0) {
+      this.cohortsResource.reload();
+    } else {
+      this.queryPage.set(0);
+    }
   }
 
   /**

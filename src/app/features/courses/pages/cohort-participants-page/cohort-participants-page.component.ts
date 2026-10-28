@@ -924,7 +924,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.reloadParticipants();
-        this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'green' });
+        this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'success' });
       },
       error: (err: unknown) => {
         this.isSubmittingStatus.set(false);
@@ -1001,7 +1001,9 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.reloadParticipants();
-        this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
+        this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), {
+          tone: 'success',
+        });
       },
       error: (err: unknown) => {
         this.isSubmittingReactivation.set(false);
@@ -1068,7 +1070,7 @@ export class CohortParticipantsPageComponent {
         next: () => {
           this.reloadParticipants();
           this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
-            tone: 'green',
+            tone: 'success',
           });
         },
         error: (err: unknown) => {
@@ -1086,7 +1088,7 @@ export class CohortParticipantsPageComponent {
             this.i18n,
             this.i18n.t('courses.participants.errors.role'),
           );
-          this.toast.show(message, { tone: 'red' });
+          this.toast.show(message, { tone: 'danger' });
         },
       });
   }
@@ -1129,8 +1131,10 @@ export class CohortParticipantsPageComponent {
     mutation$.subscribe({
       next: () => {
         this.reloadParticipants();
-        const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
-        this.toast.show(actionLabel, { tone: 'green' });
+        const actionKey = selected
+          ? 'courses.participants.toasts.groupAdded'
+          : 'courses.participants.toasts.groupRemoved';
+        this.toast.show(this.i18n.t(actionKey, { group: group.name }), { tone: 'success' });
       },
       error: (err: unknown) => {
         // Revert optimistic override
@@ -1307,7 +1311,7 @@ export class CohortParticipantsPageComponent {
       this.exportFileName(),
     );
     this.isExportModalOpen.set(false);
-    this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
+    this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'success' });
   }
 
   openImportModal(): void {
@@ -1321,14 +1325,14 @@ export class CohortParticipantsPageComponent {
   onUploadCompleted(outcome: RosterUploadOutcome): void {
     if (outcome.channel === 'CSV') {
       this.reloadParticipants();
-      this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'green' });
+      this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'success' });
     } else {
       if (outcome.result.addedCount > 0) {
         this.reloadParticipants();
         this.toast.show(
           this.i18n.t('courses.participants.toasts.added', { email: outcome.email }),
           {
-            tone: 'green',
+            tone: 'success',
           },
         );
       } else if (outcome.result.duplicateCount > 0) {

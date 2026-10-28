@@ -24,6 +24,7 @@ import {
   GenericSelectOption,
   GenericStep,
   GenericStepper,
+  GenericSegmented,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -81,6 +82,7 @@ function cohortYear(startDate: string): number {
     GenericDrawer,
     GenericSelect,
     GenericStepper,
+    GenericSegmented,
     GenericSwitch,
     GenericTextarea,
     TPipe,
@@ -123,24 +125,12 @@ function cohortYear(startDate: string): number {
         @if (currentStep() === 0) {
           <div class="step-content">
             @if (!initialCohort() && existingCohorts().length > 0) {
-              <div class="grid-2">
-                <button
-                  type="button"
-                  class="pill-btn"
-                  [class.active]="creationMode() === 'NEW'"
-                  (click)="setCreationMode('NEW')"
-                >
-                  {{ 'courses.cohortForm.modeNew' | t }}
-                </button>
-                <button
-                  type="button"
-                  class="pill-btn"
-                  [class.active]="creationMode() === 'CLONE'"
-                  (click)="setCreationMode('CLONE')"
-                >
-                  {{ 'courses.cohortForm.modeClone' | t }}
-                </button>
-              </div>
+              <generic-segmented
+                [label]="'courses.cohortForm.modeLabel' | t"
+                [options]="creationModeOptions()"
+                [value]="creationMode()"
+                (valueChange)="onCreationModeChange($event)"
+              />
             }
             @if (creationMode() === 'CLONE') {
               <!-- Searchable dropdown of the clone-origin course -->
@@ -1439,6 +1429,14 @@ export class CourseCohortFormModalComponent {
 
   readonly creationMode = signal<'NEW' | 'CLONE'>('NEW');
 
+  readonly creationModeOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'NEW', label: this.i18n.t('courses.cohortForm.modeNew') },
+      { value: 'CLONE', label: this.i18n.t('courses.cohortForm.modeClone') },
+    ];
+  });
+
   // Clonación
   readonly selectedOriginCohortId = signal('');
   readonly originCohortSearch = signal('');
@@ -1962,6 +1960,13 @@ export class CourseCohortFormModalComponent {
     const origin = this.selectedOriginCohort() ?? this.existingCohorts()[0];
     if (origin) {
       this.selectOriginCohort(origin);
+    }
+  }
+
+  onCreationModeChange(value: string): void {
+    if (this.submitting()) return;
+    if (value === 'NEW' || value === 'CLONE') {
+      this.setCreationMode(value);
     }
   }
 

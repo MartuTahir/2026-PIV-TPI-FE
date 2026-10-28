@@ -14078,6 +14078,7 @@
       "loadErrorTitle": "Some options couldn't be loaded",
       "professorsLoadError": "The professor list couldn't be loaded, so you can't pick professors here for now.",
       "optionsLoadError": "The subject or professor list couldn't be loaded. Cloning the course doesn't need it.",
+      "modeLabel": "Creation mode",
       "modeNew": "New from scratch",
       "modeClone": "Clone existing course",
       "originLabel": "Source course to clone *",
@@ -15338,7 +15339,9 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "reactivated": "Participant reactivated successfully."
+        "reactivated": "Participant reactivated successfully.",
+        "groupAdded": "{{ group }} was assigned to the participant.",
+        "groupRemoved": "{{ group }} was removed from the participant."
       },
       "reactivateTitle": "Reactivate participant",
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",

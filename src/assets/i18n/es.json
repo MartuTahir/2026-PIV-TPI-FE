@@ -14078,6 +14078,7 @@
       "loadErrorTitle": "No pudimos cargar algunas opciones",
       "professorsLoadError": "La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.",
       "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
+      "modeLabel": "Modo de creación",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
       "originLabel": "Curso de Origen a Clonar *",
@@ -15338,7 +15339,9 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "reactivated": "Participante vuelto a activar correctamente."
+        "reactivated": "Participante vuelto a activar correctamente.",
+        "groupAdded": "Se agregó {{ group }} al participante.",
+        "groupRemoved": "Se quitó {{ group }} del participante."
       },
       "reactivateTitle": "Volver a activar al participante",
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
