@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
@@ -310,12 +311,33 @@ describe('ModerationTableComponent', () => {
     expect(host.querySelector('generic-skeleton')).toBeNull();
   });
 
-  it('explains an empty tab with the message of the status it is listing', () => {
+  it('explains an empty tab with GenericEmptyState using the message of the status', () => {
     show([], 'DISMISSED');
 
-    expect(host.querySelector('td.empty')?.textContent).toContain(
-      'Los reportes que desestimes van a quedar listados acá.',
-    );
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty).not.toBeNull();
+    expect(empty?.textContent).toContain('No hay reportes rechazados');
+    expect(empty?.textContent).toContain('Los reportes que desestimes van a quedar listados acá.');
+  });
+
+  it('shows filtered empty state with reset button when hasFilter is true', () => {
+    const resetSpy = vi.fn();
+    fixture.componentRef.setInput('items', []);
+    fixture.componentRef.setInput('status', 'PENDING');
+    fixture.componentRef.setInput('hasFilter', true);
+    fixture.componentRef.setInput('filterTerm', 'spam');
+    fixture.componentRef.instance.resetFilters.subscribe(resetSpy);
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty).not.toBeNull();
+    expect(empty?.textContent).toContain('La búsqueda no encontró reportes');
+    expect(empty?.textContent).toContain('«spam»');
+
+    const button = host.querySelector<HTMLButtonElement>('generic-empty-state button');
+    expect(button).not.toBeNull();
+    button?.click();
+    expect(resetSpy).toHaveBeenCalled();
   });
 
   it('quotes the description of the report in the expandable row detail', () => {
