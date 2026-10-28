@@ -63,3 +63,73 @@ describe('GraphEditorSession', () => {
     expect(fields.mandatory()).toBe(false);
   });
 });
+
+describe('connection rule persistence', () => {
+  it('sends a typed NODE leaf in a section tree and waits for authoritative reload', () => {
+    let accepted = (): void => undefined;
+    let confirmed = (): void => undefined;
+    const store = {
+      saveUnitRules: vi.fn((_id: string, _choice: unknown, onOk: () => void) => {
+        accepted = onOk;
+      }),
+      reloadConfirmed: vi.fn((onOk: () => void) => {
+        confirmed = onOk;
+      }),
+    };
+    TestBed.configureTestingModule({
+      providers: [GraphEditorSession, { provide: RoadmapStore, useValue: store }],
+    });
+    const session = TestBed.inject(GraphEditorSession);
+    const done = vi.fn();
+    const rule = {
+      op: 'OR' as const,
+      minXp: 20,
+      operands: [{ elementId: 'n1', elementType: 'NODE' as const }],
+    };
+    session.saveConnectionRule('s1', 'section', rule, done, vi.fn());
+    expect(store.saveUnitRules).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ rule }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    accepted();
+    expect(session.savingOwner()).toBe('s1');
+    expect(done).not.toHaveBeenCalled();
+    confirmed();
+    expect(session.savingOwner()).toBeNull();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('leaves confirmed state untouched when the backend refuses the connection', () => {
+    let reject = (_error: unknown): void => undefined;
+    const store = {
+      saveRules: vi.fn(
+        (_id: string, _choice: unknown, _onOk: () => void, onError: (error: unknown) => void) => {
+          reject = onError;
+        },
+      ),
+      reloadConfirmed: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      providers: [GraphEditorSession, { provide: RoadmapStore, useValue: store }],
+    });
+    const session = TestBed.inject(GraphEditorSession);
+    const failed = vi.fn();
+    const draft = emptyRequirementDraft();
+    session.commit('n2', { ...draft, minXpText: '5' }, draft);
+    session.saveConnectionRule(
+      'n2',
+      'node',
+      { op: 'AND', operands: [{ elementId: 'n1', elementType: 'NODE' }] },
+      vi.fn(),
+      failed,
+    );
+    reject(new Error('rejected'));
+    expect(session.drafts().has('n2')).toBe(true);
+    expect(session.saveStates().get('n2')?.state).toBe('error');
+    expect(session.savingOwner()).toBeNull();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(store.reloadConfirmed).toHaveBeenCalledOnce();
+  });
+});

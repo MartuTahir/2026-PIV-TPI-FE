@@ -135,6 +135,42 @@ export class GraphEditorSession {
     );
   }
 
+  /** Saves a connection without changing the confirmed graph until a fresh read succeeds. */
+  saveConnectionRule(
+    ownerId: string,
+    ownerKind: 'node' | 'section',
+    rule: RuleGroup,
+    onOk: () => void,
+    onError: (error: unknown) => void,
+  ): void {
+    if (this.savingOwner()) return;
+    this.savingOwner.set(ownerId);
+    this.setSaveState(ownerId, 'saving');
+    const failed = (error: unknown): void => {
+      this.savingOwner.set(null);
+      this.setSaveState(ownerId, 'error');
+      if (error !== 'refresh-failed')
+        this.store.reloadConfirmed(
+          () => undefined,
+          () => undefined,
+        );
+      onError(error);
+    };
+    const accepted = (): void => {
+      this.store.reloadConfirmed(
+        () => {
+          this.savingOwner.set(null);
+          this.setSaveState(ownerId, 'saved');
+          onOk();
+        },
+        () => failed('refresh-failed'),
+      );
+    };
+    const choice = { mode: rule.op, prerequisiteIds: ruleLeaves(rule), rule };
+    if (ownerKind === 'section') this.store.saveUnitRules(ownerId, choice, accepted, failed);
+    else this.store.saveRules(ownerId, choice, accepted, failed);
+  }
+
   saveData(
     owner: EditorNode,
     activity: EditableActivity,

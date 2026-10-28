@@ -104,6 +104,7 @@ interface Mounted {
   page: GraphEditorPageComponent;
   view: ComponentFixture<GraphEditorPageComponent>;
   saveRules: ReturnType<typeof vi.fn>;
+  saveUnitRules: ReturnType<typeof vi.fn>;
   addRelation: ReturnType<typeof vi.fn>;
   editActivity: ReturnType<typeof vi.fn>;
   updateRelation: ReturnType<typeof vi.fn>;
@@ -123,6 +124,7 @@ function mount(query: Record<string, string> = {}): Mounted {
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
   const queryParams = new BehaviorSubject(convertToParamMap(query));
   const saveRules = vi.fn();
+  const saveUnitRules = vi.fn();
   const addRelation = vi.fn();
   const editActivity = vi.fn();
   const updateRelation = vi.fn();
@@ -153,6 +155,9 @@ function mount(query: Record<string, string> = {}): Mounted {
           ensureOpen: vi.fn(),
           reload: vi.fn(),
           saveRules,
+          saveUnitRules,
+          sectionById: (id: string): Section | undefined =>
+            sectionsSignal().find(section => section.id === id),
           addRelation,
           editActivity,
           updateRelation,
@@ -167,6 +172,7 @@ function mount(query: Record<string, string> = {}): Mounted {
     page: view.componentInstance,
     view,
     saveRules,
+    saveUnitRules,
     addRelation,
     editActivity,
     updateRelation,
@@ -585,5 +591,38 @@ describe('GraphEditorPageComponent leaving with drafts', () => {
     page.resolveLeave(true);
     await expect(leave).resolves.toBe(true);
     expect(page.drafts().size).toBe(0);
+  });
+});
+
+describe('graph connection requests', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('adds an external node as a typed leaf to a section rule', () => {
+    const { page, saveUnitRules } = mount();
+    page.onConnectionRequested({
+      sourceId: 'A',
+      sourceKind: 'node',
+      targetId: 'u2',
+      targetKind: 'section',
+    });
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'u2',
+      expect.objectContaining({
+        rule: { op: 'AND', operands: [{ elementId: 'A', elementType: 'NODE' }] },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('rejects a node contained by the target section and does not submit', () => {
+    const { page, saveUnitRules } = mount();
+    page.onConnectionRequested({
+      sourceId: 'B',
+      sourceKind: 'node',
+      targetId: 'u2',
+      targetKind: 'section',
+    });
+    expect(saveUnitRules).not.toHaveBeenCalled();
   });
 });

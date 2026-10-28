@@ -31959,6 +31959,22 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "save": {
+      "unsaved": "Guardá o descartá los cambios de la regla antes de agregar un requisito.",
+      "refreshFailed": "El servidor aceptó el cambio, pero no pudimos actualizar el mapa. Reintentá la lectura.",
+      "saving": "Guardando el requisito…",
+      "saved": "Requisito guardado.",
+      "busy": "Esperá a que termine el guardado.",
+      "duplicate": "Este requisito ya está en la regla.",
+      "failed": "No se guardó el requisito. Volvé a intentar.",
+      "retry": "Reintentar",
+      "cycle": "El requisito formaría un ciclo. Cambiá la selección y volvé a intentar.",
+      "containment": "La sección contiene ese elemento. Elegí otro requisito.",
+      "invalid": "El requisito no es válido o ya no está disponible. Revisá la selección y volvé a intentar.",
+      "forbidden": "No tenés permiso para cambiar esta regla. Pedí acceso y volvé a intentar.",
+      "archived": "El curso está archivado y no admite cambios. Consultá con quien lo administra.",
+      "malformed": "La regla no es válida. Revisá sus grupos y volvé a intentar."
+    },
     "tree": {
       "label": "Estructura del mapa",
       "expandAll": "Expandir todo",

@@ -317,6 +317,7 @@ export class RoadmapStore {
   readonly chosenGroupId = this._chosenGroupId.asReadonly();
   // Latest roadmap request: a newer reload() cancels it and ignores its late answer (T-33.1).
   private reloadRequest?: Subscription;
+  private pendingReloadFailure?: () => void;
   private reloadSeq = 0;
   // Latest materials request: a newer loadMaterials() cancels it and ignores its late answer.
   private materialsRequest?: Subscription;
@@ -677,18 +678,24 @@ export class RoadmapStore {
    * Re-reads the open course. A course without roadmap (404) leaves it empty (`null`), and a
    * late answer for a course that is no longer open is ignored.
    */
-  reload(): void {
+  reload(onConfirmed?: () => void, onFailed?: () => void): void {
     if (this.reorderQueues.size > 0) {
+      onFailed?.();
       this.reloadAfterReorder = true;
       return;
     }
     this.reloadAfterReorder = false;
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onFailed?.();
+      return;
+    }
     // Only the latest request counts: switching groups (or courses) quickly cancels the previous
     // one, so an answer for group A arriving after B was chosen never paints A's units (T-33.1).
     // A late answer for another course or for another picked roadmap is ignored too (T-57.3).
     this.reloadRequest?.unsubscribe();
+    this.pendingReloadFailure?.();
+    this.pendingReloadFailure = onFailed;
     const request = ++this.reloadSeq;
     const roadmapId = this._roadmapId();
     const stale = (): boolean =>
@@ -707,9 +714,16 @@ export class RoadmapStore {
           this._roadmap.set(r);
           this._roadmapMissing.set(false);
           this._roadmapStatus.set('ready');
+          this.pendingReloadFailure = undefined;
+          onConfirmed?.();
         },
         error: (err: unknown) => {
           if (stale()) return;
+          this.pendingReloadFailure = undefined;
+          if (onFailed) {
+            onFailed();
+            return;
+          }
           this._roadmap.set(null);
           const choices = groupChoicesOf(err);
           if (choices) {
@@ -722,6 +736,11 @@ export class RoadmapStore {
           this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
         },
       });
+  }
+
+  /** Re-read the authoritative graph before acknowledging a graph-editor command. */
+  reloadConfirmed(onConfirmed: () => void, onFailed: () => void): void {
+    this.reload(onConfirmed, onFailed);
   }
 
   /**

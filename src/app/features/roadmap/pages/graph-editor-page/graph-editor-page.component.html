@@ -53,6 +53,22 @@
       [style.height.px]="workspaceHeight()"
     >
       <div class="graph-pane">
+        @if (connectionError(); as error) {
+          <generic-callout tone="danger">
+            {{ error }}
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="refreshingConnection()"
+              (click)="retryConnection()"
+            >
+              {{ 'graphEditor.save.retry' | t }}
+            </button>
+          </generic-callout>
+        }
+
         <app-learning-map-canvas
           [units]="canvasUnits()"
           [relations]="canvasRelations()"
@@ -62,6 +78,11 @@
           [selectedUnitId]="selectedUnitId()"
           [connectMode]="mode() === 'connect'"
           [canConnect]="isConnectable"
+          [validateConnection]="validateCanvasConnection"
+          [initiallyCollapsed]="collapsedFrames()"
+          (collapseChanged)="collapsedFrames.set($event)"
+          (connectRequested)="onConnectionRequested($event)"
+          (createRequested)="creationContext.set($event)"
           [pendingLinks]="pendingLinks()"
           (selectNode)="onSelectNode({ id: $event })"
           (selectRelation)="onCanvasRelation($event)"

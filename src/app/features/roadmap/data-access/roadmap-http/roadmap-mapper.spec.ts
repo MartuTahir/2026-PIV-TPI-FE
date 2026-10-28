@@ -1141,6 +1141,19 @@ describe('unit rules with a minimum XP (HU-58)', () => {
     expect(section.prerequisiteSectionIds).toBeUndefined();
   });
 
+  it('retains typed node leaves in a flat section rule after reload', () => {
+    const rule = {
+      op: 'OR' as const,
+      operands: [
+        { elementId: 'n-1', elementType: 'NODE' as const },
+        { elementId: 's-1', elementType: 'SECTION' as const },
+      ],
+    };
+    const section = backendSectionToSection({ ...unit, rule });
+    expect(section.rule).toEqual(rule);
+    expect(section.prerequisiteSectionIds).toEqual(['s-1']);
+  });
+
   it('keeps a flat rule as mode + units only, without a tree', () => {
     const section = backendSectionToSection({
       ...unit,

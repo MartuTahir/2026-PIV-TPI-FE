@@ -34,6 +34,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   CATALOG_RELATION_LABEL_KEY,
@@ -47,9 +48,11 @@ import type {
   CatalogRelationType,
   PrerequisiteMode,
   RuleGroup,
+  RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import {
   editorGraphEdgesOf,
   editorNodesOf,
@@ -94,13 +97,17 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { initialGraphOwner } from '../../domain/graph-editor-entry';
-import { ruleLeaves, validateRule } from '../../domain/rule-tree';
+import { isRuleGroup, ruleLeaves, validateRule } from '../../domain/rule-tree';
 import { hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
   type LearningMapConnection,
+  type LearningMapConnectionRequest,
+  type LearningMapConnectionValidation,
+  type LearningMapCreateRequest,
+  type LearningMapEndpoint,
   type LearningMapRelation,
   type LearningMapUnit,
 } from '../../ui/learning-map-canvas/learning-map-canvas.component';
@@ -836,6 +843,149 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
 
   private readonly savingOwner = this.session.savingOwner;
+
+  readonly creationContext = signal<LearningMapCreateRequest | null>(null);
+  readonly collapsedFrames = signal<readonly string[]>([]);
+  readonly connectionRetry = signal<LearningMapConnectionRequest | null>(null);
+  readonly connectionError = signal('');
+  private readonly refreshRetry = signal(false);
+  readonly refreshingConnection = signal(false);
+
+  private connectionRule(target: LearningMapEndpoint): RuleGroup | null {
+    if (target.kind === 'node') {
+      const activity = this.activities().get(target.id);
+      return activity
+        ? (activity.rule ?? savedNodeRuleOf(activity, this.store.connections()))
+        : null;
+    }
+    const section = this.store.sectionById(target.id);
+    return section
+      ? (section.rule ?? {
+          op: section.prerequisiteMode ?? 'AND',
+          operands: (section.prerequisiteSectionIds ?? []).map(elementId => ({ elementId })),
+        })
+      : null;
+  }
+
+  readonly validateCanvasConnection = (
+    source: LearningMapEndpoint,
+    target: LearningMapEndpoint,
+  ): LearningMapConnectionValidation => {
+    if (this.savingOwner() || this.refreshingConnection())
+      return { allowed: false, reason: this.i18n.t('graphEditor.save.busy') };
+    if (target.kind === 'node' && this.drafts().has(target.id)) {
+      return { allowed: false, reason: this.i18n.t('graphEditor.save.unsaved') };
+    }
+    const rule = this.connectionRule(target);
+    if (!rule) return { allowed: false, reason: this.reasonText(['missing']) };
+    const contains = (item: RuleNode): boolean =>
+      isRuleGroup(item)
+        ? item.operands.some(contains)
+        : item.elementId === source.id &&
+          (item.elementType ?? (target.kind === 'node' ? 'NODE' : 'SECTION')) ===
+            (source.kind === 'node' ? 'NODE' : 'SECTION');
+    if (contains(rule)) {
+      return { allowed: false, reason: this.i18n.t('graphEditor.save.duplicate') };
+    }
+    const verdict = this.policy()(target, source);
+    return verdict.allowed
+      ? { allowed: true, reason: '' }
+      : { allowed: false, reason: this.reasonText(verdict.reasons) };
+  };
+
+  onConnectionRequested(request: LearningMapConnectionRequest): void {
+    const source: LearningMapEndpoint = { id: request.sourceId, kind: request.sourceKind };
+    const target: LearningMapEndpoint = { id: request.targetId, kind: request.targetKind };
+    const verdict = this.validateCanvasConnection(source, target);
+    if (!verdict.allowed) {
+      this.liveAlert.set(verdict.reason);
+      return;
+    }
+    const previous = this.connectionRule(target);
+    if (!previous) return;
+    const rule: RuleGroup = {
+      ...previous,
+      operands: [
+        ...previous.operands,
+        { elementId: source.id, elementType: source.kind === 'node' ? 'NODE' : 'SECTION' },
+      ],
+    };
+    this.connectionRetry.set(null);
+    this.connectionError.set('');
+    this.announce('graphEditor.save.saving');
+    this.session.saveConnectionRule(
+      target.id,
+      target.kind,
+      rule,
+      () => this.announce('graphEditor.save.saved'),
+      error => {
+        this.connectionRetry.set(request);
+        this.refreshRetry.set(error === 'refresh-failed');
+        const code =
+          error instanceof ApiError || error instanceof RoadmapApiError ? error.code : null;
+        const status =
+          error instanceof ApiError
+            ? error.problem.status
+            : error instanceof RoadmapApiError
+              ? error.status
+              : null;
+        const reasons: Record<string, string> = {
+          'node.prerequisite-cycle': 'cycle',
+          'section.prerequisite-cycle': 'cycle',
+          ROADMAP_NODE_PREREQUISITE_CYCLE: 'cycle',
+          ROADMAP_SECTION_PREREQUISITE_CYCLE: 'cycle',
+          'section.prerequisite-containment': 'containment',
+          ROADMAP_SECTION_PREREQUISITE_CONTAINMENT: 'containment',
+          'node.prerequisite-duplicate': 'duplicate',
+          'rule.duplicate-operand': 'duplicate',
+          ROADMAP_NODE_PREREQUISITE_DUPLICATE: 'duplicate',
+          'node.prerequisite-invalid': 'invalid',
+          'section.prerequisite-invalid': 'invalid',
+          'node.prerequisite-out-of-scope': 'invalid',
+          ROADMAP_NODE_PREREQUISITE_INVALID: 'invalid',
+          ROADMAP_SECTION_PREREQUISITE_INVALID: 'invalid',
+          ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE: 'invalid',
+          'course.archived': 'archived',
+          ROADMAP_COURSE_ARCHIVED: 'archived',
+          'rule.min-xp-negative': 'malformed',
+          'rule.empty-group': 'malformed',
+          'rule.too-deep': 'malformed',
+          'rule.malformed': 'malformed',
+        };
+        const key =
+          error === 'refresh-failed'
+            ? 'refreshFailed'
+            : ((code ? reasons[code] : undefined) ?? (status === 403 ? 'forbidden' : 'failed'));
+        const reason = this.i18n.t(`graphEditor.save.${key}`);
+        this.connectionError.set(reason);
+        this.liveAlert.set(reason);
+      },
+    );
+  }
+
+  retryConnection(): void {
+    if (this.refreshingConnection()) return;
+    if (this.refreshRetry()) {
+      this.refreshingConnection.set(true);
+      this.announce('graphEditor.save.saving');
+      this.store.reloadConfirmed(
+        () => {
+          this.refreshingConnection.set(false);
+          this.refreshRetry.set(false);
+          this.connectionRetry.set(null);
+          this.connectionError.set('');
+          this.announce('graphEditor.save.saved');
+        },
+        () => {
+          this.refreshingConnection.set(false);
+          this.liveAlert.set(this.i18n.t('graphEditor.save.refreshFailed'));
+        },
+      );
+      return;
+    }
+    const request = this.connectionRetry();
+    if (request) this.onConnectionRequested(request);
+  }
 
   /** Shared policy of the whole roadmap, for any owner (graph connections included). */
   private readonly policy = computed(() =>

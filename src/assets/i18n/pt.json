@@ -31133,6 +31133,22 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "save": {
+      "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
+      "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",
+      "saving": "Salvando o requisito…",
+      "saved": "Requisito salvo.",
+      "busy": "Aguarde o salvamento terminar.",
+      "duplicate": "Este requisito já está na regra.",
+      "failed": "O requisito não foi salvo. Tente novamente.",
+      "retry": "Tentar novamente",
+      "cycle": "O requisito criaria um ciclo. Altere a seleção e tente novamente.",
+      "containment": "A seção contém este elemento. Escolha outro requisito.",
+      "invalid": "O requisito é inválido ou não está mais disponível. Confira a seleção e tente novamente.",
+      "forbidden": "Você não tem permissão para alterar esta regra. Peça acesso e tente novamente.",
+      "archived": "O curso está arquivado e não pode ser alterado. Consulte quem o administra.",
+      "malformed": "A regra é inválida. Revise os grupos e tente novamente."
+    },
     "tree": {
       "label": "Estrutura do mapa",
       "expandAll": "Expandir tudo",

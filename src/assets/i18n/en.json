@@ -31959,6 +31959,22 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "save": {
+      "unsaved": "Save or discard rule changes before adding a requirement.",
+      "refreshFailed": "The server accepted the change, but the map could not be refreshed. Retry the read.",
+      "saving": "Saving the requirement…",
+      "saved": "Requirement saved.",
+      "busy": "Wait for saving to finish.",
+      "duplicate": "This requirement is already in the rule.",
+      "failed": "The requirement was not saved. Try again.",
+      "retry": "Retry",
+      "cycle": "The requirement would create a cycle. Change the selection and try again.",
+      "containment": "The section contains this item. Choose another requirement.",
+      "invalid": "The requirement is invalid or no longer available. Check the selection and try again.",
+      "forbidden": "You do not have permission to change this rule. Request access and try again.",
+      "archived": "The course is archived and cannot be changed. Contact its administrator.",
+      "malformed": "The rule is invalid. Review its groups and try again."
+    },
     "tree": {
       "label": "Map structure",
       "expandAll": "Expand all",

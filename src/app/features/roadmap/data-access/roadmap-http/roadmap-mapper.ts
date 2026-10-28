@@ -291,13 +291,21 @@ export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome 
 /** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
   const rule = fromBackendRule(section.rule);
-  const tree = rule && needsRuleTree(rule) ? rule : undefined;
+  const hasNodeLeaf = (node: RuleNode): boolean =>
+    isRuleGroup(node) ? node.operands.some(hasNodeLeaf) : node.elementType === 'NODE';
+  const sectionLeaves = (node: RuleNode): string[] =>
+    isRuleGroup(node)
+      ? node.operands.flatMap(sectionLeaves)
+      : node.elementType === 'NODE'
+        ? []
+        : [node.elementId];
+  const tree = rule && (needsRuleTree(rule) || hasNodeLeaf(rule)) ? rule : undefined;
   // The flat fields when the backend sends them, the leaves of the rule otherwise.
   const mode = section.prerequisiteMode ?? rule?.op;
   const unitIds = section.prerequisiteSectionIds?.length
     ? section.prerequisiteSectionIds
     : rule
-      ? ruleLeaves(rule)
+      ? sectionLeaves(rule)
       : [];
   return {
     id: section.id,
