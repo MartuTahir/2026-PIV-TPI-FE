@@ -42,7 +42,7 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - [x] T1 Markdown helper `data-access/markdown-format.ts` (pure) + spec. Seam: pure function.
 - [x] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
 - [x] T3 Edit mode in `post-editor` and `post-editor-page` (preload, locked forum, reason, dirty vs loaded post, `updatePost`, 409/422/403 mapping, success navigation back to the thread). Seam: editor spec + page spec.
-- [ ] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
+- [x] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
 - [ ] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
 - [ ] T6 Stores: `removePost(id)` in feed and discovery stores. Seam: store specs (items, total).
 - [ ] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
@@ -80,3 +80,9 @@ Mapping by one read-only explorer (done). Two sequential delegated writers to ke
 arguments: [ 'post-1', +0, 1 ]` (19 failed); GREEN `Tests 56 passed (56)`.
   Decision: the reason field is shown only when required (non-author), as the old inline form; `GET /posts/:id` failures show
   the toast of the error interceptor too because `getPostThread` takes no `SKIP_ERROR_TOAST` context (service not in scope).
+- T4 (delegated writer 1). `posts/new` removed; `posts/:postId/edit` added before `posts/:postId`, lazy-loading the same page,
+  `canActivate: [communityAccessGuard]` (NOT `communityEditorAccessGuard`: that one also requires `canCreatePosts` and would turn
+  away an editor who may edit titles/tags but not post; the page enforces `canEditPost`), `canDeactivate: [unsavedChangesGuard]`,
+  title `community.thread.edit.title`. RED routes spec: `AssertionError: expected true to be false` / `expected undefined to be
+defined` (2 failed, 2 passed). RED guard spec (routes file reverted): `NG04002: Cannot match any routes. URL Segment:
+'courses/cohort-1/community/posts/post-1/edit'`. GREEN: routes + guard specs `Tests 10 passed (10)`.

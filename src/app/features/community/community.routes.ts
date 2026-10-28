@@ -26,9 +26,11 @@ export const COMMUNITY_ROUTES: Routes = [
     loadComponent: loadPostEditor,
   },
   {
-    path: 'posts/new',
-    title: () => inject(I18nPort).t('community.postEditor.titleQuestion'),
-    canActivate: [communityEditorAccessGuard],
+    // Same editor, loaded with the post. The creation guard would turn away an editor who cannot
+    // post, so only the cohort access is checked here and the page enforces `canEditPost`.
+    path: 'posts/:postId/edit',
+    title: () => inject(I18nPort).t('community.thread.edit.title'),
+    canActivate: [communityAccessGuard],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: loadPostEditor,
   },
@@ -69,7 +71,7 @@ export const COMMUNITY_ROUTES: Routes = [
   },
 ];
 
-/** Both deep links load one editor and preserve query parameters. */
+/** Creating and editing load one editor and preserve query parameters. */
 function loadPostEditor(): Promise<Type<unknown>> {
   return import('./pages/post-editor-page/post-editor-page.component').then(
     m => m.PostEditorPageComponent,
