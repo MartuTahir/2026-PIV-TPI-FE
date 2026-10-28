@@ -1220,6 +1220,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.uploadModalOpen.set(false);
     this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
 

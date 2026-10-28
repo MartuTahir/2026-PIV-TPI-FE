@@ -334,6 +334,11 @@
             [closeLabel]="'courses.resourcesEditor.closeUpload' | t"
             (openChange)="onUploadModalOpenChange($event)"
           >
+            @if (uploadError()) {
+              <generic-callout tone="danger" [title]="'entityEditor.uploadErrorTitle' | t">
+                {{ uploadError() }}
+              </generic-callout>
+            }
             <div
               class="dropzone"
               [class.is-dragging]="isUploadDragging()"

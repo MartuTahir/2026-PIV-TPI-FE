@@ -28,11 +28,14 @@ export class CohortGradesCardsComponent {
   readonly challengeCount = input.required<number>();
   /** Minimum score required to pass the course, used to color the numeric grade. */
   readonly approvalThreshold = input<number>(60);
+  readonly singleChallengeFiltered = input(false);
 
   /** The student whose breakdown the page must open in the drawer. */
   readonly selectionChange = output<string>();
 
-  protected readonly isSingleChallenge = computed(() => this.challengeCount() === 1);
+  protected readonly isSingleChallenge = computed(
+    () => this.singleChallengeFiltered() && this.challengeCount() === 1,
+  );
 
   protected readonly cards = computed(() => {
     const locale = this.i18n.locale();

@@ -646,6 +646,12 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.uploadError()).toBeTruthy();
   });
 
+  it('clears upload error when closing upload modal', () => {
+    component.uploadError.set('Error de archivo');
+    component.closeUploadModal();
+    expect(component.uploadError()).toBe('');
+  });
+
   it('opens the external resource modal for links and videos', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
