@@ -254,7 +254,10 @@
                 />
               }
               @if (!isStaff()) {
-                <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attempts']">
+                <a
+                  class="card-link"
+                  [routerLink]="['/courses', cohortId(), 'progress', 'attempts']"
+                >
                   {{ 'dashboard.studentProgress.grade.open' | t }}
                 </a>
               }
@@ -319,7 +322,10 @@
                 <p class="hint">{{ attendance.observation }}</p>
               }
               @if (!isStaff()) {
-                <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attendance']">
+                <a
+                  class="card-link"
+                  [routerLink]="['/courses', cohortId(), 'progress', 'attendance']"
+                >
                   {{ 'dashboard.studentProgress.attendance.open' | t }}
                 </a>
               }
@@ -367,7 +373,7 @@
               @if (!isStaff()) {
                 <a
                   class="card-link"
-                  [routerLink]="['/courses', cohortId(), 'my-attendance', 'ranking']"
+                  [routerLink]="['/courses', cohortId(), 'progress', 'attendance', 'ranking']"
                 >
                   {{ 'dashboard.studentProgress.ranking.open' | t }}
                 </a>

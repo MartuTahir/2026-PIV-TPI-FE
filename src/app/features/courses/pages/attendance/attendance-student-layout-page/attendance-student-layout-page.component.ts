@@ -116,7 +116,7 @@ export class AttendanceStudentLayoutPageComponent {
   ];
 
   protected tabLink(tab: StudentAttendanceTab): string[] {
-    const base = ['/courses', this.activeCohortId() ?? '', 'my-attendance'];
+    const base = ['/courses', this.activeCohortId() ?? '', 'progress', 'attendance'];
     return tab.path ? [...base, tab.path] : base;
   }
 }

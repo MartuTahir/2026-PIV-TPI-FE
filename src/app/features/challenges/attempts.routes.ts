@@ -1,8 +1,9 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { Router, Routes, UrlTree } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { lastAccessedCourseId } from '../courses/data-access/course-access.util';
 
 /**
  * Student attempt history, mounted by the root router at `/attempts`.
@@ -21,14 +22,18 @@ export const ATTEMPTS_ROUTES: Routes = [
     data: { breadcrumbPath: '/attempts' },
     children: [
       {
+        // NAV-14: a student's attempts live in each course ("Mi progreso" > Intentos). The global
+        // list sends them to the course they opened last, or to their courses when there is none.
         path: '',
         pathMatch: 'full',
         canMatch: [permissionGuard('viewOwnAttempts')],
-        title: () => inject(I18nPort).t('myAttempts.title'),
-        loadComponent: () =>
-          import('./pages/my-attempts-page/my-attempts-page.component').then(
-            m => m.MyAttemptsPageComponent,
-          ),
+        redirectTo: (): UrlTree => {
+          const router = inject(Router);
+          const course = lastAccessedCourseId();
+          return course
+            ? router.createUrlTree(['/courses', course, 'progress', 'attempts'])
+            : router.createUrlTree(['/courses']);
+        },
       },
       {
         // Review of a corrected practical attempt. The challenge id travels as a query param

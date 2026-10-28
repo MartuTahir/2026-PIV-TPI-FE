@@ -124,7 +124,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
-  it('shows student navigation with ranking, market, community and wellbeing', () => {
+  it('shows student navigation with progress, ranking, market and community', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -136,17 +136,12 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
       '/courses/test-cohort-123/progress',
-      '/courses/test-cohort-123/my-attempts',
-      '/courses/test-cohort-123/my-attendance',
       '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/community',
-      '/courses/test-cohort-123/wellbeing',
     ]);
-    expect(compiled.textContent).toContain('Asistencias');
-    expect(compiled.textContent).toContain('Mis intentos');
+    expect(compiled.textContent).toContain('Mi progreso');
     expect(compiled.textContent).toContain('Comunidad');
-    expect(compiled.textContent).toContain('Bienestar');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });
 

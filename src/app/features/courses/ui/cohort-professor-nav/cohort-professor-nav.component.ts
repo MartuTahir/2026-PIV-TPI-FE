@@ -236,18 +236,6 @@ export class CohortProfessorNavComponent {
       icon: 'map',
     },
     {
-      id: 'my-attempts',
-      label: 'courses.nav.myAttempts',
-      path: 'my-attempts',
-      icon: 'clock',
-    },
-    {
-      id: 'my-attendance',
-      label: 'courses.nav.attendance',
-      path: 'my-attendance',
-      icon: 'check',
-    },
-    {
       id: 'ranking',
       label: 'courses.nav.ranking',
       path: 'ranking',
@@ -259,12 +247,6 @@ export class CohortProfessorNavComponent {
       label: 'courses.nav.community',
       path: 'community',
       icon: 'chat',
-    },
-    {
-      id: 'wellbeing',
-      label: 'courses.nav.wellbeing',
-      path: 'wellbeing',
-      icon: 'heart',
     },
   ];
 
