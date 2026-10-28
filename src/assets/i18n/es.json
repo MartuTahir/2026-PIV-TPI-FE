@@ -14611,7 +14611,36 @@
       "count": "{{ count }} desafíos con intentos",
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafíos",
-      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
+      "table": {
+        "caption": "Tus desafíos con intentos en este curso",
+        "challenge": "Desafío",
+        "type": "Tipo",
+        "score": "Nota que cuenta",
+        "state": "Estado",
+        "xp": "XP",
+        "coins": "Monedas",
+        "attempts": "Intentos",
+        "attemptsOf": "{{ used }} de {{ total }}",
+        "attemptsFact": "Intentos: {{ attempts }}",
+        "view": "Ver intentos",
+        "viewAttempts": "Ver los intentos de {{ title }}"
+      },
+      "summary": {
+        "xp": "XP ganada",
+        "coins": "Monedas ganadas"
+      },
+      "filters": {
+        "state": "Estado",
+        "type": "Tipo"
+      },
+      "drawer": {
+        "subtitle": "Intentos de este desafío",
+        "close": "Cerrar intentos",
+        "counter": "Desafío {{ index }} de {{ total }}",
+        "previous": "Desafío anterior",
+        "next": "Desafío siguiente"
+      }
     },
     "accessDenied": {
       "title": "Acceso denegado",

@@ -197,6 +197,22 @@ describe('CohortGradeBreakdownComponent', () => {
     ).toEqual(['Loops TP', 'Extra quiz']);
   });
 
+  it('hides the course summary but keeps the challenges when the page already shows it', () => {
+    setReady();
+    fixture.componentRef.setInput('showSummary', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.summary-banner')).toBeNull();
+    expect(host().querySelector('.policy')).toBeNull();
+    expect(challengeCards()).toHaveLength(2);
+  });
+
+  it('shows the course summary by default', () => {
+    setReady();
+
+    expect(host().querySelector('.summary-banner')).not.toBeNull();
+  });
+
   it('shows the counted attempt in plain sight and folds the history into one disclosure', () => {
     setReady();
     const loops = card('Loops TP');

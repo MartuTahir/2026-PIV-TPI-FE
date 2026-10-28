@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -97,9 +97,9 @@ describe('CohortAttemptsPageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.cohortId()).toBe('course-1');
     expect(page.filtered()).toHaveLength(10);
-    expect(page.pageData()?.challenges).toHaveLength(8);
+    expect(page.pageRows()).toHaveLength(8);
     page.setPage(1);
-    expect(page.pageData()?.challenges.map(item => item.challengeId)).toEqual(['8', '9']);
+    expect(page.pageRows().map(item => item.challengeId)).toEqual(['8', '9']);
     page.search.set('Challenge 2');
     expect(page.page()).toBe(0);
     expect(page.filtered()).toHaveLength(1);
@@ -109,9 +109,7 @@ describe('CohortAttemptsPageComponent', () => {
     fixture.componentRef.setInput('challengeId', '9');
     fixture.detectChanges();
     expect(fixture.componentInstance.page()).toBe(1);
-    expect(
-      fixture.componentInstance.pageData()?.challenges.map(item => item.challengeId),
-    ).toContain('9');
+    expect(fixture.componentInstance.pageRows().map(item => item.challengeId)).toContain('9');
   });
 
   it('gives the kit pager a full-width host instead of a shrinking flex item', () => {
@@ -131,7 +129,7 @@ describe('CohortAttemptsPageComponent', () => {
   it('uses six challenge groups in cards mode and resets the page after filtering', () => {
     const page = fixture.componentInstance;
     page.setMode('cards');
-    expect(page.pageData()?.challenges).toHaveLength(6);
+    expect(page.pageRows()).toHaveLength(6);
     page.setPage(1);
     page.search.set('no matching title');
     fixture.detectChanges();
@@ -146,5 +144,207 @@ describe('CohortAttemptsPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.state()).toBe('error');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No pudimos cargar');
+  });
+
+  describe('gradebook layout', () => {
+    const base = value();
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const rich = (
+      id: string,
+      changes: Partial<CourseGradeChallenge> = {},
+    ): CourseGradeChallenge => ({
+      ...challenge(id),
+      ...changes,
+    });
+
+    afterEach(() => value.set(base));
+
+    const useChallenges = (challenges: CourseGradeChallenge[]): void => {
+      value.set({ ...base, challenges });
+      fixture.detectChanges();
+    };
+
+    it('shows one table row per attempted challenge instead of the attempts themselves', () => {
+      expect(root().querySelector('app-student-attempts-table')).not.toBeNull();
+      expect(root().querySelectorAll('tbody tr')).toHaveLength(8);
+      expect(root().querySelector('section app-cohort-grade-breakdown')).toBeNull();
+    });
+
+    it('switches the same challenges to cards with the view toggle', () => {
+      fixture.componentInstance.setMode('cards');
+      fixture.detectChanges();
+      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelectorAll('ul.cards > li')).toHaveLength(6);
+    });
+
+    it('keeps the chosen view for the next visit', () => {
+      fixture.componentInstance.setMode('cards');
+      expect(localStorage.getItem('tpi.view.courses.myAttempts')).toContain('cards');
+    });
+
+    it('opens the drawer with only the clicked challenge attempts', () => {
+      const page = fixture.componentInstance;
+      page.open('3');
+      fixture.detectChanges();
+      expect(page.selected()?.challengeId).toBe('3');
+      expect(page.selectedBreakdown()?.challenges.map(item => item.challengeId)).toEqual(['3']);
+    });
+
+    it('opens the drawer when the eye button of a row is pressed', () => {
+      root().querySelector<HTMLButtonElement>('button.row-detail[data-challenge="2"]')!.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.selectedId()).toBe('2');
+    });
+
+    it('hides the course summary inside the drawer breakdown', () => {
+      fixture.componentInstance.open('1');
+      fixture.detectChanges();
+      expect(document.querySelector('app-cohort-grade-breakdown .summary-banner')).toBeNull();
+    });
+
+    it('closes the drawer and forgets the selection', () => {
+      const page = fixture.componentInstance;
+      page.open('1');
+      page.close();
+      expect(page.selected()).toBeNull();
+      expect(page.selectedBreakdown()).toBeNull();
+    });
+
+    it('walks to the next and previous challenge from the drawer', () => {
+      const page = fixture.componentInstance;
+      page.open('4');
+      page.step(1);
+      expect(page.selectedId()).toBe('5');
+      page.step(-1);
+      page.step(-1);
+      expect(page.selectedId()).toBe('3');
+    });
+
+    it('does not walk past the first or the last challenge', () => {
+      const page = fixture.componentInstance;
+      page.open('0');
+      page.step(-1);
+      expect(page.selectedId()).toBe('0');
+      page.open('9');
+      page.step(1);
+      expect(page.selectedId()).toBe('9');
+    });
+
+    it('moves the table to the page of the challenge reached from the drawer', () => {
+      const page = fixture.componentInstance;
+      page.open('7');
+      page.step(1);
+      expect(page.page()).toBe(1);
+      page.step(-1);
+      expect(page.page()).toBe(0);
+    });
+
+    it('counts the challenge position in the drawer', () => {
+      fixture.componentInstance.open('2');
+      fixture.detectChanges();
+      expect(document.body.textContent).toContain('Desafío 3 de 10');
+    });
+
+    it('opens the drawer of the challenge named by the route', () => {
+      fixture.componentRef.setInput('challengeId', '6');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.selected()?.challengeId).toBe('6');
+    });
+
+    it('ignores a route challenge that has no attempts', () => {
+      fixture.componentRef.setInput('challengeId', 'empty');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.selected()).toBeNull();
+    });
+
+    it('filters the challenges by state', () => {
+      useChallenges([
+        rich('a', { verdict: 'PASSED', status: 'COMPLETED', countedScore: 90 }),
+        rich('b', { verdict: 'FAILED', status: 'FAILED', countedScore: 20 }),
+        rich('c'),
+      ]);
+      const page = fixture.componentInstance;
+      page.stateFilter.set('failed');
+      expect(page.filtered().map(item => item.challengeId)).toEqual(['b']);
+      page.stateFilter.set('ALL');
+      expect(page.filtered()).toHaveLength(3);
+    });
+
+    it('filters the challenges by type', () => {
+      useChallenges([rich('p'), rich('t', { contentType: 'THEORETICAL' })]);
+      const page = fixture.componentInstance;
+      page.typeFilter.set('THEORETICAL');
+      expect(page.filtered().map(item => item.challengeId)).toEqual(['t']);
+      page.typeFilter.set('PRACTICAL');
+      expect(page.filtered().map(item => item.challengeId)).toEqual(['p']);
+    });
+
+    it('clears search, state and type filters together', () => {
+      const page = fixture.componentInstance;
+      page.search.set('zzz');
+      page.stateFilter.set('passed');
+      page.typeFilter.set('THEORETICAL');
+      expect(page.filtering()).toBe(true);
+      page.clearFilters();
+      expect(page.filtering()).toBe(false);
+      expect(page.filtered()).toHaveLength(10);
+    });
+
+    it('offers every state and type filter in Spanish', () => {
+      const page = fixture.componentInstance;
+      expect(page.stateOptions().map(option => option.value)).toEqual([
+        'ALL',
+        'passed',
+        'failed',
+        'pendingCorrection',
+        'inProgress',
+      ]);
+      expect(page.typeOptions().map(option => option.label)).toEqual([
+        'Todos los tipos',
+        'Teórico',
+        'Práctico',
+      ]);
+    });
+
+    it('adds up the experience and coins of the whole course', () => {
+      useChallenges([
+        rich('a', { xp: 120, coins: 15 }),
+        rich('b', { xpReward: 30, xp: 999, coinsReward: 5 }),
+        rich('c', { xp: null, coins: null }),
+      ]);
+      expect(fixture.componentInstance.totals()).toEqual({ xp: 150, coins: 20 });
+      expect(root().querySelector('[data-total="xp"]')?.textContent?.trim()).toBe('150');
+      expect(root().querySelector('[data-total="coins"]')?.textContent?.trim()).toBe('20');
+    });
+
+    it('never subtracts negative rewards from the totals', () => {
+      useChallenges([rich('a', { xp: -10, coins: -3 }), rich('b', { xp: 5, coins: 1 })]);
+      expect(fixture.componentInstance.totals()).toEqual({ xp: 5, coins: 1 });
+    });
+
+    it('shows the course score and status once, above the table', () => {
+      value.set({ ...base, challenges: [rich('a')], finalScore: 72, status: 'APPROVED' });
+      fixture.detectChanges();
+      const summary = root().querySelector('.course-summary')!;
+      expect(summary.textContent).toContain('Aprobado');
+      expect(summary.querySelector('.final.passed')).not.toBeNull();
+      expect(fixture.componentInstance.isClosed()).toBe(true);
+    });
+
+    it('treats a course still in progress as open', () => {
+      expect(fixture.componentInstance.isClosed()).toBe(false);
+      expect(fixture.componentInstance.finalLabel()).toBeNull();
+    });
+
+    it('hides the summary while the history fails to load', () => {
+      error.set(new Error('offline'));
+      fixture.detectChanges();
+      expect(root().querySelector('.course-summary')).toBeNull();
+    });
+
+    it('shows the plain empty state when the student has no attempts yet', () => {
+      useChallenges([rich('x', { attempts: [], attemptsUsed: 0 })]);
+      expect(root().textContent).toContain('Todavía no tenés intentos');
+    });
   });
 });
