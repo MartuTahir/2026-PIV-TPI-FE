@@ -34,6 +34,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericCheckbox,
   GenericCombobox,
   type GenericComboboxOption,
   GenericConfirmModal,
@@ -212,6 +213,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericCheckbox,
     GenericCombobox,
     GenericConfirmModal,
     GenericEmptyState,
@@ -779,8 +781,14 @@ export class BadgesCatalogPageComponent {
   }
 
   // ── suggested badges ───────────────────────────────────────
-  /** Two-way `open` of the confirmation that lists the suggested badges. */
-  protected readonly suggestedOpen = signal(false);
+  /** The panel that lists the suggested badges to pick from is open. */
+  protected readonly suggestedPanelOpen = signal(false);
+  /** Keys of the suggested badges the teacher left ticked. */
+  protected readonly suggestedPicked = signal<ReadonlySet<string>>(new Set());
+  /** Host of the panel; its first checkbox gets the focus when it opens. */
+  private readonly suggestedPanel = viewChild<string, ElementRef<HTMLElement>>('suggestedPanel', {
+    read: ElementRef,
+  });
   /** True while the suggested badges are being created, one request after another. */
   protected readonly suggestedRunning = signal(false);
   /** How the last creation ended: what was made and what already existed, or the failure. */
@@ -805,23 +813,105 @@ export class BadgesCatalogPageComponent {
       ),
   );
 
-  /** The suggested badges as one line of names, for the confirmation. */
-  protected readonly suggestedList = computed(() => {
+  /**
+   * Every suggested badge as the panel shows it. One the course already has, by name or by the
+   * same rule, is marked and cannot be ticked: creating it again would repeat it.
+   */
+  protected readonly suggestedItems = computed(() => {
     this.i18n.lang();
-    return SUGGESTED_BADGES.map(s => this.i18n.t(`badges.suggested.items.${s.key}`)).join(', ');
+    const existing = this.badges();
+    return SUGGESTED_BADGES.map(s => {
+      const name = this.i18n.t(`badges.suggested.items.${s.key}`);
+      return {
+        key: s.key,
+        name,
+        icon: s.icon,
+        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: s.value, node: '' }),
+        exists: existing.some(
+          b =>
+            b.name.toLowerCase() === name.toLowerCase() ||
+            (b.criterion === s.criterion && b.valueCriterion === s.value),
+        ),
+      };
+    });
   });
 
+  /** How many suggested badges can still be created, and how many of them are ticked. */
+  protected readonly suggestedAvailable = computed(
+    () => this.suggestedItems().filter(i => !i.exists).length,
+  );
+  protected readonly suggestedCount = computed(
+    () => this.suggestedItems().filter(i => !i.exists && this.suggestedPicked().has(i.key)).length,
+  );
+
+  /** Opens the panel with every badge that can be created already ticked. */
+  protected openSuggested(): void {
+    this.suggestedOutcome.set(null);
+    this.suggestedPicked.set(
+      new Set(
+        this.suggestedItems()
+          .filter(i => !i.exists)
+          .map(i => i.key),
+      ),
+    );
+    this.suggestedPanelOpen.set(true);
+    afterNextRender(
+      () =>
+        this.suggestedPanel()
+          ?.nativeElement.querySelector<HTMLElement>('input:not(:disabled)')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Closes the panel; nothing is created. It stays open while the badges are being created. */
+  protected closeSuggested(): void {
+    if (this.suggestedRunning()) return;
+    this.suggestedPanelOpen.set(false);
+  }
+
+  protected toggleSuggested(key: string, checked: boolean): void {
+    this.suggestedPicked.update(picked => {
+      const next = new Set(picked);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  /** Ticks every badge that can be created, or none. */
+  protected pickAllSuggested(all: boolean): void {
+    this.suggestedPicked.set(
+      new Set(
+        all
+          ? this.suggestedItems()
+              .filter(i => !i.exists)
+              .map(i => i.key)
+          : [],
+      ),
+    );
+  }
+
   /**
-   * Creates the suggested badges one at a time. One whose name the course already has (409) counts
-   * as already there, so running it again only fills what is missing; any other failure stops it
-   * and says so, with what was made until then.
+   * Creates the ticked suggested badges one at a time. One whose name the course already has (409)
+   * counts as already there, so running it again only fills what is missing; any other failure
+   * stops it and says so, with what was made until then.
    */
   protected createSuggested(): void {
     if (this.suggestedRunning()) return;
+    const free = new Set(
+      this.suggestedItems()
+        .filter(i => !i.exists)
+        .map(i => i.key),
+    );
+    const chosen = SUGGESTED_BADGES.filter(
+      s => free.has(s.key) && this.suggestedPicked().has(s.key),
+    );
+    if (chosen.length === 0) return;
     this.suggestedRunning.set(true);
     this.suggestedOutcome.set(null);
     const cohortId = this.courseCohortId();
-    from(SUGGESTED_BADGES)
+    from(chosen)
       .pipe(
         concatMap(s =>
           this.data
@@ -848,6 +938,7 @@ export class BadgesCatalogPageComponent {
         next: results => {
           const created = results.filter(r => r === 'created').length;
           this.suggestedRunning.set(false);
+          this.suggestedPanelOpen.set(false);
           this.suggestedOutcome.set({
             tone: 'success',
             titleKey: 'badges.suggested.doneTitle',

@@ -229,17 +229,101 @@
       >
         {{ 'badges.catalog.new' | t }}
       </generic-button>
-      @if (canSuggest()) {
+      @if (suggestedPanelOpen()) {
+        <generic-card
+          #suggestedPanel
+          class="suggested-panel"
+          role="group"
+          aria-labelledby="suggested-title"
+        >
+          <generic-title id="suggested-title" [level]="3">
+            {{ 'badges.suggested.panelTitle' | t }}
+          </generic-title>
+          <generic-text [muted]="true">{{ 'badges.suggested.panelHelp' | t }}</generic-text>
+          <div class="suggested-tools">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="suggestedRunning()"
+              (click)="pickAllSuggested(true)"
+            >
+              {{ 'badges.suggested.selectAll' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="suggestedRunning()"
+              (click)="pickAllSuggested(false)"
+            >
+              {{ 'badges.suggested.selectNone' | t }}
+            </generic-button>
+          </div>
+          <ul class="suggested-list">
+            @for (item of suggestedItems(); track item.key) {
+              <li class="suggested-item">
+                @if (insigniaImage(item.icon); as imageUrl) {
+                  <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+                } @else {
+                  <app-pixel-icon
+                    [grid]="genericIcon(item.icon).grid"
+                    [colors]="genericIcon(item.icon).colors"
+                    [size]="32"
+                  />
+                }
+                <generic-checkbox
+                  class="suggested-check"
+                  [label]="item.name"
+                  [description]="item.rule"
+                  [checked]="!item.exists && suggestedPicked().has(item.key)"
+                  [disabled]="item.exists || suggestedRunning()"
+                  (checkedChange)="toggleSuggested(item.key, $event)"
+                />
+                @if (item.exists) {
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ 'badges.suggested.exists' | t }}
+                  </generic-badge>
+                }
+              </li>
+            }
+          </ul>
+          <generic-text class="suggested-count" role="status">
+            {{
+              'badges.suggested.selected'
+                | t: { count: suggestedCount(), total: suggestedAvailable() }
+            }}
+          </generic-text>
+          <div class="suggested-footer">
+            <generic-button
+              variant="primary"
+              size="md"
+              type="button"
+              [disabled]="suggestedCount() === 0 || suggestedRunning()"
+              (click)="createSuggested()"
+            >
+              {{
+                suggestedRunning()
+                  ? ('badges.suggested.creating' | t)
+                  : ('badges.suggested.createSelected' | t: { count: suggestedCount() })
+              }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="md"
+              type="button"
+              [disabled]="suggestedRunning()"
+              (click)="closeSuggested()"
+            >
+              {{ 'badges.catalog.cancel' | t }}
+            </generic-button>
+          </div>
+        </generic-card>
+      } @else if (canSuggest()) {
         <generic-callout tone="info" [title]="'badges.suggested.title' | t">
           <p>{{ 'badges.suggested.description' | t }}</p>
-          <generic-button
-            action
-            variant="secondary"
-            size="sm"
-            [disabled]="suggestedRunning()"
-            (click)="suggestedOpen.set(true)"
-          >
-            {{ (suggestedRunning() ? 'badges.suggested.creating' : 'badges.suggested.create') | t }}
+          <generic-button action variant="secondary" size="sm" (click)="openSuggested()">
+            {{ 'badges.suggested.create' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -476,15 +560,6 @@
     destructive
     (confirmed)="confirmRemove()"
     (cancelled)="cancelRemove()"
-  />
-
-  <generic-confirm-modal
-    [(open)]="suggestedOpen"
-    [title]="'badges.suggested.dialogTitle' | t"
-    [message]="'badges.suggested.dialogMessage' | t: { list: suggestedList() }"
-    [confirmLabel]="'badges.suggested.create' | t"
-    [cancelLabel]="'badges.catalog.cancel' | t"
-    (confirmed)="createSuggested()"
   />
 
   <generic-confirm-modal

@@ -35,6 +35,15 @@ interface BadgesCatalogInternals {
   valueInvalid: Signal<boolean>;
   valueError: Signal<string>;
   createSuggested: () => void;
+  openSuggested: () => void;
+  closeSuggested: () => void;
+  toggleSuggested: (key: string, checked: boolean) => void;
+  pickAllSuggested: (all: boolean) => void;
+  suggestedPanelOpen: Signal<boolean>;
+  suggestedPicked: Signal<ReadonlySet<string>>;
+  suggestedCount: Signal<number>;
+  suggestedAvailable: Signal<number>;
+  suggestedItems: Signal<{ key: string; exists: boolean }[]>;
   suggestedOutcome: Signal<{ tone: string; message: string } | null>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
@@ -793,6 +802,7 @@ describe('BadgesCatalogPageComponent', () => {
     it('creates the seven suggested badges one after another and says how many', async () => {
       const comp = await open([NODE_BADGE]);
 
+      comp.openSuggested();
       comp.createSuggested();
 
       const calls = badgesDataMock.create.mock.calls as [
@@ -821,6 +831,7 @@ describe('BadgesCatalogPageComponent', () => {
           : of(SAMPLE_BADGE),
       );
 
+      comp.openSuggested();
       comp.createSuggested();
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(7);
@@ -834,6 +845,7 @@ describe('BadgesCatalogPageComponent', () => {
         throwError(() => new BadgesApiError('create', 403, 'course.not-owner', 'Forbidden')),
       );
 
+      comp.openSuggested();
       comp.createSuggested();
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(2);
@@ -897,6 +909,81 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.valueInvalid()).toBe(false);
       comp.valueCriterion.set(201);
       expect(comp.valueInvalid()).toBe(true);
+    });
+
+    it('opens the panel with every suggested badge ticked and shows them all', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.openSuggested();
+      harness.detectChanges();
+
+      expect(comp.suggestedPanelOpen()).toBe(true);
+      expect(comp.suggestedCount()).toBe(7);
+      expect(comp.suggestedAvailable()).toBe(7);
+      const root = harness.routeNativeElement!;
+      expect(root.querySelectorAll('.suggested-item')).toHaveLength(7);
+      expect(root.querySelector('.suggested-count')?.textContent).toContain('7 de 7 elegidas');
+    });
+
+    it('creates only the ones left ticked', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.toggleSuggested('xpSilver', false);
+      comp.toggleSuggested('streak90', false);
+      expect(comp.suggestedCount()).toBe(5);
+      comp.createSuggested();
+
+      const calls = badgesDataMock.create.mock.calls as [string, { valueCriterion: number }][];
+      expect(calls.map(([, dto]) => dto.valueCriterion)).toEqual([600, 4200, 2, 30, 60]);
+      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 5. Ya existían: 0.');
+      expect(comp.suggestedPanelOpen()).toBe(false);
+    });
+
+    it('lets the teacher pick all or none, and creates nothing with none ticked', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.pickAllSuggested(false);
+      expect(comp.suggestedCount()).toBe(0);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.pickAllSuggested(true);
+      expect(comp.suggestedCount()).toBe(7);
+    });
+
+    it('marks a suggested badge the course already has and does not offer to create it', async () => {
+      const existing: BadgeCatalog = {
+        ...SAMPLE_BADGE,
+        badgeId: 'b-xp',
+        name: 'Mi bronce',
+        criterion: 'MIN_XP',
+        valueCriterion: 600,
+      };
+      const comp = await open([existing]);
+
+      comp.openSuggested();
+      harness.detectChanges();
+
+      expect(comp.suggestedItems().find(i => i.key === 'xpBronze')?.exists).toBe(true);
+      expect(comp.suggestedAvailable()).toBe(6);
+      expect(comp.suggestedCount()).toBe(6);
+      expect(
+        harness.routeNativeElement!.querySelectorAll('.suggested-item generic-badge'),
+      ).toHaveLength(1);
+      comp.createSuggested();
+      expect(badgesDataMock.create).toHaveBeenCalledTimes(6);
+    });
+
+    it('closes the panel without creating anything', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.closeSuggested();
+
+      expect(comp.suggestedPanelOpen()).toBe(false);
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
     });
 
     it('says the unit of the value of each reward', async () => {
