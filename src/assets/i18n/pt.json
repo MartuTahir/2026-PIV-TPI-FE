@@ -10287,7 +10287,9 @@
           "GLOBAL_CONFIGURATION_CHANGED": "Configuração global modificada",
           "MODEL_CHANGED": "Modelo de IA modificado",
           "STUDENT_AT_HIGH_RISK": "Aluno em risco alto",
-          "EXPORT_READY": "Exportação pronta"
+          "EXPORT_READY": "Exportação pronta",
+          "COIN_LEDGER_REVERSAL_REQUESTED": "Estorno de moedas solicitado",
+          "COIN_LEDGER_REVERSAL_COMPLETED": "Estorno de moedas concluído"
         },
         "vocabulary": {
           "ABANDONED": "abandonado",

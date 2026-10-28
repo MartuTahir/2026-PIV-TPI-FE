@@ -10287,7 +10287,9 @@
           "GLOBAL_CONFIGURATION_CHANGED": "Global configuration changed",
           "MODEL_CHANGED": "AI model changed",
           "STUDENT_AT_HIGH_RISK": "Student at high risk",
-          "EXPORT_READY": "Export ready"
+          "EXPORT_READY": "Export ready",
+          "COIN_LEDGER_REVERSAL_REQUESTED": "Coin reversal requested",
+          "COIN_LEDGER_REVERSAL_COMPLETED": "Coin reversal completed"
         },
         "vocabulary": {
           "ABANDONED": "abandoned",
