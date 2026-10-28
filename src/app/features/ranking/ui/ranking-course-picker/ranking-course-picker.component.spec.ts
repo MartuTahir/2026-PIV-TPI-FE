@@ -104,7 +104,7 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards[2].querySelector('.course-period')?.textContent).toMatch(/2026/);
   });
 
-  it('places the color marker and course badges in the card header above the title', () => {
+  it('places the color marker beside the title and keeps status badges in the card header', () => {
     const { el } = open(
       [
         course('a', 'Arquitectura de sistemas operativos', '2026-03-01', {
@@ -116,10 +116,13 @@ describe('RankingCoursePickerComponent', () => {
     const card = el.querySelector('.course-card:not(.row)')!;
     const header = card.querySelector('.course-header')!;
 
-    expect(header.querySelector('.color-mark')).not.toBeNull();
     expect(header.querySelectorAll('.course-meta generic-badge')).toHaveLength(2);
     expect(header.querySelector('.course-title')).toBeNull();
-    expect(card.querySelector('.course-main .course-title')).not.toBeNull();
+    const titleRow = card.querySelector('.course-title-row')!;
+    expect(titleRow.querySelector('.color-mark')).not.toBeNull();
+    expect(titleRow.querySelector('.course-title')?.textContent).toContain(
+      'Arquitectura de sistemas operativos',
+    );
   });
 
   it('orders the courses of each year by name, both ways, from the URL', () => {
@@ -222,16 +225,14 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('opens the ranking from the trophy action without nesting interactive elements', () => {
+  it('opens the ranking from the card action without nesting interactive elements', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
     const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
     expect(link.textContent).toContain('Ver ranking');
     expect(link.getAttribute('aria-label')).toContain('Algoritmos');
-    expect(
-      link.querySelector('svg.ranking-trophy path[fill="var(--on-accent-gold)"]'),
-    ).not.toBeNull();
+    expect(link.querySelector('svg.ranking-trophy')).toBeNull();
     expect(link.querySelector('a, button')).toBeNull();
     expect(el.querySelector('.course-card a.course')).toBe(link);
 

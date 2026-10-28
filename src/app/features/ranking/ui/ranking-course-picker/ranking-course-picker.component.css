@@ -126,9 +126,6 @@
   border-top: 5px solid var(--tile-accent);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
-  transition:
-    transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 .course-card.has-color ::ng-deep .tpi-card {
@@ -154,6 +151,14 @@
 :root:not([data-appearance='sober']) .course-card:hover ::ng-deep .tpi-card {
   transform: translate(-2px, -2px);
   box-shadow: 5px 5px 0 var(--tpi-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .course-card ::ng-deep .tpi-card {
+    transition:
+      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
 }
 
 .course-header {
@@ -204,7 +209,7 @@
 
 .course-title-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -215,10 +220,6 @@
 }
 
 .course-card.row .course-divider {
-  display: none;
-}
-
-.course-card.row .color-mark {
   display: none;
 }
 
@@ -260,21 +261,6 @@
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: auto;
-}
-
-.course-foot a[genericButton] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.course-foot .ranking-trophy {
-  display: block;
-  flex: 0 0 auto;
-  width: 1rem;
-  height: 1rem;
-  color: var(--on-accent-gold);
 }
 
 .course-card.row .course-foot {
