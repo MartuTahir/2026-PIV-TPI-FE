@@ -34,7 +34,7 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   ...overrides,
 });
 
-const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 12 };
 
 describe('CommunityFeedComponent', () => {
   let fixture: ComponentFixture<CommunityFeedComponent>;
@@ -312,14 +312,14 @@ describe('CommunityFeedComponent', () => {
   });
 
   describe('pagination', () => {
-    it('pages with the kit pagination, 10, 12 or 20 per page', () => {
+    it('pages with the kit pagination with 12 items and no page size selector', () => {
       render({ total: 57, query: { ...QUERY, page: 1, size: 12 } });
       const pagination = kit(GenericPagination);
 
       expect(pagination.total()).toBe(57);
       expect(pagination.page()).toBe(1);
       expect(pagination.pageSize()).toBe(12);
-      expect(pagination.pageSizeOptions()).toEqual([10, 12, 20]);
+      expect(pagination.pageSizeOptions()).toEqual([]);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
     });
 
