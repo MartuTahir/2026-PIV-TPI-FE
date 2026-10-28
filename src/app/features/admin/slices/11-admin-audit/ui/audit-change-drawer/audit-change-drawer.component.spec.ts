@@ -71,7 +71,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render(CHANGE, 'Ana Pérez');
 
     // THEN
-    expect(summary(page)).toBe('Ana Pérez cambió «Intentos por desafío» de 3 a 5.');
+    expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío» de 3 a 5.');
   });
 
   it('creation_summarizesWhoCreatedTheParameter', () => {
@@ -102,7 +102,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render(change, 'Ana Pérez');
 
     // THEN
-    expect(summary(page)).toBe('Ana Pérez cambió «Intentos por desafío».');
+    expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío».');
   });
 
   it('changeWithoutActor_summarizesWithoutNamingAnyone', () => {
@@ -110,7 +110,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render(CHANGE, '');
 
     // THEN
-    expect(summary(page)).toBe('«Intentos por desafío» cambió de 3 a 5.');
+    expect(summary(page)).toBe('«Intentos por desafío» se actualizó de 3 a 5.');
   });
 
   it('context_listsWhoActedAndTheReason', () => {
@@ -118,7 +118,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render(CHANGE, 'Ana Pérez');
 
     // THEN
-    expect(context(page)).toContain('Quién');
+    expect(context(page)).toContain('Responsable');
     expect(context(page)).toContain('Ana Pérez');
     expect(context(page)).toContain('Motivo');
     expect(context(page)).toContain('Ajuste de la cátedra');
@@ -129,7 +129,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     const page = render({ ...CHANGE, payload: { resource: 'PAR-13', reason: '' } }, '');
 
     // THEN
-    expect(context(page)).toContain('Sin autor registrado');
+    expect(context(page)).toContain('Responsable no identificado');
     expect(context(page)).toContain('Sin motivo registrado');
   });
 

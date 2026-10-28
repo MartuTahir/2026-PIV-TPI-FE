@@ -254,7 +254,7 @@ describe('AdminAuditPageComponent', () => {
     const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
       cell.textContent?.trim(),
     );
-    expect(headers).toEqual(['Cuándo', 'Usuario', 'Evento', 'Recurso y detalle']);
+    expect(headers).toEqual(['Fecha y hora', 'Responsable', 'Tipo de evento', 'Registro afectado']);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el historial de auditoría…',
@@ -331,7 +331,9 @@ describe('AdminAuditPageComponent', () => {
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
       // The key goes first: the title is the name, and the filter and the CSV use the key.
-      expect(page.openChangeSubtitle()).toBe('PAR-13 · Cambio de parámetro · 26/09/2026 12:00');
+      expect(page.openChangeSubtitle()).toBe(
+        'PAR-13 · Actualización de parámetro · 26/09/2026 12:00',
+      );
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 
@@ -345,7 +347,7 @@ describe('AdminAuditPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.openChangeTitle()).toBe('Cambio de parámetro');
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Actualización de parámetro');
       // AND its trace, an implementation detail, is not on screen
       expect(document.body.textContent).not.toContain('req-9f2c');
     });
@@ -501,7 +503,7 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
-    expect(element().textContent).toContain('Mostrando 1–1 de 1');
+    expect(element().textContent).toContain('Mostrando 1 de 1 registro');
   });
 
   describe('names instead of ids', () => {

@@ -582,9 +582,9 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Cambio de parámetro PAR-01',
+        'Actualización de parámetro PAR-01',
         'Parámetro PAR-13 confirmado',
-        'Cambio de parámetro',
+        'Actualización de parámetro',
       ]);
     });
 

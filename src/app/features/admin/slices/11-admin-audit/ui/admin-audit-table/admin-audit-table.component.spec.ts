@@ -72,7 +72,7 @@ describe('AdminAuditTableComponent', () => {
         occurredAt: '26/09/2026 12:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
-        action: 'Cambio de parámetro',
+        action: 'Actualización de parámetro',
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         resourceKey: '',
@@ -205,7 +205,7 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Cambio de parámetro');
+    expect(text).toContain('Actualización de parámetro');
     expect(text).not.toContain('PARAMETER_CHANGED');
     expect(titles(fixture)).toEqual(['usr-admin-1', 'PAR-13']);
     expect(subLines(fixture)).toEqual(['Administrador']);
@@ -248,10 +248,10 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     expect(component.columns().map(column => column.header)).toEqual([
-      'Cuándo',
-      'Usuario',
-      'Evento',
-      'Recurso y detalle',
+      'Fecha y hora',
+      'Responsable',
+      'Tipo de evento',
+      'Registro afectado',
       'Acciones',
     ]);
   });
@@ -468,8 +468,8 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     button?.click();
 
     // THEN
-    expect(button?.textContent?.trim()).toBe('Ver cambio');
-    expect(button?.getAttribute('aria-label')).toBe('Ver cambio de Intentos por desafío');
+    expect(button?.textContent?.trim()).toBe('Ver detalles');
+    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de Intentos por desafío');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
@@ -485,8 +485,8 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     button?.click();
 
     // THEN
-    expect(button?.textContent?.trim()).toBe('Ver detalle');
-    expect(button?.getAttribute('aria-label')).toBe('Ver detalle de PAR-13');
+    expect(button?.textContent?.trim()).toBe('Ver detalles');
+    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de PAR-13');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-sub.change')).toBeNull();
   });
@@ -528,14 +528,14 @@ describe('AdminAuditTableComponent in English', () => {
     // THEN
     const component = fixture.componentInstance;
     expect(component.columns().map(column => column.header)).toEqual([
-      'When',
-      'User',
-      'Event',
-      'Resource and detail',
+      'Date and time',
+      'Responsible',
+      'Event type',
+      'Affected record',
       'Actions',
     ]);
     const [row] = component.rows();
-    expect(row['action']).toBe('Parameter change');
+    expect(row['action']).toBe('Parameter update');
     expect(row['actor']).toBe('System');
     expect(row['role']).toBe('Service');
   });

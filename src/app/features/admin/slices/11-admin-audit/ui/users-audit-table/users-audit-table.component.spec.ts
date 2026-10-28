@@ -50,8 +50,8 @@ describe('UsersAuditTableComponent', () => {
         rowId: ROLE_CHANGE.rowId,
         changedAt: '27/10/2026 12:00',
         actor: 'Ana Pérez',
-        action: 'Cambio de rol',
-        kind: 'Cuenta',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
         subject: 'Beto Gómez',
       }),
     );
@@ -71,8 +71,8 @@ describe('UsersAuditTableComponent', () => {
     const rows = fixture.componentInstance.rows();
     const service = rows[0];
     const nobody = rows[1];
-    expect(service['actor']).toBe('accounting-service');
-    expect(nobody['actor']).toBe('Sin autor registrado');
+    expect(service['actor']).toBe('Servicio: accounting-service');
+    expect(nobody['actor']).toBe('Responsable no identificado');
   });
 
   it('settingsRow_isNamedByItsArea', () => {
@@ -103,7 +103,7 @@ describe('UsersAuditTableComponent', () => {
     button?.click();
 
     // THEN
-    expect(button?.getAttribute('aria-label')).toBe('Ver detalle de Beto Gómez');
+    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de Beto Gómez');
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 
@@ -119,6 +119,32 @@ describe('UsersAuditTableComponent', () => {
       sticky: 'end',
       width: '8rem',
     });
+  });
+
+  it('statusChangeAndCreation_sayTheResultingStateWhenItIsRecorded', () => {
+    // GIVEN an invitation revoked and another one sent
+    const revoked: UserAuditEntry = {
+      ...ROLE_CHANGE,
+      rowId: 'revoked',
+      entityType: 'STAFF_INVITATION',
+      snapshot: { email: 'a@utn.edu.ar', state: 'REVOKED' },
+      changedFields: ['state', 'revoked_at'],
+    };
+    const sent: UserAuditEntry = {
+      ...revoked,
+      rowId: 'sent',
+      snapshot: { email: 'b@utn.edu.ar', state: 'ISSUED' },
+      changedFields: null,
+    };
+
+    // WHEN
+    render([revoked, sent]);
+
+    // THEN
+    const rows = fixture.componentInstance.rows();
+    expect(rows[0]['action']).toBe('Actualización de estado: Revocada');
+    expect(rows[1]['action']).toBe('Creación: Enviada');
+    expect(rows[0]['kind']).toBe('Invitaciones de personal');
   });
 
   it('noEntries_saysThereIsNoActivity', () => {

@@ -21,7 +21,7 @@ function textOf(key: string | null, dictionary: object = es): unknown {
 describe('audit event types', () => {
   it('eventLabelKey_knownType_returnsItsKeyAndTone', () => {
     // GIVEN / WHEN / THEN
-    expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Cambio de parámetro');
+    expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Actualización de parámetro');
     expect(eventTone('ADMIN_REVOKED')).toBe('danger');
   });
 

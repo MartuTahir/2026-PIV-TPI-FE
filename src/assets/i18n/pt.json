@@ -10636,7 +10636,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Alteração do parâmetro {{ key }}",
+          "parameterChanged": "Atualização do parâmetro {{ key }}",
           "parameterConfirmed": "Parâmetro {{ key }} confirmado"
         },
         "riskChart": {
@@ -10724,9 +10724,9 @@
           "generic": "Não foi possível carregar a auditoria administrativa. Tente novamente em instantes; se continuar acontecendo, avise a equipe do Backoffice."
         },
         "events": {
-          "parameterChanged": "Alteração de parâmetro",
+          "parameterChanged": "Atualização de parâmetro",
           "parameterConfirmed": "Parâmetro confirmado",
-          "parameterDefinitionCreated": "Cadastro de parâmetros",
+          "parameterDefinitionCreated": "Criação de parâmetro",
           "systemSettingChanged": "Alterando as configurações do sistema",
           "adminAssigned": "Registro de administrador",
           "adminRevoked": "Retirada do administrador",
@@ -10760,7 +10760,7 @@
           "overview": {
             "title": "Auditoria",
             "step1": "Por enquanto ele registra apenas parâmetros globais: cada valor salvo e cada parâmetro criado no catálogo.",
-            "step2": "“Cadastro de parâmetro” é um criado a partir do catálogo; “Alteração de parâmetro”, cada valor salvo depois, e também os valores iniciais da plataforma.",
+            "step2": "“Cadastro de parâmetro” é um criado a partir do catálogo; “Atualização de parâmetro”, cada valor salvo depois, e também os valores iniciais da plataforma.",
             "step3": "O que a própria plataforma escreve, como valores iniciais e configurações automáticas, é listado como “Sistema”."
           },
           "beforeAfter": {
@@ -10789,27 +10789,26 @@
         "table": {
           "caption": "Histórico de auditoria administrativa",
           "loading": "Carregando histórico de auditoria…",
-          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros",
           "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "Quando",
-            "user": "Usuário",
-            "event": "Evento",
-            "resource": "Recurso e detalhe",
+            "occurredAt": "Data e hora",
+            "user": "Responsável",
+            "event": "Tipo de evento",
+            "resource": "Registro afetado",
             "actions": "Ações"
           },
           "emptyTitle": "Sem registros de auditoria",
           "emptyDescription": "Não há ações administrativas para os filtros escolhidos.",
           "unnamedPerson": "Usuário sem nome",
-          "viewChange": "Ver alteração",
-          "viewChangeOf": "Ver alteração de {{ name }}",
           "viewDetail": "Ver detalhes",
           "viewDetailOf": "Ver detalhes de {{ name }}",
           "createdFields": "Campos do novo registro: {{ count }}",
           "changedFields": "Campos que foram alterados: {{ count }}",
           "removedFields": "Campos removidos: {{ count }}",
           "createdValue": "Novo: {{ value }}",
-          "removedValue": "Removido: {{ value }}"
+          "removedValue": "Removido: {{ value }}",
+          "rangeSingle": "Mostrando 1 de 1 registro"
         },
         "tabs": {
           "label": "Fontes de auditoria",
@@ -10819,17 +10818,17 @@
         "users": {
           "filters": {
             "label": "Filtros de usuários e acessos",
-            "kind": "Registro",
-            "allKinds": "Todos os registros",
+            "kind": "Módulo / Entidade",
+            "allKinds": "Todos os módulos",
             "period": "Período"
           },
           "kinds": {
-            "USER": "Conta",
+            "USER": "Contas",
             "WHITELIST_ENTRY": "Lista branca",
-            "WHITELIST_REQUEST": "Solicitação de acesso",
-            "STAFF_INVITATION": "Convite de staff",
-            "SERVICE_CLIENT": "Cliente de serviço",
-            "GIT_PROVIDER_LINK": "Vínculo com Git",
+            "WHITELIST_REQUEST": "Solicitações de acesso",
+            "STAFF_INVITATION": "Convites de pessoal",
+            "SERVICE_CLIENT": "Clientes de serviço",
+            "GIT_PROVIDER_LINK": "Vínculos com Git",
             "PLATFORM_SETTINGS": "Ajustes da plataforma",
             "LEGAL_SETTINGS": "Ajustes legais"
           },
@@ -10837,10 +10836,10 @@
             "created": "Criação",
             "removed": "Remoção",
             "restored": "Restauração",
-            "roleChanged": "Mudança de papel",
-            "statusChanged": "Mudança de estado",
-            "updated": "Alteração",
-            "unchanged": "Salvo sem mudanças"
+            "roleChanged": "Atualização de papel",
+            "statusChanged": "Atualização de estado",
+            "updated": "Atualização de dados",
+            "unchanged": "Salvo sem modificações"
           },
           "summary": {
             "created": "{{ actor }} criou «{{ subject }}».",
@@ -10849,44 +10848,45 @@
             "removedNoActor": "«{{ subject }}» foi removido.",
             "restored": "{{ actor }} restaurou «{{ subject }}».",
             "restoredNoActor": "«{{ subject }}» foi restaurado.",
-            "roleChanged": "{{ actor }} mudou o papel de «{{ subject }}».",
-            "roleChangedNoActor": "O papel de «{{ subject }}» mudou.",
-            "statusChanged": "{{ actor }} mudou o estado de «{{ subject }}».",
-            "statusChangedNoActor": "O estado de «{{ subject }}» mudou.",
-            "updated": "{{ actor }} alterou «{{ subject }}».",
-            "updatedNoActor": "«{{ subject }}» foi alterado.",
-            "unchanged": "{{ actor }} salvou «{{ subject }}» sem mudar seus dados auditados.",
-            "unchangedNoActor": "«{{ subject }}» foi salvo sem mudar seus dados auditados."
+            "roleChanged": "{{ actor }} atualizou o papel de «{{ subject }}».",
+            "roleChangedNoActor": "O papel de «{{ subject }}» foi atualizado.",
+            "statusChanged": "{{ actor }} atualizou o estado de «{{ subject }}».",
+            "statusChangedNoActor": "O estado de «{{ subject }}» foi atualizado.",
+            "updated": "{{ actor }} atualizou os dados de «{{ subject }}».",
+            "updatedNoActor": "Os dados de «{{ subject }}» foram atualizados.",
+            "unchanged": "{{ actor }} salvou «{{ subject }}» sem modificações.",
+            "unchangedNoActor": "«{{ subject }}» foi salvo sem modificações."
           },
           "table": {
             "caption": "Histórico de usuários e acessos",
             "columns": {
-              "changedAt": "Quando",
-              "actor": "Quem",
-              "action": "O que aconteceu",
-              "kind": "Registro",
-              "subject": "Afetado",
+              "changedAt": "Data e hora",
+              "actor": "Responsável",
+              "action": "Tipo de evento",
+              "kind": "Módulo / Entidade",
+              "subject": "Registro afetado",
               "actions": "Ações"
             },
             "emptyTitle": "Sem movimentos",
             "emptyDescription": "Não há mudanças de usuários nem de acessos com estes filtros.",
-            "viewDetail": "Ver detalhe",
-            "viewDetailOf": "Ver detalhe de {{ name }}",
+            "viewDetail": "Ver detalhes",
+            "viewDetailOf": "Ver detalhes de {{ name }}",
             "loading": "Carregando o histórico de usuários e acessos…",
             "loadErrorTitle": "Não foi possível carregar o histórico de usuários e acessos",
             "noun": "movimentos",
             "navLabel": "Paginação do histórico de usuários e acessos",
-            "range": "Mostrando {{ from }}–{{ to }} de {{ total }}"
+            "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros"
           },
           "actor": {
-            "noActor": "Sem autor registrado"
+            "noActor": "Responsável não identificado",
+            "service": "Serviço: {{ name }}"
           },
           "detail": {
-            "who": "Quem",
-            "what": "O que aconteceu",
+            "who": "Responsável",
+            "what": "Tipo de evento",
             "kind": "Registro",
             "subject": "Afetado",
-            "when": "Quando",
+            "when": "Data e hora",
             "changes": "O que mudou",
             "initialValues": "Dados com que foi criado",
             "loadingPrevious": "Lendo o estado anterior…",
@@ -10897,19 +10897,20 @@
           "values": {
             "yes": "Sim",
             "no": "Não"
-          }
+          },
+          "actionWithResult": "{{ action }}: {{ result }}"
         },
         "diff": {
-          "who": "Quem",
-          "noActor": "Sem autor registrado",
+          "who": "Responsável",
+          "noActor": "Responsável não identificado",
           "noReason": "Sem motivo registrado",
           "summary": {
             "created": "{{ actor }} criou o parâmetro «{{ name }}».",
             "createdNoActor": "O parâmetro «{{ name }}» foi criado.",
-            "changedValue": "{{ actor }} alterou «{{ name }}» de {{ before }} para {{ after }}.",
-            "changedValueNoActor": "«{{ name }}» mudou de {{ before }} para {{ after }}.",
-            "changed": "{{ actor }} alterou «{{ name }}».",
-            "changedNoActor": "«{{ name }}» foi alterado."
+            "changedValue": "{{ actor }} atualizou «{{ name }}» de {{ before }} para {{ after }}.",
+            "changedValueNoActor": "«{{ name }}» foi atualizado de {{ before }} para {{ after }}.",
+            "changed": "{{ actor }} atualizou «{{ name }}».",
+            "changedNoActor": "«{{ name }}» foi atualizado."
           },
           "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",

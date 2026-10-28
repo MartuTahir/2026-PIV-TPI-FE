@@ -10636,7 +10636,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} changed",
+          "parameterChanged": "Parameter {{ key }} updated",
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
@@ -10724,9 +10724,9 @@
           "generic": "The administrative audit could not be loaded. Try again in a few moments; if it keeps happening, tell the Backoffice team."
         },
         "events": {
-          "parameterChanged": "Parameter change",
+          "parameterChanged": "Parameter update",
           "parameterConfirmed": "Parameter confirmed",
-          "parameterDefinitionCreated": "Parameter created",
+          "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
@@ -10760,7 +10760,7 @@
           "overview": {
             "title": "Audit",
             "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
-            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved after that, and also the platform’s initial values.",
+            "step2": "“Parameter creation” is one created from the catalog; “Parameter update”, every value saved after that, and also the platform’s initial values.",
             "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
           },
           "beforeAfter": {
@@ -10789,27 +10789,26 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
-          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }} records",
           "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "When",
-            "user": "User",
-            "event": "Event",
-            "resource": "Resource and detail",
+            "occurredAt": "Date and time",
+            "user": "Responsible",
+            "event": "Event type",
+            "resource": "Affected record",
             "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
           "unnamedPerson": "Unnamed user",
-          "viewChange": "View change",
-          "viewChangeOf": "View change of {{ name }}",
-          "viewDetail": "View detail",
-          "viewDetailOf": "View detail of {{ name }}",
+          "viewDetail": "View details",
+          "viewDetailOf": "View details of {{ name }}",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
-          "removedValue": "Removed: {{ value }}"
+          "removedValue": "Removed: {{ value }}",
+          "rangeSingle": "Showing 1 of 1 record"
         },
         "tabs": {
           "label": "Audit sources",
@@ -10819,27 +10818,27 @@
         "users": {
           "filters": {
             "label": "Users and access filters",
-            "kind": "Record",
-            "allKinds": "All records",
+            "kind": "Module / Entity",
+            "allKinds": "All modules",
             "period": "Period"
           },
           "kinds": {
-            "USER": "Account",
+            "USER": "Accounts",
             "WHITELIST_ENTRY": "Whitelist",
-            "WHITELIST_REQUEST": "Access request",
-            "STAFF_INVITATION": "Staff invitation",
-            "SERVICE_CLIENT": "Service client",
-            "GIT_PROVIDER_LINK": "Git link",
+            "WHITELIST_REQUEST": "Access requests",
+            "STAFF_INVITATION": "Staff invitations",
+            "SERVICE_CLIENT": "Service clients",
+            "GIT_PROVIDER_LINK": "Git links",
             "PLATFORM_SETTINGS": "Platform settings",
             "LEGAL_SETTINGS": "Legal settings"
           },
           "actions": {
-            "created": "Created",
-            "removed": "Removed",
-            "restored": "Restored",
-            "roleChanged": "Role change",
-            "statusChanged": "Status change",
-            "updated": "Update",
+            "created": "Creation",
+            "removed": "Removal",
+            "restored": "Restoration",
+            "roleChanged": "Role update",
+            "statusChanged": "Status update",
+            "updated": "Data update",
             "unchanged": "Saved without changes"
           },
           "summary": {
@@ -10849,44 +10848,45 @@
             "removedNoActor": "“{{ subject }}” was removed.",
             "restored": "{{ actor }} restored “{{ subject }}”.",
             "restoredNoActor": "“{{ subject }}” was restored.",
-            "roleChanged": "{{ actor }} changed the role of “{{ subject }}”.",
-            "roleChangedNoActor": "The role of “{{ subject }}” changed.",
-            "statusChanged": "{{ actor }} changed the status of “{{ subject }}”.",
-            "statusChangedNoActor": "The status of “{{ subject }}” changed.",
-            "updated": "{{ actor }} updated “{{ subject }}”.",
-            "updatedNoActor": "“{{ subject }}” was updated.",
-            "unchanged": "{{ actor }} saved “{{ subject }}” without changing its audited data.",
-            "unchangedNoActor": "“{{ subject }}” was saved without changing its audited data."
+            "roleChanged": "{{ actor }} updated the role of “{{ subject }}”.",
+            "roleChangedNoActor": "The role of “{{ subject }}” was updated.",
+            "statusChanged": "{{ actor }} updated the status of “{{ subject }}”.",
+            "statusChangedNoActor": "The status of “{{ subject }}” was updated.",
+            "updated": "{{ actor }} updated the data of “{{ subject }}”.",
+            "updatedNoActor": "The data of “{{ subject }}” was updated.",
+            "unchanged": "{{ actor }} saved “{{ subject }}” without changes.",
+            "unchangedNoActor": "“{{ subject }}” was saved without changes."
           },
           "table": {
             "caption": "Users and access history",
             "columns": {
-              "changedAt": "When",
-              "actor": "Who",
-              "action": "What happened",
-              "kind": "Record",
-              "subject": "Affected",
+              "changedAt": "Date and time",
+              "actor": "Responsible",
+              "action": "Event type",
+              "kind": "Module / Entity",
+              "subject": "Affected record",
               "actions": "Actions"
             },
             "emptyTitle": "No activity",
             "emptyDescription": "There are no user or access changes with these filters.",
-            "viewDetail": "View detail",
-            "viewDetailOf": "View detail of {{ name }}",
+            "viewDetail": "View details",
+            "viewDetailOf": "View details of {{ name }}",
             "loading": "Loading the users and access history…",
             "loadErrorTitle": "The users and access history could not be loaded",
             "noun": "entries",
             "navLabel": "Users and access history pagination",
-            "range": "Showing {{ from }}–{{ to }} of {{ total }}"
+            "range": "Showing {{ from }}–{{ to }} of {{ total }} records"
           },
           "actor": {
-            "noActor": "No author recorded"
+            "noActor": "Responsible not identified",
+            "service": "Service: {{ name }}"
           },
           "detail": {
-            "who": "Who",
-            "what": "What happened",
+            "who": "Responsible",
+            "what": "Event type",
             "kind": "Record",
             "subject": "Affected",
-            "when": "When",
+            "when": "Date and time",
             "changes": "What changed",
             "initialValues": "Data it was created with",
             "loadingPrevious": "Reading the previous state…",
@@ -10897,19 +10897,20 @@
           "values": {
             "yes": "Yes",
             "no": "No"
-          }
+          },
+          "actionWithResult": "{{ action }}: {{ result }}"
         },
         "diff": {
-          "who": "Who",
-          "noActor": "No author recorded",
+          "who": "Responsible",
+          "noActor": "Responsible not identified",
           "noReason": "No reason recorded",
           "summary": {
             "created": "{{ actor }} created the parameter “{{ name }}”.",
             "createdNoActor": "The parameter “{{ name }}” was created.",
-            "changedValue": "{{ actor }} changed “{{ name }}” from {{ before }} to {{ after }}.",
-            "changedValueNoActor": "“{{ name }}” changed from {{ before }} to {{ after }}.",
-            "changed": "{{ actor }} changed “{{ name }}”.",
-            "changedNoActor": "“{{ name }}” changed."
+            "changedValue": "{{ actor }} updated “{{ name }}” from {{ before }} to {{ after }}.",
+            "changedValueNoActor": "“{{ name }}” was updated from {{ before }} to {{ after }}.",
+            "changed": "{{ actor }} updated “{{ name }}”.",
+            "changedNoActor": "“{{ name }}” was updated."
           },
           "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",

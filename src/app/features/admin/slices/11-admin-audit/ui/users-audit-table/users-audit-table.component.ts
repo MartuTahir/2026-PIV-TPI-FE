@@ -15,6 +15,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { UserAuditAction, UserAuditEntry } from '../../data-access/users-audit.models';
 import {
+  userAuditActionLabel,
   userAuditActorLabel,
   userAuditKindLabel,
   userAuditSubjectLabel,
@@ -130,7 +131,7 @@ export class UsersAuditTableComponent {
         rowId: entry.rowId,
         changedAt: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
         actor: userAuditActorLabel(this.i18n, entry, naming),
-        action: this.i18n.t(`${USERS_KEYS}.actions.${action}`),
+        action: userAuditActionLabel(this.i18n, entry),
         tone: ACTION_TONES[action],
         kind: userAuditKindLabel(this.i18n, entry.entityType),
         subject: userAuditSubjectLabel(this.i18n, entry),

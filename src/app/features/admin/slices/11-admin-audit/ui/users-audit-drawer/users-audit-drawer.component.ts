@@ -14,7 +14,12 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { MISSING_VALUE, isUuid } from '../../data-access/audit-entry.view';
 import { UserAuditEntry } from '../../data-access/users-audit.models';
-import { userAuditKindLabel, userAuditSubjectLabel } from '../../data-access/users-audit.labels';
+import {
+  userAuditActionLabel,
+  userAuditCodeLabel,
+  userAuditKindLabel,
+  userAuditSubjectLabel,
+} from '../../data-access/users-audit.labels';
 import { userAuditAction, userAuditChange } from '../../data-access/users-audit.view';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
@@ -23,13 +28,6 @@ export type PreviousStateStatus = 'idle' | 'loading' | 'loaded' | 'failed';
 
 /** i18n prefix of the users and access texts. */
 const USERS_KEYS = 'admin.backoffice.audit.users';
-
-/** Columns whose code is named by an existing dictionary, by kind of record. */
-const CODE_KEYS: Readonly<Record<string, string>> = {
-  account_status: 'admin.usersList.status',
-  'STAFF_INVITATION:state': 'admin.whitelist.invitationStates',
-  'WHITELIST_REQUEST:status': 'admin.whitelist.status',
-};
 
 /**
  * Side drawer with the detail of one users and access entry: one sentence with who did what, who,
@@ -151,7 +149,7 @@ export class UsersAuditDrawerComponent {
       },
       {
         label: label('what'),
-        value: this.i18n.t(`${USERS_KEYS}.actions.${userAuditAction(entry)}`),
+        value: userAuditActionLabel(this.i18n, entry),
       },
       { label: label('when'), value: this.format.dateTime(entry.changedAt) || MISSING_VALUE },
     ];
@@ -206,9 +204,9 @@ export class UsersAuditDrawerComponent {
     if (field === 'role') {
       return this.roleLabel.transform(text);
     }
-    const codes = CODE_KEYS[`${entry.entityType}:${field}`] ?? CODE_KEYS[field];
-    if (codes !== undefined && this.i18n.has(`${codes}.${text}`)) {
-      return this.i18n.t(`${codes}.${text}`);
+    const code = userAuditCodeLabel(this.i18n, entry.entityType, field, text);
+    if (code !== null) {
+      return code;
     }
     if (isUuid(text)) {
       // A person is named, never shown by the account id.

@@ -110,19 +110,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
               size="sm"
               class="view-change"
               [attr.aria-label]="
-                (row.hasChange
-                  ? 'admin.backoffice.audit.table.viewChangeOf'
-                  : 'admin.backoffice.audit.table.viewDetailOf'
-                ) | t: { name: row.resource }
+                'admin.backoffice.audit.table.viewDetailOf' | t: { name: row.resource }
               "
               (click)="openChange(row.eventId, $event)"
             >
-              {{
-                (row.hasChange
-                  ? 'admin.backoffice.audit.table.viewChange'
-                  : 'admin.backoffice.audit.table.viewDetail'
-                ) | t
-              }}
+              {{ 'admin.backoffice.audit.table.viewDetail' | t }}
             </button>
           </div>
         </ng-template>

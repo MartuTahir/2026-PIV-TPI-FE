@@ -97,7 +97,7 @@ describe('UsersAuditPanelComponent', () => {
     expect(lookup.request).toHaveBeenLastCalledWith([ADMIN]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Beto Gómez');
-    expect(text).toContain('Cambio de rol');
+    expect(text).toContain('Actualización de rol');
   });
 
   it('kindChosen_asksOnlyThatKindFromTheFirstPage', async () => {

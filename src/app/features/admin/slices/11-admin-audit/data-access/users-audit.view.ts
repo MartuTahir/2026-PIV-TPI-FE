@@ -122,6 +122,27 @@ export function userAuditAction(entry: UserAuditEntry): UserAuditAction {
 }
 
 /**
+ * The state a stateful record (an account, an invitation, an access request) was left in, as
+ * stored: the concrete result of a creation or a status change, e.g. `REVOKED`. Null for any other
+ * action or kind, or when the state is not recorded.
+ *
+ * @param entry audit entry
+ */
+export function userAuditOutcome(entry: UserAuditEntry): { field: string; code: string } | null {
+  const action = userAuditAction(entry);
+  const field = STATUS_FIELDS[entry.entityType];
+  const code = field === undefined ? undefined : entry.snapshot[field];
+  if (
+    (action !== 'created' && action !== 'statusChanged') ||
+    typeof code !== 'string' ||
+    code === ''
+  ) {
+    return null;
+  }
+  return { field, code };
+}
+
+/**
  * The record an entry is about, by its readable field as it was in that state: an account by its
  * person's names (else its email), an invitation or a whitelist entry by its email, a request by
  * the email it asks for, a service client by its id, a Git link by its user name. Empty for the

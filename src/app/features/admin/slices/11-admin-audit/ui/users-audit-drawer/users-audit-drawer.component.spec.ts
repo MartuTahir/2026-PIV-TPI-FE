@@ -58,9 +58,9 @@ describe('UsersAuditDrawerComponent', () => {
     const text = render(ROLE_CHANGE);
 
     // THEN
-    expect(text).toContain('Ana Pérez cambió el rol de «Beto Gómez».');
-    expect(text).toContain('Quién');
-    expect(text).toContain('Cambio de rol');
+    expect(text).toContain('Ana Pérez actualizó el rol de «Beto Gómez».');
+    expect(text).toContain('Responsable');
+    expect(text).toContain('Actualización de rol');
     expect(text).toContain('27/10/2026 12:00');
     expect(text).toContain('Rol');
     expect(text).toContain('Alumno');
@@ -74,8 +74,8 @@ describe('UsersAuditDrawerComponent', () => {
     const text = render(ROLE_CHANGE, 'loaded', PREVIOUS, '');
 
     // THEN
-    expect(text).toContain('Cambió el rol de «Beto Gómez».');
-    expect(text).toContain('Sin autor registrado');
+    expect(text).toContain('Se actualizó el rol de «Beto Gómez».');
+    expect(text).toContain('Responsable no identificado');
   });
 
   it('previousStateOnItsWay_saysItIsBeingRead', () => {
@@ -104,7 +104,7 @@ describe('UsersAuditDrawerComponent', () => {
     const text = render(created, 'loaded', null);
 
     // THEN
-    expect(text).toContain('Ana Pérez dio de alta «nuevo@utn.edu.ar».');
+    expect(text).toContain('Ana Pérez creó «nuevo@utn.edu.ar».');
     expect(text).toContain('Datos con los que se creó');
     expect(text).toContain('Agregado por');
     expect(text).toContain('Alumno');

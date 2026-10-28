@@ -139,6 +139,9 @@ export class UsersAuditPanelComponent {
     }
     const first = this.page() * this.pageSize + 1;
     this.i18n.lang();
+    if (this.total() === 1) {
+      return this.i18n.t('admin.backoffice.audit.table.rangeSingle');
+    }
     return this.i18n.t('admin.backoffice.audit.users.table.range', {
       from: first,
       to: first + count - 1,
