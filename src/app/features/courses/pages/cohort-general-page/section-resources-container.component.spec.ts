@@ -153,9 +153,24 @@ describe('SectionResourcesContainerComponent', () => {
           livesPolicy: undefined,
         },
         items: [
-          { itemInstanceId: 'a', itemName: 'Escudo', itemEffect: 'ABSORB_FAILURE' },
-          { itemInstanceId: 'b', itemName: 'Poción', itemEffect: null },
-          { itemInstanceId: 'c', itemName: 'Poción', itemEffect: null },
+          {
+            itemInstanceId: 'a',
+            itemName: 'Escudo',
+            itemEffect: 'ABSORB_FAILURE',
+            art: { kind: 'shield', tier: 1 },
+          },
+          {
+            itemInstanceId: 'b',
+            itemName: 'Poción',
+            itemEffect: null,
+            art: { kind: 'heart', tier: 1 },
+          },
+          {
+            itemInstanceId: 'c',
+            itemName: 'Poción',
+            itemEffect: null,
+            art: { kind: 'heart', tier: 1 },
+          },
         ],
       });
       fixture.detectChanges();
@@ -169,6 +184,17 @@ describe('SectionResourcesContainerComponent', () => {
       return found;
     }
 
+    it('asks before entering also without items, with no list', () => {
+      ask();
+      entryConfirmation.update(pending => pending && { ...pending, items: [] });
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain('¿Entrás al desafío?');
+      expect(dialog()?.querySelector('ul')).toBeNull();
+      button('Entrar al desafío').click();
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+    });
+
     it('asks only while the attempt service waits for an answer, naming the items', () => {
       expect(dialog()).toBeNull();
 
@@ -176,9 +202,11 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(dialog()?.textContent).toContain('¿Entrás con estos ítems?');
       const items = [...(dialog()?.querySelectorAll('li') ?? [])].map(li =>
-        li.textContent?.replace(/\s+/g, ' ').trim(),
+        [...li.querySelectorAll('span')].map(span => span.textContent?.trim()).join(' '),
       );
       expect(items).toEqual(['Escudo', 'Poción ×2']);
+      // Each item shows its sprite, as in the inventory.
+      expect(dialog()?.querySelectorAll('li generic-item-icon')).toHaveLength(2);
       expect(
         dialog()?.querySelector('a[href*="/roadmap/student/inventory"]')?.getAttribute('href'),
       ).toContain('course=cohort-1');
@@ -920,6 +948,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
   it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
     expect(buttons()).toHaveLength(2);
     buttons()[0].click();
+    // The student confirms the entry question.
+    TestBed.inject(ChallengeAttemptService).confirmEntry();
     expect(navigate).toHaveBeenCalledTimes(1);
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);

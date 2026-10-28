@@ -1,9 +1,12 @@
 import type { BackendInventoryItem } from './accounting-http/backend-accounting.dto';
+import { type ItemArt, itemArt } from './item-art';
 
 /** An item instance an attempt entered with. */
 export interface AttemptItem {
   id: string;
   name: string;
+  /** Sprite of the item; missing when it was kept without one. */
+  art?: ItemArt;
 }
 
 /**
@@ -133,11 +136,25 @@ export function hideAttemptItems(attemptId: string): void {
 }
 
 function toAttemptItem(item: BackendInventoryItem): AttemptItem {
-  return { id: item.itemInstanceId, name: item.itemName };
+  return {
+    id: item.itemInstanceId,
+    name: item.itemName,
+    art: itemArt(item.itemType, item.maxCharges),
+  };
 }
 
 function isAttemptItem(value: unknown): value is AttemptItem {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Record<string, unknown>;
-  return typeof item['id'] === 'string' && typeof item['name'] === 'string';
+  return (
+    typeof item['id'] === 'string' &&
+    typeof item['name'] === 'string' &&
+    (item['art'] === undefined || isItemArt(item['art']))
+  );
+}
+
+function isItemArt(value: unknown): value is ItemArt {
+  if (typeof value !== 'object' || value === null) return false;
+  const art = value as Record<string, unknown>;
+  return typeof art['kind'] === 'string' && typeof art['tier'] === 'number';
 }

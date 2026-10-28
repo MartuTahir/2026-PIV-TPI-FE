@@ -21546,7 +21546,12 @@
     "note": "The challenge may accept fewer items: the attempt screen shows which ones you entered with.",
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
-    "cancel": "Not now"
+    "cancel": "Not now",
+    "noItems": {
+      "title": "Enter the challenge?",
+      "message": "You have no equipped items that work in this challenge, so you enter without items.",
+      "confirm": "Enter the challenge"
+    }
   },
   "attemptItems": {
     "enteredTitle": "You entered with these items",

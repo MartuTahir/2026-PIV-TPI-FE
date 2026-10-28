@@ -55,7 +55,14 @@ describe('ChallengeEntryItemsService', () => {
     const items = await firstValueFrom(service.forChallenge('c-1', 'theoretical-challenge'));
 
     expect(getMyItems).toHaveBeenCalledWith('c-1');
-    expect(items).toEqual([{ itemInstanceId: 't', itemName: 'Item t', itemEffect: 'EFFECT_t' }]);
+    expect(items).toEqual([
+      {
+        itemInstanceId: 't',
+        itemName: 'Item t',
+        itemEffect: 'EFFECT_t',
+        art: { kind: 'shield', tier: 1 },
+      },
+    ]);
   });
 
   it('yields none when Accounting fails, so the attempt is not held back', async () => {

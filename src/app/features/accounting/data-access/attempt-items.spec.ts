@@ -38,7 +38,9 @@ describe('attempt items', () => {
       unit('d', 'EQUIPPED'),
     ];
 
-    expect(reservedFor(items, 'chal-1')).toEqual([{ id: 'a', name: 'Item a' }]);
+    expect(reservedFor(items, 'chal-1')).toEqual([
+      { id: 'a', name: 'Item a', art: { kind: 'shield', tier: 1 } },
+    ]);
   });
 
   it('keeps of the confirmed items only those the Motor reserved', () => {
@@ -62,7 +64,9 @@ describe('attempt items', () => {
       unit('c', 'CONSUMED', { consumedChallengeId: 'chal-2' }),
     ];
 
-    expect(consumedBy(items, 'chal-1')).toEqual([{ id: 'a', name: 'Item a' }]);
+    expect(consumedBy(items, 'chal-1')).toEqual([
+      { id: 'a', name: 'Item a', art: { kind: 'shield', tier: 1 } },
+    ]);
   });
 
   it('tells what became of each item once the attempt is over', () => {

@@ -236,10 +236,10 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. When the challenge
-   * would reserve equipped items, the student is asked first ({@link entryConfirmation}): the
-   * Motor reserves them on creation and they are spent by the result, so they are never put in
-   * play without a word.
+   * Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. The student is asked
+   * first ({@link entryConfirmation}), naming the equipped items the challenge would reserve: the
+   * Motor reserves them on creation and they are spent by the result, so nothing is created, and
+   * no item put in play, until the student confirms.
    */
   open(command: OpenAttemptCommand): void {
     if (this._opening() || this.reattaching) {
@@ -256,13 +256,7 @@ export class ChallengeAttemptService {
     this.entryItems
       .forChallenge(command.courseId, command.nodeType)
       .pipe(finalize(() => this._checkingEntry.set(false)))
-      .subscribe(items => {
-        if (items.length === 0) {
-          this.begin(command, studentId);
-        } else {
-          this._entryConfirmation.set({ command, items });
-        }
-      });
+      .subscribe(items => this._entryConfirmation.set({ command, items }));
   }
 
   /** The student agreed to enter with the items: the attempt is asked for now. */
@@ -339,7 +333,7 @@ export class ChallengeAttemptService {
   private keepEntryItems(attemptId: string, items: readonly EntryItem[]): void {
     if (items.length === 0 || readAttemptItems(attemptId)) return;
     saveAttemptItems(attemptId, {
-      items: items.map(item => ({ id: item.itemInstanceId, name: item.itemName })),
+      items: items.map(item => ({ id: item.itemInstanceId, name: item.itemName, art: item.art })),
       checked: false,
     });
   }

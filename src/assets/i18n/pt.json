@@ -21546,7 +21546,12 @@
     "note": "O desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
-    "cancel": "Agora não"
+    "cancel": "Agora não",
+    "noItems": {
+      "title": "Entrar no desafio?",
+      "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",
+      "confirm": "Entrar no desafio"
+    }
   },
   "attemptItems": {
     "enteredTitle": "Você entrou com estes itens",

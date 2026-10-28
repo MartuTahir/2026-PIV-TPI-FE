@@ -17,6 +17,7 @@ import {
   GenericDisclosure,
   GenericIcon,
   GenericIconButton,
+  GenericItemIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -68,6 +69,7 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'gold' | 'success' | 'neutral'> =
     GenericDisclosure,
     GenericIcon,
     GenericIconButton,
+    GenericItemIcon,
     HelpHintComponent,
     TPipe,
   ],
@@ -97,6 +99,9 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'gold' | 'success' | 'neutral'> =
         <ul class="items">
           @for (row of rows; track row.id) {
             <li class="item">
+              @if (row.art; as art) {
+                <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="24" />
+              }
               <span>{{ row.name }}</span>
               @if (row.outcome; as outcome) {
                 <generic-badge size="sm" [tone]="toneOf(outcome)">

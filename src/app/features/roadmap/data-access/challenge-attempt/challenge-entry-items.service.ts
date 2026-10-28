@@ -3,6 +3,7 @@ import { Observable, catchError, map, of, timeout } from 'rxjs';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import type { BackendInventoryItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { type ItemArt, itemArt } from '../../../accounting/data-access/item-art';
 import { unitsForChallenge } from '../../../accounting/data-access/item-use';
 import type { AttemptNodeType } from './challenge-attempt.models';
 
@@ -14,6 +15,8 @@ export interface EntryItem {
   itemInstanceId: string;
   itemName: string;
   itemEffect: string | null;
+  /** Sprite of the item, as the inventory draws it. */
+  art: ItemArt;
 }
 
 /**
@@ -47,5 +50,6 @@ function toEntryItem(item: BackendInventoryItem): EntryItem {
     itemInstanceId: item.itemInstanceId,
     itemName: item.itemName,
     itemEffect: item.itemEffect ?? null,
+    art: itemArt(item.itemType, item.maxCharges),
   };
 }
