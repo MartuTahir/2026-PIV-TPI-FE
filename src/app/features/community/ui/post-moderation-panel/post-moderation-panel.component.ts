@@ -140,7 +140,7 @@ export interface ModerationSubmission {
           <button
             genericButton
             type="button"
-            variant="secondary"
+            variant="ghost"
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
