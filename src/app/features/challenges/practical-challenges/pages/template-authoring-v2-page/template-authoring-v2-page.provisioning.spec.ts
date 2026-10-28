@@ -203,6 +203,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
   };
 
+  const saveWithPrompt = (message = 'test: commit message'): void => {
+    fixture.componentInstance.saveHeader();
+    fixture.detectChanges();
+    fixture.componentInstance.commitMessage.set(message);
+    fixture.componentInstance.confirmSave();
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     toast.info.mockClear();
@@ -429,7 +437,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         { path: UTIL, content: 'class Util { /* from repo */ }' },
       ]),
     );
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(host().querySelector('#baseline-notice')).toBeNull();
@@ -519,7 +527,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
@@ -1102,7 +1110,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(1);
       expect(mainShaOf(0)).toBe('main-sha-ready');
@@ -1123,14 +1131,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         ),
       );
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(mainShaOf(0)).toBe('main-sha-0');
       expect(fixture.componentInstance.draftFiles().find(f => f.path === UTIL)?.content).toBe(
         'class Util { /* other writer */ }',
       );
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-1');
@@ -1145,9 +1153,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       api.readTemplateBaseline.mockReturnValue(throwError(() => ({ status: 503 })));
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-0');
