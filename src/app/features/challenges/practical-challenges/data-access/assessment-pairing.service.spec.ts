@@ -1,9 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -13,6 +12,7 @@ import {
   AssessmentPairingService,
   pairingCodesEndpoint,
   sessionStatusEndpoint,
+  vmInstallCommandEndpoint,
 } from './assessment-pairing.service';
 import { WriteHttpResponseError } from './write-http-error';
 
@@ -32,6 +32,10 @@ describe('AssessmentPairingService error branches', () => {
   let postResult$: Observable<unknown>;
   let lastPost: CapturedRequest | undefined;
   const resourceCallbacks: (() => string | undefined)[] = [];
+  const textResourceCallbacks: (() => string | undefined)[] = [];
+  const vmInstallResource = {
+    reload: (): void => undefined,
+  } as unknown as HttpResourceRef<string | undefined>;
 
   const httpStub = {
     post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
@@ -42,12 +46,17 @@ describe('AssessmentPairingService error branches', () => {
       resourceCallbacks.push(urlOrRequestFn);
       return { reload: (): void => undefined };
     },
+    textResource: (urlFn: () => string | undefined): HttpResourceRef<string | undefined> => {
+      textResourceCallbacks.push(urlFn);
+      return vmInstallResource;
+    },
   };
 
   beforeEach(() => {
     postResult$ = of(undefined);
     lastPost = undefined;
     resourceCallbacks.length = 0;
+    textResourceCallbacks.length = 0;
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -63,6 +72,14 @@ describe('AssessmentPairingService error branches', () => {
     expect(sessionStatusEndpoint('a/b')).toBe(
       '/practical-challenge/assessment/attempts/a%2Fb/session-status',
     );
+  });
+
+  it('reads the public native-app installer through a text resource', () => {
+    const service = TestBed.inject(AssessmentPairingService);
+
+    expect(service.vmInstallCommandResource()).toBe(vmInstallResource);
+    expect(textResourceCallbacks).toHaveLength(1);
+    expect(textResourceCallbacks[0]?.()).toBe(vmInstallCommandEndpoint);
   });
 
   it('does not read the session status while the attempt id is undefined', () => {

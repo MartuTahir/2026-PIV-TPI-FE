@@ -49,6 +49,25 @@ describe('LaunchFlowComponent short command', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function renderFixture(
+    state: LaunchState,
+    code: PairingCode | null,
+  ): ComponentFixture<LaunchFlowComponent> {
+    const fixture = TestBed.createComponent(LaunchFlowComponent);
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('shell', 'powershell');
+    fixture.componentRef.setInput('shells', [
+      { id: 'powershell', label: 'PowerShell' },
+      { id: 'cmd', label: 'cmd' },
+    ]);
+    fixture.componentRef.setInput('pullCommand', PULL);
+    fixture.componentRef.setInput('runCommand', RUN);
+    fixture.componentRef.setInput('code', code);
+    fixture.componentRef.setInput('canRequest', true);
+    fixture.detectChanges();
+    return fixture;
+  }
+
   const short = (host: HTMLElement): Element | null =>
     host.querySelector('[data-testid="short-command"]');
   const disclosure = (host: HTMLElement): HTMLElement | null =>
@@ -206,6 +225,30 @@ describe('LaunchFlowComponent short command', () => {
 
       expect(short(host)).not.toBeNull();
       expect(disclosure(host)).not.toBeNull();
+    });
+
+    it('uses the native-app steps on macOS and omits the full-command disclosure', () => {
+      const fixture = renderFixture('live', withBoth);
+      const macos = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ).find(
+        button => button.textContent?.trim() === i18n.t('attemptLaunch.shortCommand.os.macos'),
+      );
+      macos?.click();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const steps = Array.from(host.querySelectorAll('.quick-steps li'));
+
+      expect(steps.map(step => step.getAttribute('data-step'))).toEqual([
+        'install',
+        'open',
+        'start',
+      ]);
+      expect(steps[0]?.textContent).toContain(
+        i18n.t('attemptLaunch.quickStepsMacos.install.title'),
+      );
+      expect(steps[1]?.textContent).toContain(i18n.t('attemptLaunch.quickStepsMacos.open.body'));
+      expect(disclosure(host)).toBeNull();
     });
 
     it('shows the plain long flow once the code expired', () => {
