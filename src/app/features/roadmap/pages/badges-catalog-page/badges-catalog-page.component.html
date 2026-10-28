@@ -99,13 +99,18 @@
                   <span class="editor-step" aria-hidden="true">2</span>
                   {{ 'badges.editor.section2' | t }}
                 </generic-title>
-                @if (editing()) {
-                  <!-- The rule is not the teacher's to change once the badge exists. -->
+                @if (ruleLocked()) {
+                  <!-- An old rule the editor cannot offer stays as it was. -->
                   @if (ruleSentence()) {
                     <generic-text>{{ ruleSentence() }}</generic-text>
                   }
                   <generic-text [muted]="true">{{ 'badges.editor.ruleLocked' | t }}</generic-text>
                 } @else {
+                  @if (editing()) {
+                    <generic-text [muted]="true">
+                      {{ 'badges.editor.ruleEditNote' | t }}
+                    </generic-text>
+                  }
                   <generic-segmented
                     class="editor-type"
                     [label]="'badges.editor.rewardLabel' | t"

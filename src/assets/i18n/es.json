@@ -3603,6 +3603,7 @@
       },
       "pickRule": "Elegí cuándo se gana y acá vas a ver la regla.",
       "ruleLocked": "La regla no se puede cambiar después de crear la insignia. Si necesitás otra regla, creá una insignia nueva.",
+      "ruleEditNote": "Podés cambiar la regla. Los alumnos que ya la ganaron la conservan; el cambio vale para quienes todavía no.",
       "noMatches": "Sin coincidencias",
       "searchOption": "Escribí para buscar"
     },

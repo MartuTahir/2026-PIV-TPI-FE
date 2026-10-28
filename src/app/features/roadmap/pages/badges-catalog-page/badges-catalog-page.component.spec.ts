@@ -29,6 +29,7 @@ interface BadgesCatalogInternals {
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
   valueCriterion: WritableSignal<number | null>;
+  ruleLocked: Signal<boolean>;
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
   canSuggest: Signal<boolean>;
@@ -1142,16 +1143,77 @@ describe('BadgesCatalogPageComponent', () => {
       ).not.toBeNull();
     });
 
-    it('shows the rule of an existing badge as text, with no way to change it', async () => {
+    it('opens an existing badge with its rule ready to change, and says who keeps what', async () => {
       const comp = await openForm();
 
       comp.startEdit(SAMPLE_BADGE);
       harness.detectChanges();
       const root = harness.routeNativeElement!;
 
-      expect(root.textContent).toContain('Se gana al acumular 100 XP en el curso.');
+      expect(comp.ruleLocked()).toBe(false);
+      expect(comp.rewardKind()).toBe('MIN_XP');
+      expect(comp.valueCriterion()).toBe(100);
+      expect(root.textContent).toContain('Podés cambiar la regla');
+      expect(root.textContent).not.toContain('La regla no se puede cambiar');
+    });
+
+    it('keeps locked the rule of an old badge the editor can no longer offer', async () => {
+      const comp = await openForm();
+      const old: BadgeCatalog = {
+        ...SAMPLE_BADGE,
+        badgeId: 'b-old',
+        criterion: 'ZONE_P90',
+        valueCriterion: undefined,
+      };
+
+      comp.startEdit(old);
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      expect(comp.ruleLocked()).toBe(true);
       expect(root.textContent).toContain('La regla no se puede cambiar');
-      expect(root.querySelector('input[type="radio"]')).toBeNull();
+      expect(root.textContent).not.toContain('Podés cambiar la regla');
+    });
+
+    it('sends the new rule when the teacher changes it, and does not warn about itself', async () => {
+      const comp = await openForm();
+      comp.startEdit(SAMPLE_BADGE);
+      harness.detectChanges();
+
+      expect(comp.repeatedRule()).toBeNull();
+      comp.changeReward('MAX_STREAK');
+      comp.valueCriterion.set(30);
+      expect(comp.formValid()).toBe(true);
+      comp.submit(new Event('submit'));
+
+      expect(badgesDataMock.update).toHaveBeenCalledWith(COURSE_ID, 'b-1', {
+        name: 'Pionero',
+        description: 'Insignia inicial',
+        icon: 'generic_star',
+        type: 'CROSS_CUTTING',
+        criterion: 'MAX_STREAK',
+        valueCriterion: 30,
+        nodeId: undefined,
+      });
+    });
+
+    it('does not let an edit leave the rule without its value', async () => {
+      const comp = await openForm();
+      comp.startEdit(SAMPLE_BADGE);
+
+      comp.valueCriterion.set(null);
+
+      expect(comp.formValid()).toBe(false);
+    });
+
+    it('asks before discarding when only the rule was changed', async () => {
+      const comp = await openForm();
+      comp.startEdit(SAMPLE_BADGE);
+      expect(comp.formDirty()).toBe(false);
+
+      comp.valueCriterion.set(250);
+
+      expect(comp.formDirty()).toBe(true);
     });
   });
 
@@ -1242,7 +1304,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(formText).not.toContain('Criterio');
     });
 
-    it('saves the edited name, description and icon keeping the rule, then reloads the catalog', async () => {
+    it('saves the edited name, description and icon with the same rule, then reloads the catalog', async () => {
       const comp = await open([PER_NODE_BADGE]);
       comp.startEdit(PER_NODE_BADGE);
       harness.detectChanges();
@@ -1261,7 +1323,7 @@ describe('BadgesCatalogPageComponent', () => {
         description: 'Superá el desafío de Funciones.',
         icon: 'generic_gem',
         type: 'PER_NODE',
-        criterion: 'SPECIFIC_MANDATORY_NODE',
+        criterion: undefined,
         valueCriterion: undefined,
         nodeId: 'node-7',
       });
@@ -1370,7 +1432,9 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(comp.editing()).toEqual(other);
       expect(comp.showForm()).toBe(true);
-      expect(harness.routeNativeElement!.textContent).not.toContain('Ya existe una insignia');
+      expect(harness.routeNativeElement!.textContent).not.toContain(
+        'Ya existe una insignia con este nombre',
+      );
     });
 
     it('opens the edit of a badge without icon code and asks to pick one', async () => {

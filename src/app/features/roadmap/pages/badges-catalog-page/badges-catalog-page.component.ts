@@ -605,13 +605,15 @@ export class BadgesCatalogPageComponent {
    * give the student two badges for one deed. It is a warning, not a block: the teacher may want it.
    */
   protected readonly repeatedRule = computed<BadgeCatalog | null>(() => {
-    if (this.editing()) return null;
+    if (this.ruleLocked()) return null;
+    const self = this.editing()?.badgeId;
     const nodeId = this.nodeId();
     if (this.type() === 'PER_NODE') {
       if (!nodeId) return null;
       return (
         this.badges().find(
           b =>
+            b.badgeId !== self &&
             b.nodeId === nodeId &&
             (b.type === 'PER_NODE' || b.criterion === CRITERION_SPECIFIC_NODE),
         ) ?? null
@@ -624,6 +626,7 @@ export class BadgesCatalogPageComponent {
     return (
       this.badges().find(
         b =>
+          b.badgeId !== self &&
           b.type === 'CROSS_CUTTING' &&
           b.criterion === criterion &&
           (b.valueCriterion ?? null) === value,
@@ -679,10 +682,17 @@ export class BadgesCatalogPageComponent {
       : '';
   });
 
+  /**
+   * The rule of the badge being edited cannot be changed. Only a rule the editor cannot offer (an
+   * old badge made with a criterion that is no longer creatable) stays locked; any other can be
+   * changed, and the students who already earned the badge keep it.
+   */
+  protected readonly ruleLocked = signal(false);
+
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
-    // Editing only changes the name, the description and the icon: the rule stays as it was.
-    if (this.editing()) return true;
+    // A badge whose rule is locked only changes its name, description and icon.
+    if (this.ruleLocked()) return true;
     if (this.type() === 'CROSS_CUTTING') {
       if (!this.criterion()) return false;
       if (this.needsValue() && !(this.valueCriterion() && this.valueCriterion()! > 0)) return false;
@@ -714,7 +724,7 @@ export class BadgesCatalogPageComponent {
     this.persist(() => this.data.create(this.courseCohortId(), dto), false);
   }
 
-  /** Opens the form with the badge of the course to edit its name, description and icon. */
+  /** Opens the form with the badge of the course to edit: its texts, its icon and its rule. */
   protected startEdit(badge: BadgeCatalog): void {
     // A badge whose rule could not be sent back (see isBadgeEditable) is never opened.
     if (!isBadgeEditable(badge)) return;
@@ -726,10 +736,17 @@ export class BadgesCatalogPageComponent {
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
     this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
+    this.ruleLocked.set(
+      badge.type === 'CROSS_CUTTING' && !REWARD_KINDS.some(kind => kind === badge.criterion),
+    );
     this.editBaseline = {
       name: badge.name,
       description: badge.description ?? '',
       icon: this.iconSel(),
+      type: badge.type,
+      criterion: badge.criterion ?? null,
+      value: badge.valueCriterion ?? null,
+      nodeId: badge.nodeId ?? null,
     };
     this.type.set(badge.type);
     this.criterion.set(badge.criterion ?? null);
@@ -742,16 +759,28 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  /** PUT is a full replacement: the rule goes as the badge had it, with the edited texts and icon. */
+  /**
+   * PUT is a full replacement: it goes with the edited texts, icon and rule, or with the rule the
+   * badge had when that rule is locked.
+   */
   private saveEdit(badge: BadgeCatalog): void {
+    const locked = this.ruleLocked();
     const dto: NewBadge = {
       name: this.name().trim(),
       description: this.description().trim(),
       icon: this.iconSel()!,
-      type: badge.type,
-      criterion: badge.criterion,
-      valueCriterion: badge.valueCriterion,
-      nodeId: badge.nodeId,
+      type: locked ? badge.type : this.type(),
+      criterion: locked
+        ? badge.criterion
+        : this.type() === 'CROSS_CUTTING'
+          ? this.criterion()!
+          : undefined,
+      valueCriterion: locked
+        ? badge.valueCriterion
+        : this.needsValue()
+          ? this.valueCriterion()!
+          : undefined,
+      nodeId: locked ? badge.nodeId : this.showNode() ? this.nodeId()! : undefined,
     };
     this.persist(() => this.data.update(this.courseCohortId(), badge.badgeId, dto), true);
   }
@@ -1055,6 +1084,7 @@ export class BadgesCatalogPageComponent {
     this.formAttempt++;
     this.showForm.set(false);
     this.editing.set(null);
+    this.ruleLocked.set(false);
     this.editBaseline = null;
     this.discardOpen.set(false);
     this.description.set('');
@@ -1095,8 +1125,16 @@ export class BadgesCatalogPageComponent {
     this.requestClose();
   }
 
-  /** Name, description and icon the edit form opened with, to tell whether the teacher changed them. */
-  private editBaseline: { name: string; description: string; icon: string | null } | null = null;
+  /** What the edit form opened with, to tell whether the teacher changed something. */
+  private editBaseline: {
+    name: string;
+    description: string;
+    icon: string | null;
+    type: BadgeType;
+    criterion: BadgeCriterion | null;
+    value: number | null;
+    nodeId: string | null;
+  } | null = null;
 
   /** The form holds something the teacher typed or chose that closing would lose. */
   protected readonly formDirty = computed(() => {
@@ -1106,7 +1144,11 @@ export class BadgesCatalogPageComponent {
       return (
         this.name() !== baseline.name ||
         this.description() !== baseline.description ||
-        this.iconSel() !== baseline.icon
+        this.iconSel() !== baseline.icon ||
+        this.type() !== baseline.type ||
+        this.criterion() !== baseline.criterion ||
+        this.valueCriterion() !== baseline.value ||
+        this.nodeId() !== baseline.nodeId
       );
     }
     return (

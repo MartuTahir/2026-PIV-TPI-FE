@@ -3603,6 +3603,7 @@
       },
       "pickRule": "Pick when it is earned and the rule shows up here.",
       "ruleLocked": "The rule cannot be changed after the badge is created. If you need another rule, create a new badge.",
+      "ruleEditNote": "You can change the rule. Students who already earned it keep it; the change applies to those who have not yet.",
       "noMatches": "No matches",
       "searchOption": "Type to search"
     },
