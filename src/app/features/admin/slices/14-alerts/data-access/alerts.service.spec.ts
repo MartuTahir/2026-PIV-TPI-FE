@@ -112,6 +112,12 @@ describe('AlertsService', () => {
       const urlFn = httpStub.capturedResourceFns[0];
       expect(urlFn()).toBe(`${ALERT_THRESHOLDS_ENDPOINT}?courseId=CURS-2W2`);
     });
+
+    it('requests nothing when the account cannot read the thresholds', () => {
+      service.thresholdsResource(undefined, false);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      expect(httpStub.capturedResourceFns[0]()).toBeUndefined();
+    });
   });
 
   describe('alertsResource', () => {

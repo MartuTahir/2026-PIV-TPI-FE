@@ -300,6 +300,24 @@ describe('LlmFunctionCardComponent', () => {
     expect(dropped).toEqual(['d9']);
   });
 
+  it('aReadOnlyViewerCannotDropTheCandidateOrSave', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-sonnet-5-5 · Anthropic',
+        candidateId: 'd9',
+        candidateLabel: 'gpt-4.1 · OpenAI',
+      },
+      editable: false,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const labels = Array.from(host.querySelectorAll('button')).map(button => button.textContent);
+
+    expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
+    expect(labels.some(label => label?.includes('Descartar candidato'))).toBe(false);
+    expect(labels.some(label => label?.includes(card.saveLabel()))).toBe(false);
+  });
+
   it('platformEvaluatorWithoutActiveModelShowsNone', () => {
     const host = render('EVALUATOR', {
       evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },

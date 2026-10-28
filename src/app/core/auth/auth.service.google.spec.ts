@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService with Google (users-service wire contract)', () => {
@@ -17,6 +19,17 @@ describe('AuthService with Google (users-service wire contract)', () => {
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
       ],
     });
     service = TestBed.inject(AuthService);

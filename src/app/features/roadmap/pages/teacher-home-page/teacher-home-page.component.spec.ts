@@ -14,6 +14,13 @@ import type {
   CohortStatus,
   MyCohortSummary,
 } from '../../../courses/data-access/course-cohort.models';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+
+/** Every capability granted except the badge catalogue when a test turns it off. */
+let canManageBadges = true;
+const permissionsStub = {
+  can: (capability: string): boolean => capability !== 'manageBadges' || canManageBadges,
+};
 
 const DRAFT_COHORT_ID = 'draft-1';
 const ARCHIVED_COHORT_ID = 'archived-1';
@@ -70,6 +77,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRouter([{ path: '**', children: [] }]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -131,6 +139,16 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(courseLinks).toContain(`/roadmap/teacher/course/${DRAFT_COHORT_ID}`);
     expect(courseLinks.some(link => link?.includes('/teacher/map/'))).toBe(false);
     expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
+  });
+
+  it('hides the badges from a teacher without the badge catalogue (the GESTOR pack)', async () => {
+    canManageBadges = false;
+    const fixture = await create();
+    const courseLinks = links(fixture);
+    canManageBadges = true;
+
+    expect(courseLinks).toContain(`/roadmap/teacher/course/${COURSE_SEED_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
   });
 
   it('links the progress by group of the editable courses (HU-45)', async () => {
@@ -223,6 +241,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRouter([{ path: '**', children: [] }]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },

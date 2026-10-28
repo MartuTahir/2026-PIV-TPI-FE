@@ -1005,6 +1005,24 @@ describe('ChallengeAuthoringService', () => {
       ]);
     });
 
+    it('holds repository refs only once a main commit was adopted', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      expect(service.holdsRepositoryRefs()).toBe(false);
+
+      service.adoptBaselineRefs([
+        { ref: 'refs/heads/main', sha: null },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      expect(service.holdsRepositoryRefs()).toBe(false);
+
+      service.adoptBaselineRefs([{ ref: 'refs/heads/main', sha: 'main-sha' }]);
+      expect(service.holdsRepositoryRefs()).toBe(true);
+
+      service.select('challenge-2');
+      expect(service.holdsRepositoryRefs()).toBe(false);
+    });
+
     it('reads the template files together with the refs they were served at', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       getResponse$ = of(

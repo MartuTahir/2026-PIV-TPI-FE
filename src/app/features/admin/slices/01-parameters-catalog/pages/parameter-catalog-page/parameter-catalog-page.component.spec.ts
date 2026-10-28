@@ -208,7 +208,7 @@ describe('ParameterCatalogPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
-              role() === 'admin' && capability === 'editGlobalConfig',
+              role() === 'admin' && capability === 'manageParameters',
           },
         },
         {
