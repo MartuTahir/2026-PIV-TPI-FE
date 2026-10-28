@@ -41,16 +41,24 @@
     </div>
   } @else {
     @if (failure(); as error) {
-      <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
-           (a partial error). -->
-      <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
-        <p>{{ error.message }}</p>
-        @if (error.retryable) {
-          <generic-button action variant="ghost" size="sm" (click)="retry()">
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        }
-      </generic-callout>
+      @if (entries().length > 0) {
+        <!-- ui-review: UI-072; keep loaded records visible during a partial refresh failure. -->
+        <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
+          <p>{{ error.message }}</p>
+          @if (error.retryable) {
+            <generic-button action variant="ghost" size="sm" (click)="retry()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      } @else {
+        <app-error-state
+          [title]="'admin.backoffice.audit.page.loadErrorTitle' | t"
+          [description]="error.message"
+          [retryLabel]="error.retryable ? ('common.actions.retry' | t) : null"
+          (retry)="retry()"
+        />
+      }
     } @else {
       @if (exportNotice(); as notice) {
         <generic-callout

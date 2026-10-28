@@ -271,6 +271,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
+    holdsRepositoryRefs: vi.fn(() => true),
     syncTemplate: vi.fn(
       (
         _files: readonly { path: string; content: string }[],

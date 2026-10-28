@@ -23,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -95,13 +96,21 @@ export class AlertsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly userLookup = inject(UserLookupService);
 
+  /**
+   * Whether the account may see the thresholds. Backoffice answers even their list only with
+   * `backoffice.alerts.write`, so without it the thresholds tab is not offered and never read.
+   */
+  readonly canManageThresholds = inject(PermissionsService).can('manageAlertThresholds');
+
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
   protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>(
+    this.canManageThresholds ? 'thresholds' : 'alerts',
+  );
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -110,7 +119,7 @@ export class AlertsPageComponent {
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
-    return [
+    const tabs: GenericTabItem[] = [
       {
         id: 'thresholds',
         label: this.i18n.t('admin.alerts.tabs.thresholds'),
@@ -127,6 +136,7 @@ export class AlertsPageComponent {
         count: this.summary()?.manualAlerts,
       },
     ];
+    return this.canManageThresholds ? tabs : tabs.filter(tab => tab.id !== 'thresholds');
   });
 
   /** Filter by alert status (null = all). */
@@ -135,7 +145,7 @@ export class AlertsPageComponent {
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource(
     undefined,
-    computed(() => this.activeTab() === 'thresholds'),
+    computed(() => this.canManageThresholds && this.activeTab() === 'thresholds'),
   );
   readonly alertQuery = signal<AlertPageQuery>(
     { page: 0, size: 6 },
@@ -310,7 +320,7 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
+    if ((id === 'thresholds' && this.canManageThresholds) || id === 'alerts' || id === 'manual') {
       this.feedbackError.set(null);
       this.feedbackSuccess.set(null);
       this.activeTab.set(id);
@@ -338,6 +348,7 @@ export class AlertsPageComponent {
   }
 
   openCreateModal(): void {
+    if (!this.canManageThresholds) return;
     // The form opens beside the thresholds table, so that tab must be the visible one.
     this.activeTab.set('thresholds');
     this.selectedThreshold.set(null);

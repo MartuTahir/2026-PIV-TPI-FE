@@ -42,6 +42,46 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
+  it('allows every effect when items are turned on', () => {
+    component.setBoolean('itemsAllowed', true);
+
+    expect(component.settings().itemsAllowed).toBe(true);
+    expect(component.settings().allowedItemEffects).toEqual(['SHIELD', 'BOOST_XP', 'BOOST_COINS']);
+    expect(component.hasErrors()).toBe(false);
+  });
+
+  it('refuses items without any effect and says so on the items switch', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: [] }),
+    );
+    await fixture.whenStable();
+
+    const message =
+      'Los items necesitan al menos un efecto permitido. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+    expect(component.hasErrors()).toBe(true);
+    expect(component.itemsError()).toBe(message);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.settings-checkbox')?.textContent,
+    ).toContain(message);
+  });
+
+  it('shows the engine refusal of the items on their switch without blocking the form', () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'] }),
+    );
+    fixture.componentRef.setInput('refusedFields', ['itemsAllowed']);
+
+    expect(component.itemsError()).toBe(
+      'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.',
+    );
+    expect(component.hasErrors()).toBe(false);
+
+    fixture.componentRef.setInput('refusedFields', ['coins']);
+    expect(component.itemsError()).toBe('');
+  });
+
   it('keeps an emptied optional integer as null', () => {
     component.setInteger('coins', '');
 
@@ -269,6 +309,10 @@ describe('ChallengeSettingsFormComponent', () => {
   });
 
   it('toggles the items switch only from its box, not from its text', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'] }),
+    );
     await fixture.whenStable();
     const field = (fixture.nativeElement as HTMLElement).querySelector('.settings-checkbox')!;
     const box = field.querySelector<HTMLInputElement>('input[type="checkbox"]')!;

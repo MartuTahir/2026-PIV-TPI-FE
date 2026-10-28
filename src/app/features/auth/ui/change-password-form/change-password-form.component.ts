@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../password-strength/password-strength';
@@ -122,7 +123,9 @@ export class ChangePasswordFormComponent {
       next: () => {
         this.loading.set(false);
         this.authService.clearLocalSession();
-        void this.router.navigate(['/login'], { queryParams: { reason: 'password-changed' } });
+        void this.router.navigate([authScopedPath(this.router, 'login')], {
+          queryParams: { reason: 'password-changed' },
+        });
       },
       error: (error: unknown) => {
         this.loading.set(false);

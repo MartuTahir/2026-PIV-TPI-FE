@@ -39,6 +39,7 @@ const QUIET_MY_COURSES = {
   useValue: {
     resource: (): object => ({
       value: signal(undefined),
+      status: signal('idle'),
       isLoading: signal(false),
       error: signal(undefined),
       reload: (): boolean => false,

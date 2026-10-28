@@ -190,6 +190,8 @@ export class CohortProfessorNavComponent {
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
+  /** Tabs the member's pack cannot open (their endpoints would answer 403). */
+  readonly hiddenTabs = input<readonly string[]>([]);
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
@@ -260,11 +262,13 @@ export class CohortProfessorNavComponent {
   ];
 
   readonly navTabs = computed(() => {
+    const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return this.studentNavTabs;
+      return this.studentNavTabs.filter(tab => !hidden.includes(tab.id));
     }
     return this.allNavTabs.filter(
       tab =>
+        !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
         (tab.id !== 'ai-consumption' || this.aiEnabled()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),

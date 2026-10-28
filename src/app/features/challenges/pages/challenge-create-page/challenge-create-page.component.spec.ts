@@ -229,6 +229,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('applies imported fields together and ignores the AI flags of the file', () => {
+    parameters().value.set(FAKE_AUTHORING_PARAMETERS);
     const hiddenSettings = {
       ...component.settings(),
       latePolicy: 'REJECT' as const,
@@ -1180,6 +1181,36 @@ describe('ChallengeCreatePageComponent', () => {
         'Revisa los valores de la configuración avanzada y vuelve a intentarlo.',
       );
       expect(component.titleError()).toBe('');
+    });
+
+    it('shows a refusal of the items on their switch until the settings change', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.items_allowed');
+      component.onSubmit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const message =
+        'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+      expect(component.refusedSettingsFields()).toEqual(['itemsAllowed']);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
+
+      component.settings.update(current => ({ ...current, coins: 10 }));
+      expect(component.refusedSettingsFields()).toEqual([]);
+    });
+
+    it('blocks a submit that allows items without any effect', () => {
+      fillRequired();
+      component.settings.update(current => ({
+        ...current,
+        itemsAllowed: true,
+        allowedItemEffects: [],
+      }));
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(0);
     });
 
     it('keeps the general message when the engine names no field it can mark', () => {
