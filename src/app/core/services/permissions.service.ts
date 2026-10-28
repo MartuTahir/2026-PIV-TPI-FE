@@ -382,7 +382,16 @@ export class PermissionsService {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly capabilities = inject(UserCapabilitiesService);
 
-  /** Uses the Users response for migrated permissions and the role table during the transition. */
+  /**
+   * Whether the session may see a capability. This is UX only: the backend decides every request.
+   *
+   * Sources, in order: the scope checks (platform vs organization), the role gate of
+   * `ROLE_BOUND_CAPABILITIES`, the `GET /me/capabilities` snapshot through `PERMISSION_CODES`
+   * once it is `ready`, and finally the role table `RULES`. While the snapshot is `loading` or
+   * failed (`error`), organization capabilities fall back to the role table, so a Users outage
+   * does not hide the whole app; platform capabilities have no usable role and stay `false`
+   * (fail closed).
+   */
   can(capability: Capability): boolean {
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);

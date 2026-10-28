@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API } from '../config/api.config';
+import { PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
 import {
   CapabilityLoadState,
@@ -151,6 +152,23 @@ describe('UserCapabilitiesService', () => {
 
     expect(capabilities.state()).toBe('error');
     expect(capabilities.has('users.users.read')).toBe(false);
+  });
+
+  it('makes can() fall back to the role table for organizations and stay closed for the platform when the endpoint fails', async () => {
+    const permissions = TestBed.inject(PermissionsService);
+    establishSession('user-1', 'org-1');
+    http
+      .expectOne(API.meCapabilities)
+      .flush({ title: 'Unavailable' }, { status: 503, statusText: 'Unavailable' });
+    await settled();
+    TestBed.tick();
+    expect(capabilities.state()).toBe('error');
+    expect(permissions.can('manageUsers')).toBe(true);
+    expect(permissions.can('managePlatformOrganizations')).toBe(false);
+
+    tokenStore.setFromMe(session('operator-1', null));
+    expect(permissions.can('managePlatformOrganizations')).toBe(false);
+    expect(permissions.can('manageUsers')).toBe(false);
   });
 
   it('settles a waiting permission guard when the capability request is forbidden', async () => {
