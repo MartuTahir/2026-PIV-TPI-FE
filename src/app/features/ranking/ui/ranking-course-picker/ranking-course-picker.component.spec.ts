@@ -229,7 +229,9 @@ describe('RankingCoursePickerComponent', () => {
     expect(link.getAttribute('href')).toBe('/ranking/a');
     expect(link.textContent).toContain('Ver ranking');
     expect(link.getAttribute('aria-label')).toContain('Algoritmos');
-    expect(link.querySelector('svg.ranking-trophy path[fill="currentColor"]')).not.toBeNull();
+    expect(
+      link.querySelector('svg.ranking-trophy path[fill="var(--on-accent-gold)"]'),
+    ).not.toBeNull();
     expect(link.querySelector('a, button')).toBeNull();
     expect(el.querySelector('.course-card a.course')).toBe(link);
 
