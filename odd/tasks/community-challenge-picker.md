@@ -38,7 +38,7 @@ students and professors, and show the linked challenge in the thread.
 - PR #1721 (split of `thread-page.component.ts`) may need a rebase of the thread block.
 
 ## Tasks
-- [ ] T1 Data access: `CohortChallengesService` (+ model) calling `/roadmap/courses/{id}/challenges` through `HttpGenericService`, unwrap `ApiResponse`; spec first. Route: delegated writer.
+- [x] T1 Data access: `CohortChallengesService` (+ model) calling `/roadmap/courses/{id}/challenges` through `HttpGenericService`, unwrap `ApiResponse`; spec first. Route: delegated writer.
 - [ ] T2 Editor page: `challengesList` from the cohort list; staff all, student crossed with COMPLETED attempts; no UUID labels; loading / error (403, 503) / empty states; route-provided challenge handled without leaking the UUID. Specs first. Route: delegated writer.
 - [ ] T3 Post editor UI: remove the manual UUID input, toggles and `challengeHint`; empty-state for students; adjust inputs; specs first. Route: delegated writer.
 - [ ] T4 Thread block: "Resolución de: <title>" (link for staff, text for students, neutral text when title is null/unknown), fetched for `CHALLENGE_RESOLUTION` posts. Specs first. Route: delegated writer.
@@ -55,4 +55,7 @@ Mapping by one read-only explorer (done, handoff in session). Writer trigger fir
 - Student link to the challenge: needs a product decision about a destination; not in this PR.
 
 ## Progress / evidence
-(empty)
+### T1
+- RED (stub returning `of([])`): `Error: Expected one matching request for criteria "Match URL: /api/roadmap/courses/cohort-1/challenges", found none.` (3 failed).
+- GREEN: `Test Files 1 passed (1) / Tests 3 passed (3)` with `npx ng test --no-watch --include src/app/features/community/data-access/cohort-challenges.service.spec.ts`.
+
