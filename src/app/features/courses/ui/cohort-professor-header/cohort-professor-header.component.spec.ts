@@ -205,7 +205,6 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
         'settings',
         'groups',
-        'parameters',
         'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
@@ -219,7 +218,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'assign-professors',
         'settings',
         'groups',
-        'parameters',
         'question-bank',
       ]);
     });
@@ -231,7 +229,6 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
         'settings',
         'groups',
-        'parameters',
         'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');

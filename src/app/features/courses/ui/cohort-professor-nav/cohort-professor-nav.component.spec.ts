@@ -40,11 +40,12 @@ describe('CohortProfessorNavComponent', () => {
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(6);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/community');
-    expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
+    // NAV-20: the AI consumption lives in the configuration now.
+    expect(hrefs).not.toContain('/courses/test-cohort-123/ai-consumption');
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
@@ -55,7 +56,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.textContent).toContain('Calificaciones');
     expect(compiled.textContent).toContain('Comunidad');
     expect(compiled.textContent).not.toContain('Banco de preguntas');
-    expect(compiled.textContent).toContain('IA');
+    expect(compiled.textContent).not.toContain('IA');
     expect(compiled.textContent).not.toContain('Chat');
     expect(compiled.textContent).not.toContain('Invitaciones');
     expect(compiled.textContent).not.toContain('Padrón de Alumnos');
@@ -93,7 +94,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
   });
 
-  it('keeps the navigation accessible and hides AI when disabled', () => {
+  it('keeps the navigation accessible', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');
     compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link').forEach(link => {
@@ -101,12 +102,6 @@ describe('CohortProfessorNavComponent', () => {
       expect(link.getAttribute('aria-label')).toBeTruthy();
       expect(link.tabIndex).toBeGreaterThanOrEqual(0);
     });
-
-    fixture.componentRef.setInput('aiEnabled', false);
-    fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/ai-consumption"]'),
-    ).toBeNull();
   });
 
   it('hides the tabs the member cannot open', () => {

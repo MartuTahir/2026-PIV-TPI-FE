@@ -52,7 +52,7 @@ export class CourseAiSectionNavComponent {
 
   /** Absolute route of a section: the tabs are rendered outside each section's own route. */
   protected link(id: string): string[] {
-    const base = ['/courses', this.cohortId(), 'ai-consumption'];
+    const base = ['/courses', this.cohortId(), 'settings', 'ai-consumption'];
     return id === 'credits' ? [...base, 'credits'] : base;
   }
 }

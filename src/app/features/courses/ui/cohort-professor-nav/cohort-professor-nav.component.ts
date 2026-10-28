@@ -218,12 +218,6 @@ export class CohortProfessorNavComponent {
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
     { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
     { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-    {
-      id: 'ai-consumption',
-      label: 'courses.nav.aiConsumption',
-      path: 'ai-consumption',
-      icon: 'star',
-    },
   ];
 
   /** Tabs a student sees: course content, their progress, attempts and attendance. */
@@ -259,7 +253,6 @@ export class CohortProfessorNavComponent {
       tab =>
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
-        (tab.id !== 'ai-consumption' || this.aiEnabled()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

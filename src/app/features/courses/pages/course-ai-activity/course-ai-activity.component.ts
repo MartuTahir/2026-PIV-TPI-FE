@@ -256,6 +256,7 @@ export class CourseAiActivityComponent {
     return [
       '/courses',
       this.query()?.cohortId ?? '',
+      'settings',
       'ai-consumption',
       'credits',
       'students',

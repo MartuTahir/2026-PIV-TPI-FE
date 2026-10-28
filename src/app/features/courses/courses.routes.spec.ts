@@ -54,21 +54,15 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
-      'ai-consumption',
-      'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'attendance' || subroute === 'parameters') {
+      if (subroute === 'attendance') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
         continue;
       }
-      expect(child?.canActivate).toEqual(
-        subroute === 'ai-consumption'
-          ? [cohortProfessorGuard, cohortAiEnabledGuard]
-          : [cohortProfessorGuard],
-      );
+      expect(child?.canActivate).toEqual([cohortProfessorGuard]);
     }
   });
 
@@ -111,15 +105,28 @@ describe('COURSES_ROUTES', () => {
     expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
-  it('lazy loads AI consumption inside the professor-only cohort context', async () => {
-    const route = (routeAt(':cohortId').children ?? []).find(
-      child => child.path === 'ai-consumption',
-    );
+  it('lazy loads AI consumption inside the configuration (NAV-20)', async () => {
+    const route = (routeAt(':cohortId').children ?? [])
+      .find(child => child.path === 'settings')
+      ?.children?.find(child => child.path === 'ai-consumption');
     if (!route?.loadComponent) throw new Error('AI consumption is not lazy loaded');
     const { CohortAiConsumptionPageComponent } =
       await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
     expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
+  });
+
+  it('redirects the old parameters and AI consumption paths into the configuration', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const redirectOf = (path: string): unknown =>
+      children.find(child => child.path === path)?.redirectTo;
+
+    expect(redirectOf('parameters')).toBe('settings/parameters');
+    expect(redirectOf('ai-consumption')).toBe('settings/ai-consumption');
+    expect(redirectOf('ai-consumption/credits')).toBe('settings/ai-consumption/credits');
+    expect(redirectOf('ai-consumption/credits/students/:studentId')).toBe(
+      'settings/ai-consumption/credits/students/:studentId',
+    );
   });
 
   it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
@@ -345,9 +352,10 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
-  it('lazy loads the parameters page as a sibling of the settings, with nothing to confirm on leave', async () => {
-    const children = routeAt(':cohortId').children ?? [];
-    const parameters = children.find(child => child.path === 'parameters');
+  it('lazy loads the parameters page inside the configuration, with nothing to confirm on leave', async () => {
+    const parameters = (routeAt(':cohortId').children ?? [])
+      .find(child => child.path === 'settings')
+      ?.children?.find(child => child.path === 'parameters');
     if (!parameters?.loadComponent) {
       throw new Error('the parameters page is not lazy loaded');
     }
@@ -446,9 +454,11 @@ describe('COURSES_ROUTES', () => {
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
   });
   it('guards professor credit pages including the agreed student detail URL', async () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(item => item.path === 'settings');
+    expect(settings?.canActivate).toEqual([cohortProfessorGuard]);
     for (const path of ['ai-consumption/credits', 'ai-consumption/credits/students/:studentId']) {
-      const route = (routeAt(':cohortId').children ?? []).find(item => item.path === path);
-      expect(route?.canActivate).toEqual([cohortProfessorGuard, cohortAiEnabledGuard]);
+      const route = settings?.children?.find(item => item.path === path);
+      expect(route?.canActivate).toEqual([cohortAiEnabledGuard]);
       expect(await route?.loadComponent?.()).toBeDefined();
     }
   });

@@ -96,6 +96,7 @@ describe('CourseAiActivityComponent', () => {
     expect(page.studentLink(ANA)).toEqual([
       '/courses',
       summary.course_cohort_id,
+      'settings',
       'ai-consumption',
       'credits',
       'students',

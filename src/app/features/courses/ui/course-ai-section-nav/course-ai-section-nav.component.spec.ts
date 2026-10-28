@@ -18,8 +18,8 @@ describe('CourseAiSectionNavComponent', () => {
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
     expect(links.map(link => link.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/courses/cohort-1/ai-consumption',
-      '/courses/cohort-1/ai-consumption/credits',
+      '/courses/cohort-1/settings/ai-consumption',
+      '/courses/cohort-1/settings/ai-consumption/credits',
     ]);
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(links[0].getAttribute('aria-current')).toBeNull();
