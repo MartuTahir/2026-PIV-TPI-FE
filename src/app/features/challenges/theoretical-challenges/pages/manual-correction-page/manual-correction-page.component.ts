@@ -249,7 +249,8 @@ interface GroupDeadline {
             {{ 'manualCorrection.retry' | t }}
           </generic-button>
         </generic-empty-state>
-      } @else if (items().length === 0) {
+      } @else if (items().length === 0 && !selectedGroup()) {
+        <!-- Nothing to grade, unless an open challenge just ran out: that one keeps its done notice. -->
         <generic-empty-state
           [title]="'manualCorrection.emptyTitle' | t"
           [description]="'manualCorrection.emptyDescription' | t"
@@ -534,25 +535,25 @@ interface GroupDeadline {
                 [title]="'manualCorrection.focus.doneTitle' | t"
               >
                 <!-- The next challenge with answers waiting, so the professor does not go back to the list. -->
-                @if (nextGroup(); as next) {
+                <div action class="done-actions">
+                  @if (nextGroup(); as next) {
+                    <a
+                      genericButton
+                      variant="primary"
+                      [routerLink]="[]"
+                      [queryParams]="{ content: next.contentId }"
+                    >
+                      {{ 'manualCorrection.focus.nextChallenge' | t: { title: titleOf(next) } }}
+                    </a>
+                  }
                   <a
-                    action
                     genericButton
-                    variant="primary"
-                    [routerLink]="[]"
-                    [queryParams]="{ content: next.contentId }"
+                    [variant]="nextGroup() ? 'secondary' : 'primary'"
+                    [routerLink]="backLink()"
                   >
-                    {{ 'manualCorrection.focus.nextChallenge' | t: { title: titleOf(next) } }}
+                    {{ 'manualCorrection.focus.back' | t }}
                   </a>
-                }
-                <a
-                  action
-                  genericButton
-                  [variant]="nextGroup() ? 'secondary' : 'primary'"
-                  [routerLink]="backLink()"
-                >
-                  {{ 'manualCorrection.focus.back' | t }}
-                </a>
+                </div>
               </generic-empty-state>
             }
           </div>
@@ -788,6 +789,14 @@ interface GroupDeadline {
       .page-actions {
         display: flex;
         align-items: center;
+        gap: var(--space-3);
+      }
+
+      /* The empty state lays its actions inline with no spacing: keep the two links apart. */
+      .done-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
         gap: var(--space-3);
       }
 

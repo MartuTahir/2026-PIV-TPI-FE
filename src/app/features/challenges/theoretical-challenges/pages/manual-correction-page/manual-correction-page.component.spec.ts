@@ -337,6 +337,23 @@ describe('ManualCorrectionPageComponent', () => {
     expect(document.activeElement).toBe(done);
   });
 
+  it('still says the challenge is done when its last answer empties the whole queue', async () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+    );
+    // The service answers the reload with nothing left to grade anywhere.
+    service.reload.mockImplementationOnce(() => pendingValue.set([]));
+
+    const fixture = render('content-1');
+    typeGrade(fixture, '10');
+    click(fixture, 'Asentar nota');
+    await fixture.whenStable();
+
+    expect(text(fixture)).toContain('Corregiste todas las respuestas');
+    expect(text(fixture)).not.toContain('No tenés respuestas para corregir');
+  });
+
   it('HU123: sends the feedback the professor wrote along with the grade', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
@@ -857,6 +874,8 @@ describe('ManualCorrectionPageComponent', () => {
         link.textContent?.includes('Seguir con'),
       );
       expect(next?.getAttribute('href')).toContain('content=content-2');
+      // Both ways out share one spaced row, so they do not render glued together.
+      expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
     });
   });
 
