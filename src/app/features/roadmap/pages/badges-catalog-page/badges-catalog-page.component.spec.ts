@@ -37,7 +37,9 @@ interface BadgesCatalogInternals {
   clearFilters: () => void;
   visibleBadges: Signal<BadgeCatalog[]>;
   originFilter: WritableSignal<'TEACHER' | 'SYSTEM' | ''>;
-  criterionOptions: Signal<{ value: string; badge?: string; description?: string }[]>;
+  rewardOptions: Signal<{ value: string; label: string }[]>;
+  rewardKind: Signal<string | null>;
+  changeReward: (value: string) => void;
   formDirty: Signal<boolean>;
   discardOpen: WritableSignal<boolean>;
   requestClose: () => void;
@@ -45,7 +47,6 @@ interface BadgesCatalogInternals {
   criteria: BadgeCriterion[];
   ruleSentence: Signal<string>;
   previewBadges: Signal<{ label: string; description?: string }[]>;
-  criterionGroups: Signal<{ options: { value: string }[] }[]>;
   submit: (e: Event) => void;
   editing: Signal<BadgeCatalog | null>;
   description: WritableSignal<string>;
@@ -710,13 +711,43 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.visibleBadges().map(b => b.name)).toEqual(['Zeta', 'Primer intento', 'Pionero']);
     });
 
-    it('offers every criterion in the searchable list with its group and what it means', async () => {
+    it('offers only what a teacher can reward: XP, level, streak or finishing a node', async () => {
       const comp = await open([SAMPLE_BADGE]);
 
-      const options = comp.criterionOptions();
+      expect(comp.rewardOptions().map(o => o.value)).toEqual([
+        'MIN_XP',
+        'LEVEL_REACHED',
+        'MAX_STREAK',
+        'NODE',
+      ]);
+    });
 
-      expect(options).toHaveLength(comp.criteria.length);
-      expect(options.every(o => !!o.badge && !!o.description)).toBe(true);
+    it('turns each reward into the type and criterion the backend expects', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      comp.changeReward('MAX_STREAK');
+      expect(comp.type()).toBe('CROSS_CUTTING');
+      expect(comp.criterion()).toBe('MAX_STREAK');
+      expect(comp.rewardKind()).toBe('MAX_STREAK');
+
+      comp.changeReward('NODE');
+      expect(comp.type()).toBe('PER_NODE');
+      expect(comp.criterion()).toBeNull();
+      expect(comp.rewardKind()).toBe('NODE');
+
+      comp.changeReward('ZONE_P90');
+      expect(comp.rewardKind()).toBe('NODE');
+    });
+
+    it('says the unit of the value of each reward', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      comp.changeReward('MIN_XP');
+      expect(comp.valueHint()).toContain('XP');
+      comp.changeReward('LEVEL_REACHED');
+      expect(comp.valueHint()).toContain('Nivel');
+      comp.changeReward('MAX_STREAK');
+      expect(comp.valueHint()).toContain('racha');
     });
 
     it('closes an empty form at once, without asking', async () => {
@@ -827,17 +858,6 @@ describe('BadgesCatalogPageComponent', () => {
       expect(harness.routeNativeElement!.querySelector('.editor-preview')?.textContent).toContain(
         'Se gana al mantener una racha de 7 días seguidos.',
       );
-    });
-
-    it('groups every criterion once, so none is lost from the selector', async () => {
-      const comp = await openForm();
-
-      const grouped = comp
-        .criterionGroups()
-        .flatMap(g => g.options.map(o => o.value))
-        .sort();
-
-      expect(grouped).toEqual([...comp.criteria].sort());
     });
 
     it('closes the form with Escape', async () => {

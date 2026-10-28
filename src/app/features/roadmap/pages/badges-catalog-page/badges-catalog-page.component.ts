@@ -32,7 +32,6 @@ import {
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
-  type GenericSelectGroup,
   GenericSpinner,
   GenericSubtitle,
   GenericTable,
@@ -87,26 +86,13 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
-/** The criteria by what they measure; the order here is the order of the selector. */
-const CRITERION_GROUPS: { labelKey: string; criteria: BadgeCriterion[] }[] = [
-  {
-    labelKey: 'groupProgress',
-    criteria: ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'ZONE_P90'],
-  },
-  {
-    labelKey: 'groupPerformance',
-    criteria: ['SECTION_NO_LIVES_LOST', 'NODE_NO_RETRIES', 'LIFE_RECOVERED'],
-  },
-  {
-    labelKey: 'groupNodes',
-    criteria: [
-      'SPECIFIC_MANDATORY_NODE',
-      'OPTIONAL_NODE_COMPLETED',
-      'FIRST_ON_NODE',
-      'SECTION_IN_ONE_DAY',
-    ],
-  },
-];
+/**
+ * What a teacher can reward when creating a badge, in the order of the selector. The other
+ * criteria already come with the platform (the fixed badges), so creating them again would only
+ * duplicate them; `NODE` is the badge of one node of the roadmap, which the platform cannot bring.
+ */
+const REWARD_KINDS = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'NODE'] as const;
+type RewardKind = (typeof REWARD_KINDS)[number];
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
@@ -460,46 +446,28 @@ export class BadgesCatalogPageComponent {
   protected readonly genericIcons = Object.keys(GENERIC_ICONS);
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
 
-  /** How a badge is earned, in the teacher's words: the backend's CROSS_CUTTING and PER_NODE. */
-  protected readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
+  /** What the badge rewards, in the teacher's words: XP, level, streak or finishing a node. */
+  protected readonly rewardOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.editor.typeGeneral') },
-      { value: 'PER_NODE', label: this.i18n.t('badges.editor.typeNode') },
-    ];
-  });
-
-  /** One line under the type selector saying what the chosen type means. */
-  protected readonly typeHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.type() === 'PER_NODE' ? 'badges.editor.typeNodeHint' : 'badges.editor.typeGeneralHint',
-    );
-  });
-
-  /** Criteria grouped by what they measure, so the 11 of them can be scanned. */
-  protected readonly criterionGroups = computed<GenericSelectGroup[]>(() => {
-    this.i18n.lang();
-    return CRITERION_GROUPS.map(g => ({
-      label: this.i18n.t(`badges.editor.${g.labelKey}`),
-      options: g.criteria.map(c => ({ value: c, label: this.criterionLabel(c) })),
+    return REWARD_KINDS.map(kind => ({
+      value: kind,
+      label: this.i18n.t(`badges.editor.reward.${kind}`),
     }));
   });
 
-  /**
-   * The criteria for the searchable list: the group travels as the chip of each row and what it
-   * means as its second line, and both are searched along with the name.
-   */
-  protected readonly criterionOptions = computed<GenericComboboxOption[]>(() =>
-    this.criterionGroups().flatMap(g =>
-      g.options.map(o => ({
-        value: o.value,
-        label: o.label,
-        badge: g.label,
-        description: this.i18n.t(`badges.rule.${o.value}`, { value: '…', node: '…' }),
-      })),
-    ),
-  );
+  /** The reward chosen, derived from the type and the criterion; null until one is picked. */
+  protected readonly rewardKind = computed<RewardKind | null>(() => {
+    if (this.type() === 'PER_NODE') return 'NODE';
+    const criterion = this.criterion();
+    return REWARD_KINDS.find(kind => kind === criterion) ?? null;
+  });
+
+  /** One line under the selector saying what the chosen reward asks for. */
+  protected readonly rewardHint = computed(() => {
+    this.i18n.lang();
+    const kind = this.rewardKind();
+    return kind ? this.i18n.t(`badges.editor.rewardHint.${kind}`) : '';
+  });
 
   /** Every node of the roadmap for the searchable list; its unit is the chip and is searched too. */
   protected readonly nodeComboOptions = computed<GenericComboboxOption[]>(() =>
@@ -559,13 +527,19 @@ export class BadgesCatalogPageComponent {
     const c = this.criterion();
     return c !== null && CRITERIA_WITH_VALUE.has(c);
   });
-  /**
-   * Hint of the "value" field: it says the unit where a bare number is ambiguous (T-73.6). The
-   * streak is measured in days; the other numeric criteria (XP, level) are counts and need none.
-   */
+  /** Hint of the "value" field: it says the unit, because a bare number is ambiguous (T-73.6). */
   protected readonly valueHint = computed(() => {
     this.i18n.lang();
-    return this.criterion() === 'MAX_STREAK' ? this.i18n.t('badges.catalog.valueStreakDays') : '';
+    switch (this.criterion()) {
+      case 'MIN_XP':
+        return this.i18n.t('badges.catalog.valueXp');
+      case 'LEVEL_REACHED':
+        return this.i18n.t('badges.catalog.valueLevel');
+      case 'MAX_STREAK':
+        return this.i18n.t('badges.catalog.valueStreakDays');
+      default:
+        return '';
+    }
   });
   private readonly needsNodeByCriterion = computed(
     () => this.criterion() === CRITERION_SPECIFIC_NODE,
@@ -756,25 +730,22 @@ export class BadgesCatalogPageComponent {
     this.errorKey.set(null);
   }
 
-  protected toBadgeType(value: string): BadgeType {
-    return value === 'PER_NODE' ? 'PER_NODE' : 'CROSS_CUTTING';
-  }
-
-  protected toCriterion(value: string): BadgeCriterion | null {
-    return this.criteria.find(c => c === value) ?? null;
+  /** Picks what the badge rewards: «node» is a per-node badge, the rest are general criteria. */
+  protected changeReward(value: string): void {
+    const kind = REWARD_KINDS.find(k => k === value);
+    if (!kind) return;
+    if (kind === 'NODE') {
+      this.changeType('PER_NODE');
+      return;
+    }
+    this.changeType('CROSS_CUTTING');
+    this.criterion.set(kind);
   }
 
   /** The value field only accepts positive numbers; anything else counts as empty. */
   protected toPositiveNumber(value: string): number | null {
     const n = Number(value);
     return value.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
-  }
-
-  protected changeCriterion(c: BadgeCriterion | null): void {
-    this.criterion.set(c);
-    this.valueCriterion.set(null);
-    this.nodeId.set(null);
-    this.errorKey.set(null);
   }
 
   protected cancelForm(): void {

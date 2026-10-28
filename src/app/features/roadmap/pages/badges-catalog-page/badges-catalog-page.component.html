@@ -108,45 +108,31 @@
                 } @else {
                   <generic-segmented
                     class="editor-type"
-                    [label]="'badges.editor.typeLabel' | t"
-                    [options]="typeOptions()"
-                    [value]="type()"
-                    (valueChange)="changeType(toBadgeType($event))"
+                    [label]="'badges.editor.rewardLabel' | t"
+                    [options]="rewardOptions()"
+                    [value]="rewardKind() ?? ''"
+                    (valueChange)="changeReward($event)"
                   />
                   <generic-text class="editor-type-hint" [muted]="true">
-                    {{ typeHint() }}
+                    {{ rewardHint() || ('badges.editor.rewardPick' | t) }}
                   </generic-text>
 
-                  @if (type() === 'CROSS_CUTTING') {
+                  @if (needsValue()) {
                     <div class="field-row">
-                      <div class="field">
-                        <generic-combobox
-                          [label]="'badges.catalog.criterion' | t"
-                          [options]="criterionOptions()"
-                          [searchable]="true"
-                          [searchPlaceholder]="'badges.catalog.pickCriterion' | t"
-                          [emptyLabel]="'badges.editor.noMatches' | t"
-                          [value]="criterion() ?? ''"
-                          (valueChange)="changeCriterion(toCriterion($event))"
-                        />
-                        @if (ruleSentence()) {
-                          <generic-text class="field-hint" [muted]="true">
-                            {{ ruleSentence() }}
-                          </generic-text>
-                        }
-                      </div>
-
-                      @if (needsValue()) {
-                        <generic-input
-                          class="field field-input-number tabular"
-                          type="number"
-                          name="valor"
-                          [min]="1"
-                          [label]="'badges.catalog.value' | t"
-                          [hint]="valueHint()"
-                          [value]="valueCriterion()?.toString() ?? ''"
-                          (valueChange)="valueCriterion.set(toPositiveNumber($event))"
-                        />
+                      <generic-input
+                        class="field field-input-number tabular"
+                        type="number"
+                        name="valor"
+                        [min]="1"
+                        [label]="'badges.catalog.value' | t"
+                        [hint]="valueHint()"
+                        [value]="valueCriterion()?.toString() ?? ''"
+                        (valueChange)="valueCriterion.set(toPositiveNumber($event))"
+                      />
+                      @if (ruleSentence()) {
+                        <generic-text class="field-hint" [muted]="true">
+                          {{ ruleSentence() }}
+                        </generic-text>
                       }
                     </div>
                   }
