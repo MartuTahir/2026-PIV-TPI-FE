@@ -54,7 +54,7 @@ describe('CohortStudentPanelComponent', () => {
   it('opens the backpack of this course and the badges of this course', () => {
     const [backpack, badges] = links();
 
-    expect(backpack.getAttribute('href')).toBe('/accounting/inventory?course=cohort-1');
+    expect(backpack.getAttribute('href')).toBe('/courses/cohort-1/market/inventory/equipment');
     expect(badges.getAttribute('href')).toBe('/roadmap/badges/cohort-1');
   });
 

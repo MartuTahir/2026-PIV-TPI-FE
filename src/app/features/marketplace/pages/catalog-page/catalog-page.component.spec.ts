@@ -354,6 +354,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         '/courses/COURSE_PROG4_2026/market/auctions',
         '/courses/COURSE_PROG4_2026/market/goals',
         '/courses/COURSE_PROG4_2026/market/chests',
+        '/courses/COURSE_PROG4_2026/market/inventory',
       ]);
     });
   });

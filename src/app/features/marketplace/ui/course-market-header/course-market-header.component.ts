@@ -111,7 +111,11 @@ export class CourseMarketHeaderComponent {
     { initialValue: this.router.url },
   );
   readonly visibleSections = computed(() =>
-    this.sections.filter(section => !['orders', 'inventory'].includes(section.path)),
+    // "Mi inventario" (NAV-12) is the student's own Economía: only shown with showInventory.
+    this.sections.filter(
+      section =>
+        section.path !== 'orders' && (section.path !== 'inventory' || this.showInventory()),
+    ),
   );
   readonly displayName = computed(() => {
     this.i18n.lang();

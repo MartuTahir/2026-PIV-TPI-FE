@@ -29,6 +29,7 @@ import {
   MANAGE_COURSE_ROUTES,
   MARKETPLACE_ROUTES,
   STUDENT_COURSE_ROUTES,
+  courseInventoryMatcher,
 } from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
@@ -381,7 +382,6 @@ describe('MARKETPLACE_ROUTES · student course market (NAV-11)', () => {
     ['/marketplace/course/c-1/catalog', '/courses/c-1/market/catalog', 'catalog'],
     ['/marketplace/course/c-1/offers/7', '/courses/c-1/market/offers/7', 'offers/:offerId'],
     ['/marketplace/course/c-1/orders', '/courses/c-1/market/orders', 'orders'],
-    ['/marketplace/course/c-1/inventory', '/courses/c-1/market/inventory', 'inventory'],
     ['/marketplace/course/c-1/auctions', '/courses/c-1/market/auctions', 'auctions'],
     ['/marketplace/course/c-1/goals', '/courses/c-1/market/goals', 'goals'],
     ['/marketplace/course/c-1/goals/42', '/courses/c-1/market/goals/42', 'goals/:goalId'],
@@ -396,6 +396,29 @@ describe('MARKETPLACE_ROUTES · student course market (NAV-11)', () => {
     expect(market?.data['courseId']).toBe('c-1');
     expect(market?.firstChild?.routeConfig?.path).toBe(path);
     expect(market?.routeConfig?.canActivate).toBeUndefined();
+  });
+
+  it.each([
+    ['/courses/c-1/market/inventory', null],
+    ['/courses/c-1/market/inventory/equipment', 'inventory'],
+    ['/courses/c-1/market/inventory/movements', 'movements'],
+  ])('opens "Mi inventario" at %s with the Economía view %s', async (url, view) => {
+    const router = setup(['STUDENT'], student);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    expect(router.url).toBe(url);
+    const page = router.routerState.snapshot.root.firstChild?.firstChild?.firstChild;
+    expect(page?.routeConfig?.matcher).toBe(courseInventoryMatcher);
+    expect(page?.paramMap.get('view')).toBe(view);
+  });
+
+  it('redirects the old /marketplace/course/c-1/inventory to "Mi inventario"', async () => {
+    const router = setup(['STUDENT'], student);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/course/c-1/inventory');
+
+    expect(router.url).toBe('/courses/c-1/market/inventory');
   });
 
   it('keeps the professor on the management market at the same path', async () => {

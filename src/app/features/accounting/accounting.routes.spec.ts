@@ -1,8 +1,14 @@
-import { UrlSegment } from '@angular/router';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, UrlSegment, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { describe, expect, it } from 'vitest';
 
-import { accountingViewMatcher } from './accounting.routes';
+import { ACCOUNTING_ROUTES, accountingViewMatcher } from './accounting.routes';
+
+@Component({ template: '' })
+class Blank {}
 
 const segments = (...paths: string[]): UrlSegment[] => paths.map(path => new UrlSegment(path, {}));
 
@@ -21,5 +27,40 @@ describe('accountingViewMatcher', () => {
   it('leaves any other path to the rest of the router', () => {
     expect(accountingViewMatcher(segments('wallet'))).toBeNull();
     expect(accountingViewMatcher(segments('inventory', 'extra'))).toBeNull();
+  });
+});
+
+describe('ACCOUNTING_ROUTES · NAV-12 redirect into the course market', () => {
+  async function landAt(url: string): Promise<string> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'accounting',
+            children: ACCOUNTING_ROUTES.map(route => ({ ...route, component: Blank })),
+          },
+          { path: 'courses/:id/market/inventory', component: Blank },
+          { path: 'courses/:id/market/inventory/:view', component: Blank },
+        ]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    return TestBed.inject(Router).url;
+  }
+
+  it.each([
+    ['/accounting?course=c-1', '/courses/c-1/market/inventory'],
+    ['/accounting/inventory?course=c-1', '/courses/c-1/market/inventory/equipment'],
+    [
+      '/accounting/movements?course=c-1&scope=auctions',
+      '/courses/c-1/market/inventory/movements?scope=auctions',
+    ],
+  ])('sends %s to %s', async (from, to) => {
+    expect(await landAt(from)).toBe(to);
+  });
+
+  it('keeps the global hub when the link names no course', async () => {
+    expect(await landAt('/accounting/inventory')).toBe('/accounting/inventory');
   });
 });

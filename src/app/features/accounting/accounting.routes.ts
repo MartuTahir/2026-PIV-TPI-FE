@@ -1,4 +1,5 @@
-import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
 import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
@@ -23,10 +24,33 @@ export function accountingViewMatcher(segments: UrlSegment[]): UrlMatchResult | 
     : null;
 }
 
+/** Sub-path of "Mi inventario" in the course market for each view of `/accounting`. */
+const COURSE_INVENTORY_PATHS: Record<string, string[]> = {
+  inventory: ['equipment'],
+  movements: ['movements'],
+};
+
+/**
+ * NAV-12: Economía lives in each course market ("Mi inventario"). A link that names its course
+ * (`?course=`) lands there; without one, the page stays the global hub with its course picker.
+ */
+const toCourseInventory: CanActivateFn = route => {
+  const { course, ...queryParams } = route.queryParams as Record<string, string>;
+  if (!course) return true;
+  const sub = COURSE_INVENTORY_PATHS[route.paramMap.get('view') ?? ''] ?? [];
+  return inject(Router).createUrlTree(['/courses', course, 'market', 'inventory', ...sub], {
+    queryParams,
+  });
+};
+
 /**
  * `/accounting` is the wallet of Economía, `/accounting/movements` the full list of its movements
  * (`?scope=auctions` for the auctions only) and `/accounting/inventory` its inventory.
  */
 export const ACCOUNTING_ROUTES: Routes = [
-  { matcher: accountingViewMatcher, component: AccountingPageComponent },
+  {
+    matcher: accountingViewMatcher,
+    canActivate: [toCourseInventory],
+    component: AccountingPageComponent,
+  },
 ];

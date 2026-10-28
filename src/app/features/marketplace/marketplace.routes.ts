@@ -176,6 +176,20 @@ export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) 
   };
 };
 
+/** Economía view of each `inventory` sub-path; the `view` the accounting page reads. */
+const INVENTORY_VIEWS: Record<string, string> = { equipment: 'inventory', movements: 'movements' };
+
+/**
+ * Matches "Mi inventario" (`inventory`) and its `equipment` and `movements` views with one route,
+ * like `accountingViewMatcher`, so switching views keeps the page and what it loaded.
+ */
+export const courseInventoryMatcher: UrlMatcher = (segments: UrlSegment[]) => {
+  if (segments[0]?.path !== 'inventory' || segments.length > 2) return null;
+  if (segments.length === 1) return { consumed: segments };
+  const view = INVENTORY_VIEWS[segments[1].path];
+  return view ? { consumed: segments, posParams: { view: new UrlSegment(view, {}) } } : null;
+};
+
 /** The student routes of one course's market, embedded at `/courses/:cohortId/market`. */
 export const STUDENT_COURSE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', component: MarketDashboardPageComponent },
@@ -186,7 +200,7 @@ export const STUDENT_COURSE_ROUTES: Routes = [
     component: OfferDetailPageComponent,
   },
   { path: 'orders', component: StudentOrdersPageComponent },
-  { path: 'inventory', component: CourseInventoryPageComponent },
+  { matcher: courseInventoryMatcher, component: CourseInventoryPageComponent },
   {
     path: 'auctions',
     title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),

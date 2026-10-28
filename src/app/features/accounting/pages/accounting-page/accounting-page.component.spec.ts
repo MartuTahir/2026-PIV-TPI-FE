@@ -158,7 +158,13 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
-      provideRouter([{ path: 'accounting', children: ACCOUNTING_ROUTES }]),
+      // The page itself, without the NAV-12 redirect into the course market (accounting.routes.spec).
+      provideRouter([
+        {
+          path: 'accounting',
+          children: ACCOUNTING_ROUTES.map(route => ({ ...route, canActivate: [] })),
+        },
+      ]),
       {
         provide: CourseAccountingService,
         useValue: {

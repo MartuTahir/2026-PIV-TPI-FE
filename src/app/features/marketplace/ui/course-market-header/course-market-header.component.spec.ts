@@ -228,6 +228,7 @@ describe('CourseMarketHeaderComponent', () => {
         'Subastas',
         'Metas colaborativas',
         'Cofres',
+        'Mi inventario',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
         '/courses/c-1/market',
@@ -235,6 +236,7 @@ describe('CourseMarketHeaderComponent', () => {
         '/courses/c-1/market/auctions',
         '/courses/c-1/market/goals',
         '/courses/c-1/market/chests',
+        '/courses/c-1/market/inventory',
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
@@ -249,6 +251,7 @@ describe('CourseMarketHeaderComponent', () => {
         'page',
         null,
         null,
+        null,
       ]);
     });
 
@@ -257,6 +260,7 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
         'page',
+        null,
         null,
         null,
         null,
@@ -270,16 +274,20 @@ describe('CourseMarketHeaderComponent', () => {
       expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
     });
 
-    it.each([true, false])(
-      'never renders the orders or inventory tabs (showInventory=%s)',
-      async showInventory => {
+    it.each([
+      [true, 6],
+      [false, 5],
+    ])(
+      'never renders the orders tab, and "Mi inventario" only with showInventory=%s',
+      async (showInventory, count) => {
         await render('Programación IV');
         fixture.componentRef.setInput('showInventory', showInventory);
         fixture.detectChanges();
 
         const hrefs = tabs().map(a => a.getAttribute('href') ?? '');
-        expect(hrefs.length).toBe(5);
-        expect(hrefs.filter(href => /\/(orders|inventory)$/.test(href))).toEqual([]);
+        expect(hrefs.length).toBe(count);
+        expect(hrefs.filter(href => href.endsWith('/orders'))).toEqual([]);
+        expect(hrefs.some(href => href.endsWith('/inventory'))).toBe(showInventory);
       },
     );
   });
