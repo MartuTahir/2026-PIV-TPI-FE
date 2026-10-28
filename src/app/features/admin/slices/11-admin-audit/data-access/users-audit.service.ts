@@ -109,15 +109,21 @@ export class UsersAuditService {
    * @param text what the ADMIN typed
    */
   searchPeople(text: string): Observable<AuditPerson[]> {
+    const wanted = text.trim();
     return this.httpService
-      .get<{ items?: DirectoryItem[] | null }>(API.users, {
-        params: { q: text.trim(), page: 0, size: PEOPLE_SEARCH_SIZE },
+      .get<{ items?: DirectoryItem[] | null } | DirectoryItem[]>(API.users, {
+        params: { q: wanted, page: 0, size: PEOPLE_SEARCH_SIZE },
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(page =>
-          (page.items ?? [])
+        // An older users-service ignores q/page/size and answers the whole active directory as a
+        // plain array: the same match (names, email, file number, any case) is applied here.
+        map(body => (Array.isArray(body) ? body : (body.items ?? []))),
+        map(items =>
+          items
             .filter((item): item is DirectoryItem & { id: string } => typeof item.id === 'string')
+            .filter(item => matchesPerson(item, wanted))
+            .slice(0, PEOPLE_SEARCH_SIZE)
             .map(item => ({
               id: item.id,
               name: `${item.firstNames ?? ''} ${item.lastNames ?? ''}`.trim(),
@@ -188,6 +194,14 @@ export function buildUsersAuditParams(query: UserAuditQuery): UsersAuditParams {
     params.to = new Date(new Date(to).getTime() + ONE_MINUTE_MS).toISOString();
   }
   return params;
+}
+
+/** Whether an account matches a search: its names, email or file number contain the text. */
+function matchesPerson(item: DirectoryItem, text: string): boolean {
+  const wanted = text.toLocaleLowerCase();
+  return [`${item.firstNames ?? ''} ${item.lastNames ?? ''}`, item.email, item.legajo].some(field =>
+    (field ?? '').toLocaleLowerCase().includes(wanted),
+  );
 }
 
 function context(): HttpContext {

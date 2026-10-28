@@ -198,6 +198,46 @@ describe('UsersAuditService', () => {
   });
 });
 
+describe('UsersAuditService people search against an older users-service', () => {
+  it('searchPeople_legacyArrayAnswer_isFilteredHereByNameEmailOrFileNumber', async () => {
+    // GIVEN a users-service that ignores q/page/size and answers the whole active directory
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const service = TestBed.inject(UsersAuditService);
+    const http = TestBed.inject(HttpTestingController);
+    const person = (
+      id: string,
+      first: string,
+      email: string,
+      legajo: string | null,
+    ): Record<string, unknown> => ({
+      id,
+      first_names: first,
+      last_names: 'Demo',
+      email,
+      legajo,
+    });
+
+    // WHEN
+    const people = firstValueFrom(service.searchPeople('ADMIN'));
+    http
+      .expectOne(candidate => candidate.url === API.users)
+      .flush([
+        person('1', 'Admin 3', 'admin3@utn.edu.ar', null),
+        person('2', 'Profesor 1', 'profe@utn.edu.ar', '51234'),
+        person('3', 'Ana', 'ana.admin@utn.edu.ar', null),
+      ]);
+
+    // THEN case-insensitive, over the same fields the backend search reads
+    expect((await people).map(found => found.id)).toEqual(['1', '3']);
+    http.verify();
+  });
+});
+
 describe('buildUsersAuditParams with people', () => {
   it('responsibleAndAccount_travelAsActorAndEntityId', () => {
     // GIVEN / WHEN
