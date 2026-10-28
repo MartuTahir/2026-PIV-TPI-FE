@@ -130,6 +130,10 @@ function draftEntryOf(raw: unknown): PlanPromptEntry | null {
   return {
     planVersionId: '',
     itemId: text(raw['itemId']),
+    editableInstructions:
+      typeof raw['editableInstructions'] === 'string' ? raw['editableInstructions'] : undefined,
+    defaultInstructions:
+      typeof raw['defaultInstructions'] === 'string' ? raw['defaultInstructions'] : undefined,
     prompt: {
       rubricVersionId: '',
       promptTemplateVersion: '',
