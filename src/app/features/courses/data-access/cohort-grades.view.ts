@@ -17,6 +17,7 @@ import {
   GradebookSnapshot,
   GradebookStudent,
 } from './cohort-grades.models';
+import { neutralizeCsvFormula } from '../../../core/utils/csv-formula';
 
 /** Trimmed text, or null when it is missing or blank. */
 const nonBlank = (value: string | null | undefined): string | null => {
@@ -271,16 +272,20 @@ export interface GradebookCsvLabels {
 }
 
 /**
- * One CSV field, quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
+ * One CSV field: a text a spreadsheet would run as a formula opens as plain text (CSV injection),
+ * and the field is quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
  * or a line break, so a name such as "Doe, Jane" stays in a single cell.
  */
-const csvField = (value: string, delimiter: string): string =>
-  value.includes(delimiter) || /["\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+const csvField = (value: string, delimiter: string): string => {
+  const safe = neutralizeCsvFormula(value);
+  return safe.includes(delimiter) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
- * spreadsheets read the accents as UTF-8.
+ * spreadsheets read the accents as UTF-8, and neutralizes any cell a spreadsheet would run as a
+ * formula, challenge titles included (CSV injection).
  */
 export function gradebookCsv(
   columns: GradebookColumn[],

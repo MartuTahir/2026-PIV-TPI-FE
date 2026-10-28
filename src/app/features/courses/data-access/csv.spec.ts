@@ -30,4 +30,31 @@ describe('csv', () => {
   it('quotes the fields of every row, header included', () => {
     expect(csvDocument([['a;b'], ['c"d']]).slice(1)).toBe('"a;b"\r\n"c""d"\r\n');
   });
+
+  it('neutralizes a field a spreadsheet would run as a formula', () => {
+    expect(csvField('=1+1')).toBe("'=1+1");
+    expect(csvField('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)");
+    expect(csvField('+54 9 351')).toBe("'+54 9 351");
+  });
+
+  it('neutralizes first and then quotes a formula that holds a quote or the separator', () => {
+    expect(csvField('=HYPERLINK("http://x","click")')).toBe(
+      '"\'=HYPERLINK(""http://x"",""click"")"',
+    );
+    expect(csvField('=A1;B1')).toBe('"\'=A1;B1"');
+  });
+
+  it('neutralizes a field that starts with a tab or a carriage return', () => {
+    expect(csvField('\tcmd')).toBe("'\tcmd");
+    expect(csvField('\rcmd')).toBe('"\'\rcmd"');
+  });
+
+  it('leaves a sign or an at sign in the middle of a field untouched', () => {
+    expect(csvField('ana@utn.edu.ar')).toBe('ana@utn.edu.ar');
+    expect(csvField('TP 2 - Recursión')).toBe('TP 2 - Recursión');
+  });
+
+  it('neutralizes the formulas of every row of a file, header included', () => {
+    expect(csvDocument([['=cmd'], ['-2+3']]).slice(1)).toBe("'=cmd\r\n'-2+3\r\n");
+  });
 });
