@@ -26359,6 +26359,10 @@
       "tabWrite": "Write",
       "tabPreview": "Preview",
       "tabsAriaLabel": "Content editor",
+      "backToThread": "Back to the post",
+      "editNotAllowed": "You cannot edit this post. It may be closed or deleted, or belong to someone else.",
+      "lockedHint": "The type and the forum of a post cannot be changed while editing it.",
+      "bodyLockedHint": "Only the author or the teaching staff can change the text. You can edit the title and the tags.",
       "toolbar": {
         "label": "Text formatting",
         "bold": "Bold (Ctrl+B)",

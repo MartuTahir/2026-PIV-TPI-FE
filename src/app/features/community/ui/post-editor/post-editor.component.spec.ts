@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Forum } from '../../data-access/community.models';
+import { Forum, PostDetail } from '../../data-access/community.models';
 import { PostEditorComponent, SubmitPostEvent } from './post-editor.component';
 
 describe('PostEditorComponent', () => {
@@ -627,6 +627,189 @@ describe('PostEditorComponent', () => {
       component.activeTab.set('preview');
       fixture.detectChanges();
       expect(host().querySelector('[role="toolbar"]')).toBeNull();
+    });
+  });
+
+  describe('edit mode', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const loadedPost = (patch: Partial<PostDetail> = {}): PostDetail =>
+      ({
+        id: 'p-1',
+        cohortId: 'c-1',
+        forumId: 'f-2',
+        authorUserId: 'u-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: 'How does the loader work?',
+        contentMarkdown: 'Original **body**',
+        status: 'OPEN',
+        tags: [{ name: 'angular' }, { name: 'signals' }],
+        attachments: [],
+        ...patch,
+      }) as unknown as PostDetail;
+
+    const edit = (post: PostDetail = loadedPost(), inputs: Record<string, unknown> = {}): void => {
+      fixture.componentRef.setInput('post', post);
+      for (const [name, value] of Object.entries(inputs))
+        fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+
+    const submitForm = (): void => {
+      host()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    it('preloads title, body, tags and forum from the post', () => {
+      edit();
+
+      expect(component.title()).toBe('How does the loader work?');
+      expect(component.content()).toBe('Original **body**');
+      expect(component.tags()).toEqual(['angular', 'signals']);
+      expect(component.forumId()).toBe('f-2');
+      expect(component.isEditMode()).toBe(true);
+      expect(host().querySelector('generic-title')?.textContent).toContain('Editar publicación');
+    });
+
+    it('does not let the person change forum, type or challenge, nor attach files', () => {
+      edit(loadedPost({ postType: 'CHALLENGE_RESOLUTION', challengeId: 'chal-1' }));
+
+      expect(component.selectedType()).toBe('CHALLENGE_RESOLUTION');
+      for (const control of host().querySelectorAll<HTMLButtonElement>('generic-segmented button'))
+        expect(control.disabled).toBe(true);
+      expect(host().querySelectorAll('generic-select')).toHaveLength(1);
+      expect(host().textContent).not.toContain('chal-1');
+      expect(host().querySelector('app-post-attachment-upload')).toBeNull();
+      const forum = host().querySelector<HTMLElement>('generic-select');
+      expect(forum?.querySelector('select, button')?.hasAttribute('disabled')).toBe(true);
+    });
+
+    it('keeps the forum of the post even when it is archived', () => {
+      fixture.componentRef.setInput('forums', [
+        mockForums[0],
+        { ...mockForums[1], isArchived: true },
+      ]);
+      edit();
+
+      expect(component.forumId()).toBe('f-2');
+      expect(component.forumOptions().map(o => o.value)).toContain('f-2');
+    });
+
+    it('asks for an edit reason only to someone who is not the author', () => {
+      edit();
+      expect(host().textContent).not.toContain('Motivo de la edición');
+
+      fixture.componentRef.setInput('reasonRequired', true);
+      fixture.detectChanges();
+      expect(host().textContent).toContain('Motivo de la edición');
+
+      component.edit('title', 'A new and longer title');
+      submitForm();
+      expect(component.reasonError()).toBe('El motivo es obligatorio al editar contenido ajeno.');
+    });
+
+    it('rejects a reason above 500 characters', () => {
+      edit(loadedPost(), { reasonRequired: true });
+      component.reason.set('x'.repeat(501));
+      component.edit('title', 'A new and longer title');
+      submitForm();
+
+      expect(component.reasonError()).toBe('El motivo no puede superar los 500 caracteres.');
+    });
+
+    it('makes the body read-only for someone who may not edit it', () => {
+      const updated = vi.fn();
+      component.updated.subscribe(updated);
+      edit(loadedPost({ contentMarkdown: null }), { canEditBody: false, reasonRequired: true });
+
+      expect(host().querySelector<HTMLTextAreaElement>('generic-textarea textarea')?.disabled).toBe(
+        true,
+      );
+      for (const button of host().querySelectorAll<HTMLButtonElement>('[role="toolbar"] button'))
+        expect(button.disabled).toBe(true);
+
+      component.edit('title', 'A new and longer title');
+      component.reason.set('Fixed the title');
+      submitForm();
+
+      expect(updated).toHaveBeenCalledWith({
+        title: 'A new and longer title',
+        tags: ['angular', 'signals'],
+        reason: 'Fixed the title',
+      });
+    });
+
+    it('is dirty only when it differs from the loaded post', () => {
+      const dirty: boolean[] = [];
+      component.dirtyChanged.subscribe(value => dirty.push(value));
+      edit();
+      expect(dirty.at(-1)).toBe(false);
+
+      component.edit('title', 'Another title that is long');
+      fixture.detectChanges();
+      expect(dirty.at(-1)).toBe(true);
+
+      component.edit('title', 'How does the loader work?');
+      fixture.detectChanges();
+      expect(dirty.at(-1)).toBe(false);
+
+      component.onTagsChange(['signals', 'angular']);
+      fixture.detectChanges();
+      expect(dirty.at(-1)).toBe(false);
+
+      component.onTagsChange(['angular']);
+      fixture.detectChanges();
+      expect(dirty.at(-1)).toBe(true);
+    });
+
+    it('emits the PATCH payload with the body only when it changed', () => {
+      const updated = vi.fn();
+      const submitted = vi.fn();
+      component.updated.subscribe(updated);
+      component.submitted.subscribe(submitted);
+      edit();
+
+      component.edit('title', 'A new and longer title');
+      submitForm();
+      expect(updated).toHaveBeenLastCalledWith({
+        title: 'A new and longer title',
+        tags: ['angular', 'signals'],
+      });
+
+      component.edit('contentMarkdown', 'Brand new body');
+      submitForm();
+      expect(updated).toHaveBeenLastCalledWith({
+        title: 'A new and longer title',
+        tags: ['angular', 'signals'],
+        contentMarkdown: 'Brand new body',
+      });
+      expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('does not submit an invalid edit', () => {
+      const updated = vi.fn();
+      component.updated.subscribe(updated);
+      edit();
+      component.edit('title', 'short');
+      submitForm();
+
+      expect(updated).not.toHaveBeenCalled();
+      expect(component.errorsList().length).toBeGreaterThan(0);
+    });
+
+    it('disables the save button until something changes', () => {
+      edit();
+      const save = (): HTMLButtonElement =>
+        host().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      expect(save().disabled).toBe(true);
+
+      component.edit('title', 'A new and longer title');
+      fixture.detectChanges();
+      expect(save().disabled).toBe(false);
+      expect(save().textContent).toContain('Guardar cambios');
     });
   });
 });

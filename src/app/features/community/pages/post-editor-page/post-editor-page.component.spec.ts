@@ -2,10 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -16,10 +18,16 @@ import {
 } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
-import { CohortChallenge, CohortMe, Forum, PostResponse } from '../../data-access/community.models';
+import {
+  CohortChallenge,
+  CohortMe,
+  Forum,
+  PostDetail,
+  PostResponse,
+} from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
+import { PostEditorComponent, SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from './post-editor-page.component';
 
 describe('PostEditorPageComponent', () => {
@@ -848,5 +856,250 @@ describe('PostEditorPageComponent', () => {
     fixture.detectChanges();
     expect(component.dirty()).toBe(false);
     expect(component.canLeave()).toBe(true);
+  });
+
+  describe('edit mode', () => {
+    const THREAD = ['/courses', 'cohort-100', 'community', 'posts', 'post-1'];
+    let getPostThread: ReturnType<typeof vi.fn>;
+    let updatePost: ReturnType<typeof vi.fn>;
+
+    const detail = (patch: Partial<PostDetail> = {}): PostDetail =>
+      ({
+        id: 'post-1',
+        cohortId: 'cohort-100',
+        forumId: 'f-1',
+        authorUserId: 'u-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: 'Pregunta sobre grafos',
+        contentMarkdown: 'Explicación detallada...',
+        status: 'OPEN',
+        isDeleted: false,
+        tags: [{ id: 1, name: 'grafos', slug: 'grafos' }],
+        attachments: [],
+        comments: [],
+        answers: [],
+        ...patch,
+      }) as unknown as PostDetail;
+
+    const open = async (
+      post: PostDetail | Observable<PostDetail> = detail(),
+      role: CohortMe['cohortRole'] = 'STUDENT',
+      me: Partial<CohortMe> = {},
+      settle = true,
+    ): Promise<PostEditorPageComponent> => {
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: role, ...me },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      getPostThread = vi.fn().mockReturnValue('pipe' in post ? post : of(post));
+      updatePost = vi.fn().mockReturnValue(of(detail()));
+      Object.assign(communityServiceMock, { getPostThread, updatePost });
+      activatedRouteMock.snapshot.paramMap.get = vi
+        .fn()
+        .mockImplementation((key: string) => (key === 'postId' ? 'post-1' : null));
+      fixture = TestBed.createComponent(PostEditorPageComponent);
+      fixture.detectChanges();
+      if (settle) await fixture.whenStable();
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      return component;
+    };
+
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const editor = (): PostEditorComponent | undefined =>
+      fixture.debugElement.query(By.directive(PostEditorComponent))?.componentInstance as
+        PostEditorComponent | undefined;
+
+    it('loads the post of the route and opens the editor with its values', async () => {
+      await open();
+
+      expect(getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(editor()?.title()).toBe('Pregunta sobre grafos');
+      expect(editor()?.isEditMode()).toBe(true);
+      expect(root().textContent).toContain('Volver a la publicación');
+    });
+
+    it('does not ask for challenges nor attempts, which only a new post needs', async () => {
+      cohortChallengesMock.list.mockClear();
+      await open();
+
+      expect(cohortChallengesMock.list).not.toHaveBeenCalled();
+    });
+
+    it('shows the loading state while the post arrives', async () => {
+      const pending = new Subject<PostDetail>();
+      await open(pending, 'STUDENT', {}, false);
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-page-loading')).not.toBeNull();
+    });
+
+    it('explains a failed load and retries it', async () => {
+      await open(throwError(() => createApiError(500, 'internal-error')));
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('app-error-state')).not.toBeNull();
+      getPostThread.mockClear();
+      getPostThread.mockReturnValue(of(detail()));
+      component.retryPost();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(getPostThread).toHaveBeenCalledOnce();
+      expect(editor()).toBeDefined();
+    });
+
+    it.each([
+      ['a student who is not the author', detail({ authorUserId: 'u-99' }), 'STUDENT'],
+      ['a locked post, even for its author', detail({ status: 'LOCKED' }), 'STUDENT'],
+      ['a deleted post', detail({ isDeleted: true }), 'PROFESSOR'],
+    ] as const)('does not open the editor for %s', async (_name, post, role) => {
+      await open(post, role);
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'No podés editar esta publicación',
+      );
+    });
+
+    it('says the community is read only instead', async () => {
+      await open(detail(), 'STUDENT', { isReadOnly: true });
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'solo lectura',
+      );
+    });
+
+    it('lets staff edit a post of someone else, asking for a reason', async () => {
+      await open(detail({ authorUserId: 'u-99' }), 'PROFESSOR');
+
+      expect(editor()).toBeDefined();
+      expect(editor()?.reasonRequired()).toBe(true);
+      expect(editor()?.canEditBody()).toBe(true);
+    });
+
+    it('lets a moderator who only edits titles and tags change them but not the text', async () => {
+      store.applyCohortData({
+        me: {
+          ...mockMe,
+          permissions: { ...mockMe.permissions, canEditTagsAndTitles: true },
+        },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      getPostThread = vi.fn().mockReturnValue(of(detail({ authorUserId: 'u-99' })));
+      Object.assign(communityServiceMock, { getPostThread, updatePost: vi.fn() });
+      activatedRouteMock.snapshot.paramMap.get = vi
+        .fn()
+        .mockImplementation((key: string) => (key === 'postId' ? 'post-1' : null));
+      fixture = TestBed.createComponent(PostEditorPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(editor()?.canEditBody()).toBe(false);
+      expect(editor()?.reasonRequired()).toBe(true);
+    });
+
+    it('lets the author edit without a reason and goes back to the thread', async () => {
+      await open();
+      expect(editor()?.reasonRequired()).toBe(false);
+
+      const form = editor()!;
+      form.edit('title', 'Pregunta sobre grafos dirigidos');
+      fixture.detectChanges();
+      root()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(updatePost).toHaveBeenCalledWith('post-1', {
+        title: 'Pregunta sobre grafos dirigidos',
+        tags: ['grafos'],
+      });
+      expect(toastMock.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+      expect(routerMock.navigate).toHaveBeenCalledWith(THREAD);
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('stays on the editor with a message when the save fails', async () => {
+      await open();
+      updatePost.mockReturnValue(throwError(() => createApiError(409, 'conflict')));
+      component.onUpdate({ title: 'Pregunta sobre grafos dirigidos' });
+
+      expect(routerMock.navigate).not.toHaveBeenCalled();
+      expect(component.loading()).toBe(false);
+      expect(component.serverError()).toBe('Esta publicación está bloqueada.');
+    });
+
+    it.each([
+      [createApiError(409, 'community-read-only'), 'community.thread.errors.readOnly'],
+      [createApiError(409, 'conflict'), 'community.thread.errors.locked'],
+      [createApiError(403, 'access-denied'), 'community.thread.errors.accessDenied'],
+      [createApiError(500, 'internal-error'), 'community.thread.edit.error'],
+    ])('maps %# to its own message', async (error, key) => {
+      await open();
+      updatePost.mockReturnValue(throwError(() => error));
+      component.onUpdate({ title: 'Otro título más largo' });
+
+      const expected = TestBed.inject(I18nPort).t(key);
+      expect(component.serverError()).toBe(expected);
+      expect(expected).not.toBe(key);
+    });
+
+    it('marks the fields the backend rejected on a validation error', async () => {
+      await open();
+      const rejection = new ApiError(
+        {
+          type: 'https://api.tpi.com/errors/validation',
+          title: 'Validation',
+          status: 422,
+          detail: 'detail',
+          instance: '/community',
+          requestId: 'req-1',
+          errors: [{ field: 'title', code: 'TOO_SHORT' }],
+        } as never,
+        'validation',
+      );
+      updatePost.mockReturnValue(throwError(() => rejection));
+      component.onUpdate({ title: 'corto' });
+
+      expect(component.fieldErrors().title).toBeDefined();
+      expect(component.serverError()).toBe('Revisá los datos ingresados en la edición.');
+    });
+
+    it('does not send twice while a save is running', async () => {
+      await open();
+      updatePost.mockReturnValue(new Subject());
+      component.onUpdate({ title: 'Otro título más largo' });
+      component.onUpdate({ title: 'Otro título más largo' });
+
+      expect(updatePost).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the thread when the person cancels', async () => {
+      await open();
+      component.onCancel();
+
+      expect(routerMock.navigate).toHaveBeenCalledWith(THREAD);
+    });
+
+    it('asks before leaving with unsaved changes and not otherwise', async () => {
+      await open();
+      expect(component.canLeave()).toBe(true);
+
+      editor()!.edit('title', 'Pregunta sobre grafos dirigidos');
+      fixture.detectChanges();
+      const decision = component.canLeave();
+      expect(component.confirmLeave()).toBe(true);
+      component.resolveLeave(true);
+      await expect(decision).resolves.toBe(true);
+    });
+
+    it('keeps creating posts as before', () => {
+      expect(component.isEditMode).toBe(false);
+    });
   });
 });

@@ -26359,6 +26359,10 @@
       "tabWrite": "Escribir",
       "tabPreview": "Vista previa",
       "tabsAriaLabel": "Editor de contenido",
+      "backToThread": "Volver a la publicación",
+      "editNotAllowed": "No podés editar esta publicación. Puede estar cerrada o eliminada, o ser de otra persona.",
+      "lockedHint": "El tipo y el foro de una publicación no se pueden cambiar al editarla.",
+      "bodyLockedHint": "Solo el autor o el equipo docente pueden cambiar el texto. Podés editar el título y las etiquetas.",
       "toolbar": {
         "label": "Formato del texto",
         "bold": "Negrita (Ctrl+B)",
