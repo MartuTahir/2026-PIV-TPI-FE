@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -48,11 +49,10 @@ export const formatRemaining = (ms: number): string => {
  */
 @Component({
   selector: 'app-attempt-timer',
-  imports: [TPipe, GenericBadge, GenericIcon],
+  imports: [TPipe, GenericBadge, GenericIcon, NgTemplateOutlet],
   host: { '[attr.data-tone]': 'tone()' },
   template: `
-    <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
-    <generic-badge [tone]="badgeTone()" appearance="outline">
+    <ng-template #face>
       @if (closesAt()) {
         <span
           class="timer"
@@ -71,7 +71,18 @@ export const formatRemaining = (ms: number): string => {
           <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
         </span>
       }
-    </generic-badge>
+    </ng-template>
+    <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
+    @if (themed()) {
+      <!-- Over the arcade scene: a plate of the world's colors, not the kit's badge. -->
+      <span class="clock">
+        <ng-container [ngTemplateOutlet]="face" />
+      </span>
+    } @else {
+      <generic-badge [tone]="badgeTone()" appearance="outline">
+        <ng-container [ngTemplateOutlet]="face" />
+      </generic-badge>
+    }
     @if (pastDeadline()) {
       <p class="past-deadline" role="status">{{ 'theoretical.attempt.timer.pastDeadline' | t }}</p>
     }
@@ -155,6 +166,44 @@ export const formatRemaining = (ms: number): string => {
         }
       }
 
+      /*
+       * The clock of the arcade: pixel type on the reading paper of the world, with its edge and a
+       * hard shadow, like its signs. With little time the edge takes the tone's color, and the last
+       * minute beats as in the classic view; the figures keep the paper's ink to stay readable.
+       */
+      .clock {
+        display: inline-flex;
+        padding: 0.2rem 0.6rem;
+        border: 2px solid var(--sign-edge, currentcolor);
+        background: var(--sign-paper, rgb(0 0 0 / 65%));
+        box-shadow: 0 2px 0 var(--sign-edge, currentcolor);
+        color: var(--sign-paper-ink, #fff);
+        font-family: var(--font-retro, monospace);
+        image-rendering: pixelated;
+      }
+
+      .clock .timer,
+      .clock .caption,
+      .clock .time {
+        color: inherit;
+      }
+
+      .clock .caption {
+        font-size: 0.7rem;
+      }
+
+      .clock .time {
+        font-size: 0.95rem;
+      }
+
+      :host([data-tone='warning']) .clock {
+        border-color: var(--tpi-warning);
+      }
+
+      :host([data-tone='danger']) .clock {
+        border-color: var(--tpi-danger);
+      }
+
       .past-deadline {
         margin: 0;
         color: var(--tpi-danger);
@@ -192,6 +241,9 @@ export class AttemptTimerComponent {
    * moment the timer appears.
    */
   readonly receivedAt = input<number | null>(null);
+
+  /** Draws the clock in the colors of the arcade scene instead of the kit's badge. */
+  readonly themed = input(false);
 
   /** Stops the count, once the attempt was submitted. */
   readonly stopped = input(false);

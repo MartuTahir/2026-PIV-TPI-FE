@@ -103,6 +103,7 @@ import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
+import { readingSurface } from './scene-reading';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
@@ -447,6 +448,9 @@ export class ArcadeWalkwayComponent {
   readonly sceneOverride = input<SceneArt | null>(null);
 
   readonly art = computed(() => this.sceneOverride() ?? sceneArt(this.world()));
+
+  /** The paper and ink a text to read is drawn with: the scene's colors, checked for contrast. */
+  readonly reading = computed(() => readingSurface(this.art().sign));
 
   /** The student's pet, which plays them instead of the scene's character (roadmap). */
   readonly pet = input<StudentPet | null>(null);

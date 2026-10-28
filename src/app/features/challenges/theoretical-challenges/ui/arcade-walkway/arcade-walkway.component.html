@@ -23,7 +23,12 @@
   <div class="scene-corner">
     <ng-content select="[sceneCorner]" />
   </div>
-  <div class="scene-corner end">
+  <div
+    class="scene-corner end"
+    [style.--sign-edge]="art().sign.edge"
+    [style.--sign-paper]="reading().paper"
+    [style.--sign-paper-ink]="reading().ink"
+  >
     <ng-content select="[sceneCornerEnd]" />
   </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
@@ -416,7 +421,19 @@
          Focus moves in when it opens and back to the scene when it closes (Esc closes it). -->
     <section
       #dialogBox
-      class="dialog"
+      class="dialog question-dialog"
+      [class.art]="art().sign.art !== undefined"
+      [style.--sign-board]="art().sign.board"
+      [style.--sign-edge]="art().sign.edge"
+      [style.--sign-ink]="art().sign.ink"
+      [style.--sign-accent]="art().sign.accent"
+      [style.--sign-accent-ink]="art().sign.accentInk"
+      [style.--sign-paper]="reading().paper"
+      [style.--sign-paper-ink]="reading().ink"
+      [style.--sign-art-board]="signArt('board')"
+      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
@@ -424,21 +441,31 @@
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
+      <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
+      <h3 class="dialog-ribbon" aria-hidden="true">
+        {{
+          'theoretical.arcade.walkway.questionRibbon'
+            | t: { number: dialog.index + 1, total: questions().length }
+        }}
+      </h3>
       <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
       <div class="dialog-body">
-        <app-theory-question-answer
-          [itemVersionId]="dialog.question.itemVersionId"
-          [index]="dialog.index + 1"
-          [statement]="dialog.question.statement"
-          [type]="dialog.question.type"
-          [payload]="dialog.question.payload"
-          [points]="dialog.question.points"
-          [disabled]="disabled()"
-          [response]="answers()[dialog.question.itemVersionId]"
-          (responseChange)="
-            answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
-          "
-        />
+        <!-- Only the question scrolls: "Seguir caminando" stays in sight under it. -->
+        <div class="dialog-scroll">
+          <app-theory-question-answer
+            [itemVersionId]="dialog.question.itemVersionId"
+            [index]="dialog.index + 1"
+            [statement]="dialog.question.statement"
+            [type]="dialog.question.type"
+            [payload]="dialog.question.payload"
+            [points]="dialog.question.points"
+            [disabled]="disabled()"
+            [response]="answers()[dialog.question.itemVersionId]"
+            (responseChange)="
+              answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
+            "
+          />
+        </div>
         <button type="button" class="pixel-button" (click)="closeDialog()">
           {{ 'arcadeWalkway.keepWalking' | t }}
         </button>
@@ -465,6 +492,8 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (keydown.escape)="cancelExit()"
       (cancel)="cancelExit()"
       (confirm)="confirmExit()"
@@ -550,7 +579,8 @@
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
-  @if (interactive()) {
+  <!-- With a question open only the question is on screen: no counter, chips or speed. -->
+  @if (interactive() && openIndex() === null) {
     <app-arcade-hud
       [disabled]="disabled()"
       [busy]="busy()"
@@ -597,6 +627,8 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (detail)="seeDetail()"
       (back)="leave.emit()"
     ></section>

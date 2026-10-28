@@ -7787,7 +7787,8 @@
         "speed": "Character speed: {{speed}}. Change",
         "deliver": "Submit",
         "sent": "Answer sent",
-        "questionNamed": "Question {{number}}: {{statement}}"
+        "questionNamed": "Question {{number}}: {{statement}}",
+        "questionRibbon": "Question {{number}} of {{total}}"
       },
       "calculator": {
         "label": "Calculator",

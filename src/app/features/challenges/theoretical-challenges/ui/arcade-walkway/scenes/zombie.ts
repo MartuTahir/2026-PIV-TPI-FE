@@ -38,6 +38,9 @@ export const ZOMBIE_SCENE: SceneArt = {
       boardSlice: 12,
       ribbon: `${ART}/zombie/props/sign-ribbon.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#10141c',
+      ribbonOutline: '#ffffff',
     },
   },
   props: {

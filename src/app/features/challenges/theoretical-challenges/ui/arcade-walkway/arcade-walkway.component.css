@@ -215,6 +215,122 @@
   justify-self: stretch;
 }
 
+/*
+ * The question panel takes the height the scene has under its controls and above the HUD, so a
+ * long statement and long options are read in the same panel instead of in a short box. Short
+ * questions stay compact: the height is the content's. Only the question scrolls, and "Seguir
+ * caminando" stays in sight under it.
+ */
+.question-dialog {
+  /* Lower than the other panels: the ribbon of the sign sticks out over its top edge. */
+  top: max(8cqh, 7rem);
+  max-height: calc(100cqh - max(8cqh, 7rem) - 4rem);
+
+  /* Only the body scrolls, so the ribbon is not cut. */
+  overflow: visible;
+  align-items: stretch;
+  border-color: var(--sign-edge, var(--walk-ink));
+
+  /* On a wide scene the lines stay at a width that is easy to read, and the panel stays centered. */
+  max-width: 64rem;
+  margin-inline: auto;
+
+  /* The body takes the panel's height, not its content's, so it is the body that scrolls. */
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.question-dialog .dialog-portrait {
+  align-self: start;
+  width: clamp(3rem, 14cqh, 6rem);
+  border-color: var(--sign-edge, var(--walk-night));
+}
+
+/* The scene's own art: the frame of its sign (no fill, so the reading surface stays flat). */
+.question-dialog.art {
+  background-clip: padding-box;
+  border: calc(var(--px) * 4.5) solid transparent;
+
+  /* The frame at 3/8 of the sign's size (each art pixel is 3/8 of a scene pixel). */
+  border-image: var(--sign-art-board) 12 / calc(var(--px) * 4.5) round;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+/* The title tab over the top edge: the sign's ribbon, or a flat tab in the scene's colors. */
+.dialog-ribbon {
+  position: absolute;
+  top: calc(var(--px) * -4.5);
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 0.3rem 1rem;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.2cqh;
+  white-space: nowrap;
+  color: var(--sign-ink, var(--walk-night));
+  background: var(--sign-board, var(--walk-gold));
+  border: 0.4cqh solid var(--sign-edge, var(--walk-night));
+  transform: translate(-50%, -50%);
+}
+
+.question-dialog.art .dialog-ribbon {
+  height: calc(var(--px) * 12);
+  padding: 0 1cqh;
+  line-height: calc(var(--px) * 12);
+  color: var(--sign-ribbon-ink, var(--sign-edge));
+  text-shadow:
+    1px 0 0 var(--sign-ribbon-outline, transparent),
+    -1px 0 0 var(--sign-ribbon-outline, transparent),
+    0 1px 0 var(--sign-ribbon-outline, transparent),
+    0 -1px 0 var(--sign-ribbon-outline, transparent);
+  background: none;
+  border: solid transparent;
+  border-width: 0 calc(var(--px) * 20);
+  border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
+  image-rendering: pixelated;
+}
+
+.question-dialog .dialog-body {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.question-dialog .dialog-scroll ::ng-deep .checkbox-option-row {
+  display: flex;
+  align-items: center;
+
+  /* Big enough to press with a finger, even when the option is a single line. */
+  min-height: 2.75rem;
+}
+
+.question-dialog .dialog-scroll {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  padding-right: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  /* A reading size that does not shrink with the scene, and room between the lines. */
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* A narrow scene (a phone) has no room for the portrait: the question takes all the width. */
+@container (max-width: 40rem) {
+  .question-dialog {
+    grid-template-columns: minmax(0, 1fr);
+    left: 1.5cqh;
+    right: 1.5cqh;
+  }
+
+  .question-dialog .dialog-portrait {
+    display: none;
+  }
+}
+
 .pixel-button {
   font-family: var(--font-retro, monospace);
   font-size: 0.8rem;
@@ -233,6 +349,13 @@
 .pixel-button:focus-visible {
   outline: 3px solid var(--walk-neon);
   outline-offset: 2px;
+}
+
+/* "Seguir caminando" in the colors of the scene's sign, as the buttons of its other signs. */
+.question-dialog .pixel-button {
+  color: var(--sign-accent-ink, var(--walk-night));
+  background: var(--sign-accent, var(--walk-gold));
+  border-color: var(--sign-edge, var(--walk-night));
 }
 
 @media (prefers-reduced-motion: reduce) {

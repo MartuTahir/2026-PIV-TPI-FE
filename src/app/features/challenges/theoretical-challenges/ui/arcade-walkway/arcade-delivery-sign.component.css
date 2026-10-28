@@ -206,8 +206,12 @@
 
   --sign-title-size: 2.6cqh;
 
-  color: var(--sign-edge);
-  text-shadow: none;
+  color: var(--sign-ribbon-ink, var(--sign-edge));
+  text-shadow:
+    1px 0 0 var(--sign-ribbon-outline, transparent),
+    -1px 0 0 var(--sign-ribbon-outline, transparent),
+    0 1px 0 var(--sign-ribbon-outline, transparent),
+    0 -1px 0 var(--sign-ribbon-outline, transparent);
   border: solid transparent;
   border-width: 0 calc(var(--px) * 20);
   border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
