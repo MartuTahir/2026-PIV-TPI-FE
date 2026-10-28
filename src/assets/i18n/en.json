@@ -28912,7 +28912,8 @@
       "placeholder": "Search by name",
       "noResults": "No challenge has that name.",
       "loadError": "We could not load your challenges. Try again.",
-      "required": "Choose the challenge you want to add."
+      "required": "Choose the challenge you want to add.",
+      "pickHint": "Search it by name: it joins the section with the icon you chose."
     },
     "icon": {
       "title": "Icon on the map",

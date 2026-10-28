@@ -28912,7 +28912,8 @@
       "placeholder": "Busque pelo nome",
       "noResults": "Nenhum desafio tem esse nome.",
       "loadError": "Não conseguimos carregar seus desafios. Tente de novo.",
-      "required": "Escolha o desafio que você vai adicionar."
+      "required": "Escolha o desafio que você vai adicionar.",
+      "pickHint": "Busque pelo nome: ele entra na seção com o ícone que você escolheu."
     },
     "icon": {
       "title": "Ícone no mapa",

@@ -28,11 +28,18 @@ app-challenge-node-create-page .create-page.cn-cards .board .card {
   height: 100%;
 }
 
+/* Beside a taller item list, the rows of rules share the card's height: the first under the title,
+   the last at the foot, instead of an empty block under them. */
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .grid2 {
+  flex: 1;
+  align-content: space-between;
+}
+
 /*
- * Wide screens: the rules in three columns beside the items. The last field stretches to close
+ * Desktop widths: the rules in three columns beside the items. The last field stretches to close
  * its row, so no cell is left empty.
  */
-@media (width >= 75rem) {
+@media (width > 64rem) {
   app-challenge-node-create-page .create-page.cn-cards app-challenge-rules-card .card > .grid2 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -54,8 +61,8 @@ app-challenge-node-create-page .create-page.cn-cards .board .card {
   }
 }
 
-/* The step takes the height the window leaves, so the bar sits at the same place on every step
-   and the cards reach down to it. */
+/* The step takes the height the window leaves, so the bar sits at the same place on every step;
+   the cards keep the height of their content above it. */
 app-challenge-node-create-page .cn-wizard {
   display: flex;
   flex-direction: column;
@@ -203,10 +210,9 @@ app-challenge-node-create-page .create-page.cn-cards app-challenge-definition-ca
   grid-column: 1 / -1;
 }
 
-/* Two panels side by side while there is room, as tall as the step leaves down to the bar. */
+/* Two panels side by side while there is room, as tall as their content: only the bar goes down. */
 app-challenge-node-create-page .cn-grid {
   display: grid;
-  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
@@ -288,6 +294,42 @@ app-challenge-node-create-page .cn-review-chips {
 
 app-challenge-node-create-page .cn-review-chips {
   justify-content: flex-start;
+}
+
+/* The chosen existing challenge: its name, type and difficulty, and that it keeps its rules. It
+   takes the rest of the card, centred, so the card has no empty block under the search; before a
+   choice it is a dashed frame with what to do. */
+app-challenge-node-create-page .cn-existing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface-2, var(--tpi-surface));
+  text-align: center;
+}
+
+app-challenge-node-create-page .cn-existing.is-empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+app-challenge-node-create-page .cn-existing-name {
+  margin: 0;
+  color: var(--tpi-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+app-challenge-node-create-page .cn-existing-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 app-challenge-node-create-page .cn-review-body {

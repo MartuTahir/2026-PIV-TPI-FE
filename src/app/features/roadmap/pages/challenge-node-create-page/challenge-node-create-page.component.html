@@ -70,8 +70,7 @@
 
           @switch (step()) {
             @case ('challenge') {
-              <!-- Switching to an existing challenge keeps the height the form had: nothing jumps. -->
-              <div class="cn-grid cn-grid-side" [style.min-height.px]="sideMinHeight()">
+              <div class="cn-grid cn-grid-side">
                 <!-- Narrow column: where the challenge comes from, its icon and how the node looks. -->
                 <generic-section-card
                   [title]="'challengeNodeCreate.node.title' | t"
@@ -146,8 +145,9 @@
                     [description]="'challengeNodeCreate.existing.description' | t"
                     [headingLevel]="3"
                     fill
+                    stack
                   >
-                    <div class="cn-stack">
+                    <div class="cn-stack cn-fill">
                       @if (poolFailed()) {
                         <generic-callout tone="danger" density="compact" [live]="false">
                           <p>{{ 'challengeNodeCreate.existing.loadError' | t }}</p>
@@ -172,6 +172,29 @@
                         [error]="existingError()"
                         (valueChange)="existingId.set($event)"
                       />
+                      <!-- The rest of the card shows the chosen challenge, or what to do first. -->
+                      @if (existing(); as chosen) {
+                        <div class="cn-existing">
+                          <p class="cn-existing-name">{{ chosen.title }}</p>
+                          <div class="cn-badges">
+                            <generic-badge tone="primary" appearance="soft" size="sm">
+                              {{ reviewTypeLabel() }}
+                            </generic-badge>
+                            <generic-badge tone="gold" appearance="soft" size="sm">
+                              {{ reviewDifficultyLabel() }}
+                            </generic-badge>
+                          </div>
+                          <p class="cn-existing-note">
+                            {{ 'challengeNodeCreate.review.existingRules' | t }}
+                          </p>
+                        </div>
+                      } @else {
+                        <div class="cn-existing is-empty">
+                          <p class="cn-existing-note">
+                            {{ 'challengeNodeCreate.existing.pickHint' | t }}
+                          </p>
+                        </div>
+                      }
                     </div>
                   </generic-section-card>
                 }
@@ -242,10 +265,12 @@
 
             @case ('course') {
               <div class="cn-grid cn-grid-even">
+                <!-- Fills the row: on a wide screen the prerequisites card is the taller one. -->
                 <generic-section-card
                   [title]="'challengeNodeCreate.course.availabilityTitle' | t"
                   [description]="'entityEditor.windowHint' | t"
                   [headingLevel]="3"
+                  fill
                 >
                   <div class="cn-stack">
                     <div class="cn-pair">

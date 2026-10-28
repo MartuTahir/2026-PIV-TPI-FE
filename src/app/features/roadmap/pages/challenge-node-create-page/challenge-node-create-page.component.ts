@@ -312,8 +312,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     ];
   });
   readonly existingId = signal('');
-  /** Height the first step had with the form, kept while an existing challenge is chosen. */
-  readonly sideMinHeight = signal<number | null>(null);
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
   private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
   readonly wizardHeight = elementFitHeight(() => this.wizard());
@@ -833,14 +831,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
 
   setSource(value: string): void {
     const source: ChallengeSource = value === 'existing' ? 'existing' : 'new';
-    // The existing challenge asks for less than the form: it keeps the form's height, so the
-    // columns do not shrink under the pointer when the teacher switches.
-    if (source === 'existing' && this.source() === 'new') {
-      const grid = this.host.nativeElement.querySelector<HTMLElement>('.cn-grid-side');
-      this.sideMinHeight.set(grid ? Math.round(grid.getBoundingClientRect().height) : null);
-    } else if (source === 'new') {
-      this.sideMinHeight.set(null);
-    }
     this.source.set(source);
     this.triedStep.set(null);
   }

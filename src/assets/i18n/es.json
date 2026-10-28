@@ -28912,7 +28912,8 @@
       "placeholder": "Buscá por nombre",
       "noResults": "No hay desafíos con ese nombre.",
       "loadError": "No pudimos traer tus desafíos. Probá de nuevo.",
-      "required": "Elegí el desafío que vas a agregar."
+      "required": "Elegí el desafío que vas a agregar.",
+      "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste."
     },
     "icon": {
       "title": "Ícono en el mapa",
