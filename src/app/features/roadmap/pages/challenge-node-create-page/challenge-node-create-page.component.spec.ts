@@ -1,0 +1,377 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { RegionalFormatService } from '../../../../core/format';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
+import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { provideFakeLanguageCatalog } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
+import type {
+  Challenge,
+  CreateChallengeRequest,
+} from '../../../challenges/types/challenge-response';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { Activity, NewActivity, RuleGroup } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
+
+const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
+const SECTION_ID = 'bee7aff8-0a62-4b01-bea1-f29f7a188376';
+const UNIT_ID = 'unit-1';
+const RETURN_URL = `/courses/${COHORT_ID}/general`;
+
+const CREATED: Challenge = {
+  id: 'challenge-1',
+  authorId: 'author-1',
+  type: 'THEORETICAL',
+  status: 'DRAFT',
+  incomplete: true,
+  currentVersion: 1,
+  title: 'Recursión',
+  description: '',
+  difficulty: 'MEDIUM',
+  mandatory: true,
+  retries: 2,
+  approvalThreshold: 60,
+  createdAt: '2026-10-27T00:00:00Z',
+};
+
+type AddActivity = (
+  sectionId: string,
+  dto: NewActivity,
+  onOk?: (created?: Activity) => void,
+  onError?: () => void,
+) => void;
+type AddActivityAt = (
+  sectionId: string,
+  dto: NewActivity,
+  position: string,
+  onOk?: (created?: Activity) => void,
+  onError?: () => void,
+  rule?: RuleGroup,
+) => void;
+
+class RoadmapStoreStub {
+  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly sections = signal([{ id: UNIT_ID, name: 'Unidad 1', activities: [] }]);
+  readonly connections = signal([]);
+  readonly ensureOpen = vi.fn();
+  /** Whether the next node create fails. */
+  failNode = false;
+  readonly addActivityAfterPrevious = vi.fn<AddActivity>((_unit, _dto, onOk, onError) => {
+    if (this.failNode) onError?.();
+    else onOk?.({ id: 'node-1' } as Activity);
+  });
+  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk) =>
+    onOk?.({ id: 'node-1' } as Activity),
+  );
+  /** Whether the next availability change fails. */
+  failHide = false;
+  readonly updateAvailability = vi.fn<
+    (nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void
+  >((_node, _available, onOk, onError) => {
+    if (this.failHide) onError?.();
+    else onOk?.();
+  });
+  sectionById(id: string): unknown {
+    return this.sections().find(section => section.id === id);
+  }
+}
+
+const EMPTY_POOL: ChallengePoolCatalog = {
+  PRACTICAL: { status: 'ready', challenges: [] },
+  THEORETICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: 'existing-1',
+        type: 'THEORETICAL',
+        title: 'Listas enlazadas',
+        difficulty: 'BASIC',
+        authorId: 'author-1',
+      },
+    ],
+  },
+};
+
+describe('ChallengeNodeCreatePageComponent', () => {
+  let fixture: ComponentFixture<ChallengeNodeCreatePageComponent>;
+  let page: ChallengeNodeCreatePageComponent;
+  let store: RoadmapStoreStub;
+  let createChallenge: ReturnType<
+    typeof vi.fn<(payload: CreateChallengeRequest) => Observable<Challenge>>
+  >;
+  const navigate = vi.fn<Router['navigate']>();
+  const navigateByUrl = vi.fn<Router['navigateByUrl']>();
+  const success = vi.fn();
+
+  beforeEach(async () => {
+    store = new RoadmapStoreStub();
+    createChallenge = vi.fn(() => of(CREATED));
+    navigate.mockReset().mockResolvedValue(true);
+    navigateByUrl.mockReset().mockResolvedValue(true);
+    success.mockReset();
+
+    TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
+      set: { template: '', imports: [], styleUrls: [], styles: [] },
+    });
+    await TestBed.configureTestingModule({
+      imports: [ChallengeNodeCreatePageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog(),
+        provideFakeAuthoringParameters(),
+        provideSpanishI18n(),
+        { provide: RoadmapStore, useValue: store },
+        { provide: ChallengePoolStore, useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn() } },
+        { provide: ChallengesService, useValue: { createChallenge } },
+        { provide: ChallengeAuthoringService, useValue: { ensureFromMotor: vi.fn() } },
+        {
+          provide: TeachingOptionsService,
+          useValue: {
+            enabled: signal(true),
+            loading: signal(false),
+            error: signal(undefined),
+            options: signal({ courses: [], cohorts: [] }),
+            load: vi.fn(),
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+        {
+          provide: SectionsService,
+          useValue: {
+            getSectionById: (): unknown => ({
+              hasValue: (): boolean => false,
+              value: signal(undefined),
+            }),
+          },
+        },
+        {
+          provide: CatalogManageService,
+          useValue: {
+            catalogResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+          },
+        },
+        { provide: ToastService, useValue: { success } },
+        {
+          provide: RegionalFormatService,
+          useValue: { dateTime: (value: string): string => value },
+        },
+        { provide: Router, useValue: { navigate, navigateByUrl } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    fixture.componentRef.setInput('cohortId', COHORT_ID);
+    fixture.componentRef.setInput('sectionId', SECTION_ID);
+    fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    fixture.componentRef.setInput('returnUrl', RETURN_URL);
+    fixture.detectChanges();
+    page = fixture.componentInstance;
+  });
+
+  /** Lets the mocked navigation promises settle; the page's flow is otherwise synchronous. */
+  async function settle(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  /** Fills the challenge step with a valid theoretical challenge. */
+  function fillTheoretical(): void {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+  }
+
+  /** Walks every step forward up to the review. */
+  function reachReview(): void {
+    page.next();
+    if (page.step() === 'rules') page.next();
+    page.next();
+    expect(page.step()).toBe('review');
+  }
+
+  it('keeps the teacher on the first step until the challenge has a title', () => {
+    page.next();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.titleError()).not.toBe('');
+  });
+
+  it('refuses a node name longer than the roadmap accepts', () => {
+    page.form.title.set('x'.repeat(81));
+    page.next();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.nodeNameError()).not.toBe('');
+  });
+
+  it('skips the rules of an existing challenge: they are the Motor’s, already set', () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+
+    page.next();
+
+    expect(page.step()).toBe('course');
+    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+  });
+
+  it('creates the challenge, then its node hidden and linked, then opens the content editor', async () => {
+    fillTheoretical();
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(createChallenge.mock.calls[0][0]).toMatchObject({
+      title: 'Recursión',
+      type: 'THEORETICAL',
+    });
+    const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(unitId).toBe(UNIT_ID);
+    expect(dto).toMatchObject({
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      available: false,
+    });
+    // The node inherits the Motor's rules: nothing is overridden on it.
+    expect(dto.allowedRetries).toBeUndefined();
+    expect(dto.timeLimitMinutes).toBeUndefined();
+    expect(dto.allowedItemEffects).toBeUndefined();
+    // The roadmap creates nodes available whatever the body says: the page hides it right after.
+    expect(store.updateAvailability).toHaveBeenCalledWith(
+      'node-1',
+      false,
+      expect.any(Function),
+      expect.any(Function),
+    );
+    const [commands, extras] = navigate.mock.calls[0] ?? [];
+    expect(commands).toEqual(['/challenges', 'theoretical', 'authoring', CREATED.id]);
+    expect(extras?.queryParams).toMatchObject({
+      origin: 'course',
+      nodeUnitId: UNIT_ID,
+      nodeId: 'node-1',
+      publishVisible: true,
+      returnUrl: RETURN_URL,
+    });
+  });
+
+  it('retries only the node when it failed, never creating the challenge twice', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failNode = true;
+
+    page.submit();
+    await settle();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigate).not.toHaveBeenCalled();
+
+    store.failNode = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the chosen prerequisites as the unlock rule of the new node', async () => {
+    fillTheoretical();
+    reachReview();
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('node-b');
+    page.setPrerequisiteMode('OR');
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    const call = store.addActivityAt.mock.calls[0];
+    expect(call[2]).toBe('__end');
+    expect(call[5]?.op).toBe('OR');
+  });
+
+  it('adds an existing challenge to the course without creating one or opening its content', async () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
+      challengeId: 'existing-1',
+      available: true,
+    });
+    expect(store.updateAvailability).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(success).toHaveBeenCalled();
+  });
+
+  it('retries only hiding the node when that failed, never creating anything twice', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failHide = true;
+
+    page.submit();
+    await settle();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigate).not.toHaveBeenCalled();
+
+    store.failHide = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.updateAvailability).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the engine refusal and creates no node when the challenge is refused', async () => {
+    createChallenge.mockReturnValue(throwError(() => new Error('refused')));
+    fillTheoretical();
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(page.errorMessage()).not.toBe('');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('asks before leaving once something was typed', () => {
+    expect(page.canLeave('/elsewhere')).toBe(true);
+
+    page.form.title.set('Recursión');
+
+    expect(page.canLeave('/elsewhere')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ url: '/elsewhere' });
+  });
+});

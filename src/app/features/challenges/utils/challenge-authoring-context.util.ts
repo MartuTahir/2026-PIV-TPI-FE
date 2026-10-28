@@ -16,6 +16,13 @@ export interface ChallengeAuthoringContext {
   /** Roadmap unit whose new challenge node waits for this challenge: created back on the course. */
   readonly nodeUnitId?: string;
   /**
+   * Roadmap node already created and linked to this challenge, hidden until it is ready. The course
+   * then only reports the challenge and opens the node; no node editor waits for it.
+   */
+  readonly nodeId?: string;
+  /** Whether that node becomes visible to students once the challenge is published. */
+  readonly publishVisible?: boolean;
+  /**
    * Whether the roadmap node lets this challenge use the AI. Absent when the flow did not start from a
    * node: the course's own AI setting then decides.
    */
@@ -55,8 +62,10 @@ export function readChallengeAuthoringContext(
   const courseCohortId = readUuid(params, 'courseCohortId');
   const sectionId = readUuid(params, 'sectionId');
   const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
+  const nodeId = params.get('nodeId')?.trim() ?? '';
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
+  const publishVisible = params.get('publishVisible')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
     try {
@@ -72,7 +81,11 @@ export function readChallengeAuthoringContext(
     ...(sectionId ? { sectionId } : {}),
     ...(returnUrl ? { returnUrl } : {}),
     ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
+    ...(ID_PATTERN.test(nodeId) ? { nodeId } : {}),
     ...(usesAi === 'true' || usesAi === 'false' ? { usesAi: usesAi === 'true' } : {}),
+    ...(publishVisible === 'true' || publishVisible === 'false'
+      ? { publishVisible: publishVisible === 'true' }
+      : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
   };
 }
@@ -87,6 +100,10 @@ export const CREATED_CHALLENGE_STATE_KEY = 'createdChallengeForNode';
 export interface CreatedChallengeForNode {
   readonly nodeUnitId: string;
   readonly challengeId: string;
+  /** The node the course page already created for it; absent when a node editor waits instead. */
+  readonly nodeId?: string;
+  /** Whether that node becomes visible to students once the challenge is published. */
+  readonly publishVisible?: boolean;
 }
 
 /**
@@ -98,5 +115,12 @@ export function nodeHandBackState(
   challengeId: string | undefined,
 ): Record<string, CreatedChallengeForNode> | undefined {
   if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
-  return { [CREATED_CHALLENGE_STATE_KEY]: { nodeUnitId: context.nodeUnitId, challengeId } };
+  return {
+    [CREATED_CHALLENGE_STATE_KEY]: {
+      nodeUnitId: context.nodeUnitId,
+      challengeId,
+      ...(context.nodeId ? { nodeId: context.nodeId } : {}),
+      ...(context.publishVisible === undefined ? {} : { publishVisible: context.publishVisible }),
+    },
+  };
 }

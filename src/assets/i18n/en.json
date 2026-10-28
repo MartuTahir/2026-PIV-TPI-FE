@@ -20339,6 +20339,7 @@
       },
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
+      "pickExisting": "Choose an existing challenge",
       "type": "Challenge type",
       "title": "Full list",
       "selected": "Chosen challenge: {{ title }}",
@@ -20871,7 +20872,9 @@
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
+    "linkedChallengeReady": "«{{ name }}» is ready in the section.",
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays hidden until you publish it."
   },
   "islandCard": {
     "zoneOf": "🌀 Zone of {{ name }}",
@@ -28878,6 +28881,90 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    }
+  },
+  "challengeNodeCreate": {
+    "title": "New challenge",
+    "backToCourse": "Course content",
+    "loading": "Loading the section…",
+    "readOnlyTitle": "Read only",
+    "readOnly": "Your role in this course cannot add challenges.",
+    "steps": {
+      "challenge": "Challenge",
+      "rules": "Rules",
+      "course": "In the course",
+      "review": "Review"
+    },
+    "source": {
+      "label": "Challenge source",
+      "new": "Create a new one",
+      "existing": "Use one I already have"
+    },
+    "existing": {
+      "title": "Existing challenge",
+      "description": "Its rules are already set: the course uses them as they are.",
+      "label": "Challenge",
+      "loading": "Loading your challenges…",
+      "placeholder": "Search by name",
+      "noResults": "No challenge has that name.",
+      "loadError": "We could not load your challenges. Try again.",
+      "required": "Choose the challenge you want to add."
+    },
+    "icon": {
+      "title": "Icon on the map",
+      "description": "This is how students see it on the course path."
+    },
+    "course": {
+      "availabilityTitle": "Availability",
+      "visible": "Visible to students",
+      "visibleHint": "It stays hidden while you write its content. It shows once you publish it, if this stays checked.",
+      "visibleHintExisting": "Unchecked, the challenge stays hidden until you enable it.",
+      "prerequisitesTitle": "Prerequisites",
+      "modeLabel": "Students must complete",
+      "modeAll": "All of them",
+      "modeAny": "Any of them"
+    },
+    "review": {
+      "name": "Name",
+      "type": "Type",
+      "difficulty": "Difficulty",
+      "threshold": "Passing grade",
+      "attempts": "Attempts",
+      "timeLimit": "Time per attempt",
+      "minutes": "{{ count }} min",
+      "noLimit": "No limit",
+      "coins": "Coins for passing",
+      "items": "Store items",
+      "itemsCount": "{{ count }} allowed",
+      "none": "None",
+      "window": "Available",
+      "mandatory": "Mandatory",
+      "yes": "Yes",
+      "no": "No",
+      "prerequisites": "Unlocks",
+      "prerequisitesCount": "With {{ count }} prerequisites",
+      "afterPrevious": "After the previous one",
+      "visible": "For students",
+      "visibleOnPublish": "Visible once published",
+      "hidden": "Hidden",
+      "change": "Change",
+      "nextNew": "Saving keeps the challenge as a draft and its node hidden. Then you write its content and come back to the course.",
+      "nextExisting": "Saving adds the challenge to the section and takes you back to the course."
+    },
+    "actions": {
+      "addToCourse": "Add to the course",
+      "createTheoretical": "Save and write the questions",
+      "createPractical": "Save and write the statement"
+    },
+    "errors": {
+      "saveTitle": "It could not be saved",
+      "unitMissingTitle": "Section not found",
+      "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
+      "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again."
+    },
+    "toast": {
+      "added": "«{{ name }}» was added to the section."
     }
   }
 }

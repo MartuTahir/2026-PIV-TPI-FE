@@ -192,4 +192,30 @@ describe('nodeHandBackState', () => {
       nodeHandBackState({ nodeUnitId: 'u1', returnUrl: '/courses/1' }, undefined),
     ).toBeUndefined();
   });
+
+  it('carries the node already created for the challenge and whether it shows once published', () => {
+    const context = readChallengeAuthoringContext(
+      convertToParamMap({
+        nodeUnitId: 'u1',
+        nodeId: 'node-1',
+        publishVisible: 'false',
+        returnUrl: '/courses/1',
+      }),
+    );
+
+    expect(nodeHandBackState(context, 'c1')).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'u1',
+        challengeId: 'c1',
+        nodeId: 'node-1',
+        publishVisible: false,
+      },
+    });
+  });
+
+  it('ignores a node id or a visibility the URL does not write as expected', () => {
+    expect(
+      readChallengeAuthoringContext(convertToParamMap({ nodeId: 'a b', publishVisible: 'yes' })),
+    ).toEqual({});
+  });
 });

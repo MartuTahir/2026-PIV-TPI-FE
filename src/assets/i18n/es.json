@@ -20339,6 +20339,7 @@
       },
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del desafío…",
+      "pickExisting": "Elegir desafío existente",
       "type": "Tipo de desafío",
       "title": "Lista completa",
       "selected": "Desafío elegido: {{ title }}",
@@ -20871,7 +20872,9 @@
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar el código HTML de «{{ name }}»"
+    "editHtmlAria": "Editar el código HTML de «{{ name }}»",
+    "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
+    "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo sigue oculto hasta que lo publiques."
   },
   "islandCard": {
     "zoneOf": "🌀 Zona de {{ name }}",
@@ -28878,6 +28881,90 @@
       "saving": "Guardando…",
       "discard": "Descartar",
       "save": "Guardar"
+    }
+  },
+  "challengeNodeCreate": {
+    "title": "Nuevo desafío",
+    "backToCourse": "Contenido del curso",
+    "loading": "Cargando la sección…",
+    "readOnlyTitle": "Solo lectura",
+    "readOnly": "Tu rol en este curso no permite agregar desafíos.",
+    "steps": {
+      "challenge": "Desafío",
+      "rules": "Reglas",
+      "course": "En el curso",
+      "review": "Revisión"
+    },
+    "source": {
+      "label": "Origen del desafío",
+      "new": "Crear uno nuevo",
+      "existing": "Usar uno que ya tengo"
+    },
+    "existing": {
+      "title": "Desafío existente",
+      "description": "Sus reglas ya están definidas: el curso las usa tal como están.",
+      "label": "Desafío",
+      "loading": "Cargando tus desafíos…",
+      "placeholder": "Buscá por nombre",
+      "noResults": "No hay desafíos con ese nombre.",
+      "loadError": "No pudimos traer tus desafíos. Probá de nuevo.",
+      "required": "Elegí el desafío que vas a agregar."
+    },
+    "icon": {
+      "title": "Ícono en el mapa",
+      "description": "Así lo ven los alumnos en el recorrido del curso."
+    },
+    "course": {
+      "availabilityTitle": "Disponibilidad",
+      "visible": "Visible para los alumnos",
+      "visibleHint": "Mientras armás el contenido queda oculto. Se muestra cuando lo publiques, si dejás esto marcado.",
+      "visibleHintExisting": "Si lo desmarcás, el desafío queda oculto hasta que lo habilites.",
+      "prerequisitesTitle": "Prerrequisitos",
+      "modeLabel": "El alumno tiene que completar",
+      "modeAll": "Todos",
+      "modeAny": "Alguno"
+    },
+    "review": {
+      "name": "Nombre",
+      "type": "Tipo",
+      "difficulty": "Dificultad",
+      "threshold": "Nota para aprobar",
+      "attempts": "Intentos",
+      "timeLimit": "Tiempo por intento",
+      "minutes": "{{ count }} min",
+      "noLimit": "Sin límite",
+      "coins": "Monedas al aprobar",
+      "items": "Ítems de la tienda",
+      "itemsCount": "{{ count }} permitidos",
+      "none": "Ninguno",
+      "window": "Disponible",
+      "mandatory": "Obligatorio",
+      "yes": "Sí",
+      "no": "No",
+      "prerequisites": "Se desbloquea",
+      "prerequisitesCount": "Con {{ count }} prerrequisitos",
+      "afterPrevious": "Al completar el anterior",
+      "visible": "Para los alumnos",
+      "visibleOnPublish": "Visible al publicarlo",
+      "hidden": "Oculto",
+      "change": "Cambiar",
+      "nextNew": "Al guardar, el desafío queda en borrador y su nodo oculto. Después armás el contenido y volvés al curso.",
+      "nextExisting": "Al guardar, el desafío se agrega a la sección y volvés al curso."
+    },
+    "actions": {
+      "addToCourse": "Agregar al curso",
+      "createTheoretical": "Guardar y armar las preguntas",
+      "createPractical": "Guardar y armar el enunciado"
+    },
+    "errors": {
+      "saveTitle": "No se pudo guardar",
+      "unitMissingTitle": "No encontramos la sección",
+      "unitMissing": "Esta sección todavía no está en el recorrido del curso. Volvé al contenido del curso y probá de nuevo.",
+      "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
+      "hideFailed": "El desafío y su nodo se guardaron, pero no pudimos ocultar el nodo. Tocá «Reintentar»: no se crea nada de nuevo."
+    },
+    "toast": {
+      "added": "«{{ name }}» se agregó a la sección."
     }
   }
 }

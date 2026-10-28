@@ -787,6 +787,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('lists the challenges of both types, ordered by type, with their type', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.pickingExisting.set(true);
+    fixture.detectChanges();
 
     expect(component.filteredChallenges().map(c => c.title)).toEqual([
       'Práctica de punteros',
@@ -828,6 +830,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('filters the list by difficulty from the column titles', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.pickingExisting.set(true);
 
     component.setChallengeDifficultyFilter('BASIC');
     expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
@@ -844,6 +847,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('names the column while its filter is off and shows only the chosen option once it is on', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.pickingExisting.set(true);
     expect(component.typeColumnLabel()).toBe('Tipo');
     expect(component.difficultyColumnLabel()).toBe('Dificultad');
 
@@ -858,6 +862,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('keeps the column filters when none matches, so the teacher can clear them', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.pickingExisting.set(true);
 
     component.challengeSearch.set('no existe ningún desafío así');
     fixture.detectChanges();
@@ -882,6 +887,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
 
     const root = fixture.nativeElement as HTMLElement;
+    component.pickingExisting.set(true);
+    fixture.detectChanges();
 
     expect(component.filteredChallenges().length).toBe(9);
     expect(root.querySelectorAll('.challenge-option').length).toBe(9);
@@ -1063,6 +1070,10 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       await openChallenge(CHALLENGE_POOL);
       const root = fixture.nativeElement as HTMLElement;
       expect(component.showChallengeSummary()).toBe(false);
+      // The list stays out of the way until the teacher switches on picking an existing one.
+      expect(root.querySelector('.challenge-list')).toBeNull();
+      component.pickingExisting.set(true);
+      fixture.detectChanges();
       expect(root.querySelector('.challenge-list')).not.toBeNull();
 
       component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
@@ -1129,8 +1140,35 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(saved().isMandatory).toBe(false);
   });
 
+  it('keeps the list and its search out of sight until picking an existing challenge is switched on', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    // The create action is only offered to a teacher who can author challenges.
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(component.existingListOpen()).toBe(false);
+    expect(root.querySelector('.challenge-list')).toBeNull();
+    expect(root.querySelector('generic-search-field')).toBeNull();
+    // What stays on screen: the create action and the switch, on the same row.
+    const actions = root.querySelector('.challenge-actions');
+    expect(actions?.querySelector('.new-challenge')).not.toBeNull();
+    expect(actions?.querySelector('generic-switch')).not.toBeNull();
+
+    component.pickingExisting.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('.challenge-list')).not.toBeNull();
+    expect(root.querySelector('generic-search-field')).not.toBeNull();
+
+    component.pickingExisting.set(false);
+    fixture.detectChanges();
+    expect(root.querySelector('.challenge-list')).toBeNull();
+    expect(root.querySelector('generic-search-field')).toBeNull();
+  });
+
   it('filters the challenge list as the teacher types in the kit search field', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.pickingExisting.set(true);
 
     component.challengeSearch.set('memoria');
     fixture.detectChanges();
@@ -1193,6 +1231,9 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       PRACTICAL: { status: 'loading', challenges: [] },
       THEORETICAL: { status: 'loading', challenges: [] },
     });
+    // The states belong to the list, which shows once picking an existing challenge is on.
+    component.pickingExisting.set(true);
+    fixture.detectChanges();
 
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
@@ -1232,6 +1273,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       PRACTICAL: { status: 'empty', challenges: [] },
       THEORETICAL: { status: 'error', challenges: [] },
     });
+    component.pickingExisting.set(true);
+    fixture.detectChanges();
     let retries = 0;
     component.retryChallengePool.subscribe(() => retries++);
 
@@ -1284,6 +1327,13 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
       value: 'challenge-archived',
       label: 'Desafío dado de baja en el catálogo',
     });
+  });
+
+  it('keeps the list open, and the switch locked, while the chosen challenge is archived', async () => {
+    await openArchived();
+
+    expect(component.pickingExisting()).toBe(false);
+    expect(component.existingListOpen()).toBe(true);
   });
 
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
@@ -1520,6 +1570,8 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     fixture.componentRef.setInput('initialChallengeTitle', 'Desafío independiente');
     fixture.componentRef.setInput('initialAvailable', false);
     await fixture.whenStable();
+    // The empty catalog is told inside the list, once picking an existing challenge is on.
+    component.pickingExisting.set(true);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Desafío independiente');

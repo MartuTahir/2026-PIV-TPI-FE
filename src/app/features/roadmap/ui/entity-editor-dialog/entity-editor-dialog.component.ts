@@ -342,6 +342,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
+  /**
+   * Whether the dialog offers to create a new challenge. The course content creates challenges on
+   * their own page, so its node dialog only picks or edits one.
+   */
+  readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
@@ -724,7 +729,7 @@ export class EntityEditorDialogComponent implements OnInit {
     const read = (title: string, body: string): string =>
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
-    if (!this.isChallengeType()) return '';
+    if (!this.isChallengeType() || !this.existingListOpen()) return '';
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -826,6 +831,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The teacher asked to pick another challenge instead of the one chosen. */
   private readonly choosingAnotherChallenge = signal(false);
 
+  /** The teacher switched on picking an existing challenge: only then the list and search show. */
+  readonly pickingExisting = signal(false);
+
+  /**
+   * Whether the list is on screen: switched on by the teacher, or forced while the chosen challenge
+   * is archived (another one has to be picked, so the list cannot stay hidden).
+   */
+  readonly existingListOpen = computed(
+    () => this.pickingExisting() || this.archivedChallengeChosen(),
+  );
+
   /**
    * The chosen challenge as a summary instead of the whole list, whichever it is: just created in
    * the Motor, picked from the list, or already on a saved node. "Cambiar" brings the list back.
@@ -842,6 +858,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   chooseAnotherChallenge(): void {
     this.choosingAnotherChallenge.set(true);
+    this.pickingExisting.set(true);
   }
 
   readonly selectedChallengeLabel = computed(() => {
@@ -1399,6 +1416,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.challengeId.set(challenge.challengeId);
     // A pick from the list closes it: the choice shows as the summary row.
     this.choosingAnotherChallenge.set(false);
+    this.pickingExisting.set(false);
     // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,

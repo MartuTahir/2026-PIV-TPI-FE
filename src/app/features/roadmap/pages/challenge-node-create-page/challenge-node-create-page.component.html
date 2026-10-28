@@ -1,0 +1,340 @@
+<app-page
+  [title]="'challengeNodeCreate.title' | t"
+  [subtitle]="context()"
+  [backLink]="backLink()"
+  [backLabel]="'challengeNodeCreate.backToCourse' | t"
+>
+  <generic-page-loading
+    [level]="2"
+    [title]="'challengeNodeCreate.loading' | t"
+    [loading]="loading()"
+  />
+  @if (!loading()) {
+    @if (!canWrite()) {
+      <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
+        <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
+      </generic-callout>
+    } @else if (unitMissing()) {
+      <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
+        <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
+      </generic-callout>
+    } @else {
+      <div class="cn-wizard">
+        <generic-stepper
+          [steps]="steps()"
+          [currentIndex]="stepIndex()"
+          (stepClick)="goTo($event.index)"
+        />
+
+        @if (errorMessage(); as message) {
+          <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+
+        <section class="cn-step" aria-labelledby="cn-step-title" [attr.aria-busy]="saving()">
+          <h2 id="cn-step-title" class="step-title tpi-sr-only" tabindex="-1">
+            {{ 'challengeNodeCreate.steps.' + step() | t }}
+          </h2>
+
+          @switch (step()) {
+            @case ('challenge') {
+              <generic-segmented
+                class="cn-source"
+                [label]="'challengeNodeCreate.source.label' | t"
+                [options]="sourceOptions()"
+                [value]="source()"
+                (valueChange)="setSource($event)"
+              />
+              <div class="cn-grid cn-grid-main">
+                @if (source() === 'new') {
+                  <div class="create-page cn-cards">
+                    <div class="board">
+                      <app-challenge-definition-card
+                        [(title)]="form.title"
+                        [(description)]="form.description"
+                        [(mode)]="form.descriptionMode"
+                        [(type)]="form.type"
+                        [(difficulty)]="form.difficulty"
+                        [(practicalType)]="form.practicalType"
+                        [(programmingLanguage)]="form.programmingLanguage"
+                        [(frontendKind)]="form.frontendKind"
+                        [practicalTypeOptions]="form.practicalTypeOptions()"
+                        [languageOptions]="form.languageOptions()"
+                        [disabled]="saving()"
+                        [titleError]="titleError()"
+                        [descriptionError]="form.descriptionError()"
+                        [typeError]="form.typeError()"
+                        [difficultyError]="form.difficultyError()"
+                      />
+                    </div>
+                  </div>
+                } @else {
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.existing.title' | t"
+                    [description]="'challengeNodeCreate.existing.description' | t"
+                    [headingLevel]="3"
+                  >
+                    <div class="cn-stack">
+                      @if (poolFailed()) {
+                        <generic-callout tone="danger" density="compact" [live]="false">
+                          <p>{{ 'challengeNodeCreate.existing.loadError' | t }}</p>
+                          <generic-button action variant="ghost" size="sm" (click)="pool.reload()">
+                            {{ 'common.actions.retry' | t }}
+                          </generic-button>
+                        </generic-callout>
+                      }
+                      <app-searchable-select
+                        [label]="'challengeNodeCreate.existing.label' | t"
+                        [placeholder]="
+                          (poolLoading()
+                            ? 'challengeNodeCreate.existing.loading'
+                            : 'challengeNodeCreate.existing.placeholder'
+                          ) | t
+                        "
+                        [noResultsLabel]="'challengeNodeCreate.existing.noResults' | t"
+                        [options]="poolOptions()"
+                        [value]="existingId()"
+                        [disabled]="poolLoading() || saving()"
+                        [required]="true"
+                        [error]="existingError()"
+                        (valueChange)="existingId.set($event)"
+                      />
+                      @if (existing()) {
+                        <generic-data-list [items]="summary().challenge" [columns]="2" />
+                      }
+                    </div>
+                  </generic-section-card>
+                }
+
+                <generic-section-card
+                  [title]="'challengeNodeCreate.icon.title' | t"
+                  [description]="'challengeNodeCreate.icon.description' | t"
+                  [headingLevel]="3"
+                >
+                  <generic-icon-picker
+                    class="cn-icons"
+                    [label]="'challengeNodeCreate.icon.title' | t"
+                    [options]="iconOptions()"
+                    [value]="iconKey()"
+                    [disabled]="saving()"
+                    (valueChange)="setIconKey($event)"
+                  >
+                    <ng-template genericIconPickerPreview let-option>
+                      <app-icon-3d [iconKey]="option.value" [size]="30" />
+                    </ng-template>
+                  </generic-icon-picker>
+                </generic-section-card>
+              </div>
+            }
+
+            @case ('rules') {
+              <div class="cn-grid" [class.cn-grid-main]="form.settings().itemsAllowed">
+                <div class="create-page cn-cards">
+                  <div class="board">
+                    <app-challenge-rules-card
+                      [(settings)]="form.settings"
+                      [(approvalThreshold)]="form.approvalThreshold"
+                      [(retries)]="form.retries"
+                      [context]="form.settingsContext()"
+                      [type]="form.type()"
+                      [disabled]="saving()"
+                      [validationErrors]="{
+                        approvalThreshold: form.approvalThresholdError(),
+                        retries: form.retriesError(),
+                      }"
+                      [aiPermission]="aiPermission()"
+                      [aiHidden]="aiHidden()"
+                      [(aiEvaluator)]="form.aiEvaluator"
+                      [evaluatorAvailable]="form.evaluatorAvailable()"
+                      [evaluatorReason]="form.evaluatorReason()"
+                    />
+                  </div>
+                </div>
+                @if (form.settings().itemsAllowed) {
+                  <generic-section-card
+                    [title]="'entityEditor.allowedItems' | t"
+                    [description]="'entityEditor.allowedItemsHint' | t"
+                    [headingLevel]="3"
+                  >
+                    <app-allowed-items-picker
+                      [offers]="itemOffers()"
+                      [selected]="itemEffects()"
+                      (selectedChange)="setItemEffects($event)"
+                    />
+                  </generic-section-card>
+                }
+              </div>
+            }
+
+            @case ('course') {
+              <div class="cn-grid cn-grid-even">
+                <generic-section-card
+                  [title]="'challengeNodeCreate.course.availabilityTitle' | t"
+                  [description]="'entityEditor.windowHint' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack">
+                    <div class="cn-pair">
+                      <generic-date-time-field
+                        [label]="'entityEditor.availableFrom' | t"
+                        [dateLabel]="'entityEditor.date' | t"
+                        [max]="availableUntil()"
+                        [disabled]="saving()"
+                        [(value)]="availableFrom"
+                      />
+                      <generic-date-time-field
+                        [label]="'entityEditor.availableUntil' | t"
+                        [dateLabel]="'entityEditor.date' | t"
+                        [min]="availableFrom()"
+                        [error]="windowError()"
+                        [disabled]="saving()"
+                        [(value)]="availableUntil"
+                      />
+                    </div>
+                    <generic-segmented
+                      [label]="'entityEditor.livesPolicy' | t"
+                      [options]="livesOptions()"
+                      [value]="livesPolicy()"
+                      (valueChange)="setLivesPolicy($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'entityEditor.challengeMandatory' | t"
+                      [description]="'entityEditor.challengeMandatoryHint' | t"
+                      [disabled]="saving()"
+                      [(checked)]="isMandatory"
+                    />
+                    <generic-checkbox
+                      [label]="'challengeNodeCreate.course.visible' | t"
+                      [description]="
+                        (source() === 'new'
+                          ? 'challengeNodeCreate.course.visibleHint'
+                          : 'challengeNodeCreate.course.visibleHintExisting'
+                        ) | t
+                      "
+                      [disabled]="saving()"
+                      [(checked)]="publishVisible"
+                    />
+                  </div>
+                </generic-section-card>
+
+                <generic-section-card
+                  [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
+                  [description]="'entityEditor.rulesPicker.newHint' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack">
+                    <div class="cn-picker">
+                      <app-prerequisite-picker
+                        [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+                        [sections]="prerequisiteOptions().sections"
+                        [selected]="prerequisiteIds()"
+                        [selecting]="!saving()"
+                        [startCollapsed]="true"
+                        (toggled)="togglePrerequisite($event)"
+                        (cleared)="prerequisiteIds.set([])"
+                      />
+                    </div>
+                    @if (prerequisiteIds().length > 1) {
+                      <generic-segmented
+                        [label]="'challengeNodeCreate.course.modeLabel' | t"
+                        [options]="modeOptions()"
+                        [value]="prerequisiteMode()"
+                        (valueChange)="setPrerequisiteMode($event)"
+                      />
+                    }
+                  </div>
+                </generic-section-card>
+              </div>
+            }
+
+            @case ('review') {
+              <div class="cn-grid cn-grid-review">
+                <generic-section-card
+                  fill
+                  [title]="'challengeNodeCreate.steps.challenge' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack">
+                    <generic-data-list [items]="summary().challenge" [columns]="1" />
+                    <generic-button variant="ghost" size="sm" (click)="goTo(0)">
+                      {{ 'challengeNodeCreate.review.change' | t }}
+                    </generic-button>
+                  </div>
+                </generic-section-card>
+                @if (source() === 'new') {
+                  <generic-section-card
+                    fill
+                    [title]="'challengeNodeCreate.steps.rules' | t"
+                    [headingLevel]="3"
+                  >
+                    <div class="cn-stack">
+                      <generic-data-list [items]="summary().rules" [columns]="1" />
+                      <generic-button variant="ghost" size="sm" (click)="goTo(1)">
+                        {{ 'challengeNodeCreate.review.change' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-section-card>
+                }
+                <generic-section-card
+                  fill
+                  [title]="'challengeNodeCreate.steps.course' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack">
+                    <generic-data-list [items]="summary().course" [columns]="1" />
+                    <generic-button variant="ghost" size="sm" (click)="goTo(2)">
+                      {{ 'challengeNodeCreate.review.change' | t }}
+                    </generic-button>
+                  </div>
+                </generic-section-card>
+              </div>
+              <p class="cn-next">
+                {{
+                  (source() === 'existing'
+                    ? 'challengeNodeCreate.review.nextExisting'
+                    : 'challengeNodeCreate.review.nextNew'
+                  ) | t
+                }}
+              </p>
+            }
+          }
+        </section>
+
+        <footer class="cn-actions">
+          <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
+            {{ 'common.actions.cancel' | t }}
+          </generic-button>
+          @if (stepIndex() > 0) {
+            <generic-button variant="secondary" [disabled]="saving()" (click)="back()">
+              {{ 'common.actions.previous' | t }}
+            </generic-button>
+          }
+          <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
+          @if (step() === 'review') {
+            <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
+              {{ submitLabelKey() | t }}
+            </generic-button>
+          } @else {
+            <generic-button variant="primary" [disabled]="saving()" (click)="next()">
+              {{ 'common.actions.next' | t }}
+            </generic-button>
+          }
+        </footer>
+      </div>
+    }
+  }
+</app-page>
+
+@if (pendingNavigation()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'challengeForm.unsavedLeave.title' | t"
+    [message]="'challengeForm.unsavedLeave.description' | t"
+    [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
+    [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
+    (confirmed)="confirmLeave()"
+    (cancelled)="cancelLeave()"
+  />
+}

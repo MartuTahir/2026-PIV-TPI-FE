@@ -1,0 +1,139 @@
+/*
+ * The definition and rules cards come from the challenge editor and are styled by its sheets, which
+ * hang off a `.create-page` root. This page loads those sheets (see `styleUrls`) and wraps each card
+ * in `.create-page.cn-cards`; the rules below undo the editor's full-screen root so the card sits in
+ * this page's grid. Everything else here is scoped to the page's own element.
+ */
+app-challenge-node-create-page {
+  display: block;
+}
+
+app-challenge-node-create-page .create-page.cn-cards {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  display: block;
+}
+
+/* The editor lays its two cards side by side on `.board`; here each card is alone in its cell. */
+app-challenge-node-create-page .create-page.cn-cards .board {
+  display: block;
+  height: 100%;
+}
+
+app-challenge-node-create-page .create-page.cn-cards .board .card {
+  height: 100%;
+}
+
+/* With the whole width for one card, the rules use three columns: fewer rows, no page scroll. */
+@media (width >= 75rem) {
+  app-challenge-node-create-page .create-page.cn-cards app-challenge-rules-card .card > .grid2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+app-challenge-node-create-page .cn-wizard {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-step {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-source {
+  justify-self: start;
+}
+
+/* Two panels side by side while there is room: the main one wider, the secondary one beside it. */
+app-challenge-node-create-page .cn-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-grid-main {
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+}
+
+app-challenge-node-create-page .cn-grid-even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+app-challenge-node-create-page .cn-grid-review {
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+
+app-challenge-node-create-page .cn-stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-stack > generic-button {
+  justify-self: start;
+}
+
+app-challenge-node-create-page .cn-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* The course outline can be long: it scrolls inside its panel, so the page itself does not. */
+app-challenge-node-create-page .cn-picker {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+/* Eight compact choices: two rows beside the definition, instead of a column of large tiles. */
+app-challenge-node-create-page .cn-icons {
+  display: block;
+
+  --icon-picker-size: 52px;
+}
+
+app-challenge-node-create-page .cn-next {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* Every action on the right, cancel first: the primary is always the rightmost button. The bar
+   stays at the bottom of the window, so on a short screen the way on never scrolls out of view. */
+app-challenge-node-create-page .cn-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+/* At the shell's mobile breakpoint the app's bottom navigation covers the window's bottom edge:
+   the bar sits right above it (the shell keeps 1.5rem of its bottom padding as air). */
+@media (width <= 820px) {
+  app-challenge-node-create-page .cn-actions {
+    bottom: calc(var(--shell-pad-bottom) - 1.5rem);
+  }
+}
+
+@media (width <= 40rem) {
+  app-challenge-node-create-page .cn-grid-main,
+  app-challenge-node-create-page .cn-grid-even,
+  app-challenge-node-create-page .cn-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

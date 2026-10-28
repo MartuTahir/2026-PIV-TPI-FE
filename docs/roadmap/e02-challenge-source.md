@@ -2,6 +2,40 @@
 
 Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supplied.
 
+## Course content: one page for a new challenge (supersedes the drawer roundtrip below)
+
+«Añadir a la sección → Desafío» no longer opens the node drawer. It opens
+`/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`
+(`roadmap/pages/challenge-node-create-page`), a full page with four steps:
+
+1. **Desafío**: create a new one (definition card of the challenge editor) or use an
+   existing one from the Motor pool; plus the node icon. The challenge title is the
+   node name, validated with the stricter rule (2 to 80 characters).
+2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
+   item picker. Skipped for an existing challenge: its rules are already set.
+3. **En el curso**: availability window, lives, mandatory, visible once published and
+   the prerequisites (none means «after the previous node of the unit»).
+4. **Revisión**: a summary per step with a way back to each, and one action.
+
+Every value is asked once and has one owner. The Motor keeps the challenge's rules
+(attempts, time, items, AI, XP, coins, passing grade); the node inherits them, so
+the page sends `allowedRetries`, `timeLimitMinutes` and `allowedItemEffects` absent
+(no override). The per-course override stays in the node drawer when editing. The
+roadmap keeps dates, lives, mandatory, icon, prerequisites and visibility.
+
+Saving creates, in order and each only once (a retry continues from what failed):
+the challenge as a draft, its practical workspace when practical, and its node
+hidden (`available=false`) and already linked. Then the content editor opens last.
+The authoring context carries `nodeId` and `publishVisible`; on the way back the
+course page does not reopen the drawer: it reports the challenge and, when it is
+published and the teacher asked for it, makes the node visible. An existing
+challenge skips the content step and goes straight back to the course.
+
+The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
+still picks an existing challenge and edits the linked one. The challenge editor
+and this page share `createChallengeDraftForm` (values, validation, request) and
+`challengeAuthoringDestination` (which content editor, with what context).
+
 The Identity panel and the node assistant distinguish existing challenges from new
 ones. Both use the institutional GenericSegmented control. Selecting a mode never
 navigates, creates a challenge or saves a node. Only the explicit authoring action
@@ -17,8 +51,9 @@ implement a second challenge editor or change Challenges/Motor contracts.
   explanation and can still choose an existing challenge.
 - Saving is disabled in new mode so a previously selected, now hidden challenge
   cannot accidentally be saved. Switch back to existing to keep that selection.
-- The node title is never passed to challenge creation. A challenge has its own
-  title; returning does not rename the node (E-13).
+- The node name starts the challenge title (and the description travels with it), so the
+  teacher does not type them twice. The challenge keeps its own title, which can be
+  edited; returning does not rename the node (E-13 now only forbids that).
 - A pending navigation disables repeated authoring and saving. A cancelled or
   rejected navigation leaves the mounted form intact and reports how to recover.
 - Storage refusal prevents navigation instead of losing the node draft.

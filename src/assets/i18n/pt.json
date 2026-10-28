@@ -20339,6 +20339,7 @@
       },
       "search": "Pesquisar por nome",
       "searchPlaceholder": "Nome do desafio…",
+      "pickExisting": "Escolher desafio existente",
       "type": "Tipo de desafio",
       "title": "Lista completa",
       "selected": "Desafio escolhido: {{ title }}",
@@ -20871,7 +20872,9 @@
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar o código HTML de «{{ name }}»"
+    "editHtmlAria": "Editar o código HTML de «{{ name }}»",
+    "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
+    "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó continua oculto até você publicá-lo."
   },
   "islandCard": {
     "zoneOf": "🌀 Zona {{ name }}",
@@ -28878,6 +28881,90 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    }
+  },
+  "challengeNodeCreate": {
+    "title": "Novo desafio",
+    "backToCourse": "Conteúdo do curso",
+    "loading": "Carregando a seção…",
+    "readOnlyTitle": "Somente leitura",
+    "readOnly": "Seu papel neste curso não permite adicionar desafios.",
+    "steps": {
+      "challenge": "Desafio",
+      "rules": "Regras",
+      "course": "No curso",
+      "review": "Revisão"
+    },
+    "source": {
+      "label": "Origem do desafio",
+      "new": "Criar um novo",
+      "existing": "Usar um que já tenho"
+    },
+    "existing": {
+      "title": "Desafio existente",
+      "description": "Suas regras já estão definidas: o curso as usa como estão.",
+      "label": "Desafio",
+      "loading": "Carregando seus desafios…",
+      "placeholder": "Busque pelo nome",
+      "noResults": "Nenhum desafio tem esse nome.",
+      "loadError": "Não conseguimos carregar seus desafios. Tente de novo.",
+      "required": "Escolha o desafio que você vai adicionar."
+    },
+    "icon": {
+      "title": "Ícone no mapa",
+      "description": "É assim que os alunos o veem no percurso do curso."
+    },
+    "course": {
+      "availabilityTitle": "Disponibilidade",
+      "visible": "Visível para os alunos",
+      "visibleHint": "Enquanto você monta o conteúdo, ele fica oculto. Aparece quando você o publicar, se isto ficar marcado.",
+      "visibleHintExisting": "Se desmarcar, o desafio fica oculto até você habilitá-lo.",
+      "prerequisitesTitle": "Pré-requisitos",
+      "modeLabel": "O aluno precisa concluir",
+      "modeAll": "Todos",
+      "modeAny": "Algum"
+    },
+    "review": {
+      "name": "Nome",
+      "type": "Tipo",
+      "difficulty": "Dificuldade",
+      "threshold": "Nota para aprovar",
+      "attempts": "Tentativas",
+      "timeLimit": "Tempo por tentativa",
+      "minutes": "{{ count }} min",
+      "noLimit": "Sem limite",
+      "coins": "Moedas ao aprovar",
+      "items": "Itens da loja",
+      "itemsCount": "{{ count }} permitidos",
+      "none": "Nenhum",
+      "window": "Disponível",
+      "mandatory": "Obrigatório",
+      "yes": "Sim",
+      "no": "Não",
+      "prerequisites": "Desbloqueia",
+      "prerequisitesCount": "Com {{ count }} pré-requisitos",
+      "afterPrevious": "Ao concluir o anterior",
+      "visible": "Para os alunos",
+      "visibleOnPublish": "Visível ao publicar",
+      "hidden": "Oculto",
+      "change": "Alterar",
+      "nextNew": "Ao salvar, o desafio fica como rascunho e seu nó oculto. Depois você monta o conteúdo e volta ao curso.",
+      "nextExisting": "Ao salvar, o desafio é adicionado à seção e você volta ao curso."
+    },
+    "actions": {
+      "addToCourse": "Adicionar ao curso",
+      "createTheoretical": "Salvar e montar as perguntas",
+      "createPractical": "Salvar e montar o enunciado"
+    },
+    "errors": {
+      "saveTitle": "Não foi possível salvar",
+      "unitMissingTitle": "Seção não encontrada",
+      "unitMissing": "Esta seção ainda não está no percurso do curso. Volte ao conteúdo do curso e tente de novo.",
+      "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
+      "hideFailed": "O desafio e seu nó foram salvos, mas não conseguimos ocultar o nó. Toque em «Tentar de novo»: nada é criado de novo."
+    },
+    "toast": {
+      "added": "«{{ name }}» foi adicionado à seção."
     }
   }
 }
