@@ -499,7 +499,8 @@ export class NotificationsService {
   }
 
   private normalizeUrl(url: string | null): string {
-    return (url ?? '').split(/[?#]/, 1)[0];
+    const canonical = url ? this.router.serializeUrl(this.router.parseUrl(url)) : '';
+    return canonical.split(/[?#]/, 1)[0];
   }
 
   private publish(message: NotificationBroadcastMessage): void {

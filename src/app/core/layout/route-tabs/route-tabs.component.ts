@@ -71,10 +71,19 @@ export class RouteTabsComponent {
   protected readonly effectiveActiveId = computed(() => {
     const explicit = this.activeId();
     if (explicit !== undefined) return explicit;
-    const url = this.url().split(/[?#]/)[0] ?? '';
+    this.url();
     // Longest matching href wins, so a parent tab does not shadow its child tabs.
     const item = this.items()
-      .filter(i => i.href !== undefined && (i.href === url || url.startsWith(`${i.href}/`)))
+      .filter(
+        i =>
+          i.href !== undefined &&
+          this.router.isActive(i.href, {
+            paths: 'subset',
+            queryParams: 'ignored',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }),
+      )
       .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
     return item?.id ?? '';
   });

@@ -1,0 +1,40 @@
+import { inject } from '@angular/core';
+import { CanMatchFn, DefaultUrlSerializer, RedirectCommand, Router } from '@angular/router';
+
+import { map } from 'rxjs';
+
+import { RouteNames } from '../../../core/routing/named-url-serializer';
+
+import { COURSE_FIXED_PATHS } from './course-route-names';
+import { CourseUrlDirectory } from './course-url-directory.service';
+
+/**
+ * Warms course names before the existing routes match. On a fresh readable deep link, reparses
+ * the URL once the directory is known so every existing guard/component still receives the ID.
+ * Returning false continues with the existing routes; this entry never renders a page.
+ */
+export const courseNamedUrlGuard: CanMatchFn = (_route, segments) => {
+  const segment = segments[0]?.path;
+  if (!segment || COURSE_FIXED_PATHS.has(segment)) return false;
+  const directory = inject(CourseUrlDirectory);
+  const names = inject(RouteNames);
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const original = navigation
+    ? new DefaultUrlSerializer().serialize(navigation.extractedUrl)
+    : `/courses/${segment}`;
+  return directory.load(segment).pipe(
+    map(loaded => {
+      const id = names.id('courses', segment);
+      if (loaded && id && id !== segment) {
+        return new RedirectCommand(router.parseUrl(original), { replaceUrl: true });
+      }
+      // Old UUID links keep working even when the optional naming directory is unavailable.
+      if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(segment)) return false;
+      if (loaded && names.name('courses', segment)) return false;
+      return new RedirectCommand(router.parseUrl(loaded ? '/courses/access-denied' : '/courses'), {
+        replaceUrl: true,
+      });
+    }),
+  );
+};

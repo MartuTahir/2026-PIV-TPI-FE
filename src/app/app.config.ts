@@ -5,7 +5,12 @@ import {
   provideAppInitializer,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  TitleStrategy,
+  UrlSerializer,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
@@ -16,6 +21,7 @@ import { AccentService } from './core/accent/accent.service';
 import { VisionService } from './core/a11y/vision.service';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
+import { NamedUrlSerializer } from './core/routing/named-url-serializer';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
@@ -36,6 +42,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
+    { provide: UrlSerializer, useClass: NamedUrlSerializer },
     provideHttpClient(
       withFetch(),
       withInterceptors([

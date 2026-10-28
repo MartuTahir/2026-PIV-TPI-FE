@@ -6,6 +6,7 @@ import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { courseNamedUrlGuard } from './data-access/course-named-url.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -31,6 +32,7 @@ const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
+  { path: '', canMatch: [courseNamedUrlGuard], children: [] },
   { path: '', component: CourseListPageComponent },
   {
     path: 'access-denied',

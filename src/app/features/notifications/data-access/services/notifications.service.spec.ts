@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { DefaultUrlSerializer, Router, UrlTree } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
@@ -15,6 +15,7 @@ import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-convert
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { NamedUrlSerializer, RouteNames } from '../../../../core/routing/named-url-serializer';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -156,12 +157,17 @@ function page(
 describe('NotificationsService', () => {
   let service: NotificationsService;
   let http: HttpStub;
-  let router: { url: string };
+  let router: { url: string; parseUrl(url: string): UrlTree; serializeUrl(tree: UrlTree): string };
   let toast: { info: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     http = new HttpStub();
-    router = { url: '/dashboard' };
+    const serializer = new DefaultUrlSerializer();
+    router = {
+      url: '/dashboard',
+      parseUrl: url => serializer.parse(url),
+      serializeUrl: tree => serializer.serialize(tree),
+    };
     toast = { info: vi.fn(), warning: vi.fn() };
     FakeEventSource.last = null;
     const factory: NotificationEventSourceFactory = (url, withCredentials) =>
@@ -624,6 +630,30 @@ describe('NotificationsService', () => {
     expect(http.calls.some(call => call.endpoint === '/api/notifications/chat-live/read')).toBe(
       true,
     );
+  });
+
+  it('recognizes the current named course URL when a notification still carries the UUID', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const serializer = TestBed.runInInjectionContext(() => new NamedUrlSerializer());
+    TestBed.inject(RouteNames).replace('courses', [
+      { id, name: 'programacion-iii-abc', key: 'abc' },
+    ]);
+    router.parseUrl = url => serializer.parse(url);
+    router.serializeUrl = tree => serializer.serialize(tree);
+    router.url = '/courses/programacion-iii-abc/chat';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: { ...notification('chat-named'), targetUrl: `/courses/${id}/chat` },
+      }),
+    );
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(service.notifications()[0]?.isRead).toBe(true);
   });
 
   it('shows a toast for chat notifications outside the active focused room', () => {
