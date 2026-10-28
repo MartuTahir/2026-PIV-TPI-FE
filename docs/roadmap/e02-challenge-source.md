@@ -42,8 +42,10 @@ implement a second challenge editor or change Challenges/Motor contracts.
   existing feedback explains the failure. The teacher can retry the catalog or
   choose another existing challenge.
 
-Only Roadmap and Challenges frontend source, its documentation and es/en keys change. No Courses,
-core/shared, UI kit, backend or cerebro files are modified. New draft
+Only Roadmap and Challenges frontend source, its documentation, the Courses section card
+(auto-expanding the unit of an owned roadmap when returning with a node draft, via
+`waitingSectionIds` in `node-draft.storage`), and es, en and pt keys change. No core/shared,
+UI kit, backend or cerebro files are modified. New draft
 fields are local browser session state, not HTTP/Kafka payload aliases.
 
 ## Validation

@@ -24908,7 +24908,7 @@
         "title": "Título do desafio",
         "step1": "O título do desafio é seu nome no catálogo de desafios.",
         "step2": "O mesmo desafio pode ser usado em vários nós e cursos, e cada nó tem seu próprio nome.",
-        "step3": "Se você veio de um nó, o título começa com o nome do nó; se alterá-lo aqui, o nó adotará o novo título."
+        "step3": "Se você vem de um nó, o título começa com o nome do nó. Ao criar o desafio, o nó recebe este título; se editar um já vinculado, o nó mantém seu nome."
       },
       "catalog": {
         "title": "Catálogo de Desafios",

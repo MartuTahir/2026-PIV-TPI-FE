@@ -24777,7 +24777,7 @@
         "title": "Título del desafío",
         "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
         "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
-        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo; si lo cambiás acá, el nodo toma el título nuevo."
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre."
       },
       "catalog": {
         "title": "Catálogo de desafíos",

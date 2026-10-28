@@ -24777,7 +24777,7 @@
         "title": "Challenge title",
         "step1": "The challenge title is its name in the challenge catalog.",
         "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
-        "step3": "If you come from a node, the title starts with the node name; if you change it here, the node takes the new title."
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
       },
       "catalog": {
         "title": "Challenge catalog",
