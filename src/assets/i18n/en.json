@@ -10036,6 +10036,7 @@
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "coursesCaption": "AI usage by course",
+        "coursesNote": "The cost is the real AI usage, estimated with the price table. \"Allocated minus cost\" is not a balance: each course's credits are in Credits.",
         "title": "Usage by course",
         "tabLabel": "Choose which role to see",
         "coursesTab": "Courses",
@@ -10050,9 +10051,9 @@
         "columns": {
           "user": "User",
           "course": "Course",
-          "allocated": "Allocated",
-          "consumed": "Consumed",
-          "remaining": "Remaining",
+          "allocated": "Allocated to students (USD)",
+          "consumed": "Estimated physical cost",
+          "remaining": "Allocated minus cost",
           "calls": "Calls",
           "tokens": "Tokens"
         },

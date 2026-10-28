@@ -107,6 +107,25 @@ describe('CoursesTableComponent', () => {
     expect(text()).not.toContain('Usuario');
   });
 
+  it('columns_usdAmounts_readAsAllocationAndPhysicalCostNotAsABalance', async () => {
+    // GIVEN: remaining is the allocation minus the estimated physical cost, not a balance
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.columns().map(column => column.header)).toEqual([
+      'Curso',
+      'Asignado a alumnos (USD)',
+      'Costo físico estimado',
+      'Asignado menos costo',
+      'Llamadas',
+      'Tokens',
+    ]);
+    expect(host().querySelector('.note')?.textContent).toContain('no es un saldo');
+  });
+
   it('sortChange_adminClicksAHeader_reportsTheColumnAndDirection', async () => {
     // GIVEN
     await setUp();

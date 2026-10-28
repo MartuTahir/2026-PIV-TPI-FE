@@ -74,6 +74,8 @@ const UNREADABLE_AMOUNT = '—';
         <span class="amount">{{ row.tokensLabel }}</span>
       </ng-template>
     </generic-table>
+    <!-- The remaining column subtracts physical cost from allocations: say it is not a balance. -->
+    <p class="note">{{ 'admin.aiConsumption.users.coursesNote' | t }}</p>
   `,
   styleUrl: './courses-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

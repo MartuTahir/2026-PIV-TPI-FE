@@ -10036,6 +10036,7 @@
         "disabledTitle": "Visualização por usuário desativada",
         "disabledDescription": "O serviço a mantém desligada até que a decisão de privacidade sobre o consumo por usuário seja aprovada. Enquanto isso, o consumo agregado está em Resumo, Funcionalidades e Evolução.",
         "coursesCaption": "Consumo de IA por curso",
+        "coursesNote": "O custo é o uso real da IA, estimado com a tabela de preços. «Atribuído menos custo» não é um saldo: os créditos de cada curso são consultados em Créditos.",
         "title": "Consumo por curso",
         "tabLabel": "Escolha qual função ver",
         "coursesTab": "Cursos",
@@ -10050,9 +10051,9 @@
         "columns": {
           "user": "Usuário",
           "course": "Curso",
-          "allocated": "Atribuído",
-          "consumed": "Consumido",
-          "remaining": "Restante",
+          "allocated": "Atribuído aos alunos (USD)",
+          "consumed": "Custo físico estimado",
+          "remaining": "Atribuído menos custo",
           "calls": "Chamadas",
           "tokens": "Tokens"
         },
