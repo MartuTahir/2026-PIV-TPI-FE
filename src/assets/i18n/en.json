@@ -6871,6 +6871,10 @@
           "noPrizesError": "The chest needs at least one prize."
         },
         "list": {
+          "countOne": "1 chest",
+          "countMany": "{{ count }} chests",
+          "prizesCountOne": "1 prize",
+          "prizesCountMany": "{{ count }} prizes",
           "searchPlaceholder": "Search by name...",
           "searchLabel": "Search chests",
           "statusLabel": "Status",
@@ -6888,6 +6892,34 @@
           "viewToggleList": "List",
           "viewToggleCardsTitle": "View as cards",
           "viewToggleListTitle": "View as list"
+        },
+        "warningTexts": {
+          "PRIZE_WORTH_MORE_THAN_CHEST": {
+            "named": "{{ prize }} is worth more than the chest.",
+            "generic": "A prize is worth more than the chest."
+          },
+          "AVERAGE_RETURN_ABOVE_PRICE": {
+            "generic": "On average, the chest's prizes are worth more than its price."
+          },
+          "LIFE_PRIZE_AT_CAP": {
+            "named": "A student already at the life cap loses {{ prize }} if it is drawn.",
+            "generic": "A student already at the life cap loses the life prize if it is drawn."
+          },
+          "EMPTY_RARITY_WITH_WEIGHT": {
+            "named": "The {{ rarity }} rarity has weight but no prizes: it takes no part in the draw.",
+            "generic": "A rarity has weight but no prizes: it takes no part in the draw."
+          },
+          "PRIZE_CANNOT_BE_DRAWN": {
+            "named": "{{ prize }} can never be drawn: the {{ rarity }} rarity has weight 0.",
+            "generic": "A prize can never be drawn: its rarity has weight 0."
+          },
+          "OFFER_SOLD_OUT": {
+            "named": "The offer for {{ prize }} is sold out, but the chest still delivers the prize: the draw does not use stock.",
+            "generic": "A prize's offer is sold out, but the chest still delivers it: the draw does not use stock."
+          },
+          "unknown": "There is a warning about this chest's setup. Check the prizes and weights.",
+          "countOne": "1 warning",
+          "countMany": "{{ count }} warnings"
         },
         "warnings": {
           "PRIZE_WORTH_MORE_THAN_CHEST": "The prize is worth more than the chest.",

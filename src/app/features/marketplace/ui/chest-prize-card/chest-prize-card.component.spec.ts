@@ -41,7 +41,7 @@ describe('ChestPrizeCardComponent', () => {
     const text = root.textContent ?? '';
     expect(text).toContain('Escudo del Fénix');
     expect(text).toContain('Épico');
-    expect(text).toContain('12,5%');
+    expect(text).toContain('12,5 %');
     expect(text).toContain('Bloquea hasta dos intentos fallidos');
   });
 
@@ -52,6 +52,6 @@ describe('ChestPrizeCardComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const text = root.textContent ?? '';
     expect(text).toContain('Probabilidades ocultas por el docente');
-    expect(text).not.toContain('12,5%');
+    expect(text).not.toContain('12,5');
   });
 });

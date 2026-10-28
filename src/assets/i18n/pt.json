@@ -6871,6 +6871,10 @@
           "noPrizesError": "O baú precisa de pelo menos um prêmio."
         },
         "list": {
+          "countOne": "1 baú",
+          "countMany": "{{ count }} baús",
+          "prizesCountOne": "1 prêmio",
+          "prizesCountMany": "{{ count }} prêmios",
           "searchPlaceholder": "Buscar por nome...",
           "searchLabel": "Buscar baús",
           "statusLabel": "Status",
@@ -6888,6 +6892,34 @@
           "viewToggleList": "Lista",
           "viewToggleCardsTitle": "Ver como cartões",
           "viewToggleListTitle": "Ver como lista"
+        },
+        "warningTexts": {
+          "PRIZE_WORTH_MORE_THAN_CHEST": {
+            "named": "{{ prize }} vale mais do que o baú.",
+            "generic": "Um prêmio vale mais do que o baú."
+          },
+          "AVERAGE_RETURN_ABOVE_PRICE": {
+            "generic": "Em média, os prêmios do baú valem mais do que o preço dele."
+          },
+          "LIFE_PRIZE_AT_CAP": {
+            "named": "Um aluno que já está no limite de vidas perde {{ prize }} se for sorteado.",
+            "generic": "Um aluno que já está no limite de vidas perde o prêmio de vida se for sorteado."
+          },
+          "EMPTY_RARITY_WITH_WEIGHT": {
+            "named": "A raridade {{ rarity }} tem peso mas nenhum prêmio: não entra no sorteio.",
+            "generic": "Uma raridade tem peso mas nenhum prêmio: não entra no sorteio."
+          },
+          "PRIZE_CANNOT_BE_DRAWN": {
+            "named": "{{ prize }} nunca sai no sorteio: a raridade {{ rarity }} tem peso 0.",
+            "generic": "Um prêmio nunca sai no sorteio: sua raridade tem peso 0."
+          },
+          "OFFER_SOLD_OUT": {
+            "named": "A oferta de {{ prize }} está esgotada, mas o baú continua entregando o prêmio: o sorteio não desconta estoque.",
+            "generic": "A oferta de um prêmio está esgotada, mas o baú continua entregando: o sorteio não desconta estoque."
+          },
+          "unknown": "Há um aviso sobre a configuração deste baú. Revise os prêmios e os pesos.",
+          "countOne": "1 aviso",
+          "countMany": "{{ count }} avisos"
         },
         "warnings": {
           "PRIZE_WORTH_MORE_THAN_CHEST": "O prêmio vale mais do que o baú.",
