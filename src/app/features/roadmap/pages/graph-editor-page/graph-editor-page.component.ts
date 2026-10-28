@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -14,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
@@ -35,6 +36,17 @@ import {
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import {
+  CREATED_CHALLENGE_STATE_KEY,
+  type CreatedChallengeForNode,
+} from '../../../challenges/utils/challenge-authoring-context.util';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import {
+  NodeDraftStorage,
+  type NodeWizardDraft,
+} from '../../data-access/node-draft/node-draft.storage';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   CATALOG_RELATION_LABEL_KEY,
@@ -254,7 +266,7 @@ interface PendingConnection {
     RouterLink,
     TPipe,
   ],
-  providers: [GraphEditorSession],
+  providers: [GraphEditorSession, ChallengePoolStore],
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
   host: { '(window:resize)': 'measureWorkspace()' },
@@ -272,6 +284,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly store = inject(RoadmapStore);
   private readonly session = inject(GraphEditorSession);
+  private readonly nodeDraftStorage = inject(NodeDraftStorage);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly challenges = inject(ChallengesService);
+  private readonly permissions = inject(PermissionsService);
+  readonly challengePoolStore = inject(ChallengePoolStore);
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
+  readonly challengeAuthoring = signal(false);
+  readonly wizardDraft = signal<NodeWizardDraft | null>(null);
+  readonly materialsOf = (id: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
+    this.store.materialChoicesOf(id);
   /** Gives the course id (on the parent route) and the `?node=` entry point. */
   private readonly route = inject(ActivatedRoute);
 
@@ -287,6 +310,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     effect(() => {
       const course = this.courseCohortId();
       if (course) untracked(() => this.store.ensureOpen(course));
+    });
+    effect(() => {
+      const sections = this.store.sections();
+      if (sections.length) untracked(() => this.resumeWizard());
     });
     // After each render where something above the workspace may have changed its height.
     afterRenderEffect(() => {
@@ -573,12 +600,123 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
     this.inspectorManuallyClosed.set(false);
+    this.store.loadMaterials();
+    this.focusAfterRender(
+      '.inline-wizard input, .inline-wizard [role=radio], #inline-wizard-title',
+    );
   }
 
   closeCreation(): void {
+    const context = this.creationContext();
     this.creationContext.set(null);
+    this.wizardDraft.set(null);
+    if (
+      !this.challengeAuthoring() &&
+      context?.sectionId &&
+      this.nodeDraftStorage.peek(context.sectionId)?.wizard
+    ) {
+      this.nodeDraftStorage.clear();
+    }
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });
+  }
+
+  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
+    if (!this.canAuthorChallenges() || this.challengeAuthoring() || this.creationSaving()) return;
+    const unitId = wizard.sectionId;
+    const draft = {
+      unitId,
+      courseSectionId: '',
+      intent: 'challenge' as const,
+      knownIds: [],
+      savedAt: Date.now(),
+      wizard,
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: wizard.name,
+        description: wizard.description,
+        url: '',
+        isMandatory: wizard.isMandatory,
+        nodeType: wizard.nodeType,
+        challengeId: wizard.challengeId,
+        difficulty: wizard.difficulty,
+        livesPolicy: wizard.livesPolicy,
+        usesAi: wizard.usesAi,
+        available: wizard.available,
+      },
+    };
+    if (!this.nodeDraftStorage.save(draft)) {
+      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
+      return;
+    }
+    this.challengeAuthoring.set(true);
+    const failed = (): void => {
+      this.nodeDraftStorage.clear();
+      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
+    };
+    void this.router
+      .navigate(['/challenges', 'new'], {
+        queryParams: {
+          description: wizard.description || null,
+          difficulty: wizard.difficulty,
+          usesAi: String(wizard.usesAi),
+          origin: 'course',
+          courseCohortId: this.store.courseCohortId(),
+          nodeUnitId: unitId,
+          returnUrl: this.router.url,
+        },
+      })
+      .then(ok => {
+        if (!ok) failed();
+      })
+      .catch(failed)
+      .finally(() => this.challengeAuthoring.set(false));
+  }
+
+  private resumeWizard(): void {
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
+    if (this.creationContext()) return;
+    const findDraft = (sections: readonly Section[]): NodeWizardDraft | null => {
+      for (const section of sections) {
+        const draft = this.nodeDraftStorage.peek(section.id)?.wizard;
+        if (draft) return draft;
+        const nested = findDraft(section.subsections ?? []);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const wizard = created
+      ? this.nodeDraftStorage.peek(created.nodeUnitId)?.wizard
+      : findDraft(this.store.sections());
+    if (!wizard) return;
+    this.wizardDraft.set(wizard);
+    this.openCreation({ sectionId: wizard.sectionId });
+    if (!created) return;
+    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
+    this.location.replaceState(this.location.path(true), '', rest);
+    this.challenges.getOwnChallenges({ size: 100 }).subscribe({
+      next: page => {
+        const challenge = page.content.find(
+          item => item.id === created.challengeId && item.status !== 'ARCHIVED',
+        );
+        const draft = this.wizardDraft();
+        if (!challenge || !draft) {
+          this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+          return;
+        }
+        this.wizardDraft.set({
+          ...draft,
+          challengeId: challenge.id,
+          nodeType:
+            challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+          difficulty: challenge.difficulty ?? draft.difficulty,
+          available: challenge.status === 'PUBLISHED' ? draft.available : false,
+        });
+        this.challengePoolStore.reload();
+      },
+      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
+    });
   }
 
   saveCreatedNode(result: NodeWizardResult): void {
@@ -611,6 +749,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const retry = this.createdRuleRetry();
     if (!retry || this.savingOwner()) return;
     this.creationSaving.set(true);
+    if (this.createdRuleRefreshPending()) {
+      this.store.reloadConfirmed(
+        () => {
+          this.creationSaving.set(false);
+          this.createdRuleRefreshPending.set(false);
+          this.createdRuleRetry.set(null);
+          this.creationRuleError.set(false);
+          this.announce('graphEditor.save.saved');
+        },
+        () => this.creationSaving.set(false),
+      );
+      return;
+    }
     this.session.saveConnectionRule(
       retry.id,
       'node',
@@ -621,10 +772,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.creationRuleError.set(false);
         this.announce('graphEditor.save.saved');
       },
-      () => {
+      error => {
         this.creationSaving.set(false);
         this.creationRuleError.set(true);
-        this.liveAlert.set(this.i18n.t('graphEditor.save.failed'));
+        const refreshFailed = error === 'refresh-failed';
+        this.createdRuleRefreshPending.set(refreshFailed);
+        const reason = this.i18n.t(
+          refreshFailed ? 'graphEditor.save.refreshFailed' : 'graphEditor.save.failed',
+        );
+        this.creationPartialMessage.set(
+          refreshFailed ? reason : this.i18n.t('graphEditor.save.nodePartial', { reason }),
+        );
+        this.liveAlert.set(this.creationPartialMessage());
       },
     );
   }
@@ -924,6 +1083,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly creationContext = signal<LearningMapCreateRequest | null>(null);
   readonly creationSaving = signal(false);
   readonly creationRuleError = signal(false);
+  readonly creationPartialMessage = signal('');
+  private readonly createdRuleRefreshPending = signal(false);
   readonly createdRuleRetry = signal<{ id: string; rule: RuleGroup } | null>(null);
   private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);

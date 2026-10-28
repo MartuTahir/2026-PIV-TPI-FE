@@ -51,7 +51,7 @@
       <div class="graph-pane">
         @if (creationRuleError()) {
           <generic-callout tone="danger">
-            {{ 'graphEditor.save.failed' | t }}
+            {{ creationPartialMessage() }}
             <button
               type="button"
               genericButton
@@ -200,6 +200,15 @@
         </button>
         @if (creationContext(); as context) {
           <app-node-creation-wizard
+            presentation="inline"
+            [initialDraft]="wizardDraft()"
+            [canCreateChallenge]="canAuthorChallenges()"
+            [challengeAuthoring]="challengeAuthoring()"
+            [challengePool]="challengePoolStore.catalog()"
+            [materialsOf]="materialsOf"
+            (createChallenge)="onWizardCreateChallenge($event)"
+            (retryChallengePool)="challengePoolStore.reload()"
+            (retryMaterials)="store.loadMaterials()"
             [sections]="store.sections()"
             [connections]="store.connections()"
             [initialSectionId]="context.sectionId ?? ''"

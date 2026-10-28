@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -199,6 +200,7 @@ const NODE_NAME_MIN = 2;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     OverlayFocusDirective,
+    NgTemplateOutlet,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -219,14 +221,27 @@ const NODE_NAME_MIN = 2;
     TPipe,
   ],
   template: `
-    <generic-drawer
-      [closeLabel]="'common.actions.close' | t"
-      [open]="true"
-      size="lg"
-      [title]="'nodeWizard.title' | t"
-      [subtitle]="'nodeWizard.subtitle' | t"
-      (closed)="cancelled.emit()"
-    >
+    @if (presentation() === 'drawer') {
+      <generic-drawer
+        [closeLabel]="'common.actions.close' | t"
+        [open]="true"
+        size="lg"
+        [title]="'nodeWizard.title' | t"
+        [subtitle]="'nodeWizard.subtitle' | t"
+        (closed)="cancelled.emit()"
+      >
+        <ng-container [ngTemplateOutlet]="wizardContent" />
+      </generic-drawer>
+    } @else {
+      <section class="inline-wizard" aria-labelledby="inline-wizard-title">
+        <h3 id="inline-wizard-title" tabindex="-1">{{ 'nodeWizard.title' | t }}</h3>
+        <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
+          {{ 'common.actions.close' | t }}
+        </generic-button>
+        <ng-container [ngTemplateOutlet]="wizardContent" />
+      </section>
+    }
+    <ng-template #wizardContent>
       <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
       <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
@@ -788,7 +803,7 @@ const NODE_NAME_MIN = 2;
           </div>
         </div>
       }
-    </generic-drawer>
+    </ng-template>
   `,
   styleUrl: './node-creation-wizard.component.css',
 })
@@ -811,6 +826,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly sections = input.required<Section[]>();
 
   /** Preselected unit (the one that opened the assistant). */
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly initialSectionId = input<string>('');
   readonly initialPrerequisiteId = input<string>('');
   readonly allowSectionCreation = input(true);

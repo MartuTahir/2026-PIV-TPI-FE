@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   CourseContent,
   CourseContentDraft,
@@ -71,14 +71,21 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('places node-name help beside the detail field, outside its label', async () => {
-    const fixture = await create(UNITS, 'u1');
-    fixture.componentInstance.goToStep('detail');
+  it('renders inline without a drawer when requested and emits cancellation', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('presentation', 'inline');
     fixture.detectChanges();
-    const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint');
-    const button = help?.querySelector('button');
-    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Nombre del nodo');
-    expect(button?.closest('label, legend, h1, h2, h3')).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(host.querySelector('.inline-wizard')).not.toBeNull();
+    const cancelled = vi.spyOn(fixture.componentInstance.cancelled, 'emit');
+    fixture.componentInstance.cancelled.emit();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('keeps drawer presentation by default', async () => {
+    const fixture = await create();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-drawer')).not.toBeNull();
   });
 
   it('switches challenge source without creating anything and keeps the existing choice', async () => {

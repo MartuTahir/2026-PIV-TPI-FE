@@ -1,9 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
   Activity,
@@ -134,7 +136,9 @@ function mount(query: Record<string, string> = {}): Mounted {
     imports: [GraphEditorPageComponent],
     providers: [
       provideRouter([]),
+      provideHttpClient(),
       provideSpanishI18n(),
+      { provide: PermissionsService, useValue: { can: (): boolean => false } },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -154,6 +158,8 @@ function mount(query: Record<string, string> = {}): Mounted {
           courseCohortId: signal('course-1'),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
+          loadMaterials: vi.fn(),
+          materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
           saveRules,
           saveUnitRules,
           sectionById: (id: string): Section | undefined =>
