@@ -157,6 +157,23 @@ describe('BreadcrumbService', () => {
     ]);
   });
 
+  it('replaces the section and the route crumbs above the page with a bound trail', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(
+        () => [{ label: 'Mis cursos' }, { label: 'Programación IV' }],
+        'trail',
+      ),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'Mis cursos',
+      'Programación IV',
+      'Ajustes',
+    ]);
+  });
+
   it('replaces the shell section with the crumbs a page binds for the section', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');

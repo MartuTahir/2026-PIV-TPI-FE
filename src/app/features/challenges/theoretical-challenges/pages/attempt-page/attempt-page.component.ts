@@ -92,6 +92,7 @@ import {
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
+import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -1333,6 +1334,8 @@ export class AttemptPageComponent {
   private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
+    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
+    bindCourseTrail();
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);

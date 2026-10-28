@@ -36,6 +36,7 @@ import {
   AttemptReviewSource,
 } from '../../data-access/attempt-review.service';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -566,6 +567,8 @@ export class AttemptReviewPageComponent {
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
+    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
+    bindCourseTrail();
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));

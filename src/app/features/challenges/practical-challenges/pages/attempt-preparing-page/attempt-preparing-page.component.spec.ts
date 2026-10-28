@@ -16,6 +16,7 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptPreparingPageComponent } from './attempt-preparing-page.component';
 
@@ -73,6 +74,7 @@ describe('AttemptPreparingPageComponent', () => {
           },
         },
         { provide: ViewportService, useValue: { isDesktop } },
+        { provide: CohortContextFacade, useValue: { cohort: signal(null), loadCohort: vi.fn() } },
       ],
     });
     handoff = TestBed.inject(PracticalLaunchHandoff);

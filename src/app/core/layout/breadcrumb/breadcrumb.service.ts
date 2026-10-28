@@ -36,6 +36,8 @@ interface CrumbSource {
   crumbs: () => readonly PageCrumb[];
   leading: boolean;
   replacesSection: boolean;
+  /** Also stands for the route crumbs above the page: a screen whose real place is elsewhere. */
+  replacesRoute: boolean;
 }
 
 /**
@@ -113,9 +115,12 @@ export class BreadcrumbService {
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    const routeCrumbs = this.withPageParent(
+    const allRouteCrumbs = this.withPageParent(
       this.routeCrumbs(this.router.routerState.snapshot.root),
     );
+    const routeCrumbs = sources.some(s => s.replacesRoute)
+      ? allRouteCrumbs.slice(-1)
+      : allRouteCrumbs;
     // A route named like its section repeats it even when page crumbs (a course) sit in between.
     if (sectionLabel && routeCrumbs[0]?.label === sectionLabel) routeCrumbs.shift();
     trail.push(...routeCrumbs);
@@ -145,16 +150,19 @@ export class BreadcrumbService {
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
    * destroyed. `before` puts them ahead of the route titles; `section` also replaces the shell
-   * section for pages whose hierarchy belongs elsewhere. Call in an injection context.
+   * section for pages whose hierarchy belongs elsewhere; `trail` replaces the section and every
+   * route crumb but the page's own (an attempt, whose place is its course). Call in an injection
+   * context.
    */
   bindPageCrumbs(
     crumbs: () => readonly PageCrumb[],
-    placement: 'before' | 'after' | 'section' = 'after',
+    placement: 'before' | 'after' | 'section' | 'trail' = 'after',
   ): void {
     const source: CrumbSource = {
       crumbs,
       leading: placement !== 'after',
-      replacesSection: placement === 'section',
+      replacesSection: placement === 'section' || placement === 'trail',
+      replacesRoute: placement === 'trail',
     };
     this.sources.update(list => [...list, source]);
     inject(DestroyRef).onDestroy(() => this.sources.update(list => list.filter(s => s !== source)));

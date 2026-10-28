@@ -56,6 +56,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -725,6 +726,8 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
+    bindCourseTrail();
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);
       this.attemptRequests.unsubscribe();

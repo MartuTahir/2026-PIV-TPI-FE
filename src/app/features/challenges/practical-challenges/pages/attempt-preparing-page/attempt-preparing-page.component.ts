@@ -33,6 +33,7 @@ import {
   LaunchTrailStep,
   challengeBriefChips,
 } from '../../ui/launch-hero/launch-hero.component';
+import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -222,6 +223,8 @@ export class AttemptPreparingPageComponent {
   }
 
   constructor() {
+    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
+    bindCourseTrail();
     // The failure replaces the preparing state under the student's hands: the callout announces
     // it (it is a live region) and focus moves to the retry, but only on that transition, so a
     // page opened already failed or a refresh of the state never steals the focus.
