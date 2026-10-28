@@ -26970,6 +26970,12 @@
       "questions": "Flagged questions",
       "submittedAt": "Submitted",
       "action": "Action"
+    },
+    "reviewed": "Reviewed",
+    "allReviewed": {
+      "title": "You reviewed every alert of this attempt",
+      "description": "Nothing is left to decide here. The resolved alerts stay on record below.",
+      "back": "Back to the integrity review"
     }
   },
   "npcDialogue": {

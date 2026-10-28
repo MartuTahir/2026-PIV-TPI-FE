@@ -26970,6 +26970,12 @@
       "questions": "Preguntas señaladas",
       "submittedAt": "Entregado",
       "action": "Acción"
+    },
+    "reviewed": "Revisada",
+    "allReviewed": {
+      "title": "Ya revisaste todas las alertas de este intento",
+      "description": "No queda nada por decidir acá. Las alertas resueltas quedan registradas abajo.",
+      "back": "Volver a la revisión de integridad"
     }
   },
   "npcDialogue": {

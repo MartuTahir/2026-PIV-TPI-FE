@@ -153,6 +153,37 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('Ana Pérez');
   });
 
+  it('counts only the open alerts as suspicious and says nothing is done while one is open', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const badge = host.querySelector('.question-title generic-badge');
+    expect(badge?.textContent).toContain('Sospechosa');
+    expect(badge?.textContent).not.toContain('2 alertas');
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('reads a question as reviewed and points back to the queue once every alert is resolved', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question => ({
+            ...question,
+            flags: question.flags.map(flag => ({ ...flag, status: 'DISMISSED' as const })),
+          })),
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.question-title generic-badge')?.textContent).toContain('Revisada');
+    expect(host.textContent).not.toContain('Sospechosa');
+    const callout = host.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Ya revisaste todas las alertas de este intento');
+    expect(callout?.querySelector('a')?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity',
+    );
+  });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();

@@ -8,12 +8,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
@@ -102,6 +104,8 @@ interface QuestionView {
   readonly events: readonly EventView[];
   /** The first alert still open: the one the question decision and the contact are sent for. */
   readonly target: IntegrityFlag | null;
+  /** How many of its alerts are still open (OPEN or CONTACTED). */
+  readonly openCount: number;
 }
 
 @Component({
@@ -110,6 +114,8 @@ interface QuestionView {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericSpinner,
@@ -117,6 +123,7 @@ interface QuestionView {
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
     PageComponent,
+    RouterLink,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -159,6 +166,23 @@ interface QuestionView {
               <span class="student-missing">{{ 'integrity.studentUnavailable' | t }}</span>
             }
           </p>
+          @if (allReviewed()) {
+            <generic-callout
+              tone="success"
+              [live]="true"
+              [title]="'integrity.allReviewed.title' | t"
+            >
+              <p class="all-reviewed">{{ 'integrity.allReviewed.description' | t }}</p>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                routerLink="/challenges/theoretical/integrity"
+              >
+                {{ 'integrity.allReviewed.back' | t }}
+              </a>
+            </generic-callout>
+          }
           <ol class="questions">
             @for (view of questionViews(); track view.question.itemVersionId) {
               <li>
@@ -169,10 +193,15 @@ interface QuestionView {
                         <h2 [id]="'title-' + view.scope">
                           {{ 'integrity.question' | t: { order: view.question.order } }}
                         </h2>
-                        @if (view.flags.length) {
+                        <!-- Only the alerts still open make a question suspicious; once all are resolved it reads as reviewed. -->
+                        @if (view.openCount) {
                           <generic-badge tone="gold" appearance="soft" size="sm">
                             {{ 'integrity.suspicious' | t }} ·
-                            {{ flagCountLabel(view.flags.length) }}
+                            {{ flagCountLabel(view.openCount) }}
+                          </generic-badge>
+                        } @else if (view.flags.length) {
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ 'integrity.reviewed' | t }}
                           </generic-badge>
                         }
                       </div>
@@ -362,6 +391,9 @@ interface QuestionView {
       .student-missing {
         color: var(--tpi-text-secondary);
       }
+      .all-reviewed {
+        margin-bottom: var(--space-2);
+      }
       .block {
         border-top: 1px solid var(--tpi-border);
         padding-top: var(--space-3);
@@ -488,6 +520,7 @@ export class IntegrityReviewDetailPageComponent {
         scope: `question-${question.itemVersionId}`,
         flags,
         target: question.flags.find(flag => isResolvable(flag.status)) ?? null,
+        openCount: question.flags.filter(flag => isResolvable(flag.status)).length,
         events: question.events
           .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
           .map<EventView>(event => ({
@@ -505,6 +538,11 @@ export class IntegrityReviewDetailPageComponent {
   /** The first open alert of the attempt, which the attempt annulment is sent for; `null` when none is left. */
   protected readonly attemptTarget = computed(
     () => this.questionViews().find(view => view.target !== null)?.target ?? null,
+  );
+
+  /** Whether the attempt had alerts and every one is already resolved: nothing is left to do here. */
+  protected readonly allReviewed = computed(
+    () => this.attemptTarget() === null && this.questionViews().some(view => view.flags.length > 0),
   );
 
   /**
