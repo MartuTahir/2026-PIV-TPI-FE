@@ -7,6 +7,7 @@ import type {
 import {
   courseBudgetAmountError,
   courseBudgetChanged,
+  courseBudgetDraftUsd,
   courseBudgetReadsMatch,
   normalizeCourseBudgetUsd,
 } from './course-budget-edit';
@@ -51,6 +52,20 @@ describe('course budget exact input', () => {
     expect(courseBudgetAmountError('1.00001')).toBe('amountDecimals');
     expect(courseBudgetAmountError('1,5')).toBeNull();
     expect(courseBudgetAmountError('000000001')).toBeNull();
+  });
+  it.each([
+    ['0.0000', ',', ''],
+    ['1.0000', ',', '1,00'],
+    ['1.5000', ',', '1,50'],
+    ['1.5000', '.', '1.50'],
+    ['10.2500', ',', '10,25'],
+    // Three decimals would look like a thousands separator, so it keeps four.
+    ['1.2340', ',', '1,2340'],
+    ['0.0001', ',', '0,0001'],
+    ['99999999.9999', ',', '99999999,9999'],
+  ] as const)('starts the editor from %s as "%s"-separated %s', (total, separator, shown) => {
+    expect(courseBudgetDraftUsd(total, separator)).toBe(shown);
+    if (shown) expect(normalizeCourseBudgetUsd(shown)).toBe(total);
   });
   it('detects an observable revision change even if the same total was restored', () => {
     expect(

@@ -75,9 +75,27 @@
             />
           } @else if (budgetReady()) {
             @if (!budgetPool()?.configured) {
-              <generic-empty-state
-                [title]="'admin.aiConsumption.credits.budget.notConfigured' | t"
-              />
+              @if (budgetEditorOpen()) {
+                <p class="meta" role="status">
+                  {{ 'admin.aiConsumption.credits.budget.notConfiguredNote' | t }}
+                </p>
+              } @else {
+                <generic-empty-state
+                  [title]="'admin.aiConsumption.credits.budget.notConfigured' | t"
+                  [description]="'admin.aiConsumption.credits.budget.notConfiguredDescription' | t"
+                >
+                  <generic-button
+                    action
+                    size="sm"
+                    variant="primary"
+                    [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
+                    (click)="openBudgetEditor()"
+                    data-budget-action
+                  >
+                    {{ 'admin.aiConsumption.credits.budget.configure' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              }
             } @else {
               <div class="stats">
                 <generic-stat
@@ -98,22 +116,19 @@
               }
             }
             @if (!budgetEditorOpen()) {
-              <div class="toolbar">
-                <generic-button
-                  size="sm"
-                  variant="primary"
-                  [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
-                  (click)="openBudgetEditor()"
-                  data-budget-action
-                >
-                  {{
-                    (budgetPool()?.configured
-                      ? 'admin.aiConsumption.credits.budget.modify'
-                      : 'admin.aiConsumption.credits.budget.configure'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
+              @if (budgetPool()?.configured) {
+                <div class="toolbar">
+                  <generic-button
+                    size="sm"
+                    variant="primary"
+                    [disabled]="!budgetWritable() || budgetBusy() || budgetLoading()"
+                    (click)="openBudgetEditor()"
+                    data-budget-action
+                  >
+                    {{ 'admin.aiConsumption.credits.budget.modify' | t }}
+                  </generic-button>
+                </div>
+              }
               @if (!budgetCourseLabel()) {
                 <p class="meta">{{ 'admin.aiConsumption.credits.budget.courseUnavailable' | t }}</p>
               }
@@ -133,6 +148,7 @@
           @if (budgetEditorOpen()) {
             <app-course-budget-editor
               [initialTotal]="budgetInitialTotal()"
+              [configured]="!!budgetPool()?.configured"
               [locked]="budgetLocked()"
               (dirtyChange)="budgetDirty.set($event)"
               (reviewed)="reviewBudget($event)"

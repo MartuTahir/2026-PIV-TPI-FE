@@ -21,36 +21,49 @@ import {
   validate,
 } from '@angular/forms/signals';
 
-import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { errorOf, focusFirstInvalid, requiredText } from '../../../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
   courseBudgetAmountError,
+  courseBudgetDraftUsd,
   normalizeCourseBudgetUsd,
 } from '../../data-access/course-budget-edit';
 
 /** Inline, presentational editor. Its owner reviews the current version and sends the command. */
 @Component({
   selector: 'app-course-budget-editor',
-  imports: [FormField, GenericButton, GenericInput, GenericTextarea, TPipe],
+  imports: [FormField, GenericButton, GenericInput, TPipe],
   template: `
-    <form class="funds-form" (submit)="review($event)" novalidate>
-      <generic-input
-        [label]="'admin.aiConsumption.credits.budget.newTotal' | t"
-        inputmode="decimal"
-        [formField]="fields.totalUsd"
-        [error]="fieldError('totalUsd')"
-      />
-      <generic-textarea
-        [label]="'admin.aiConsumption.credits.budget.reason' | t"
-        [rows]="4"
-        [showCount]="true"
-        [formField]="fields.reason"
-        [error]="fieldError('reason')"
-      />
-      <div class="drawer-actions">
+    <form class="budget-form" (submit)="review($event)" novalidate>
+      <h3>
+        {{
+          (configured()
+            ? 'admin.aiConsumption.credits.budget.modify'
+            : 'admin.aiConsumption.credits.budget.configure'
+          ) | t
+        }}
+      </h3>
+      <div class="fields">
+        <generic-input
+          [label]="'admin.aiConsumption.credits.budget.newTotal' | t"
+          inputmode="decimal"
+          [placeholder]="'admin.aiConsumption.credits.budget.amountPlaceholder' | t"
+          [hint]="
+            fieldError('totalUsd') ? '' : ('admin.aiConsumption.credits.budget.totalHint' | t)
+          "
+          [formField]="fields.totalUsd"
+          [error]="fieldError('totalUsd')"
+        />
+        <generic-input
+          [label]="'admin.aiConsumption.credits.budget.reason' | t"
+          [formField]="fields.reason"
+          [error]="fieldError('reason')"
+        />
+      </div>
+      <div class="actions">
         <generic-button
           type="button"
           variant="ghost"
@@ -65,8 +78,7 @@ import {
       </div>
     </form>
   `,
-  // Reuse the existing economic form layout; no new visual styles or tokens.
-  styleUrl: '../key-funds-drawer/key-funds-drawer.component.css',
+  styleUrl: './course-budget-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseBudgetEditorComponent {
@@ -75,14 +87,19 @@ export class CourseBudgetEditorComponent {
   private readonly injector = inject(Injector);
 
   readonly initialTotal = input.required<string>();
+  readonly configured = input(false);
   readonly locked = input(false);
   readonly cancelled = output<void>();
   readonly reviewed = output<{ totalUsd: string; reason: string }>();
   readonly dirtyChange = output<boolean>();
 
-  readonly draft = linkedSignal(() => ({ totalUsd: this.initialTotal(), reason: '' }));
+  /** The stored total as the admin would type it, e.g. `1,50` instead of `1.5000`. */
+  private readonly startTotal = computed(() =>
+    courseBudgetDraftUsd(this.initialTotal(), this.i18n.locale().startsWith('en') ? '.' : ','),
+  );
+  readonly draft = linkedSignal(() => ({ totalUsd: this.startTotal(), reason: '' }));
   readonly dirty = computed(
-    () => this.draft().totalUsd !== this.initialTotal() || this.draft().reason !== '',
+    () => this.draft().totalUsd !== this.startTotal() || this.draft().reason !== '',
   );
   readonly fields = form(this.draft, path => {
     required(path.totalUsd);

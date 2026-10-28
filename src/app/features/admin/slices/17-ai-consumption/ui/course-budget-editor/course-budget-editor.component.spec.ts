@@ -28,6 +28,24 @@ describe('CourseBudgetEditorComponent', () => {
     return reviewed;
   }
 
+  it('starts from the current total as typed, empty when there is none, and titles by state', () => {
+    setup();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.draft().totalUsd).toBe('10,00');
+    expect(host.querySelector('h3')?.textContent).toContain(
+      'admin.aiConsumption.credits.budget.configure',
+    );
+    expect(host.textContent).toContain('admin.aiConsumption.credits.budget.totalHint');
+    expect(host.querySelector('textarea')).toBeNull();
+    fixture.componentRef.setInput('configured', true);
+    fixture.componentRef.setInput('initialTotal', '0.0000');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draft().totalUsd).toBe('');
+    expect(host.querySelector('h3')?.textContent).toContain(
+      'admin.aiConsumption.credits.budget.modify',
+    );
+  });
+
   it('emits exact normalized strings, including zero and the maximum accepted amount', async () => {
     setup();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('requiredLegend');
