@@ -1,6 +1,6 @@
 # issue-1522-split-thread-page
 
-Branch: `refactor/1522-split-thread-page` (base `origin/develop` d59c94aa0). Issue: https://github.com/2026-P4-FE/2026-PIV-TPI-FE/issues/1522.
+Branch: `feature/1522-split-thread-page` (base `origin/develop` d59c94aa0). Issue: https://github.com/2026-P4-FE/2026-PIV-TPI-FE/issues/1522.
 
 ## Objective
 
@@ -21,7 +21,7 @@ Refactor `ThreadPageComponent` (currently 2,049 lines in `src/app/features/commu
     - `thread-moderation.ts` (with unit tests in `thread-moderation.spec.ts`)
   - Keep `ThreadPageComponent` as the thin coordinator injecting these pieces.
   - Distribute specifications from `thread-page.component.spec.ts` into individual unit test suites per piece, maintaining 100% test coverage without loss.
-  - Strictly adhere to `GEMINI.md`: no local `npm run verify`, only fast checks (`check:fast`, unit tests, `ui:review`), and no autonomous PR creation until validated by the validator machine.
+  - Strictly adhere to `AGENTS.md`: no local `npm run verify`, only fast checks (`check:fast`, unit tests, `ui:review`), and no autonomous PR creation until validated by the validator machine.
 - **OUT**:
   - Modifying backend contracts or APIs.
   - Strategy or Factory patterns without behavioral variation justifying them.

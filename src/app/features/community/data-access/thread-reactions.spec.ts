@@ -40,6 +40,7 @@ describe('ThreadReactionsCoordinator', () => {
   let mockToastService: {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
   };
   let mockI18n: {
     t: ReturnType<typeof vi.fn>;
@@ -115,8 +116,9 @@ describe('ThreadReactionsCoordinator', () => {
     };
 
     mockToastService = {
-      error: vi.fn(),
-      success: vi.fn(),
+      error: vi.fn().mockReturnValue('toast-err-1'),
+      success: vi.fn().mockReturnValue('toast-ok-1'),
+      dismiss: vi.fn(),
     };
 
     mockI18n = {
@@ -324,7 +326,14 @@ describe('ThreadReactionsCoordinator', () => {
   });
 
   describe('reset', () => {
-    it('clears all in-flight reaction states', () => {
+    it('clears all in-flight reaction states and dismisses tracked toasts', () => {
+      // Trigger an error to track a toast
+      mockCommunityService.votePost.mockReturnValue(
+        throwError(() => makeApiError(409, 'conflict')),
+      );
+      coordinator.onVotePost(samplePost, true, 1, vi.fn());
+      expect(mockToastService.error).toHaveBeenCalled();
+
       coordinator.isAcceptingAnswer.set(true);
       coordinator.isVotingPost.set(true);
       coordinator.votingAnswerIds.set(new Set(['ans-1']));
@@ -338,6 +347,7 @@ describe('ThreadReactionsCoordinator', () => {
       expect(coordinator.votingAnswerIds().size).toBe(0);
       expect(coordinator.isValidatingPost()).toBe(false);
       expect(coordinator.validatingAnswerIds().size).toBe(0);
+      expect(mockToastService.dismiss).toHaveBeenCalledWith('toast-err-1');
     });
   });
 });

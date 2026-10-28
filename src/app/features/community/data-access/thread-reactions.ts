@@ -72,10 +72,16 @@ export class ThreadReactionsCoordinator {
   /** In-flight validation toggles per answer ID. */
   readonly validatingAnswerIds = signal<Set<string>>(new Set());
 
+  private readonly toastIds = new Set<string>();
+
   private readonly communityService = inject(CommunityService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.dismissToasts());
+  }
 
   /** Resets state between threads. */
   reset(): void {
@@ -84,6 +90,19 @@ export class ThreadReactionsCoordinator {
     this.votingAnswerIds.set(new Set());
     this.isValidatingPost.set(false);
     this.validatingAnswerIds.set(new Set());
+    this.dismissToasts();
+  }
+
+  /** Dismisses any active page toasts created by this coordinator. */
+  dismissToasts(): void {
+    for (const id of this.toastIds) {
+      this.toastService.dismiss(id);
+    }
+    this.toastIds.clear();
+  }
+
+  private showErrorToast(message: string): void {
+    this.toastIds.add(this.toastService.error(message));
   }
 
   /** Returns whether a vote request is currently in flight for a given answer ID. */
@@ -115,7 +134,7 @@ export class ThreadReactionsCoordinator {
         },
         error: err => {
           this.isAcceptingAnswer.set(false);
-          this.toastService.error(resolveAcceptError(err, this.i18n));
+          this.showErrorToast(resolveAcceptError(err, this.i18n));
         },
       });
   }
@@ -150,7 +169,7 @@ export class ThreadReactionsCoordinator {
         error: err => {
           onUpdated(previous);
           this.isVotingPost.set(false);
-          this.toastService.error(this.i18n.t(voteErrorKey(err)));
+          this.showErrorToast(this.i18n.t(voteErrorKey(err)));
         },
       });
   }
@@ -195,7 +214,7 @@ export class ThreadReactionsCoordinator {
             copy.delete(answerId);
             return copy;
           });
-          this.toastService.error(this.i18n.t(voteErrorKey(err)));
+          this.showErrorToast(this.i18n.t(voteErrorKey(err)));
         },
       });
   }

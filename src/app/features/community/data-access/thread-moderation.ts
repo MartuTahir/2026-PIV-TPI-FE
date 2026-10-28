@@ -4,7 +4,6 @@ import { Observable, Subscription } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
 import { ApiError } from '../../../core/models/problem-details.model';
-import { ToastService } from '../../../core/services/toast.service';
 import {
   FeedItem,
   ModerationSubmission,
@@ -104,7 +103,6 @@ export class ThreadModerationCoordinator {
   private duplicateSearch: Subscription | null = null;
 
   private readonly communityService = inject(CommunityService);
-  private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
