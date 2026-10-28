@@ -4630,10 +4630,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * Reads the current template, incorporates it and only then saves. When the read changes the
    * baseline the professor reviews the merged copy (or its conflicts) before saving again.
    */
-  private saveOnCurrentBaseline(
-    request: SaveRequest,
-    onSettled?: (saved: boolean) => void,
-  ): void {
+  private saveOnCurrentBaseline(request: SaveRequest, onSettled?: (saved: boolean) => void): void {
     const id = this.challengeId();
     this.service
       .readTemplateBaseline(id)
