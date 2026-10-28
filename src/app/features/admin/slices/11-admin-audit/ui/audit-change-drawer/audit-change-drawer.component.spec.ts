@@ -168,7 +168,10 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     const triggers = page.querySelectorAll('app-help-hint button[aria-haspopup]');
     expect(triggers).toHaveLength(1);
-    expect(page.textContent).toContain('nuevo registro');
+    // A creation lists the initial values: no "Antes" column repeating "nuevo registro"
+    expect(page.textContent).toContain('Registro nuevo');
+    expect(page.textContent).toContain('Valor inicial');
+    expect(page.textContent).not.toContain('nuevo registro');
   });
 
   it('helpOpen_escape_closesOnlyTheHelpAndGivesTheFocusBackToItsButton', async () => {

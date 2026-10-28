@@ -11022,9 +11022,9 @@
           },
           "beforeAfter": {
             "title": "Antes e depois",
-            "step1": "“Antes” é o valor anterior e “Depois” é o que ficou; em um cadastro, “Depois” lista os campos da definição.",
+            "step1": "“Antes” é o valor anterior e “Depois” é o que ficou.",
             "step2": "Se o valor for um objeto, cada campo vai na sua linha e os que mudaram dizem «Mudou».",
-            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, “Antes” diz “— (novo registro)”."
+            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, a tabela não tem coluna “Antes” e mostra apenas o “Valor inicial”; em uma atualização, um campo sem valor anterior diz “Sem valor anterior”."
           }
         },
         "page": {
@@ -11201,7 +11201,9 @@
           "before": "Antes",
           "after": "Depois",
           "changed": "Mudou",
-          "newRecord": "— (novo registro)",
+          "initialValue": "Valor inicial",
+          "initialNote": "Novo registro: estes são os valores com os quais foi criado.",
+          "noPreviousValue": "Sem valor anterior",
           "removed": "- (removido)",
           "noDetail": "Esta entrada não inclui detalhes da alteração.",
           "reason": "Motivo",

@@ -11061,9 +11061,9 @@
           },
           "beforeAfter": {
             "title": "Antes y después",
-            "step1": "«Antes» es el valor anterior y «Después», el que quedó; en un alta, «Después» lista los campos de la definición.",
+            "step1": "«Antes» es el valor anterior y «Después», el que quedó.",
             "step2": "Si el valor es un objeto, cada campo va en su fila y los que cambiaron dicen «Cambió».",
-            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, «Antes» dice «— (nuevo registro)»."
+            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, la tabla no tiene columna «Antes» y muestra solo el «Valor inicial»; en una actualización, un campo sin valor previo dice «Sin valor previo»."
           }
         },
         "page": {
@@ -11240,7 +11240,9 @@
           "before": "Antes",
           "after": "Después",
           "changed": "Cambió",
-          "newRecord": "— (nuevo registro)",
+          "initialValue": "Valor inicial",
+          "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
+          "noPreviousValue": "Sin valor previo",
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo",

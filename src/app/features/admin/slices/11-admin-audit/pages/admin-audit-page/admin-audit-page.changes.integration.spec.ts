@@ -178,8 +178,15 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     // WHEN the ADMIN opens its detail
     openRow(1);
 
-    // THEN the Before column says it is a new record and no line is marked as a change
-    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.newRecord'));
+    // THEN the table lists the initial values (no Before column) and no line is marked as a change
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.initialNote'));
+    const headers = Array.from(root().querySelectorAll('app-audit-diff th'), th =>
+      th.textContent?.trim(),
+    );
+    expect(headers).toEqual([
+      i18n.t('admin.backoffice.audit.diff.field'),
+      i18n.t('admin.backoffice.audit.diff.initialValue'),
+    ]);
     const changed = i18n.t('admin.backoffice.audit.diff.changed');
     expect(
       Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).some(

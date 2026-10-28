@@ -109,6 +109,22 @@ describe('UsersAuditDrawerComponent', () => {
     expect(text).toContain('Agregado por');
     expect(text).toContain('Alumno');
     expect(text).not.toContain(ADMIN);
+    // The table has one value per field: no "Antes" column that would repeat "nuevo registro"
+    expect(text).toContain('Registro nuevo: estos son los valores con los que se creó.');
+    expect(text).toContain('Valor inicial');
+    expect(text).not.toContain('Antes');
+    expect(text).not.toContain('nuevo registro');
+  });
+
+  it('update_keepsTheBeforeAndAfterColumns', () => {
+    // GIVEN / WHEN
+    const text = render(ROLE_CHANGE);
+
+    // THEN
+    expect(text).toContain('Antes');
+    expect(text).toContain('Después');
+    expect(text).not.toContain('Valor inicial');
+    expect(text).not.toContain('Registro nuevo');
   });
 
   it('writeWithoutChanges_saysNothingAuditedChanged', () => {

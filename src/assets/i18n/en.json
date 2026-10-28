@@ -11061,9 +11061,9 @@
           },
           "beforeAfter": {
             "title": "Before and after",
-            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step1": "“Before” is the previous value and “After”, the one that stayed.",
             "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
-            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “— (new record)”."
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”."
           }
         },
         "page": {
@@ -11240,7 +11240,9 @@
           "before": "Before",
           "after": "After",
           "changed": "Changed",
-          "newRecord": "— (new record)",
+          "initialValue": "Initial value",
+          "initialNote": "New record: these are the values it was created with.",
+          "noPreviousValue": "No previous value",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason",
