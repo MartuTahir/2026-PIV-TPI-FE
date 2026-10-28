@@ -199,6 +199,18 @@ const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('opens creation with the canvas section and prerequisite context', () => {
+    const { page } = mount();
+    page.openCreation({ sectionId: 'u1', prerequisiteId: 'A' });
+    expect(page.creationContext()).toEqual({ sectionId: 'u1', prerequisiteId: 'A' });
+  });
+
+  it('opens creation instead of navigating when adding a node', () => {
+    const { page } = mount();
+    page.onAddNode();
+    expect(page.creationContext()).toEqual({});
+  });
+
   it('opens on the node an entry point asks for, and ignores an unknown one', () => {
     expect(mount({ node: 'F' }).page.selectedId()).toBe('F');
     TestBed.resetTestingModule();

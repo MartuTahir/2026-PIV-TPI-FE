@@ -935,14 +935,20 @@ export class RoadmapStore {
     return named.length === 1 ? named[0] : undefined;
   }
 
-  addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+  addActivity(
+    sectionId: string,
+    dto: NewActivity,
+    onOk: () => void = noop,
+    callbacks: { onCreated?: (id: string) => void; onError?: (error: unknown) => void } = {},
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.addActivity(courseCohortId, sectionId, dto).subscribe({
-      next: () => {
+      next: created => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
         onOk();
+        callbacks.onCreated?.(created.id);
       },
       error: err => {
         if (isContentLinkFailure(err)) {
@@ -953,6 +959,7 @@ export class RoadmapStore {
           return;
         }
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+        callbacks.onError?.(err);
       },
     });
   }

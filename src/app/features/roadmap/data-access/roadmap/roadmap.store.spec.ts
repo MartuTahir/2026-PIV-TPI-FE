@@ -1744,6 +1744,28 @@ describe('RoadmapStore', () => {
       Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
     const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
 
+    it('reports the created id to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const created = vi.fn();
+      store.addActivity(section.id, reading as NewActivity, () => undefined, {
+        onCreated: created,
+      });
+      expect(created).toHaveBeenCalledOnce();
+      expect(typeof created.mock.calls[0][0]).toBe('string');
+    });
+
+    it('reports a failed creation to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addActivity(store.sections()[0].id, reading as NewActivity, () => undefined, {
+        onError: failed,
+      });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
+
     it('preserves the confirmed save and explains why the material was rejected', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];

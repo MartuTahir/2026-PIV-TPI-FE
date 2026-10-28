@@ -812,6 +812,8 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
+  readonly initialPrerequisiteId = input<string>('');
+  readonly allowSectionCreation = input(true);
   readonly initialDraft = input<NodeWizardDraft | null>(null);
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
@@ -1060,11 +1062,15 @@ export class NodeCreationWizardComponent implements OnInit {
         label: this.i18n.t('nodeWizard.kind.node'),
         description: this.i18n.t('nodeWizard.kindDesc.node'),
       },
-      {
-        value: 'section',
-        label: this.i18n.t('nodeWizard.kind.section'),
-        description: this.i18n.t('nodeWizard.kindDesc.section'),
-      },
+      ...(this.allowSectionCreation()
+        ? [
+            {
+              value: 'section',
+              label: this.i18n.t('nodeWizard.kind.section'),
+              description: this.i18n.t('nodeWizard.kindDesc.section'),
+            },
+          ]
+        : []),
     ];
   });
 
@@ -1634,6 +1640,13 @@ export class NodeCreationWizardComponent implements OnInit {
   ngOnInit(): void {
     if (!this.initialDraft() && this.initialSectionId())
       this.sectionId.set(this.initialSectionId());
+    const prerequisite = this.initialPrerequisiteId();
+    if (prerequisite && !this.initialDraft()) {
+      this.editedPrerequisites.set({
+        ...emptyRequirementDraft(),
+        operands: [requirementLeaf(prerequisite)],
+      });
+    }
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */

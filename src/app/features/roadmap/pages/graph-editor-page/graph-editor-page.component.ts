@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
@@ -122,6 +122,10 @@ import {
   type NodeInspectorTab,
   type UnlockChoice,
 } from '../../ui/node-inspector/node-inspector.component';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+} from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
 import { GraphEditorSession, type SaveState } from './graph-editor-session';
@@ -244,6 +248,7 @@ interface PendingConnection {
     LearningMapCanvasComponent,
     NodeConnectionsComponent,
     NodeInspectorComponent,
+    NodeCreationWizardComponent,
     PendingRelationInspectorComponent,
     RelationInspectorComponent,
     RouterLink,
@@ -269,8 +274,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly session = inject(GraphEditorSession);
   /** Gives the course id (on the parent route) and the `?node=` entry point. */
   private readonly route = inject(ActivatedRoute);
-  /** Leads to the course map, where nodes are created. */
-  private readonly router = inject(Router);
 
   /** Course of the parent editor route; the store is opened by it, this keeps a direct link working. */
   readonly courseCohortId = toSignal(
@@ -559,9 +562,71 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!this.isSelectedRelation(relation)) this.selectRelation(relation);
   }
 
-  /** «+ Agregar primer nodo»: nodes are created in the course map, which owns that wizard. */
+  /** Opens the assistant without navigating away from the graph. */
   onAddNode(): void {
-    void this.router.navigate(['/roadmap/teacher/course', this.courseCohortId(), 'map']);
+    this.openCreation({});
+  }
+
+  openCreation(context: LearningMapCreateRequest): void {
+    if (this.createdRuleRetry()) return;
+    this.creationTrigger =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.creationContext.set(context);
+    this.inspectorManuallyClosed.set(false);
+  }
+
+  closeCreation(): void {
+    this.creationContext.set(null);
+    const trigger = this.creationTrigger;
+    afterNextRender(() => trigger?.focus(), { injector: this.injector });
+  }
+
+  saveCreatedNode(result: NodeWizardResult): void {
+    if (this.creationSaving() || this.savingOwner()) return;
+    this.creationSaving.set(true);
+    this.store.addActivity(
+      result.sectionId,
+      result.node,
+      () => {
+        this.creationSaving.set(false);
+        this.closeCreation();
+      },
+      {
+        onCreated: id => {
+          const rule = result.rule;
+          if (!rule || (!rule.operands.length && !rule.minXp)) {
+            this.creationSaving.set(false);
+            this.announce('graphEditor.save.saved');
+            return;
+          }
+          this.createdRuleRetry.set({ id, rule });
+          this.retryCreatedRule();
+        },
+        onError: () => this.creationSaving.set(false),
+      },
+    );
+  }
+
+  retryCreatedRule(): void {
+    const retry = this.createdRuleRetry();
+    if (!retry || this.savingOwner()) return;
+    this.creationSaving.set(true);
+    this.session.saveConnectionRule(
+      retry.id,
+      'node',
+      retry.rule,
+      () => {
+        this.creationSaving.set(false);
+        this.createdRuleRetry.set(null);
+        this.creationRuleError.set(false);
+        this.announce('graphEditor.save.saved');
+      },
+      () => {
+        this.creationSaving.set(false);
+        this.creationRuleError.set(true);
+        this.liveAlert.set(this.i18n.t('graphEditor.save.failed'));
+      },
+    );
   }
 
   /**
@@ -857,6 +922,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly savingOwner = this.session.savingOwner;
 
   readonly creationContext = signal<LearningMapCreateRequest | null>(null);
+  readonly creationSaving = signal(false);
+  readonly creationRuleError = signal(false);
+  readonly createdRuleRetry = signal<{ id: string; rule: RuleGroup } | null>(null);
+  private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);
   readonly connectionRetry = signal<LearningMapConnectionRequest | null>(null);
   readonly connectionError = signal('');

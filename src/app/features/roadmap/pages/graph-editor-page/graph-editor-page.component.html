@@ -10,10 +10,6 @@
       [retryLabel]="'graphEditor.retry' | t"
       (retry)="store.reload()"
     />
-  } @else if (nodes().length === 0) {
-    <generic-callout tone="info" [title]="'graphEditor.emptyTitle' | t">
-      {{ 'graphEditor.emptyBody' | t }}
-    </generic-callout>
   } @else {
     <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
       <generic-segmented
@@ -53,6 +49,21 @@
       [style.height.px]="workspaceHeight()"
     >
       <div class="graph-pane">
+        @if (creationRuleError()) {
+          <generic-callout tone="danger">
+            {{ 'graphEditor.save.failed' | t }}
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="creationSaving()"
+              (click)="retryCreatedRule()"
+            >
+              {{ 'graphEditor.save.retry' | t }}
+            </button>
+          </generic-callout>
+        }
         @if (connectionError(); as error) {
           <generic-callout tone="danger">
             {{ error }}
@@ -82,7 +93,7 @@
           [initiallyCollapsed]="collapsedFrames()"
           (collapseChanged)="collapsedFrames.set($event)"
           (connectRequested)="onConnectionRequested($event)"
-          (createRequested)="creationContext.set($event)"
+          (createRequested)="openCreation($event)"
           [pendingLinks]="pendingLinks()"
           (selectNode)="onSelectNode({ id: $event })"
           (selectRelation)="onCanvasRelation($event)"
@@ -187,7 +198,18 @@
         >
           ›
         </button>
-        @if (pendingEnds(); as ends) {
+        @if (creationContext(); as context) {
+          <app-node-creation-wizard
+            [sections]="store.sections()"
+            [connections]="store.connections()"
+            [initialSectionId]="context.sectionId ?? ''"
+            [initialPrerequisiteId]="context.prerequisiteId ?? ''"
+            [allowSectionCreation]="false"
+            [saving]="creationSaving()"
+            (cancelled)="closeCreation()"
+            (completed)="saveCreatedNode($event)"
+          />
+        } @else if (pendingEnds(); as ends) {
           <app-pending-relation-inspector
             [ends]="ends"
             [typeOptions]="pendingTypeOptions()"
