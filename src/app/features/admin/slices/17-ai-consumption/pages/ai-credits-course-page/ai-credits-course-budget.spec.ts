@@ -172,6 +172,22 @@ describe('ADMIN course budget workflow', () => {
     expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
   });
 
+  it.each(['allocated', 'committed_outside_allocations', 'as_of'])(
+    'shows a read error for a pool without %s instead of rendering incomplete amounts',
+    async field => {
+      await setup('10.0000', 1, { ...poolFixture(), [field]: undefined });
+      expect(page().budgetReady()).toBe(false);
+      expect(page().budgetProblem()).toBeTruthy();
+      expect(text()).toContain('admin.aiConsumption.credits.budget.readFailed');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-budget-action]'),
+      ).toBeNull();
+      page().openBudgetEditor();
+      expect(page().budgetEditorOpen()).toBe(false);
+      http.expectNone(PUT);
+    },
+  );
+
   it('offers to configure a course without budget from its empty state, with no zero notice', async () => {
     await setup('0.0000', 0);
     const host = fixture.nativeElement as HTMLElement;

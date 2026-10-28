@@ -58,9 +58,12 @@ export function courseBudgetReadsMatch(
     pool.unit === 'CREDITS' &&
     pool.policyVersion === 'CREDITS_V1' &&
     normalizeCourseBudgetUsd(budget.totalUsd, false) !== null &&
-    /^-?\d+$/.test(pool.total?.credits ?? '') &&
-    /^-?\d+\.\d{3}$/.test(pool.total?.exactCredits ?? '') &&
-    /^-?\d+\.\d{3}$/.test(pool.available?.exactCredits ?? '') &&
+    [pool.total, pool.allocated, pool.committedOutsideAllocations, pool.available].every(
+      amount =>
+        /^-?\d+$/.test(amount?.credits ?? '') && /^-?\d+\.\d{3}$/.test(amount?.exactCredits ?? ''),
+    ) &&
+    typeof pool.asOf === 'string' &&
+    Number.isFinite(Date.parse(pool.asOf)) &&
     /^\d+$/.test(pool.distributableCredits)
   );
 }
