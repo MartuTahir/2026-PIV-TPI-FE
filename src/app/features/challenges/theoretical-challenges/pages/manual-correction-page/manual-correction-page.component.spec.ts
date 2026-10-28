@@ -121,8 +121,11 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   const click = (fixture: ComponentFixture<ManualCorrectionPageComponent>, label: string): void => {
-    const button = [...host(fixture).querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // Icon buttons (the arrows) carry their name in the accessible label, not in the text.
+    const button = [...host(fixture).querySelectorAll('generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     ) as HTMLElement | undefined;
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();

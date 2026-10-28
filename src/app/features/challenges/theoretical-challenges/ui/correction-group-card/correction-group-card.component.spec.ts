@@ -18,6 +18,8 @@ const CARD: CorrectionGroupCard = {
   period: 'Se tomó del 20/10 al 22/10',
   teacherDue: 'Tu plazo vence en 47 h (29/10, 18:00)',
   closes: 'La corrección cierra en 2 días (30/10, 18:00)',
+  teacherDueShort: 'en 47 h (29/10, 18:00)',
+  closesShort: 'en 2 días (30/10, 18:00)',
   urgentIn: null,
 };
 
@@ -50,7 +52,7 @@ describe('CorrectionGroupCardComponent', () => {
     expect(host().textContent).not.toContain('Vence en');
 
     render({ ...CARD, urgentIn: 'en 5 h' });
-    expect(host().querySelector('.card-body > generic-badge')?.textContent).toContain(
+    expect(host().querySelector('.group-foot > generic-badge')?.textContent).toContain(
       'Vence en 5 h',
     );
   });
