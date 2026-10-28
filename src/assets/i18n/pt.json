@@ -25522,6 +25522,11 @@
     "readOnlyTitle": "Comunidade arquivada",
     "readOnlyBody": "Você pode consultar perguntas e debates anteriores, mas não são permitidas novas publicações nem respostas.",
     "feedPlaceholder": "As publicações deste fórum estarão disponíveis em breve.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "Esta publicação foi marcada como duplicada de outra pergunta.",
+      "LOCKED": "Esta publicação está bloqueada: não aceita respostas nem votos.",
+      "CLOSED": "Esta publicação está fechada: não aceita novas respostas."
+    },
     "feed": {
       "tabs": {
         "all": "Todos",

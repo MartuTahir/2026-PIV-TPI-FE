@@ -100,6 +100,43 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, 'generic-badge')).toBe(key);
   });
 
+  it.each([
+    [
+      'DUPLICATE',
+      'neutral',
+      'community.thread.status.DUPLICATE',
+      'community.feedLifecycleExplanation.DUPLICATE',
+    ],
+    [
+      'CLOSED',
+      'neutral',
+      'community.thread.status.CLOSED',
+      'community.feedLifecycleExplanation.CLOSED',
+    ],
+    [
+      'LOCKED',
+      'danger',
+      'community.thread.status.LOCKED',
+      'community.feedLifecycleExplanation.LOCKED',
+    ],
+  ] as const)(
+    'shows the lifecycle status badge (%s) with its explanation and tone',
+    (lifecycleStatus, expectedTone, expectedLabel, expectedExplanation) => {
+      const host = render(card({ lifecycleStatus }));
+      const badge = fixture.debugElement.query(By.css('generic-badge.lifecycle-status'));
+
+      expect(badge).not.toBeNull();
+      expect((badge.componentInstance as GenericBadge).tone()).toBe(expectedTone);
+      expect((badge.componentInstance as GenericBadge).explanation()).toBe(expectedExplanation);
+      expect(text(host, 'generic-badge.lifecycle-status')).toBe(expectedLabel);
+    },
+  );
+
+  it('does not render a lifecycle status badge for open posts', () => {
+    const host = render(card({ lifecycleStatus: null }));
+    expect(host.querySelector('generic-badge.lifecycle-status')).toBeNull();
+  });
+
   it('puts the small status badges in the meta row, next to the time', () => {
     const host = render(card({ status: 'answered', isFeatured: true }));
     const detail = host.querySelector('.meta > .detail');

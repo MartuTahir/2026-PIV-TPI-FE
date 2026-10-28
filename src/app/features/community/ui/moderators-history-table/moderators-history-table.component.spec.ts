@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NEVER, of } from 'rxjs';
+import { NEVER, Observable, of } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../core/format';
@@ -40,7 +40,7 @@ describe('ModeratorsHistoryTableComponent', () => {
         {
           provide: MiniProfileService,
           useValue: {
-            get: (id: string) =>
+            get: (id: string): Observable<{ id: string; firstNames: string; lastNames: string }> =>
               id === 't-1'
                 ? of({ id, firstNames: 'Laura', lastNames: 'Gomez' })
                 : id === 't-2'
@@ -69,8 +69,8 @@ describe('ModeratorsHistoryTableComponent', () => {
   }
 
   const text = (): string => host.textContent ?? '';
-  const trigger = (): HTMLButtonElement | null =>
-    host.querySelector<HTMLButtonElement>('generic-dropdown button');
+  const revokeButtons = (): NodeListOf<HTMLButtonElement> =>
+    host.querySelectorAll<HTMLButtonElement>('td button[genericButton]');
 
   it('renders a labelled table with a header per column', () => {
     render([row()]);
@@ -86,6 +86,14 @@ describe('ModeratorsHistoryTableComponent', () => {
 
     expect(text()).toContain('community.moderators.table.unknownStudent');
     expect(text()).not.toContain(UUID);
+  });
+
+  it('shows — instead of a bold placeholder when assignedBy cannot be resolved or reason is empty', () => {
+    render([row({ assignedByUserId: UUID, reason: null })]);
+
+    const emptyCells = host.querySelectorAll('.tpi-empty-cell');
+    expect(emptyCells.length).toBeGreaterThanOrEqual(2);
+    expect(text()).not.toContain('chat.panel.unknownPerson');
   });
 
   it('shows the no-expiry text and the formatted date', () => {
@@ -136,19 +144,16 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(text()).toContain('Mario Diaz');
   });
 
-  it('offers revoke only on active rows and emits the row', () => {
+  it('offers a direct revoke button only on active rows and emits the row', () => {
     const active = row({ id: 'a' });
     render([active, row({ id: 'b', status: 'revoked', active: false })]);
 
-    expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
-    expect(trigger()?.getAttribute('aria-label')).toContain('Ana Perez');
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(0);
+    expect(revokeButtons().length).toBe(1);
+    expect(revokeButtons()[0]?.getAttribute('aria-label')).toContain('Ana Perez');
 
-    trigger()!.click();
+    revokeButtons()[0]?.click();
     fixture.detectChanges();
-    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      el => el.textContent?.includes('community.moderators.table.revoke'),
-    )!;
-    option.click();
 
     expect(requested).toEqual([active]);
   });
@@ -156,7 +161,7 @@ describe('ModeratorsHistoryTableComponent', () => {
   it('hides the actions when the user cannot revoke', () => {
     render([row()], false);
 
-    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(revokeButtons().length).toBe(0);
   });
 
   it('shows a busy skeleton while loading and no table', () => {

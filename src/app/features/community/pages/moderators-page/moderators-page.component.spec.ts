@@ -153,6 +153,7 @@ describe('ModeratorsPageComponent', () => {
       { label: 'Moderadores' },
     ]);
     expect(host.querySelector('app-back-link')).toBeNull();
+    expect(document.title).toBe('Moderadores · Comunidad');
   });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {

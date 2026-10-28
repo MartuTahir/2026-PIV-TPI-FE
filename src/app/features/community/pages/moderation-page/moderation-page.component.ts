@@ -3,10 +3,12 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
@@ -264,6 +266,7 @@ export class ModerationPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly pageTitle = inject(Title);
 
   /** Store of the tray; the page owns it, so leaving the screen drops the state. */
   protected readonly store = inject(ModerationQueueStore);
@@ -418,6 +421,12 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.pageTitle.setTitle(
+        `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
+      );
+    });
     // Like the thread: the page owns its whole tail, Comunidad then Moderación.
     inject(BreadcrumbService).bindPageCrumbs(() => [
       {

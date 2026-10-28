@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 
 import {
   GenericButtonStyle,
@@ -169,6 +170,7 @@ export class ModeratorsPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
+  private readonly pageTitle = inject(Title);
   private readonly community = inject(CommunityStore);
   private readonly injector = inject(Injector);
   private readonly assignTrigger = viewChild<ElementRef<HTMLElement>>('assignTrigger');
@@ -200,6 +202,12 @@ export class ModeratorsPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.pageTitle.setTitle(
+        `${this.i18n.t('community.moderators.page.title')} · ${this.i18n.t('community.title')}`,
+      );
+    });
     // Like the thread: the page owns its whole tail, Comunidad then Moderadores.
     inject(BreadcrumbService).bindPageCrumbs(() => [
       {

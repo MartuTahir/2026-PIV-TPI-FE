@@ -212,6 +212,7 @@ describe('ModerationPageComponent', () => {
       { label: 'Moderación' },
     ]);
     expect(host.querySelector('app-back-link')).toBeNull();
+    expect(document.title).toBe('Moderación · Comunidad');
   });
 
   it('waits for the permissions with a skeleton instead of guessing', () => {

@@ -2,17 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
+import type { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericDropdown,
+  GenericButtonStyle,
   GenericEmptyState,
-  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericTable,
@@ -22,9 +23,12 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { AppDateTimePipe } from '../../../../core/format';
-import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
+import { joinedPersonName } from '../../../chat/data-access/person-name';
 import type { ModeratorRow, ModeratorStatus } from '../../data-access/cohort-moderators.store';
 
 const PAGE_SIZE = 10;
@@ -45,13 +49,12 @@ const STATUS_TONE: Record<ModeratorStatus, Tone> = {
   imports: [
     AppDateTimePipe,
     GenericBadge,
-    GenericDropdown,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    ResolvedPersonNameComponent,
     TPipe,
   ],
   templateUrl: './moderators-history-table.component.html',
@@ -60,6 +63,9 @@ const STATUS_TONE: Record<ModeratorStatus, Tone> = {
 })
 export class ModeratorsHistoryTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly profiles = inject(MiniProfileService, { optional: true });
+  private readonly directory = inject(ChatPeopleNamesService, { optional: true });
+  private readonly auth = inject(AuthService, { optional: true });
 
   readonly rows = input<readonly ModeratorRow[]>([]);
   readonly loading = input(false);
@@ -69,6 +75,7 @@ export class ModeratorsHistoryTableComponent {
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly page = signal(0);
+  private readonly profileNames = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -89,13 +96,64 @@ export class ModeratorsHistoryTableComponent {
     this.pageItems().map(item => ({ id: item.id })),
   );
 
-  protected readonly menu = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'revoke', label: this.i18n.t('community.moderators.table.revoke') }];
-  });
+  constructor() {
+    effect(onCleanup => {
+      const ids = new Set<string>();
+      for (const row of this.rows()) {
+        if (row.assignedByUserId) ids.add(row.assignedByUserId);
+        if (row.revokedByUserId) ids.add(row.revokedByUserId);
+      }
+      if (ids.size === 0) return;
+      this.directory?.request([...ids]);
+      const subs: Subscription[] = [];
+      if (this.profiles) {
+        for (const id of ids) {
+          subs.push(
+            this.profiles.get(id).subscribe({
+              next: card => {
+                const name = joinedPersonName(card.firstNames, card.lastNames);
+                if (name) {
+                  this.profileNames.update(prev => {
+                    const next = new Map(prev);
+                    next.set(id, name);
+                    return next;
+                  });
+                }
+              },
+              error: () => undefined,
+            }),
+          );
+        }
+      }
+      onCleanup(() => {
+        for (const sub of subs) sub.unsubscribe();
+      });
+    });
+  }
 
   protected itemOf(tableRow: GenericTableRow): ModeratorRow | undefined {
     return this.pageItems().find(item => item.id === tableRow['id']);
+  }
+
+  protected personName(userId: string | null | undefined): string | null {
+    if (!userId) return null;
+    const fromProfile = this.profileNames().get(userId);
+    if (fromProfile) return fromProfile;
+    const fromDirectory = this.directory?.nameOf(userId);
+    if (fromDirectory) return fromDirectory;
+    const current = this.auth?.currentUser();
+    if (current?.id === userId) {
+      return joinedPersonName(current.firstName, current.lastName);
+    }
+    return null;
+  }
+
+  protected hasReasonContent(item: ModeratorRow): boolean {
+    if (item.reason?.trim()) return true;
+    if (item.status === 'revoked') {
+      return Boolean(item.revocationReason?.trim()) || Boolean(item.revokedByUserId);
+    }
+    return false;
   }
 
   protected tone(status: ModeratorStatus): Tone {

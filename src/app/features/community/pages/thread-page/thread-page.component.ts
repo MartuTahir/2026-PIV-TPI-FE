@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -151,6 +152,7 @@ export class ThreadPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly titleService = inject(Title);
   private readonly injector = inject(Injector);
   private readonly logger = inject(LoggerService);
 
@@ -1253,6 +1255,11 @@ export class ThreadPageComponent implements OnInit {
       };
       const title = this.post()?.title;
       return title ? [community, { label: title }] : [community];
+    });
+    effect(() => {
+      const postTitle = this.post()?.title;
+      const communityLabel = this.i18n.t('community.title');
+      this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
     });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);

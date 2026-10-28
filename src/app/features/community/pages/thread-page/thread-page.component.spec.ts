@@ -456,6 +456,7 @@ describe('ThreadPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const title = compiled.querySelector('.thread-title');
     expect(title?.textContent?.trim()).toBe('¿Cómo funciona la recursión?');
+    expect(document.title).toBe('¿Cómo funciona la recursión? · Comunidad');
 
     const author = compiled.querySelector('.author-name');
     expect(author?.textContent?.trim()).toBe('Ada Lovelace');

@@ -17,7 +17,7 @@
                 {{ comment.createdAt | relativeTime }}
               </time>
 
-              @if (canDeleteComment(comment) && confirmingCommentId() !== comment.id) {
+              @if (canDeleteComment(comment)) {
                 <generic-tooltip
                   class="comment-head-action"
                   [text]="'community.thread.comments.delete' | t"
@@ -25,10 +25,8 @@
                   <button
                     type="button"
                     class="comment-delete"
-                    genericButton
-                    variant="quiet"
+                    genericIconButton
                     size="sm"
-                    iconOnly
                     [attr.aria-label]="'community.thread.comments.delete' | t"
                     (click)="deleteRequested.emit(comment)"
                   >
@@ -47,53 +45,6 @@
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
               }
               <p class="comment-text">{{ comment.contentText }}</p>
-            }
-
-            @if (confirmingCommentId() === comment.id) {
-              <div
-                class="comment-confirm"
-                role="group"
-                [attr.aria-labelledby]="'comment-confirm-' + comment.id"
-                (keydown.escape)="cancelDelete(comment)"
-              >
-                <p class="comment-confirm-question" [id]="'comment-confirm-' + comment.id">
-                  {{ 'community.thread.comments.deleteConfirm.question' | t }}
-                </p>
-
-                @if (deleteFailure()?.commentId === comment.id) {
-                  <generic-callout tone="danger" density="compact" role="alert">
-                    {{ deleteFailure()?.message }}
-                  </generic-callout>
-                }
-
-                <div class="comment-confirm-actions">
-                  <button
-                    type="button"
-                    class="comment-confirm-cancel"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="deleting()"
-                    (click)="cancelDelete(comment)"
-                  >
-                    {{ 'community.thread.comments.deleteConfirm.cancel' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    genericButton
-                    variant="danger"
-                    size="sm"
-                    [disabled]="deleting()"
-                    (click)="deleteConfirmed.emit(comment)"
-                  >
-                    {{
-                      deleting()
-                        ? ('community.thread.comments.deleteConfirm.deleting' | t)
-                        : ('community.thread.comments.deleteConfirm.confirm' | t)
-                    }}
-                  </button>
-                </div>
-              </div>
             }
           </li>
         }
@@ -149,4 +100,28 @@
       </div>
     }
   </div>
+
+  <generic-confirm-modal
+    [open]="confirmingComment() !== null"
+    [title]="'community.thread.comments.deleteConfirm.question' | t"
+    [confirmLabel]="
+      (deleting()
+        ? 'community.thread.comments.deleteConfirm.deleting'
+        : 'community.thread.comments.deleteConfirm.confirm'
+      ) | t
+    "
+    [cancelLabel]="'community.thread.comments.deleteConfirm.cancel' | t"
+    [destructive]="true"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="deleting()"
+    [cancelDisabled]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  >
+    @if (activeDeleteFailure(); as failure) {
+      <generic-callout tone="danger" density="compact" role="alert">
+        {{ failure }}
+      </generic-callout>
+    }
+  </generic-confirm-modal>
 }

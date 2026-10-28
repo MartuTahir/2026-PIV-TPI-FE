@@ -25423,6 +25423,11 @@
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "This post was marked as a duplicate of another question.",
+      "LOCKED": "This post is locked: it does not accept answers or votes.",
+      "CLOSED": "This post is closed: it does not accept new answers."
+    },
     "feed": {
       "tabs": {
         "all": "All",
@@ -26470,7 +26475,7 @@
           "resolutions": "Resolutions"
         },
         "suggestions": {
-          "tags": "Most used tags",
+          "tags": "Popular tags",
           "tagAria": "Filter by the tag {{ tag }}",
           "recent": "Recent searches",
           "recentAria": "Search again for {{ term }}",
@@ -26497,7 +26502,7 @@
         "retry": "Retry"
       },
       "trending": {
-        "title": "Trending topics",
+        "title": "Popular tags",
         "description": "Tags ordered by the total number of times they were used.",
         "usage": "{{ count }} uses",
         "tagAria": "Filter by the tag {{ tag }}, used {{ count }} times",

@@ -31,7 +31,13 @@
         <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
         @if (item) {
-          <app-resolved-person-name [userId]="item.assignedByUserId" />
+          <!-- ui-review: template variable declaration, not literal text -->
+          @let assignedBy = personName(item.assignedByUserId);
+          @if (assignedBy) {
+            <span>{{ assignedBy }}</span>
+          } @else {
+            <span class="tpi-empty-cell">—</span>
+          }
         }
       </ng-template>
       <ng-template genericTableCell="assignedAt" let-row>
@@ -65,30 +71,34 @@
         <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
         @if (item) {
-          <div class="reason">
-            @if (item.reason) {
-              <span>{{ item.reason }}</span>
-            }
-            @if (item.status === 'revoked') {
-              <span class="revocation">
-                @if (item.revocationReason) {
-                  <span>
-                    {{ 'community.moderators.table.revocationReasonLabel' | t }}
-                    {{ item.revocationReason }}
-                  </span>
-                }
-                @if (item.revokedByUserId) {
-                  <span>
-                    {{ 'community.moderators.table.revokedByLabel' | t }}
-                    <app-resolved-person-name [userId]="item.revokedByUserId" />
-                    @if (item.revokedAt) {
-                      · {{ item.revokedAt | appDateTime }}
-                    }
-                  </span>
-                }
-              </span>
-            }
-          </div>
+          @if (hasReasonContent(item)) {
+            <div class="reason">
+              @if (item.reason?.trim()) {
+                <span>{{ item.reason }}</span>
+              }
+              @if (item.status === 'revoked') {
+                <span class="revocation">
+                  @if (item.revocationReason?.trim()) {
+                    <span>
+                      {{ 'community.moderators.table.revocationReasonLabel' | t }}
+                      {{ item.revocationReason }}
+                    </span>
+                  }
+                  @if (item.revokedByUserId) {
+                    <span>
+                      {{ 'community.moderators.table.revokedByLabel' | t }}
+                      {{ personName(item.revokedByUserId) ?? '—' }}
+                      @if (item.revokedAt) {
+                        · {{ item.revokedAt | appDateTime }}
+                      }
+                    </span>
+                  }
+                </span>
+              }
+            </div>
+          } @else {
+            <span class="tpi-empty-cell">—</span>
+          }
         }
       </ng-template>
       @if (canRevoke()) {
@@ -97,13 +107,17 @@
           <!-- ui-review: template variable declaration, not literal text -->
           @let item = itemOf(row);
           @if (item && item.status === 'active') {
-            <generic-dropdown
-              iconOnly
-              align="right"
-              [label]="actionsLabel(item)"
-              [items]="menu()"
-              (itemSelect)="revokeRequested.emit(item)"
-            />
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              destructive
+              type="button"
+              [attr.aria-label]="actionsLabel(item)"
+              (click)="revokeRequested.emit(item)"
+            >
+              {{ 'community.moderators.table.revoke' | t }}
+            </button>
           }
         </ng-template>
       }
