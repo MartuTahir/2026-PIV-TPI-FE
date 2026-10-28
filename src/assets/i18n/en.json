@@ -3533,6 +3533,26 @@
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
       "perNode": "Earned on completing the node «{{ node }}»."
     },
+    "suggested": {
+      "title": "Your course has no XP, level or streak badges",
+      "description": "The platform no longer brings them ready-made: each course creates its own. You can start with the suggested ones and change or remove them later.",
+      "create": "Create suggested badges",
+      "creating": "Creating…",
+      "dialogTitle": "Create the suggested badges?",
+      "dialogMessage": "These will be created in this course: {{ list }}. Any that already exist with the same name are skipped.",
+      "doneTitle": "Suggested badges",
+      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "failedTitle": "Not all the suggested badges could be created",
+      "items": {
+        "xpBronze": "XP milestone · Bronze",
+        "xpSilver": "XP milestone · Silver",
+        "xpGold": "XP milestone · Gold",
+        "level": "You leveled up",
+        "streak30": "Consistency · 30 days",
+        "streak60": "Consistency · 60 days",
+        "streak90": "Consistency · 90 days"
+      }
+    },
     "editor": {
       "groupProgress": "Student progress",
       "groupPerformance": "Performance",

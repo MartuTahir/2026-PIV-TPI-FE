@@ -15,7 +15,17 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { type Observable, defer } from 'rxjs';
+import {
+  type Observable,
+  catchError,
+  concatMap,
+  defer,
+  from,
+  map,
+  of,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   type GenericAchievementBadge,
@@ -103,6 +113,24 @@ const ART_ICONS = [
   'badge_milestone_xp_gold',
   'badge_level_up',
   'badge_streak_flame',
+];
+/**
+ * The badges a new course can start with: the ones the platform used to bring, now created for
+ * the course so the teacher can change or remove them. `key` names them in the dictionary.
+ */
+const SUGGESTED_BADGES: {
+  key: string;
+  icon: string;
+  criterion: BadgeCriterion;
+  value: number;
+}[] = [
+  { key: 'xpBronze', icon: 'badge_milestone_xp_bronze', criterion: 'MIN_XP', value: 600 },
+  { key: 'xpSilver', icon: 'badge_milestone_xp_silver', criterion: 'MIN_XP', value: 1800 },
+  { key: 'xpGold', icon: 'badge_milestone_xp_gold', criterion: 'MIN_XP', value: 4200 },
+  { key: 'level', icon: 'badge_level_up', criterion: 'LEVEL_REACHED', value: 2 },
+  { key: 'streak30', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 30 },
+  { key: 'streak60', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 60 },
+  { key: 'streak90', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 90 },
 ];
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
@@ -691,6 +719,99 @@ export class BadgesCatalogPageComponent {
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
+  }
+
+  // ── suggested badges ───────────────────────────────────────
+  /** Two-way `open` of the confirmation that lists the suggested badges. */
+  protected readonly suggestedOpen = signal(false);
+  /** True while the suggested badges are being created, one request after another. */
+  protected readonly suggestedRunning = signal(false);
+  /** How the last creation ended: what was made and what already existed, or the failure. */
+  protected readonly suggestedOutcome = signal<{
+    tone: 'success' | 'danger';
+    titleKey: string;
+    message: string;
+  } | null>(null);
+
+  /**
+   * The offer shows while the course has no badge of XP, level or streak: the platform no longer
+   * brings them, so a new course would otherwise start without any.
+   */
+  protected readonly canSuggest = computed(
+    () =>
+      this.isTeacher() &&
+      !this.badges().some(
+        b =>
+          b.criterion === 'MIN_XP' ||
+          b.criterion === 'LEVEL_REACHED' ||
+          b.criterion === 'MAX_STREAK',
+      ),
+  );
+
+  /** The suggested badges as one line of names, for the confirmation. */
+  protected readonly suggestedList = computed(() => {
+    this.i18n.lang();
+    return SUGGESTED_BADGES.map(s => this.i18n.t(`badges.suggested.items.${s.key}`)).join(', ');
+  });
+
+  /**
+   * Creates the suggested badges one at a time. One whose name the course already has (409) counts
+   * as already there, so running it again only fills what is missing; any other failure stops it
+   * and says so, with what was made until then.
+   */
+  protected createSuggested(): void {
+    if (this.suggestedRunning()) return;
+    this.suggestedRunning.set(true);
+    this.suggestedOutcome.set(null);
+    const cohortId = this.courseCohortId();
+    from(SUGGESTED_BADGES)
+      .pipe(
+        concatMap(s =>
+          this.data
+            .create(cohortId, {
+              name: this.i18n.t(`badges.suggested.items.${s.key}`),
+              icon: s.icon,
+              type: 'CROSS_CUTTING',
+              criterion: s.criterion,
+              valueCriterion: s.value,
+            })
+            .pipe(
+              map(() => 'created' as const),
+              catchError((err: unknown) =>
+                err instanceof BadgesApiError &&
+                (err.status === 409 || err.code === 'badge.duplicate-name')
+                  ? of('existing' as const)
+                  : throwError(() => err),
+              ),
+            ),
+        ),
+        toArray(),
+      )
+      .subscribe({
+        next: results => {
+          const created = results.filter(r => r === 'created').length;
+          this.suggestedRunning.set(false);
+          this.suggestedOutcome.set({
+            tone: 'success',
+            titleKey: 'badges.suggested.doneTitle',
+            message: this.i18n.t('badges.suggested.done', {
+              created,
+              existing: results.length - created,
+            }),
+          });
+          this.load();
+        },
+        error: (err: unknown) => {
+          this.suggestedRunning.set(false);
+          this.suggestedOutcome.set({
+            tone: 'danger',
+            titleKey: 'badges.suggested.failedTitle',
+            message: this.i18n.t(createErrorKey(err)),
+          });
+          // Some may have been created before the failure: show them.
+          this.load();
+        },
+      });
   }
 
   // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────

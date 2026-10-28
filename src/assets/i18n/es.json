@@ -3533,6 +3533,26 @@
       "MAX_STREAK": "Se gana al mantener una racha de {{ value }} días seguidos.",
       "perNode": "Se gana al completar el nodo «{{ node }}»."
     },
+    "suggested": {
+      "title": "Tu curso no tiene insignias de XP, nivel ni racha",
+      "description": "La plataforma ya no las trae hechas: cada curso crea las suyas. Podés empezar con las sugeridas y después cambiarlas o quitarlas.",
+      "create": "Crear insignias sugeridas",
+      "creating": "Creando…",
+      "dialogTitle": "¿Crear las insignias sugeridas?",
+      "dialogMessage": "Se van a crear en este curso: {{ list }}. Las que ya existan con el mismo nombre se saltean.",
+      "doneTitle": "Insignias sugeridas",
+      "done": "Insignias creadas: {{ created }}. Ya existían: {{ existing }}.",
+      "failedTitle": "No se pudieron crear todas las sugeridas",
+      "items": {
+        "xpBronze": "Hito de XP · Bronce",
+        "xpSilver": "Hito de XP · Plata",
+        "xpGold": "Hito de XP · Oro",
+        "level": "Subiste de nivel",
+        "streak30": "Constancia · 30 días",
+        "streak60": "Constancia · 60 días",
+        "streak90": "Constancia · 90 días"
+      }
+    },
     "editor": {
       "groupProgress": "Progreso del alumno",
       "groupPerformance": "Desempeño",

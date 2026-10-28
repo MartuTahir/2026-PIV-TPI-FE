@@ -31,6 +31,9 @@ interface BadgesCatalogInternals {
   valueCriterion: WritableSignal<number | null>;
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
+  canSuggest: Signal<boolean>;
+  createSuggested: () => void;
+  suggestedOutcome: Signal<{ tone: string; message: string } | null>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
   query: WritableSignal<string>;
@@ -773,6 +776,64 @@ describe('BadgesCatalogPageComponent', () => {
       comp.nodeId.set(NODE_BADGE.nodeId!);
 
       expect(comp.repeatedRule()?.badgeId).toBe('b-5');
+    });
+
+    it('offers the suggested badges only to a teacher whose course has none of XP, level or streak', async () => {
+      expect((await open([NODE_BADGE])).canSuggest()).toBe(true);
+    });
+
+    it('does not offer them once the course has an XP badge', async () => {
+      expect((await open([SAMPLE_BADGE])).canSuggest()).toBe(false);
+    });
+
+    it('creates the seven suggested badges one after another and says how many', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.createSuggested();
+
+      const calls = badgesDataMock.create.mock.calls as [
+        string,
+        { criterion: string; valueCriterion: number; icon: string },
+      ][];
+      const created = calls.map(([, dto]) => `${dto.criterion}:${dto.valueCriterion}:${dto.icon}`);
+      expect(created).toEqual([
+        'MIN_XP:600:badge_milestone_xp_bronze',
+        'MIN_XP:1800:badge_milestone_xp_silver',
+        'MIN_XP:4200:badge_milestone_xp_gold',
+        'LEVEL_REACHED:2:badge_level_up',
+        'MAX_STREAK:30:badge_streak_flame',
+        'MAX_STREAK:60:badge_streak_flame',
+        'MAX_STREAK:90:badge_streak_flame',
+      ]);
+      expect(comp.suggestedOutcome()?.tone).toBe('success');
+      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 7. Ya existían: 0.');
+    });
+
+    it('counts a badge whose name already exists as already there and goes on', async () => {
+      const comp = await open([NODE_BADGE]);
+      badgesDataMock.create.mockImplementation((_id: string, dto: { name: string }) =>
+        dto.name === 'Hito de XP · Plata'
+          ? throwError(() => new BadgesApiError('create', 409, 'badge.duplicate-name', 'Dup'))
+          : of(SAMPLE_BADGE),
+      );
+
+      comp.createSuggested();
+
+      expect(badgesDataMock.create).toHaveBeenCalledTimes(7);
+      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 6. Ya existían: 1.');
+    });
+
+    it('stops at the first real failure and reports it', async () => {
+      const comp = await open([NODE_BADGE]);
+      badgesDataMock.create.mockImplementationOnce(() => of(SAMPLE_BADGE));
+      badgesDataMock.create.mockImplementationOnce(() =>
+        throwError(() => new BadgesApiError('create', 403, 'course.not-owner', 'Forbidden')),
+      );
+
+      comp.createSuggested();
+
+      expect(badgesDataMock.create).toHaveBeenCalledTimes(2);
+      expect(comp.suggestedOutcome()?.tone).toBe('danger');
     });
 
     it('says the unit of the value of each reward', async () => {

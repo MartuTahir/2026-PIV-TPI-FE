@@ -3533,6 +3533,26 @@
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}»."
     },
+    "suggested": {
+      "title": "Seu curso não tem insígnias de XP, nível nem sequência",
+      "description": "A plataforma não as traz mais prontas: cada curso cria as suas. Você pode começar com as sugeridas e depois alterá-las ou removê-las.",
+      "create": "Criar insígnias sugeridas",
+      "creating": "Criando…",
+      "dialogTitle": "Criar as insígnias sugeridas?",
+      "dialogMessage": "Serão criadas neste curso: {{ list }}. As que já existirem com o mesmo nome serão ignoradas.",
+      "doneTitle": "Insígnias sugeridas",
+      "done": "Insígnias criadas: {{ created }}. Já existiam: {{ existing }}.",
+      "failedTitle": "Não foi possível criar todas as sugeridas",
+      "items": {
+        "xpBronze": "Marco de XP · Bronze",
+        "xpSilver": "Marco de XP · Prata",
+        "xpGold": "Marco de XP · Ouro",
+        "level": "Você subiu de nível",
+        "streak30": "Constância · 30 dias",
+        "streak60": "Constância · 60 dias",
+        "streak90": "Constância · 90 dias"
+      }
+    },
     "editor": {
       "groupProgress": "Progresso do aluno",
       "groupPerformance": "Desempenho",
