@@ -450,7 +450,7 @@
       </h3>
       <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
       <div class="dialog-body">
-        <!-- Only the question scrolls: "Seguir caminando" stays in sight under it. -->
+        <!-- Only the question scrolls: "Entregar" stays in sight under it, on the right. -->
         <div class="dialog-scroll">
           <app-theory-question-answer
             [itemVersionId]="dialog.question.itemVersionId"
@@ -467,7 +467,7 @@
           />
         </div>
         <button type="button" class="pixel-button" (click)="closeDialog()">
-          {{ 'arcadeWalkway.keepWalking' | t }}
+          {{ 'theoretical.arcade.walkway.deliver' | t }}
         </button>
       </div>
     </section>

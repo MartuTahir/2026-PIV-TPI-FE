@@ -356,6 +356,9 @@
   color: var(--sign-accent-ink, var(--walk-night));
   background: var(--sign-accent, var(--walk-gold));
   border-color: var(--sign-edge, var(--walk-night));
+
+  /* On the right: it is the way out of the question, where a form ends. */
+  justify-self: end;
 }
 
 @media (prefers-reduced-motion: reduce) {
