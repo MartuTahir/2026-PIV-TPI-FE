@@ -17,8 +17,8 @@ describe('AttendanceStudentLayoutPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([
-          { path: 'courses/:cohortId/my-attendance', component: DummyRouteComponent },
-          { path: 'courses/:cohortId/my-attendance/ranking', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/progress/attendance', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/progress/attendance/ranking', component: DummyRouteComponent },
         ]),
       ],
     }).compileComponents();
@@ -44,8 +44,8 @@ describe('AttendanceStudentLayoutPageComponent', () => {
     expect(host.textContent).toContain('Mis asistencias');
     expect(links.map(link => link.textContent?.trim())).toEqual(['Mi asistencia', 'Ranking']);
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
   });
 });

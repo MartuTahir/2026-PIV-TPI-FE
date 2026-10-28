@@ -50,42 +50,14 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
 ];
 
-/** Tabs a student sees, including their course market after progress. */
+/** Tabs a student sees: Mi progreso holds their attempts, attendance and wellbeing. */
 export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   GENERAL_TAB,
-  {
-    id: 'progress',
-    label: 'courses.nav.myProgress',
-    path: 'progress',
-    icon: 'map',
-  },
+  { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
   { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
-  {
-    id: 'my-attempts',
-    label: 'courses.nav.myAttempts',
-    path: 'my-attempts',
-    icon: 'clock',
-  },
-  {
-    id: 'my-attendance',
-    label: 'courses.nav.attendance',
-    path: 'my-attendance',
-    icon: 'check',
-  },
-  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
-  {
-    id: 'community',
-    label: 'courses.nav.community',
-    path: 'community',
-    icon: 'chat',
-  },
-  {
-    id: 'wellbeing',
-    label: 'courses.nav.wellbeing',
-    path: 'wellbeing',
-    icon: 'heart',
-  },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
 ];
 
 /**

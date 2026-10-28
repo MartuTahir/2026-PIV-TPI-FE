@@ -167,9 +167,9 @@ describe('StudentProgressViewComponent', () => {
     );
     expect(links).toEqual([
       '/courses/cohort-1/general',
-      '/courses/cohort-1/my-attempts',
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attempts',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
   });
 

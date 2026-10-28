@@ -137,15 +137,27 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
-  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+  it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const wellbeing = children.find(child => child.path === 'wellbeing');
+    const progress = children.find(child => child.path === 'progress');
+    const wellbeing = progress?.children?.find(child => child.path === 'wellbeing');
     if (!wellbeing?.loadComponent) {
       throw new Error('wellbeing is not lazy loaded');
     }
 
-    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect(progress?.canActivate).toEqual([cohortStudentGuard]);
     expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
+  });
+
+  it('redirects the old student tabs into "Mi progreso"', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const redirectOf = (path: string): unknown =>
+      children.find(child => child.path === path)?.redirectTo;
+
+    expect(redirectOf('my-attempts')).toBe('progress/attempts');
+    expect(redirectOf('my-attendance')).toBe('progress/attendance');
+    expect(redirectOf('my-attendance/ranking')).toBe('progress/attendance/ranking');
+    expect(redirectOf('wellbeing')).toBe('progress/wellbeing');
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {

@@ -618,7 +618,7 @@ export class AttemptReviewPageComponent {
     const courseId = this.courseId();
     const challengeId = this.challengeId();
     return courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
+      ? `/courses/${encodeURIComponent(courseId)}/progress/attempts${
           challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
         }`
       : `/challenges/theoretical/attempts/${this.attemptId()}`;
