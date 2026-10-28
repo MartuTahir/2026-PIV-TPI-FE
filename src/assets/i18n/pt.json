@@ -22842,8 +22842,6 @@
         "noMinimum": "Sem mínimo",
         "advanced": "Peso exato e prioridade",
         "advancedSummary": "Peso {{ weight }} % · prioridade {{ priority }}",
-        "weightExact": "Peso exato",
-        "weightHint": "Até duas casas decimais. Todos os pesos somam 100%.",
         "priority": "Prioridade",
         "priorityHint": "Número inteiro a partir de 1. As mais altas são corrigidas primeiro.",
         "noParams": "Esta avaliação não tem parâmetros para configurar.",
