@@ -196,7 +196,7 @@ describe('ReportBuilderPageComponent', () => {
   let service: ReportBuilderServiceStub;
   let settings: WritableSignal<SystemSettings>;
 
-  async function render(isAdmin = true): Promise<void> {
+  async function render(isAdmin = true, canSaveTemplates = true): Promise<void> {
     service = new ReportBuilderServiceStub();
     settings = signal({ ...DEFAULT_SYSTEM_SETTINGS });
     await TestBed.configureTestingModule({
@@ -210,7 +210,10 @@ describe('ReportBuilderPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean => isAdmin && capability === 'editGlobalConfig',
+            can: (capability: Capability): boolean =>
+              capability === 'saveReportTemplates'
+                ? canSaveTemplates
+                : isAdmin && capability === 'editGlobalConfig',
           },
         },
       ],
@@ -780,6 +783,19 @@ describe('ReportBuilderPageComponent', () => {
     expect(component.saving()).toBe(false);
     expect(component.saveMessage()).toBe('Plantilla «Aprobación semanal» guardada.');
     expect(service.templates.reloads).toBe(1);
+  });
+
+  it('onTemplateSaveRequested_withoutTheWritePermission_sendsNothing', async () => {
+    // GIVEN a builder opened with backoffice.reports.read only (the PROFESSOR pack)
+    await render(false, false);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+
+    // THEN
+    expect(component.canSaveTemplates).toBe(false);
+    expect(component.saving()).toBe(false);
+    expect(service.savedTemplates).toEqual([]);
   });
 
   it('onTemplateSaveRequested_backendRejects_hidesTheRawMessageAndShowsTheSafeFallback', async () => {

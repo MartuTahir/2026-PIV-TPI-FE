@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericButton,
+  GenericCallout,
   GenericDisclosure,
-  GenericEmptyState,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -24,8 +24,8 @@ import { StudentEnrollment } from '../../data-access/profile.service';
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericDisclosure,
-    GenericEmptyState,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -62,16 +62,13 @@ import { StudentEnrollment } from '../../data-access/profile.service';
             </div>
           </ng-template>
         </generic-table>
-      } @else {
-        <generic-empty-state
-          role="status"
-          [title]="'profile.student.errorTitle' | t"
-          [description]="'profile.student.errorDescription' | t"
-        >
+      } @else if (enrollments() === null) {
+        <generic-callout tone="danger" [title]="'profile.student.errorTitle' | t">
+          {{ 'profile.student.errorDescription' | t }}
           <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
             {{ 'profile.student.retry' | t }}
           </generic-button>
-        </generic-empty-state>
+        </generic-callout>
       }
     </generic-disclosure>
   `,

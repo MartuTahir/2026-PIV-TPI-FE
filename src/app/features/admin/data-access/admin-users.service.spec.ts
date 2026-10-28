@@ -336,6 +336,8 @@ describe('AdminUsersService · whitelist request contract', () => {
     service.listWhitelistRequests().subscribe(value => (response = value));
     const request = http.expectOne('/api/users/whitelist/requests');
     expect(request.request.method).toBe('GET');
+    // The page shows its own callout, so the interceptor must not toast the same failure.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush([
       {
         id: 'request-1',

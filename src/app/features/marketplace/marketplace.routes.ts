@@ -9,7 +9,7 @@ import { MarketDashboardPageComponent } from './pages/market-dashboard-page/mark
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
+import { CourseChestsStudentPageComponent } from './pages/course-chests-student-page/course-chests-student-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
@@ -33,6 +33,10 @@ import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-stud
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
+import { ChestsManagePageComponent } from './pages/chests-manage-page/chests-manage-page.component';
+import { ChestPublishManagePageComponent } from './pages/chest-publish-manage-page/chest-publish-manage-page.component';
+import { ChestEditManagePageComponent } from './pages/chest-edit-manage-page/chest-edit-manage-page.component';
+import { ChestDetailManagePageComponent } from './pages/chest-detail-manage-page/chest-detail-manage-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -118,6 +122,37 @@ export const MANAGE_COURSE_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'chests',
+    title: () => inject(I18nPort).t('marketplace.chests.manage.title'),
+    children: [
+      { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+        component: ChestPublishManagePageComponent,
+      },
+      {
+        path: 'new',
+        redirectTo: 'publish',
+        pathMatch: 'full',
+      },
+      {
+        path: ':chestId',
+        title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: ChestDetailManagePageComponent },
+          {
+            path: 'edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
+            component: ChestEditManagePageComponent,
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /**
@@ -176,12 +211,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   {
     path: 'course/:courseId/chests',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.dashboard.teasers.chest',
-      description: 'marketplace.dashboard.chestsDescription',
-      icon: 'clock',
-    },
+    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
+    component: CourseChestsStudentPageComponent,
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.

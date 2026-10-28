@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -9,8 +9,13 @@ import { PermissionsService } from '../../../../../core/services/permissions.ser
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
+  MANUAL_ALERTS_ENDPOINT,
+  ManualAlert,
+  ManualAlertRequest,
+} from '../../14-alerts/data-access/alerts.models';
+import {
+  MANUAL_NOTICE_TITLE,
   ManualNoticeResult,
-  NOTICES_ENDPOINT,
   SOURCES_FRESHNESS_ENDPOINT,
   TeacherPanel,
   teacherPanelEndpoint,
@@ -90,8 +95,11 @@ export class TeacherPanelService {
   }
 
   /**
-   * Sends a manual pedagogical notice to one student. The idempotency key makes the call safe to
-   * retry: the backend returns the stored notice instead of a duplicate.
+   * Sends a manual pedagogical notice to one student. The Backoffice has no notice endpoint of its
+   * own: the notice is a manual alert of the course addressed to that one student
+   * (`POST /reports/alerts/manual`, `backoffice.alerts.read` plus teaching the course). The
+   * idempotency key makes the call safe to retry: the backend returns the stored alert instead of
+   * a duplicate.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -104,10 +112,24 @@ export class TeacherPanelService {
     reason: string,
     idempotencyKey: string,
   ): Observable<ManualNoticeResult> {
-    return this.httpService.post<ManualNoticeResult>(
-      NOTICES_ENDPOINT,
-      { courseId, studentId, reason },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
-    );
+    return this.httpService
+      .post<ManualAlert, ManualAlertRequest>(
+        MANUAL_ALERTS_ENDPOINT,
+        {
+          courseId,
+          title: MANUAL_NOTICE_TITLE,
+          message: reason,
+          recipients: 'SELECTED',
+          studentIds: [studentId],
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
+      .pipe(
+        map(alert => ({
+          noticeId: alert.id,
+          createdAt: alert.createdAt,
+          replayed: alert.replayed,
+        })),
+      );
   }
 }

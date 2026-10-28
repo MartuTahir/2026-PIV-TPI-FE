@@ -297,6 +297,8 @@ editor de lista redirigen ahí.
   `GET /roadmaps/{id}` y crea unidades con `POST /roadmaps/{id}/sections`. Ese roadmap no se sincroniza con
   Cursos (la sincronización es del principal). Sin el parámetro, todo sigue igual (`GET /courses/{id}`).
 
+- **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
+  `course_section_id` (HU-36) el emparejamiento debe ser por id.
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
   usa desde la UI y se puede borrar.
 
