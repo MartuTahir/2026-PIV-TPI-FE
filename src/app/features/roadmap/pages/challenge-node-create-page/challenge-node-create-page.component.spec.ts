@@ -372,12 +372,32 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('offers none to three retries and the XP of each difficulty up to 1000', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitChoices).toEqual([15, 30, 45, 60, 75, 90, 105, 120]);
+    expect(page.timeLimitChoices).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
 
     page.form.difficulty.set('BASIC');
     expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
     page.form.difficulty.set('ADVANCED');
     expect(page.rulesContext().baseXp).toBe(500);
+  });
+
+  it('turns store items off and on again, giving back the ones that were chosen', () => {
+    page.setItemEffects(['ABSORB_FAILURE']);
+    expect(page.form.settings().itemsAllowed).toBe(true);
+
+    page.setItemsAllowed('off');
+    expect(page.form.settings()).toMatchObject({ itemsAllowed: false, allowedItemEffects: [] });
+
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(true);
+    expect(page.itemEffects()).toEqual(['ABSORB_FAILURE']);
+  });
+
+  it('keeps «all» or «any» in place, usable only with two prerequisites or more', () => {
+    expect(page.modeOptions().every(option => option.disabled)).toBe(true);
+
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    expect(page.modeOptions().some(option => option.disabled)).toBe(false);
   });
 
   it('keeps the XP the teacher typed instead of the default of the difficulty', async () => {

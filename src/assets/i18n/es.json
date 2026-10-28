@@ -29011,6 +29011,11 @@
       "title": "Origen del desafío e ícono",
       "preview": "Vista previa del nodo",
       "untitled": "Tu desafío"
+    },
+    "items": {
+      "on": "Activos",
+      "off": "Inactivos",
+      "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda."
     }
   }
 }

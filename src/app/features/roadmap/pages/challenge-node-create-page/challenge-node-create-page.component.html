@@ -56,7 +56,7 @@
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
-      <div class="cn-wizard">
+      <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ message }}</p>
@@ -179,7 +179,39 @@
             }
 
             @case ('rules') {
-              <div class="cn-grid" [class.cn-grid-main]="form.settings().itemsAllowed">
+              <!-- The store items on the left, switched on or off on top; the rules on the right. -->
+              <div class="cn-grid cn-grid-items">
+                <generic-section-card
+                  [title]="'entityEditor.allowedItems' | t"
+                  [description]="'entityEditor.allowedItemsHint' | t"
+                  [headingLevel]="3"
+                  fill
+                  stack
+                >
+                  <div class="cn-stack cn-fill">
+                    <div class="create-page cn-cards cn-source">
+                      <generic-segmented
+                        class="type-seg"
+                        [label]="'challengeCreate.rules.itemsLabel' | t"
+                        [options]="itemsOptions()"
+                        [value]="form.settings().itemsAllowed ? 'on' : 'off'"
+                        (valueChange)="setItemsAllowed($event)"
+                      />
+                    </div>
+                    @if (form.settings().itemsAllowed) {
+                      <app-allowed-items-picker
+                        [fill]="true"
+                        [showEffect]="false"
+                        [templates]="itemTemplates()"
+                        [offers]="itemOffers()"
+                        [selected]="itemEffects()"
+                        (selectedChange)="setItemEffects($event)"
+                      />
+                    } @else {
+                      <p class="cn-items-off">{{ 'challengeNodeCreate.items.offHint' | t }}</p>
+                    }
+                  </div>
+                </generic-section-card>
                 <div class="create-page cn-cards">
                   <div class="board">
                     <app-challenge-rules-card
@@ -189,6 +221,7 @@
                       [context]="rulesContext()"
                       [retryChoices]="retryChoices()"
                       [timeLimitChoices]="timeLimitChoices"
+                      [itemsField]="false"
                       [aiSwitches]="true"
                       [type]="form.type()"
                       [disabled]="saving()"
@@ -204,24 +237,6 @@
                     />
                   </div>
                 </div>
-                @if (form.settings().itemsAllowed) {
-                  <generic-section-card
-                    [title]="'entityEditor.allowedItems' | t"
-                    [description]="'entityEditor.allowedItemsHint' | t"
-                    [headingLevel]="3"
-                    fill
-                    stack
-                  >
-                    <app-allowed-items-picker
-                      [fill]="true"
-                      [showEffect]="false"
-                      [templates]="itemTemplates()"
-                      [offers]="itemOffers()"
-                      [selected]="itemEffects()"
-                      (selectedChange)="setItemEffects($event)"
-                    />
-                  </generic-section-card>
-                }
               </div>
             }
 
@@ -331,14 +346,13 @@
                         </ul>
                       }
                     </div>
-                    @if (prerequisiteIds().length > 1) {
-                      <generic-segmented
-                        [label]="'challengeNodeCreate.course.modeLabel' | t"
-                        [options]="modeOptions()"
-                        [value]="prerequisiteMode()"
-                        (valueChange)="setPrerequisiteMode($event)"
-                      />
-                    }
+                    <!-- Always in place, so choosing a second prerequisite does not move the card. -->
+                    <generic-segmented
+                      [label]="'challengeNodeCreate.course.modeLabel' | t"
+                      [options]="modeOptions()"
+                      [value]="prerequisiteMode()"
+                      (valueChange)="setPrerequisiteMode($event)"
+                    />
                   </div>
                 </generic-section-card>
               </div>

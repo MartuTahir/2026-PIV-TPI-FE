@@ -173,24 +173,26 @@
       }
     </div>
 
-    <div class="field">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.itemsLabel' | t }}
-        <app-field-help placement="right" field="itemsAllowed" />
+    @if (itemsField()) {
+      <div class="field">
+        <div class="lbl">
+          {{ 'challengeCreate.rules.itemsLabel' | t }}
+          <app-field-help placement="right" field="itemsAllowed" />
+        </div>
+        <generic-switch
+          id="itemsSwitch"
+          [checked]="settings().itemsAllowed"
+          [disabled]="disabled()"
+          [label]="
+            (settings().itemsAllowed
+              ? 'challengeCreate.rules.itemsAllowed'
+              : 'challengeCreate.rules.itemsNotAllowed'
+            ) | t
+          "
+          (checkedChange)="updateItemsAllowed($event)"
+        />
       </div>
-      <generic-switch
-        id="itemsSwitch"
-        [checked]="settings().itemsAllowed"
-        [disabled]="disabled()"
-        [label]="
-          (settings().itemsAllowed
-            ? 'challengeCreate.rules.itemsAllowed'
-            : 'challengeCreate.rules.itemsNotAllowed'
-          ) | t
-        "
-        (checkedChange)="updateItemsAllowed($event)"
-      />
-    </div>
+    }
 
     <div class="field">
       <div class="lbl">

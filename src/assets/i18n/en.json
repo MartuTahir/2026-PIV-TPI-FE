@@ -29011,6 +29011,11 @@
       "title": "Challenge source and icon",
       "preview": "Node preview",
       "untitled": "Your challenge"
+    },
+    "items": {
+      "on": "On",
+      "off": "Off",
+      "offHint": "Students cannot use store items in this challenge."
     }
   }
 }

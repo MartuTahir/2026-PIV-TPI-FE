@@ -29011,6 +29011,11 @@
       "title": "Origem do desafio e ícone",
       "preview": "Prévia do nó",
       "untitled": "Seu desafio"
+    },
+    "items": {
+      "on": "Ativos",
+      "off": "Inativos",
+      "offHint": "Neste desafio os alunos não podem usar itens da loja."
     }
   }
 }

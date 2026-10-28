@@ -29,8 +29,8 @@ app-challenge-node-create-page .create-page.cn-cards .board .card {
 }
 
 /*
- * Wide screens: three columns beside the items, five when the rules have the whole width (ten
- * fields, two rows). The last field stretches to close its row, so no cell is left empty.
+ * Wide screens: the rules in three columns beside the items. The last field stretches to close
+ * its row, so no cell is left empty.
  */
 @media (width >= 75rem) {
   app-challenge-node-create-page .create-page.cn-cards app-challenge-rules-card .card > .grid2 {
@@ -38,7 +38,7 @@ app-challenge-node-create-page .create-page.cn-cards .board .card {
   }
 
   app-challenge-node-create-page
-    .cn-grid-main
+    .cn-grid-items
     app-challenge-rules-card
     .grid2
     > :last-child:nth-child(3n + 1) {
@@ -46,65 +46,28 @@ app-challenge-node-create-page .create-page.cn-cards .board .card {
   }
 
   app-challenge-node-create-page
-    .cn-grid-main
+    .cn-grid-items
     app-challenge-rules-card
     .grid2
     > :last-child:nth-child(3n + 2) {
     grid-column: span 2;
   }
-
-  app-challenge-node-create-page
-    .cn-grid:not(.cn-grid-main)
-    .create-page.cn-cards
-    app-challenge-rules-card
-    .card
-    > .grid2 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  app-challenge-node-create-page
-    .cn-grid:not(.cn-grid-main)
-    app-challenge-rules-card
-    .grid2
-    > :last-child:nth-child(5n + 1) {
-    grid-column: 1 / -1;
-  }
-
-  app-challenge-node-create-page
-    .cn-grid:not(.cn-grid-main)
-    app-challenge-rules-card
-    .grid2
-    > :last-child:nth-child(5n + 2) {
-    grid-column: span 4;
-  }
-
-  app-challenge-node-create-page
-    .cn-grid:not(.cn-grid-main)
-    app-challenge-rules-card
-    .grid2
-    > :last-child:nth-child(5n + 3) {
-    grid-column: span 3;
-  }
-
-  app-challenge-node-create-page
-    .cn-grid:not(.cn-grid-main)
-    app-challenge-rules-card
-    .grid2
-    > :last-child:nth-child(5n + 4) {
-    grid-column: span 2;
-  }
 }
 
+/* The step takes the height the window leaves, so the bar sits at the same place on every step
+   and the cards reach down to it. */
 app-challenge-node-create-page .cn-wizard {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
 app-challenge-node-create-page .cn-step {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-4);
-  align-content: start;
   min-width: 0;
 }
 
@@ -240,17 +203,25 @@ app-challenge-node-create-page .create-page.cn-cards app-challenge-definition-ca
   grid-column: 1 / -1;
 }
 
-/* Two panels side by side while there is room: the main one wider, the secondary one beside it. */
+/* Two panels side by side while there is room, as tall as the step leaves down to the bar. */
 app-challenge-node-create-page .cn-grid {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
   min-width: 0;
 }
 
-app-challenge-node-create-page .cn-grid-main {
-  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+/* Rules step: the store items first (on the left), the rules beside them with more room. */
+app-challenge-node-create-page .cn-grid-items {
+  grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
+}
+
+/* With items off, the card says so where the list would be. */
+app-challenge-node-create-page .cn-items-off {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 app-challenge-node-create-page .cn-grid-even {
@@ -561,7 +532,7 @@ app-challenge-node-create-page .cn-actions {
 }
 
 @media (width <= 40rem) {
-  app-challenge-node-create-page .cn-grid-main,
+  app-challenge-node-create-page .cn-grid-items,
   app-challenge-node-create-page .cn-grid.cn-grid-side,
   app-challenge-node-create-page .cn-grid-even,
   app-challenge-node-create-page .cn-pair {

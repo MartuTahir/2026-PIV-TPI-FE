@@ -80,6 +80,7 @@ import {
   CHALLENGE_ITEM_EFFECTS,
   type SettingsContext,
 } from '../../../challenges/types/challenge-settings';
+import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import type { ChallengeAuthoringContext } from '../../../challenges/utils/challenge-authoring-context.util';
@@ -140,8 +141,8 @@ const NODE_NAME_MAX_LENGTH = 80;
 
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
-/** Minutes per attempt to choose from: every quarter of an hour up to two hours. */
-const TIME_LIMIT_CHOICES: readonly number[] = [15, 30, 45, 60, 75, 90, 105, 120];
+/** Minutes per attempt to choose from: every five minutes up to an hour. */
+const TIME_LIMIT_CHOICES: readonly number[] = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
 const MAX_XP = 1000;
 /** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
@@ -313,6 +314,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly existingId = signal('');
   /** Height the first step had with the form, kept while an existing challenge is chosen. */
   readonly sideMinHeight = signal<number | null>(null);
+  /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
+  private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
+  readonly wizardHeight = elementFitHeight(() => this.wizard());
   readonly poolItems = computed<ChallengePoolItem[]>(() => {
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
@@ -435,6 +439,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly itemTemplates = computed<BaseTemplate[]>(() =>
     this.marketTemplates.error() ? [] : (this.marketTemplates.value() ?? []),
   );
+  /** Whether students may use store items, as two halves on top of the item list. */
+  readonly itemsOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'on', label: this.i18n.t('challengeNodeCreate.items.on') },
+      { value: 'off', label: this.i18n.t('challengeNodeCreate.items.off') },
+    ];
+  });
+  /** The items chosen before turning them off, given back when they are turned on again. */
+  private lastItemEffects: readonly string[] = [];
   /** Effects the challenge allows, with the wire codes the picker uses (the Motor keeps aliases). */
   readonly itemEffects = computed<ItemEffect[]>(() =>
     CHALLENGE_ITEM_EFFECTS.filter(
@@ -461,11 +475,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   });
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
+  /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    const single = this.prerequisiteIds().length < 2;
     return [
-      { value: 'AND', label: this.i18n.t('challengeNodeCreate.course.modeAll') },
-      { value: 'OR', label: this.i18n.t('challengeNodeCreate.course.modeAny') },
+      { value: 'AND', label: this.i18n.t('challengeNodeCreate.course.modeAll'), disabled: single },
+      { value: 'OR', label: this.i18n.t('challengeNodeCreate.course.modeAny'), disabled: single },
     ];
   });
   readonly prerequisiteOptions = computed(() =>
@@ -772,6 +788,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
           if (this.form.aiEvaluator()) this.form.aiEvaluator.set(false);
         });
       }
+    });
+  }
+
+  /** Turning items off clears them, as the rules card does; turning them on gives them back. */
+  setItemsAllowed(value: string): void {
+    const allowed = value === 'on';
+    this.form.settings.update(settings => {
+      if (allowed) {
+        return { ...settings, itemsAllowed: true, allowedItemEffects: [...this.lastItemEffects] };
+      }
+      this.lastItemEffects = settings.allowedItemEffects;
+      return { ...settings, itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null };
     });
   }
 

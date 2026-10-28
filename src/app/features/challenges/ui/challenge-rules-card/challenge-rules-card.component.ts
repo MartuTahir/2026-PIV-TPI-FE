@@ -104,6 +104,8 @@ export class ChallengeRulesCardComponent {
   readonly timeLimitChoices = input<readonly number[] | null>(null);
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
+  /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
+  readonly itemsField = input(true);
 
   constructor() {
     trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);

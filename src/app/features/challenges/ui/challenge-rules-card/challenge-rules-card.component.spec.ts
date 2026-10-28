@@ -86,6 +86,17 @@ describe('ChallengeRulesCardComponent', () => {
       expect(component.settings().llmAllowed).toBe(false);
       expect(component.aiEvaluator()).toBe(true);
     });
+
+    it('leaves the store-items switch out when the page puts it beside its item list', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      expect(host.querySelector('#itemsSwitch')).not.toBeNull();
+
+      fixture.componentRef.setInput('itemsField', false);
+      fixture.detectChanges();
+
+      expect(host.querySelector('#itemsSwitch')).toBeNull();
+    });
   });
 
   it('keeps an empty time limit as null and clears its action', () => {
