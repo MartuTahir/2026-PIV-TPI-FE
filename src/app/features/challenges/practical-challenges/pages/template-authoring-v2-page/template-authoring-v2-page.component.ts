@@ -19,7 +19,7 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
-import { catchError, firstValueFrom, of, throwError } from 'rxjs';
+import { catchError, firstValueFrom, of, switchMap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -75,7 +75,12 @@ import {
   WorktreeContext,
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { ComponentAddStore } from '../../data-access/component-add.store';
-import { COMPOSITION_PATH, toScaffoldOutcome } from '../../data-access/component-add.wire';
+import {
+  COMPOSITION_PATH,
+  InitialCompositionRejected,
+  ScaffoldPreviewWire,
+  toScaffoldOutcome,
+} from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
@@ -3626,7 +3631,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Opens "add component"; the capability model and the composition are read the first time. */
   openComponentAdd(): void {
     if (this.saving() || this.componentAddBusy()) return;
-    this.componentAdd.open(this.challengeId());
+    this.componentAdd.open(this.challengeId(), this.service.challenge.value()?.compositionVersion);
     this.componentAddDiagnostics.set([]);
     this.componentAddOpen.set(true);
   }
@@ -3647,9 +3652,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.componentAddBusy() || this.componentAddUnavailable() !== null) return;
     this.componentAddBusy.set(true);
     this.componentAddDiagnostics.set([]);
-    this.componentAdd
-      .preview(intent, this.service.editorBaselineRefs(), this.draftFiles())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    const initial$ = this.componentAdd.needsInitial()
+      ? this.componentAdd.initialPreview(this.service.editorBaselineRefs(), this.draftFiles())
+      : of<ScaffoldPreviewWire | null>(null);
+    initial$
+      .pipe(
+        switchMap(first => {
+          if (first) {
+            const outcome = toScaffoldOutcome(first);
+            if (outcome.kind === 'rejected') {
+              throw new InitialCompositionRejected(outcome.codes);
+            }
+            this.applyProposedFiles(outcome.files);
+          }
+          return this.componentAdd.preview(
+            intent,
+            this.service.editorBaselineRefs(),
+            this.draftFiles(),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: wire => {
           this.componentAddBusy.set(false);
@@ -3676,8 +3699,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             );
           }
         },
-        error: () => {
+        error: (error: unknown) => {
           this.componentAddBusy.set(false);
+          if (error instanceof InitialCompositionRejected) {
+            this.rejectInitialComposition(error.codes);
+            return;
+          }
           this.toast.show(
             'error',
             this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
@@ -3686,6 +3713,36 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           );
         },
       });
+  }
+
+  /** Puts the proposed files into the draft, replacing only the ones the backend built from it. */
+  private applyProposedFiles(proposed: readonly { path: string; content: string }[]): void {
+    const replaced = new Map(proposed.map(file => [file.path, file.content]));
+    const taken = new Set(this.draftFiles().map(file => file.path));
+    this.draftFiles.set([
+      ...this.draftFiles().map(file =>
+        replaced.has(file.path)
+          ? { path: file.path, content: replaced.get(file.path) ?? '' }
+          : file,
+      ),
+      ...proposed.filter(file => !taken.has(file.path)).map(file => ({ ...file })),
+    ]);
+    this.persistDraft();
+  }
+
+  /** The backend refused the first composition: keep the draft, refresh what is stale, explain. */
+  private rejectInitialComposition(codes: readonly string[]): void {
+    const stale = codes.some(
+      code => code === 'BASELINE_STALE' || code === 'EXPECTED_REFS_REQUIRED',
+    );
+    if (stale) this.verifyBaseline();
+    if (stale || codes.includes('COMPOSITION_ALREADY_PRESENT')) this.componentAdd.refresh();
+    this.toast.show(
+      stale ? 'warning' : 'error',
+      this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+      this.i18n.t(this.componentAddRejectionKey(codes, stale)),
+      8000,
+    );
   }
 
   private componentAddRejectionKey(codes: readonly string[], stale: boolean): string {

@@ -78,6 +78,22 @@ export interface ScaffoldPreviewRequest {
   };
 }
 
+/** Body of `POST /challenges/{id}/composition/initial-preview`; its answer is a scaffold preview. */
+export interface InitialPreviewRequest {
+  readonly expectedRefs: readonly { readonly ref: string; readonly sha: string }[];
+  readonly draft: {
+    readonly compositionJson?: string;
+    readonly paths: readonly string[];
+  };
+}
+
+/** The backend refused to propose the first composition; carries the codes it answered with. */
+export class InitialCompositionRejected extends Error {
+  constructor(readonly codes: readonly string[]) {
+    super('Initial composition rejected');
+  }
+}
+
 const isFunction = (value: string): value is ComponentFunction =>
   value === 'BACKEND' || value === 'FRONTEND';
 
@@ -166,6 +182,27 @@ export function toScaffoldPreviewRequest(
     draft: {
       ...(compositionJson !== undefined ? { compositionJson } : {}),
       ...(evaluationJson !== undefined ? { evaluationJson } : {}),
+      paths: draftFiles.map(file => file.path),
+    },
+  };
+}
+
+/**
+ * Builds the initial preview body: the refs and the draft the editor holds, without an intent
+ * because the backend derives the first composition from the stack of the challenge itself.
+ * @param refs refs of the baseline the editor holds
+ * @param draftFiles every file of the draft
+ * @returns the request body
+ */
+export function toInitialPreviewRequest(
+  refs: readonly TemplateRefExpectation[],
+  draftFiles: readonly { readonly path: string; readonly content: string }[],
+): InitialPreviewRequest {
+  const compositionJson = draftFiles.find(file => file.path === COMPOSITION_PATH)?.content;
+  return {
+    expectedRefs: toCompositionRefs(refs),
+    draft: {
+      ...(compositionJson !== undefined ? { compositionJson } : {}),
       paths: draftFiles.map(file => file.path),
     },
   };

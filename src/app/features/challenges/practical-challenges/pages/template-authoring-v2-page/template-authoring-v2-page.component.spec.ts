@@ -12,7 +12,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
-import { expect, it as vitestIt, vi } from 'vitest';
+import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -4406,6 +4406,101 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(files.find(file => file.path === 'Main.java')?.content).toBe('class Main {}');
       expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
       expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+    });
+
+    describe('first composition of a new draft', () => {
+      const initial = (answer: unknown): { store: ComponentAddStore; first: MockInstance } => {
+        const store = preview({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: 'components/web-2/package.json', content: '{}' }],
+        });
+        vi.spyOn(store, 'needsInitial').mockReturnValue(true);
+        const first = vi
+          .spyOn(store, 'initialPreview')
+          .mockReturnValue(of(answer as ScaffoldPreviewWire));
+        return { store, first };
+      };
+
+      it('proposes the composition first, then previews the component against the updated draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store, first } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: COMPOSITION, content: '{"components":1}' }],
+        });
+        const syncCalls = api.syncTemplate.mock.calls.length;
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(first).toHaveBeenCalledTimes(1);
+        const draftSeenByScaffold = vi.mocked(store.preview).mock.calls[0][2];
+        expect(draftSeenByScaffold.find(file => file.path === COMPOSITION)?.content).toBe(
+          '{"components":1}',
+        );
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+          'components/web-2/package.json',
+        );
+        expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
+      });
+
+      it('never calls the scaffold preview and keeps the draft when the backend refuses a legacy draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'COMPOSITION_ABSENT_LEGACY', repairable: false }],
+        });
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('diseño original'),
+          8000,
+        );
+      });
+
+      it('rebases on a stale baseline before the first composition and leaves the dialog open', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        fixture.componentInstance.openComponentAdd();
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'BASELINE_STALE', repairable: true }],
+        });
+        const verify = vi
+          .spyOn(fixture.componentInstance, 'verifyBaseline')
+          .mockImplementation(() => undefined);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(verify).toHaveBeenCalled();
+        expect(store.refresh).toHaveBeenCalled();
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+      });
+
+      it('skips the initial preview for a composition that already exists', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: COMPOSITION, content: '{}' }]);
+        const store = preview({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: 'x/y', content: '' }],
+        });
+        vi.spyOn(store, 'needsInitial').mockReturnValue(false);
+        const first = vi.spyOn(store, 'initialPreview');
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(first).not.toHaveBeenCalled();
+      });
     });
 
     it('never overwrites a draft file other than the composition', () => {

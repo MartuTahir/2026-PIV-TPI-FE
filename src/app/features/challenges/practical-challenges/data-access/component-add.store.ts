@@ -14,6 +14,7 @@ import {
   ScaffoldPreviewWire,
   toAddTechnologies,
   toExistingComponents,
+  toInitialPreviewRequest,
   toScaffoldPreviewRequest,
 } from './component-add.wire';
 import { LanguageCatalogService } from './language-catalog.service';
@@ -37,6 +38,8 @@ export class ComponentAddStore {
 
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly started = signal(false);
+  /** Whether the challenge row carries a composition version, so an absent file may be proposed. */
+  private readonly adoptable = signal(false);
   private readonly pending = signal<readonly ExistingComponentRef[]>([]);
 
   readonly capabilities = this.http.resource<CompositionCapabilitiesWire>(() =>
@@ -68,11 +71,22 @@ export class ComponentAddStore {
     ),
   );
 
+  /**
+   * A new draft of the composition-aware flow whose repository has no `.tpi/composition.json`
+   * yet: the backend proposes the first one before a component can be added.
+   */
+  readonly needsInitial = computed(
+    () =>
+      this.adoptable() &&
+      this.composition.hasValue() &&
+      this.composition.value().status === 'ABSENT',
+  );
+
   readonly block = computed<ComponentAddBlock | null>(() => {
     if (this.capabilities.error() || this.composition.error()) return 'loadFailed';
     if (!this.capabilities.hasValue() || !this.composition.hasValue()) return 'loading';
     const status = this.composition.value().status;
-    if (status === 'ABSENT') return 'legacy';
+    if (status === 'ABSENT') return this.adoptable() ? null : 'legacy';
     if (status === 'INVALID') return 'invalid';
     return this.existing().length >= this.capabilities.value().maxComponents ? 'limit' : null;
   });
@@ -80,8 +94,10 @@ export class ComponentAddStore {
   /**
    * Starts reading for a challenge, or reads again when a previous read failed.
    * @param challengeId challenge being authored
+   * @param compositionVersion composition version of the challenge row; absent for a legacy one
    */
-  open(challengeId: string): void {
+  open(challengeId: string, compositionVersion?: number | null): void {
+    this.adoptable.set(compositionVersion != null);
     if (this.challengeId() !== challengeId) this.pending.set([]);
     this.challengeId.set(challengeId);
     this.started.set(true);
@@ -111,6 +127,25 @@ export class ComponentAddStore {
     return this.http.post<ScaffoldPreviewWire>(
       `${challengeEndpoint(id)}/composition/scaffold-preview`,
       toScaffoldPreviewRequest(intent, refs, draftFiles),
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
+  }
+
+  /**
+   * Asks the backend for the first composition document of a new draft. Nothing is stored.
+   * @param refs refs of the baseline the editor holds
+   * @param draftFiles every file of the draft
+   * @returns the raw preview answer
+   */
+  initialPreview(
+    refs: readonly TemplateRefExpectation[],
+    draftFiles: readonly { readonly path: string; readonly content: string }[],
+  ): Observable<ScaffoldPreviewWire> {
+    const id = this.challengeId();
+    if (!id) throw new Error('No challenge selected: call open() first');
+    return this.http.post<ScaffoldPreviewWire>(
+      `${challengeEndpoint(id)}/composition/initial-preview`,
+      toInitialPreviewRequest(refs, draftFiles),
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }

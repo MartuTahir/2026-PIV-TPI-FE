@@ -3,6 +3,7 @@ import {
   toAddTechnologies,
   toCompositionRefs,
   toExistingComponents,
+  toInitialPreviewRequest,
   toScaffoldOutcome,
   toScaffoldPreviewRequest,
 } from './component-add.wire';
@@ -135,6 +136,47 @@ describe('component add wire', () => {
         { code: 'TEMPLATE_LAYOUT_INCOMPLETE', field: 'technology' },
       ],
       codes: ['BASELINE_STALE'],
+      repairable: false,
+    });
+  });
+  it('builds the initial preview from the baseline refs and the draft, with no intent', () => {
+    const body = toInitialPreviewRequest(
+      [
+        { ref: 'refs/heads/main', sha: MAIN },
+        { ref: 'refs/heads/tests', sha: null },
+      ],
+      [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION_PATH, content: '{"components":[]}' },
+      ],
+    );
+    expect(body).toEqual({
+      expectedRefs: [
+        { ref: 'refs/heads/main', sha: MAIN },
+        { ref: 'refs/heads/tests', sha: ZERO },
+      ],
+      draft: {
+        compositionJson: '{"components":[]}',
+        paths: ['Main.java', COMPOSITION_PATH],
+      },
+    });
+    expect('intent' in body).toBe(false);
+  });
+
+  it('omits the composition document when the draft holds none', () => {
+    const body = toInitialPreviewRequest([], [{ path: 'Main.java', content: '' }]);
+    expect(body.draft).toEqual({ paths: ['Main.java'] });
+  });
+
+  it('reads an initial preview refusal as codes the screen explains, never as field errors', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'REJECTED',
+      diagnostics: [{ code: 'COMPOSITION_ABSENT_LEGACY', repairable: false }],
+    });
+    expect(outcome).toEqual({
+      kind: 'rejected',
+      diagnostics: [],
+      codes: ['COMPOSITION_ABSENT_LEGACY'],
       repairable: false,
     });
   });
