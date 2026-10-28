@@ -10786,7 +10786,7 @@
           },
           "recentChanges": {
             "title": "Últimas alterações",
-            "step1": "Breve registro das últimas modificações realizadas no sistema.",
+            "step1": "Breve registro das últimas alterações nos parâmetros da sua organização.",
             "step2": "Informa a data, hora e tipo de ação ou parâmetro modificado.",
             "step3": "O botão ‘Ver auditoria’ abre o histórico completo com filtros e detalhes das alterações."
           },
@@ -11016,9 +11016,9 @@
         "help": {
           "overview": {
             "title": "Auditoria",
-            "step1": "Por enquanto ele registra apenas parâmetros globais: cada valor salvo e cada parâmetro criado no catálogo.",
-            "step2": "“Cadastro de parâmetro” é um criado a partir do catálogo; “Atualização de parâmetro”, cada valor salvo depois, e também os valores iniciais da plataforma.",
-            "step3": "O que a própria plataforma escreve, como valores iniciais e configurações automáticas, é listado como “Sistema”."
+            "step1": "Por enquanto ele registra apenas os parâmetros da sua organização: cada valor salvo nela.",
+            "step2": "“Atualização de parâmetro” é cada valor salvo na sua organização.",
+            "step3": "O que o próprio sistema escreve, e não uma pessoa, é listado como “Sistema”."
           },
           "beforeAfter": {
             "title": "Antes e depois",

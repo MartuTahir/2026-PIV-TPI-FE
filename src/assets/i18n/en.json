@@ -10825,7 +10825,7 @@
           },
           "recentChanges": {
             "title": "Recent changes",
-            "step1": "Chronological log of recent configuration and platform events.",
+            "step1": "Short log of the most recent changes to the parameters of your organization.",
             "step2": "Displays the timestamp and type of action or parameter modified.",
             "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
           },
@@ -11055,9 +11055,9 @@
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
-            "step2": "“Parameter creation” is one created from the catalog; “Parameter update”, every value saved after that, and also the platform’s initial values.",
-            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
+            "step1": "For now it only records the parameters of your organization: every value saved in it.",
+            "step2": "“Parameter update” is every value saved in your organization.",
+            "step3": "What the system writes itself, rather than a person, shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",

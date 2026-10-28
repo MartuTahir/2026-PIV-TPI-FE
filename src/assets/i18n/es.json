@@ -10825,7 +10825,7 @@
           },
           "recentChanges": {
             "title": "Últimos cambios",
-            "step1": "Registro breve de las modificaciones más recientes efectuadas sobre el sistema.",
+            "step1": "Registro breve de los cambios más recientes en los parámetros de tu organización.",
             "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
             "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
           },
@@ -11055,9 +11055,9 @@
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros globales: cada valor guardado y cada parámetro creado desde el catálogo.",
-            "step2": "«Creación de parámetro» es uno creado desde el catálogo; «Actualización de parámetro», cada valor que se guardó después, y también los valores iniciales de la plataforma.",
-            "step3": "Lo que escribe la propia plataforma, como los valores iniciales y los ajustes automáticos, figura como «Sistema»."
+            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
+            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
