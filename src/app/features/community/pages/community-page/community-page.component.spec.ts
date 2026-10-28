@@ -16,6 +16,9 @@ try {
 import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
@@ -224,6 +227,22 @@ describe('CommunityPageComponent', () => {
 
     const helpHint = root.querySelector('app-help-hint');
     expect(helpHint).toBeTruthy();
+  });
+
+  it('names the course in the breadcrumb, as the way back to it', () => {
+    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb');
+    TestBed.inject(CohortContextFacade).cohort.set({
+      id: mockCohortId,
+      courseBaseName: 'Programación IV',
+    } as CourseCohortDetail);
+
+    TestBed.createComponent(CommunityPageComponent);
+
+    const [parent] = bind.mock.calls.at(-1)!;
+    expect(parent()).toEqual({
+      label: 'Programación IV',
+      path: `/courses/${mockCohortId}/general`,
+    });
   });
 
   it('hands the cohort color to the feed, for the outline of its cards', () => {
