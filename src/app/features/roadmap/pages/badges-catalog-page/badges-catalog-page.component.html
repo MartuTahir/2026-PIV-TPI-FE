@@ -76,7 +76,7 @@
                         class="icon-option"
                         [variant]="iconSel() === code ? 'secondary' : 'ghost'"
                         [attr.aria-pressed]="iconSel() === code"
-                        [attr.aria-label]="code"
+                        [attr.aria-label]="iconName(code)"
                         (click)="iconSel.set(code)"
                       >
                         @if (insigniaImage(code); as imageUrl) {

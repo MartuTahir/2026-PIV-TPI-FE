@@ -96,6 +96,14 @@ const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 const REWARD_KINDS = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'NODE'] as const;
 type RewardKind = (typeof REWARD_KINDS)[number];
 const CATEGORIES: BadgeCategory[] = ['PROGRESS', 'PERFORMANCE', 'NODES'];
+/** Art of milestone, level and streak that a teacher's badge may use besides the generic icons. */
+const ART_ICONS = [
+  'badge_milestone_xp_bronze',
+  'badge_milestone_xp_silver',
+  'badge_milestone_xp_gold',
+  'badge_level_up',
+  'badge_streak_flame',
+];
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
@@ -439,7 +447,7 @@ export class BadgesCatalogPageComponent {
   protected readonly valueCriterion = signal<number | null>(null);
   protected readonly nodeId = signal<string | null>(null);
 
-  protected readonly genericIcons = Object.keys(GENERIC_ICONS);
+  protected readonly genericIcons = [...Object.keys(GENERIC_ICONS), ...ART_ICONS];
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
 
   /** What the badge rewards, in the teacher's words: XP, level, streak or finishing a node. */
@@ -802,8 +810,19 @@ export class BadgesCatalogPageComponent {
   /** Pixel art of a picker icon; the backend sends the code in upper case, so both are looked up. */
   protected genericIcon(code: string): GenericIcon {
     return (
-      GENERIC_ICONS[code] ?? GENERIC_ICONS[code.toLowerCase()] ?? GENERIC_ICONS['generic_star']
+      GENERIC_ICONS[code] ??
+      GENERIC_ICONS[code.toLowerCase()] ??
+      BADGE_ICONS[code.toLowerCase()] ??
+      GENERIC_ICONS['generic_star']
     );
+  }
+
+  /** Name of a picker icon for a screen reader; an unknown code reads as itself. */
+  protected iconName(code: string): string {
+    this.i18n.lang();
+    const key = `badges.editor.icon.${code}`;
+    const name = this.i18n.t(key);
+    return name === key ? code : name;
   }
 
   /**

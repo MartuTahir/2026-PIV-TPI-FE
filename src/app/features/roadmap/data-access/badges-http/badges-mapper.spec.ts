@@ -39,6 +39,24 @@ describe('badges-mapper', () => {
       expect(result.iconCode).toBe('GENERIC_GEM');
     });
 
+    it('sends the generic icons in upper case and the milestone art as the platform stores it', () => {
+      const base: NewBadge = {
+        name: 'Hito',
+        icon: 'generic_star',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        valueCriterion: 600,
+      };
+
+      expect(toBackendBadgeRequest(base).iconCode).toBe('GENERIC_STAR');
+      expect(toBackendBadgeRequest({ ...base, icon: 'badge_milestone_xp_gold' }).iconCode).toBe(
+        'badge_milestone_xp_gold',
+      );
+      expect(toBackendBadgeRequest({ ...base, icon: 'BADGE_STREAK_FLAME' }).iconCode).toBe(
+        'badge_streak_flame',
+      );
+    });
+
     it('maps valid CROSS_CUTTING badge request properly', () => {
       const crossCuttingDto: NewBadge = {
         name: ' Gran Experto ',

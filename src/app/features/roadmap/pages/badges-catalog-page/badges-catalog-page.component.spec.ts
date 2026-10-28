@@ -976,12 +976,28 @@ describe('BadgesCatalogPageComponent', () => {
       return [...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.catalog-card-edit')];
     }
 
-    /** Button of the icon picker for this icon code (the picker's keys are lower case). */
+    /** Names the picker announces for a screen reader, by icon code (the picker's keys are lower case). */
+    const ICON_NAMES: Record<string, string> = {
+      generic_sword: 'Espada',
+      generic_gem: 'Gema',
+      badge_milestone_xp_gold: 'Trofeo de oro',
+    };
+
+    /** Button of the icon picker for this icon code. */
     function iconOption(code: string): HTMLButtonElement | null {
       return harness.routeNativeElement!.querySelector<HTMLButtonElement>(
-        `.icon-option[aria-label="${code}"]`,
+        `.icon-option[aria-label="${ICON_NAMES[code] ?? code}"]`,
       );
     }
+
+    it('offers the art of milestone, level and streak in the picker, with a readable name', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      harness.detectChanges();
+
+      expect(harness.routeNativeElement!.querySelectorAll('.icon-option')).toHaveLength(13);
+      expect(iconOption('badge_milestone_xp_gold')).not.toBeNull();
+    });
 
     it('offers Edit only on the badges of the course, never on the system ones (DEC-006)', async () => {
       await open([SYSTEM_BADGE, PER_NODE_BADGE]);
