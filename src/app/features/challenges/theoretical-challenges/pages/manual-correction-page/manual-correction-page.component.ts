@@ -203,8 +203,8 @@ interface GroupDeadline {
           [backLink]="listBack().link"
           [backLabel]="listBack().labelKey | t"
         >
+          <app-help-hint titleAside [topic]="helpTopic" />
           <div class="page-actions" actions>
-            <app-help-hint [topic]="helpTopic" />
             @if (total() > 0) {
               <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
             }
