@@ -418,6 +418,7 @@ describe('AlertThresholdModalComponent', () => {
       courseId: 'CURS-2W2',
       minValue: 0,
       maxValue: 30,
+      durationMinutes: null,
       enabled: true,
     });
   });
@@ -430,6 +431,7 @@ describe('AlertThresholdModalComponent', () => {
       courseId: 'CURS-1',
       minValue: 1,
       maxValue: 10,
+      durationMinutes: 45,
       enabled: false,
       createdAt: '2026-10-07T12:00:00Z',
       updatedAt: null,
@@ -445,6 +447,8 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.courseId()).toBe('CURS-1');
     expect(component.minValue()).toBe(1);
     expect(component.maxValue()).toBe(10);
+    expect(component.durationMinutes()).toBe(45);
+    expect(component.durationText()).toBe('45');
     expect(component.enabled()).toBe(false);
   });
 
@@ -453,6 +457,7 @@ describe('AlertThresholdModalComponent', () => {
     component.indicator.set('INACTIVITY_DAYS');
     component.courseId.set('CURS-OLD');
     component.minValue.set(5);
+    component.durationMinutes.set(30);
 
     // WHEN
     fixture.componentRef.setInput('isOpen', true);
@@ -463,6 +468,41 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.indicator()).toBe('FAILURE_RATE');
     expect(component.courseId()).toBe('');
     expect(component.minValue()).toBeNull();
+    expect(component.durationMinutes()).toBeNull();
+  });
+
+  it('validate_durationMinutesLessThan15_returnsError', () => {
+    // GIVEN
+    component.onDurationChange('10');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('validate_durationMinutesNotMultipleOf15_returnsError', () => {
+    // GIVEN
+    component.onDurationChange('20');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('validate_durationMinutesValidMultiple_hasNoError', () => {
+    // GIVEN
+    component.onDurationChange('45');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('');
+    expect(component.durationMinutes()).toBe(45);
   });
 
   it('render_creationMode_rendersCreateButtonLabel', () => {

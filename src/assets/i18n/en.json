@@ -8638,10 +8638,14 @@
           "minAboveMax": "The minimum value cannot be greater than the maximum value.",
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
-          "noLimit": "Set at least one limit (minimum or maximum)."
+          "noLimit": "Set at least one limit (minimum or maximum).",
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15."
         },
         "editImmutableTitle": "Threshold rule",
-        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold."
+        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
+        "durationLabel": "Duration (minutes)",
+        "durationPlaceholder": "Optional (e.g. 60)",
+        "durationHint": "Must be at least 15 and a multiple of 15."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
