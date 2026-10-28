@@ -1670,6 +1670,8 @@ describe('ChallengeListPageComponent', () => {
 
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
         queryParams: { edit: 1, returnUrl: '/challenges' },
+        // The composer names the challenge with the title it already has.
+        state: { challenge: theoretical },
       });
     });
   });

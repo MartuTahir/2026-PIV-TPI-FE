@@ -772,6 +772,8 @@ export class ChallengeListPageComponent {
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
       queryParams: { edit: 1, returnUrl: '/challenges' },
+      // The composer names the challenge with the title the professor already wrote.
+      state: { challenge },
     });
   }
 

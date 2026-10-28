@@ -4690,6 +4690,7 @@
       },
       "editorProblems": "Antes de continuar, falta:",
       "cancelEdit": "Cancelar",
+      "exit": "Sair",
       "discardEdit": {
         "title": "Descartar as alterações da pergunta?",
         "message": "O que você escreveu nesta pergunta se perde. O restante do questionário não muda.",

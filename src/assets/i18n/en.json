@@ -4718,6 +4718,7 @@
       },
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
+      "exit": "Exit",
       "discardEdit": {
         "title": "Discard the changes to this question?",
         "message": "What you wrote in this question is lost. The rest of the quiz does not change.",

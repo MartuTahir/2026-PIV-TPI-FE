@@ -5,6 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -63,6 +64,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
@@ -303,6 +305,7 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -333,6 +336,18 @@ export class ComposeQuizPageComponent {
    */
   readonly edit = input<string | undefined>();
   readonly isEditing = computed(() => this.edit() === '1');
+  /** Challenge handed over by the screen that navigated here; none on a direct visit or refresh. */
+  private readonly authoredTitle = computed(
+    () =>
+      readChallengeFromState(this.location?.getState() ?? null, this.challengeId())?.title ?? '',
+  );
+  /** Heading and tab name: the title the professor wrote when known, the screen name otherwise. */
+  readonly headingTitle = computed(() => {
+    this.i18n.lang();
+    return (
+      this.authoredTitle() || this.i18n.t(this.isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title')
+    );
+  });
   /** Where the quiz being edited is: asked for, ready, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
   /**
@@ -803,8 +818,8 @@ export class ComposeQuizPageComponent {
 
   constructor() {
     effect(() => {
-      this.i18n.lang();
-      this.title.setTitle(this.i18n.t('myQuiz.title'));
+      // The real title when the hand-over carried one; the screen name otherwise.
+      this.title.setTitle(this.headingTitle());
     });
     effect(() => {
       const id = this.challengeId();

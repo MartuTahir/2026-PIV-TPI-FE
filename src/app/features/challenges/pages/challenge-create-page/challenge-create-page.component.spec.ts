@@ -490,6 +490,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
@@ -520,6 +521,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
@@ -554,6 +556,7 @@ describe('ChallengeCreatePageComponent', () => {
     // The inline answer key editor lives on the setup page, not in the template editor.
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
@@ -1007,12 +1010,10 @@ describe('ChallengeCreatePageComponent', () => {
     teaching.error.set(new Error('Cohorts unavailable'));
     component.onSubmit();
     expect(ensureFromMotor).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'theoretical',
-      'authoring',
-      mockCreatedChallenge.id,
-    ]);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges', 'theoretical', 'authoring', mockCreatedChallenge.id],
+      { state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } } },
+    );
   });
 
   it('focuses the first invalid field without submitting', async () => {
@@ -1143,7 +1144,10 @@ describe('ChallengeCreatePageComponent', () => {
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+        state: { challenge: mockCreatedChallenge },
+      },
     );
   });
 
@@ -1447,6 +1451,10 @@ describe('ChallengeCreatePageComponent', () => {
       ];
       expect(path).toEqual(['/challenges', 'practical', 'edit', 'challenge-123']);
       expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
+      // The authoring screen names the challenge without asking for it again.
+      expect((extras as { state?: { challenge?: { id?: string } } }).state?.challenge?.id).toBe(
+        'challenge-123',
+      );
     });
 
     it('goes back to the course when a creation opened from a unit is cancelled', async () => {
@@ -1646,6 +1654,7 @@ describe('ChallengeCreatePageComponent', () => {
             // The course allows AI and the Evaluator was left unchecked: the choice travels.
             aiEvaluator: 'INTERNAL',
           },
+          state: { challenge: mockCreatedChallenge },
         },
       );
       const context = navigate.mock.calls.at(-1)?.[1]?.queryParams as Record<string, unknown>;
@@ -1684,6 +1693,7 @@ describe('ChallengeCreatePageComponent', () => {
             sectionId: SECTION_ID,
             returnUrl: COURSE_RETURN_URL,
           },
+          state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } },
         },
       );
     });
@@ -1824,7 +1834,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]).toEqual([
       ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' },
+        state: { challenge: mockCreatedChallenge },
+      },
     ]);
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();

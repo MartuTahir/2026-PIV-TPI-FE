@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -6,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -206,6 +207,47 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
     return requests;
   }
+
+  it('names the page with the challenge title handed over, or the screen name without one', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    await fixture.whenStable();
+
+    // No hand-over (direct visit or refresh): the screen keeps its own name.
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    const location = TestBed.inject(Location);
+    const getState = vi.spyOn(location, 'getState').mockReturnValue({
+      challenge: {
+        id: 'handover-2',
+        title: 'Paradigmas de programación',
+        type: 'THEORETICAL',
+        difficulty: 'MEDIUM',
+        retries: 3,
+        approvalThreshold: 70,
+        currentVersion: 1,
+      },
+    });
+    try {
+      fixture.componentRef.setInput('challengeId', 'handover-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(page.headingTitle()).toBe('Paradigmas de programación');
+      expect(element.textContent).toContain('Paradigmas de programación');
+      expect(TestBed.inject(Title).getTitle()).toBe('Paradigmas de programación');
+    } finally {
+      getState.mockRestore();
+    }
+  });
+
+  it('leaves the composer through the bar when the professor asks to exit', () => {
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    element.querySelector<HTMLButtonElement>('.exit-button button')!.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+  });
 
   function flushBank(items: TheoryItemSummary[], page = 0, total = items.length): void {
     const request = http.expectOne(candidate => candidate.url === bankEndpoint);

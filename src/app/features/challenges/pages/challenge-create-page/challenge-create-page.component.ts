@@ -89,6 +89,7 @@ import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
+import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -1142,9 +1143,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' }
         : {}),
     };
+    // The hand-over carries the challenge itself so the authoring screen can name it right away.
     return Object.keys(queryParams).length > 0
-      ? this.router.navigate(path, { queryParams })
-      : this.router.navigate(path);
+      ? this.router.navigate(path, { queryParams, state: { challenge: createdChallenge } })
+      : this.router.navigate(path, { state: { challenge: createdChallenge } });
   }
 
   /** Retain the created id on failure: retry preparation/navigation, never the Motor POST. */
@@ -1438,28 +1440,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.settings.set({ ...CREATE_SETTINGS });
     this.aiEvaluator.set(false);
   }
-}
-
-function readChallengeFromState(
-  state: unknown,
-  challengeId: string | undefined,
-): Challenge | undefined {
-  if (typeof state !== 'object' || state === null || !challengeId) return undefined;
-  const candidate = (state as Record<string, unknown>)['challenge'];
-  if (typeof candidate !== 'object' || candidate === null) return undefined;
-  const challenge = candidate as Record<string, unknown>;
-  if (
-    challenge['id'] !== challengeId ||
-    typeof challenge['title'] !== 'string' ||
-    (challenge['type'] !== 'PRACTICAL' && challenge['type'] !== 'THEORETICAL') ||
-    !['BASIC', 'MEDIUM', 'ADVANCED'].includes(String(challenge['difficulty'])) ||
-    typeof challenge['retries'] !== 'number' ||
-    typeof challenge['approvalThreshold'] !== 'number' ||
-    typeof challenge['currentVersion'] !== 'number'
-  ) {
-    return undefined;
-  }
-  return candidate as Challenge;
 }
 
 function hasOpeningDate(challenge: Challenge | undefined): boolean {
