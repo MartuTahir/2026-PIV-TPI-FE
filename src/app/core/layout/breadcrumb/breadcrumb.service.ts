@@ -97,21 +97,28 @@ export class BreadcrumbService {
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (
+    const sectionLabel =
       section &&
       section.path !== '/platform' &&
       !HOME_PATHS.has(section.path) &&
       !sources.some(s => s.replacesSection)
-    ) {
+        ? this.i18n.t(section.labelKey)
+        : null;
+    if (section && sectionLabel) {
       trail.push({
-        label: this.i18n.t(section.labelKey),
+        label: sectionLabel,
         path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
       });
     }
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const routeCrumbs = this.withPageParent(
+      this.routeCrumbs(this.router.routerState.snapshot.root),
+    );
+    // A route named like its section repeats it even when page crumbs (a course) sit in between.
+    if (sectionLabel && routeCrumbs[0]?.label === sectionLabel) routeCrumbs.shift();
+    trail.push(...routeCrumbs);
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -204,6 +211,9 @@ export class BreadcrumbService {
    */
   private titleOf(node: ActivatedRouteSnapshot): string | undefined {
     const title = node.routeConfig?.title;
+    // Only a title the route declares: the router hands a parent's title down to its children
+    // (a course page under `courses`), which would repeat the parent's crumb.
+    if (title === undefined) return undefined;
     // A `Resolve` class is left to the router's own resolution.
     if (typeof title !== 'function' || 'resolve' in ((title.prototype as object | undefined) ?? {}))
       return node.title;

@@ -124,6 +124,39 @@ describe('BreadcrumbService', () => {
     ]);
   });
 
+  it('does not repeat the section when crumbs bound before sit between it and a route named like it', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses',
+            title: 'Cursos',
+            // Like the cohort layout: no title of its own, so the router hands it the parent's.
+            children: [
+              {
+                path: ':id',
+                component: PageStub,
+                children: [{ path: 'general', component: PageStub, title: 'General' }],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/courses/7/general');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'Cursos',
+      'Programación IV',
+      'General',
+    ]);
+  });
+
   it('replaces the shell section with the crumbs a page binds for the section', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');
