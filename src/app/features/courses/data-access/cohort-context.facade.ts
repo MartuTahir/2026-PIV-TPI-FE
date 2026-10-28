@@ -98,6 +98,22 @@ export class CohortContextFacade {
   /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
   readonly canWrite = computed<boolean>(() => this.hasWriteRole() && !this.isArchived());
 
+  /** The cohort whose content the professor turned editing on for; another cohort starts off. */
+  private readonly editingCohortId = signal<string | null>(null);
+
+  /**
+   * Whether the content shows its editing controls (NAV-23): a professor who can write turns it on
+   * from "Administrar curso", so the content reads clean until then.
+   */
+  readonly editing = computed<boolean>(
+    () => this.canWrite() && this.editingCohortId() === (this.cohort()?.id ?? null),
+  );
+
+  /** Turns the content editing of the loaded cohort on or off. */
+  toggleEditing(): void {
+    this.editingCohortId.set(this.editing() ? null : (this.cohort()?.id ?? null));
+  }
+
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
 

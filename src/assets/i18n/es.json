@@ -14584,6 +14584,8 @@
     "header": {
       "assignAria": "Asignar profesores a este curso",
       "assign": "Asignar profesores",
+      "editOn": "Habilitar edición",
+      "editOff": "Terminar edición",
       "vitrinaAria": "Gestionar vitrina de recompensas del curso",
       "roadmapAria": "Abrir el curso en Modo Aventura Roadmap 3D",
       "roadmap": "Modo Aventura (Roadmap 3D)",

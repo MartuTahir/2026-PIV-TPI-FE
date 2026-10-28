@@ -339,6 +339,7 @@ describe('CohortGeneralPageComponent', () => {
 
     facade = TestBed.inject(CohortContextFacade);
     facade.setCohort(mockCohort);
+    facade.toggleEditing();
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
@@ -489,6 +490,7 @@ describe('CohortGeneralPageComponent', () => {
   describe('archived cohort write guards (US-06, CA6)', () => {
     beforeEach(() => {
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR', status: 'ARCHIVED' });
+      facade.toggleEditing();
       fixture.detectChanges();
     });
 
@@ -574,6 +576,7 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the course content to a student instead of the visibility', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.toggleEditing();
     facade.setMembership({
       courseCohortId: mockCohort.id,
       role: 'STUDENT',
@@ -592,6 +595,7 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains locked sections on a locked section card to a student', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.toggleEditing();
     facade.setMembership({
       courseCohortId: mockCohort.id,
       role: 'STUDENT',
@@ -623,6 +627,7 @@ describe('CohortGeneralPageComponent', () => {
 
   it('hides the section visibility badge from students', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.toggleEditing();
     facade.setMembership({
       courseCohortId: mockCohort.id,
       role: 'STUDENT',
@@ -1318,6 +1323,7 @@ describe('CohortGeneralPageComponent', () => {
 
   it('does not display professor assignment actions on the general page', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+    facade.toggleEditing();
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -1891,6 +1897,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     };
     const context = TestBed.inject(CohortContextFacade);
     context.setCohort(cohort);
+    context.toggleEditing();
     context.setMembership({
       courseCohortId: cohort.id,
       role: 'PROFESSOR',

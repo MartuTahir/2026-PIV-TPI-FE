@@ -182,6 +182,23 @@ describe('CohortContextFacade', () => {
     expect(es.t(facade.roleLabel())).toBe('Profesor');
   });
 
+  it('keeps the content editing to the cohort it was turned on for (NAV-23)', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    expect(facade.editing()).toBe(false);
+
+    facade.toggleEditing();
+    expect(facade.editing()).toBe(true);
+
+    facade.setCohort({ ...mockCohort, id: 'cohort-200' });
+    expect(facade.editing()).toBe(false);
+  });
+
   it('evaluates canWrite as false when user role is ADMIN', () => {
     authStub.currentUser.set({
       id: 'admin-1',

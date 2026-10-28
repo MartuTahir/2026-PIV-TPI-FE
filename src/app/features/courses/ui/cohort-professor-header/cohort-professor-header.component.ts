@@ -90,12 +90,16 @@ export class CohortProfessorHeaderComponent {
   readonly isStudent = input<boolean>(false);
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
+  /** Whether the course content shows its editing controls (NAV-23). */
+  readonly editing = input<boolean>(false);
   readonly roleLabel = input<string>('');
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
   /** Asks the host to navigate to the course settings screen. */
   readonly openSettings = output<void>();
+  /** Asks the host to turn the content editing on or off. */
+  readonly toggleEditing = output<void>();
   /** Asks the host to navigate to the course groups screen. */
   readonly openGroups = output<void>();
   /** Asks the host to navigate to the course parameters screen. */
@@ -179,6 +183,10 @@ export class CohortProfessorHeaderComponent {
     if (this.isGestor() && !this.isArchived()) {
       items.push({ id: 'assign-professors', label: this.i18n.t('courses.header.assign') });
     }
+    if (this.canWrite()) {
+      const label = this.editing() ? 'courses.header.editOff' : 'courses.header.editOn';
+      items.push({ id: 'edit', label: this.i18n.t(label) });
+    }
     if (!this.isStudent()) {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
@@ -196,6 +204,10 @@ export class CohortProfessorHeaderComponent {
   onAdminAction(item: GenericMenuItem): void {
     if (item.id === 'assign-professors') {
       this.assignProfessors.emit();
+      return;
+    }
+    if (item.id === 'edit') {
+      this.toggleEditing.emit();
       return;
     }
     if (item.id === 'settings') {

@@ -49,6 +49,7 @@ function sectionProblem(overrides: Partial<ProblemDetails>): ApiError {
 class FacadeStub {
   readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
   readonly canWrite = signal(true);
+  readonly editing = this.canWrite;
   readonly isStudent = signal(false);
 }
 

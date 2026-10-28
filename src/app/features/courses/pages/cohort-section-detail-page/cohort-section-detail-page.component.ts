@@ -311,7 +311,8 @@ export class CohortSectionDetailPageComponent {
 
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
-  readonly canWrite = this.facade.canWrite;
+  /** The editing controls, only while the professor has editing on (NAV-23). */
+  readonly canWrite = this.facade.editing;
   /** Students only reach visible sections, so the visibility badge is staff-only. */
   readonly isStudent = this.facade.isStudent;
 

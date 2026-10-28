@@ -505,12 +505,12 @@ export class CohortGeneralPageComponent {
   );
 
   private readonly roadmapCourseIdSignal = computed(() =>
-    this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
+    this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
   readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
-    if ((!this.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
+    if ((!this.facade.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
     return this.roadmapsResource.value() ?? [];
   });
 
@@ -535,7 +535,7 @@ export class CohortGeneralPageComponent {
   );
 
   readonly hasMultipleRoadmaps = computed(
-    () => (this.canWrite() || this.isStudent()) && this.visibleRoadmaps().length > 1,
+    () => (this.facade.canWrite() || this.isStudent()) && this.visibleRoadmaps().length > 1,
   );
 
   readonly primaryRoadmap = computed(() => this.roadmaps().find(r => r.isPrimary));
@@ -568,7 +568,7 @@ export class CohortGeneralPageComponent {
   ]);
 
   readonly isNonPrimaryRoadmap = computed(() => {
-    if (!this.canWrite() && !this.isStudent()) return false;
+    if (!this.facade.canWrite() && !this.isStudent()) return false;
     const rid = this.selectedRoadmapId();
     if (!rid) return false;
     const primary = this.primaryRoadmap();
@@ -609,7 +609,8 @@ export class CohortGeneralPageComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
-  readonly canWrite = this.facade.canWrite;
+  /** The editing controls, only while the professor has editing on (NAV-23). */
+  readonly canWrite = this.facade.editing;
   readonly isStudent = this.facade.isStudent;
   /** Help of the course content: the teaching staff sees visibility, a student sees locks. */
   protected readonly help = COURSES_HELP_TOPICS;

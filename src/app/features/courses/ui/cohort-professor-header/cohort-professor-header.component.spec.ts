@@ -202,8 +202,25 @@ describe('CohortProfessorHeaderComponent', () => {
 
   describe('admin menu', () => {
     it('groups the write actions for a professor who can write', () => {
-      expect(component.adminItems().map(item => item.id)).toEqual(['settings', 'question-bank']);
+      expect(component.adminItems().map(item => item.id)).toEqual([
+        'edit',
+        'settings',
+        'question-bank',
+      ]);
       expect(compiled().textContent).toContain('Administrar curso');
+    });
+
+    it('turns the content editing on and off from the menu (NAV-23)', () => {
+      let toggled = 0;
+      component.toggleEditing.subscribe(() => toggled++);
+      expect(component.adminItems()[0].label).toBe('Habilitar edición');
+
+      component.onAdminAction({ id: 'edit', label: '' });
+      fixture.componentRef.setInput('editing', true);
+      fixture.detectChanges();
+
+      expect(toggled).toBe(1);
+      expect(component.adminItems()[0].label).toBe('Terminar edición');
     });
 
     it('includes the professor assignment entry for a gestor', () => {
@@ -212,6 +229,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
       expect(component.adminItems().map(item => item.id)).toEqual([
         'assign-professors',
+        'edit',
         'settings',
         'question-bank',
       ]);

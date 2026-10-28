@@ -14584,6 +14584,8 @@
     "header": {
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
+      "editOn": "Enable editing",
+      "editOff": "Finish editing",
       "vitrinaAria": "Manage the course rewards showcase",
       "roadmapAria": "Open the course in Adventure Mode 3D Roadmap",
       "roadmap": "Adventure Mode (3D Roadmap)",

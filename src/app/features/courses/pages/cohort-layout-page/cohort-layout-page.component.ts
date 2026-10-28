@@ -94,6 +94,8 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
+          [editing]="facade.editing()"
+          (toggleEditing)="facade.toggleEditing()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
