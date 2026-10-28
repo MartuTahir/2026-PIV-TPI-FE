@@ -46,7 +46,7 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - [x] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
 - [x] T6 Stores: `removePost(id)` in feed and discovery stores. Seam: store specs (items, total).
 - [x] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
-- [ ] T8 Verification: focused specs, `npm run check:fast`, community folder specs, i18n parity (es/en), `npm run verify` (known failures not ours: prettier on `admin.routes.spec.ts`, untracked docs plan; `dictionaries.spec` fails on develop because pt.json lacks ~502 keys).
+- [x] T8 Verification: focused specs, `npm run check:fast`, community folder specs, i18n parity (es/en), `npm run verify` (known failures not ours: prettier on `admin.routes.spec.ts`, untracked docs plan; `dictionaries.spec` fails on develop because pt.json lacks ~502 keys).
 - [ ] T9 Draft PR: NOT until the user says so.
 
 ## Route declaration
@@ -111,3 +111,8 @@ summary.title/successPost`: answer edit or the editor still use them.
   boolean flags, because the rule depends on each card's author. The delete error mapping is `post-delete-errors.ts`
   (`postDeleteErrorKey`), now used by the thread page and the community page. No new i18n keys: the menu reuses
   `community.thread.actions.{postLabel,edit,delete}` and the modal `community.thread.deleteConfirm.{postTitle,postMessage,confirm,cancel,successPost}`.
+- T8 (delegated writer 2). `npm run check:fast` OK. Community folder + dictionaries spec: `Test Files 1 failed | 79 passed (80)`,
+  `Tests 1 failed | 1535 passed (1536)`; the only failure is `dictionaries.spec` (pt.json lacks 519 keys of es; es and en have
+  identical keys; the 7 keys removed in T5 remain in pt.json, ignored). `npm run verify`: eslint 0 errors (231 warnings, none
+  new), stylelint OK, prettier fails only on `admin.routes.spec.ts` and the untracked docs plan (known, not ours);
+  `npm run check:commits` OK (16 commits).
