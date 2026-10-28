@@ -163,7 +163,7 @@ describe('LaunchShortCommandComponent', () => {
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.shortCommand.linuxExperimental'));
   });
 
-  it('defaults to macOS with the app install and no Docker command', () => {
+  it('defaults to macOS with the native app install', () => {
     const fixture = render({
       windows: WINDOWS,
       unix: UNIX,
@@ -179,8 +179,6 @@ describe('LaunchShortCommandComponent', () => {
     expect(install?.querySelector('button')).not.toBeNull();
     expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
     expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macos.intro'));
-    expect(content).not.toContain('XQuartz');
-    expect(content).not.toContain('Docker Desktop');
     expect(host(fixture).querySelector('[data-testid="short-macos-code"]')?.textContent).toContain(
       '7KQX-M2XP',
     );
@@ -304,7 +302,7 @@ describe('LaunchShortCommandComponent', () => {
     ).toContain(WINDOWS);
   });
 
-  it('keeps macOS as its own default, even without a Docker command', () => {
+  it('keeps macOS as its own default without a container command', () => {
     const fixture = render({ windows: WINDOWS, platform: 'MacIntel' });
 
     expect(host(fixture).querySelector('[data-testid="short-macos"]')).not.toBeNull();

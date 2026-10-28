@@ -41,8 +41,8 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
 
 /**
  * Presentational short launch command, per operating system. On Windows and Linux it is one line that
- * pulls the pinned image and starts the container app. On macOS there is no Docker: the student
- * installs the macOS app once and opens it with the pairing link. The container decides when to
+ * pulls the pinned image and starts the container app. On macOS the student installs the native
+ * app once and opens it with the pairing link. The container decides when to
  * render it (never with an expired code), so it owns no expiry logic.
  */
 @Component({

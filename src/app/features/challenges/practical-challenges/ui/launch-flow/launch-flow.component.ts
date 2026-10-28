@@ -82,7 +82,7 @@ const HEADINGS: Record<LaunchState, LaunchHeading> = {
 /** The short path to open the container app (Windows and Linux), in order. */
 const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
 
-/** The short path to open the macOS app, in order: it needs no Docker. */
+/** The short path to open the macOS app, in order: it runs in a native microVM. */
 const QUICK_STEPS_MACOS = ['install', 'open', 'start'] as const;
 
 /**
@@ -464,7 +464,7 @@ export class LaunchFlowComponent {
    */
   protected readonly pickedOs = signal<LaunchOs | null>(null);
   private readonly detectedOs = detectLaunchOs(inject(DOCUMENT).defaultView?.navigator);
-  /** The macOS app is what the student sees: the Docker steps do not apply to it. */
+  /** The macOS app is what the student sees: it has its own native-app steps. */
   protected readonly showsMacos = computed(() => (this.pickedOs() ?? this.detectedOs) === 'macos');
   /** The pairing link of the code, for the macOS app. */
   protected readonly macosLaunchUri = computed(() => vmLaunchUri(this.code()?.launchUri));

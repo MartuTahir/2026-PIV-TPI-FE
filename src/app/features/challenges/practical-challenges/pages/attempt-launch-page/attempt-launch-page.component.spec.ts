@@ -155,6 +155,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let fixture: ComponentFixture<AttemptLaunchPageComponent>;
   let requestCode: ReturnType<typeof vi.fn<(id: string) => Observable<PairingCode>>>;
   let statusResource: FakeResource<AssessmentSessionStatus>;
+  let macosInstallResource: FakeResource<string>;
   let attemptResource: FakeResource<AttemptDetail>;
   let challengeResource: FakeResource<PracticalChallengeDetail>;
   const isDesktop = signal(true);
@@ -166,6 +167,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     requestCode = vi.fn((_id: string) => of(code()));
     statusResource = new FakeResource<AssessmentSessionStatus>();
     statusResource.answer.set({ session: 'NONE' });
+    macosInstallResource = new FakeResource<string>();
+    macosInstallResource.id = (): string => 'macos-install';
     attemptResource = new FakeResource<AttemptDetail>();
     attemptResource.answer.set(attemptDetail());
     challengeResource = new FakeResource<PracticalChallengeDetail>();
@@ -186,6 +189,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
               statusResource.id = attemptId;
               return statusResource.asRef();
             },
+            vmInstallCommandResource: (): HttpResourceRef<string | undefined> =>
+              macosInstallResource.asRef(),
           },
         },
         {

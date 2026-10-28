@@ -18508,7 +18508,7 @@
       "wsl": "WSL y WSLg",
       "resources": "Memoria y almacenamiento"
     },
-    "generateHint": "En Windows y Linux tené Docker Desktop abierto; en Mac no hace falta. El código dura 5 minutos y se usa una sola vez.",
+    "generateHint": "En Windows y Linux tené Docker Desktop abierto. El código dura 5 minutos y se usa una sola vez.",
     "terminalHint": "Abrí {{ terminal }} en tu computadora. Copiá y ejecutá los comandos en el orden indicado.",
     "pullHint": "Esperá a que termine la descarga antes de continuar. Si ya tenés la imagen, Docker comprueba si está disponible.",
     "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
@@ -18532,7 +18532,7 @@
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
       "unavailable": "No hay comando corto disponible para este sistema.",
       "macos": {
-        "intro": "En Mac el desafío corre en la app TPI Assessment, sin Docker.",
+        "intro": "En Mac el desafío corre en la app TPI Assessment, dentro de una microVM nativa.",
         "install": "1. Instalá la app (una sola vez): abrí la Terminal, pegá este comando y presioná Enter.",
         "installed": "Funciona en Mac con chip Apple y con Intel. Si ya la instalaste, salteá este paso.",
         "unpublished": "La app para Mac todavía no está publicada. Consultá con tu docente.",

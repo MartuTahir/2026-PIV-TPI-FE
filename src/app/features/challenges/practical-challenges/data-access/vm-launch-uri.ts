@@ -1,6 +1,6 @@
 /**
- * Scheme the macOS app registers (it runs the attempt in a microVM, without Docker). The container app
- * of Windows and Linux has its own, so a computer with both opens each link in the right one.
+ * Scheme the macOS app registers (it runs the attempt in a native microVM). The Windows and Linux
+ * launcher has its own, so a computer with both opens each link in the right app.
  */
 export const VM_URI_SCHEME = 'tpi-assessment-vm';
 

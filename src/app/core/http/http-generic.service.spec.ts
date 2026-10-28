@@ -100,3 +100,39 @@ describe('HttpGenericService same-origin API URL contract', () => {
     },
   );
 });
+
+describe('HttpGenericService.textResource', () => {
+  let service: HttpGenericService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(HttpGenericService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('reads a text endpoint with the API prefix', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.textResource(() => 'public/assessment/launch/install-command'),
+    );
+    TestBed.tick();
+
+    const request = controller.expectOne('/api/public/assessment/launch/install-command');
+    expect(request.request.responseType).toBe('text');
+    request.flush("curl -fsSL 'https://example.test/install.sh' | sh");
+    await Promise.resolve();
+
+    expect(resource.value()).toBe("curl -fsSL 'https://example.test/install.sh' | sh");
+  });
+
+  it('does not make a request while the endpoint is unavailable', () => {
+    TestBed.runInInjectionContext(() => service.textResource(() => undefined));
+    TestBed.tick();
+
+    controller.expectNone('/api/public/assessment/launch/install-command');
+  });
+});
