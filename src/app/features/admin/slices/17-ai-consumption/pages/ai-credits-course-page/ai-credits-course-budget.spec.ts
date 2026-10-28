@@ -173,13 +173,20 @@ describe('ADMIN course budget workflow', () => {
       page()
         .budgetPoolDetail()
         .map(item => item.value),
-    ).toEqual([
-      'admin.aiConsumption.credits.budget.pool.exact',
-      '100.000',
-      '-1',
-      '3',
-      expect.stringContaining('2026'),
-    ]);
+    ).toEqual(['admin.aiConsumption.credits.budget.pool.exact', '100.000', '-1']);
+    expect(
+      page()
+        .budgetAuditDetail()
+        .map(item => item.value),
+    ).toEqual(['3', expect.stringContaining('UTC')]);
+    const audit = [...host.querySelectorAll('generic-disclosure')].find(element =>
+      element.textContent?.includes('admin.aiConsumption.credits.budget.pool.auditTitle'),
+    )!;
+    expect(audit.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      host.querySelector('app-consumption-state')!.compareDocumentPosition(audit) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
     expect(page().budgetNegative()).toBe(true);
     expect(page().budgetZero()).toBe(false);
   });

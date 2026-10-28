@@ -295,9 +295,21 @@ export class AiCreditsCoursePageComponent {
         label: key('committed'),
         value: amount(pool.committedOutsideAllocations),
       },
-      { label: key('available'), value: amount(pool.available) },
+      { key: 'available', label: key('available'), value: amount(pool.available), wide: true },
+    ];
+  });
+  readonly budgetAuditDetail = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const pool = this.budgetPool();
+    if (!pool) return [];
+    const key = (name: string): string =>
+      this.i18n.t(`admin.aiConsumption.credits.budget.pool.${name}`);
+    return [
       { label: key('version'), value: String(pool.version) },
-      { label: key('asOf'), value: formatDate(pool.asOf, 'medium', locale, 'UTC') },
+      {
+        label: key('asOf'),
+        value: formatDate(pool.asOf, 'medium', this.i18n.locale(), 'UTC') + ' UTC',
+      },
     ];
   });
   readonly budgetConfirmation = computed<GenericDataItem[]>(() => {

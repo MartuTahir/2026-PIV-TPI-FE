@@ -9674,10 +9674,13 @@
             "title": "Ver detalhes do orçamento",
             "allocated": "Atribuído aos alunos",
             "committed": "Ajustes e compromissos pendentes",
-            "available": "Saldo financeiro da bolsa",
+            "available": "Saldo contábil da bolsa",
             "version": "Versão do orçamento",
-            "asOf": "Consultado",
-            "exact": "{{ value }} (exato: {{ exact }})"
+            "asOf": "Dados consultados em",
+            "exact": "{{ value }} (exato: {{ exact }})",
+            "availableHint": "É o que resta após as atribuições e os compromissos. Pode incluir frações ou ser negativo; para distribuir, use os Créditos disponíveis para atribuir.",
+            "auditTitle": "Dados de auditoria",
+            "auditHint": "A versão é um número de controle que permite identificar as alterações do orçamento. A data indica quando esses dados foram consultados, não quando o orçamento foi criado."
           },
           "negative": "O saldo do orçamento é negativo.",
           "courseUnavailable": "Aguarde o nome do curso carregar antes de alterar o orçamento.",
@@ -9705,7 +9708,8 @@
             "amountLimit": "O valor supera o máximo permitido.",
             "amountDecimals": "São permitidas até quatro casas decimais.",
             "maxLength": "Use um motivo de até 500 caracteres."
-          }
+          },
+          "distributableHint": "O que os professores podem distribuir entre os estudantes agora."
         }
       },
       "estimated": {
@@ -9780,8 +9784,7 @@
         "creditsCommitments": {
           "title": "Ajustes e compromissos pendentes",
           "step1": "São valores que já afetam a bolsa de assistência aos estudantes, mas não aparecem como atribuições individuais.",
-          "step2": "Por exemplo, reservas ou diferenças de consumo reconhecidas posteriormente.",
-          "step3": "Não são gastos gerais de IA institucional do curso."
+          "step2": "Por exemplo, reservas ou diferenças de consumo reconhecidas posteriormente."
         }
       },
       "state": {

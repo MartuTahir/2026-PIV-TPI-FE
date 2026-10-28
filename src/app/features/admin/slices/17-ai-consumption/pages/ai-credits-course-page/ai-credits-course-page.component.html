@@ -93,6 +93,7 @@
                 <generic-stat
                   [label]="'admin.aiConsumption.credits.budget.distributable' | t"
                   [value]="budgetDistributable()"
+                  [hint]="'admin.aiConsumption.credits.budget.distributableHint' | t"
                 />
               </div>
             }
@@ -159,6 +160,12 @@
                     <span>{{ item.value }}</span>
                     <app-help-hint [topic]="help.creditsCommitments" />
                   </div>
+                </ng-template>
+                <ng-template genericDataValue="available" let-item>
+                  <span>{{ item.value }}</span>
+                  <p class="meta">
+                    {{ 'admin.aiConsumption.credits.budget.pool.availableHint' | t }}
+                  </p>
                 </ng-template>
               </generic-data-list>
             </generic-disclosure>
@@ -369,6 +376,15 @@
         }
       }
     </app-consumption-state>
+    @if (!usageDetail && budgetReady() && budgetPool()?.configured) {
+      <generic-disclosure
+        [flush]="true"
+        [title]="'admin.aiConsumption.credits.budget.pool.auditTitle' | t"
+      >
+        <generic-data-list [items]="budgetAuditDetail()" [columns]="2" [dense]="true" />
+        <p class="meta">{{ 'admin.aiConsumption.credits.budget.pool.auditHint' | t }}</p>
+      </generic-disclosure>
+    }
   }
 </ng-template>
 

@@ -70,7 +70,6 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
     stepKeys: [
       'admin.aiConsumption.help.creditsCommitments.step1',
       'admin.aiConsumption.help.creditsCommitments.step2',
-      'admin.aiConsumption.help.creditsCommitments.step3',
     ],
   },
   creditsUsage: {

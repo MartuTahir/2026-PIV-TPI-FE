@@ -9674,10 +9674,13 @@
             "title": "View budget details",
             "allocated": "Allocated to students",
             "committed": "Adjustments and pending commitments",
-            "available": "Financial balance of the pool",
+            "available": "Pool accounting balance",
             "version": "Budget version",
-            "asOf": "Checked",
-            "exact": "{{ value }} (exact: {{ exact }})"
+            "asOf": "Data retrieved on",
+            "exact": "{{ value }} (exact: {{ exact }})",
+            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
+            "auditTitle": "Audit details",
+            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
           },
           "negative": "The course budget balance is negative.",
           "courseUnavailable": "Wait for the course name to load before changing its budget.",
@@ -9705,7 +9708,8 @@
             "amountLimit": "The amount exceeds the allowed maximum.",
             "amountDecimals": "Up to four decimal places are allowed.",
             "maxLength": "Use a reason of up to 500 characters."
-          }
+          },
+          "distributableHint": "What teachers can distribute among students now."
         }
       },
       "estimated": {
@@ -9780,8 +9784,7 @@
         "creditsCommitments": {
           "title": "Adjustments and pending commitments",
           "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
-          "step2": "For example, reservations or consumption differences recorded later.",
-          "step3": "They are not general costs of institutional AI in the course."
+          "step2": "For example, reservations or consumption differences recorded later."
         }
       },
       "state": {

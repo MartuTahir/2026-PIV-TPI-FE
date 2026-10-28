@@ -9674,10 +9674,13 @@
             "title": "Ver detalle del presupuesto",
             "allocated": "Asignado a alumnos",
             "committed": "Ajustes y compromisos pendientes",
-            "available": "Disponible financiero de la bolsa",
+            "available": "Saldo contable de la bolsa",
             "version": "Versión del presupuesto",
-            "asOf": "Consultado",
-            "exact": "{{ value }} (exacto: {{ exact }})"
+            "asOf": "Datos consultados el",
+            "exact": "{{ value }} (exacto: {{ exact }})",
+            "availableHint": "Es lo que queda después de las asignaciones y los compromisos. Puede incluir fracciones o ser negativo; para repartir, usá los Créditos disponibles para asignar.",
+            "auditTitle": "Datos de auditoría",
+            "auditHint": "La versión es un número de control que permite identificar los cambios del presupuesto. La fecha indica cuándo se consultaron estos datos, no cuándo se creó el presupuesto."
           },
           "negative": "El saldo del presupuesto es negativo.",
           "courseUnavailable": "Esperá a que se cargue el nombre del curso para modificar su presupuesto.",
@@ -9705,7 +9708,8 @@
             "amountLimit": "El importe supera el máximo permitido.",
             "amountDecimals": "Se permiten hasta cuatro decimales.",
             "maxLength": "Usá un motivo de hasta 500 caracteres."
-          }
+          },
+          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes."
         }
       },
       "estimated": {
@@ -9780,8 +9784,7 @@
         "creditsCommitments": {
           "title": "Ajustes y compromisos pendientes",
           "step1": "Son importes que ya afectan a la bolsa de asistencia de estudiantes, pero no aparecen como asignaciones individuales.",
-          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente.",
-          "step3": "No son gastos generales de IA del curso."
+          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente."
         }
       },
       "state": {
