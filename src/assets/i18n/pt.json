@@ -19278,7 +19278,8 @@
       "done": "Tudo corrigido",
       "start": "Corrigir",
       "review": "Ver corrigidas",
-      "urgent": "Vence {{ timeLeft }}"
+      "urgent": "Vence {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Voltar",
@@ -19294,7 +19295,8 @@
       "statePending": "para corrigir",
       "stateCurrent": "a que você está vendo",
       "gradedBadge": "Corrigida",
-      "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio"
+      "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
+      "nextChallenge": "Continuar com {{ title }}"
     },
     "row": {
       "suspect": "Suspeita",

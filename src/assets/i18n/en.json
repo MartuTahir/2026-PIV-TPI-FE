@@ -19278,7 +19278,8 @@
       "done": "All graded",
       "start": "Grade",
       "review": "See graded",
-      "urgent": "Due {{ timeLeft }}"
+      "urgent": "Due {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Back",
@@ -19294,7 +19295,8 @@
       "statePending": "to grade",
       "stateCurrent": "the one you are viewing",
       "gradedBadge": "Graded",
-      "doneTitle": "Done! You graded every answer of this challenge"
+      "doneTitle": "Done! You graded every answer of this challenge",
+      "nextChallenge": "Continue with {{ title }}"
     },
     "row": {
       "suspect": "Suspicious",

@@ -760,6 +760,8 @@ interface GroupDeadline {
         min-height: 0;
         /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
         overflow-y: auto;
+        /* The kit tabs bleed past the page edges; without this, overflow-y turns on a sideways scroll. */
+        overflow-x: hidden;
       }
 
       .page-header {

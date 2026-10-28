@@ -45,6 +45,7 @@ describe('CorrectionGroupCardComponent', () => {
     expect(text).toContain('Tu plazo vence en 47 h');
     expect(text).toContain('La corrección cierra en 2 días');
     expect(host().querySelector('a')?.getAttribute('href')).toContain('content=content-1');
+    expect(host().querySelector('a')?.getAttribute('aria-label')).toBe('Corregir: Parcial de APIs');
   });
 
   it('marks the closest deadline in words when it is under a day', () => {
