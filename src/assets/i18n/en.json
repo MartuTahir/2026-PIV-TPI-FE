@@ -66,6 +66,8 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
+      "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
@@ -1464,7 +1466,9 @@
       "publish": "We could not publish the challenge. Make sure the instructions and required content are complete, then try again.",
       "sessionExpired": "Your session has expired. Sign in again to continue.",
       "forbidden": "You do not have permission to perform this action on the challenge.",
-      "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again."
+      "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
+      "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
+      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -23136,6 +23140,10 @@
   },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
+    "commitMessageLabel": "Commit message (required)",
+    "commitMessageRequired": "Write a message for the commit.",
+    "send": "Send",
+    "linkGit": "Link GitHub",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "bugFixBaseline": {
       "saveGate": {

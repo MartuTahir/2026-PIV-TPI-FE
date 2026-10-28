@@ -66,6 +66,8 @@
       "action": "Voltar ao início"
     },
     "byCode": {
+      "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para criar ou guardar um prático, você precisa vincular sua conta do GitHub e completar seu nome de usuário e e-mail de autor. Vincule-os pelo seu perfil e tente novamente.",
+      "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "Não foi possível baixar o banco: ele ultrapassa o limite de {{ max }} perguntas por exportação. Fale com quem administra o curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "O frontend escolhido não está disponível. Atualize a página e escolha uma opção da lista.",
@@ -1464,7 +1466,9 @@
       "publish": "Não conseguimos publicar o desafio. Verifique se o enunciado e o conteúdo necessário estão completos e tente de novo.",
       "sessionExpired": "Sua sessão expirou. Faça login novamente para continuar.",
       "forbidden": "Você não tem permissão para realizar esta ação no desafio.",
-      "conflict": "O desafio mudou enquanto você o editava. Atualize a página e revise as alterações antes de tentar novamente."
+      "conflict": "O desafio mudou enquanto você o editava. Atualize a página e revise as alterações antes de tentar novamente.",
+      "gitNotConfigured": "Para criar ou guardar um prático, você precisa vincular sua conta do GitHub e completar seu nome de usuário e e-mail de autor. Vincule-os pelo seu perfil e tente novamente.",
+      "gitEligibilityUnavailable": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido."
     },
     "saveSuccess": "As alterações foram salvas com sucesso.",
     "saveBlocked": "Para salvar, corrija os campos marcados.",
@@ -18959,7 +18963,6 @@
     "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta."
   },
   "contentPage": {
-    "editStatement": "Editar enunciado",
     "statementPreviewLabel": "Pré-visualização do enunciado",
     "statementPreviewTitle": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado para ver a prévia.",
@@ -18986,6 +18989,7 @@
     "statementPlaceholder": "Escreva o enunciado que o aluno verá.",
     "saving": "Salvando...",
     "saveStatement": "Salvar enunciado",
+    "editStatement": "Editar enunciado",
     "codeAndTests": "Código base e testes",
     "projectTitle": "Projeto Maven",
     "projectStructureAria": "Estrutura de projeto necessária",
@@ -23136,6 +23140,10 @@
   },
   "practicalAuthoringV2": {
     "validatingSave": "Validando e salvando…",
+    "commitMessageLabel": "Mensagem do commit (obrigatória)",
+    "commitMessageRequired": "Escreva uma mensagem para o commit.",
+    "send": "Enviar",
+    "linkGit": "Vincular GitHub",
     "invalidLanguageTestPath": "Coloque os testes na pasta pública ou privada da linguagem e use um nome .test.js ou .spec.js.",
     "bugFixBaseline": {
       "saveGate": {
@@ -23738,22 +23746,22 @@
     }
   },
   "inlineAuthoring": {
+    "codeTitle": "Código que o aluno lê",
     "bugCount": "{{ count }} bugs",
     "bugNumber": "Bug {{ n }}",
     "lines": "Linhas {{ lines }}",
     "responseAndScoring": "Resposta e avaliação",
     "fullscreen": "Expandir editor",
     "exitFullscreen": "Sair da tela cheia",
-    "configurationStatus": "Estado da configuração",
+    "configurationStatus": "Status da configuração",
     "configured": "Configurado",
     "needsReview": "Requer revisão",
-    "statementComplete": "Enunciado concluído",
+    "statementComplete": "Enunciado completo",
     "statementMissing": "Falta completar o enunciado",
     "codeLoaded": "Código carregado",
     "codeMissing": "Falta carregar o código",
-    "reviewWarnings": "Revise estes avisos antes de salvar",
-    "reviewBeforeSave": "Corrija os problemas indicados antes de finalizar a configuração.",
-    "codeTitle": "Código que o aluno lê",
+    "reviewWarnings": "Revise estes avisos antes de guardar",
+    "reviewBeforeSave": "Corrija os problemas indicados antes de concluir a configuração.",
     "codeHintBugs": "Escreva o código com os bugs. Em seguida, marque cada bug no mesmo editor: toque no número da sua primeira linha e depois no número da última; se ocupar uma única linha, toque duas vezes. Com teclado: selecione as linhas e pressione Alt+M.",
     "markBug": "Marcar como bug",
     "codeHintBlanks": "Escreva o código completo e correto. Depois selecione o que o aluno deve completar e escolha «Marcar como lacuna» (ou pressione Alt+M).",
