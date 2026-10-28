@@ -1,5 +1,5 @@
 import { type Provider, signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { ChallengesService } from '../../challenges/data-access/challenges.service';
 import { emptyChallengePoolCatalog } from '../data-access/challenge-pool/challenge-pool.models';
@@ -27,6 +27,7 @@ export function provideRoadmapEditorTesting(): Provider[] {
       provide: ChallengesService,
       useValue: {
         getChallengeVersions: () => of([]),
+        getChallengeSummary: () => throwError(() => new Error('no summary in the testing editor')),
         getOwnChallenges: () => of({ content: [] }),
       },
     },

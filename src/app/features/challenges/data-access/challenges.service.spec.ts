@@ -19,6 +19,7 @@ import {
   Challenge,
   ChallengeQueryFilters,
   ChallengeResponse,
+  ChallengeSummary,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -286,6 +287,48 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
 
     expect(result?.status).toBe('ARCHIVED');
     expect(result?.authorId).toBe('author-001');
+  });
+
+  it('reads the lightweight summary of any challenge in camelCase', () => {
+    let result: ChallengeSummary | undefined;
+
+    service.getChallengeSummary('chal-001').subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/summary');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      challenge_id: 'chal-001',
+      title: 'Búsqueda binaria',
+      type: 'PRACTICAL',
+      status: 'ARCHIVED',
+      difficulty: 'MEDIUM',
+      current_version: 3,
+      retries: 2,
+      time_limit_minutes: 45,
+      mandatory: true,
+    });
+
+    expect(result).toEqual({
+      challengeId: 'chal-001',
+      title: 'Búsqueda binaria',
+      type: 'PRACTICAL',
+      status: 'ARCHIVED',
+      difficulty: 'MEDIUM',
+      currentVersion: 3,
+      retries: 2,
+      timeLimitMinutes: 45,
+      mandatory: true,
+    });
+  });
+
+  it('passes the request options of the summary through, so the caller can silence the toast', () => {
+    service
+      .getChallengeSummary('chal-002', { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .subscribe();
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-002/summary');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({ challenge_id: 'chal-002' });
   });
 
   it('retrieves challenge versions in camelCase from snake_case wire response', () => {

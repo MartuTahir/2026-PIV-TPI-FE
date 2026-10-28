@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -8,9 +9,11 @@ import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeSummary } from '../../../challenges/types/challenge-response';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import {
@@ -35,6 +38,22 @@ import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-sett
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
+/** Motor summary of a challenge, as `GET /challenges/{id}/summary` answers it. */
+function summary(challengeId: string, overrides: Partial<ChallengeSummary> = {}): ChallengeSummary {
+  return {
+    challengeId,
+    title: 'Desafío del Motor',
+    type: 'PRACTICAL',
+    status: 'PUBLISHED',
+    difficulty: 'MEDIUM',
+    currentVersion: 1,
+    retries: 2,
+    timeLimitMinutes: null,
+    mandatory: true,
+    ...overrides,
+  };
+}
+
 describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', () => {
   type Fixture = ComponentFixture<RoadmapSectionNodesComponent>;
 
@@ -49,6 +68,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           provide: ChallengesService,
           useValue: {
             getChallengeVersions: (): Observable<{ retries: number }[]> => of([{ retries: 2 }]),
+            getChallengeSummary: (id: string): Observable<ChallengeSummary> =>
+              of(summary(id, { retries: 2 })),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
           },
         },
@@ -1374,7 +1395,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
-  it('shows the Motor retries read-only, and falls back to the catalogue if not the author', () => {
+  it('shows the Motor retries read-only from the challenge summary', () => {
     const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
     const component = fixture.componentInstance;
 
@@ -1382,20 +1403,97 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(2);
     component.cancelEditing();
     expect(component.retriesFromMotor()).toBeNull();
+  });
 
+  it('reads a colleague challenge from its summary, never from the history nor the catalogue', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
+    const component = fixture.componentInstance;
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
-      throwError(() => new Error('403 forbidden')),
-    );
-    vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
-      of({ content: [{ id: node.challengeId, retries: 4 }] }) as unknown as ReturnType<
-        ChallengesService['getOwnChallenges']
-      >,
+    const versions = vi.spyOn(challenges, 'getChallengeVersions');
+    const catalogue = vi.spyOn(challenges, 'getOwnChallenges');
+    vi.spyOn(challenges, 'getChallengeSummary').mockReturnValue(
+      of(summary(node.challengeId!, { retries: 4 })),
     );
 
     component.editNode(section.id, node);
 
     expect(component.retriesFromMotor()).toBe(4);
+    expect(versions).not.toHaveBeenCalled();
+    expect(catalogue).not.toHaveBeenCalled();
+  });
+
+  it('names the saved challenge with its Motor title when the pool does not list it', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary').mockReturnValue(
+      of(summary(node.challengeId!, { title: 'Árboles binarios de otro profe' })),
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.savedChallengeTitle()).toBe('Árboles binarios de otro profe');
+    expect(component.savedChallengeUnavailable()).toBe(false);
+  });
+
+  it('says the saved challenge no longer exists when the Motor answers 404', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.savedChallengeTitle()).toBe('Desafío actual (ya no existe)');
+    expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('keeps the generic fallback and no retries when the summary fails for another reason', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.savedChallengeTitle()).toBe('');
+    expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('marks the saved challenge as archived when the Motor reports it archived', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      a => !!a.challengeId && !a.challengeUnavailable,
+    );
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary').mockReturnValue(
+      of(summary(node.challengeId!, { status: 'ARCHIVED' })),
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.savedChallengeUnavailable()).toBe(true);
+  });
+
+  it('asks for the summary silently, without the global error toast', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
+    const read = vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary');
+
+    fixture.componentInstance.editNode(section.id, node);
+
+    const options = read.mock.calls[0]?.[1];
+    expect(read).toHaveBeenCalledWith(node.challengeId, expect.anything());
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('does not read a summary for a node without a challenge', () => {
+    const { fixture, section, node } = firstNodeWhere(a => !a.challengeId && isEditableActivity(a));
+    const read = vi.spyOn(TestBed.inject(ChallengesService), 'getChallengeSummary');
+
+    fixture.componentInstance.editNode(section.id, node);
+
+    expect(read).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.savedChallengeTitle()).toBe('');
   });
 
   it('keeps the retries of the node selected last when an earlier read answers late', () => {
@@ -1410,22 +1508,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const [first, second] = nodes;
     if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
 
-    const firstRead = new Subject<{ retries: number }[]>();
-    const secondRead = new Subject<{ retries: number }[]>();
+    const firstRead = new Subject<ChallengeSummary>();
+    const secondRead = new Subject<ChallengeSummary>();
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
-      challengeId =>
-        (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
-          ChallengesService['getChallengeVersions']
-        >,
+    vi.spyOn(challenges, 'getChallengeSummary').mockImplementation(challengeId =>
+      challengeId === first.node.challengeId ? firstRead : secondRead,
     );
 
     const component = firstNodeWhere(a => a.id === first.node.id).fixture.componentInstance;
     component.editNode(first.section.id, first.node);
     component.editNode(second.section.id, second.node);
 
-    secondRead.next([{ retries: 5 }]);
-    firstRead.next([{ retries: 9 }]);
+    secondRead.next(summary(second.node.challengeId!, { retries: 5 }));
+    firstRead.next(summary(first.node.challengeId!, { retries: 9 }));
 
     expect(component.retriesFromMotor()).toBe(5);
   });

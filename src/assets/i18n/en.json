@@ -13597,6 +13597,7 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
+    "currentDeleted": "Current challenge (no longer exists)",
     "untitled": "Untitled challenge",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",

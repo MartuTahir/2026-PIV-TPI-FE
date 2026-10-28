@@ -21,6 +21,7 @@ import {
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
+  ChallengeSummary,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -184,6 +185,18 @@ export class ChallengesService {
       const id = idFn();
       return id ? `${this.endpoint}/${id}` : undefined;
     });
+  }
+
+  /**
+   * Reads the name, lifecycle and attempt rules of any challenge, owned or not. Unlike the version
+   * history it never answers 403 to a professor who is not the author, and unlike the preview it
+   * does not wait on Teoricos or Practicos.
+   *
+   * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast.
+   */
+  getChallengeSummary(id: string, options?: RequestOptions): Observable<ChallengeSummary> {
+    return this.httpService.get<ChallengeSummary>(`${this.endpoint}/${id}/summary`, options);
   }
 
   /**

@@ -13597,6 +13597,7 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja en el catálogo",
+    "currentDeleted": "Desafío actual (ya no existe)",
     "untitled": "Desafío sin título",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",

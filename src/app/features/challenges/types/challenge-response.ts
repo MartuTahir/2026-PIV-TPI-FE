@@ -57,6 +57,23 @@ export interface ChallengeCatalog {
 }
 
 /**
+ * Lightweight view of a challenge (`GET /challenges/{id}/summary`): name, lifecycle and attempt
+ * rules of its current version. Any teaching role can read it, owner or not, and it never waits on
+ * a content service, so the node editor can name a colleague's challenge.
+ */
+export interface ChallengeSummary {
+  challengeId: string; // UUID
+  title: string;
+  type: ChallengeType;
+  status: ChallengeStatus;
+  difficulty: ChallengeDifficulty;
+  currentVersion: number | null;
+  retries: number | null;
+  timeLimitMinutes: number | null;
+  mandatory: boolean | null;
+}
+
+/**
  * Paginated response structure returned by the challenges backend endpoint.
  */
 export interface ChallengeResponse {

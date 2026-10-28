@@ -1,5 +1,5 @@
 ﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   ApplicationRef,
@@ -41,6 +41,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeSummary } from '../../../challenges/types/challenge-response';
 import {
   CatalogManageService,
   mapOffer,
@@ -219,6 +220,13 @@ const FOCUS_LEAVE_DELAY_MS = 120;
 
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
+
+/** Motor summary of the challenge a node uses, or why it is missing (404: it no longer exists). */
+interface NodeChallengeSummary {
+  challengeId: string;
+  summary: ChallengeSummary | null;
+  missing: boolean;
+}
 
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
@@ -415,19 +423,47 @@ export class RoadmapSectionNodesComponent {
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
-   * Retries reported by the Motor for the node being edited (P-23): read-only, never saved.
-   * Every selection starts a new read and cancels the previous one (`switchMap`), so a late
-   * answer for another challenge never overwrites the one on screen (race condition).
+   * Motor summary of the challenge of the node being edited: its name, lifecycle and retries
+   * (P-23). It is read with `GET /challenges/{id}/summary`, which answers any teaching role, so a
+   * colleague's challenge no longer fails with 403 nor depends on the first catalogue page. Every
+   * selection starts a new read and cancels the previous one (`switchMap`), so a late answer for
+   * another challenge never overwrites the one on screen (race condition).
    */
   private readonly retriesRequests = new Subject<string | undefined>();
-  readonly retriesFromMotor = toSignal(
+  readonly challengeSummary = toSignal(
     this.retriesRequests.pipe(
       switchMap(challengeId =>
-        challengeId ? this.retriesOf(challengeId) : of<number | null>(null),
+        challengeId ? this.summaryOf(challengeId) : of<NodeChallengeSummary | null>(null),
       ),
     ),
     { initialValue: null },
   );
+  /** Retries reported by the Motor for the node being edited: read-only, never saved. */
+  readonly retriesFromMotor = computed(() => this.challengeSummary()?.summary?.retries ?? null);
+  /**
+   * Name the editor shows for the challenge the node was saved with when the course pool does not
+   * list it: the title of a challenge just created here, the Motor title, or a clear "no longer
+   * exists" when the Motor does not know it. Empty while the read is pending.
+   */
+  readonly savedChallengeTitle = computed(() => {
+    const editing = this.editing();
+    if (editing?.challengeTitle) return editing.challengeTitle;
+    const read = this.challengeSummary();
+    if (!editing?.challengeId || read?.challengeId !== editing.challengeId) return '';
+    if (read.missing) return this.i18n.t('challengePool.currentDeleted');
+    return read.summary?.title ?? '';
+  });
+  /** Whether the challenge the node was saved with is archived, by the node or by the Motor. */
+  readonly savedChallengeUnavailable = computed(() => {
+    const editing = this.editing();
+    if (editing?.challengeUnavailable) return true;
+    const read = this.challengeSummary();
+    return (
+      !!editing?.challengeId &&
+      read?.challengeId === editing.challengeId &&
+      read.summary?.status === 'ARCHIVED'
+    );
+  });
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -1641,27 +1677,26 @@ export class RoadmapSectionNodesComponent {
     this.retriesRequests.next(undefined);
   }
 
-  /** Retries of a challenge: its academic history, or the catalogue when it is not the author's. */
-  private retriesOf(challengeId: string): Observable<number | null> {
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+  /**
+   * Motor summary of a challenge, owned or not. A 404 means the challenge no longer exists, which
+   * the editor says instead of "not in the catalogue"; any other failure only hides the preview,
+   * so it is not worth a toast.
+   */
+  private summaryOf(challengeId: string): Observable<NodeChallengeSummary | null> {
     return this.challenges
-      .getChallengeVersions(challengeId, {
+      .getChallengeSummary(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(versions => versions[0]?.retries ?? null),
-        catchError(() => this.catalogRetriesOf(challengeId)),
+        map(summary => ({ challengeId, summary, missing: false })),
+        catchError((error: unknown) =>
+          of(
+            error instanceof HttpErrorResponse && error.status === 404
+              ? { challengeId, summary: null, missing: true }
+              : null,
+          ),
+        ),
       );
-  }
-
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private catalogRetriesOf(challengeId: string): Observable<number | null> {
-    return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
-      catchError(() => of(null)),
-    );
   }
 
   /**
