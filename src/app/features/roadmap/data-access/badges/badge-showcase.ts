@@ -4,6 +4,22 @@ import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
 
+/** Longest free description a showcase card shows; a longer one would overflow the card. */
+export const MAX_REASON_LENGTH = 140;
+
+/**
+ * Cuts a free text to {@link MAX_REASON_LENGTH} characters, at a word, with an ellipsis.
+ * @param text free text, e.g. the description a badge came with
+ * @returns the text, shortened when it is too long
+ */
+export function clampReason(text: string): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= MAX_REASON_LENGTH) return clean;
+  const cut = clean.slice(0, MAX_REASON_LENGTH - 1);
+  const atWord = cut.lastIndexOf(' ');
+  return `${(atWord > MAX_REASON_LENGTH / 2 ? cut.slice(0, atWord) : cut).trimEnd()}…`;
+}
+
 /**
  * Why a badge is earned: its criterion in words ("Sección completada sin perder vidas", with its
  * value when it has one, e.g. "XP mínimo acumulado: 500"), or the badge's own description when it
@@ -14,7 +30,7 @@ import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
  */
 export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
   const key = `badges.criteria.${badge.criterion}`;
-  if (!badge.criterion || !i18n.has(key)) return badge.description || '';
+  if (!badge.criterion || !i18n.has(key)) return clampReason(badge.description || '');
   const label = i18n.t(key);
   return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
     ? `${label}: ${badge.valueCriterion}`
