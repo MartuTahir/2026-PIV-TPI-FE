@@ -1,0 +1,57 @@
+# community-post-editor-unification
+
+## Objective
+Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed card to edit or delete my posts) in ONE PR
+(explicit user choice). #209 is closed: the editor stays Markdown and gets a formatting toolbar + preview, built in-house like
+`features/challenges/ui/challenge-rich-text-field` but inserting Markdown syntax. No HTML paste, no new dependency.
+
+## Problem
+- Two editors plus a third inline one: `app-post-editor` (routes `new`/`posts/new` + feed drawer) and the inline post edit in
+  `thread-page` (comma-separated tags, plain textarea, no preview, edit reason).
+- `post-editor` cannot load an existing post. Two duplicate creation routes. The feed card has no actions.
+
+## Decisions (taken by the parent; user chose one PR and Markdown)
+- Branch `feature/community-post-editor-unification`, STACKED on `feature/community-challenge-picker` (#204 already reshaped
+  `post-editor`/`post-editor-page`). Draft PR later; it depends on the #204 PR (itself waiting for tpi-roadmap#364).
+- Edit lives on a single route `posts/:postId/edit` used by the thread menu AND by the feed card (no drawer edit mode).
+- Keep route `new`, delete `posts/new` (no caller in the front; the backend deep links are unverified).
+- Edit mode: forum, type and challenge are read-only (the PATCH DTO has no such fields). Edit reason required when the editor is
+  not the author (max 500). Body editable only by author or staff; others edit title and tags only. Existing rules in
+  `thread-page` (`canEditPostBody`, `isPostReasonRequired`) move into the editor.
+- Reuse `communityService.updatePost` (PATCH `{title?,tags?,contentMarkdown?,reason?}`), `deletePost`, the existing
+  `canLeave`/`unsavedChangesGuard`, `community-tag-input` and the preview tabs.
+- Menu = `GenericDropdown` + `GenericMenuItem` (kit has no `generic-menu`); Delete is `danger: true`, listed after Edit.
+  Delete confirmation = destructive `GenericConfirmModal`. Feed updated locally with a new `removePost(id)` in
+  `CommunityFeedStore` and `CommunityDiscoveryStore`.
+- Markdown toolbar: pure helper `applyMarkdown(value, start, end, command)` + toolbar (`role="toolbar"`, arrows, shortcuts,
+  focus kept); textarea found through `textareaId` like the editor already does.
+- Size: ~1000-1250 authored lines (above the ~400 heuristic). Accepted: single PR was explicitly requested. Mention it in the PR.
+
+## Constraints
+- `AGENTS.md`: standalone/OnPush, `input()/output()`, `inject()`, `@if/@for`, signals, kit components only, tokens, i18n via `t`/`I18nPort`
+  in es+en, `SKIP_ERROR_TOAST` for absorbed calls, code and comments in English. NO `Co-Authored-By`/AI attribution (CI rejects it).
+  No push, no PR, never `ng build`, never `--no-verify`. Conventional commits, one per task, tests first (Vitest, strict TDD).
+- Conflict: open PR #1721 splits `thread-page.component.ts` (rebase will be needed for the removal of the inline edit).
+
+## Tasks
+- [ ] T1 Markdown helper `data-access/markdown-format.ts` (pure) + spec. Seam: pure function.
+- [ ] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
+- [ ] T3 Edit mode in `post-editor` and `post-editor-page` (preload, locked forum, reason, dirty vs loaded post, `updatePost`, 409/422/403 mapping, success navigation back to the thread). Seam: editor spec + page spec.
+- [ ] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
+- [ ] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
+- [ ] T6 Stores: `removePost(id)` in feed and discovery stores. Seam: store specs (items, total).
+- [ ] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
+- [ ] T8 Verification: focused specs, `npm run check:fast`, community folder specs, i18n parity (es/en), `npm run verify` (known failures not ours: prettier on `admin.routes.spec.ts`, untracked docs plan; `dictionaries.spec` fails on develop because pt.json lacks ~502 keys).
+- [ ] T9 Draft PR: NOT until the user says so.
+
+## Route declaration
+Mapping by one read-only explorer (done). Two sequential delegated writers to keep each bounded: writer 1 = T1-T4, writer 2 = T5-T7 (+T8).
+
+## Open items
+- Real check against roadmap is part of the #204 PR, not this one.
+- Backend deep links to `posts/new` (notifications/emails) could not be checked from the front.
+- Feed edit uses the route, so the feed loses its scroll/state on return (accepted tradeoff).
+- RDD is off (global).
+
+## Progress / evidence
+(empty)
