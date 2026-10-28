@@ -229,13 +229,11 @@ describe('EditOfferPageComponent', () => {
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       makeDirty();
 
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026')).toBe(
-        false,
-      );
+      expect(fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market')).toBe(false);
       fixture.componentInstance.leave.confirm();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+      expect(navigate).toHaveBeenCalledWith('/courses/COURSE_PROG4_2026/market', {
         replaceUrl: false,
       });
     });
@@ -247,24 +245,24 @@ describe('EditOfferPageComponent', () => {
       });
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       makeDirty();
-      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market');
       fixture.componentInstance.leave.stay();
 
       Object.defineProperty(router, 'currentNavigation', {
         value: () => ({ trigger: 'imperative' }),
       });
-      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market');
       fixture.componentInstance.leave.confirm();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+      expect(navigate).toHaveBeenCalledWith('/courses/COURSE_PROG4_2026/market', {
         replaceUrl: false,
       });
     });
   });
 
   describe('unsaved changes (US-11556)', () => {
-    const COURSE_URL = '/marketplace/manage/COURSE_PROG4_2026';
+    const COURSE_URL = '/courses/COURSE_PROG4_2026/market';
 
     function makeDirty(): void {
       const form = fixture.debugElement.query(By.directive(OfferFormComponent));
@@ -326,7 +324,7 @@ describe('EditOfferPageComponent', () => {
 
       fixture.debugElement.query(By.directive(OfferFormComponent)).triggerEventHandler('cancelled');
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
     });
 
     it('leaves without asking after a successful save, even if the form still holds its values', async () => {
@@ -340,7 +338,7 @@ describe('EditOfferPageComponent', () => {
       submit();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
       expect(modal()).toBeNull();
     });
   });
@@ -556,7 +554,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
 
     expect(toast.success).toHaveBeenCalledWith('Guardaste los cambios de "Escudo Rúnico".');
-    expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    expect(router.navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
     expect(text()).not.toContain('Oferta actualizada');
   });
 

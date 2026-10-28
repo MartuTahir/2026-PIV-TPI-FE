@@ -40,6 +40,20 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
   ],
   template: `
+    @if (open() && success()) {
+      <div class="coin-rain" aria-hidden="true">
+        @for (coin of coins; track $index) {
+          <span
+            class="falling-coin"
+            [style.left.%]="coin.left"
+            [style.--coin-delay]="coin.delay + 'ms'"
+            [style.--coin-drift]="coin.drift + 'px'"
+          >
+            <generic-item-icon kind="coin" [size]="coin.size" />
+          </span>
+        }
+      </div>
+    }
     <generic-modal
       [closeLabel]="'common.actions.close' | t"
       [(open)]="open"
@@ -151,6 +165,14 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 })
 export class PurchaseConfirmModalComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** A bounded, repeatable shower that finishes before the success check closes the modal. */
+  protected readonly coins = Array.from({ length: 28 }, (_, index) => ({
+    left: 3 + ((index * 37) % 94),
+    delay: (index % 7) * 65,
+    drift: ((index * 29) % 120) - 60,
+    size: [20, 28, 36][index % 3],
+  }));
 
   readonly offer = input<MarketplaceOffer | null>(null);
 

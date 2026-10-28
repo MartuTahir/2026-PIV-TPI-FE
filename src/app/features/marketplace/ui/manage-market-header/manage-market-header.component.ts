@@ -6,7 +6,7 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
-/** A section of the professor's course market, under `/marketplace/manage/:courseId`. */
+/** A section of the professor's course market, under `/courses/:courseId/market`. */
 export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'analysis';
 
 /** Path segment of each section; the store is the course root. */

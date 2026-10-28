@@ -164,7 +164,7 @@ describe('GoalDetailManagePageComponent', () => {
     const edit = Array.from(root.querySelectorAll('.head-tools a')).find(
       link => link.textContent?.trim() === 'Editar',
     );
-    expect(edit?.getAttribute('href')).toBe('/marketplace/manage/C1/goals/10/edit');
+    expect(edit?.getAttribute('href')).toBe('/courses/C1/market/goals/10/edit');
   });
 
   it('names the goal, not the catalog, when the goal cannot load', async () => {
@@ -306,7 +306,7 @@ describe('GoalDetailManagePageComponent', () => {
     fixture.detectChanges();
 
     expect(successSpy).toHaveBeenCalledWith('Borrador descartado.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('displays the exact cancellation modal text when opened', async () => {

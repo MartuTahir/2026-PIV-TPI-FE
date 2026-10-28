@@ -57,7 +57,7 @@ describe('ShopOfferCardComponent', () => {
   );
 
   describe('offer name', () => {
-    const DETAIL = ['/marketplace/course', 'COURSE_PROG4_2026', 'offers', 1];
+    const DETAIL = ['/courses', 'COURSE_PROG4_2026', 'market', 'offers', 1];
 
     function detailLink(root: HTMLElement): HTMLAnchorElement | null {
       return root.querySelector<HTMLAnchorElement>('.tpi-offer-name a');
@@ -86,7 +86,7 @@ describe('ShopOfferCardComponent', () => {
 
       expect(openBuy(root)).toBeNull();
       expect(detailLink(root)?.getAttribute('href')).toBe(
-        '/marketplace/course/COURSE_PROG4_2026/offers/1',
+        '/courses/COURSE_PROG4_2026/market/offers/1',
       );
       expect(detailLink(root)?.classList).toContain('tpi-linkbtn');
     });

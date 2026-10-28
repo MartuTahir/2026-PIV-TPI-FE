@@ -6040,6 +6040,10 @@
           "actions": "Acciones"
         },
         "card": {
+          "compactProgress": "{{ confirmed }} / {{ target }} monedas",
+          "remainingCoins": "Faltan {{ amount }} monedas",
+          "rewardLabel": "Recompensa",
+          "rewardFallback": "Recompensa de la meta",
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",

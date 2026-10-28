@@ -22,6 +22,7 @@ import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
 
 /** One term and its definition in the offer data list. */
 interface OfferDetailRow {
+  readonly monetary?: boolean;
   readonly label: string;
   readonly value: string;
 }
@@ -74,7 +75,12 @@ interface OfferDetailRow {
         <dl class="rows">
           @for (row of rows(); track row.label) {
             <dt>{{ row.label }}</dt>
-            <dd>{{ row.value }}</dd>
+            <dd>
+              @if (row.monetary) {
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+              }
+              {{ row.value }}
+            </dd>
           }
         </dl>
       </article>
@@ -132,7 +138,11 @@ export class OfferDetailComponent {
     const i18n = this.i18n;
     const offer = this.offer();
     const rows: OfferDetailRow[] = [
-      { label: i18n.t('marketplace.shop.rowPrice'), value: describePrice(i18n, offer.coinPrice) },
+      {
+        label: i18n.t('marketplace.shop.rowPrice'),
+        value: describePrice(i18n, offer.coinPrice),
+        monetary: true,
+      },
       {
         label: i18n.t('marketplace.shop.rowAvailability'),
         value: describeStock(i18n, offer),

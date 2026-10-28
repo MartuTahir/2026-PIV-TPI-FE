@@ -196,9 +196,7 @@ describe('CourseGoalsManagePageComponent', () => {
       element().querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
     ).toContain('Metas colaborativas');
     expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe('2 metas');
-    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
-    );
+    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe('/courses/C1/market/goals/publish');
     expect(text()).toContain('Meta de parcial');
     expect(text()).toContain('Borrador de meta');
   });
@@ -242,7 +240,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(text()).toContain('Todavía no hay metas colectivas');
     expect(linkNamed('Crear la primera meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
+      '/courses/C1/market/goals/publish',
     );
   });
 
@@ -577,7 +575,7 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(element().querySelector('app-goal-card')).toBeNull();
     expect(
       element().querySelector('a[aria-label="Ver detalle: Meta de parcial"]')?.getAttribute('href'),
-    ).toBe('/marketplace/manage/C1/goals/10');
+    ).toBe('/courses/C1/market/goals/10');
   });
 
   it('offers in the list view the same per-status actions and data as the cards', async () => {

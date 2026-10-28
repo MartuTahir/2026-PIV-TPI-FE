@@ -111,7 +111,7 @@ describe('PublishGoalPageComponent', () => {
     it('leaves without asking while the form is untouched', async () => {
       await renderForm();
 
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(true);
+      expect(fixture.componentInstance.canLeave('/courses/C1/market/goals')).toBe(true);
       expect(elementOf(fixture).querySelector('generic-confirm-modal')).toBeNull();
     });
 
@@ -119,7 +119,7 @@ describe('PublishGoalPageComponent', () => {
       await renderForm();
       typeTitle('Meta a medias');
 
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(false);
+      expect(fixture.componentInstance.canLeave('/courses/C1/market/goals')).toBe(false);
       fixture.detectChanges();
       expect(textOf(fixture)).toContain('Tenés cambios sin guardar. ¿Salir igual?');
 
@@ -146,7 +146,7 @@ describe('PublishGoalPageComponent', () => {
       await renderForm();
       typeTitle('Meta grupal');
       const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => {
-        expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(true);
+        expect(fixture.componentInstance.canLeave('/courses/C1/market/goals')).toBe(true);
         return Promise.resolve(true);
       });
 
@@ -164,7 +164,7 @@ describe('PublishGoalPageComponent', () => {
       http.expectOne('/api/market/courses/C1/goals').flush({ goalId: 101 });
       await settle();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
     });
   });
 
@@ -206,7 +206,7 @@ describe('PublishGoalPageComponent', () => {
     await settle();
 
     expect(successSpy).toHaveBeenCalledWith('Borrador guardado.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('submits a goal directly published and navigates back', async () => {
@@ -239,7 +239,7 @@ describe('PublishGoalPageComponent', () => {
     await settle();
 
     expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('explains in the closing time field why tpi-market rejected it', async () => {

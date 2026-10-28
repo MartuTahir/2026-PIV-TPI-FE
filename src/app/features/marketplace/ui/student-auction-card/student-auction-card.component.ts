@@ -150,7 +150,10 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               </span>
               <span class="my-amount">
                 {{ 'marketplace.studentAuctions.myBid' | t }}
-                <b class="tpi-num">{{ bid }}</b>
+                <b class="tpi-num">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                  {{ bid }}
+                </b>
               </span>
             } @else if (locked()) {
               <span class="locked">
@@ -299,11 +302,17 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               </div>
               <div class="detail-cell">
                 <dt>{{ 'marketplace.studentAuctions.details.baseAmountLabel' | t }}</dt>
-                <dd class="tpi-num">{{ auction().baseAmount ?? 0 }}</dd>
+                <dd class="tpi-num">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                  {{ auction().baseAmount ?? 0 }}
+                </dd>
               </div>
               <div class="detail-cell">
                 <dt>{{ 'marketplace.studentAuctions.details.minIncrementLabel' | t }}</dt>
-                <dd class="tpi-num">+{{ auction().minIncrement ?? 1 }}</dd>
+                <dd class="tpi-num">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                  +{{ auction().minIncrement ?? 1 }}
+                </dd>
               </div>
             </dl>
           </div>
@@ -331,6 +340,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               <p>
                 {{ 'marketplace.studentAuctions.my.' + myState() | t }}:
                 <b class="tpi-num gold">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   {{ 'marketplace.studentAuctions.details.myBidAmount' | t: { n: bid } }}
                 </b>
               </p>

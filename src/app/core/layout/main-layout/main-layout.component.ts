@@ -9,10 +9,10 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
-import { filter, fromEvent, skip } from 'rxjs';
+import { filter, fromEvent, map, skip } from 'rxjs';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
@@ -53,7 +53,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
+    <div
+      class="shell"
+      [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
+    >
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
@@ -267,6 +270,14 @@ export class MainLayoutComponent {
   private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
+  /** Embedded market pages scroll with the course instead of locking the shell's height. */
+  protected readonly courseMarketRoute = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(event => /^\/courses\/[^/]+\/market(?:[/?#]|$)/.test(event.urlAfterRedirects)),
+    ),
+    { initialValue: /^\/courses\/[^/]+\/market(?:[/?#]|$)/.test(this.router.url) },
+  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);

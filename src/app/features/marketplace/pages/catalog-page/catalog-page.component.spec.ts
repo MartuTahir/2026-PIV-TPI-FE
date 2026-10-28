@@ -341,11 +341,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         element().querySelectorAll<HTMLAnchorElement>('app-course-market-header nav.tpi-tabs a'),
       );
       expect(links.map(a => a.getAttribute('href'))).toEqual([
-        '/marketplace/course/COURSE_PROG4_2026',
-        '/marketplace/course/COURSE_PROG4_2026/catalog',
-        '/marketplace/course/COURSE_PROG4_2026/auctions',
-        '/marketplace/course/COURSE_PROG4_2026/goals',
-        '/marketplace/course/COURSE_PROG4_2026/chests',
+        '/courses/COURSE_PROG4_2026/market',
+        '/courses/COURSE_PROG4_2026/market/catalog',
+        '/courses/COURSE_PROG4_2026/market/auctions',
+        '/courses/COURSE_PROG4_2026/market/goals',
+        '/courses/COURSE_PROG4_2026/market/chests',
       ]);
     });
   });
@@ -610,7 +610,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(buyable.querySelector('.tpi-offer-name a')).toBeNull();
       // Sold out: the name still leads to the detail page, named by the visible offer name.
       const link = soldOut.querySelector('.tpi-offer-name a');
-      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/2');
+      expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/offers/2');
       expect(link?.textContent?.trim()).toBe('Vida épica');
       expect(link?.hasAttribute('aria-label')).toBe(false);
     });

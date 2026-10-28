@@ -243,7 +243,7 @@ describe('AuctionDetailManagePageComponent', () => {
     const edit = Array.from(elementOf(fixture).querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Editar',
     );
-    expect(edit?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/a1/edit');
+    expect(edit?.getAttribute('href')).toBe('/courses/C1/market/auctions/a1/edit');
     expect(text()).toContain('Sin programar');
   });
 

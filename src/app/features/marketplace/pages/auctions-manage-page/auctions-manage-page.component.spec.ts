@@ -216,7 +216,7 @@ describe('AuctionsManagePageComponent', () => {
     const create = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Nueva subasta',
     );
-    expect(create?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(create?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
     expect(
       element().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label'),
     ).toBe('Vista de las subastas');
@@ -326,7 +326,7 @@ describe('AuctionsManagePageComponent', () => {
     const first = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Crear la primera subasta',
     );
-    expect(first?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(first?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
   });
 
   it('offers no "Abrir ahora" while tpi-market has no endpoint to open a draft', async () => {

@@ -15,7 +15,9 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericItemIcon,
   GenericProgress,
+  ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -28,6 +30,8 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+import { itemIconOf } from '../../data-access/item-icon';
+import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -44,6 +48,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericItemIcon,
     GenericProgress,
     TPipe,
   ],
@@ -83,6 +88,17 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </div>
 
           <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
+            @if (rewardKind(); as kind) {
+              <generic-item-icon
+                class="goal-icon"
+                [kind]="kind"
+                [tier]="rewardIcon().shape"
+                [variant]="rewardIcon().variant"
+                [size]="40"
+              />
+            } @else {
+              <generic-icon class="goal-icon" name="bag" [size]="40" />
+            }
             <h2 class="goal-title">{{ goal().title }}</h2>
           </a>
           <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
@@ -98,7 +114,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         <div class="progress-block">
           <div class="progress-labels">
             <span class="coins-progress">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <strong>{{ coins(goal().confirmedAmount) }}</strong>
               / {{ coins(goal().targetAmount) }}
             </span>
@@ -237,6 +253,45 @@ export class GoalCardComponent {
   }
 
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
+
+  // Older list responses omit the reward snapshot; resolve it from the goal detail.
+  private readonly rewardDetail = inject(CourseGoalsManageService).get(
+    () => this.courseId(),
+    () =>
+      this.goal().benefitType === 'ITEM' && !this.goal().rewardItem?.itemType
+        ? this.goal().goalId
+        : undefined,
+  );
+  private readonly rewardItem = computed(() =>
+    this.goal().rewardItem?.itemType
+      ? this.goal().rewardItem
+      : this.rewardDetail.hasValue()
+        ? this.rewardDetail.value().rewardItem
+        : undefined,
+  );
+
+  readonly rewardKind = computed<ItemKind | null>(() => {
+    if (this.goal().benefitType !== 'ITEM') return 'chest';
+    const type = this.rewardItem()?.itemType;
+    switch (type) {
+      case 'SHIELD':
+        return 'shield';
+      case 'LIFE':
+        return 'heart';
+      case 'BOOST_XP':
+        return 'xp-boost';
+      case 'BOOST_COINS':
+        return 'coins-boost';
+      default:
+        return null;
+    }
+  });
+
+  readonly rewardIcon = computed(() => {
+    const g = this.goal();
+    const item = g.benefitType === 'ITEM' ? this.rewardItem() : undefined;
+    return itemIconOf(item?.itemType, item, item?.configuration);
+  });
 
   readonly deadlineState = computed(() => goalDeadlineState(this.goal(), this.now()));
 

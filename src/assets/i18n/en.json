@@ -6040,6 +6040,10 @@
           "actions": "Actions"
         },
         "card": {
+          "compactProgress": "{{ confirmed }} / {{ target }} coins",
+          "remainingCoins": "{{ amount }} coins remaining",
+          "rewardLabel": "Reward",
+          "rewardFallback": "Goal reward",
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",

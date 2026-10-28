@@ -133,7 +133,7 @@ describe('AuctionFormPageComponent', () => {
     request.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
 
     expect(success).toHaveBeenCalledWith('Borrador de subasta guardado.');
-    expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'auctions']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
   });
 
   it('schedules a new auction as a draft and then its opening', async () => {
@@ -260,7 +260,7 @@ describe('AuctionFormPageComponent', () => {
     expect(fixture.debugElement.query(By.directive(AuctionFormComponent))).toBeNull();
   });
   describe('leaving with unsaved changes', () => {
-    const LIST_URL = '/marketplace/manage/C1/auctions';
+    const LIST_URL = '/courses/C1/market/auctions';
 
     function confirmModal(): Element | null {
       return elementOf(fixture).querySelector('generic-confirm-modal');
@@ -355,7 +355,7 @@ describe('AuctionFormPageComponent', () => {
         .expectOne(`${BASE}/drafts`)
         .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
 
-      expect(navigateAfterSave).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'auctions']);
+      expect(navigateAfterSave).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
     });
   });
 });

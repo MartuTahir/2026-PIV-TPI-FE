@@ -121,6 +121,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
       '/courses/test-cohort-123/progress',
+      '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
       '/courses/test-cohort-123/community',

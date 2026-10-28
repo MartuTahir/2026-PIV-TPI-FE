@@ -221,7 +221,7 @@ describe('CatalogManageListPageComponent', () => {
         2,
       );
       expect(element().querySelector('.vit-cta a')?.getAttribute('href')).toBe(
-        '/marketplace/course/c-1',
+        '/courses/c-1/market',
       );
       expect(element().textContent).not.toContain('Gestionar vitrina');
     });

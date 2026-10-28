@@ -111,7 +111,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
           <dt class="visually-hidden">{{ 'marketplace.goals.progress.label' | t }}</dt>
           <dd>
             <span class="amounts">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <strong>{{ confirmedAmount() }}</strong>
               / {{ targetAmount() }} ({{ displayPercent() }}%)
             </span>
