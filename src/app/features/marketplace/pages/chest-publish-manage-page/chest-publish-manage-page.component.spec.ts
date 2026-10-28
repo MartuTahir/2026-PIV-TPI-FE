@@ -34,6 +34,7 @@ describe('ChestPublishManagePageComponent', () => {
   let router: Router;
   let offersError: ReturnType<typeof signal<unknown>>;
   let reloadOffers: ReturnType<typeof vi.fn>;
+  let offersLoading: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
     chestService = {
@@ -42,13 +43,14 @@ describe('ChestPublishManagePageComponent', () => {
 
     offersError = signal<unknown>(null);
     reloadOffers = vi.fn();
+    offersLoading = signal(false);
     const catalogManage = {
       catalogResource: vi.fn(() => ({
         value: signal([
           { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD' },
           { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE' },
         ]),
-        isLoading: signal(false),
+        isLoading: offersLoading,
         error: offersError,
         reload: reloadOffers,
       })),
@@ -122,5 +124,14 @@ describe('ChestPublishManagePageComponent', () => {
     )!;
     retry.click();
     expect(reloadOffers).toHaveBeenCalled();
+  });
+
+  it('waits with a skeleton while the offers load, without an empty prize picker', () => {
+    offersLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-skeleton')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+    expect(host().textContent).not.toContain('No hay ofertas');
   });
 });
