@@ -1,0 +1,44 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+import { TPipe } from '../../../../../core/i18n';
+import { SentCheckComponent } from '../sent-check/sent-check.component';
+
+/** The steps of a delivery the sign goes through: asking, on its way, done. */
+export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
+
+/**
+ * The one sign of a delivery in the arcade: it asks "Entregar", then says the attempt is on its
+ * way and, once it arrived, shows the green tick and says so. It is the same board in the scene's
+ * colors (SceneSign) as the sign of the end, so the delivery does not break the theme.
+ */
+@Component({
+  selector: 'section[arcadeDeliverySign]',
+  imports: [SentCheckComponent, TPipe],
+  templateUrl: './arcade-delivery-sign.component.html',
+  styleUrl: './arcade-delivery-sign.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[attr.role]': "phase() === 'confirm' ? 'alertdialog' : 'status'",
+    '[class.sent]': "phase() === 'sent'",
+    'aria-labelledby': 'delivery-sign-title',
+  },
+})
+export class ArcadeDeliverySignComponent {
+  readonly phase = input.required<DeliveryPhase>();
+  /** How many questions have no answer yet; the sign warns about them. */
+  readonly pendingCount = input(0);
+  readonly cancel = output<void>();
+  readonly confirm = output<void>();
+  readonly seeResult = output<void>();
+
+  protected readonly titleKey = computed(() => {
+    switch (this.phase()) {
+      case 'confirm':
+        return 'arcadeWalkway.exitTitle';
+      case 'sending':
+        return 'theoretical.attempt.sent.sendingTitle';
+      default:
+        return 'theoretical.attempt.sent.title';
+    }
+  });
+}

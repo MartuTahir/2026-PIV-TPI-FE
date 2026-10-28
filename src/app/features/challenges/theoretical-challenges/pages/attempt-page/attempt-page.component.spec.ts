@@ -2261,7 +2261,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).not.toBeNull();
       });
 
-      it('shows the arcade delivery status over the scene', () => {
+      it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -2271,11 +2271,8 @@ describe('AttemptPageComponent', () => {
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         fixture.detectChanges();
 
-        expect(
-          host().querySelector(
-            'app-arcade-walkway .scene-delivery generic-callout.delivery-status',
-          ),
-        ).not.toBeNull();
+        expect(host().querySelector('app-arcade-walkway section[arcadeDeliverySign]')).not.toBeNull();
+        expect(host().querySelector('generic-callout.delivery-status')).toBeNull();
       });
 
       it('lets the arcade run its own tour when it has a grade, and opens the result from its sign', () => {

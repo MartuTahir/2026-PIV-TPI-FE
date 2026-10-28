@@ -199,22 +199,14 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       runUntil(() => walkway.confirmingExit());
     };
 
-    it('tells that the student can come back to the questions, in a free walkway', () => {
+    it('warns how many questions are left without an answer', () => {
       render('FREE');
       reachTheDoor();
       fixture.detectChanges();
 
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(walkway.exitNavigationKey()).toBe('arcadeWalkway.exitFree');
       expect(walkway.pendingCount()).toBe(3);
       expect(text).toContain('Te faltan 3 preguntas por responder.');
-    });
-
-    it('tells that the student cannot come back, in a forward-only walkway', () => {
-      render('FORWARD_ONLY');
-      reachTheDoor();
-
-      expect(walkway.exitNavigationKey()).toBe('arcadeWalkway.exitForwardOnly');
     });
 
     it('goes back to the first question left without an answer when the student keeps playing', () => {

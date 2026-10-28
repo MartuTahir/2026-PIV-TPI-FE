@@ -102,6 +102,7 @@ import {
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
+import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
@@ -357,6 +358,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     TypewriterPadComponent,
     ParchmentPadComponent,
     ArcadeCoinRainComponent,
+    ArcadeDeliverySignComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -521,6 +523,24 @@ export class ArcadeWalkwayComponent {
 
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
+
+  /** Where the page's delivery stands, so the sign of the door can follow it to the tick. */
+  readonly delivery = input<'idle' | 'confirm' | 'sending' | 'sent'>('idle');
+
+  /** The student pressed "Ver resultado" on the sign of a delivery that arrived. */
+  readonly seeResult = output<void>();
+
+  /** The step the delivery sign shows: the question at the door, then the page's delivery. */
+  readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
+    if (!this.autopilot()) {
+      return null;
+    }
+    if (this.confirmingExit()) {
+      return 'confirm';
+    }
+    const step = this.delivery();
+    return step === 'sending' || step === 'sent' ? step : null;
+  });
 
   /**
    * The question the walkway opens at, from 0: the one the student was on in the other view, so
@@ -2172,16 +2192,6 @@ export class ArcadeWalkwayComponent {
     this.confirmingExit.set(true);
     afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
   }
-
-  /**
-   * What the exit panel tells about going back to the questions left without an answer: in
-   * `FORWARD_ONLY` there is no going back, in `FREE` the student can at any time.
-   */
-  readonly exitNavigationKey = computed(() =>
-    this.navigation() === 'FORWARD_ONLY'
-      ? 'arcadeWalkway.exitForwardOnly'
-      : 'arcadeWalkway.exitFree',
-  );
 
   /** Whether the student can go back to any question: only in `FREE`, and while the attempt is open. */
   readonly canJump = computed(

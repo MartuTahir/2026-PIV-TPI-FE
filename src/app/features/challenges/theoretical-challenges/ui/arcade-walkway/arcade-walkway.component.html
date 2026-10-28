@@ -446,50 +446,30 @@
     </section>
   }
 
-  @if (autopilot() && confirmingExit()) {
-    <!-- In the scene, like the question panel: the focus starts on "Seguir jugando", and the keys
-         of the scene stay off it (Esc keeps playing). -->
+  @if (deliveryPhase(); as phase) {
+    <!-- One sign for the whole delivery, in the colors of the scene: the question at the door, the
+         plane, the tick. The focus starts on it, and the keys of the scene stay off it (Esc keeps
+         playing). -->
     <section
       #exitBox
-      class="dialog exit-dialog"
-      role="alertdialog"
-      aria-labelledby="exit-title"
+      arcadeDeliverySign
       tabindex="-1"
+      [class.art]="art().sign.art !== undefined"
+      [phase]="phase"
+      [pendingCount]="pendingCount()"
+      [style.--sign-board]="art().sign.board"
+      [style.--sign-edge]="art().sign.edge"
+      [style.--sign-ink]="art().sign.ink"
+      [style.--sign-outline]="art().sign.outline ?? art().sign.edge"
+      [style.--sign-accent]="art().sign.accent"
+      [style.--sign-accent-ink]="art().sign.accentInk"
+      [style.--sign-art-board]="signArt('board')"
+      [style.--sign-art-ribbon]="signArt('ribbon')"
       (keydown.escape)="cancelExit()"
-    >
-      <div class="dialog-body">
-        <h2 id="exit-title" class="exit-title">{{ 'arcadeWalkway.exitQuestion' | t }}</h2>
-        @if (pendingCount() > 0) {
-          <p class="exit-warning">
-            {{
-              (pendingCount() === 1
-                ? 'arcadeWalkway.exitMissingOne'
-                : 'arcadeWalkway.exitMissingMany'
-              ) | t: { count: pendingCount() }
-            }}
-          </p>
-          <p class="exit-note">{{ exitNavigationKey() | t }}</p>
-        }
-        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
-        <div class="exit-actions">
-          <button type="button" genericButton variant="secondary" size="sm" (click)="cancelExit()">
-            {{ 'arcadeWalkway.exitCancel' | t }}
-          </button>
-          <button
-            type="button"
-            genericButton
-            size="sm"
-            [variant]="pendingCount() > 0 ? 'danger' : 'primary'"
-            (click)="confirmExit()"
-          >
-            {{
-              (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
-                | t
-            }}
-          </button>
-        </div>
-      </div>
-    </section>
+      (cancel)="cancelExit()"
+      (confirm)="confirmExit()"
+      (seeResult)="seeResult.emit()"
+    ></section>
   }
 
   @if (openMachine(); as machine) {

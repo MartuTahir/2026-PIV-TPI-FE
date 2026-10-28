@@ -1,0 +1,229 @@
+/*
+ * The sign of the delivery: the same board as the sign of the end (colors and art of the scene's
+ * SceneSign), which hangs from the top and falls in with a swing. It stays the same board while
+ * the delivery goes from the question to the tick, so only its content changes.
+ */
+:host {
+  position: absolute;
+  z-index: 6;
+  top: max(12cqh, 5.5rem);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1.2cqh;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(60cqw, 70cqh);
+
+  /* The same height in the three steps, so the board does not jump while the delivery goes on. */
+  min-height: 34cqh;
+  align-content: center;
+  max-width: min(70cqw, 120cqh);
+  padding: 3cqh 5cqh;
+  text-align: center;
+  color: var(--sign-ink);
+  background: var(--sign-board);
+  border: 0.8cqh solid var(--sign-edge);
+  box-shadow:
+    inset 0 0.8cqh 0 rgb(255 255 255 / 18%),
+    inset 0 -0.8cqh 0 rgb(0 0 0 / 25%),
+    0 1.2cqh 0 rgb(0 0 0 / 35%);
+  transform: translateX(-50%);
+  transform-origin: top center;
+  animation: sign-drop 0.7s ease-out both;
+  outline: none;
+}
+
+/* The two ropes it hangs from, up to the top of the scene. */
+:host::before,
+:host::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 0.8cqh;
+  height: 10cqh;
+  background: var(--sign-edge);
+}
+
+:host::before {
+  left: 20%;
+}
+
+:host::after {
+  right: 20%;
+}
+
+@keyframes sign-drop {
+  0% {
+    transform: translateX(-50%) translateY(-70cqh) rotate(0deg);
+  }
+
+  60% {
+    transform: translateX(-50%) translateY(0) rotate(-4deg);
+  }
+
+  80% {
+    transform: translateX(-50%) translateY(0) rotate(3deg);
+  }
+
+  100% {
+    transform: translateX(-50%) translateY(0) rotate(0deg);
+  }
+}
+
+.sign-title {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: var(--sign-title-size, 3.6cqh);
+  color: var(--sign-accent);
+}
+
+.sign-text {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.4cqh;
+}
+
+.sign-warning,
+.sign-note {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 1.8cqh;
+}
+
+.sign-warning {
+  font-size: 2.1cqh;
+}
+
+.sign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2cqh;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.5cqh;
+}
+
+.sign-button {
+  font-family: var(--font-retro, monospace);
+  font-size: 2.4cqh;
+  padding: 1cqh 2cqh;
+  cursor: pointer;
+  color: var(--sign-accent-ink);
+  background: var(--sign-accent);
+  border: 0.6cqh solid var(--sign-edge);
+  text-shadow: none;
+}
+
+/* "Seguir jugando": the quiet one, the board's own colors turned around. */
+.sign-button.secondary {
+  color: var(--sign-ink);
+  background: var(--sign-edge);
+  border-color: var(--sign-ink);
+}
+
+.sign-button:focus-visible {
+  outline: 0.6cqh solid var(--sign-ink);
+  outline-offset: 0.4cqh;
+}
+
+.plane {
+  width: 9cqh;
+  height: 9cqh;
+  fill: none;
+  stroke: var(--sign-accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  animation: plane-fly 0.9s steps(4) infinite alternate;
+}
+
+@keyframes plane-fly {
+  from {
+    transform: translate(-0.8cqh, 0.5cqh) rotate(-6deg);
+  }
+
+  to {
+    transform: translate(0.8cqh, -0.5cqh) rotate(6deg);
+  }
+}
+
+/* The tick pops in when the delivery arrives, over the board. */
+.sign-check {
+  animation: check-pop 0.45s steps(5) both;
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.2);
+  }
+
+  70% {
+    transform: scale(1.25);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/*
+ * A scene with its own sign art draws the board with its frame stretched from the edges, and the
+ * title on a paper ribbon over the top frame. The planks are not flat, so the texts get an
+ * outline that contrasts with the ink.
+ */
+:host(.art) {
+  --sign-line: 0.5cqh;
+
+  text-shadow:
+    var(--sign-line) 0 0 var(--sign-outline),
+    calc(var(--sign-line) * -1) 0 0 var(--sign-outline),
+    0 var(--sign-line) 0 var(--sign-outline),
+    0 calc(var(--sign-line) * -1) 0 var(--sign-outline);
+  padding: 0 3cqh 3cqh;
+  background: none;
+  border: calc(var(--px) * 12) solid transparent;
+  border-image: var(--sign-art-board) 12 fill / calc(var(--px) * 12) round;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.art)::before,
+:host(.art)::after {
+  bottom: calc(100% + var(--px) * 12);
+}
+
+/* The ribbon goes over the ropes, which hang from the board behind it. */
+:host(.art) .sign-title {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--px) * -20);
+  padding: 0 1cqh;
+  height: calc(var(--px) * 12);
+  line-height: calc(var(--px) * 12);
+
+  /* One line: a title that wraps falls out of the ribbon and over the board. */
+  white-space: nowrap;
+
+  --sign-title-size: 2.6cqh;
+
+  color: var(--sign-edge);
+  text-shadow: none;
+  border: solid transparent;
+  border-width: 0 calc(var(--px) * 20);
+  border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  .plane,
+  .sign-check {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sign-button:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

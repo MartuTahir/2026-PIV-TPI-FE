@@ -414,7 +414,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
+              [delivery]="delivery()"
               (exit)="submit()"
+              (seeResult)="showResultNow()"
               (detail)="openDetail()"
               (leave)="leaveDelivered()"
             >
@@ -430,11 +432,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />
               </div>
-              @if (delivering()) {
-                <div sceneCornerEnd class="scene-delivery">
-                  <ng-container [ngTemplateOutlet]="deliveryStatus" />
-                </div>
-              }
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
@@ -964,12 +961,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         to {
           transform: translate(0.4rem, -0.25rem) rotate(6deg);
         }
-      }
-
-      /* Over the arcade scene, under its time and save status. */
-      .scene-delivery {
-        margin-top: 0.5rem;
-        max-width: 22rem;
       }
     `,
   ],

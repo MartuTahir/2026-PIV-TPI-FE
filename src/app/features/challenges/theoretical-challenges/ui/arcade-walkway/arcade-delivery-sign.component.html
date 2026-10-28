@@ -1,0 +1,56 @@
+<h3 id="delivery-sign-title" class="sign-title">{{ titleKey() | t }}</h3>
+@switch (phase()) {
+  @case ('confirm') {
+    <!-- The ribbon already asks; the board only says what the student has to know. -->
+    @if (pendingCount() > 0) {
+      <p class="sign-warning">
+        {{
+          (pendingCount() === 1 ? 'arcadeWalkway.exitMissingOne' : 'arcadeWalkway.exitMissingMany')
+            | t: { count: pendingCount() }
+        }}
+      </p>
+    }
+    <p class="sign-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
+    <div class="sign-actions">
+      <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
+      <button
+        type="button"
+        class="sign-button secondary"
+        (keydown)="$event.stopPropagation()"
+        (click)="cancel.emit()"
+      >
+        {{ 'arcadeWalkway.exitCancel' | t }}
+      </button>
+      <button
+        type="button"
+        class="sign-button"
+        (keydown)="$event.stopPropagation()"
+        (click)="confirm.emit()"
+      >
+        {{
+          (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm') | t
+        }}
+      </button>
+    </div>
+  }
+  @case ('sending') {
+    <svg class="plane" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path d="M4 22 L44 4 L32 44 L23 28 Z M23 28 L44 4" />
+    </svg>
+    <p class="sign-text">{{ 'theoretical.attempt.sent.sending' | t }}</p>
+  }
+  @case ('sent') {
+    <app-sent-check class="sign-check" size="11cqh" />
+    <p class="sign-text">{{ 'theoretical.attempt.sent.text' | t }}</p>
+    <div class="sign-actions">
+      <button
+        type="button"
+        class="sign-button"
+        (keydown)="$event.stopPropagation()"
+        (click)="seeResult.emit()"
+      >
+        {{ 'theoretical.attempt.sent.seeResult' | t }}
+      </button>
+    </div>
+  }
+}
