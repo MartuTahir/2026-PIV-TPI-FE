@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 
 import { CourseBudgetEditorComponent } from './course-budget-editor.component';
 
@@ -101,5 +102,19 @@ describe('CourseBudgetEditorComponent', () => {
     fixture.componentRef.setInput('locked', true);
     fixture.detectChanges();
     expect(fixture.componentInstance.draft()).toEqual({ totalUsd: '15.0000', reason: 'Ampliar' });
+  });
+
+  it('preserves the entered amount and reason when the language changes', async () => {
+    setup();
+    const draft = { totalUsd: '15,50', reason: 'Ampliar presupuesto' };
+    fixture.componentInstance.draft.set(draft);
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draft()).toEqual(draft);
+    expect(fixture.componentInstance.dirty()).toBe(true);
+    expect(await review(draft.totalUsd, draft.reason)).toHaveBeenCalledWith({
+      totalUsd: '15.5000',
+      reason: draft.reason,
+    });
   });
 });

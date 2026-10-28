@@ -97,7 +97,13 @@ export class CourseBudgetEditorComponent {
   private readonly startTotal = computed(() =>
     courseBudgetDraftUsd(this.initialTotal(), this.i18n.locale().startsWith('en') ? '.' : ','),
   );
-  readonly draft = linkedSignal(() => ({ totalUsd: this.startTotal(), reason: '' }));
+  readonly draft = linkedSignal<string, { totalUsd: string; reason: string }>({
+    source: this.startTotal,
+    computation: (totalUsd, previous) =>
+      previous && (previous.value.totalUsd !== previous.source || previous.value.reason !== '')
+        ? previous.value
+        : { totalUsd, reason: '' },
+  });
   readonly dirty = computed(
     () => this.draft().totalUsd !== this.startTotal() || this.draft().reason !== '',
   );

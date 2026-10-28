@@ -91,6 +91,9 @@ describe('course budget exact input', () => {
       unit: 'CREDITS',
       policyVersion: 'CREDITS_V1',
       total: { credits: '1000000', exactCredits: '1000000.000' },
+      allocated: { credits: '300000', exactCredits: '300000.000' },
+      committedOutsideAllocations: { credits: '100000', exactCredits: '100000.000' },
+      asOf: '2026-10-28T00:00:00Z',
       available: { credits: '-1', exactCredits: '-0.100' },
       distributableCredits: '0',
     } as AdminCourseCreditPool;
@@ -99,6 +102,19 @@ describe('course budget exact input', () => {
     expect(courseBudgetReadsMatch('other', budget, pool)).toBe(false);
     expect(courseBudgetReadsMatch('c', budget, { ...pool, version: 2 })).toBe(false);
     expect(courseBudgetReadsMatch('c', budget, { ...pool, configured: false })).toBe(false);
+    expect(
+      courseBudgetReadsMatch('c', budget, {
+        ...pool,
+        allocated: undefined,
+      } as unknown as AdminCourseCreditPool),
+    ).toBe(false);
+    expect(
+      courseBudgetReadsMatch('c', budget, {
+        ...pool,
+        committedOutsideAllocations: undefined,
+      } as unknown as AdminCourseCreditPool),
+    ).toBe(false);
+    expect(courseBudgetReadsMatch('c', budget, { ...pool, asOf: 'invalid' })).toBe(false);
     expect(courseBudgetReadsMatch('c', budget, { ...pool, distributableCredits: '-10' })).toBe(
       false,
     );
