@@ -1,6 +1,12 @@
 <div class="table-container" role="region" [attr.aria-label]="'courses.participantsTable.aria' | t">
   @if (participants().length === 0) {
-    <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t" />
+    <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t">
+      @if (emptyTitle() === 'courses.participants.noMatchesTitle') {
+        <generic-button action variant="ghost" size="sm" (click)="clearFilters.emit()">
+          {{ 'courses.participants.clearFilters' | t }}
+        </generic-button>
+      }
+    </generic-empty-state>
   } @else {
     <div class="table-wrapper">
       <table class="participants-table" [attr.aria-label]="'courses.participantsTable.aria' | t">

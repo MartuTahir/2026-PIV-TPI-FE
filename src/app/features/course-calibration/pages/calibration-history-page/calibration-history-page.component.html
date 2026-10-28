@@ -76,7 +76,11 @@
             : 'courses.calibration.history.noMatchBody'
           ) | t: { pages: pageCount() }
         "
-      />
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearFilter()">
+          {{ 'courses.calibration.history.clearFilter' | t }}
+        </generic-button>
+      </generic-empty-state>
     } @else {
       <generic-table
         [columns]="columns()"

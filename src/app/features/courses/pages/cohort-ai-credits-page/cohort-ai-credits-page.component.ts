@@ -113,6 +113,7 @@ export class CohortAiCreditsPageComponent {
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
   readonly search = signal('');
+  readonly hasSearch = computed(() => searchableCreditName(this.search()).length > 0);
   private readonly table = viewChild<GenericTable>('creditsTable');
   readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
     () => this.context.query()?.cohortId,
@@ -243,6 +244,9 @@ export class CohortAiCreditsPageComponent {
       return compareCreditDecimal(a.values[field], b.values[field]) * factor;
     });
   });
+  clearSearch(): void {
+    this.search.set('');
+  }
   /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
   readonly rows = computed<GenericTableRow[]>(() => {
     const start = this.page() * this.pageSize;

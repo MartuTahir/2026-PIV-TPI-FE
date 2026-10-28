@@ -145,6 +145,11 @@
           [placeholder]="'courses.aiConsumption.searchPlaceholder' | t"
           [(value)]="search"
         />
+        @if (hasSearch() && filtered().length === 0) {
+          <generic-button variant="ghost" size="sm" (click)="clearSearch()">
+            {{ 'courseAiCredits.students.clearSearch' | t }}
+          </generic-button>
+        }
       </div>
       @if (roster.error(); as error) {
         <generic-callout tone="danger">

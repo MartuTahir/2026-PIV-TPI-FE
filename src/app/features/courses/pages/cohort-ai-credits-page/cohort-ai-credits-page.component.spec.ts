@@ -440,6 +440,25 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(text()).toContain('Ningún alumno de la lista coincide');
     http.expectNone(() => true);
   });
+  it('offers to clear a search with no matching students', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.search.set('zzz');
+    tick();
+    fixture.detectChanges();
+
+    const clearButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button button'),
+    ).find(button => button.textContent?.includes('Limpiar'));
+
+    expect(clearButton).toBeDefined();
+
+    page.clearSearch();
+    fixture.detectChanges();
+
+    expect(page.search()).toBe('');
+  });
+
   it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
     await load();
     const page = fixture.componentInstance;

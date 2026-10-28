@@ -173,6 +173,13 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
         <!-- Sticky progression and action bar -->
         <footer class="survey-action-bar">
           <div class="action-bar-inner">
+            <span class="tpi-sr-only" role="status" aria-live="polite">
+              @if (requiredMissingCount() === 0) {
+                {{ 'surveys.respond.allCompleted' | t }}
+              } @else {
+                {{ 'surveys.respond.missingRequired' | t: { count: requiredMissingCount() } }}
+              }
+            </span>
             <div class="progress-info">
               @if (requiredMissingCount() === 0) {
                 <generic-badge tone="success">

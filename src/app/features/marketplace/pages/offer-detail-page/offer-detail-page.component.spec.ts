@@ -257,6 +257,8 @@ describe('OfferDetailPageComponent', () => {
     expect(alertText()).toContain('No tenés acceso a esta oferta.');
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(findButton('Reintentar')).toBeUndefined();
+    const backLink = host.querySelector('generic-callout a');
+    expect(backLink?.textContent).toContain('Volver a la vitrina');
   });
 
   it('uses danger tone callout for forbidden and unexpected errors', () => {

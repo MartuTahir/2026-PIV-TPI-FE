@@ -213,6 +213,19 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(asked()).toEqual({ courseId: 'c1', page: 1, size: 20 });
   });
 
+  it('offers to clear a filter when the current page has no matching runs', () => {
+    const element = render(PAGE);
+
+    page.setFilter('QUEUED');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('courses.calibration.history.noMatchTitle');
+    element.querySelector<HTMLButtonElement>('generic-empty-state generic-button button')?.click();
+
+    expect(page.filter()).toBe('ALL');
+    expect(page.rows()).toHaveLength(3);
+  });
+
   it('moves to another page of the history', () => {
     render(PAGE);
 

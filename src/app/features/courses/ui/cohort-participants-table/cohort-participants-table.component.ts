@@ -9,7 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericEmptyState,
+  GenericPagination,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -49,6 +55,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
     AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
+    GenericButton,
     GenericEmptyState,
     GenericPagination,
     GenericTooltip,
@@ -145,6 +152,9 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
+
+  /** Emitted when the empty filtered state asks to restore the full participant list. */
+  readonly clearFilters = output<void>();
 
   /** Custom inline style for fixed positioning of the active dropdown. */
   readonly dropdownStyle = signal<Record<string, string>>({});

@@ -203,6 +203,11 @@ export class CalibrationHistoryPageComponent {
     }
   }
 
+  /** Restores the unfiltered view without requesting another page from the backend. */
+  clearFilter(): void {
+    this.filter.set('ALL');
+  }
+
   /** @param page the zero-based page the pager asked for */
   setPage(page: number): void {
     this.page.set(page);

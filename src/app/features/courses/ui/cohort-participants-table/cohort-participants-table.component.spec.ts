@@ -91,6 +91,18 @@ describe('CohortParticipantsTableComponent', () => {
     expect(element.querySelector('table')).toBeNull();
   });
 
+  it('offers to clear active filters from the empty filtered state', () => {
+    fixture.componentRef.setInput('participants', []);
+    fixture.componentRef.setInput('emptyTitle', 'courses.participants.noMatchesTitle');
+    fixture.detectChanges();
+
+    let emitted = false;
+    component.clearFilters.subscribe(() => (emitted = true));
+    element.querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
+
+    expect(emitted).toBe(true);
+  });
+
   it('renders table rows for each participant', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.detectChanges();

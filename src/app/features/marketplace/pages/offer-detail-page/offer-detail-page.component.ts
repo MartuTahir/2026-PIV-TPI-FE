@@ -71,6 +71,9 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
             [title]="'marketplace.misc.offerPage.noAccessTitle' | t"
           >
             <p>{{ 'marketplace.misc.offerPage.noAccess' | t }}</p>
+            <a genericButton action variant="secondary" size="sm" [routerLink]="storefrontLink()">
+              {{ 'marketplace.misc.offerPage.backToShowcase' | t }}
+            </a>
           </generic-callout>
         </div>
       }

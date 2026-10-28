@@ -152,6 +152,22 @@ describe('SurveyRespondPageComponent', () => {
     expect(component.steps().length).toBe(2);
   });
 
+  it('announces the required answer progress to assistive technology', () => {
+    const status = fixture.nativeElement.querySelector<HTMLElement>('[role="status"]');
+
+    expect(status?.textContent).toContain('Te faltan responder 2 preguntas obligatorias');
+
+    component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+    component.onAnswerSelected({
+      questionId: 'q-2',
+      targetProfessorId: 'p-1',
+      selectedOption: 'MUY_BUENO',
+    });
+    fixture.detectChanges();
+
+    expect(status?.textContent).toContain('¡Completaste todas las obligatorias!');
+  });
+
   it('calculates missing required questions accurately across general and per-professor questions', () => {
     // Both q-1 (general) and q-2 (for prof p-1) are required and unanswered
     expect(component.requiredMissingCount()).toBe(2);
