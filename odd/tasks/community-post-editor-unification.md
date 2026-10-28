@@ -34,7 +34,7 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - Conflict: open PR #1721 splits `thread-page.component.ts` (rebase will be needed for the removal of the inline edit).
 
 ## Tasks
-- [ ] T1 Markdown helper `data-access/markdown-format.ts` (pure) + spec. Seam: pure function.
+- [x] T1 Markdown helper `data-access/markdown-format.ts` (pure) + spec. Seam: pure function.
 - [ ] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
 - [ ] T3 Edit mode in `post-editor` and `post-editor-page` (preload, locked forum, reason, dirty vs loaded post, `updatePost`, 409/422/403 mapping, success navigation back to the thread). Seam: editor spec + page spec.
 - [ ] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
@@ -54,4 +54,6 @@ Mapping by one read-only explorer (done). Two sequential delegated writers to ke
 - RDD is off (global).
 
 ## Progress / evidence
-(empty)
+- T1 (route: delegated writer 1; trigger: writer for T1-T4). RED: stub `applyMarkdown` returned its input; spec failed with
+  `AssertionError: expected { value: 'say hello now', …(2) } to deeply equal { value: 'say **hello** now', …(2) }`
+  (18 failed). GREEN: `Tests 18 passed (18)` for `markdown-format.spec.ts`.
