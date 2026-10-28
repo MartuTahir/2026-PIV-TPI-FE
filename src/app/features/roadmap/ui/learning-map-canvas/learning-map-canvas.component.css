@@ -585,3 +585,14 @@
   outline: 2px dashed var(--tpi-primary);
   outline-offset: 3px;
 }
+
+.region-name[data-drop='source'],
+.region-name[data-drop='valid'] {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.region-name[data-drop='invalid'] {
+  outline: 2px dashed var(--tpi-danger);
+  outline-offset: 2px;
+}

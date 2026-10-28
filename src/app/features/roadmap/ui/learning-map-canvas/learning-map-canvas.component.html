@@ -84,6 +84,8 @@
                 variant="quiet"
                 size="sm"
                 class="region-name"
+                [attr.data-section]="unit.id"
+                [attr.data-drop]="keyboardDropState({ id: unit.id, kind: 'section' })"
                 [id]="'lm-region-' + unit.id"
                 [attr.aria-pressed]="selectedUnitId() === unit.id"
                 (click)="selectUnit.emit(unit.id)"
@@ -197,7 +199,10 @@
                     [attr.data-node]="node.id"
                     [attr.data-emphasis]="nodeEmphasis(node.id)"
                     [attr.data-drop]="dropState(node.id)"
-                    [class.is-drop-target]="relationDrag()?.target === node.id"
+                    [class.is-drop-target]="
+                      relationDrag()?.target === node.id ||
+                      (keyboardTarget()?.id === node.id && keyboardTarget()?.kind === 'node')
+                    "
                     [class.is-selected]="selectedId() === node.id"
                     [class.is-edge-end]="isEdgeEndpoint(node.id)"
                     [class.is-source]="connectFrom() === node.id"

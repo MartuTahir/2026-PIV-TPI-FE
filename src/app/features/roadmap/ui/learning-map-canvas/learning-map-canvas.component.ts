@@ -298,6 +298,7 @@ export class LearningMapCanvasComponent {
   readonly initiallyCollapsed = input<readonly string[]>([]);
   readonly collapseChanged = output<readonly string[]>();
   protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
+  protected readonly keyboardTarget = signal<LearningMapEndpoint | null>(null);
   /**
    * Relations waiting for confirmation, drawn dashed until saved: the pair being typed in the
    * picker and prerequisites that only exist in a rule draft.
@@ -981,7 +982,7 @@ export class LearningMapCanvasComponent {
 
   protected dropState(nodeId: string): 'source' | 'valid' | 'invalid' | null {
     const drag = this.relationDrag();
-    if (!drag) return null;
+    if (!drag) return this.keyboardDropState({ id: nodeId, kind: 'node' });
     if (nodeId === drag.source && drag.sourceKind === 'node') return 'source';
     return this.connectionStatus(
       { id: drag.source, kind: drag.sourceKind },
@@ -989,6 +990,59 @@ export class LearningMapCanvasComponent {
     ).allowed
       ? 'valid'
       : 'invalid';
+  }
+
+  protected keyboardDropState(
+    endpoint: LearningMapEndpoint,
+  ): 'source' | 'valid' | 'invalid' | null {
+    const source = this.keyboardSource();
+    const target = this.keyboardTarget();
+    if (!source || !target) return null;
+    if (source.id === endpoint.id && source.kind === endpoint.kind) return 'source';
+    if (target.id !== endpoint.id || target.kind !== endpoint.kind) return null;
+    return this.connectionStatus(source, endpoint).allowed ? 'valid' : 'invalid';
+  }
+
+  private endpointOf(element: Element | null): LearningMapEndpoint | null {
+    if (!(element instanceof HTMLElement)) return null;
+    if (element.dataset['node']) return { id: element.dataset['node'], kind: 'node' };
+    if (element.dataset['section']) return { id: element.dataset['section'], kind: 'section' };
+    return null;
+  }
+
+  private focusEndpoint(endpoint: LearningMapEndpoint): void {
+    const elements = this.endpointElements();
+    const element = elements.find(item => {
+      const candidate = this.endpointOf(item);
+      return candidate?.id === endpoint.id && candidate.kind === endpoint.kind;
+    });
+    element?.focus();
+    const rect =
+      endpoint.kind === 'node'
+        ? this.layout().nodes.get(endpoint.id)
+        : this.layout().regions.get(endpoint.id);
+    if (rect) this.revealRect(rect);
+  }
+
+  private endpointElements(): HTMLButtonElement[] {
+    return Array.from(
+      this.viewport().nativeElement.querySelectorAll<HTMLButtonElement>(
+        'button[data-node], button[data-section]',
+      ),
+    );
+  }
+
+  private chooseKeyboardTarget(element: HTMLButtonElement): void {
+    const source = this.keyboardSource();
+    const target = this.endpointOf(element);
+    if (!source || !target) return;
+    this.keyboardTarget.set(target);
+    this.focusEndpoint(target);
+    const status = this.connectionStatus(source, target);
+    const feedback = status.allowed
+      ? this.i18n.t('graphEditor.connect.valid')
+      : status.reason || this.i18n.t('graphEditor.connect.invalid');
+    this.announcement.set(`${element.textContent?.trim() ?? ''}: ${feedback}`);
   }
 
   /** A port click provides a keyboard and single-pointer alternative to dragging. */
@@ -1005,6 +1059,7 @@ export class LearningMapCanvasComponent {
       return;
     }
     this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
     this.emitConnectionRequest(source, endpoint);
     this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
   }
@@ -1013,6 +1068,7 @@ export class LearningMapCanvasComponent {
     const source = this.keyboardSource();
     if (!source) return;
     this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
     this.createRequested.emit({ ...(sectionId ? { sectionId } : {}), prerequisiteId: source.id });
     this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
   }
@@ -1056,7 +1112,10 @@ export class LearningMapCanvasComponent {
     const pointer = this.toWorld(clientX, clientY);
     const moved =
       drag.moved || Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) >= 4;
-    if (moved && !drag.moved) this.keyboardSource.set(null);
+    if (moved && !drag.moved) {
+      this.keyboardSource.set(null);
+      this.keyboardTarget.set(null);
+    }
     const node = this.nodeAt(pointer);
     const section = node ? null : this.sectionAt(pointer);
     const target = node ?? section?.id ?? null;
@@ -1427,6 +1486,14 @@ export class LearningMapCanvasComponent {
    * focused card into view.
    */
   protected onKeydown(event: KeyboardEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    )
+      return;
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
       this.cancelRelationDrag();
@@ -1434,7 +1501,10 @@ export class LearningMapCanvasComponent {
     }
     if (event.key === 'Escape' && this.keyboardSource()) {
       event.preventDefault();
+      const source = this.keyboardSource();
       this.keyboardSource.set(null);
+      this.keyboardTarget.set(null);
+      if (source) this.focusEndpoint(source);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
@@ -1443,6 +1513,45 @@ export class LearningMapCanvasComponent {
       this.connectFrom.set(null);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
+    }
+    const endpoint = this.endpointOf(target);
+    if (event.key.toLowerCase() === 'c' && endpoint && !this.keyboardSource()) {
+      event.preventDefault();
+      this.connectFrom.set(null);
+      this.keyboardSource.set(endpoint);
+      this.keyboardTarget.set(null);
+      this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+      return;
+    }
+    if (this.keyboardSource()) {
+      const elements = this.endpointElements();
+      if (['Tab', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+        if (!elements.length) return;
+        event.preventDefault();
+        const current = elements.findIndex(element => element === target);
+        const backwards =
+          event.key === 'ArrowLeft' ||
+          event.key === 'ArrowUp' ||
+          (event.key === 'Tab' && event.shiftKey);
+        const next = (current + (backwards ? -1 : 1) + elements.length) % elements.length;
+        this.chooseKeyboardTarget(elements[next]);
+        return;
+      }
+      if (event.key === 'Enter' && endpoint && this.keyboardTarget()) {
+        event.preventDefault();
+        const source = this.keyboardSource();
+        if (!source) return;
+        const status = this.connectionStatus(source, endpoint);
+        if (!status.allowed) {
+          this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+          return;
+        }
+        this.keyboardSource.set(null);
+        this.keyboardTarget.set(null);
+        this.emitConnectionRequest(source, endpoint);
+        this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+        return;
+      }
     }
     if (!event.ctrlKey && !event.metaKey && !event.altKey) {
       if (event.key === '+' || event.key === '=') {
