@@ -107,6 +107,20 @@ describe('UsersAuditTableComponent', () => {
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 
+  it('actionsColumn_isPinnedToTheEndSoTheDetailStaysInReachOnNarrowScreens', () => {
+    // GIVEN / WHEN
+    render([ROLE_CHANGE]);
+
+    // THEN
+    expect(fixture.componentInstance.columns().at(-1)).toEqual({
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      sticky: 'end',
+      width: '8rem',
+    });
+  });
+
   it('noEntries_saysThereIsNoActivity', () => {
     // GIVEN / WHEN
     const element = render([]);

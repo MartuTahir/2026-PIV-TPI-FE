@@ -156,7 +156,8 @@ export class AdminAuditTableComponent {
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
-      { key: 'actions', header: header('actions'), align: 'right' },
+      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
+      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
     ];
   });
 

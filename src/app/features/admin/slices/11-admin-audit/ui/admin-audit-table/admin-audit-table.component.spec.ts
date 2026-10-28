@@ -496,10 +496,13 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     const element = render([change]);
 
     // THEN
+    // Pinned to the end: on a narrow screen the table scrolls and the action stays in reach
     expect(fixture.componentInstance.columns().at(-1)).toEqual({
       key: 'actions',
       header: 'Acciones',
       align: 'right',
+      sticky: 'end',
+      width: '8rem',
     });
     expect(element.querySelector('.table-actions button.view-change')).not.toBeNull();
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
