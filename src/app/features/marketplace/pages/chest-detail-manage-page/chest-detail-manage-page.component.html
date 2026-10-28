@@ -195,6 +195,7 @@
                 />
                 <span class="prize-texts">
                   <span class="prize-name">
+                    <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
                     <span class="tpi-sr-only">{{ rarityLabel(prize.rarity) }}:</span>
                     {{ prize.name }}
                     @if (prize.itemValue > c.coinPrice) {
