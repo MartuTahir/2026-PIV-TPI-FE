@@ -62,7 +62,7 @@ describe('badge showcase', () => {
 
       expect(clamped.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
       expect(clamped.endsWith('…')).toBe(true);
-      expect(clamped).not.toMatch(/s…$/);
+      expect(clamped).not.toMatch(/\s…$/);
     });
   });
 
