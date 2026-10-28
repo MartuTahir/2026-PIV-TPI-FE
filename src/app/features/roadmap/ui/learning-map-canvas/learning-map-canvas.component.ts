@@ -19,7 +19,7 @@ import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
-import { ARROW_GAP, routeEdges, type RoutedEdge } from '../../domain/map-layout/edge-router';
+import { ARROW_GAP, routeBoundedEdges, type RoutedEdge } from '../../domain/map-layout/edge-router';
 import {
   MAP_LAYOUT_ENGINE,
   MAP_METRICS,
@@ -295,6 +295,8 @@ export class LearningMapCanvasComponent {
   >(() => ({ allowed: true, reason: '' }));
   readonly connectRequested = output<LearningMapConnectionRequest>();
   readonly createRequested = output<LearningMapCreateRequest>();
+  readonly initiallyCollapsed = input<readonly string[]>([]);
+  readonly collapseChanged = output<readonly string[]>();
   protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
   /**
    * Relations waiting for confirmation, drawn dashed until saved: the pair being typed in the
@@ -337,6 +339,7 @@ export class LearningMapCanvasComponent {
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
+  protected readonly hoveredRelation = signal<string | null>(null);
   /**
    * Source picked by the first activation in connect mode; cleared by the second one, Escape or a
    * handle drag. Linked to `connectMode`: switching the mode resets it silently, so a source picked
@@ -384,6 +387,23 @@ export class LearningMapCanvasComponent {
     const map = new Map<string, string>();
     for (const unit of this.units()) for (const node of unit.nodes) map.set(node.id, unit.id);
     return map;
+  });
+
+  /** Sections hidden by a collapsed ancestor are not laid out or exposed to hit testing. */
+  protected readonly visibleUnits = computed(() => {
+    const byId = new Map(this.units().map(unit => [unit.id, unit]));
+    return this.units().filter(unit => {
+      const seen = new Set<string>();
+      let parent = unit.parentId;
+      while (parent && !seen.has(parent)) {
+        seen.add(parent);
+        const ancestor = byId.get(parent);
+        if (!ancestor) break;
+        if (this.viewOf(ancestor) === 'collapsed') return false;
+        parent = ancestor.parentId;
+      }
+      return true;
+    });
   });
 
   /** Nodes of each region that its current view shows. */
@@ -438,14 +458,14 @@ export class LearningMapCanvasComponent {
   protected readonly layout = computed<LayoutResult>(() => {
     const visible = this.visibleNodes();
     return this.engine.calculate({
-      regions: this.units().map(unit => ({
+      regions: this.visibleUnits().map(unit => ({
         id: unit.id,
         parentId: unit.parentId,
         depth: unit.depth,
         nodeIds: unit.nodes.map(node => node.id),
         shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
         // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
-        collapsed: this.viewOf(unit) === 'collapsed' && unit.nodes.length > 0,
+        collapsed: this.viewOf(unit) === 'collapsed',
       })),
       edges: this.relations().map(relation => ({
         id: relation.key,
@@ -464,7 +484,7 @@ export class LearningMapCanvasComponent {
     nodes: ReadonlySet<string>;
     relations: ReadonlySet<string>;
   } | null>(() => {
-    const relationKey = this.selectedRelationKey();
+    const relationKey = this.hoveredRelation() ?? this.selectedRelationKey();
     if (relationKey) {
       const relation = this.relations().find(candidate => candidate.key === relationKey);
       return relation
@@ -505,17 +525,35 @@ export class LearningMapCanvasComponent {
         targetRegion: string;
       }
     >();
-    for (const relation of this.relations()) {
-      const sourceRegion = units.get(relation.sourceId);
-      const targetRegion = units.get(relation.targetId);
-      if (!sourceRegion || !targetRegion) continue;
-      const sourceShown = layout.nodes.has(relation.sourceId);
-      const targetShown = layout.nodes.has(relation.targetId);
-      // Inside one region a hidden end would point at its own region: the line is left out.
-      if (sourceRegion === targetRegion && (!sourceShown || !targetShown)) continue;
+    const byId = new Map(this.units().map(unit => [unit.id, unit]));
+    const visibleRegion = (id: string): string => {
+      let current = byId.get(id);
+      let visible = id;
+      const seen = new Set<string>();
+      while (current?.parentId && !seen.has(current.parentId)) {
+        seen.add(current.parentId);
+        const parent = byId.get(current.parentId);
+        if (!parent) break;
+        if (this.viewOf(parent) === 'collapsed') visible = parent.id;
+        current = parent;
+      }
+      return visible;
+    };
+    for (const relation of this.relations().filter(item => item.kind === 'requires')) {
+      const sourceOriginal =
+        units.get(relation.sourceId) ??
+        (byId.has(relation.sourceId) ? relation.sourceId : undefined);
+      const targetOriginal =
+        units.get(relation.targetId) ??
+        (byId.has(relation.targetId) ? relation.targetId : undefined);
+      if (!sourceOriginal || !targetOriginal) continue;
+      const sourceRegion = visibleRegion(sourceOriginal);
+      const targetRegion = visibleRegion(targetOriginal);
+      const sourceShown = sourceRegion === sourceOriginal && layout.nodes.has(relation.sourceId);
+      const targetShown = targetRegion === targetOriginal && layout.nodes.has(relation.targetId);
       const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
       const target = targetShown ? relation.targetId : `region:${targetRegion}`;
-      // Lines between two shown cards keep their own key; the rest group by ends and kind.
+      if (source === target) continue;
       const key =
         sourceShown && targetShown ? relation.key : `${source}->${target}:${relation.kind}`;
       const group = groups.get(key) ?? {
@@ -528,20 +566,68 @@ export class LearningMapCanvasComponent {
       group.relations.push(relation);
       groups.set(key, group);
     }
-    // Informational relations first, prerequisites on top: those hop over the others.
-    const ordered = [...groups.entries()].sort(([, a], [, b]) =>
-      a.relations[0].kind === b.relations[0].kind ? 0 : a.relations[0].kind === 'info' ? -1 : 1,
-    );
-    const routes = new Map(
-      routeEdges(
-        layout,
-        ordered.map(([key, group]) => ({
+    const ordered = [...groups.entries()];
+    const rectOf = (id: string): MapRect | undefined =>
+      id.startsWith('region:') ? layout.regions.get(id.slice(7)) : layout.nodes.get(id);
+    const ancestorChain = (id: string): string[] => {
+      const result: string[] = [];
+      let current = byId.get(id);
+      while (current && !result.includes(current.id)) {
+        result.push(current.id);
+        current = current.parentId ? byId.get(current.parentId) : undefined;
+      }
+      return result;
+    };
+    const routeInputs = ordered.flatMap(([key, group]) => {
+      const source = rectOf(group.source);
+      const target = rectOf(group.target);
+      if (!source || !target) return [];
+      const common = ancestorChain(group.sourceRegion).find(id =>
+        ancestorChain(group.targetRegion).includes(id),
+      );
+      const frame = (common ? layout.regions.get(common) : undefined) ?? {
+        x: 0,
+        y: 0,
+        width: layout.width,
+        height: layout.height,
+      };
+      const obstacles = [...layout.nodes.values()].filter(
+        rect => rect !== source && rect !== target,
+      );
+      return [
+        {
           id: key,
-          source: group.source,
-          target: group.target,
-          sourceRegion: group.sourceRegion,
-          targetRegion: group.targetRegion,
-          kind: group.relations[0].kind,
+          source,
+          target,
+          frame,
+          obstacles,
+          crossesRegions: group.sourceRegion !== group.targetRegion,
+        },
+      ];
+    });
+    // Reserve the provisional label boxes when routing other edges; an edge never blocks itself.
+    const initial = routeBoundedEdges(routeInputs);
+    const labels = initial.flatMap(route => {
+      const group = groups.get(route.id);
+      if (!group) return [];
+      const width = labelWidthOf(group.relations[0].label);
+      return route.labelRoom >= width + 8
+        ? [
+            {
+              id: route.id,
+              box: { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 },
+            },
+          ]
+        : [];
+    });
+    const routes = new Map(
+      routeBoundedEdges(
+        routeInputs.map(edge => ({
+          ...edge,
+          obstacles: [
+            ...edge.obstacles,
+            ...labels.filter(label => label.id !== edge.id).map(label => label.box),
+          ],
         })),
       ).map(route => [route.id, route]),
     );
@@ -694,8 +780,23 @@ export class LearningMapCanvasComponent {
    */
   protected viewOf(unit: LearningMapUnit): RegionView {
     return (
-      this.views().get(unit.id) ?? (unit.nodes.length > SUMMARY_THRESHOLD ? 'summary' : 'expanded')
+      this.views().get(unit.id) ??
+      (this.initiallyCollapsed().includes(unit.id)
+        ? 'collapsed'
+        : unit.nodes.length > SUMMARY_THRESHOLD
+          ? 'summary'
+          : 'expanded')
     );
+  }
+
+  protected isEmptyRegion(unit: LearningMapUnit): boolean {
+    return unit.nodes.length === 0 && !this.units().some(child => child.parentId === unit.id);
+  }
+
+  protected isEdgeEndpoint(id: string): boolean {
+    const key = this.hoveredRelation() ?? this.selectedRelationKey();
+    const relation = this.relations().find(item => item.key === key);
+    return !!relation && (relation.sourceId === id || relation.targetId === id);
   }
 
   /** The region's rectangle in world pixels; an empty one while the layout does not know it. */
@@ -728,6 +829,11 @@ export class LearningMapCanvasComponent {
     const next = new Map(this.views());
     next.set(unit.id, view);
     this.views.set(next);
+    this.collapseChanged.emit(
+      this.units()
+        .filter(item => this.viewOf(item) === 'collapsed')
+        .map(item => item.id),
+    );
     // The map reflows; keep the region the teacher just changed in view.
     this.pendingReveal = unit.id;
     this.announcement.set(
@@ -953,8 +1059,8 @@ export class LearningMapCanvasComponent {
     if (moved && !drag.moved) this.keyboardSource.set(null);
     const node = this.nodeAt(pointer);
     const section = node ? null : this.sectionAt(pointer);
-    const target = node ?? (section?.header ? section.id : null);
-    const targetKind = node ? 'node' : section?.header ? 'section' : null;
+    const target = node ?? section?.id ?? null;
+    const targetKind = node ? 'node' : section ? 'section' : null;
     const status =
       target && targetKind
         ? this.connectionStatus(

@@ -578,3 +578,10 @@
       stroke-width 150ms ease-out;
   }
 }
+
+/* Endpoint emphasis uses a visible pattern as well as colour. */
+.region.is-edge-end,
+.card.is-edge-end {
+  outline: 2px dashed var(--tpi-primary);
+  outline-offset: 3px;
+}

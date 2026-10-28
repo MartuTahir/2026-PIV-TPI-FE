@@ -965,3 +965,62 @@ describe('LearningMapCanvasComponent grouped relations', () => {
     ).toEqual(['3 relaciones']);
   });
 });
+
+describe('nested frame presentation', () => {
+  const nested: LearningMapUnit[] = [
+    { ...unitOf('root', 'Root', 'a', 0), depth: 0 },
+    { ...unitOf('child', 'Child', 'b', 1), parentId: 'root', depth: 1 },
+    { ...unitOf('other', 'Other', 'c', 1), depth: 0 },
+  ];
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('hides descendants when an ancestor is collapsed and restores them on expansion', () => {
+    fixture = mount(nested, [relation('r', 'b1', 'c1')]);
+    const toggle = region('root').querySelector<HTMLButtonElement>('.region-toggle')!;
+    const changes = collect(fixture.componentInstance.collapseChanged);
+    toggle.focus();
+    clickButton(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+    expect(host().querySelector('[aria-labelledby="lm-region-child"]')).toBeNull();
+    expect(changes.at(-1)).toContain('root');
+    expect(announcement()).toContain('Root');
+    clickButton(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(host().querySelector('[aria-labelledby="lm-region-child"]')).not.toBeNull();
+  });
+
+  it('projects an edge to the collapsed ancestor without changing its real endpoint', () => {
+    fixture = mount(nested, [relation('r', 'b1', 'c1')]);
+    const read = fixture.componentInstance as unknown as {
+      drawn: () => {
+        relation: LearningMapRelation;
+        route: { points: readonly { x: number; y: number }[] };
+      }[];
+    };
+    clickButton(region('root').querySelector<HTMLButtonElement>('.region-toggle')!);
+    const projected = read.drawn()[0];
+    expect(projected.relation.sourceId).toBe('b1');
+    expect(projected.relation.targetId).toBe('c1');
+    const box = layout().regions.get('root')!;
+    const point = projected.route.points[0];
+    expect(
+      point.x === box.x ||
+        point.x === box.x + box.width ||
+        point.y === box.y ||
+        point.y === box.y + box.height,
+    ).toBe(true);
+    clickButton(region('root').querySelector<HTMLButtonElement>('.region-toggle')!);
+    expect(read.drawn()[0].relation.sourceId).toBe('b1');
+  });
+
+  it('uses the deepest frame as the section target, including collapsed frames', () => {
+    fixture = mount(nested, [], { initiallyCollapsed: ['child'] });
+    const rect = layout().regions.get('child')!;
+    const canvas = fixture.componentInstance as unknown as {
+      sectionAt: (point: { x: number; y: number }) => { id: string } | null;
+    };
+    expect(canvas.sectionAt({ x: rect.x + 8, y: rect.y + 8 })?.id).toBe('child');
+  });
+});

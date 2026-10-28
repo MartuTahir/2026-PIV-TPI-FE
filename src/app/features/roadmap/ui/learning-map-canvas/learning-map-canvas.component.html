@@ -60,14 +60,15 @@
       [style.height.px]="layout().height"
       [style.transform]="'translate(' + pan().x + 'px, ' + pan().y + 'px) scale(' + zoom() + ')'"
     >
-      @for (unit of units(); track unit.id) {
+      @for (unit of visibleUnits(); track unit.id) {
         <section
           class="region"
           [attr.data-accent]="unit.accent"
           [attr.data-view]="viewOf(unit)"
-          [class.is-empty]="unit.nodes.length === 0"
+          [class.is-empty]="isEmptyRegion(unit)"
           [class.is-dimmed]="regionDimmed(unit)"
           [class.is-selected]="selectedUnitId() === unit.id"
+          [class.is-edge-end]="isEdgeEndpoint(unit.id)"
           [style.left.px]="regionRect(unit.id).x"
           [style.top.px]="regionRect(unit.id).y"
           [style.width.px]="regionRect(unit.id).width"
@@ -141,31 +142,33 @@
               </button>
             }
             <span class="region-count">
+              {{ 'graphEditor.frame.level' | t: { n: (unit.depth ?? 0) + 1 } }}
+            </span>
+            <span class="region-count">
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
             </span>
-            @if (unit.nodes.length > 0) {
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="region-toggle"
-                [attr.aria-expanded]="viewOf(unit) !== 'collapsed'"
-                [attr.aria-label]="
-                  (viewOf(unit) === 'collapsed'
-                    ? 'graphEditor.canvas.expandAria'
-                    : 'graphEditor.canvas.collapseAria'
-                  ) | t: { unit: unit.name }
-                "
-                (click)="toggleCollapsed(unit)"
-              >
-                <span aria-hidden="true">{{ viewOf(unit) === 'collapsed' ? '▸' : '▾' }}</span>
-              </button>
-            }
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="region-toggle"
+              [attr.aria-expanded]="viewOf(unit) !== 'collapsed'"
+              [attr.aria-label]="
+                (viewOf(unit) === 'collapsed'
+                  ? 'graphEditor.canvas.expandAria'
+                  : 'graphEditor.canvas.collapseAria'
+                ) | t: { unit: unit.name }
+              "
+              (click)="toggleCollapsed(unit)"
+            >
+              <span aria-hidden="true">{{ viewOf(unit) === 'collapsed' ? '▸' : '▾' }}</span>
+            </button>
           </header>
 
-          @if (unit.nodes.length === 0) {
+          @if (isEmptyRegion(unit) && viewOf(unit) !== 'collapsed') {
             <div class="region-empty">
+              <span>{{ 'graphEditor.canvas.emptyUnit' | t }}</span>
               <button
                 type="button"
                 genericButton
@@ -196,6 +199,7 @@
                     [attr.data-drop]="dropState(node.id)"
                     [class.is-drop-target]="relationDrag()?.target === node.id"
                     [class.is-selected]="selectedId() === node.id"
+                    [class.is-edge-end]="isEdgeEndpoint(node.id)"
                     [class.is-source]="connectFrom() === node.id"
                     [class.is-optional]="node.optional"
                     [class.is-landmark]="node.landmark"
@@ -250,7 +254,8 @@
 
       <svg
         class="edges"
-        aria-hidden="true"
+        role="group"
+        [attr.aria-label]="'graphEditor.graph.caption' | t"
         [attr.width]="layout().width"
         [attr.height]="layout().height"
         [attr.viewBox]="'0 0 ' + layout().width + ' ' + layout().height"
@@ -277,6 +282,8 @@
             [attr.data-emphasis]="item.emphasis"
             [attr.data-kind]="item.relation.kind"
             [attr.data-style]="item.relation.lineStyle"
+            (pointerenter)="hoveredRelation.set(item.members[0])"
+            (pointerleave)="hoveredRelation.set(null)"
           >
             <path
               class="edge"
@@ -293,7 +300,18 @@
               "
             />
             <!-- Wide invisible stroke: easy to click; keyboard users use the inspector list. -->
-            <path class="edge-hit" [attr.d]="item.route.d" (click)="chooseRelation(item)">
+            <path
+              class="edge-hit"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="item.relation.sentence"
+              [attr.d]="item.route.d"
+              (focus)="hoveredRelation.set(item.members[0])"
+              (blur)="hoveredRelation.set(null)"
+              (keydown.enter)="chooseRelation(item)"
+              (keydown.space)="$event.preventDefault(); chooseRelation(item)"
+              (click)="chooseRelation(item)"
+            >
               <title>{{ item.relation.sentence }}</title>
             </path>
           </g>
@@ -357,7 +375,7 @@
       (pointerup)="onMinimapPointerUp($event)"
       (pointercancel)="onMinimapPointerUp($event)"
     >
-      @for (unit of units(); track unit.id) {
+      @for (unit of visibleUnits(); track unit.id) {
         <rect
           class="minimap-region"
           [attr.data-accent]="unit.accent"
