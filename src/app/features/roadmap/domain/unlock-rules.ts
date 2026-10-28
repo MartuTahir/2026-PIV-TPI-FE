@@ -5,6 +5,7 @@ import type {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
@@ -14,7 +15,7 @@ import {
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { flatRule, ruleLeavesTyped } from './rule-tree';
+import { flatRule, isRuleGroup, ruleLeavesTyped } from './rule-tree';
 import { missingRuleOf } from './missing-rule';
 import { prerequisitePolicy, type PrerequisiteRejection } from './prerequisite-policy';
 
@@ -364,6 +365,51 @@ function unitsAndZones(sections: readonly Section[]): Section[] {
   return withSubsections(sections).filter(section => !seen.has(section.id) && seen.add(section.id));
 }
 
+/** Evaluate typed section rules without conflating node and section ids. */
+function pendingTypedUnitRule(
+  rule: RuleNode,
+  sections: readonly Section[],
+  completed: ReadonlySet<string>,
+  xp: number,
+): { met: boolean; names: string[]; missingXp: number } {
+  if (!isRuleGroup(rule)) {
+    const kind = rule.elementType === 'NODE' ? 'node' : 'section';
+    const unit =
+      kind === 'section' ? sections.find(section => section.id === rule.elementId) : undefined;
+    const node =
+      kind === 'node'
+        ? sections
+            .flatMap(section => section.activities)
+            .find(activity => activity.id === rule.elementId)
+        : undefined;
+    const met =
+      kind === 'node'
+        ? !!node && completed.has(rule.elementId)
+        : !!unit && unitComplete(unit, completed);
+    const name = node?.name ?? unit?.name;
+    return { met, names: !met && name ? [name] : [], missingXp: 0 };
+  }
+  const operands = rule.operands.map(operand =>
+    pendingTypedUnitRule(operand, sections, completed, xp),
+  );
+  const operandsMet =
+    operands.length === 0 ||
+    (rule.op === 'OR'
+      ? operands.some(operand => operand.met)
+      : operands.every(operand => operand.met));
+  const pending = operandsMet ? [] : operands.filter(operand => !operand.met);
+  const missingXp = Math.max(
+    0,
+    (rule.minXp ?? 0) - xp,
+    ...pending.map(operand => operand.missingXp),
+  );
+  return {
+    met: operandsMet && missingXp === 0,
+    names: pending.flatMap(operand => operand.names),
+    missingXp,
+  };
+}
+
 /**
  * What a unit still waits for, derived from its own rules (`prerequisiteSectionIds` and the
  * `min_xp` of its rule) and the progress, or null when the rule is met or the unit has none. `mode`
@@ -375,6 +421,21 @@ function pendingUnitPrerequisites(
   sections: readonly Section[],
   progress: Progress,
 ): UnitLock | null {
+  if (section.rule && ruleLeavesTyped(section.rule, 'section').length > 0) {
+    const result = pendingTypedUnitRule(
+      section.rule,
+      unitsAndZones(sections),
+      completedNodeIds(progress),
+      progress.xpTotal,
+    );
+    return result.met
+      ? null
+      : {
+          mode: section.rule.op,
+          pendingNames: [...new Set(result.names)],
+          missingXp: result.missingXp,
+        };
+  }
   const requiredIds = section.prerequisiteSectionIds ?? [];
   const missingXp = missingXpOf(section, progress);
   const mode = section.prerequisiteMode ?? 'AND';

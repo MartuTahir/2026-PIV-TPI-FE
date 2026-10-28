@@ -316,6 +316,65 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
   });
 
+  it('locks a section on a typed node until that node is completed', () => {
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [{ elementId: 'a', elementType: 'NODE' }],
+      },
+    };
+    expect(unitLockOf([u1, target], progress([]), 'u2')?.pendingNames).toEqual(['a']);
+    expect(
+      unitLockOf([u1, target], progress([{ nodeId: 'a', status: 'completed' }]), 'u2'),
+    ).toBeNull();
+  });
+
+  it('respects nested alternatives and typed identities in section rules', () => {
+    const sameId = section('a', ['z']);
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [
+          {
+            op: 'OR',
+            operands: [
+              { elementId: 'a', elementType: 'NODE' },
+              { elementId: 'a', elementType: 'SECTION' },
+            ],
+          },
+        ],
+      },
+    };
+    expect(unitLockOf([u1, sameId, target], progress([]), 'u2')).not.toBeNull();
+    expect(
+      unitLockOf([u1, sameId, target], progress([{ nodeId: 'z', status: 'completed' }]), 'u2'),
+    ).toBeNull();
+  });
+
+  it('keeps the backend lock even when a typed node requirement is met locally', () => {
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [{ elementId: 'a', elementType: 'NODE' }],
+      },
+    };
+    const lock = unitLockOf(
+      [u1, target],
+      progress([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'c', status: 'locked', blockReason: 'unit_prerequisite_pending' },
+      ]),
+      'u2',
+    );
+    expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
+  });
+
   it('does not lock without progress (a teacher, or not loaded yet)', () => {
     expect(unitLockOf([u1, u2], undefined, 'u2')).toBeNull();
   });
