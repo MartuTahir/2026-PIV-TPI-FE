@@ -17,6 +17,8 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
+  GenericIcon,
+  GenericTooltip,
   GenericPagination,
   GenericSkeleton,
   GenericSegmented,
@@ -104,6 +106,8 @@ interface AlertFilters {
     GenericCard,
     GenericEmptyState,
     GenericInput,
+    GenericIcon,
+    GenericTooltip,
     GenericPagination,
     GenericSkeleton,
     GenericSegmented,
@@ -133,6 +137,9 @@ export class ActiveAlertsListComponent {
 
   /** Emitted when a teacher or administrator clicks "Notificar Alumnos" on an alert (HU23 / S3-30). */
   readonly notify = output<Alert>();
+
+  readonly delete = output<Alert>();
+  readonly deleting = input(false);
 
   /** Search over the indicator, the course and the description. */
   readonly searchName = signal('');
@@ -248,6 +255,7 @@ export class ActiveAlertsListComponent {
       { key: 'value', header: header('value') },
       { key: 'triggeredAt', header: header('triggeredAt') },
       { key: 'notification', header: header('notification') },
+      { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
 
@@ -270,6 +278,13 @@ export class ActiveAlertsListComponent {
     return this.visible().find(alert => alert.id === row['id']);
   }
 
+  deleteLabel(alert: Alert): string {
+    return this.i18n.t('admin.alerts.list.deleteLabel', {
+      indicator: this.getIndicatorLabel(alert),
+      course: this.courseLabel(alert),
+    });
+  }
+
   setMode(mode: ViewMode): void {
     this.mode.set(mode);
     try {
@@ -282,6 +297,11 @@ export class ActiveAlertsListComponent {
   /** Return keyboard focus to the results after explicit pagination. */
   changePage(page: number): void {
     this.page.set(page);
+    this.focusResults();
+  }
+
+  /** Keeps keyboard focus in the results when the action's row is removed. */
+  focusResults(): void {
     this.element.nativeElement.focus();
   }
 

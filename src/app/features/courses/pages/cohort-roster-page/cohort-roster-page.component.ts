@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
@@ -25,6 +27,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterFacade } from '../../data-access/roster.facade';
+import { RosterUploadFacade } from '../../data-access/roster-upload.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -51,6 +54,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     RosterUploadModalComponent,
     TPipe,
   ],
+  providers: [RosterUploadFacade],
   template: `
     <section class="roster-page">
       <header class="page-header">
@@ -181,8 +185,19 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
       @if (isUploadModalOpen()) {
         <app-roster-upload-modal
-          [cohortId]="facade.cohortId()"
-          (completed)="onUploadCompleted($event)"
+          [readOnly]="!canWrite()"
+          [manualSubmitting]="upload.isManualSubmitting()"
+          [manualError]="upload.manualError()"
+          [manualSuccess]="upload.manualSuccess()"
+          [manualResult]="upload.manualResult()"
+          [csvSubmitting]="upload.isCsvSubmitting()"
+          [csvError]="upload.csvError()"
+          [csvSuccess]="upload.csvSuccess()"
+          [csvSummary]="upload.csvSummary()"
+          (manualSubmitted)="submitManual($event)"
+          (csvSubmitted)="submitCsv($event)"
+          (summaryDismissed)="upload.clearCsvSummary()"
+          (fileChanged)="upload.clearCsvMessages()"
           (cancelled)="closeUploadModal()"
         />
       }
@@ -296,12 +311,15 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 })
 export class CohortRosterPageComponent {
   readonly facade = inject(RosterFacade);
+  /** State and mutations of the shared manual/CSV upload modal. */
+  readonly upload = inject(RosterUploadFacade);
   private readonly coursesService = inject(CoursesService);
   /** Saves the generated files: the shared download of core (audit #1314, B-02). */
   private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Cohort identifier taken from the route parameter. The cohort layout nests
@@ -324,7 +342,9 @@ export class CohortRosterPageComponent {
   /** Whether the shared manual/CSV upload modal is visible. */
   readonly isUploadModalOpen = signal(false);
 
-  /** How many times the roster was refetched after an upload; asserted by the specs. */
+  /**
+   * How many times the roster was refetched after an upload; asserted by the specs.
+   */
   readonly rosterReloadCount = signal(0);
 
   /**
@@ -405,8 +425,30 @@ export class CohortRosterPageComponent {
   /** Opens the shared upload modal so the professor can import students. */
   openUploadModal(): void {
     if (this.canWrite()) {
+      // A previous attempt must not colour a fresh one.
+      this.upload.reset();
       this.isUploadModalOpen.set(true);
     }
+  }
+
+  /** Enrolls one student through the manual channel of the upload modal. */
+  submitManual(email: string): void {
+    this.upload
+      .enrollManually(this.facade.cohortId(), email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
+  }
+
+  /** Imports a roster file through the CSV channel of the upload modal. */
+  submitCsv(file: File): void {
+    this.upload
+      .importCsv(this.facade.cohortId(), file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   /**
@@ -441,8 +483,9 @@ export class CohortRosterPageComponent {
     this.toast.info(noneMsg);
   }
 
-  /** Closes the upload modal. */
+  /** Closes the upload modal, resetting the upload state first. */
   closeUploadModal(): void {
+    this.upload.reset();
     this.isUploadModalOpen.set(false);
   }
 }
