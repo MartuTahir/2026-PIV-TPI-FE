@@ -29,7 +29,10 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
-  /** Read-only challenge preview: the Motor preview endpoint accepts teaching and management. */
+  /**
+   * Read-only challenge preview: `GET /challenges/{id}/preview` asks `engine-challenge.challenge.read`,
+   * which the PROFESSOR, GESTOR and ADMIN packs hold.
+   */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`, staff-only:
@@ -62,8 +65,9 @@ const RULES = {
   manageWhitelist: ['ADMIN', 'GESTOR'],
   resolveWhitelistRequests: ['ADMIN', 'GESTOR'],
   /**
-   * The "whole platform" mode of the Backoffice (home KPIs, report builder scope): no catalogue
-   * code tells an organization-wide view from a course-scoped one, so this one stays on the role.
+   * The "whole platform" mode of the Backoffice (home KPIs, report builder scope, dashboards): the
+   * organization-wide report scope (`backoffice.org-reports.read`). The GESTOR pack holds the code
+   * too, but develop gives that scope to ADMIN only, so the role must hold as well.
    */
   editGlobalConfig: ['ADMIN'],
   /** Organization parameters (backend `backoffice.parameter.read`; PROFESSOR may read too). */
@@ -78,6 +82,12 @@ const RULES = {
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
+  /**
+   * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
+   * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
+   * holds inside an organization.
+   */
+  readAdministrativeAudit: ['ADMIN'],
   /** Alert thresholds: even reading them needs the write code (`AlertThresholdController`). */
   manageAlertThresholds: ['ADMIN'],
   /**
@@ -104,6 +114,10 @@ const RULES = {
   viewAiModels: ['ADMIN'],
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
+  /**
+   * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
+   * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
+   */
   viewAiRubricTemplates: ['ADMIN'],
   /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
@@ -119,7 +133,11 @@ const RULES = {
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
   startInstitutionalCalibration: ['ADMIN'],
-  /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
+  /**
+   * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
+   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   */
   manageTerms: ['ADMIN'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
@@ -252,6 +270,9 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageAiModels',
   'manageAiFunds',
   'startInstitutionalCalibration',
+  'viewAiRubricTemplates',
+  'editGlobalConfig',
+  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
@@ -263,6 +284,9 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
+  previewChallenges: ['engine-challenge.challenge.read'],
+  editGlobalConfig: ['backoffice.org-reports.read'],
+  viewAiRubricTemplates: ['llm.rubric.read', 'llm.rubric.write'],
   readUsers: ['users.users.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
@@ -322,6 +346,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readParameters: ['backoffice.parameter.read', 'backoffice.parameters.write'],
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
+  readAdministrativeAudit: ['backoffice.audit.read'],
+  manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],

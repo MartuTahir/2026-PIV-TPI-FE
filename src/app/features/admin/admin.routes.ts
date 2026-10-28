@@ -76,7 +76,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'audit',
-        canMatch: [permissionGuard('readPlatformAccess')],
+        canMatch: [permissionGuard('readAdministrativeAudit')],
         loadComponent: () =>
           import('./slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
             m => m.AdminAuditPageComponent,
@@ -227,7 +227,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/systems',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component').then(
             m => m.AiConsumptionSystemsPageComponent,
@@ -236,7 +236,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/credits',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,

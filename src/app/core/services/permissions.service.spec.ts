@@ -139,6 +139,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageBadges',
     'readGoalContributors',
     'manageTerms',
+    'readAdministrativeAudit',
     'editCourseCatalog',
     'createSubject',
     'viewIaGovernanceAlerts',
@@ -588,6 +589,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewCohortEconomy', 'accounting.cohort-economy.read'],
     ['viewCourseStats', 'course.stats.read'],
     ['settleAuctions', 'market.auction-settlement.write'],
+    ['previewChallenges', 'engine-challenge.challenge.read'],
+    ['readAdministrativeAudit', 'backoffice.audit.read'],
   ];
 
   for (const [capability, code] of MAPPED) {
@@ -598,13 +601,10 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     });
   }
 
-  it('keeps rubric templates on the ADMIN role', () => {
+  it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
     const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
     expect(gestor.can('viewAiRubricTemplates')).toBe(false);
     expect(gestor.can('viewAiCalibration')).toBe(true);
-    TestBed.resetTestingModule();
-    const admin = permissionsFor('ADMIN', 'ready', []);
-    expect(admin.can('viewAiRubricTemplates')).toBe(true);
   });
 
   it('requires the teacher role on top of the code for the personal AI keys', () => {
@@ -628,6 +628,10 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiModels', 'llm.catalog.write'],
     ['manageAiFunds', 'llm.consumption.write'],
     ['startInstitutionalCalibration', 'llm.calibration.write'],
+    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['manageTerms', 'users.legal-terms.write'],
+    // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
+    ['editGlobalConfig', 'backoffice.org-reports.read'],
   ];
 
   for (const [capability, code] of ADMIN_BOUND) {

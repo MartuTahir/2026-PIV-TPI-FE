@@ -350,9 +350,16 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    // The audit history is read inside an organization (`backoffice.audit.read`, ADMIN pack).
     for (const path of ['audit']) {
-      it(`sends an organization ADMIN away from platform-only audit route "${path}"`, () => {
-        signIn(['ADMIN']);
+      it(`lets an organization ADMIN holding the audit code into "${path}"`, () => {
+        signInWithPermissions(['ADMIN'], ['backoffice.audit.read']);
+
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+
+      it(`sends an organization ADMIN without the audit code away from "${path}"`, () => {
+        signInWithPermissions(['ADMIN'], []);
 
         const [result] = runCanMatch(path);
 
@@ -370,6 +377,26 @@ describe('ADMIN_ROUTES', () => {
 
         expect(result).toBeInstanceOf(UrlTree);
         expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
+    for (const path of ['legal/terms']) {
+      it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
+        signInWithPermissions(
+          ['GESTOR'],
+          ['users.legal-terms.read', 'users.legal-terms.write'],
+        );
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+
+      it(`lets an ADMIN holding the terms codes into "${path}"`, () => {
+        signInWithPermissions(['ADMIN'], ['users.legal-terms.read']);
+
+        expect(runCanMatch(path)).toEqual([true]);
       });
     }
 
@@ -535,7 +562,7 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
       id: 'ai-systems',
       labelKey: 'admin.backoffice.sections.aiSystems',
       route: '/admin/ai-consumption/systems',
-      capability: 'editGlobalConfig',
+      capability: 'viewAiConsumption',
     });
   });
 });
