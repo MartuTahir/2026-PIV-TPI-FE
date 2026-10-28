@@ -39,6 +39,7 @@ import {
 
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
@@ -153,6 +154,7 @@ export class BadgesCatalogPageComponent {
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly paramMap = this.route.paramMap
     ? toSignal(this.route.paramMap, {
@@ -171,15 +173,20 @@ export class BadgesCatalogPageComponent {
     return this.paramMap()?.get('id') ?? this.parentParamMap()?.get('id') ?? '';
   });
 
-  private readonly catalog = this.data.catalogResource(() =>
-    !this.isStudent() && this.courseCohortId() ? this.courseCohortId() : undefined,
-  );
+  private readonly catalog = this.data.catalogResource(() => {
+    const cohortId = this.courseCohortId();
+    return !this.isStudent() && this.permissions.can('manageBadges') && cohortId
+      ? cohortId
+      : undefined;
+  });
   protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
   protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
   protected readonly loadError = computed(
     () =>
       !this.isStudent() &&
-      (!this.courseCohortId() || (!this.catalog.isLoading() && !!this.catalog.error())),
+      (!this.courseCohortId() ||
+        !this.permissions.can('manageBadges') ||
+        (!this.catalog.isLoading() && !!this.catalog.error())),
   );
   protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
   protected readonly nodeOptionsFailed = computed(

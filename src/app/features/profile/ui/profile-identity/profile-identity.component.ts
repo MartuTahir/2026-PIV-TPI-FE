@@ -119,7 +119,12 @@ interface IdentityFact {
                 }
               </p>
             </div>
-            <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
+            <generic-badge
+              class="account-status"
+              [class.account-status-active]="isActive()"
+              [tone]="isActive() ? 'success' : 'gold'"
+              size="sm"
+            >
               @if (isActive()) {
                 <generic-icon name="check" [size]="12" />
               }

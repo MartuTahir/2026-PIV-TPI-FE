@@ -2,6 +2,10 @@
   {{ 'auth.login.subtitle' | t }}
 </app-auth-card-head>
 
+@if (showPlatformOrganizationHelp) {
+  <generic-callout tone="info">{{ 'auth.login.platformOrganizationHelp' | t }}</generic-callout>
+}
+
 @if (banner(); as reasonKey) {
   <generic-callout tone="warning">{{ reasonKey | t }}</generic-callout>
 }
@@ -57,7 +61,7 @@
   }
 
   <div class="links">
-    <a class="link" routerLink="/forgot-password" (click)="goToForgot($event)">
+    <a class="link" [routerLink]="forgotPasswordUrl" (click)="goToForgot($event)">
       {{ 'auth.login.forgot' | t }}
     </a>
   </div>

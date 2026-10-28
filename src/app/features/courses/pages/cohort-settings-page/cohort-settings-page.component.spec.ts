@@ -26,7 +26,6 @@ import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
-import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
@@ -210,17 +209,6 @@ describe('CohortSettingsPageComponent', () => {
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
-        {
-          provide: CourseAlertsService,
-          useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
-              reload: vi.fn(),
-            }),
-          },
-        },
       ],
     }).compileComponents();
 
@@ -498,7 +486,8 @@ describe('CohortSettingsPageComponent', () => {
 
     // The external groups moved to the invitation centre of the notifications page.
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeNull();
-    expect(section('integrations').querySelector('app-course-alert-rules')).toBeTruthy();
+    // Notifications retired the course alert rules, so their card is gone.
+    expect(section('integrations').querySelector('app-course-alert-rules')).toBeNull();
     expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
     expect(
       section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
@@ -794,6 +783,86 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
+  describe('when the activation times out', () => {
+    const gatewayTimeout = (): Observable<CourseCohortResponse> =>
+      throwError(
+        () =>
+          new ApiError(
+            { type: 'about:blank', status: 503, code: 'SERVICE_UNAVAILABLE' } as ProblemDetails,
+            'service-unavailable',
+          ),
+      );
+
+    beforeEach(() => {
+      facade.setCohort({
+        ...cohort,
+        status: 'DRAFT',
+        professorRole: 'GESTOR',
+        calibrationStatus: 'APPROVED',
+      });
+      facade.setMembership({
+        courseCohortId: cohort.id,
+        role: 'GESTOR',
+        canRead: true,
+        canWrite: true,
+      });
+      activationResponse = gatewayTimeout();
+      // The page reads the cohort when it opens: count only the reads the activation makes.
+      service.getCohortById.mockClear();
+    });
+
+    it('reads the cohort again and shows the success when it did become active', () => {
+      service.getCohortById.mockReturnValueOnce(
+        of({ ...cohort, status: 'ACTIVE', invitationCode: 'PIV-2026' }),
+      );
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
+      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1');
+      expect(facade.cohort()?.status).toBe('ACTIVE');
+      expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
+      expect(component.successMessage()).toContain('quedó activ');
+      expect(component.errorMessage()).toBe('');
+      expect(component.isActivating()).toBe(false);
+    });
+
+    it('shows the error when the cohort is still a draft', () => {
+      service.getCohortById.mockReturnValueOnce(of({ ...cohort, status: 'DRAFT' }));
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
+      expect(facade.cohort()?.status).toBe('DRAFT');
+      expect(component.successMessage()).toBe('');
+      expect(component.errorMessage()).not.toBe('');
+    });
+
+    it('shows the error when the cohort cannot be read again either', () => {
+      service.getCohortById.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(component.successMessage()).toBe('');
+      expect(component.errorMessage()).not.toBe('');
+    });
+
+    it('does not read the cohort again after a plain rejection', () => {
+      activationResponse = throwError(() => new HttpErrorResponse({ status: 409, error: null }));
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.getCohortById).not.toHaveBeenCalled();
+      expect(component.errorMessage()).not.toBe('');
+    });
+  });
+
   it('explains the activation requirements when the backend refuses it', () => {
     facade.setCohort({
       ...cohort,
@@ -920,6 +989,17 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(copy()).toContain('sin uso de IA');
+  });
+
+  it('names the cohort, not its subject, in the activation question', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    component.openConfirmation();
+    fixture.detectChanges();
+
+    const question = [...document.querySelectorAll('generic-modal .modal-message')].find(node =>
+      node.textContent?.includes('para activar'),
+    );
+    expect(question?.querySelector('strong')?.textContent?.trim()).toBe('Comisión 1');
   });
 
   it('lists the calibration as a requirement only when the cohort uses AI', () => {

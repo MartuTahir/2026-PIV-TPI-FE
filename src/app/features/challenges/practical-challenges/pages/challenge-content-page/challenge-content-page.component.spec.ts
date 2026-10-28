@@ -74,6 +74,14 @@ describe('ChallengeContentPageComponent', () => {
     templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
+  const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+  const expectSynced = (
+    files: readonly { path: string; content: string }[],
+    deleted: readonly string[] = [],
+  ): void => {
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(files, deleted, SETUP_COMMIT_MESSAGE);
+  };
+
   const readyChallenge = {
     id: 'challenge-1',
     title: 'Suma',
@@ -765,7 +773,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.canLeave('/challenges')).toBe(true);
   });
 
-  it('saves an edited statement with the content, before the files', () => {
+  it('keeps an isolated statement edit as a PATCH without an artificial file commit', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
@@ -773,23 +781,42 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
-    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
-      serviceStub.syncTemplate.mock.invocationCallOrder[0],
-    );
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(serviceStub.challenge.reload).toHaveBeenCalled();
     expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
     expect(fixture.componentInstance.contentSaved()).toBe(true);
   });
 
-  it('does not resend a statement that did not change', () => {
+  it('saves a changed file with the authorized generic commit message after the statement', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onStatementChange('Nueva consigna');
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' }],
+      [],
+      SETUP_COMMIT_MESSAGE,
+    );
+    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
+      serviceStub.syncTemplate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not resend a statement or commit files that did not change', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
   });
 
   it('stops the save with an inline error while the statement is empty', () => {
@@ -967,13 +994,17 @@ describe('ChallengeContentPageComponent', () => {
       'src/main/java/ar/edu/utn/Main.java',
     );
 
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [
         { path: 'README.md', content: '# Readme' },
         { path: 'pom.xml', content: '<project />' },
-        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
         {
           path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
           content: 'class HiddenTest {}',
@@ -1192,7 +1223,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.removeFile('src/test/java/ar/edu/utn/visible/case-1.java');
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }],
       ['src/test/java/ar/edu/utn/visible/case-1.java'],
     );
@@ -1329,6 +1360,10 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1342,6 +1377,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1363,6 +1402,10 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1381,6 +1424,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1914,6 +1961,10 @@ describe('ChallengeContentPageComponent', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1928,6 +1979,10 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1949,6 +2004,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1960,6 +2019,10 @@ describe('ChallengeContentPageComponent', () => {
   it('keeps the challenge catalog as the return destination when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
