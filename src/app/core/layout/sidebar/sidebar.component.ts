@@ -45,7 +45,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
         <app-organization-brand class="brand" [homePath]="homePath()" />
       } @else {
         <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
-          {{ brandName() || 'TUP' }}
+          {{ brandName() || ('organization.platform.navigation.brand' | t) }}
         </a>
       }
 

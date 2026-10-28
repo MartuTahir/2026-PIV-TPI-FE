@@ -132,7 +132,7 @@ describe('SidebarComponent', () => {
       const textBrandLink = host().querySelector('a.brand');
       expect(textBrandLink).not.toBeNull();
       expect(textBrandLink?.getAttribute('href')).toBe('/admin');
-      expect(textBrandLink?.textContent?.trim()).toBe('TUP');
+      expect(textBrandLink?.textContent?.trim()).toBe('Plataforma');
     });
   });
 
