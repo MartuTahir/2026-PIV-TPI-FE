@@ -18,14 +18,19 @@ import { TPipe } from '../../i18n';
     <a
       class="brand-link"
       [routerLink]="homePath()"
-      [attr.aria-label]="customBrand() ? brandText() : ('navbar.home' | t)"
+      [attr.aria-label]="
+        customBrand()
+          ? brandText() || ('organization.platform.navigation.brand' | t)
+          : ('navbar.home' | t)
+      "
     >
       @if (logoUrl(); as logo) {
         <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
       }
       @if (showText()) {
-        <!-- TUP is the fallback when the configured organization has no display name. -->
-        <span class="brand-text" [class.has-logo]="logoUrl()">{{ brandText() }}</span>
+        <span class="brand-text" [class.has-logo]="logoUrl()">
+          {{ brandText() || ('organization.platform.navigation.brand' | t) }}
+        </span>
       }
     </a>
   `,
@@ -36,7 +41,7 @@ export class OrganizationBrandComponent {
   readonly homePath = input('/dashboard');
   /** Organization-scoped branding takes precedence over the system-wide logo. */
   readonly customBrand = input(false);
-  readonly organizationName = input('TUP');
+  readonly organizationName = input('');
   readonly organizationLogoUrl = input<string | null>(null);
 
   private readonly settings = inject(SystemSettingsService);
@@ -56,7 +61,7 @@ export class OrganizationBrandComponent {
   protected readonly showText = computed(() => this.customBrand() || !this.logoUrl());
 
   protected readonly brandText = computed(() =>
-    this.customBrand() ? this.organizationName() || 'TUP' : 'TUP',
+    this.customBrand() ? this.organizationName().trim() : '',
   );
 
   protected onLogoError(): void {
