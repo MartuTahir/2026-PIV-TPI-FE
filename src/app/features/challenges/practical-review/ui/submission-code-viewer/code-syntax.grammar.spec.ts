@@ -57,6 +57,17 @@ describe('highlightRows with a grammar that loads in the background', () => {
     });
 
     try {
+      // Load the grammar modules before polling so the lazy Monaco contribution resolves from
+      // cache instead of racing the full-suite bundle load.
+      const { default: monaco } =
+        await import('../../../practical-challenges/ui/monaco/monaco-setup');
+      await Promise.all(
+        ['typescript', 'scss'].map(async languageId => {
+          const language = monaco.languages.getLanguages().find(item => item.id === languageId) as
+            { loader?: () => Promise<unknown> } | undefined;
+          await language?.loader?.();
+        }),
+      );
       const tokenize = await loadMonacoTokenizer();
       const sources = [
         {

@@ -77,31 +77,45 @@ describe('Chest models constants & pure helpers', () => {
   });
 
   describe('formatProbability', () => {
-    it('formats probabilities in Spanish locale (es-AR) by default', () => {
-      expect(formatProbability(25)).toBe('25%');
-      expect(formatProbability(12.5)).toBe('12,5%');
-      expect(formatProbability(0.01)).toBe('0,01%');
-      expect(formatProbability(100)).toBe('100%');
-      expect(formatProbability(0)).toBe('0%');
+    const NBSP = ' ';
+
+    it('formats probabilities in es-AR with a comma and a non-breaking space before the sign', () => {
+      expect(formatProbability(25, 'es-AR')).toBe(`25${NBSP}%`);
+      expect(formatProbability(12.5, 'es-AR')).toBe(`12,5${NBSP}%`);
+      expect(formatProbability(17.65, 'es-AR')).toBe(`17,65${NBSP}%`);
+      expect(formatProbability(0.01, 'es-AR')).toBe(`0,01${NBSP}%`);
+      expect(formatProbability(100, 'es-AR')).toBe(`100${NBSP}%`);
+      expect(formatProbability(0, 'es-AR')).toBe(`0${NBSP}%`);
     });
 
-    it('formats probabilities in specified locale', () => {
-      expect(formatProbability(12.5, 'en-US')).toBe('12.5%');
+    it('formats probabilities in pt-BR like es-AR', () => {
+      expect(formatProbability(17.65, 'pt-BR')).toBe(`17,65${NBSP}%`);
+    });
+
+    it('writes the English sign right after the number', () => {
+      expect(formatProbability(12.5, 'en')).toBe('12.5%');
       expect(formatProbability(0.01, 'en-US')).toBe('0.01%');
     });
 
+    it('rounds to at most two decimals', () => {
+      expect(formatProbability(33.333333, 'es-AR')).toBe(`33,33${NBSP}%`);
+      expect(formatProbability(66.666666, 'en')).toBe('66.67%');
+      expect(formatProbability(0.004, 'es-AR')).toBe(`0${NBSP}%`);
+    });
+
     it('parses numeric strings correctly', () => {
-      expect(formatProbability('25')).toBe('25%');
+      expect(formatProbability('25', 'es-AR')).toBe(`25${NBSP}%`);
       expect(formatProbability('12.50', 'en-US')).toBe('12.5%');
     });
 
-    it('returns empty string for null, undefined, empty string, NaN, or negative values', () => {
-      expect(formatProbability(null)).toBe('');
-      expect(formatProbability(undefined)).toBe('');
-      expect(formatProbability('')).toBe('');
-      expect(formatProbability('invalid')).toBe('');
-      expect(formatProbability(Number.NaN)).toBe('');
-      expect(formatProbability(-5)).toBe('');
+    it('returns empty string for null, undefined, empty string, NaN, infinite or negative values', () => {
+      expect(formatProbability(null, 'es-AR')).toBe('');
+      expect(formatProbability(undefined, 'es-AR')).toBe('');
+      expect(formatProbability('', 'es-AR')).toBe('');
+      expect(formatProbability('invalid', 'es-AR')).toBe('');
+      expect(formatProbability(Number.NaN, 'es-AR')).toBe('');
+      expect(formatProbability(Number.POSITIVE_INFINITY, 'es-AR')).toBe('');
+      expect(formatProbability(-5, 'es-AR')).toBe('');
     });
   });
 

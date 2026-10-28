@@ -239,6 +239,9 @@ describe('PracticalReviewPageComponent', () => {
     http.expectOne(REVIEW('a1')).flush(body);
     await answerList(rows);
     await tick();
+    const firstRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (firstRow) fixture.componentInstance.syncSelectedCriterion(firstRow.id);
+    await tick();
   };
 
   afterEach(() => {
@@ -585,6 +588,23 @@ describe('PracticalReviewPageComponent', () => {
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
   });
 
+  it('opens Delivery review when the compact result card is activated', async () => {
+    await openReady();
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({});
+    http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
+    await tick();
+
+    expect(fixture.componentInstance.activeTab()).toBe('review');
+    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+  });
+
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review());
@@ -752,7 +772,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
+    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(3);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -783,7 +805,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -2116,6 +2138,9 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     // A new result brings its own history and progress reads.
     await answerList([listRow('a1', 1, 4), listRow('a2', 2, 9)]);
+    const secondAttemptRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (secondAttemptRow) fixture.componentInstance.syncSelectedCriterion(secondAttemptRow.id);
+    await tick();
 
     http
       .expectOne(PRACTICAL('a2', 'submission'))
@@ -2127,6 +2152,9 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam.next(convertToParamMap({ attemptId: 'a1' }));
     await tick();
     expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
+    const firstAttemptRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (firstAttemptRow) fixture.componentInstance.syncSelectedCriterion(firstAttemptRow.id);
+    await tick();
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
@@ -2217,6 +2245,9 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.reloadCorrection();
       await tick();
       http.expectOne(REVIEW('a1')).flush(review());
+      await tick();
+      const correctedRow = fixture.componentInstance.breakdown()?.rows[0];
+      if (correctedRow) fixture.componentInstance.syncSelectedCriterion(correctedRow.id);
       await tick();
       expect(text()).not.toContain('practicalReview.technical.failed');
       expect(text()).toContain('practicalReview.resultBreakdown.found');

@@ -20,8 +20,9 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
-import { ChestRarity, ChestStatus } from '../../data-access/chest.models';
+import { ChestRarity, ChestStatus, formatProbability } from '../../data-access/chest.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { chestWarningText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
@@ -109,6 +110,12 @@ export class ChestDetailManagePageComponent {
       : null;
   });
 
+  /** Warnings in the professor's own words, naming the prize that causes each one. */
+  protected readonly warningTexts = computed(() => {
+    const chest = this.chest();
+    return chest ? chest.warnings.map(w => chestWarningText(w, chest.prizes, this.i18n)) : [];
+  });
+
   protected readonly pageTitle = computed(
     () => this.chest()?.name ?? this.i18n.t('marketplace.chests.manage.detail.titleFallback'),
   );
@@ -136,6 +143,10 @@ export class ChestDetailManagePageComponent {
 
   protected rarityTone(rarity: ChestRarity): Tone {
     return chestRarityTone(rarity);
+  }
+
+  protected probabilityText(probability: number): string {
+    return formatProbability(probability, this.i18n.locale());
   }
 
   protected rarityLabel(rarity: ChestRarity): string {

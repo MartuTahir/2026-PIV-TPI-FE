@@ -46,6 +46,7 @@ import {
   ChestPrizeBlock,
   savedChestPrizeBlock,
 } from '../../data-access/chest-prize-offers';
+import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 
 /** Form model for one prize entry during editing. */
@@ -274,6 +275,24 @@ export class ChestFormComponent {
     return errors;
   });
 
+  /**
+   * Server warnings in the professor's own words. A prize position is its index in the form
+   * list, as in the request; its name comes from the offer, or from the saved chest.
+   */
+  protected readonly warningTexts = computed(() => {
+    const offers = this.availableOffers();
+    const saved = this.initialChest()?.prizes ?? [];
+    const prizes: ChestWarningPrize[] = this.prizes().map((p, position) => ({
+      position,
+      rarity: p.rarity,
+      name:
+        offers.find(o => o.id === p.sourceOfferId)?.name ??
+        saved.find(s => s.sourceOfferId === p.sourceOfferId)?.name ??
+        '',
+    }));
+    return this.serverWarnings().map(w => chestWarningText(w, prizes, this.i18n));
+  });
+
   // Expose String to template
   protected readonly String = String;
 
@@ -319,6 +338,7 @@ export class ChestFormComponent {
   // Calculate live prize probabilities
   protected readonly prizeProbabilities = computed<Record<number, string>>(() => {
     const list = this.prizes();
+    const locale = this.i18n.locale();
     const weights: ChestRarityWeights = {
       common: Math.max(0, this.weightCommon() || 0),
       rare: Math.max(0, this.weightRare() || 0),
@@ -344,7 +364,7 @@ export class ChestFormComponent {
     const result: Record<number, string> = {};
     if (activeWeight === 0) {
       for (const p of list) {
-        result[p.id] = formatProbability(0);
+        result[p.id] = formatProbability(0, locale);
       }
       return result;
     }
@@ -365,7 +385,7 @@ export class ChestFormComponent {
 
       const count = counts[p.rarity];
       const prob = count > 0 ? (rarityWeight / activeWeight / count) * 100 : 0;
-      result[p.id] = formatProbability(prob);
+      result[p.id] = formatProbability(prob, locale);
     }
 
     return result;
