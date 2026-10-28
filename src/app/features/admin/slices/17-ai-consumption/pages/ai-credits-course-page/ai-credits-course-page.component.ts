@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,6 +27,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSectionCard,
+  GenericSkeleton,
   GenericStat,
   GenericTable,
   GenericTableCell,
@@ -44,7 +45,10 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import {
   creditRangeIsValid,
   formatCreditDecimal,
+  hasCreditFraction,
+  hasCreditValue,
 } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import type { CreditAmount } from '../../../../../../shared/ai-credits/data-access/ai-credit.models';
 
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -142,6 +146,7 @@ interface FeatureRow extends GenericTableRow {
     GenericEmptyState,
     GenericInput,
     GenericSectionCard,
+    GenericSkeleton,
     GenericStat,
     GenericTable,
     GenericTableCell,
@@ -259,6 +264,36 @@ export class AiCreditsCoursePageComponent {
   readonly budgetNegative = computed(
     () => this.budgetReady() && (this.budgetPool()?.available.exactCredits ?? '').startsWith('-'),
   );
+  /** Configured on purpose at zero: unlike "no budget", the course has one, with nothing to share. */
+  readonly budgetZero = computed(() => {
+    const pool = this.budgetPool();
+    return this.budgetReady() && !!pool?.configured && !hasCreditValue(pool.total.exactCredits);
+  });
+  /** The pool as the service sent it; the available amount may be negative and is never rebuilt. */
+  readonly budgetPoolDetail = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const pool = this.budgetPool();
+    if (!pool) return [];
+    const locale = this.i18n.locale();
+    const key = (name: string): string =>
+      this.i18n.t(`admin.aiConsumption.credits.budget.pool.${name}`);
+    const amount = (value: CreditAmount): string => {
+      const shown = formatCreditDecimal(value.credits, locale);
+      return hasCreditFraction(value.exactCredits)
+        ? this.i18n.t('admin.aiConsumption.credits.budget.pool.exact', {
+            value: shown,
+            exact: formatCreditDecimal(value.exactCredits, locale),
+          })
+        : shown;
+    };
+    return [
+      { label: key('allocated'), value: amount(pool.allocated) },
+      { label: key('committed'), value: amount(pool.committedOutsideAllocations) },
+      { label: key('available'), value: amount(pool.available) },
+      { label: key('version'), value: String(pool.version) },
+      { label: key('asOf'), value: formatDate(pool.asOf, 'medium', locale, 'UTC') },
+    ];
+  });
   readonly budgetConfirmation = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
     const change = this.budgetChange();

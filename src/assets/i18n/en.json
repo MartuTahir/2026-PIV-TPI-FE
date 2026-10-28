@@ -9615,6 +9615,16 @@
           "notConfiguredNote": "This course has no budget yet.",
           "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
           "amountPlaceholder": "e.g. 10.00",
+          "zero": "The budget is 0: there are no credits to distribute.",
+          "pool": {
+            "title": "Pool detail",
+            "allocated": "Allocated to students",
+            "committed": "Commitments outside allocations",
+            "available": "Pool available",
+            "version": "Budget version",
+            "asOf": "Checked",
+            "exact": "{{ value }} (exact: {{ exact }})"
+          },
           "negative": "The course budget balance is negative.",
           "courseUnavailable": "Wait for the course name to load before changing its budget.",
           "saved": "Budget updated.",

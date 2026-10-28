@@ -62,7 +62,15 @@
         [attr.aria-busy]="budgetLoading() || budgetBusy()"
       >
         <div class="block">
-          @if (budgetLoading()) {
+          @if (budgetLoading() && !budgetReady() && !budgetProblem()) {
+            <span class="tpi-sr-only" role="status">
+              {{ 'admin.aiConsumption.credits.budget.loading' | t }}
+            </span>
+            <div class="stats" aria-hidden="true">
+              <generic-skeleton variant="card" />
+              <generic-skeleton variant="card" />
+            </div>
+          } @else if (budgetLoading()) {
             <p class="meta" role="status">{{ 'admin.aiConsumption.credits.budget.loading' | t }}</p>
           }
           @if (budgetProblem()) {
@@ -108,6 +116,18 @@
                   [value]="budgetDistributable()"
                 />
               </div>
+              @if (budgetZero()) {
+                <generic-callout
+                  tone="info"
+                  [title]="'admin.aiConsumption.credits.budget.zero' | t"
+                />
+              }
+              <generic-disclosure
+                [flush]="true"
+                [title]="'admin.aiConsumption.credits.budget.pool.title' | t"
+              >
+                <generic-data-list [items]="budgetPoolDetail()" [columns]="2" />
+              </generic-disclosure>
               @if (budgetNegative()) {
                 <generic-callout
                   tone="warning"

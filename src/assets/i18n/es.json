@@ -9615,6 +9615,16 @@
           "notConfiguredNote": "Este curso todavía no tiene presupuesto.",
           "totalHint": "Es el total del curso, no se suma al actual. 1 USD = 100.000 créditos.",
           "amountPlaceholder": "Ej.: 10,00",
+          "zero": "El presupuesto es 0: no hay créditos para distribuir.",
+          "pool": {
+            "title": "Detalle de la bolsa",
+            "allocated": "Asignado a alumnos",
+            "committed": "Compromisos fuera de asignaciones",
+            "available": "Disponible de la bolsa",
+            "version": "Versión del presupuesto",
+            "asOf": "Consultado",
+            "exact": "{{ value }} (exacto: {{ exact }})"
+          },
           "negative": "El saldo del presupuesto es negativo.",
           "courseUnavailable": "Esperá a que se cargue el nombre del curso para modificar su presupuesto.",
           "saved": "Presupuesto actualizado.",

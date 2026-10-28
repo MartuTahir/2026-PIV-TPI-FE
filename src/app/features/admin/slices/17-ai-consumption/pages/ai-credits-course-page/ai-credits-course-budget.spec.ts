@@ -41,15 +41,18 @@ describe('ADMIN course budget workflow', () => {
     await fixture.whenStable();
     step();
   }
-  function reads(total = '10.0000', version = 1, course = COURSE): void {
+  function reads(
+    total = '10.0000',
+    version = 1,
+    course = COURSE,
+    pool: object = poolFixture(course, version),
+  ): void {
     http
       .expectOne(`/api/llm/courses/${course}/ai-budget`)
       .flush(budgetFixture(course, total, version));
-    http
-      .expectOne(`/api/llm/courses/${course}/ai-budget/credits`)
-      .flush(poolFixture(course, version));
+    http.expectOne(`/api/llm/courses/${course}/ai-budget/credits`).flush(pool);
   }
-  async function setup(total = '10.0000', version = 1): Promise<void> {
+  async function setup(total = '10.0000', version = 1, pool?: object): Promise<void> {
     allowed.set(true);
     toast.success.mockClear();
     toast.info.mockClear();
@@ -93,7 +96,10 @@ describe('ADMIN course budget workflow', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AiCreditsCoursePageComponent);
     step();
-    reads(total, version);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-skeleton').length,
+    ).toBeGreaterThan(0);
+    reads(total, version, COURSE, pool);
     http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
   }
@@ -124,6 +130,55 @@ describe('ADMIN course budget workflow', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-admin-credit-token-usage'),
     ).toBeNull();
     expect(text()).not.toContain('admin.aiConsumption.credits.period.title');
+  });
+
+  it('shows the pool detail as sent: fractions with their exact value and a negative available', async () => {
+    await setup('10.0000', 3, {
+      ...poolFixture(COURSE, 3),
+      allocated: { credits: '300000', exact_credits: '300000.500' },
+      available: { credits: '-1', exact_credits: '-1.000' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('generic-skeleton')).toHaveLength(0);
+    expect(host.querySelector('generic-disclosure generic-data-list')).not.toBeNull();
+    expect(
+      page()
+        .budgetPoolDetail()
+        .map(item => item.value),
+    ).toEqual([
+      'admin.aiConsumption.credits.budget.pool.exact',
+      '100.000',
+      '-1',
+      '3',
+      expect.stringContaining('2026'),
+    ]);
+    expect(page().budgetNegative()).toBe(true);
+    expect(page().budgetZero()).toBe(false);
+  });
+
+  it('tells a budget configured at zero apart from a course without budget', async () => {
+    const zero = { credits: '0', exact_credits: '0.000' };
+    await setup('0.0000', 2, {
+      ...poolFixture(COURSE, 2),
+      total: zero,
+      allocated: zero,
+      committed_outside_allocations: zero,
+      available: zero,
+      distributable_credits: '0',
+    });
+    expect(page().budgetZero()).toBe(true);
+    expect(text()).toContain('admin.aiConsumption.credits.budget.zero');
+    expect(text()).not.toContain('admin.aiConsumption.credits.budget.notConfigured');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
+  });
+
+  it('offers to configure a course without budget from its empty state, with no zero notice', async () => {
+    await setup('0.0000', 0);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(page().budgetZero()).toBe(false);
+    expect(host.querySelector('generic-empty-state [data-budget-action]')).not.toBeNull();
+    expect(text()).not.toContain('admin.aiConsumption.credits.budget.zero');
+    expect(host.querySelector('generic-disclosure generic-data-list')).toBeNull();
   });
 
   it('titles the first budget confirmation as configuration', async () => {
