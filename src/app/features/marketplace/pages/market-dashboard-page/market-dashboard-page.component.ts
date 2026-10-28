@@ -1,5 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { GenericButton, GenericCard, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import { RouterLink } from '@angular/router';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { TPipe } from '../../../../core/i18n';
@@ -17,9 +24,11 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   imports: [
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericSkeleton,
+    RouterLink,
     MarketResourcesBarComponent,
     CatalogPageComponent,
     MarketHeaderComponent,
@@ -61,14 +70,33 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           }
         </section>
       }
-      <div class="dashboard">
-        <generic-card class="shop-widget" padding="md">
-          <app-catalog-page
-            [courseId]="courseId()"
-            [showcase]="true"
-            (resourcesChanged)="retryResources()"
-          />
-        </generic-card>
+      <div class="dashboard" [class.no-shop]="!showInventory() && !canManageCatalog()">
+        @if (showInventory()) {
+          <generic-card class="shop-widget" padding="md">
+            <app-catalog-page
+              [courseId]="courseId()"
+              [showcase]="true"
+              (resourcesChanged)="retryResources()"
+            />
+          </generic-card>
+        } @else if (canManageCatalog()) {
+          <generic-card class="shop-widget manage-widget" padding="md">
+            <generic-empty-state
+              [title]="'marketplace.manage.heading' | t"
+              [description]="'marketplace.manage.subtitle' | t"
+            >
+              <a
+                genericButton
+                action
+                variant="gold"
+                size="sm"
+                [routerLink]="['/marketplace/manage', courseId()]"
+              >
+                {{ 'marketplace.misc.vitrina.manage' | t }}
+              </a>
+            </generic-empty-state>
+          </generic-card>
+        }
 
         <app-market-section-card
           icon="clock"
@@ -102,6 +130,7 @@ export class MarketDashboardPageComponent {
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
+  readonly canManageCatalog = this.context.canManageCatalog;
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));

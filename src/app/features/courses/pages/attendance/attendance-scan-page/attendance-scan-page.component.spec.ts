@@ -52,7 +52,13 @@ describe('AttendanceScanPageComponent', () => {
           provide: AttendanceService,
           useValue: { claim: claimCall, currentClaim, confirm: confirmCall },
         },
-        { provide: TokenStoreService, useValue: { isAuthenticated: signal(isAuthenticated) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: signal(isAuthenticated),
+            organizationSlug: signal<string | null>(null),
+          },
+        },
         {
           provide: AuthService,
           useValue: {
@@ -69,7 +75,7 @@ describe('AttendanceScanPageComponent', () => {
       ],
     }).compileComponents();
     router = TestBed.inject(Router);
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(AttendanceScanPageComponent);
     fixture.detectChanges();
   }
@@ -116,10 +122,22 @@ describe('AttendanceScanPageComponent', () => {
     expect(text()).toContain('Iniciar sesión');
     button('Iniciar sesión').click();
 
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], {
-      queryParams: { returnUrl: '/attendance/scan' },
-    });
+    // The legacy organization-less QR opens the default organization's login, never the platform's.
+    expect(vi.mocked(router.navigateByUrl).mock.calls[0]?.[0].toString()).toBe(
+      '/o/tup/login?returnUrl=%2Fo%2Ftup%2Fattendance%2Fscan',
+    );
     expect(currentClaim).not.toHaveBeenCalled();
+  });
+
+  it('sends a student scanning an organization QR to that organization login', async () => {
+    await open('#c=class-1&t=abc123', false);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/utn/attendance/scan');
+
+    button('Iniciar sesión').click();
+
+    expect(vi.mocked(router.navigateByUrl).mock.calls[0]?.[0].toString()).toBe(
+      '/o/utn/login?returnUrl=%2Fo%2Futn%2Fattendance%2Fscan',
+    );
   });
 
   it('shows the confirmation straight away when coming back from the login', async () => {

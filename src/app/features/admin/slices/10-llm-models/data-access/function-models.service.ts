@@ -76,7 +76,7 @@ export class FunctionModelsService {
    */
   tutorResource(when: () => boolean): HttpResourceRef<TutorChain | undefined> {
     return this.http.resource<TutorChain>(() =>
-      when() ? `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates` : undefined,
+      when() ? { url: `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates`, context: quiet() } : undefined,
     );
   }
 
