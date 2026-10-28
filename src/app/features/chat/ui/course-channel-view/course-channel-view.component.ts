@@ -710,14 +710,14 @@ let nextMentionListId = 0;
       align-items: end;
     }
 
-    /* When the poll composer is open it takes the full height; the feed and text input hide. */
-    .channel--polling .channel__feed,
-    .channel--polling .channel__agent-status,
-    .channel--polling .channel__composer {
+    /* In the floating panel: poll composer takes the full height; feed and text input hide. */
+    :host-context(.panel-conversation) .channel--polling .channel__feed,
+    :host-context(.panel-conversation) .channel--polling .channel__agent-status,
+    :host-context(.panel-conversation) .channel--polling .channel__composer {
       display: none;
     }
 
-    .channel--polling app-chat-poll-composer {
+    :host-context(.panel-conversation) .channel--polling app-chat-poll-composer {
       flex: 1 1 auto;
     }
 
