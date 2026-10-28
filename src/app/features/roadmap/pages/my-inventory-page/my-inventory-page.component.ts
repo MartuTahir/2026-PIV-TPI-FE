@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -47,7 +47,7 @@ import { EconomyInventoryComponent } from '../../../accounting/ui/economy-invent
     RouterLink,
     GenericButtonStyle,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     AccountingLoadErrorComponent,
     EconomyInventoryComponent,
     TPipe,

@@ -30,7 +30,8 @@
     (selectionChange)="saveEquipment($event)"
   />
 } @else {
-  <div class="loading" aria-busy="true">
-    <generic-spinner size="lg" [label]="'inventoryRm.loading' | t" />
+  <div class="loading" role="status" aria-busy="true" [attr.aria-label]="'inventoryRm.loading' | t">
+    <generic-skeleton variant="card" />
+    <generic-skeleton variant="card" />
   </div>
 }

@@ -194,7 +194,7 @@ describe('MyInventoryPageComponent', () => {
     expect(backpackOf(fixture)).toBeUndefined();
   });
 
-  it('shows a spinner, announced as busy, while the accounting is not read yet', () => {
+  it('shows a skeleton, announced as busy, while the accounting is not read yet', () => {
     loaded.set(undefined);
     const fixture = render();
     expect(fixture.debugElement.query(By.css('.loading[aria-busy="true"]'))).not.toBeNull();
