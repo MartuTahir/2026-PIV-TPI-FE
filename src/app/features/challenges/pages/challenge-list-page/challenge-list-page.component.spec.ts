@@ -11,6 +11,7 @@ import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -28,6 +29,9 @@ import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
+
+/** Success announces through toasts; the spec asserts them instead of the callout DOM. */
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
 
 const createdChallenge: Challenge = {
   id: 'challenge-1',
@@ -90,6 +94,7 @@ describe('ChallengeListPageComponent', () => {
     readVersionIdFn = undefined;
     reload.mockClear();
     navigate.mockClear();
+    toast.success.mockClear();
     versionsReload.mockClear();
     publish.mockReset();
     withdraw.mockReset();
@@ -155,6 +160,7 @@ describe('ChallengeListPageComponent', () => {
         },
         provideSpanishI18n(),
         { provide: AuthService, useValue: { currentUser: signal({ id: 'professor-1' }) } },
+        { provide: ToastService, useValue: toast },
         { provide: Router, useValue: { navigate } },
         {
           provide: ActivatedRoute,
@@ -1123,7 +1129,9 @@ describe('ChallengeListPageComponent', () => {
         expect.anything(),
       );
       expect(value()?.content[0].status).toBe('PUBLISHED');
-      expect(page.publishFeedback()?.tone).toBe('success');
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se publicó correctamente.');
+      expect(page.publishFeedback()).toBeNull();
       expect(reload).toHaveBeenCalledTimes(1);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -1279,10 +1287,11 @@ describe('ChallengeListPageComponent', () => {
       page.onChallengeDeleted();
 
       expect(page.archivingChallengeId()).toBeNull();
-      expect(page.archiveFeedback()).toEqual({
-        tone: 'success',
-        message: '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
-      });
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith(
+        '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
+      );
+      expect(page.archiveFeedback()).toBeNull();
     });
 
     it('does not open a second archive confirmation while one archive is running', () => {
@@ -1326,11 +1335,11 @@ describe('ChallengeListPageComponent', () => {
 
       expect(publish).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()).toEqual({
-        tone: 'success',
-        key: 'teacherCatalog.sharing.shared',
-        title: 'Challenge',
-      });
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith(
+        '«Challenge» quedó publicado en el catálogo compartido.',
+      );
+      expect(page.sharingFeedback()).toBeNull();
       expect(page.sharingBusyId()).toBeNull();
     });
 
@@ -1341,7 +1350,8 @@ describe('ChallengeListPageComponent', () => {
 
       expect(withdraw).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.withdrawn');
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
+      expect(page.sharingFeedback()).toBeNull();
     });
 
     it('explains a 409 as content that cannot be shared and keeps the catalog', () => {
@@ -1452,15 +1462,16 @@ describe('ChallengeListPageComponent', () => {
       expect(withdraw).not.toHaveBeenCalled();
     });
 
-    it('announces the outcome above the catalog', async () => {
+    it('announces the outcome as a toast', async () => {
       withdraw.mockReturnValue(of(undefined));
       const fixture = TestBed.createComponent(ChallengeListPageComponent);
       fixture.componentInstance.onUnshare(theoretical);
       await fixture.whenStable();
 
-      const status = (fixture.nativeElement as HTMLElement).querySelector('.sharing-feedback');
-      expect(status?.getAttribute('role')).toBe('status');
-      expect(status?.textContent).toContain('se retiró del catálogo compartido');
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
+      // The live region above the catalog stays, now without a success message in it.
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.sharing-feedback')?.textContent?.trim()).toBe('');
     });
   });
 
@@ -1595,7 +1606,8 @@ describe('ChallengeListPageComponent', () => {
 
     expect(page.selectedChallengeId()).toBeNull();
     expect(page.selectedChallenge()).toBeNull();
-    expect(page.publishFeedback()?.tone).toBe('success');
+    expect(toast.success).toHaveBeenCalledWith('«Challenge» se publicó correctamente.');
+    expect(page.publishFeedback()).toBeNull();
   });
 
   it('exposes the panel relationship on the row trigger and returns focus on close', async () => {
