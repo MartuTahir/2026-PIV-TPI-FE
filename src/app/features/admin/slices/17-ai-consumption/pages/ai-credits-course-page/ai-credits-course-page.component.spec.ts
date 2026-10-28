@@ -113,7 +113,7 @@ describe('AiCreditsCoursePageComponent', () => {
     const page = fixture.componentInstance;
     expect(text()).toContain('admin.aiConsumption.credits.course.accounts');
     expect(text()).toContain('42.000');
-    expect(page.foldAmounts()).toBe(false);
+    expect(page.balanceIsZero()).toBe(false);
     expect(page.noAccounts()).toBe(false);
     // The pending attempt is a quality warning visible while the breakdown is closed.
     expect(page.qualityWarnings()).toEqual([{ key: 'pending', count: 1 }]);
@@ -129,7 +129,7 @@ describe('AiCreditsCoursePageComponent', () => {
     http.expectNone(POLICY_URL);
   });
 
-  it('folds the balance only when every amount is zero and says when there are no accounts', async () => {
+  it('shows only the empty state when no accounts or financial amounts are recorded', async () => {
     setup({ course: COURSE });
     expectOne(SUMMARY_URL).flush({
       ...course,
@@ -140,9 +140,46 @@ describe('AiCreditsCoursePageComponent', () => {
       },
     });
     await settle();
-    expect(fixture.componentInstance.foldAmounts()).toBe(true);
+    expect(fixture.componentInstance.balanceIsZero()).toBe(true);
     expect(fixture.componentInstance.noAccounts()).toBe(true);
     expect(text()).toContain('admin.aiConsumption.credits.course.noAccountsTitle');
+    const section = (fixture.nativeElement as HTMLElement).querySelector(
+      '[aria-labelledby="ai-credits-balance-title"]',
+    )!;
+    expect(section.querySelector('app-admin-credit-amount')).toBeNull();
+    expect(section.querySelector('generic-disclosure')).toBeNull();
+  });
+
+  it('keeps zero balances directly visible when student accounts exist', async () => {
+    setup({ course: COURSE });
+    expectOne(SUMMARY_URL).flush({
+      ...course,
+      financial: {
+        ...course.financial,
+        balance: Object.fromEntries(Object.keys(course.financial.balance).map(key => [key, ZERO])),
+      },
+    });
+    await settle();
+    const section = (fixture.nativeElement as HTMLElement).querySelector(
+      '[aria-labelledby="ai-credits-balance-title"]',
+    )!;
+    expect(section.querySelectorAll('app-admin-credit-amount')).toHaveLength(5);
+    expect(section.querySelector('generic-disclosure')).toBeNull();
+    expect(text()).toContain('0,000');
+    expect(text()).not.toContain('admin.aiConsumption.credits.course.noAccountsTitle');
+  });
+
+  it('does not hide reported financial amounts when the account count is zero', async () => {
+    setup({ course: COURSE });
+    expectOne(SUMMARY_URL).flush({
+      ...course,
+      financial: { ...course.financial, student_accounts: 0 },
+    });
+    await settle();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-admin-credit-amount'),
+    ).toHaveLength(5);
+    expect(text()).toContain('42.000,000');
   });
 
   it('warns about a required amount that came as null and never shows it as zero', async () => {
@@ -230,6 +267,12 @@ describe('AiCreditsCoursePageComponent', () => {
     expectOne(POLICY_URL).flush(policy);
     await settle();
     expect(text()).toContain('exact_credits = usd * 100000');
+    expect(
+      fixture.componentInstance
+        .policyItems(fixture.componentInstance.policyData()!)
+        .map(item => item.label),
+    ).not.toContain('admin.aiConsumption.credits.policy.roundingOf.amounts');
+    expect(text()).not.toContain('admin.aiConsumption.credits.policy.roundingOf');
   });
 
   it('ignores the student of an old link and drops it from the URL', async () => {

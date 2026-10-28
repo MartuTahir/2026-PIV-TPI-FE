@@ -14,8 +14,8 @@ import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 const T = 'admin.aiConsumption.credits.amount';
 
 /**
- * One amount of a credit account for the admin: the integer credits the service rounded, and in the
- * hint the exact credits and the USD, every digit as sent. Nothing is computed. A missing amount
+ * One amount of a credit account for the admin: the exact credits and the USD,
+ * every digit as sent. Nothing is computed. A missing amount
  * reads as "no data", never as zero. It uses the formatting of the shared credit base, with the
  * admin's own texts, so the screen does not depend on the student's dictionary.
  */
@@ -41,7 +41,7 @@ export class AdminCreditAmountComponent {
     this.i18n.lang();
     const amount = this.amount();
     return amount
-      ? formatCreditDecimal(amount.credits, this.i18n.locale(), this.direction())
+      ? formatCreditDecimal(amount.exactCredits, this.i18n.locale(), this.direction())
       : this.i18n.t(`${T}.unknown`);
   });
 
@@ -51,8 +51,7 @@ export class AdminCreditAmountComponent {
     if (!amount) {
       return this.i18n.t(`${T}.unknownHint`);
     }
-    return this.i18n.t(`${T}.exact`, {
-      value: formatCreditDecimal(amount.exactCredits, this.i18n.locale(), this.direction()),
+    return this.i18n.t(`${T}.usd`, {
       usd: creditUsdText(amount.usd, this.i18n.locale(), this.i18n.t(`${T}.unknown`)),
     });
   });

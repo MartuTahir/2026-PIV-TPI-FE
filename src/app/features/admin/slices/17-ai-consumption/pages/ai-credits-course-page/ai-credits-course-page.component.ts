@@ -379,8 +379,8 @@ export class AiCreditsCoursePageComponent {
   /** Whether no student of the course has an economic account yet. */
   readonly noAccounts = computed(() => this.summaryData()?.financial.studentAccounts === 0);
 
-  /** Whether the balance can be folded: only when every amount is exactly zero. */
-  readonly foldAmounts = computed(() => {
+  /** Unknown or missing amounts never count as a zero balance. */
+  readonly balanceIsZero = computed(() => {
     const summary = this.summaryData();
     return !!summary && creditBalanceIsZero(summary.financial.balance);
   });
@@ -798,7 +798,7 @@ export class AiCreditsCoursePageComponent {
 
   /**
    * The policy as label-value pairs: the conversion with the locale's grouping, the formula, the
-   * precision and what each kind of amount is rounded towards, in words.
+   * and precision. Rounding implementation details are not part of the admin UI.
    *
    * @param policy policy as the service sent it.
    * @returns the pairs to list.
@@ -817,9 +817,6 @@ export class AiCreditsCoursePageComponent {
       { label: t('version'), value: policy.version },
       { label: t('formula'), value: policy.formula, wide: true },
       { label: t('scale'), value: t('scaleValue', { scale: policy.exactScale }) },
-      { label: t('roundingOf.available'), value: t('roundingMode.' + policy.rounding.available) },
-      { label: t('roundingOf.amounts'), value: t('roundingMode.' + policy.rounding.amounts) },
-      { label: t('roundingOf.debt'), value: t('roundingMode.' + policy.rounding.debt) },
     ];
   }
 

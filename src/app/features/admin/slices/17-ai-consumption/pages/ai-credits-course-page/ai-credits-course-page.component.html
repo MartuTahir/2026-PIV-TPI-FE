@@ -244,6 +244,7 @@
             <generic-title [level]="2" id="ai-credits-balance-title">
               {{ 'admin.aiConsumption.credits.course.balanceTitle' | t }}
             </generic-title>
+            <p class="meta">{{ 'admin.aiConsumption.credits.course.balanceDescription' | t }}</p>
             <p class="meta">
               {{
                 'admin.aiConsumption.credits.course.accounts'
@@ -266,19 +267,7 @@
                 <p>{{ 'admin.aiConsumption.credits.course.noAccounts' | t }}</p>
               </generic-callout>
             }
-            @if (foldAmounts()) {
-              <!-- Only a balance whose amounts are all exactly zero is folded. -->
-              <generic-disclosure
-                [flush]="true"
-                [title]="'admin.aiConsumption.credits.summary.amountsTitle' | t"
-                [summary]="'admin.aiConsumption.credits.summary.amountsSummary' | t"
-              >
-                <ng-container [ngTemplateOutlet]="balanceStats" />
-              </generic-disclosure>
-            } @else {
-              <ng-container [ngTemplateOutlet]="balanceStats" />
-            }
-            <ng-template #balanceStats>
+            @if (!noAccounts() || !balanceIsZero()) {
               <div class="amounts">
                 <div class="title-row">
                   <span class="meta">
@@ -295,7 +284,7 @@
                   }
                 </div>
               </div>
-            </ng-template>
+            }
             @if (qualityWarnings().length > 0) {
               <generic-callout
                 tone="warning"

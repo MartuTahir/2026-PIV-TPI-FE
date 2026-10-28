@@ -9560,10 +9560,10 @@
           "picker": "Course",
           "emptyTitle": "Pick a course",
           "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Student credits",
-          "accounts": "Initialized student accounts: {{ count }}",
-          "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet.",
+          "balanceTitle": "Student Credits summary",
+          "accounts": "Credit accounts included: {{ count }}",
+          "noAccountsTitle": "No Credit accounts yet",
+          "noAccounts": "Once there are Credit accounts, their totals will appear here.",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
@@ -9574,7 +9574,8 @@
             "attempts": "Attempts",
             "tokens": "Tokens",
             "cost": "Physical cost"
-          }
+          },
+          "balanceDescription": "Combined totals of all student Credit accounts in the course."
         },
         "period": {
           "title": "Period",
@@ -9613,7 +9614,8 @@
         "amount": {
           "unknown": "No data",
           "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}"
+          "exact": "Exact: {{ value }} credits · {{ usd }}",
+          "usd": "Equivalent: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
