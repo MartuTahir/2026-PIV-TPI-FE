@@ -1,4 +1,19 @@
 {
+  "roadmap": {
+    "sectionNodes": {
+      "requirements": {
+        "label": "Requires",
+        "node": "Node: {{ name }}",
+        "section": "Section: {{ name }}"
+      },
+      "connections": {
+        "title": "Connections",
+        "requirements": "Requirements",
+        "dependents": "Dependents",
+        "none": "None"
+      }
+    }
+  },
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
@@ -31960,6 +31975,7 @@
   },
   "graphEditor": {
     "save": {
+      "nodePartial": "The node was created, but its requirement was not saved: {{ reason }}",
       "unsaved": "Save or discard rule changes before adding a requirement.",
       "refreshFailed": "The server accepted the change, but the map could not be refreshed. Retry the read.",
       "saving": "Saving the requirement…",

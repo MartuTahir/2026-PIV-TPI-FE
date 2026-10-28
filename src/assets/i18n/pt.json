@@ -1,4 +1,19 @@
 {
+  "roadmap": {
+    "sectionNodes": {
+      "requirements": {
+        "label": "Requer",
+        "node": "Nó: {{ name }}",
+        "section": "Seção: {{ name }}"
+      },
+      "connections": {
+        "title": "Conexões",
+        "requirements": "Requisitos",
+        "dependents": "Dependentes",
+        "none": "Nenhum"
+      }
+    }
+  },
   "termsAcceptance": {
     "loading": "Carregando os termos atuais…",
     "loadError": "Não foi possível carregar os termos atuais. Tente novamente em alguns segundos.",
@@ -31134,6 +31149,7 @@
   },
   "graphEditor": {
     "save": {
+      "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",
       "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
       "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",
       "saving": "Salvando o requisito…",

@@ -1499,6 +1499,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(5);
   });
 
+  it('shows saved typed node and section requirements and their dependents', () => {
+    const sections = store().sections();
+    const owner = sections.find(
+      section => section.activities.filter(isEditableActivity).length >= 2,
+    );
+    const other = sections.find(section => section.id !== owner?.id);
+    if (!owner || !other) throw new Error('the seed needs two sections and two nodes');
+    const [required, dependent] = owner.activities.filter(isEditableActivity);
+    dependent.rule = {
+      op: 'AND',
+      operands: [
+        { elementId: required.id, elementType: 'NODE' },
+        { elementId: other.id, elementType: 'SECTION' },
+      ],
+    };
+    const fixture = mount(owner.name);
+    const connections = fixture.componentInstance.savedConnections();
+    expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(required.name);
+    expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(other.name);
+    expect(connections.get(required.id)?.dependents).toContain(dependent.name);
+    expect(text(fixture)).toContain('Conexiones');
+  });
+
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
     /** A unit with three nodes or more, where the third one requires only the first one. */
     function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {

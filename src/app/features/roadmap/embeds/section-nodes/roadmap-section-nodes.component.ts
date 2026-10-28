@@ -29,6 +29,7 @@ import {
   GenericButtonStyle,
   GenericConfirmModal,
   GenericDropdown,
+  GenericDisclosure,
   GenericIcon,
   type GenericIconName,
   type GenericMenuItem,
@@ -82,7 +83,13 @@ import {
   withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, describeRuleTree, flatRule, isRuleGroup } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  describeRuleTree,
+  flatRule,
+  isRuleGroup,
+  ruleLeavesTyped,
+} from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
   prerequisiteOptionsForNewNode,
@@ -249,6 +256,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericButtonStyle,
     GenericConfirmModal,
     GenericDropdown,
+    GenericDisclosure,
     GenericIcon,
     GenericModal,
     GenericTitle,
@@ -907,6 +915,49 @@ export class RoadmapSectionNodesComponent {
       else prerequisites.set(connection.nodeDestinationId, [connection.nodeOriginId]);
     }
     return { activities, prerequisites };
+  });
+
+  /** Saved rules only: typed references distinguish a section from a node with the same id. */
+  readonly savedConnections = computed(() => {
+    this.i18n.lang();
+    const sections = withSubsections(this.store.sections());
+    const nodes = new Map(
+      sections.flatMap(section => section.activities.map(node => [node.id, node] as const)),
+    );
+    const units = new Map(sections.map(section => [section.id, section] as const));
+    const edges = connectionsWithoutBoundary(this.store.sections(), this.store.connections());
+    const result = new Map<string, { requirements: string[]; dependents: string[] }>();
+    const references = (node: Activity): { kind: 'node' | 'section'; id: string }[] =>
+      node.rule
+        ? ruleLeavesTyped(node.rule, 'node')
+        : edges
+            .filter(edge => edge.nodeDestinationId === node.id)
+            .map(edge => ({ kind: 'node' as const, id: edge.nodeOriginId }));
+    for (const row of this.rows()) {
+      if (row.kind !== 'node') continue;
+      const requirements = references(row.node).flatMap(ref => {
+        const entity = ref.kind === 'node' ? nodes.get(ref.id) : units.get(ref.id);
+        return entity
+          ? [this.i18n.t(`roadmap.sectionNodes.requirements.${ref.kind}`, { name: entity.name })]
+          : [];
+      });
+      const dependents: string[] = [];
+      for (const node of nodes.values()) {
+        if (references(node).some(ref => ref.kind === 'node' && ref.id === row.node.id))
+          dependents.push(node.name);
+      }
+      for (const section of sections) {
+        if (
+          section.rule &&
+          ruleLeavesTyped(section.rule, 'section').some(
+            ref => ref.kind === 'node' && ref.id === row.node.id,
+          )
+        )
+          dependents.push(section.name);
+      }
+      result.set(row.node.id, { requirements, dependents });
+    }
+    return result;
   });
 
   /** Prerequisites of the node in focus; null at rest, when nothing is highlighted. */
