@@ -179,7 +179,8 @@ describe('CourseMarketHeaderComponent', () => {
 
       const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
       expect(walletText()).toBe('1.240 monedas');
-      expect(wallet?.getAttribute('href')).toBe('/accounting');
+      // The wallet opens on this course, not on whichever one comes first.
+      expect(wallet?.getAttribute('href')).toBe('/accounting?course=c-1');
       expect(wallet?.querySelector('generic-item-icon')).not.toBeNull();
       expect(wallet?.querySelector('.reserved')).toBeNull();
       expect(tooltip().disabled()).toBe(true);

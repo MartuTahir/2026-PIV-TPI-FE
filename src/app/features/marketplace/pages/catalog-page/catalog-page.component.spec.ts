@@ -329,7 +329,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       coins(1240);
 
       expect(text('a.wallet')).toBe('1.240 monedas');
-      expect(element().querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
+      expect(element().querySelector('a.wallet')?.getAttribute('href')).toBe(
+        '/accounting?course=COURSE_PROG4_2026',
+      );
     });
 
     it('hides the wallet chip when the account of the course failed', () => {

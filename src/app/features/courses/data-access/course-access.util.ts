@@ -22,6 +22,29 @@ export function getCourseAccessTimestamps(): Record<string, number> {
 }
 
 /**
+ * The item whose cohort was accessed last, or `undefined` when none of them has an access.
+ * @param items candidates, usually the user's courses
+ * @param idOf cohort id of an item
+ * @param timestamps access times by cohort id; defaults to the stored ones
+ */
+export function lastAccessed<T>(
+  items: readonly T[],
+  idOf: (item: T) => string,
+  timestamps: Record<string, number> = getCourseAccessTimestamps(),
+): T | undefined {
+  let best: T | undefined;
+  let bestTime = 0;
+  for (const item of items) {
+    const time = timestamps[idOf(item)] ?? 0;
+    if (time > bestTime) {
+      best = item;
+      bestTime = time;
+    }
+  }
+  return best;
+}
+
+/**
  * Records an access to a course cohort by storing the current timestamp.
  */
 export function recordCourseAccess(cohortId: string): void {

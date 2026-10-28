@@ -22,6 +22,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { recordCourseAccess } from '../../data-access/course-access.util';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
@@ -301,6 +302,8 @@ export class CohortLayoutPageComponent {
       const id = this.cohortId() ?? this.courseId();
       if (id) {
         this.facade.loadCohort(id);
+        // Any way into the course counts, so pages without one (the wallet) can fall back to it.
+        recordCourseAccess(id);
       }
     });
 

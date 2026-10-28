@@ -75,7 +75,9 @@ describe('shared market header', () => {
       const { fixture, element } = await render(section);
       expect(element.querySelector('.wallet')?.textContent).toContain('75');
       expect(element.querySelector('.reserved')?.textContent).toContain('20');
-      expect(element.querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
+      expect(element.querySelector('a.wallet')?.getAttribute('href')).toBe(
+        '/accounting?course=c-1',
+      );
       expect(
         Array.from(element.querySelectorAll('nav.tpi-tabs a')).map(link =>
           link.getAttribute('href'),

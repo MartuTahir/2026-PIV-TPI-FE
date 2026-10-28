@@ -45,7 +45,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
             [disabled]="reserved() === 0"
             position="bottom"
           >
-            <a class="wallet" routerLink="/accounting">
+            <a class="wallet" routerLink="/accounting" [queryParams]="{ course: courseId() }">
               <span class="part">
                 <generic-item-icon kind="coin" [size]="20" />
                 @if (reserved() > 0) {

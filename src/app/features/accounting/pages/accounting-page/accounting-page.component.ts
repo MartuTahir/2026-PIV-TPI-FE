@@ -82,6 +82,7 @@ import {
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { lastAccessed } from '../../../courses/data-access/course-access.util';
 
 /**
  * Movements requested per page, the maximum both history endpoints accept (a larger size is a
@@ -330,10 +331,17 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
 
-  /** The course named by the URL, or the first one while none is named (or it disappeared). */
+  /**
+   * The course named by the URL; while none is named (or it disappeared), the one the student
+   * opened last, so the shell link does not jump to another course; else the first one.
+   */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
+    return (
+      courses.find(c => c.courseId === this.courseParam()) ??
+      lastAccessed(courses, c => c.courseId) ??
+      courses[0]
+    );
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
