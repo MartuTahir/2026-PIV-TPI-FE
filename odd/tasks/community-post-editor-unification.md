@@ -43,7 +43,7 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - [x] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
 - [x] T3 Edit mode in `post-editor` and `post-editor-page` (preload, locked forum, reason, dirty vs loaded post, `updatePost`, 409/422/403 mapping, success navigation back to the thread). Seam: editor spec + page spec.
 - [x] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
-- [ ] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
+- [x] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
 - [ ] T6 Stores: `removePost(id)` in feed and discovery stores. Seam: store specs (items, total).
 - [ ] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
 - [ ] T8 Verification: focused specs, `npm run check:fast`, community folder specs, i18n parity (es/en), `npm run verify` (known failures not ours: prettier on `admin.routes.spec.ts`, untracked docs plan; `dictionaries.spec` fails on develop because pt.json lacks ~502 keys).
@@ -86,3 +86,13 @@ arguments: [ 'post-1', +0, 1 ]` (19 failed); GREEN `Tests 56 passed (56)`.
   title `community.thread.edit.title`. RED routes spec: `AssertionError: expected true to be false` / `expected undefined to be
 defined` (2 failed, 2 passed). RED guard spec (routes file reverted): `NG04002: Cannot match any routes. URL Segment:
 'courses/cohort-1/community/posts/post-1/edit'`. GREEN: routes + guard specs `Tests 10 passed (10)`.
+- T5 (delegated writer 2). RED (new specs before touching the page): `AssertionError: expected "navigate" to be called with
+  arguments: [ [ '/courses', 'c-100', …(4) ] ]` and `AssertionError: expected <generic-input …(4)>…(1)</generic-input> to be null`
+  (2 failed, 173 passed). GREEN: thread spec `Tests 168 passed (168)` after deleting the post-only inline-edit specs and the two
+  post/answer cross-warning specs. The inline post form, its signals, `startEditPost`/`submitEditPost`/etc. are gone; `Edit` in
+  the menu navigates to `['/courses', cohortId, 'community', 'posts', postId, 'edit']`. `restorePostFocus` stays (moderation
+  cancel uses it) without the removed trigger fallback; `.inline-edit-form`, `.summary-list`, `.edit-actions-row` CSS stays
+  because answer editing shares it (no post-only CSS existed). i18n: removed `community.thread.edit.{titleLabel,titleHint,
+  tagsLabel,tagsHint}` and `errors.{titleRequired,titleLength,tagsCount}` (es+en; `git grep` found no use outside the spec fake
+  dictionary, cleaned too). Kept `contentLabel/contentRequired/contentLength/reasonLabel/reasonHint/save/saving/cancel/
+  summary.title/successPost`: answer edit or the editor still use them.

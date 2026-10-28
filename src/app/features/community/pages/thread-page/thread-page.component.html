@@ -60,22 +60,20 @@
             <div class="thread-header-content">
               <!-- Meta row above the title (user decision 2026-10-23): author · time, then the status. -->
               <div class="thread-meta-row">
-                @if (!isEditingPost()) {
-                  <app-community-author
-                    class="author-info"
-                    [name]="p.author.displayName"
-                    [avatarUrl]="p.author.avatarUrl"
-                    [showAvatar]="true"
-                  />
+                <app-community-author
+                  class="author-info"
+                  [name]="p.author.displayName"
+                  [avatarUrl]="p.author.avatarUrl"
+                  [showAvatar]="true"
+                />
 
-                  <span class="meta-dot" aria-hidden="true">·</span>
+                <span class="meta-dot" aria-hidden="true">·</span>
 
-                  <generic-tooltip [text]="p.createdAt | appDateTime">
-                    <time [attr.datetime]="p.createdAt" class="post-time">
-                      {{ p.createdAt | relativeTime }}
-                    </time>
-                  </generic-tooltip>
-                }
+                <generic-tooltip [text]="p.createdAt | appDateTime">
+                  <time [attr.datetime]="p.createdAt" class="post-time">
+                    {{ p.createdAt | relativeTime }}
+                  </time>
+                </generic-tooltip>
 
                 <div class="badges-row">
                   <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
@@ -98,12 +96,10 @@
                 </div>
               </div>
 
-              @if (!isEditingPost()) {
-                <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
-              }
+              <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
             </div>
 
-            @if (!p.isDeleted && !isEditingPost()) {
+            @if (!p.isDeleted) {
               <div class="thread-header-actions">
                 @if (canReport(p.authorUserId)) {
                   <app-community-report-button
@@ -141,7 +137,7 @@
             />
           }
 
-          @if (p.postType === 'CHALLENGE_RESOLUTION' && !p.isDeleted && !isEditingPost()) {
+          @if (p.postType === 'CHALLENGE_RESOLUTION' && !p.isDeleted) {
             <app-challenge-resolution-link
               class="resolution-challenge"
               [title]="resolutionChallengeTitle()"
@@ -154,115 +150,6 @@
             @if (p.isDeleted) {
               <div class="deleted-notice">
                 <em>{{ 'community.thread.deletedContent' | t }}</em>
-              </div>
-            } @else if (isEditingPost()) {
-              <div class="inline-edit-form">
-                @if (editPostSummary().length > 0) {
-                  <generic-callout
-                    tone="danger"
-                    density="compact"
-                    [title]="'community.thread.edit.summary.title' | t"
-                  >
-                    <ul class="summary-list">
-                      @for (msg of editPostSummary(); track msg) {
-                        <li>{{ msg }}</li>
-                      }
-                    </ul>
-                  </generic-callout>
-                }
-
-                <generic-input
-                  id="edit-post-title-input"
-                  name="title"
-                  [label]="'community.thread.edit.titleLabel' | t"
-                  [hint]="'community.thread.edit.titleHint' | t"
-                  [required]="true"
-                  [disabled]="isUpdatingPost()"
-                  [value]="editPostTitle()"
-                  [error]="
-                    editPostSubmitted() && editPostIssues().title
-                      ? (editPostIssues().title! | t)
-                      : ''
-                  "
-                  (valueChange)="editPostTitle.set($event)"
-                />
-
-                <generic-input
-                  name="tags"
-                  [label]="'community.thread.edit.tagsLabel' | t"
-                  [hint]="'community.thread.edit.tagsHint' | t"
-                  [required]="true"
-                  [disabled]="isUpdatingPost()"
-                  [value]="editPostTags()"
-                  [error]="
-                    editPostSubmitted() && editPostIssues().tags ? (editPostIssues().tags! | t) : ''
-                  "
-                  (valueChange)="editPostTags.set($event)"
-                />
-
-                @if (canEditPostBody()) {
-                  <generic-textarea
-                    [label]="'community.thread.edit.contentLabel' | t"
-                    [required]="true"
-                    [showCount]="true"
-                    [maxLength]="30000"
-                    [disabled]="isUpdatingPost()"
-                    [value]="editPostContent()"
-                    [error]="
-                      editPostSubmitted() && editPostIssues().content
-                        ? (editPostIssues().content! | t)
-                        : ''
-                    "
-                    (valueChange)="editPostContent.set($event)"
-                  />
-                }
-
-                @if (isPostReasonRequired()) {
-                  <generic-textarea
-                    [label]="'community.thread.edit.reasonLabel' | t"
-                    [hint]="'community.thread.edit.reasonHint' | t"
-                    [required]="true"
-                    [showCount]="true"
-                    [maxLength]="500"
-                    [disabled]="isUpdatingPost()"
-                    [value]="editPostReason()"
-                    [error]="
-                      editPostSubmitted() && editPostIssues().reason
-                        ? (editPostIssues().reason! | t)
-                        : ''
-                    "
-                    (valueChange)="editPostReason.set($event)"
-                  />
-                }
-
-                <div class="edit-actions-row">
-                  <button
-                    genericButton
-                    variant="primary"
-                    size="sm"
-                    type="button"
-                    [disabled]="isUpdatingPost()"
-                    (click)="submitEditPost()"
-                  >
-                    @if (isUpdatingPost()) {
-                      <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                      <span>{{ 'community.thread.edit.saving' | t }}</span>
-                    } @else {
-                      <span>{{ 'community.thread.edit.save' | t }}</span>
-                    }
-                  </button>
-
-                  <button
-                    genericButton
-                    variant="secondary"
-                    size="sm"
-                    type="button"
-                    [disabled]="isUpdatingPost()"
-                    (click)="cancelEditPost()"
-                  >
-                    <span>{{ 'community.thread.edit.cancel' | t }}</span>
-                  </button>
-                </div>
               </div>
             } @else {
               <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />

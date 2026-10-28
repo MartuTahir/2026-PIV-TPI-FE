@@ -167,19 +167,12 @@ describe('ThreadPageComponent', () => {
     'community.thread.actions.delete': 'Eliminar',
     'community.thread.edit.title': 'Editar publicación',
     'community.thread.edit.answerTitle': 'Editar respuesta',
-    'community.thread.edit.titleLabel': 'Título',
-    'community.thread.edit.titleHint': 'Entre 10 y 255 caracteres.',
-    'community.thread.edit.tagsLabel': 'Etiquetas',
-    'community.thread.edit.tagsHint': 'Entre 1 y 5, separadas por coma.',
     'community.thread.edit.contentLabel': 'Contenido',
     'community.thread.edit.reasonLabel': 'Motivo de la edición',
     'community.thread.edit.reasonHint': 'Obligatorio al editar contenido ajeno.',
     'community.thread.edit.save': 'Guardar cambios',
     'community.thread.edit.saving': 'Guardando...',
     'community.thread.edit.cancel': 'Cancelar',
-    'community.thread.edit.errors.titleRequired': 'El título no puede estar vacío.',
-    'community.thread.edit.errors.titleLength': 'El título debe tener entre 10 y 255 caracteres.',
-    'community.thread.edit.errors.tagsCount': 'Debe incluir entre 1 y 5 etiquetas.',
     'community.thread.edit.errors.contentRequired': 'El contenido no puede estar vacío.',
     'community.thread.edit.errors.contentLength':
       'El contenido no puede superar los 30.000 caracteres.',
@@ -1436,58 +1429,45 @@ describe('ThreadPageComponent', () => {
     });
   });
 
-  describe('HU-C2.6-T3: inline editing', () => {
+  describe('editing the post from the thread menu', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await fixture.whenStable();
     });
 
-    it('starts and cancels post inline editing', () => {
-      component.startEditPost();
-      expect(component.isEditingPost()).toBe(true);
-      expect(component.editPostTitle()).toBe(mockPost.title);
-      expect(component.editPostContent()).toBe(mockPost.contentMarkdown);
+    it('navigates to the unified editor route when Edit is selected', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.cancelEditPost();
-      expect(component.isEditingPost()).toBe(false);
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'c-100',
+        'community',
+        'posts',
+        'post-1',
+        'edit',
+      ]);
     });
 
-    it('validates post edit fields and blocks submission when invalid', () => {
-      component.startEditPost();
-      component.editPostTitle.set('corta'); // < 10 chars
-      component.editPostTags.set(''); // 0 tags
+    it('does not open an inline post form any more', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.submitEditPost();
-      expect(component.editPostSubmitted()).toBe(true);
-      expect(component.editPostIssues().title).toBe('community.thread.edit.errors.titleLength');
-      expect(component.editPostIssues().tags).toBe('community.thread.edit.errors.tagsCount');
-      expect(component.editPostSummary().length).toBeGreaterThan(0);
-      expect(communityService.updatePost).not.toHaveBeenCalled();
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('#edit-post-title-input')).toBeNull();
+      expect(host.querySelector('.post-content-col .inline-edit-form')).toBeNull();
+      expect(host.querySelector('#thread-title')).not.toBeNull();
     });
+  });
 
-    it('submits valid post edit and updates post state', () => {
-      const updatedPost: PostDetail = {
-        ...mockPost,
-        title: 'Título actualizado correctamente',
-        contentMarkdown: 'Nuevo contenido extendido',
-      };
-      communityService.updatePost.mockReturnValue(of(updatedPost));
-
-      component.startEditPost();
-      component.editPostTitle.set('Título actualizado correctamente');
-      component.editPostContent.set('Nuevo contenido extendido');
-      component.editPostTags.set('angular, signals');
-
-      component.submitEditPost();
-
-      expect(communityService.updatePost).toHaveBeenCalledWith('post-1', {
-        title: 'Título actualizado correctamente',
-        tags: ['angular', 'signals'],
-        contentMarkdown: 'Nuevo contenido extendido',
-      });
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.post()?.title).toBe('Título actualizado correctamente');
-      expect(toastService.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+  describe('HU-C2.6-T3: answer inline editing', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
     });
 
     it('starts, validates and submits answer inline editing', () => {
@@ -1554,60 +1534,6 @@ describe('ThreadPageComponent', () => {
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
     });
 
-    it('handles server errors when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/conflict',
-                title: 'Conflict',
-                status: 409,
-                detail: 'Post is locked',
-                instance: '/posts/post-1',
-                requestId: 'req-conflict',
-              },
-              'conflict',
-            ),
-        ),
-      );
-
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
-
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
-    });
-
-    it('handles 422 validation server error when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/validation',
-                title: 'Validation Failed',
-                status: 422,
-                detail: 'Invalid content format',
-                instance: '/posts/post-1',
-                requestId: 'req-val-1',
-              },
-              'validation',
-            ),
-        ),
-      );
-
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
-
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
-    });
-
     it('handles server errors when editing answer', () => {
       communityService.updateAnswer.mockReturnValue(
         throwError(
@@ -1664,34 +1590,6 @@ describe('ThreadPageComponent', () => {
 
       expect(component.isUpdatingAnswer()).toBe(false);
       expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
-    });
-
-    it('warns and does not start answer edit when post edit has unsaved changes', () => {
-      component.startEditPost();
-      component.editPostTitle.set('Título modificado pero sin guardar');
-
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.editingAnswerId()).toBeNull();
-      expect(component.isEditingPost()).toBe(true);
-    });
-
-    it('warns and does not start post edit when answer edit has unsaved changes', () => {
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-      component.editAnswerContent.set('Respuesta modificada pero sin guardar');
-
-      component.startEditPost();
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.editingAnswerId()).toBe('answer-1');
     });
   });
 

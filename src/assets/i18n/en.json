@@ -26250,10 +26250,6 @@
       "edit": {
         "title": "Edit post",
         "answerTitle": "Edit answer",
-        "titleLabel": "Title",
-        "titleHint": "Between 10 and 255 characters.",
-        "tagsLabel": "Tags",
-        "tagsHint": "Between 1 and 5, comma-separated.",
         "contentLabel": "Content",
         "reasonLabel": "Edit reason",
         "reasonHint": "Mandatory when editing someone else's content.",
@@ -26261,9 +26257,6 @@
         "saving": "Saving...",
         "cancel": "Cancel",
         "errors": {
-          "titleRequired": "Title cannot be empty.",
-          "titleLength": "Title must be between 10 and 255 characters.",
-          "tagsCount": "Must include between 1 and 5 tags.",
           "contentRequired": "Content cannot be empty.",
           "contentLength": "Content cannot exceed 30,000 characters.",
           "reasonRequired": "Reason is required when editing third-party content.",

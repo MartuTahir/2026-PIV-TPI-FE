@@ -26250,10 +26250,6 @@
       "edit": {
         "title": "Editar publicación",
         "answerTitle": "Editar respuesta",
-        "titleLabel": "Título",
-        "titleHint": "Entre 10 y 255 caracteres.",
-        "tagsLabel": "Etiquetas",
-        "tagsHint": "Entre 1 y 5, separadas por coma.",
         "contentLabel": "Contenido",
         "reasonLabel": "Motivo de la edición",
         "reasonHint": "Obligatorio al editar contenido ajeno.",
@@ -26261,9 +26257,6 @@
         "saving": "Guardando...",
         "cancel": "Cancelar",
         "errors": {
-          "titleRequired": "El título no puede estar vacío.",
-          "titleLength": "El título debe tener entre 10 y 255 caracteres.",
-          "tagsCount": "Debe incluir entre 1 y 5 etiquetas.",
           "contentRequired": "El contenido no puede estar vacío.",
           "contentLength": "El contenido no puede superar los 30.000 caracteres.",
           "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
