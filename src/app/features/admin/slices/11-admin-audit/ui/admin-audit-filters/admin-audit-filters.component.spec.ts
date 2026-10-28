@@ -15,6 +15,7 @@ import {
   INVERTED_RANGE_KEY,
   SEARCH_DEBOUNCE_MS,
   calculatePeriodBounds,
+  lastWeekRange,
 } from './admin-audit-filters.component';
 
 describe('AdminAuditFiltersComponent', () => {
@@ -270,6 +271,88 @@ describe('AdminAuditFiltersComponent', () => {
     expect(emitted.at(-1)).toEqual(
       expect.objectContaining({ from: '2026-09-20T00:00', to: '2026-09-27T23:59' }),
     );
+  });
+
+  /** A local day as `yyyy-MM-dd`, built apart from the code under test. */
+  function dayOf(offsetDays: number): string {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  }
+
+  function dateInput(id: string): HTMLInputElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`);
+  }
+
+  it('customPeriod_chosen_prefillsTheLastWeekAndAppliesIt', () => {
+    // GIVEN the bar on its default period, whose days are empty
+
+    // WHEN the ADMIN picks "Rango de fechas"
+    component.setPeriod('custom');
+    settle();
+
+    // THEN both days are filled in: from a week ago up to today, which are the bounds of "7 días"
+    expect(component.customFrom()).toBe(dayOf(-7));
+    expect(component.customTo()).toBe(dayOf(0));
+    expect(dateInput('customFrom')?.value).toBe(dayOf(-7));
+    expect(dateInput('customTo')?.value).toBe(dayOf(0));
+    expect(defaultBounds().from.slice(0, 10)).toBe(dayOf(-7));
+    // AND the range is valid, so it applies at once
+    expect((fixture.nativeElement as HTMLElement).querySelector('#customRangeError')).toBeNull();
+    expect(emitted.at(-1)).toEqual(
+      expect.objectContaining({ from: `${dayOf(-7)}T00:00`, to: `${dayOf(0)}T23:59` }),
+    );
+  });
+
+  it('customPeriod_withADayAlreadyChosen_keepsItAndFillsTheOther', () => {
+    // GIVEN a "from" day that was already there
+    component.customFrom.set('2026-09-01');
+
+    // WHEN
+    component.setPeriod('custom');
+
+    // THEN only the empty one is filled in
+    expect(component.customFrom()).toBe('2026-09-01');
+    expect(component.customTo()).toBe(dayOf(0));
+  });
+
+  it('customPeriod_chosenAgainAfterAPreset_prefillsAgain', () => {
+    // GIVEN a custom range the ADMIN changed, then a preset that dropped it
+    component.setPeriod('custom');
+    component.customFrom.set('2026-09-01');
+    component.setPeriod('30d');
+    expect(component.customFrom()).toBe('');
+
+    // WHEN the custom range is chosen again
+    component.setPeriod('custom');
+
+    // THEN it starts from the last week again, not from the old days
+    expect(component.customFrom()).toBe(dayOf(-7));
+    expect(component.customTo()).toBe(dayOf(0));
+  });
+
+  it('clear_afterACustomRange_goesBackToTheDefaultPeriodWithNoDays', () => {
+    // GIVEN the prefilled custom range
+    component.setPeriod('custom');
+
+    // WHEN
+    component.clear();
+
+    // THEN
+    expect(component.period()).toBe(DEFAULT_PERIOD);
+    expect(component.customFrom()).toBe('');
+    expect(component.customTo()).toBe('');
+  });
+
+  it('lastWeekRange_givenADay_returnsThePreviousWeekUpToThatDay', () => {
+    // GIVEN / WHEN
+    const midMonth = lastWeekRange(new Date(2026, 9, 28, 15, 30));
+    const acrossYear = lastWeekRange(new Date(2026, 0, 3, 0, 5));
+
+    // THEN
+    expect(midMonth).toEqual({ from: '2026-10-21', to: '2026-10-28' });
+    expect(acrossYear).toEqual({ from: '2025-12-27', to: '2026-01-03' });
   });
 
   it('eventMenu_toggleSingleEvent_updatesTriggerLabelToOneSelected', () => {

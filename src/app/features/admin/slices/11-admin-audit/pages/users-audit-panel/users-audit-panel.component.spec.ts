@@ -30,6 +30,14 @@ const ROLE_CHANGE_WIRE = {
   changed_fields: ['role'],
 };
 
+/** A local day as `yyyy-MM-dd`, `offsetDays` from today, built apart from the code under test. */
+function dayOf(offsetDays: number): string {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
 describe('UsersAuditPanelComponent', () => {
   let fixture: ComponentFixture<UsersAuditPanelComponent>;
   let http: HttpTestingController;
@@ -208,6 +216,43 @@ describe('UsersAuditPanelComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input input[type="date"]'),
     );
     expect(dates).toHaveLength(2);
+  });
+
+  it('customPeriodChosen_prefillsTheLastWeekAndAsksForIt', async () => {
+    // GIVEN the tab on its default period
+    await answer();
+
+    // WHEN the ADMIN picks "Rango de fechas"
+    fixture.componentInstance.setPeriod('custom');
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN the days are filled in, from a week ago up to today, and shown in the date inputs
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-7));
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
+    const dates = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'generic-input input[type="date"]',
+      ),
+    );
+    expect(dates.map(date => date.value)).toEqual([dayOf(-7), dayOf(0)]);
+    // AND the range is valid, so it is asked: `to` is exclusive in users-service, today included
+    expect(fixture.componentInstance.rangeError()).toBe('');
+    expect(params.get('from')).toBe(new Date(`${dayOf(-7)}T00:00`).toISOString());
+    expect(params.get('to')).toBe(new Date(`${dayOf(1)}T00:00`).toISOString());
+  });
+
+  it('customPeriodChosen_withADayAlreadyChosen_keepsItAndFillsTheOther', async () => {
+    // GIVEN a "from" day that was already there
+    await answer();
+    fixture.componentInstance.customFrom.set('2026-09-01');
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+
+    // THEN only the empty one is filled in
+    expect(fixture.componentInstance.customFrom()).toBe('2026-09-01');
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
   });
 
   it('invertedDateRange_asksNothingAndSaysWhy', async () => {

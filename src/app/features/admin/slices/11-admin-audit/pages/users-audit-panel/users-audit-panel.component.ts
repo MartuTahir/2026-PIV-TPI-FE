@@ -61,6 +61,7 @@ import {
   PERIOD_OPTIONS,
   calculatePeriodBounds,
   customRangeError,
+  lastWeekRange,
 } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import {
   PreviousStateStatus,
@@ -318,12 +319,19 @@ export class UsersAuditPanelComponent {
     this.restart();
   }
 
-  /** A preset drops the days of the custom range, so they are never sent by mistake. */
+  /**
+   * A preset drops the days of the custom range, so they are never sent by mistake. The custom
+   * range opens as the last week, like the other tab, so its fields start filled in and valid.
+   */
   setPeriod(period: string): void {
     this.period.set(period);
     if (period !== 'custom') {
       this.customFrom.set('');
       this.customTo.set('');
+    } else {
+      const week = lastWeekRange();
+      this.customFrom.update(from => from || week.from);
+      this.customTo.update(to => to || week.to);
     }
     this.restart();
   }

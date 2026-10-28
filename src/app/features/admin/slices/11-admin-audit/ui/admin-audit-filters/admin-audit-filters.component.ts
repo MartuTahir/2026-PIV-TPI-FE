@@ -21,7 +21,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
@@ -218,7 +218,13 @@ export class AdminAuditFiltersComponent {
     if (value !== 'custom') {
       this.customFrom.set('');
       this.customTo.set('');
+      return;
     }
+    // The range starts as the last week, so the date fields open filled in and already valid.
+    const week = lastWeekRange();
+    this.refreshToday();
+    this.customFrom.update(from => from || week.from);
+    this.customTo.update(to => to || week.to);
   }
 
   /**
@@ -325,6 +331,17 @@ export function customRangeError(from: string, to: string, today: string): strin
     return FUTURE_DATE_KEY;
   }
   return from && to && from > to ? INVERTED_RANGE_KEY : '';
+}
+
+/**
+ * The custom range a bar opens with: the last week, from the day `calculatePeriodBounds('7d')`
+ * starts on up to today. Both tabs share it.
+ *
+ * @param today the day the range ends on; defaults to the current one
+ * @returns both days, `yyyy-MM-dd` in local time
+ */
+export function lastWeekRange(today: Date = new Date()): { from: string; to: string } {
+  return { from: weekAgoIsoDate(today), to: todayIsoDate(today) };
 }
 
 /**
