@@ -31959,6 +31959,14 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "tree": {
+      "label": "Map structure",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
+    },
+    "frame": {
+      "level": "Level {{ n }}"
+    },
     "overview": {
       "title": "Map overview",
       "units": "Units",

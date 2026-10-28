@@ -31133,6 +31133,14 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "tree": {
+      "label": "Estrutura do mapa",
+      "expandAll": "Expandir tudo",
+      "collapseAll": "Recolher tudo"
+    },
+    "frame": {
+      "level": "Nível {{ n }}"
+    },
     "overview": {
       "title": "Resumo do mapa",
       "units": "Unidades",

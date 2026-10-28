@@ -1,0 +1,24 @@
+.tree-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tree-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  color: var(--tpi-text);
+}
+
+.tree-item.selected {
+  background: var(--tpi-surface);
+  font-weight: 700;
+}
+
+.tree-item:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}

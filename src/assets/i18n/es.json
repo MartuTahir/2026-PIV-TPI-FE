@@ -31959,6 +31959,14 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "tree": {
+      "label": "Estructura del mapa",
+      "expandAll": "Expandir todo",
+      "collapseAll": "Contraer todo"
+    },
+    "frame": {
+      "level": "Nivel {{ n }}"
+    },
     "overview": {
       "title": "Resumen del mapa",
       "units": "Unidades",
