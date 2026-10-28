@@ -9114,10 +9114,6 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
-      "anonymity": {
-        "title": "Anonimato protegido",
-        "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
-      },
       "period": {
         "from": "Desde",
         "to": "Hasta",
@@ -9215,7 +9211,7 @@
           "title": "KPIs de satisfacción",
           "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
           "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
-          "step3": "Un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+          "step3": "Las respuestas son anónimas y nunca se muestra quién respondió: un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
         },
         "starDistribution": {
           "title": "Distribución por estrellas",

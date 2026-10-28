@@ -9114,10 +9114,6 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
-      "anonymity": {
-        "title": "Anonymity protected",
-        "body": "Results are shown aggregated by course; who answered is never published."
-      },
       "period": {
         "from": "From",
         "to": "To",
@@ -9215,7 +9211,7 @@
           "title": "Satisfaction KPIs",
           "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
           "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
-          "step3": "A course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
+          "step3": "Answers are anonymous and who answered is never shown: a course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
         },
         "starDistribution": {
           "title": "Distribution by stars",
