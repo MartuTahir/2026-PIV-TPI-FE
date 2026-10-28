@@ -184,11 +184,7 @@ export class StudentCourseCardComponent {
 
   private openChosenMode(): void {
     const id = this.course().id;
-    if (this.opensAdventure()) {
-      this.openRoadmap.emit(id);
-    } else {
-      this.opened.emit(id);
-    }
+    this.opened.emit(id);
   }
 
   protected readonly modalityLabel = computed(() => {

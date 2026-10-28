@@ -330,24 +330,3 @@
   justify-content: flex-start;
   gap: var(--space-2);
 }
-
-.summary-foot {
-  margin-top: auto;
-  width: 100%;
-}
-
-.summary-actions {
-  display: flex;
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.summary-actions generic-button {
-  flex: 1;
-}
-
-@media (width <= 480px) {
-  .summary-actions {
-    flex-direction: column;
-  }
-}

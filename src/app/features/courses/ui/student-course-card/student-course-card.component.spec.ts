@@ -115,59 +115,26 @@ describe('StudentCourseCardComponent', () => {
           fixture.detectChanges();
         });
 
-        describe('when opensAdventure is false (default)', () => {
-          it('opens simple mode on free card click and offers Adventure button in the footer', () => {
-            const opened: string[] = [];
-            const roadmap: string[] = [];
-            fixture.componentInstance.opened.subscribe(id => opened.push(id));
-            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+        it('opens course on free card click and offers Adventure button in the footer without an Enter button', () => {
+          const opened: string[] = [];
+          const roadmap: string[] = [];
+          fixture.componentInstance.opened.subscribe(id => opened.push(id));
+          fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
-            // Footer offers the gold Adventure button, not the primary enter button
-            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
-            const goldBtn = element().querySelector<HTMLElement>('generic-button[variant="gold"]');
-            expect(goldBtn).not.toBeNull();
+          // Footer offers the gold Adventure button, not the primary enter button
+          expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
+          const goldBtn = element().querySelector<HTMLElement>('generic-button[variant="gold"]');
+          expect(goldBtn).not.toBeNull();
 
-            // Clicking the card title emits opened once
-            element().querySelector<HTMLElement>('.course-name')!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual([]);
+          // Clicking the card title emits opened once
+          element().querySelector<HTMLElement>('.course-name')!.click();
+          expect(opened).toEqual(['cohort-1']);
+          expect(roadmap).toEqual([]);
 
-            // Clicking the gold footer button emits openRoadmap once without emitting opened
-            goldBtn!.click();
-            expect(roadmap).toEqual(['cohort-1']);
-            expect(opened).toEqual(['cohort-1']); // still only the previous one
-          });
-        });
-
-        describe('when opensAdventure is true', () => {
-          beforeEach(() => {
-            fixture.componentRef.setInput('opensAdventure', true);
-            fixture.detectChanges();
-          });
-
-          it('opens Adventure mode on free card click and offers Enter button in the footer', () => {
-            const opened: string[] = [];
-            const roadmap: string[] = [];
-            fixture.componentInstance.opened.subscribe(id => opened.push(id));
-            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-            // Footer offers the primary Enter button, not the gold Adventure button
-            expect(element().querySelector('generic-button[variant="gold"]')).toBeNull();
-            const primaryBtn = element().querySelector<HTMLElement>(
-              'generic-button[variant="primary"]',
-            );
-            expect(primaryBtn).not.toBeNull();
-
-            // Clicking the card title emits openRoadmap once
-            element().querySelector<HTMLElement>('.course-name')!.click();
-            expect(roadmap).toEqual(['cohort-1']);
-            expect(opened).toEqual([]);
-
-            // Clicking the primary footer button emits opened once without emitting openRoadmap
-            primaryBtn!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual(['cohort-1']); // still only the previous one
-          });
+          // Clicking the gold footer button emits openRoadmap once without emitting opened
+          goldBtn!.click();
+          expect(roadmap).toEqual(['cohort-1']);
+          expect(opened).toEqual(['cohort-1']); // still only the previous one
         });
 
         it('does not emit opened or openRoadmap when clicking the ranking link', () => {
