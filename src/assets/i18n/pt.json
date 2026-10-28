@@ -6828,7 +6828,26 @@
           "publishedSuccess": "Baú publicado com sucesso.",
           "deactivatedSuccess": "Baú desativado com sucesso.",
           "deletedSuccess": "Baú descartado com sucesso.",
-          "prizesFrozenNotice": "Os prêmios e pesos estão congelados porque o baú já foi publicado."
+          "prizesFrozenNotice": "Os prêmios e pesos estão congelados porque o baú já foi publicado.",
+          "groups": {
+            "prizesLabel": "Prêmios",
+            "prizesInRarities": "{{ prizes }} em {{ rarities }}",
+            "raritiesOne": "1 raridade",
+            "raritiesMany": "{{ count }} raridades",
+            "averageLabel": "Valor médio",
+            "averageOfPrice": "{{ percent }} do preço",
+            "abovePrice": "Acima do preço",
+            "noAverage": "Sem sorteio possível",
+            "caption": "Prêmios do baú agrupados por raridade, de Lendária a Comum, com sua probabilidade",
+            "empty": "O baú ainda não tem prêmios.",
+            "columnPrize": "Prêmio",
+            "columnType": "Tipo",
+            "columnValue": "Preço na loja",
+            "columnProbability": "Probabilidade",
+            "share": "Peso {{ weight }} · {{ share }} do sorteio",
+            "notDrawn": "Peso 0 · nunca sai no sorteio",
+            "worthMore": "(vale mais que o baú)"
+          }
         },
         "status": {
           "DRAFT": "Rascunho",

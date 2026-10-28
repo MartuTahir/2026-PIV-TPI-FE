@@ -6856,7 +6856,26 @@
           "publishedSuccess": "Chest published successfully.",
           "deactivatedSuccess": "Chest deactivated successfully.",
           "deletedSuccess": "Chest discarded successfully.",
-          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published."
+          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published.",
+          "groups": {
+            "prizesLabel": "Prizes",
+            "prizesInRarities": "{{ prizes }} in {{ rarities }}",
+            "raritiesOne": "1 rarity",
+            "raritiesMany": "{{ count }} rarities",
+            "averageLabel": "Average value",
+            "averageOfPrice": "{{ percent }} of the price",
+            "abovePrice": "Above the price",
+            "noAverage": "No possible draw",
+            "caption": "Chest prizes grouped by rarity, from Legendary to Common, with their probability",
+            "empty": "The chest has no prizes yet.",
+            "columnPrize": "Prize",
+            "columnType": "Type",
+            "columnValue": "Store price",
+            "columnProbability": "Probability",
+            "share": "Weight {{ weight }} · {{ share }} of the draw",
+            "notDrawn": "Weight 0 · never drawn",
+            "worthMore": "(worth more than the chest)"
+          }
         },
         "status": {
           "DRAFT": "Draft",
