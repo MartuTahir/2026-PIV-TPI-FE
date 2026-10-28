@@ -868,10 +868,6 @@ export class ChallengeListPageComponent {
       });
   }
 
-  openDetail(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id, 'view'], { state: { challenge } });
-  }
-
   openContent(challenge: Challenge): void {
     void this.router.navigate(['/challenges/practical/edit', challenge.id]);
   }

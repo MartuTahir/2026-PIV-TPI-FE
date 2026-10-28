@@ -219,7 +219,7 @@
               [canViewTracking]="canViewTracking()"
               [sharingBusyId]="sharingBusyId()"
               [publishingChallengeId]="publishingChallengeId()"
-              (selectChallenge)="openDetail($event)"
+              (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
@@ -258,13 +258,9 @@
             <app-challenge-side-panel
               [challenge]="item"
               [drawerMode]="true"
-              [readOnlyView]="true"
               [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
-              [currentUserId]="currentUserId()"
-              [isAdmin]="isAdmin()"
-              [publishing]="publishingChallengeId() === item.id"
               [versions]="versionsList()"
               [versionsLoading]="versionsResource.isLoading()"
               [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
@@ -283,12 +279,8 @@
               (save)="saveFromPanel($event)"
               (closed)="closeDrawer(true)"
               (retryVersions)="versionsResource.reload()"
-              (publish)="requestPublish($event)"
-              (content)="openContent($event)"
               [quizEdit]="selectedQuizEdit()"
               (editQuestions)="openQuestionsEditor($event)"
-              (openFull)="openDetail($event)"
-              (remove)="openDelete($event)"
             />
           </aside>
         </generic-drawer>

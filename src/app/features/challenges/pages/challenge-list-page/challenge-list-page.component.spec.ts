@@ -1469,14 +1469,6 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
 
-  it('opens the full challenge page', () => {
-    const challenge = { id: 'c-9' } as Challenge;
-    page.openDetail(challenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9', 'view'], {
-      state: { challenge },
-    });
-  });
-
   it('opens an existing practical challenge in the code editor', () => {
     page.openContent({ id: 'c-9' } as Challenge);
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'c-9']);

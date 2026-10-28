@@ -5,56 +5,6 @@
   [attr.aria-label]="challenge().title"
   tabindex="-1"
 >
-  @if (!drawerMode()) {
-    <header class="panel-header">
-      <div class="title-group">
-        <div class="title-row">
-          <h3 class="panel-title">{{ challenge().title }}</h3>
-          <div class="panel-header-actions">
-            @if (activeTab() === 'details') {
-              <generic-button variant="primary" size="sm" (click)="openFull.emit(challenge())">
-                {{ 'teacherCatalog.editFullPage' | t }}
-              </generic-button>
-            }
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              data-panel-close
-              [attr.aria-label]="'teacherCatalog.closeDetails' | t"
-              (click)="closed.emit()"
-            >
-              {{ 'common.actions.close' | t }}
-            </button>
-          </div>
-        </div>
-        <div class="title-meta">
-          <generic-badge
-            [tone]="challenge().type === 'THEORETICAL' ? 'success' : 'primary'"
-            size="sm"
-          >
-            {{ 'teacherCatalog.types.' + challenge().type | t }}
-          </generic-badge>
-          <generic-badge
-            [tone]="statusTone()"
-            [appearance]="challenge().status === 'ARCHIVED' ? 'outline' : 'soft'"
-            size="sm"
-          >
-            {{ 'teacherCatalog.statuses.' + challenge().status | t }}
-          </generic-badge>
-          <generic-badge tone="neutral" size="sm">v{{ challenge().currentVersion }}</generic-badge>
-          <span class="created">
-            {{ 'teacherCatalog.createdAt' | t }}
-            <time [attr.datetime]="challenge().createdAt">
-              {{ formatDate(challenge().createdAt) }}
-            </time>
-          </span>
-        </div>
-      </div>
-    </header>
-  }
-
   <div class="panel-body">
     @if (editing()) {
       <form id="quick-edit-form" class="edit-form" (submit)="$event.preventDefault(); submitEdit()">
@@ -351,45 +301,4 @@
       </div>
     }
   </div>
-
-  @if (!editing() && !readOnlyView() && activeTab() === 'details') {
-    <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
-    @let manageable = canManage(challenge()) && challenge().status !== 'ARCHIVED';
-    <footer class="panel-footer">
-      @if (manageable) {
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [destructive]="true"
-          (click)="remove.emit(challenge())"
-        >
-          {{ 'teacherCatalog.remove' | t }}
-        </generic-button>
-      }
-      <div class="footer-main">
-        @if (manageable) {
-          @if (challenge().type === 'PRACTICAL' && challenge().incomplete) {
-            <generic-button variant="secondary" size="sm" (click)="content.emit(challenge())">
-              {{ 'teacherCatalog.loadContent' | t }}
-            </generic-button>
-          }
-          @if (!readOnlyView()) {
-            <generic-button variant="secondary" size="sm" (click)="startEdit()">
-              {{ 'teacherCatalog.edit' | t }}
-            </generic-button>
-          }
-          @if (challenge().status === 'DRAFT') {
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="publishing()"
-              (click)="publish.emit(challenge())"
-            >
-              {{ (publishing() ? 'challengeForm.publishing' : 'teacherCatalog.publish') | t }}
-            </generic-button>
-          }
-        }
-      </div>
-    </footer>
-  }
 </div>
