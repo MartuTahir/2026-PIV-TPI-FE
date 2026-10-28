@@ -237,6 +237,8 @@ export class CohortParametersEditorComponent {
   readonly error = input<string | null>(null);
   readonly readOnly = input(false);
   readonly saving = input(false);
+  /** Incremented by the page after a successful save or restore so this drawer can close. */
+  readonly mutationSuccessVersion = input(0);
   readonly saveRequested = output<CohortParametersPatchRequest>();
   readonly restoreRequested = output<string>();
   readonly retryRequested = output<void>();
@@ -292,6 +294,9 @@ export class CohortParametersEditorComponent {
       this.selectedKey();
       this.showDraftErrors.set(false);
       this.saveError.set('');
+    });
+    effect(() => {
+      if (this.mutationSuccessVersion() > 0) this.selectedKey.set(null);
     });
   }
 

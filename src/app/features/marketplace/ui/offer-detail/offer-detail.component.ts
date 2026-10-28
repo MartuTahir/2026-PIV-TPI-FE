@@ -55,13 +55,13 @@ interface OfferDetailRow {
 
         @if (maxLivesReached()) {
           <generic-callout tone="warning" [title]="'marketplace.shop.maxLivesReached' | t" />
-        } @else if (partialLives(); as count) {
+        } @else if (livesRoom(); as count) {
           <generic-callout
-            tone="info"
+            tone="warning"
             [title]="
               (count === 1
-                ? 'marketplace.shop.partialLivesNoticeOne'
-                : 'marketplace.shop.partialLivesNoticeMany'
+                ? 'marketplace.shop.livesExceedDetailOne'
+                : 'marketplace.shop.livesExceedDetailMany'
               ) | t: { count }
             "
           />
@@ -92,8 +92,8 @@ export class OfferDetailComponent {
   /** Student already reached maximum lives in this course (for LIFE offers). */
   readonly maxLivesReached = input(false);
 
-  /** Partial credit warning: lives that will actually be credited. */
-  readonly partialLives = input<number | null>(null);
+  /** Lives left to the maximum when this LIFE offer grants more, so it cannot be bought. */
+  readonly livesRoom = input<number | null>(null);
 
   protected readonly itemTypeLabel = computed(() => {
     this.i18n.lang();

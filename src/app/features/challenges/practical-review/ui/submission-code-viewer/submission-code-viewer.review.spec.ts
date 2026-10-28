@@ -377,12 +377,41 @@ describe('SubmissionCodeViewerComponent review', () => {
       component().adjustReason.set(reason);
       flush();
     };
-    const adjustments = (revision: number, quality: number | null): GradeAdjustments => ({
+    const adjustments = (
+      revision: number,
+      quality: number | null,
+      requiredMinimumsMet: boolean | null = null,
+      latestWaived = false,
+    ): GradeAdjustments => ({
       attemptId: 'a1',
       currentRevision: revision,
       currentQuality: quality,
-      adjustments: [],
+      requiredMinimumsMet,
+      adjustments:
+        revision < 2
+          ? []
+          : [
+              {
+                adjustmentId: 'j1',
+                attemptId: 'a1',
+                gradeRevision: revision,
+                previousQuality: 70,
+                quality: quality ?? 0,
+                reason: 'Motivo',
+                performedByUserId: 'p1',
+                confirmedAt: STAMP,
+                correctionId: null,
+                codeReviewId: null,
+                minimumsWaived: latestWaived,
+              },
+            ],
     });
+    const adjustable = (info: GradeAdjustments): void => {
+      setup(true, { draft: null, published: withDraft.published });
+      fixture.componentRef.setInput('adjustAvailable', true);
+      fixture.componentRef.setInput('gradeAdjustments', info);
+      flush();
+    };
 
     it('publishes without a grade when the section is left empty', () => {
       setup(true, withDraft);
@@ -552,6 +581,80 @@ describe('SubmissionCodeViewerComponent review', () => {
       fixture.componentRef.setInput('gradeAdjustments', adjustments(2, 80));
       flush();
       expect(text()).toContain('practicalReview.code.review.grade.line');
+    });
+
+    it('asks to confirm a grade that waives the minimums before sending it', () => {
+      adjustable(adjustments(1, 70, false));
+      const asked: GradeChange[] = [];
+      component().gradeAdjust.subscribe(value => asked.push(value));
+
+      component().openAdjust();
+      component().adjustWaived.set(true);
+      typeGrade('80', 'Cumple lo pedido.');
+      component().confirmAdjust();
+      flush();
+      expect(asked).toEqual([]);
+      expect(text()).toContain('practicalReview.code.review.grade.minimums.confirmTitle');
+      expect(text()).toContain('practicalReview.code.review.grade.minimums.confirmAction');
+
+      component().confirmAdjust();
+      expect(asked).toEqual([{ quality: 80, reason: 'Cumple lo pedido.', minimumsWaived: true }]);
+    });
+
+    it('asks again when the grade changes after the first confirmation click', () => {
+      adjustable(adjustments(1, 70, false));
+      const asked: GradeChange[] = [];
+      component().gradeAdjust.subscribe(value => asked.push(value));
+
+      component().openAdjust();
+      component().adjustWaived.set(true);
+      typeGrade('80', 'Motivo');
+      component().confirmAdjust();
+      typeGrade('85', 'Motivo');
+      component().confirmAdjust();
+
+      expect(asked).toEqual([]);
+      expect(component().waiverConfirming()).toBe(true);
+    });
+
+    it('never waives the minimums of an attempt that did not fail them', () => {
+      adjustable(adjustments(1, 70, null));
+      const asked: GradeChange[] = [];
+      component().gradeAdjust.subscribe(value => asked.push(value));
+
+      component().openAdjust();
+      component().adjustWaived.set(true);
+      typeGrade('80', 'Motivo');
+      component().confirmAdjust();
+
+      expect(asked).toEqual([{ quality: 80, reason: 'Motivo' }]);
+    });
+
+    it('starts a new grade with the waiver of the grade in force and marks it in the grade line', () => {
+      adjustable(adjustments(2, 80, false, true));
+      expect(text()).toContain('practicalReview.code.review.grade.lineWaived');
+
+      component().openAdjust();
+      expect(component().adjustWaived()).toBe(true);
+    });
+
+    it('asks to confirm the waiver when publishing with a grade too', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70, false));
+      flush();
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      component().openPublish();
+      component().adjustWaived.set(true);
+      typeGrade('80', 'Motivo');
+      component().confirmPublish();
+      expect(published).toEqual([]);
+
+      component().confirmPublish();
+      expect(published).toEqual([
+        { summary: null, adjustment: { quality: 80, reason: 'Motivo', minimumsWaived: true } },
+      ]);
     });
 
     it('offers the re-corrected grade of a finished re-grade to the form', () => {

@@ -203,8 +203,9 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
   ],
   aiStudentCreditColumns: [
     `${AI_CREDITS_CONTRACT} (allocated includes top-ups; consumed; available deducts consumed and reserved; availability statuses)`,
-    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: debt, limiting status, uninitialized account)`,
-    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-26',
+    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: overspending and the statuses of a course that limits by credits)`,
+    'tpi-llm@6df79eed0:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/gateway/economy/IndividualBudgetInvocation.java (an account opens on the first AI use; only a short pool or no credits block)',
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
   ],
   dashboardSummary: [
     `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-27 the four blocks: enrollment, attendance, progress and weekly XP)`,

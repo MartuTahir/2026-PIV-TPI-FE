@@ -255,7 +255,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.store.refreshProgress();
   }
   private port = inject(RoadmapDataPort);
-  private visits = inject(VisitService);
+  private readonly visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
@@ -544,6 +544,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
   );
+
+  /** Courses sections of this unit and its zones, where the node material is looked up. */
+  protected readonly unitCourseSectionIds = computed(() => {
+    const unit = this.store.sectionById(this.activeUnitId());
+    return unit
+      ? withSubsections([unit]).flatMap(section =>
+          section.courseSectionId ? [section.courseSectionId] : [],
+        )
+      : [];
+  });
 
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
@@ -917,12 +927,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
   } | null>(null);
-  private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
+  protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
   private countedAttemptPollBusy = false;
   private readonly countedAttemptPrefetch = effect(() => {
     const tower = this.nearTower();
     if (tower) this.prefetchCountedAttempt(tower);
+  });
+  private readonly unitChallengeAttemptsPrefetch = effect(() => {
+    if (!this.isStudentSession()) return;
+    const entries = this.unitEntries();
+    const courseId = this.aid();
+    if (!courseId) return;
+    for (const entry of entries) {
+      if (
+        (entry.type === 'practical-challenge' || entry.type === 'theoretical-challenge') &&
+        entry.status !== 'locked'
+      ) {
+        const activity = this.activityOf(entry.id);
+        if (
+          activity?.challengeId &&
+          !this.countedAttempts().has(entry.id) &&
+          !this.countedAttemptReads.has(entry.id)
+        ) {
+          this.countedAttemptReads.add(entry.id);
+          firstValueFrom(
+            this.nodeFeedback.countedAttempt(courseId, entry.id, activity.challengeId, {
+              quiet: true,
+            }),
+          )
+            .then(attempt =>
+              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
+            )
+            .catch(() => this.countedAttemptReads.delete(entry.id));
+        }
+      }
+    }
   });
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
@@ -1925,6 +1965,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced): void {
     this.audio.playClick();
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), t.moduleId);
+    }
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
@@ -2026,6 +2069,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private prefetchCountedAttempt(tower: ModulePlaced): void {
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), tower.moduleId);
+    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||

@@ -539,6 +539,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     });
     await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
     await answerCohortReread(overrides);
+    await settle();
   }
 
   /**

@@ -6,6 +6,7 @@ import type { UserNotification, UserNotificationsPage } from './models/notificat
 import {
   EMPTY_NOTIFICATION_FILTERS,
   acceptsLiveNotification,
+  matchesCategoryFilter,
   type NotificationFilters,
 } from './notification-filters';
 
@@ -150,7 +151,10 @@ export class NotificationFeed {
     response: UserNotificationsPage,
     mode: 'append' | 'replace',
   ): void {
-    const items = response.items.filter(item => !this.options.hides(item));
+    const filters = this.filtersState();
+    const items = response.items.filter(
+      item => !this.options.hides(item) && matchesCategoryFilter(filters, item),
+    );
     this.currentPageState.set(response.page);
     this.hasMoreState.set(response.hasNext);
     this.totalState.set(response.total);

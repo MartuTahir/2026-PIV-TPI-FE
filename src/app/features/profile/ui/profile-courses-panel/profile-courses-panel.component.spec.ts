@@ -56,11 +56,28 @@ describe('ProfileCoursesPanelComponent', () => {
     expect(host.textContent).not.toContain('Programación IV');
   });
 
-  it('shows an error placeholder instead of the table when the request failed', () => {
+  it('says the courses could not be read and asks for them again from the retry button', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
     render({ enrollments: null });
 
-    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+    const callout = host.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No pudimos traer tus cursos');
+    // The kit's danger callout is its own live region, so the failure is announced.
+    expect(callout?.querySelector('[role="alert"]')).not.toBeNull();
     expect(host.querySelector('generic-table')).toBeNull();
+
+    Array.from(callout?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Reintentar')
+      ?.click();
+
+    expect(retries).toBe(1);
+  });
+
+  it('shows no error while the first answer has not arrived', () => {
+    render({ enrollments: undefined });
+
+    expect(host.querySelector('generic-callout')).toBeNull();
   });
 
   it('emits the cohort id when the enter action is used', () => {

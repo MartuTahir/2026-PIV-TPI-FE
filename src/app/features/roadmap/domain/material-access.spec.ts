@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { NodeMaterial } from '../data-access/roadmap/roadmap.models';
 import {
@@ -8,8 +8,7 @@ import {
   isOpenableMaterialUrl,
   isSameOriginUrl,
   openableUrlOf,
-  probeMaterialDisposition,
-  type FetchLike,
+  probeStorageFile,
 } from './material-access';
 
 describe('material-access', () => {
@@ -142,44 +141,41 @@ describe('material-access', () => {
     });
   });
 
-  describe('probeMaterialDisposition', () => {
-    const URL_ = 'http://localhost:8000/_s3p/course/a.pdf?sig=1';
+  describe('probeStorageFile', () => {
     const answer =
-      (status: number, disposition?: string): FetchLike =>
+      (body: string, headers: Record<string, string>, status = 206) =>
       () =>
-        Promise.resolve(
-          new Response(null, {
-            status,
-            headers: disposition ? { 'Content-Disposition': disposition } : {},
-          }),
-        );
+        Promise.resolve(new Response(body, { status, headers }));
 
-    it('asks for a single byte with GET (the URL is signed for GET) and no cookies', async () => {
-      const fetchFn = vi.fn(answer(206, 'inline'));
-
-      await probeMaterialDisposition(URL_, fetchFn);
-
-      expect(fetchFn).toHaveBeenCalledWith(URL_, {
-        method: 'GET',
-        headers: { Range: 'bytes=0-0' },
-        credentials: 'omit',
-      });
-    });
-
-    it.each([
-      ['inline', 'inline; filename="a.pdf"'],
-      ['attachment', 'attachment; filename="a.pdf"'],
-      ['attachment', 'ATTACHMENT'],
-      ['inline', undefined],
-    ] as const)('reads %s from "%s"', async (expected, header) => {
-      expect(await probeMaterialDisposition(URL_, answer(206, header))).toBe(expected);
-    });
-
-    it('is unknown when the storage refuses or does not answer', async () => {
-      expect(await probeMaterialDisposition(URL_, answer(403))).toBe('unknown');
-      expect(await probeMaterialDisposition(URL_, () => Promise.reject(new Error('down')))).toBe(
-        'unknown',
+    it('reads the MIME type and the name the storage sends', async () => {
+      const info = await probeStorageFile(
+        'https://s3/key',
+        undefined,
+        answer('# Hi', {
+          'content-type': 'text/markdown; charset=utf-8',
+          'content-disposition': 'attachment; filename="guide.md"',
+        }),
       );
+      expect(info).toEqual({ contentType: 'text/markdown', fileName: 'guide.md' });
+    });
+
+    it('recognizes a PDF served as a generic binary by its signature', async () => {
+      const info = await probeStorageFile(
+        'https://s3/key',
+        undefined,
+        answer('%PDF-', { 'content-type': 'application/octet-stream' }),
+      );
+      expect(info.contentType).toBe('application/pdf');
+    });
+
+    it('reads nothing when the storage refuses or fails', async () => {
+      const empty = { contentType: null, fileName: null };
+      expect(await probeStorageFile('https://s3/key', undefined, answer('', {}, 403))).toEqual(
+        empty,
+      );
+      expect(
+        await probeStorageFile('https://s3/key', undefined, () => Promise.reject(new Error('x'))),
+      ).toEqual(empty);
     });
   });
 });

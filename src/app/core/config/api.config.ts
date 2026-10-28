@@ -47,6 +47,7 @@ export const API = {
   registerGestor: `${API_BASE}/api/users/public/registration/gestor`,
   staffInvitationPeek: `${API_BASE}/api/users/public/staff-invitations/peek`,
   staffInvitationRegister: `${API_BASE}/api/users/public/staff-invitations/register`,
+  staffInvitationAvatarUpload: `${API_BASE}/api/users/public/staff-invitations/avatar-upload`,
   staffInvitationVerifyOtp: `${API_BASE}/api/users/public/staff-invitations/verify-otp`,
   staffInvitationResendOtp: `${API_BASE}/api/users/public/staff-invitations/resend-otp`,
   notificationPreferences: `${API_BASE}/api/users/me/notification-preferences`,
@@ -108,6 +109,9 @@ export const API = {
   banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
+  /** Extended profile of another account (read only, scoped by the caller's role). */
+  otherProfileDetails: (id: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/details`,
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
@@ -218,4 +222,20 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
   marketAuctionOwnBid: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
+  // Market chests (tpi-market, US-12002 / US-12003 / US-12004). Professor management on `/chests`,
+  // student catalog on `/catalog/chests`, purchase orders on `/catalog/chests/{chestId}/orders`.
+  marketChests: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/chests`,
+  marketChest: (courseId: string, chestId: string | number) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/chests/${encodeURIComponent(String(chestId))}`,
+  marketChestPublish: (courseId: string, chestId: string | number) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/chests/${encodeURIComponent(String(chestId))}/publish`,
+  marketChestDeactivate: (courseId: string, chestId: string | number) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/chests/${encodeURIComponent(String(chestId))}/deactivate`,
+  marketStudentChests: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests`,
+  marketStudentChest: (courseId: string, chestId: string | number) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
+  marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
 } as const;

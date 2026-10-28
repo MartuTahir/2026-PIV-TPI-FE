@@ -377,9 +377,7 @@ export class GeneralSectionCardComponent {
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
     // The guided assistant is offered here: its floating button was removed (E-12).
-    const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
-    // A repository is a content of Courses: a roadmap of its own publishes none.
-    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**
@@ -398,6 +396,11 @@ export class GeneralSectionCardComponent {
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
     if (item.id === 'add-resource') {
       if (resources.addContent() || this.roadmapOnly()) return;
+    }
+    // A unit of its own roadmap has no Courses section: the repository is the course's.
+    if (item.id === 'add-repository' && this.roadmapOnly() && !section.linkedCourseSectionId) {
+      resources.addRepository();
+      return;
     }
     this.action.emit({ section, item });
   }

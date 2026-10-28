@@ -117,9 +117,31 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionHtmlPageEditorPageComponent,
           ),
       },
+      // The same page for a unit that exists only in its roadmap: the page belongs to the course.
+      {
+        path: 'general/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
       // «Repositorio de GitHub»: the professor chooses what students see of a repository.
       {
         path: 'general/sections/:sectionId/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap: the repository belongs to the course.
+      {
+        path: 'general/repository',
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],

@@ -4,6 +4,7 @@ import type { Activity, Connection, Section } from '../data-access/roadmap/roadm
 import {
   optionIdsOf,
   optionNameOf,
+  prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
   ruleNamesSection,
 } from './prerequisite-options';
@@ -54,6 +55,48 @@ const SECTIONS: Section[] = [
   ),
   section('u2', [node('d'), node('e')], { order: 2 }),
 ];
+
+describe('prerequisiteOptionsForNewNode', () => {
+  it('offers the same nodes as for a saved node, since the new one has nothing to exclude', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+
+    expect(options.elements.filter(element => element.kind === 'node').map(e => e.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+    ]);
+  });
+
+  it('blocks the unit the node will live in, so it cannot require its own container', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+    const blocked = (id: string): boolean | undefined =>
+      options.elements.find(element => element.id === id)?.blocked;
+
+    expect(blocked('u2')).toBe(true);
+    expect(blocked('u1')).toBe(false);
+  });
+
+  it('keeps the nodes of that unit pickable and its row open: a node may require one of its unit', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+    const own = options.sections.find(entry => entry.element.id === 'u2');
+
+    expect(own?.element.self).toBeFalsy();
+    expect(own?.nodes.map(node => node.id)).toEqual(['d', 'e']);
+    expect(own?.nodes.every(node => !node.blocked)).toBe(true);
+  });
+
+  it('blocks a subsection and every unit above it', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'z1');
+    const blocked = (id: string): boolean | undefined =>
+      options.elements.find(element => element.id === id)?.blocked;
+
+    expect(blocked('z1')).toBe(true);
+    expect(blocked('u1')).toBe(true);
+    expect(blocked('u2')).toBe(false);
+  });
+});
 
 describe('prerequisiteOptionsOf', () => {
   it('offers every mandatory node of the course, whatever its unit and its order', () => {

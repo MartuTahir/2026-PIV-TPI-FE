@@ -66,6 +66,11 @@ export interface GradingPlanDocument {
   readonly passingThreshold: number;
   readonly items: readonly GradingPlanItem[];
   readonly instructionSections: readonly LlmGradingInstructionSection[];
+  /**
+   * Base rules of the AI prompt written by the teacher in place of the platform's; absent or null keeps
+   * the platform's.
+   */
+  readonly promptInstructions?: string | null;
 }
 
 /** An immutable version of the plan. */
@@ -170,6 +175,9 @@ export interface PlanPromptEntry {
   readonly planVersionId: string;
   readonly itemId: string;
   readonly prompt: PlanPrompt;
+  /** Only a draft preview carries them: the base rules in force (the part the teacher edits) and the platform's own. */
+  readonly editableInstructions?: string;
+  readonly defaultInstructions?: string;
 }
 
 /** A catalog criterion as much as the plan needs of it. */

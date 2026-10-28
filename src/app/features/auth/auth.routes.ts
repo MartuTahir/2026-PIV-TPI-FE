@@ -47,16 +47,17 @@ export const AUTH_ROUTES: Routes = [
             m => m.ForgotPasswordPageComponent,
           ),
       },
-      {
-        // Public email link (`/staff-invitation#token=`). No guestGuard: a session
-        // must not drop the fragment before the page reads it.
-        path: 'staff-invitation',
-        loadComponent: () =>
-          import('./pages/staff-invitation-page/staff-invitation.component').then(
-            m => m.StaffInvitationComponent,
-          ),
-      },
     ],
+  },
+  {
+    // Public email link (`/staff-invitation#token=`). No guestGuard: a session
+    // must not drop the fragment before the page reads it. It draws its own `AuthShell`, the
+    // frame the student invitation uses, so both registrations look alike.
+    path: 'staff-invitation',
+    loadComponent: () =>
+      import('./pages/staff-invitation-page/staff-invitation.component').then(
+        m => m.StaffInvitationComponent,
+      ),
   },
   {
     path: 'resend-activation',

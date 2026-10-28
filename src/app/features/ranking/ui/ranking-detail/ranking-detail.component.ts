@@ -19,6 +19,7 @@ import {
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import {
@@ -114,6 +115,7 @@ export class RankingDetailComponent {
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
   private readonly vision = inject(VisionService);
@@ -251,7 +253,13 @@ export class RankingDetailComponent {
     this.i18n.lang(); // re-translate the descriptions when the language changes
     const themeKey = this.insigniaThemeKey();
     return this.earnedBadges().map(badge =>
-      badgeShowcaseItem(this.i18n, badge, true, insignia3dImageOf(badge.code, themeKey)),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        badge,
+        true,
+        insignia3dImageOf(badge.code, themeKey),
+      ),
     );
   });
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
@@ -259,7 +267,13 @@ export class RankingDetailComponent {
     this.i18n.lang();
     const themeKey = this.insigniaThemeKey();
     return this.studentBadgesState().data.pending.map(badge =>
-      badgeShowcaseItem(this.i18n, badge, false, insignia3dImageOf(badge.code, themeKey)),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        badge,
+        false,
+        insignia3dImageOf(badge.code, themeKey),
+      ),
     );
   });
 

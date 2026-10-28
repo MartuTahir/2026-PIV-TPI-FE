@@ -43,7 +43,7 @@ PR notes (deviations and open points): `C:\Users\lantieri\orca-handoff\PR_NOTES_
 - **E6 — Save bar and YAML panel.** Fixed bar, "Sin cambios/Guardado", YAML drawer with diff and banner.
 - **E7 — Texts, a11y, styles.** i18n keys `autoGrading.*` in `es.json` and `en.json`; kit tokens only; focus management
   checked with keyboard; light and dark themes; widths 1024/1280.
-- **E8 — Remove the dead code.** Dry-run section and anything the new screen replaces, after E1–E7 are green.
+- **E8 — Remove the dead code.** Dry-run section and anything the new screen replaces, after E1–E7 are green. The section went away in #1436; its data layer and texts were deleted in #1512 (issue #1454).
 - **E9 — Gate before the PR.** Review the whole screen in every appearance: arcade and sober, each in light and dark,
   with the color-blind mode on and off, in Spanish and in English (no missing keys, no clipped or overflowing text,
   nothing moves when messages appear), at widths 1024 and 1280, with keyboard only. Run `npm run ui:review` for the

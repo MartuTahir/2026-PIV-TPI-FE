@@ -32,6 +32,8 @@ export interface TemplateSyncRequest {
   readonly expectedRefs: readonly TemplateRefExpectation[];
   /** Continuation of the same save after its fresh validation finishes. */
   readonly operationId?: string;
+  /** Message the professor wrote for this save. It is required and travels only in the body. */
+  readonly commitMessage: string;
 }
 
 /** A save has started its own execution; no template content has been committed. */

@@ -165,6 +165,12 @@ li.empty {
   gap: calc(var(--space-1) * 1.5);
 }
 
+/* The two arrows sit together, as one small control, just before the row's ⋮ menu. */
+.move-arrows {
+  display: inline-flex;
+  gap: calc(var(--space-1) / 2);
+}
+
 .add-actions {
   display: flex;
   flex-wrap: wrap;
@@ -198,7 +204,7 @@ li.empty {
 
   .node-actions {
     grid-column: 1 / -1;
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
 }
 

@@ -140,6 +140,38 @@ describe('RoadmapStore', () => {
     ]);
   });
 
+  it('persists an empty item list after creating a challenge node, so it allows no item', () => {
+    store.open(COURSE_SEED_ID);
+    const sectionId = store.sections()[0].id;
+    const effects = vi.spyOn(port, 'updateItemEffects');
+
+    store.addActivityAfterPrevious(sectionId, {
+      name: 'Without items',
+      type: 'practical-challenge',
+      isMandatory: true,
+      challengeId: 'challenge-1',
+      allowedItemEffects: [],
+    });
+
+    // Leaving the field out would mean no override, which the Motor reads as every item allowed.
+    expect(effects).toHaveBeenCalledWith(COURSE_SEED_ID, expect.any(String), []);
+    expect(store.sectionById(sectionId)?.activities.at(-1)?.allowedItemEffects).toEqual([]);
+  });
+
+  it('leaves a new node without an item override when it brings no list', () => {
+    store.open(COURSE_SEED_ID);
+    const sectionId = store.sections()[0].id;
+    const effects = vi.spyOn(port, 'updateItemEffects');
+
+    store.addActivityAfterPrevious(sectionId, {
+      name: 'Reading',
+      type: 'theory',
+      isMandatory: true,
+    });
+
+    expect(effects).not.toHaveBeenCalled();
+  });
+
   it('loadCourses() lists the courses with the real size of their roadmap', async () => {
     store.open(COURSE_SEED_ID);
     await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
@@ -511,6 +543,9 @@ describe('RoadmapStore', () => {
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
 
       flat.mockClear();
+      // The previous save left its own edge. Compare the whole set so an existing connection of
+      // another node is not mistaken for a rule saved for this empty one.
+      const connectionsBeforeEmpty = store.connections().map(connection => ({ ...connection }));
       store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
         op: 'AND',
         operands: [],
@@ -518,7 +553,7 @@ describe('RoadmapStore', () => {
       const empty = store.sectionById(first.id)?.activities.at(-1);
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, empty?.id, 'AND', expect.anything());
       expect(tree).not.toHaveBeenCalled();
-      expect(store.connections().some(c => c.nodeDestinationId === empty?.id)).toBe(false);
+      expect(store.connections()).toEqual(connectionsBeforeEmpty);
     });
   });
 

@@ -49,10 +49,6 @@ export class AuthStage {
     ),
     { initialValue: this.router.url },
   );
-  /** Login steps keep the mascot. The staff invitation uses the same card without it. */
-  protected readonly showMascot = computed(
-    () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
-  );
   /** Organization identity appears only on the organization sign-in step. */
   protected readonly organizationBrand = computed(() => {
     const path = this.url().split(/[?#]/, 1)[0] ?? '';

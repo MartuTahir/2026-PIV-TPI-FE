@@ -1,4 +1,4 @@
-import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
+import { sha256Hex } from '../../data-access/sha256-hex';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 
 /** File operation published by an authoring proposal. */

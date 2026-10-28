@@ -1172,8 +1172,8 @@ export class AvatarModularService {
       (headClass === 'Barbarian' ? 'long' : headClass === 'Ranger' ? 'short' : 'none');
     const hairType = config.hairStyle || 'default';
 
-    let effectiveHeadClass = headClass;
-    let shouldMountSeparateBeard = false;
+    let effectiveHeadClass: string;
+    let shouldMountSeparateBeard: boolean;
     const wantMask = beardType === 'mask';
     const isHoodedNative = headClass === 'Rogue_Hooded';
     const shouldMountMask = wantMask && !isHoodedNative;

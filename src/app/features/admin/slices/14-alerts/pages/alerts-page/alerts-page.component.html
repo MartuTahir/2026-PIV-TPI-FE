@@ -15,6 +15,10 @@
     </div>
   </header>
 
+  <p class="tpi-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {{ isDeletingAlert() ? ('common.actions.deleting' | t) : '' }}
+  </p>
+
   @if (feedbackSuccess(); as success) {
     <generic-callout tone="success">
       {{ success }}
@@ -41,6 +45,7 @@
     [id]="'alerts-tabs-panel-' + activeTab()"
     [attr.aria-labelledby]="'alerts-tabs-tab-' + activeTab()"
     [attr.aria-busy]="
+      isDeletingAlert() ||
       isLoading() ||
       (activeTab() === 'alerts' && alertsResource.isLoading()) ||
       (activeTab() === 'manual' && manualAlertsResource.isLoading())
@@ -79,6 +84,8 @@
           (queryChange)="alertQuery.set($event)"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"
+          [deleting]="isDeletingAlert()"
+          (delete)="requestDeleteAlert($event)"
         />
       } @else if (manualAlertsResource.error()) {
         <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
@@ -109,6 +116,17 @@
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [title]="'admin.alerts.removeDialog.title' | t"
+    [message]="'admin.alerts.removeDialog.message' | t"
+    [confirmLabel]="'admin.alerts.list.delete' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [(open)]="isDeleteAlertOpen"
+    (confirmed)="confirmDeleteAlert()"
+    (cancelled)="cancelDeleteAlert()"
   />
 
   <app-new-alert-item-drawer

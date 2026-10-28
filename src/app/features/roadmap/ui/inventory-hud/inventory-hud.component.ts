@@ -9,9 +9,10 @@ import {
   signal,
 } from '@angular/core';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import {
   canPickMore,
@@ -88,7 +89,7 @@ export class InventoryHudComponent {
   /** The student asked to equip exactly these instances: the whole selection, not a change. */
   readonly equip = output<readonly string[]>();
 
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Type of challenge the backpack is narrowed to (`ANY`: all of it). */
   protected readonly filter = signal('ANY');
@@ -181,17 +182,12 @@ export class InventoryHudComponent {
   protected readonly hasItems = computed(() => this.stacks().length > 0);
 
   /**
-   * When Accounting last answered, in the user's language (HU-16 CA3): the stale notice tells how
+   * When Accounting last answered, with the system format and time zone (HU-16 CA3): the stale notice tells how
    * old the data is in words, not as the raw ISO instant the backend sends.
    */
   protected readonly lastReadAt = computed(() => {
     const raw = this.view().retrievedAt;
-    const at = raw ? new Date(raw) : null;
-    if (!at || Number.isNaN(at.getTime())) return raw ?? '';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(at);
+    return this.regional.dateTime(raw);
   });
 
   protected pick(stack: AccountingItem): void {

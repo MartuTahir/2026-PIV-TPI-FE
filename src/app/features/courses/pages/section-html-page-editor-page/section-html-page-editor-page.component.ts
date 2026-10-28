@@ -67,7 +67,8 @@ function workspaceHeightPx(): number {
  * the section description (with its source code view), sees it as the students will while typing,
  * and saves it as an extra of the section, never a roadmap node. With `contentId` it edits a saved
  * page: its code comes already loaded, and saving replaces it with the new version in the same
- * section. No JavaScript: see `html-page.ts`.
+ * section. Without `sectionId` the page belongs to the course itself, as the materials of a unit
+ * that exists only in its roadmap. No JavaScript: see `html-page.ts`.
  */
 @Component({
   selector: 'app-section-html-page-editor-page',
@@ -107,6 +108,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private readonly theme = inject(ThemeService);
 
   readonly sectionId = input<string>();
+  readonly cohortId = input<string>();
   /** The saved page to edit; absent for a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
@@ -123,13 +125,17 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Course the page is saved in: its section's, or the route's when it has no section. */
+  private readonly courseCohortId = computed(() =>
+    this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
+  );
   readonly canWrite = this.facade.canWrite;
   readonly backUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly editing = computed(() => !!this.contentId());
 
-  /** The section's materials, only to find the title of the page being edited. */
-  private readonly sectionContents = this.contents.listSectionContents(
-    () => (this.editing() ? this.section()?.courseCohortId : undefined),
+  /** The materials where the page lives, only to find the title of the page being edited. */
+  private readonly sectionContents = this.contents.listContents(
+    () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
   );
   private readonly editedContent = computed(() => {
@@ -207,7 +213,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   readonly canSave = computed(
     () =>
       this.canWrite() &&
-      !!this.section() &&
+      !!this.courseCohortId() &&
       !this.saving() &&
       !this.isEmpty() &&
       !this.tooLarge() &&
@@ -336,8 +342,9 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   save(): void {
     this.triedToSave.set(true);
-    const section = this.section();
-    if (!section || !this.canSave() || this.titleError()) return;
+    const cohortId = this.courseCohortId();
+    const sectionId = this.sectionId();
+    if (!cohortId || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
     const title = this.title().trim();
@@ -356,13 +363,13 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     const fail = (error: unknown): void => this.saveError.set(this.saveErrorMessage(error));
     if (previous) {
       this.pages
-        .replace(section.courseCohortId, section.id, previous, title, this.html())
+        .replace(cohortId, sectionId, previous, title, this.html())
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({ next: result => done(result.previousRemoved), error: fail });
       return;
     }
     this.pages
-      .publish(section.courseCohortId, section.id, title, this.html())
+      .publish(cohortId, sectionId, title, this.html())
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: () => done(true), error: fail });
   }
@@ -400,7 +407,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private exitUrl(): string {
     const back = this.backUrl();
     if (back) return back;
-    const cohortId = this.section()?.courseCohortId ?? this.facade.cohort()?.id;
+    const cohortId = this.courseCohortId() ?? this.facade.cohort()?.id;
     return cohortId ? `/courses/${cohortId}/general` : '/courses';
   }
 

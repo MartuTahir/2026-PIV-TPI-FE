@@ -120,6 +120,11 @@ export interface SectionResponse {
   settings: SectionSettingsResponse;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Only on a unit of a non-primary roadmap drawn as a section: the Courses section it follows.
+   * Missing when the unit belongs only to its roadmap.
+   */
+  linkedCourseSectionId?: string;
 }
 
 /**

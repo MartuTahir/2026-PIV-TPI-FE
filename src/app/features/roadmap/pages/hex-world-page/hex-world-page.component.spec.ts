@@ -1521,8 +1521,8 @@ describe('PlayComponent', () => {
       accessUrlExpiresAt: '2099-01-01T00:00:00Z',
     });
 
-    function externalLinks(html: HTMLElement): string[] {
-      return Array.from(html.querySelectorAll('a[target="_blank"]')).map(
+    function materialLinks(html: HTMLElement): string[] {
+      return Array.from(html.querySelectorAll('app-material-access a[href]')).map(
         link => link.getAttribute('href') ?? '',
       );
     }
@@ -1550,13 +1550,13 @@ describe('PlayComponent', () => {
 
       // The card has a single action, "Leer"; the material opens from the reading panel (T-33.4).
       expect(card.textContent).toContain('Leer');
-      expect(externalLinks(card)).toEqual([]);
+      expect(materialLinks(card)).toEqual([]);
 
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
       expect(html.textContent).toContain('Guía de Courses');
-      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      expect(materialLinks(html)).toEqual(['https://files.example/courses-guide']);
       expect(html.innerHTML).not.toContain('local.example');
     });
 
@@ -1567,7 +1567,7 @@ describe('PlayComponent', () => {
 
       expect(html.textContent).toContain('Pendiente');
       expect(html.querySelector('app-material-access section')).toBeNull();
-      expect(externalLinks(html)).toEqual([]);
+      expect(materialLinks(html)).toEqual([]);
     });
 
     it('does not break on a material the front does not know', async () => {
@@ -1595,7 +1595,7 @@ describe('PlayComponent', () => {
       );
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
@@ -1641,7 +1641,7 @@ describe('PlayComponent', () => {
         const fixture = await openSection('u1', slowRenewalAdapter(release, state));
         const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
         state.armed = true;
-        html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+        html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
         fixture.detectChanges();
         await settle();
         return { fixture, html };
@@ -1652,7 +1652,7 @@ describe('PlayComponent', () => {
         const release = new Subject<void>();
         const { fixture, html } = await startRenewal(release);
 
-        expect(html.querySelector('a[target="_blank"]')).not.toBeNull();
+        expect(html.querySelector('app-material-access a[href]')).not.toBeNull();
 
         release.next();
         await settle();
@@ -1695,7 +1695,7 @@ describe('PlayComponent', () => {
       const fixture = await openSection('u1', adapterServing([expired]));
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();

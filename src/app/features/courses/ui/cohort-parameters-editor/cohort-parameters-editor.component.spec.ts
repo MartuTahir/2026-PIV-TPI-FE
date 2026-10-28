@@ -71,7 +71,7 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedParameter()?.overridden).toBe(true);
   });
 
-  it('opens the drawer from the edit button of a row', () => {
+  it('opens the drawer from a row and closes it when the save succeeds', () => {
     const rendered = fixture.nativeElement as HTMLElement;
     const editButton = Array.from(
       rendered.querySelectorAll<HTMLElement>('tbody generic-button'),
@@ -81,6 +81,12 @@ describe('CohortParametersEditorComponent', () => {
 
     expect(component.selectedKey()).toBe('PAR-03');
     expect(rendered.querySelector('generic-drawer')).toBeTruthy();
+
+    fixture.componentRef.setInput('mutationSuccessVersion', 1);
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+    expect(rendered.querySelector('generic-drawer')).toBeNull();
   });
 
   it('emits saveRequested when saveCurrent is invoked with valid value', () => {

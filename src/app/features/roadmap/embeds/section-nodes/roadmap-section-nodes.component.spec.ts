@@ -1,5 +1,4 @@
 import { Location } from '@angular/common';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -20,11 +19,12 @@ import {
 } from '../../data-access/node-draft/node-draft.storage';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type {
-  Activity,
-  EditableActivity,
-  NodeType,
-  Section,
+import {
+  ITEM_EFFECTS,
+  type Activity,
+  type EditableActivity,
+  type NodeType,
+  type Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -458,75 +458,103 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lectura opcional');
   });
 
-  it('has no visible move buttons: «Subir» and «Bajar» live in the node actions menu', () => {
+  it('shows two small arrows per node right before its ⋮ menu, disabled at the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
-    const buttons = Array.from(root.querySelectorAll('generic-button')).map(
-      b => b.textContent?.trim() ?? '',
-    );
+    const first = section.activities[0];
+    const last = section.activities[section.activities.length - 1];
+    const ups = root.querySelectorAll<HTMLButtonElement>('li .move-up button');
+    const downs = root.querySelectorAll<HTMLButtonElement>('li .move-down button');
+    const actions = root.querySelector<HTMLElement>('li .node-actions');
 
-    expect(root.querySelector('[aria-label="Subir nodo"], [aria-label="Bajar nodo"]')).toBeNull();
-    expect(buttons.some(label => label === 'Subir' || label === 'Bajar')).toBe(false);
-    expect(buttons.some(label => label.includes('Editar'))).toBe(true);
-    expect(buttons).toContain('Eliminar');
-    const trigger = root.querySelector('li .move-menu button');
-    expect(trigger?.getAttribute('aria-label')).toBe(`Mover el nodo ${section.activities[0].name}`);
-    expect(root.querySelector('.drag-hint')?.textContent).toContain('Alt + ↑');
+    expect(actions?.lastElementChild?.classList).toContain('row-menu');
+    expect(actions?.lastElementChild?.previousElementSibling?.classList).toContain('move-arrows');
+    expect(ups[0].getAttribute('aria-label')).toBe(`Subir ${first.name}`);
+    expect(ups[0].textContent?.trim()).toBe('');
+    expect(ups[0].disabled).toBe(true);
+    expect(downs[0].disabled).toBe(false);
+    expect(downs[downs.length - 1].getAttribute('aria-label')).toBe(`Bajar ${last.name}`);
+    expect(downs[downs.length - 1].disabled).toBe(true);
+    const hint = root.querySelector('.drag-hint')?.textContent ?? '';
+    expect(hint).toContain('flechas');
+    expect(hint).toContain('Alt + ↑');
   });
 
-  it('moves a node from its actions menu, announces its place and disables the ends', async () => {
-    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+  it('moves a node with its arrow, announces its place and keeps the focus on the arrow', async () => {
+    // Three nodes or more: the first one moved down is not the last, so its ↓ stays enabled.
+    const { fixture, section } = unitWhere(s => s.activities.length >= 3);
     const root = fixture.nativeElement as HTMLElement;
     const [first, second] = section.activities;
-    const menuItems = (): HTMLButtonElement[] =>
-      Array.from(
-        TestBed.inject(OverlayContainer)
-          .getContainerElement()
-          .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-      );
-    const openMenu = (index: number): HTMLButtonElement[] => {
-      root.querySelectorAll<HTMLButtonElement>('li .move-menu button')[index].click();
+    const firstKey = root.querySelectorAll<HTMLElement>('li')[0].dataset['rowKey']!;
+
+    root.querySelectorAll<HTMLButtonElement>('li .move-down button')[0].click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(root.querySelector('.move-status')?.textContent).toContain(
+      `«${first.name}» quedó en la posición 2 de`,
+    );
+    const movedRow = root.querySelector<HTMLElement>(`li[data-row-key="${CSS.escape(firstKey)}"]`);
+    expect(document.activeElement).toBe(movedRow?.querySelector('.move-down button'));
+  });
+
+  it('gives the focus to the row when its arrow takes the node to an end of the unit', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 3);
+    const root = fixture.nativeElement as HTMLElement;
+    const keyOf = (index: number): string =>
+      root.querySelectorAll<HTMLElement>('li')[index].dataset['rowKey']!;
+    const rowWithKey = (key: string): HTMLElement | null =>
+      root.querySelector<HTMLElement>(`li[data-row-key="${CSS.escape(key)}"]`);
+    const settle = async (): Promise<void> => {
       fixture.detectChanges();
-      return menuItems();
+      await fixture.whenStable();
+      fixture.detectChanges();
     };
 
-    const firstMenu = openMenu(0);
-    expect(firstMenu.map(item => item.textContent?.trim())).toEqual(['Subir', 'Bajar']);
-    expect(firstMenu[0].disabled).toBe(true);
-    expect(firstMenu[1].disabled).toBe(false);
-    firstMenu[1].click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    // The second node goes up and becomes the first: its ↑ turns disabled.
+    const secondKey = keyOf(1);
+    root.querySelectorAll<HTMLButtonElement>('li .move-up button')[1].click();
+    await settle();
 
-    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
-    expect(root.querySelector('.move-status')?.textContent).toContain(
-      `«${first.name}» quedó en la posición 2 de`,
-    );
+    expect(nodeIds(section.id)[0]).toBe(section.activities[1].id);
+    expect(
+      rowWithKey(secondKey)?.querySelector<HTMLButtonElement>('.move-up button')?.disabled,
+    ).toBe(true);
+    expect(document.activeElement).toBe(rowWithKey(secondKey));
 
-    const lastMenu = openMenu(section.activities.length - 1);
-    expect(lastMenu[1].disabled).toBe(true);
+    // The one before last goes down and becomes the last: its ↓ turns disabled.
+    const total = nodeIds(section.id).length;
+    const beforeLastKey = keyOf(total - 2);
+    root.querySelectorAll<HTMLButtonElement>('li .move-down button')[total - 2].click();
+    await settle();
+
+    expect(document.activeElement).toBe(rowWithKey(beforeLastKey));
   });
 
-  it('moves a node with Alt+Arrow keys, announces its place and keeps the focus', async () => {
+  it('keeps «Editar nodo» and «Eliminar» inside the ⋮ menu, named after the node', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
-    const [first, second] = section.activities;
-    const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
-    const control = firstRow.querySelector<HTMLElement>('.node-actions generic-button button');
-    if (!control) throw new Error('the row has no control to focus');
-    control.focus();
+    const row = component.rows().find(r => r.kind === 'node')!;
+    const menu = component.rowMenus().get(component.rowKey(row)) ?? [];
 
-    control.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    expect(menu.map(item => item.label)).toEqual(['Editar nodo', 'Eliminar']);
+    expect(menu.find(item => item.id === 'delete')?.danger).toBe(true);
+    expect(root.querySelector('li .row-menu button')?.getAttribute('aria-label')).toBe(
+      `Acciones del nodo ${section.activities[0].name}`,
     );
-    fixture.detectChanges();
-    await fixture.whenStable();
+  });
 
-    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
-    expect(root.querySelector('.move-status')?.textContent).toContain(
-      `«${first.name}» quedó en la posición 2 de`,
-    );
-    expect(document.activeElement).toBe(control);
+  it('opens the editor from «Editar nodo» of the menu', () => {
+    const { fixture, node } = firstNodeWhere(() => true);
+    const component = fixture.componentInstance;
+    const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id)!;
+
+    component.onRowMenuPick({ id: 'edit', label: 'Editar nodo' }, row);
+
+    expect(component.editing()).toMatchObject({ isNew: false });
   });
 
   it('lets the node row receive focus and move with its advertised shortcut', async () => {
@@ -817,15 +845,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).toEqual(before);
   });
 
-  it('removes a node from its row button, named in its accessible label, once confirmed', () => {
+  it('removes a node from «Eliminar» of its menu, once confirmed', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
-    const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      `[aria-label="Eliminar el nodo ${node.name}"]`,
-    );
+    const component = fixture.componentInstance;
+    const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id)!;
 
-    remove?.click();
+    component.onRowMenuPick({ id: 'delete', label: 'Eliminar' }, row);
     fixture.detectChanges();
-    // Removing is destructive: the row button only asks, the node is still there.
+    // Removing is destructive: the menu entry only asks, the node is still there.
     expect(fixture.componentInstance.pendingRemoval()).toMatchObject({ kind: 'node', node });
     expect(nodeIds(section.id)).toContain(node.id);
 
@@ -1222,6 +1249,42 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('saves an empty item list on a challenge without an override, so it allows no item', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      a => a.type === 'practical-challenge' && a.allowedItemEffects === undefined,
+    );
+    const component = fixture.componentInstance;
+    const effects = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateItemEffects');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedItemEffects: [],
+    });
+
+    expect(effects).toHaveBeenCalledWith(COURSE_SEED_ID, node.id, []);
+  });
+
+  it('does not save the items of a challenge without an override when every item stays ticked', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      a => a.type === 'practical-challenge' && a.allowedItemEffects === undefined,
+    );
+    const component = fixture.componentInstance;
+    const effects = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateItemEffects');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedItemEffects: [...ITEM_EFFECTS],
+    });
+
+    expect(effects).not.toHaveBeenCalled();
   });
 
   it('saves whether the node uses the AI on its own endpoint, persisting a reload', () => {
@@ -1652,15 +1715,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     it('offers every node action on a resource', () => {
       const { fixture } = mountWith([FILE]);
-      const row = rowOf(fixture, FILE.title);
-      const labels = Array.from(row.querySelectorAll('generic-button')).map(
-        b => b.textContent?.trim() ?? '',
-      );
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
-      expect(labels.some(l => l.includes('Editar'))).toBe(true);
+      // A material that is not a node yet has nothing to move.
+      expect(labels).toEqual(['Editar nodo', 'Eliminar']);
       // Rules are edited inside the node dialog now: no separate button on the row.
-      expect(labels.some(l => l.includes('Reglas'))).toBe(false);
-      expect(labels).toContain('Eliminar');
+      expect(rowOf(fixture, FILE.title).querySelector('generic-button')).toBeNull();
     });
 
     it('edits a resource as a new reading node linked to it', () => {
@@ -1920,6 +1983,39 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
+  it('opens the data of a practical challenge first when editing it from its node', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.editNode(section.id, {
+      id: 'existing-node',
+      name: 'Parcial',
+      type: 'practical-challenge',
+    } as Activity);
+
+    component.onEditChallenge(section.id, {
+      result: {
+        title: 'Parcial',
+        description: '',
+        nodeType: 'practical-challenge',
+        challengeId: 'challenge-77',
+        usesAi: true,
+      },
+      challengeTitle: 'Parcial',
+      challengeType: 'PRACTICAL',
+    } as unknown as Parameters<typeof component.onEditChallenge>[1]);
+
+    // The challenge data comes first; its screen continues to the content from there.
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'challenge-77', 'edit']);
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({
+      origin: 'course',
+      nodeUnitId: section.id,
+      returnUrl: router.url,
+    });
+  });
+
   it('offers authoring a challenge to a professor', async () => {
     asProfessor();
     const section = store().sections()[0];
@@ -1929,12 +2025,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const dialog = fixture.debugElement.query(By.directive(EntityEditorDialogComponent))
-      .componentInstance as EntityEditorDialogComponent;
-    dialog.setChallengeTab('new');
-    fixture.detectChanges();
-
-    expect(buttonLabels().some(label => label.includes('Crear un desafío nuevo'))).toBe(true);
+    expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(true);
   });
 
   it('assigns the pool but does not offer challenge authoring to a GESTOR', async () => {
@@ -1946,7 +2037,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(buttonLabels().some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
+    expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(false);
   });
 
   it('passes sectionId in queryParams when courseSectionId is provided', () => {
