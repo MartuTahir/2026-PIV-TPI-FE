@@ -14,6 +14,7 @@ import {
   GradebookRow,
   GradebookStudent,
 } from './cohort-grades.models';
+import { csvDocument } from './csv';
 
 /** Trimmed text, or null when it is missing or blank. */
 const nonBlank = (value: string | null | undefined): string | null => {
@@ -248,16 +249,11 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
-/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
-const csvField = (value: string): string =>
-  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
- * spreadsheets read the accents as UTF-8.
+ * spreadsheets read the accents as UTF-8, and neutralizes any cell a spreadsheet would run as a
+ * formula, challenge titles included (CSV injection).
  */
 export function gradebookCsv(
   columns: GradebookColumn[],
@@ -279,9 +275,5 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
-  return (
-    '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
-    '\r\n'
-  );
+  return csvDocument([header, ...lines]);
 }
