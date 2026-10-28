@@ -86,6 +86,21 @@ describe('describeAuditError', () => {
     });
   });
 
+  it('describeAuditError_404_saysAuditIsNotAvailableHereWithoutRetry', () => {
+    // GIVEN the Backoffice answers 404 when the request carries no organization
+    const error = backendError(404, 'Organization not found');
+
+    // WHEN
+    const view = describeAuditError(error);
+
+    // THEN the text comes from the dictionary, never from the backend
+    expect(view).toEqual({
+      message: 'La auditoría no está disponible en este contexto. Abrila desde una organización.',
+      retryable: false,
+    });
+    expect(view.message).not.toContain('Organization not found');
+  });
+
   it('describeAuditError_502_explainsBackofficeFailureWithRetryAndNoGatewayText', () => {
     // GIVEN
     const error = backendError(502, 'Bad Gateway');
@@ -157,6 +172,14 @@ describe('describeAuditError', () => {
 });
 
 describe('describeAuditError in English', () => {
+  it('words the not-found failure in English from the dictionary', () => {
+    const view = describe_(backendError(404, 'Not Found'), englishI18n());
+
+    expect(view.message).toBe(
+      'Audit is not available in this context. Open it from inside an organization.',
+    );
+  });
+
   it('words the failure in English and keeps hiding the backend text', () => {
     const view = describe_(backendError(403, 'Access denied for user 42'), englishI18n());
 

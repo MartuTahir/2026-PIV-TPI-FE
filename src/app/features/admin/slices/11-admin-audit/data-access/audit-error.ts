@@ -13,7 +13,7 @@ export interface AuditErrorView {
  * Maps a failed `GET /backoffice/audit` to a message for the ADMIN.
  *
  * The Backoffice answers 400 for an invalid filter, 401 without a valid session and 403 without
- * the ADMIN role. It serves the history itself, so a 502 or 503 comes from the Gateway when the
+ * the ADMIN role, and 404 when the request carries no organization. It serves the history itself, so a 502 or 503 comes from the Gateway when the
  * Backoffice cannot answer. A 401 is not redirected here: the session flow of the app owns that.
  *
  * Only the status is read. The text of the answer is never shown: the Backoffice writes it in
@@ -39,7 +39,7 @@ export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorVi
       };
     case 404:
       return {
-        message: 'La auditoría no está disponible en este contexto.',
+        message: t('notFound'),
         retryable: false,
       };
     case 0:

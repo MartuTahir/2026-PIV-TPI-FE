@@ -11013,6 +11013,7 @@
           "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
           "invalidSession": "Your session is not valid. Sign in again.",
           "forbidden": "You do not have permission to see the administrative audit.",
+          "notFound": "Audit is not available in this context. Open it from inside an organization.",
           "network": "We could not reach the Backoffice. Check your internet connection and try again.",
           "unavailable": "The Backoffice is not available. Try again in a few minutes.",
           "timeout": "The Backoffice could not return the audit history in time. Try again in a few moments.",

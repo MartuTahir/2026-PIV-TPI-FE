@@ -10974,6 +10974,7 @@
           "invalidFilter": "Algum filtro da busca não é válido. Revise as datas e os demais filtros e busque novamente.",
           "invalidSession": "Sua sessão não é válida. Faça login novamente.",
           "forbidden": "Você não tem permissão para ver a auditoria administrativa.",
+          "notFound": "A auditoria não está disponível neste contexto. Abra-a de dentro de uma organização.",
           "network": "Não conseguimos nos conectar ao Backoffice. Verifique sua conexão com a internet e tente novamente.",
           "unavailable": "O Backoffice não está disponível. Tente novamente em alguns minutos.",
           "timeout": "O Backoffice não conseguiu devolver o histórico de auditoria a tempo. Tente novamente em instantes.",
