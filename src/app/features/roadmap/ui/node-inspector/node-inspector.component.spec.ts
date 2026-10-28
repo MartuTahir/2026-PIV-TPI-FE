@@ -297,6 +297,30 @@ describe('NodeInspectorComponent · head and tabs', () => {
   });
 });
 
+describe('NodeInspectorComponent · tab coordination', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('keeps parent-owned data and accessible status when switching between both views', () => {
+    const { fixture, host, events } = mount({ tab: 'data', footerDirty: true });
+    typeInto(host.querySelector<HTMLInputElement>('input[type="text"]'), 'Draft name');
+    expect(events).toContainEqual(['name', 'Draft name']);
+    fixture.componentRef.setInput('dataName', 'Draft name');
+    fixture.componentRef.setInput('tab', 'rule');
+    fixture.componentRef.setInput('footerStatus', { tone: 'busy', text: 'Guardando…' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="tabpanel"]')?.id).toBe('graph-panel-panel-rule');
+    expect(host.querySelector('.foot-status')?.getAttribute('aria-live')).toBe('polite');
+    expect(textOf(host.querySelector('.foot-status'))).toBe('Guardando…');
+    fixture.componentRef.setInput('tab', 'data');
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Draft name');
+    expect(host.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
+      'graph-panel-tab-data',
+    );
+  });
+});
+
 describe('NodeInspectorComponent · «Datos»', () => {
   afterEach(() => TestBed.resetTestingModule());
 
