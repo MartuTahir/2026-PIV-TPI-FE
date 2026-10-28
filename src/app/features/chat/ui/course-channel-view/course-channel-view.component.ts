@@ -747,6 +747,7 @@ let nextMentionListId = 0;
       width: 2.375rem;
       height: 2.375rem;
       padding: 0;
+      color: var(--tpi-text-secondary);
       transition:
         background-color 120ms ease,
         border-color 120ms ease,

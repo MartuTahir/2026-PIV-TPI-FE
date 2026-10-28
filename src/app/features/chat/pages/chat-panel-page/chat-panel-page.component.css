@@ -93,6 +93,7 @@
   width: 2rem;
   flex: 0 0 2rem;
   padding: 0;
+  color: var(--tpi-text-secondary);
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
