@@ -12,6 +12,13 @@ import {
   EDITOR_COLUMN_GAP,
   EDITOR_ROW_GAP,
   EDITOR_UNIT_GAP,
+  editorActivitiesByIdOf,
+  editorCanvasRelationsOf,
+  editorCanvasUnitsOf,
+  editorNodesByIdOf,
+  editorOwnerRelationRowsOf,
+  editorRegionLinksOf,
+  editorSelectedUnitOf,
   editorGraphEdgesOf,
   editorNodesOf,
   editorRelationsOf,
@@ -594,5 +601,83 @@ describe('editorGraphEdgesOf', () => {
   // Then there are none
   it('draws nothing for no relations', () => {
     expect(editorGraphEdgesOf([])).toEqual([]);
+  });
+});
+
+describe('editor canvas projections', () => {
+  it('indexes activities and editable nodes, including subsection activities', () => {
+    const zone = section('z', [node('b'), boundary('end')]);
+    const sections = [section('u', [node('a')], { subsections: [zone] })];
+    expect([...editorActivitiesByIdOf(sections).keys()]).toEqual(['a', 'b', 'end']);
+    expect([...editorNodesByIdOf(editorNodesOf(sections)).keys()]).toEqual(['a', 'b']);
+  });
+
+  it('projects bands in order, including empty units and missing indexed nodes', () => {
+    const sections = [section('u', [node('a'), node('b')]), section('empty')];
+    const nodes = editorNodesByIdOf(editorNodesOf(sections).slice(0, 1));
+    expect(
+      editorCanvasUnitsOf(
+        sections,
+        nodes,
+        () => ({ icon: 'icon' }),
+        n => n.id,
+      ),
+    ).toEqual([
+      { id: 'u', name: 'Unidad u', icon: 'icon', nodes: ['a'] },
+      { id: 'empty', name: 'Unidad empty', icon: 'icon', nodes: [] },
+    ]);
+  });
+
+  it('projects relation labels, hidden state and symmetric direction without collapsing edges', () => {
+    const relations = editorRelationsOf(
+      [section('u', [node('a'), node('b')])],
+      [],
+      [
+        relation('1', 'a', 'b', { label: 'Custom' }),
+        relation('2', 'a', 'b', { relationType: 'RELATED_TO', visible: false, label: '  ' }),
+      ],
+    );
+    const result = editorCanvasRelationsOf(
+      relations,
+      () => 'solid',
+      () => 'fallback',
+      r => r.key,
+      label => `hidden ${label}`,
+    );
+    expect(result.map(r => [r.label, r.directed, r.hidden, r.sentence])).toEqual([
+      ['Custom', true, false, 'RECOMMENDS:1'],
+      ['hidden fallback', false, true, 'RELATED_TO:2'],
+    ]);
+    expect(
+      editorOwnerRelationRowsOf(
+        relations.map(relation => ({ relation })),
+        'a',
+      ),
+    ).toHaveLength(2);
+    expect(
+      editorOwnerRelationRowsOf(
+        relations.map(relation => ({ relation })),
+        null,
+      ),
+    ).toEqual([]);
+  });
+
+  it('projects unit rule links and selected units with legacy and missing values', () => {
+    const sections = [
+      section('a', [node('n')], { biome: 'Forest' }),
+      section('b', [], { prerequisiteSectionIds: ['a'] }),
+    ];
+    expect(editorRegionLinksOf(sections)).toEqual([{ source: 'a', target: 'b' }]);
+    const theme = () => ({ icon: 'tree' });
+    expect(editorSelectedUnitOf(sections, 'a', theme, biome => biome)).toEqual({
+      id: 'a',
+      name: 'Unidad a',
+      icon: 'tree',
+      biome: 'Forest',
+      order: 1,
+      nodeCount: 1,
+    });
+    expect(editorSelectedUnitOf(sections, 'b', theme, biome => biome)?.biome).toBe('');
+    expect(editorSelectedUnitOf(sections, 'missing', theme, biome => biome)).toBeNull();
   });
 });

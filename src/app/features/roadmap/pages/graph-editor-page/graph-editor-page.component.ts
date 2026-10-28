@@ -48,13 +48,19 @@ import type {
   PrerequisiteMode,
   RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
   editorGraphEdgesOf,
   editorNodesOf,
-  editorUnitsOf,
+  editorActivitiesByIdOf,
+  editorNodesByIdOf,
+  editorCanvasUnitsOf,
+  editorCanvasRelationsOf,
+  editorOwnerRelationRowsOf,
   editorRelationsOf,
+  editorRegionLinksOf,
+  editorSelectedUnitOf,
   savedNodeRuleOf,
   visibleEditorRelations,
   type EditorNode,
@@ -413,20 +419,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly nodes = computed<EditorNode[]>(() => editorNodesOf(this.store.sections()));
 
   /** Editable nodes by id: names, types, units and mandatory flags. */
-  private readonly nodesById = computed(() => new Map(this.nodes().map(node => [node.id, node])));
+  private readonly nodesById = computed(() => editorNodesByIdOf(this.nodes()));
 
   /**
    * Every saved activity by id, subsections included: the source of saved rules, and of the names
    * of referenced nodes that are not editable.
    */
-  private readonly activities = computed(
-    () =>
-      new Map(
-        withSubsections(this.store.sections())
-          .flatMap(section => section.activities)
-          .map(activity => [activity.id, activity]),
-      ),
-  );
+  private readonly activities = computed(() => editorActivitiesByIdOf(this.store.sections()));
 
   /**
    * Every relation the editor knows, before the toolbar filter: REQUIRES derived from saved rules,
@@ -461,71 +460,42 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly canvasUnits = computed<LearningMapUnit[]>(() => {
     const byId = this.nodesById();
     const drafts = this.drafts();
-    return editorUnitsOf(this.store.sections()).map(unit => ({
-      id: unit.id,
-      name: unit.name,
-      ...regionThemeOf(unit.biome),
-      nodes: unit.nodeIds.flatMap(id => {
-        const node = byId.get(id);
-        if (!node) return [];
-        const draft = drafts.get(id) ?? this.savedDraftOf(id);
-        return [
-          {
-            id,
-            name: node.name,
-            typeLabel: this.typeLabel(node),
-            glyph: nodeGlyphOf(node.type),
-            landmark: isLandmarkType(node.type),
-            optional: !node.mandatory,
-            summary: draft
-              ? requirementSummary(draft, ref => this.nameOf(ref), this.summaryWords())
-              : '',
-            draft: drafts.has(id),
-          },
-        ];
-      }),
-    }));
+    return editorCanvasUnitsOf(this.store.sections(), byId, regionThemeOf, node => {
+      const id = node.id;
+      const draft = drafts.get(id) ?? this.savedDraftOf(id);
+      return {
+        id,
+        name: node.name,
+        typeLabel: this.typeLabel(node),
+        glyph: nodeGlyphOf(node.type),
+        landmark: isLandmarkType(node.type),
+        optional: !node.mandatory,
+        summary: draft
+          ? requirementSummary(draft, ref => this.nameOf(ref), this.summaryWords())
+          : '',
+        draft: drafts.has(id),
+      };
+    });
   });
 
   /** Unit rules between regions: they order the regions on the map. */
-  readonly regionLinks = computed(() =>
-    withSubsections(this.store.sections()).flatMap(section =>
-      (section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? [])).map(
-        prerequisite => ({ source: prerequisite, target: section.id }),
-      ),
-    ),
-  );
+  readonly regionLinks = computed(() => editorRegionLinksOf(this.store.sections()));
 
   /** Relations as the canvas draws them: line style, direction and translated label. */
   readonly canvasRelations = computed<LearningMapRelation[]>(() =>
-    this.shownRelations().map(relation => {
-      const own = relation.label?.trim() ? relation.label : '';
-      const label = own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]);
-      return {
-        key: relation.key,
-        sourceId: relation.sourceId,
-        targetId: relation.targetId,
-        kind: relation.kind,
-        lineStyle: RELATION_LINE_STYLE[relation.type],
-        directed: relation.type !== 'RELATED_TO',
-        label: relation.visible
-          ? label
-          : this.i18n.t('graphEditor.relations.hidden', { text: label }),
-        sentence: this.relationText(relation),
-        hidden: !relation.visible,
-      };
-    }),
+    editorCanvasRelationsOf(
+      this.shownRelations(),
+      relation => RELATION_LINE_STYLE[relation.type],
+      relation => this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]),
+      relation => this.relationText(relation),
+      label => this.i18n.t('graphEditor.relations.hidden', { text: label }),
+    ),
   );
 
   /** Relations of the active node, listed in its inspector: the keyboard way to every arrow. */
-  readonly ownerRelationRows = computed(() => {
-    const id = this.selectedId();
-    return id
-      ? this.relationRows().filter(
-          row => row.relation.sourceId === id || row.relation.targetId === id,
-        )
-      : [];
-  });
+  readonly ownerRelationRows = computed(() =>
+    editorOwnerRelationRowsOf(this.relationRows(), this.selectedId()),
+  );
 
   /** «Conexiones» folds away by default; the teacher's choice stays while moving between nodes. */
   readonly connectionsOpen = signal(false);
@@ -573,20 +543,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * `null` when nothing is selected or the id is no longer a unit.
    */
   readonly selectedUnit = computed(() => {
-    const id = this.selectedUnitId();
-    const units = editorUnitsOf(this.store.sections());
-    const index = units.findIndex(unit => unit.id === id);
-    if (index < 0) return null;
-    const unit = units[index];
-    const theme = regionThemeOf(unit.biome);
-    return {
-      id: unit.id,
-      name: unit.name,
-      icon: theme.icon,
-      biome: unit.biome ? this.i18n.t(BIOME_LABEL[unit.biome].label) : '',
-      order: index + 1,
-      nodeCount: unit.nodeIds.length,
-    };
+    return editorSelectedUnitOf(
+      this.store.sections(),
+      this.selectedUnitId(),
+      regionThemeOf,
+      biome => this.i18n.t(BIOME_LABEL[biome].label),
+    );
   });
 
   /**

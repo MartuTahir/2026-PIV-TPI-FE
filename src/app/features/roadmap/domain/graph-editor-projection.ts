@@ -118,6 +118,50 @@ export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
   );
 }
 
+/** A directed prerequisite edge between two unit regions. */
+export interface EditorRegionLink {
+  readonly source: string;
+  readonly target: string;
+}
+
+/** Unit-rule edges for the canvas, preserving the saved tree/legacy fallback and display order. */
+export function editorRegionLinksOf(sections: readonly Section[]): EditorRegionLink[] {
+  return withSubsections(sections).flatMap(section =>
+    (section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? [])).map(
+      prerequisite => ({ source: prerequisite, target: section.id }),
+    ),
+  );
+}
+
+/** The selected region's inspector projection, or `null` when its id no longer exists. */
+export function editorSelectedUnitOf<TIcon>(
+  sections: readonly Section[],
+  selectedId: string | null,
+  themeOf: (biome: Biome | undefined) => { readonly icon: TIcon },
+  biomeLabelOf: (biome: Biome) => string,
+): {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: TIcon;
+  readonly biome: string;
+  readonly order: number;
+  readonly nodeCount: number;
+} | null {
+  const units = editorUnitsOf(sections);
+  const index = units.findIndex(unit => unit.id === selectedId);
+  if (index < 0) return null;
+  const unit = units[index];
+  const theme = themeOf(unit.biome);
+  return {
+    id: unit.id,
+    name: unit.name,
+    icon: theme.icon,
+    biome: unit.biome ? biomeLabelOf(unit.biome) : '',
+    order: index + 1,
+    nodeCount: unit.nodeIds.length,
+  };
+}
+
 /**
  * The saved rule of a node: its tree when it has one, else its flat mode plus legacy edges.
  *
@@ -243,4 +287,78 @@ export function editorGraphEdgesOf(
     seen.add(pair);
     return [{ from: relation.sourceId, to: relation.targetId }];
   });
+}
+
+/** Editable nodes indexed by id in display order. */
+export function editorNodesByIdOf(nodes: readonly EditorNode[]): Map<string, EditorNode> {
+  return new Map(nodes.map(node => [node.id, node]));
+}
+
+/** All saved activities indexed by id, including non-editable activities and subsections. */
+export function editorActivitiesByIdOf(sections: readonly Section[]): Map<string, Activity> {
+  return new Map(
+    withSubsections(sections)
+      .flatMap(section => section.activities)
+      .map(activity => [activity.id, activity]),
+  );
+}
+
+/** Canvas bands and their nodes, in unit and node display order. */
+export function editorCanvasUnitsOf<TTheme extends object, TNode>(
+  sections: readonly Section[],
+  nodes: ReadonlyMap<string, EditorNode>,
+  themeOf: (biome: Biome | undefined) => TTheme,
+  nodeOf: (node: EditorNode) => TNode,
+): ({ id: string; name: string; nodes: TNode[] } & TTheme)[] {
+  return editorUnitsOf(sections).map(unit => ({
+    id: unit.id,
+    name: unit.name,
+    ...themeOf(unit.biome),
+    nodes: unit.nodeIds.flatMap(id => {
+      const node = nodes.get(id);
+      return node ? [nodeOf(node)] : [];
+    }),
+  }));
+}
+
+/** Canvas relations preserve parallel edges, labels and visibility. */
+export function editorCanvasRelationsOf<TStyle>(
+  relations: readonly EditorRelation[],
+  styleOf: (relation: EditorRelation) => TStyle,
+  labelOf: (relation: EditorRelation) => string,
+  sentenceOf: (relation: EditorRelation) => string,
+  hiddenLabelOf: (label: string) => string,
+): {
+  key: string;
+  sourceId: string;
+  targetId: string;
+  kind: EditorRelationKind;
+  lineStyle: TStyle;
+  directed: boolean;
+  label: string;
+  sentence: string;
+  hidden: boolean;
+}[] {
+  return relations.map(relation => {
+    const label = relation.label?.trim() ? relation.label : labelOf(relation);
+    return {
+      key: relation.key,
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      kind: relation.kind,
+      lineStyle: styleOf(relation),
+      directed: relation.type !== 'RELATED_TO',
+      label: relation.visible ? label : hiddenLabelOf(label),
+      sentence: sentenceOf(relation),
+      hidden: !relation.visible,
+    };
+  });
+}
+
+/** Relation rows involving the selected node, retaining the original order. */
+export function editorOwnerRelationRowsOf<T extends { relation: EditorRelation }>(
+  rows: readonly T[],
+  id: string | null,
+): T[] {
+  return id ? rows.filter(row => row.relation.sourceId === id || row.relation.targetId === id) : [];
 }
