@@ -254,11 +254,18 @@ describe('AdminAuditPageComponent', () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
 
-    // THEN: the skeleton has the four columns of the loaded table, with no native table
+    // THEN: the skeleton has the columns of the loaded table (but its actions), with no native table
     const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
       cell.textContent?.trim(),
     );
-    expect(headers).toEqual(['Fecha y hora', 'Responsable', 'Tipo de evento', 'Registro afectado']);
+    expect(headers).toEqual([
+      'Fecha y hora',
+      'Responsable',
+      'Tipo de evento',
+      'Registro afectado',
+      'Clave',
+      'Cambio',
+    ]);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el historial de auditoría…',

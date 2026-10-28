@@ -180,6 +180,8 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.user',
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
+    'admin.backoffice.audit.table.columns.resourceKey',
+    'admin.backoffice.audit.table.columns.change',
   ];
   /**
    * Filters of the query, as the filter bar emits them. Null until its first emission, which

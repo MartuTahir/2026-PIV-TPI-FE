@@ -11096,6 +11096,8 @@
             "user": "Responsible",
             "event": "Event type",
             "resource": "Affected record",
+            "resourceKey": "Key",
+            "change": "Change",
             "actions": "Actions"
           },
           "emptyTitle": "No audit records",

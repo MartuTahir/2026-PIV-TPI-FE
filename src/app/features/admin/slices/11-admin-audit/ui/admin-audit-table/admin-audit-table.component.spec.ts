@@ -36,6 +36,16 @@ function titles(fixture: ComponentFixture<AdminAuditTableComponent>): (string | 
   );
 }
 
+/** Text of the cells of every body row, whitespace collapsed: one array per row. */
+function bodyCells(element: HTMLElement): string[][] {
+  return Array.from(element.querySelectorAll('tbody tr'), row =>
+    Array.from(
+      row.querySelectorAll('td'),
+      cell => cell.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    ),
+  );
+}
+
 /** Text of every `.cell-sub` of the table, whitespace collapsed. */
 function subLines(fixture: ComponentFixture<AdminAuditTableComponent>): (string | undefined)[] {
   const element = fixture.nativeElement as HTMLElement;
@@ -252,7 +262,18 @@ describe('AdminAuditTableComponent', () => {
       'Responsable',
       'Tipo de evento',
       'Registro afectado',
+      'Clave',
+      'Cambio',
       'Acciones',
+    ]);
+    expect(component.columns().map(column => column.key)).toEqual([
+      'occurredAt',
+      'actor',
+      'action',
+      'resource',
+      'resourceKey',
+      'change',
+      'actions',
     ]);
   });
 
@@ -327,6 +348,68 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(row['resource']).toBe('Intentos por desafío');
     expect(row['change']).toBe('3 → 5');
     expect(element.querySelector('.change')?.textContent?.trim()).toBe('3 → 5');
+  });
+
+  it('record_isSplitIntoNameKeyAndChangeCells', () => {
+    // GIVEN an entry with a name, a key and a change of one value
+    // WHEN
+    const element = render([change]);
+
+    // THEN each one has its own cell, in order, between the event and the action
+    const [cells] = bodyCells(element);
+    expect(cells.slice(3, 6)).toEqual(['Intentos por desafío', 'PAR-13', '3 → 5']);
+    // AND the name cell holds the name only
+    expect(cells[3]).not.toContain('PAR-13');
+    expect(cells[3]).not.toContain('→');
+  });
+
+  it('record_withALongKey_keepsItWholeInItsOwnCell', () => {
+    // GIVEN a dotted key of an organization parameter
+    const dotted: AuditEntry = {
+      ...change,
+      entityKey: 't01.whitelist.request_expiration_days',
+      summaryLabel: 'Días de vencimiento de la solicitud',
+      oldValue: 3,
+      newValue: 4,
+    };
+
+    // WHEN
+    const element = render([dotted]);
+
+    // THEN the key is not cut: wrapping is left to the cell
+    expect(bodyCells(element)[0].slice(3, 6)).toEqual([
+      'Días de vencimiento de la solicitud',
+      't01.whitelist.request_expiration_days',
+      '3 → 4',
+    ]);
+  });
+
+  it('record_titledByItsKey_hasNoSeparateKeyAndNoChange', () => {
+    // GIVEN an entry the backend sent with no name: the first cell already is the key
+    // WHEN
+    const element = render([entry]);
+
+    // THEN the key and change cells are empty, not repeating or inventing anything
+    expect(bodyCells(element)[0].slice(3, 6)).toEqual(['PAR-13', '', '']);
+  });
+
+  it('record_createdObject_putsTheFieldCountInTheChangeCell', () => {
+    // GIVEN a created object of nine fields
+    const created: AuditEntry = {
+      ...change,
+      oldValue: null,
+      newValue: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`field_${i}`, i])),
+    };
+
+    // WHEN
+    const element = render([created]);
+
+    // THEN
+    expect(bodyCells(element)[0].slice(3, 6)).toEqual([
+      'Intentos por desafío',
+      'PAR-13',
+      'Campos del nuevo registro: 9',
+    ]);
   });
 
   it('creation_showsOnlyTheNewValue', () => {
@@ -424,7 +507,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
       title.textContent?.trim(),
     );
     expect(titles).toContain('Intentos por desafío');
-    expect(subLines(fixture)).toContain('PAR-13');
+    expect(element.querySelector('.cell-key')?.textContent?.trim()).toBe('PAR-13');
   });
 
   it('entryWithoutAMoment_showsTheMissingValueInsteadOfAnEmptyCell', () => {
@@ -532,6 +615,8 @@ describe('AdminAuditTableComponent in English', () => {
       'Responsible',
       'Event type',
       'Affected record',
+      'Key',
+      'Change',
       'Actions',
     ]);
     const [row] = component.rows();

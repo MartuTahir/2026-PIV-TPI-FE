@@ -11096,6 +11096,8 @@
             "user": "Responsable",
             "event": "Tipo de evento",
             "resource": "Registro afectado",
+            "resourceKey": "Clave",
+            "change": "Cambio",
             "actions": "Acciones"
           },
           "emptyTitle": "Sin registros de auditoría",
