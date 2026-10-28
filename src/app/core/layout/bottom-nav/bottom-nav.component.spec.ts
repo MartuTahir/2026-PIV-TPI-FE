@@ -94,14 +94,16 @@ describe('BottomNavComponent', () => {
       expect(moreButton()?.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('closes the panel with Escape and returns the focus to the more button', () => {
+    it('closes the panel with Escape and returns the focus to the more button', async () => {
       document.body.appendChild(host);
+      host.style.display = 'block';
       moreButton()?.click();
       fixture.detectChanges();
       moreLinks()[0].focus();
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(moreLinks()).toHaveLength(0);
       expect(document.activeElement).toBe(moreButton());
