@@ -57,10 +57,10 @@ describe('AttendanceQrProjectorComponent', () => {
     expect(qrValue()).toContain('/o/fce/attendance/scan#c=class-1');
   });
 
-  it('falls back to the default organization for a session without slug', () => {
+  it('does not generate an organization-less QR when there is no session slug', () => {
     create('/courses/c1/attendance/class-1/qr', null);
 
-    expect(qrValue()).toContain('/o/tup/attendance/scan#c=class-1');
+    expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
   });
 
   it('keeps the token in the fragment, out of the path and the query', () => {
