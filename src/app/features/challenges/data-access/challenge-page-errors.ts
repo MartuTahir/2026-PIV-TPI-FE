@@ -8,6 +8,34 @@ import {
 
 import { challengeErrorStatus } from './challenge-error-message';
 
+const GIT_AUTHORING_ERROR_KEYS: Readonly<Record<string, string>> = {
+  PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED: 'challengeForm.errors.gitNotConfigured',
+  PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE: 'challengeForm.errors.gitEligibilityUnavailable',
+};
+
+/**
+ * Dictionary key for a Git authoring prerequisite refusal, or null for any other failure.
+ * It branches only on the stable contract `code`, so the backend detail/title never reaches the UI.
+ * @param error failure returned by a challenge request
+ * @returns the key of the agreed message, or null when this is not a Git authoring refusal
+ */
+export function challengeGitAuthoringErrorKey(error: unknown): string | null {
+  const code =
+    error instanceof ApiError
+      ? error.code
+      : error instanceof HttpErrorResponse
+        ? problemCode(error.error)
+        : null;
+  return code ? (GIT_AUTHORING_ERROR_KEYS[code] ?? null) : null;
+}
+
+/** Contract `code` of a raw problem body, or null when it is absent or malformed. */
+function problemCode(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null;
+  const code = (body as Record<string, unknown>)['code'];
+  return typeof code === 'string' ? code : null;
+}
+
 /** Only dictionary keys reach the page; server messages and details never do. */
 export function challengeMutationErrorKey(error: unknown, fallback: string): string {
   const status = challengeErrorStatus(error);

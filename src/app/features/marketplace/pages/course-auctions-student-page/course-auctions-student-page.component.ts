@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import {
   GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericInput,
@@ -94,7 +93,6 @@ function writeViewPref(view: ViewMode): void {
     ErrorStateComponent,
     FitToWindowDirective,
     GenericButton,
-    GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
@@ -186,14 +184,6 @@ function writeViewPref(view: ViewMode): void {
             [value]="mode()"
             (valueChange)="setMode($event)"
           />
-
-          <generic-callout
-            tone="info"
-            density="compact"
-            [title]="'marketplace.studentAuctions.reservedTitle' | t"
-          >
-            {{ 'marketplace.studentAuctions.reservedNote' | t }}
-          </generic-callout>
 
           <generic-button
             variant="ghost"
@@ -463,6 +453,13 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   constructor() {
+    this.toast.show(
+      'info',
+      this.i18n.t('marketplace.studentAuctions.reservedTitle'),
+      this.i18n.t('marketplace.studentAuctions.reservedNote'),
+      10_000,
+    );
+
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 

@@ -548,6 +548,9 @@ describe('RoadmapStore', () => {
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
 
       flat.mockClear();
+      // The previous save left its own edge. Compare the whole set so an existing connection of
+      // another node is not mistaken for a rule saved for this empty one.
+      const connectionsBeforeEmpty = store.connections().map(connection => ({ ...connection }));
       store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
         op: 'AND',
         operands: [],
@@ -555,7 +558,7 @@ describe('RoadmapStore', () => {
       const empty = store.sectionById(first.id)?.activities.at(-1);
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, empty?.id, 'AND', expect.anything());
       expect(tree).not.toHaveBeenCalled();
-      expect(store.connections().some(c => c.nodeDestinationId === empty?.id)).toBe(false);
+      expect(store.connections()).toEqual(connectionsBeforeEmpty);
     });
   });
 
