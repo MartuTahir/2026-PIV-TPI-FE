@@ -31241,7 +31241,11 @@
       "errorTitle": "Os dados não foram salvos",
       "saveFailed": "Os dados não foram salvos. Tente novamente; o que você escreveu continua aqui.",
       "save": "Salvar dados",
-      "saving": "Salvando…"
+      "saving": "Salvando…",
+      "moveSection": {
+        "moveRejected": "Não é possível mover o nó: {{ reason }}.",
+        "dragOnUnit": "Solte para mover o nó para «{{ name }}»"
+      }
     },
     "rule": {
       "root": "Principal",
@@ -31450,6 +31454,20 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    },
+    "wizard": {
+      "newZone": "+ Subseção",
+      "newZoneOf": "Nova zona de {{ name }}",
+      "zoneName": "Nome da zona",
+      "zoneNameHint": "Entre {{ min }} e {{ max }} caracteres",
+      "createZone": "Criar zona"
+    },
+    "ownership": {
+      "zoneInCourses": "Esta subseção vem de Geral: o nome dela é editado e excluído lá.",
+      "zoneDeleteInnerFirst": "Para excluí-la, primeiro exclua as subseções que ela contém.",
+      "renameZoneOf": "Editar o nome de {{ name }}",
+      "zoneDeleteTitle": "Excluir a subseção?",
+      "zoneDeleteMessage": "«{{ name }}» e seus nós serão desativados."
     }
   },
   "organization": {

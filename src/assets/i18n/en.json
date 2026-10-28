@@ -32067,7 +32067,11 @@
       "errorTitle": "The data was not saved",
       "saveFailed": "The data was not saved. Try again; what you typed is still here.",
       "save": "Save data",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "moveSection": {
+        "moveRejected": "The node cannot be moved: {{ reason }}.",
+        "dragOnUnit": "Drop to move the node to “{{ name }}”"
+      }
     },
     "rule": {
       "root": "Main",
@@ -32276,6 +32280,20 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    },
+    "wizard": {
+      "newZone": "+ Subsection",
+      "newZoneOf": "New zone of {{ name }}",
+      "zoneName": "Zone name",
+      "zoneNameHint": "Between {{ min }} and {{ max }} characters",
+      "createZone": "Create zone"
+    },
+    "ownership": {
+      "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+      "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
+      "renameZoneOf": "Edit the name of {{ name }}",
+      "zoneDeleteTitle": "Delete the subsection?",
+      "zoneDeleteMessage": "«{{ name }}» and its nodes are removed."
     }
   },
   "worldSettings": {

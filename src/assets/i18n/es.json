@@ -32067,7 +32067,11 @@
       "errorTitle": "No se guardaron los datos",
       "saveFailed": "Los datos no se guardaron. Volvé a intentar; lo que escribiste sigue acá.",
       "save": "Guardar datos",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "moveSection": {
+        "moveRejected": "No se puede mover el nodo: {{ reason }}.",
+        "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»"
+      }
     },
     "rule": {
       "root": "Principal",
@@ -32276,6 +32280,20 @@
       "saving": "Guardando…",
       "discard": "Descartar",
       "save": "Guardar"
+    },
+    "wizard": {
+      "newZone": "+ Subsección",
+      "newZoneOf": "Nueva zona de {{ name }}",
+      "zoneName": "Nombre de la zona",
+      "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
+      "createZone": "Crear zona"
+    },
+    "ownership": {
+      "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+      "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
+      "renameZoneOf": "Editar el nombre de {{ name }}",
+      "zoneDeleteTitle": "¿Borrar la subsección?",
+      "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos."
     }
   },
   "worldSettings": {
