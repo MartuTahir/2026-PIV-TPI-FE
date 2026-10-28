@@ -36,12 +36,88 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .
 }
 
 /*
+ * The order of the rules here, three per row. The first column, top to bottom: the passing grade,
+ * the time per attempt and the retries; beside them the rounding and the grading, the coins and
+ * the XP, then what happens when the time runs out and the AI.
+ */
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-threshold {
+  order: 1;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-rounding {
+  order: 2;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-grading {
+  order: 3;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time {
+  order: 4;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-coins {
+  order: 5;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-xp {
+  order: 6;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-retries {
+  order: 7;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time-action {
+  order: 8;
+}
+
+app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-ai {
+  order: 9;
+}
+
+/*
  * Desktop widths: the rules in three columns beside the items. The last field stretches to close
  * its row, so no cell is left empty.
  */
 @media (width > 64rem) {
   app-challenge-node-create-page .create-page.cn-cards app-challenge-rules-card .card > .grid2 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /*
+   * Each row of three shares one line for the labels and one for the controls, so a label on two
+   * lines or the time switch never drops its control below the ones beside it. A row's third line
+   * (a note, a hint) takes the card's free height, which spaces the rows; the last row keeps none.
+   */
+  app-challenge-node-create-page
+    .cn-grid-items
+    .create-page.cn-cards
+    app-challenge-rules-card
+    .card
+    > .grid2 {
+    grid-template-rows:
+      repeat(2, auto auto minmax(var(--space-4), 1fr))
+      auto auto auto;
+    align-content: stretch;
+    row-gap: 0;
+  }
+
+  app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-2);
+    align-content: start;
+  }
+
+  /* Controls keep their own height on the shared line; labels sit right above them. */
+  app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field > * {
+    align-self: start;
+  }
+
+  app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field > .lbl {
+    align-self: end;
   }
 
   app-challenge-node-create-page
@@ -59,23 +135,6 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .
     > :last-child:nth-child(3n + 2) {
     grid-column: span 2;
   }
-}
-
-/* The first row of rules here: the time per attempt, then the rounding, then how it is graded. */
-app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field {
-  order: 1;
-}
-
-app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time {
-  order: -3;
-}
-
-app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-rounding {
-  order: -2;
-}
-
-app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-grading {
-  order: -1;
 }
 
 /* The step takes the height the window leaves, so the bar sits at the same place on every step;

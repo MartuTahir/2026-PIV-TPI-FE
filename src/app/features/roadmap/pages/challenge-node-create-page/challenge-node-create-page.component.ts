@@ -147,10 +147,12 @@ const NODE_NAME_MAX_LENGTH = 80;
 const MAX_RETRY_CHOICE = 3;
 /** Most time per attempt a course challenge allows: 9 h 59 min (the engine accepts more). */
 const TIME_LIMIT_MAX = 9 * 60 + 59;
-/** Lives a student can hold (PAR-12): a node that takes or gives more is flagged. */
-const MAX_STUDENT_LIVES = 3;
-/** Lives a node can take or give, to choose from. */
+/** Lives a student starts with: a node that takes more is flagged, some may not have them. */
+const STARTING_LIVES = 3;
+/** Lives a node can take, to choose from. */
 const LIVES_AMOUNTS: readonly number[] = [1, 2, 3, 4, 5];
+/** Most lives a node gives back. */
+const MAX_RECOVERED_LIVES = 3;
 /**
  * What a failed attempt does to the student's lives. The roadmap keeps only STANDARD or RECOVERY
  * today: «none» and the amount have no field yet, so the node saves STANDARD for «none» and drops
@@ -495,9 +497,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
     ];
   });
+  /** How many lives the select offers: up to five taken, up to three given back. */
+  private readonly livesAmountChoices = computed(() =>
+    this.livesMode() === 'RECOVERY'
+      ? LIVES_AMOUNTS.filter(count => count <= MAX_RECOVERED_LIVES)
+      : LIVES_AMOUNTS,
+  );
   readonly livesAmountOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return LIVES_AMOUNTS.map(count => ({
+    return this.livesAmountChoices().map(count => ({
       value: String(count),
       label: this.i18n.t(
         count === 1
@@ -507,9 +515,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       ),
     }));
   });
-  /** More lives than a student can hold: some may not have them (or not have room for them). */
+  /** Taking more lives than a student starts with: some may not have them. */
   readonly livesWarning = computed(
-    () => this.livesMode() !== 'NONE' && this.livesAmount() > MAX_STUDENT_LIVES,
+    () => this.livesMode() === 'STANDARD' && this.livesAmount() > STARTING_LIVES,
   );
   /** The policy the roadmap keeps today (see {@link LivesMode}). */
   readonly livesPolicy = computed<LivesPolicy>(() =>
@@ -906,11 +914,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
 
   setLivesMode(value: string): void {
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
+    // Giving back allows fewer: an amount above it comes down to the most it offers.
+    const choices = this.livesAmountChoices();
+    if (!choices.includes(this.livesAmount())) this.livesAmount.set(Math.max(...choices));
   }
 
   setLivesAmount(value: string): void {
     const count = Number(value);
-    if (LIVES_AMOUNTS.includes(count)) this.livesAmount.set(count);
+    if (this.livesAmountChoices().includes(count)) this.livesAmount.set(count);
   }
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */

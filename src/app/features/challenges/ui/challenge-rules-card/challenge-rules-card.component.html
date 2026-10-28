@@ -42,7 +42,7 @@
       />
     </div>
 
-    <div class="field">
+    <div class="field field-threshold">
       <div class="lbl">
         {{ 'challengeCreate.rules.approvalThresholdLabel' | t }}
         <span class="req">*</span>
@@ -64,7 +64,7 @@
       />
     </div>
 
-    <div class="field">
+    <div class="field field-coins">
       <div class="lbl">
         {{ 'challengeCreate.rules.coinsLabel' | t }}
         <app-field-help placement="right" field="coins" />
@@ -84,7 +84,7 @@
       />
     </div>
 
-    <div class="field">
+    <div class="field field-xp">
       <div class="lbl">
         {{ xpLabel() }}
         <app-field-help placement="right" field="xp" />
@@ -110,7 +110,7 @@
       }
     </div>
 
-    <div class="field">
+    <div class="field field-retries">
       @if (retryChoices()) {
         <div class="lbl">
           {{ 'challengeCreate.rules.retriesLabel' | t }}
@@ -202,7 +202,7 @@
     </div>
 
     @if (itemsField()) {
-      <div class="field">
+      <div class="field field-items">
         <div class="lbl">
           {{ 'challengeCreate.rules.itemsLabel' | t }}
           <app-field-help placement="right" field="itemsAllowed" />
@@ -222,7 +222,7 @@
       </div>
     }
 
-    <div class="field">
+    <div class="field field-time-action">
       <div class="lbl">
         {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
         <app-field-help placement="right" field="onTimeLimit" />
@@ -238,7 +238,7 @@
     </div>
 
     @if (!aiHidden()) {
-      <div class="field">
+      <div class="field field-ai">
         <div class="lbl">
           {{ 'challengeCreate.rules.aiLabel' | t }}
           <app-field-help placement="right" field="llmAllowed" />

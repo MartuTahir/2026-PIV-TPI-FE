@@ -34,8 +34,9 @@ published and the teacher asked for it, makes the node visible. An existing
 challenge skips the content step and goes straight back to the course.
 
 **Pending in the roadmap: lives per node.** The page offers «No consume vida»,
-«Consume vida» or «Recupera vida», and for the last two how many lives (1 to 5),
-warning above 3, the most a student holds (PAR-12). The roadmap keeps only
+«Consume vida» (1 to 5 lives, warning above the 3 a student starts with) or «Recupera
+vida» (1 to 3 lives). The bank still caps lives at 3 (PAR-12): raising the cap to 5,
+with 3 to start, is pending there. The roadmap keeps only
 `livesPolicy` (`STANDARD`, `RECOVERY`, `LLM`): «Consume» saves `STANDARD`,
 «Recupera» saves `RECOVERY`, and «No consume» saves `STANDARD` too, while the
 amount is not sent. The roadmap needs a «no life» policy and an amount field before

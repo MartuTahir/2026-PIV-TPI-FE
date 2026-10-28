@@ -514,15 +514,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
   it('saves the lives policy the roadmap keeps and warns past the lives a student holds', () => {
     expect(page.livesPolicy()).toBe('STANDARD');
 
-    page.setLivesMode('RECOVERY');
-    page.setLivesAmount('3');
-    expect(page.livesPolicy()).toBe('RECOVERY');
-    expect(page.livesWarning()).toBe(false);
-
     page.setLivesAmount('4');
     expect(page.livesWarning()).toBe(true);
     page.setLivesAmount('9');
     expect(page.livesAmount()).toBe(4);
+
+    // Giving back offers up to three: four comes down, with nothing to warn about.
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.livesAmount()).toBe(3);
+    expect(page.livesAmountOptions().map(option => option.value)).toEqual(['1', '2', '3']);
+    page.setLivesAmount('4');
+    expect(page.livesAmount()).toBe(3);
+    expect(page.livesWarning()).toBe(false);
 
     // «No life» has no value in the roadmap yet: the node keeps the standard policy.
     page.setLivesMode('NONE');
