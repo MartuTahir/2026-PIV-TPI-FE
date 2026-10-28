@@ -6916,6 +6916,8 @@
           "prizesCountMany": "{{ count }} premios",
           "searchPlaceholder": "Buscar por nombre...",
           "searchLabel": "Buscar cofres",
+          "searchEmptyTitle": "No hay cofres que coincidan con «{{ term }}»",
+          "searchTruncated": "Se buscan los primeros {{ max }} caracteres.",
           "statusLabel": "Estado",
           "statusAll": "Todos",
           "emptyTitle": "No hay cofres creados",

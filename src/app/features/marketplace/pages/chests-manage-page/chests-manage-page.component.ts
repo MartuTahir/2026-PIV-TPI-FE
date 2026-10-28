@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -25,6 +26,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
+  GenericSearchField,
   GenericSkeleton,
   GenericViewToggle,
   ViewMode,
@@ -39,6 +41,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
@@ -57,6 +60,10 @@ import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-
 const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
+/** tpi-market answers a longer term with 400 VALIDATION_TOO_LONG (`ChestLimits.MAX_SEARCH_LENGTH`). */
+const SEARCH_MAX_LENGTH = 100;
+/** The empty state quotes at most this much of the term, so a long one does not take over the card. */
+const QUOTED_TERM_MAX_LENGTH = 40;
 /** Key under `marketplace.chests.manage.list.toasts` of each command's success. */
 const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   publish: 'published',
@@ -80,6 +87,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
+    GenericSearchField,
     GenericSkeleton,
     GenericViewToggle,
     CourseClosedNoticeComponent,
@@ -124,7 +132,23 @@ export class ChestsManagePageComponent {
 
   // Filters & pagination state
   readonly selectedStatus = signal<ChestStatus | 'ALL'>('ALL');
-  readonly page = signal(0);
+  /** The search as typed. */
+  readonly searchQuery = signal('');
+  /** The typed term without outer spaces, cut to what the server accepts. */
+  private readonly searchTerm = computed(() =>
+    this.searchQuery().trim().slice(0, SEARCH_MAX_LENGTH).trim(),
+  );
+  /** The term the server was asked for: the typed one once the professor stops typing or presses Enter. */
+  readonly appliedSearch = signal('');
+  protected readonly searchMaxLength = SEARCH_MAX_LENGTH;
+  protected readonly searchTruncated = computed(
+    () => this.searchQuery().trim().length > SEARCH_MAX_LENGTH,
+  );
+  /** Another search starts again from the first page, in the same request. */
+  readonly page = linkedSignal<string, number>({
+    source: () => this.appliedSearch(),
+    computation: () => 0,
+  });
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
   protected readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
@@ -135,7 +159,14 @@ export class ChestsManagePageComponent {
     size: () => this.pageSize(),
     status: () =>
       this.selectedStatus() === 'ALL' ? undefined : (this.selectedStatus() as ChestStatus),
+    search: () => this.appliedSearch(),
   });
+
+  /**
+   * The last page that arrived, kept while the next one loads: the resource empties its value when
+   * the search changes, and the list would turn into skeletons on every term.
+   */
+  private readonly loaded = lastLoaded(this.chestsResource, () => this.courseId());
 
   protected readonly forbidden = computed(() => isMarketForbidden(this.chestsResource.error()));
 
@@ -151,23 +182,32 @@ export class ChestsManagePageComponent {
   });
 
   protected readonly allChests = computed<readonly ChestResponse[]>(() => {
-    return this.chestsResource.value()?.content ?? [];
+    return this.loaded()?.content ?? [];
   });
 
   protected readonly totalElements = computed(() => {
-    return this.chestsResource.value()?.page.totalElements ?? 0;
+    return this.loaded()?.page.totalElements ?? 0;
   });
 
   protected readonly totalPages = computed(() => {
-    return this.chestsResource.value()?.page.totalPages ?? 0;
+    return this.loaded()?.page.totalPages ?? 0;
   });
 
   protected readonly activeFiltersCount = computed(() => {
     return this.selectedStatus() !== 'ALL' ? 1 : 0;
   });
 
+  /** The search counts once it reached the server, so the empty state matches the results shown. */
   protected readonly hasFilters = computed(() => {
-    return this.activeFiltersCount() > 0;
+    return this.activeFiltersCount() > 0 || this.appliedSearch() !== '';
+  });
+
+  /** The applied term as the empty state quotes it, shortened when it is long. */
+  protected readonly quotedSearch = computed(() => {
+    const term = this.appliedSearch();
+    return term.length > QUOTED_TERM_MAX_LENGTH
+      ? `${term.slice(0, QUOTED_TERM_MAX_LENGTH).trimEnd()}…`
+      : term;
   });
 
   protected readonly statusOptions = computed(() =>
@@ -189,6 +229,18 @@ export class ChestsManagePageComponent {
 
     effect(() => {
       persistViewMode(VIEW_STORAGE_KEY, this.viewMode());
+    });
+
+    // Like the shop (`debouncedTerm`), plus Enter: clearing the term applies at once.
+    effect(onCleanup => {
+      const next = this.searchTerm();
+      if (next === untracked(() => this.appliedSearch())) return;
+      if (next === '') {
+        this.appliedSearch.set('');
+        return;
+      }
+      const timer = setTimeout(() => this.appliedSearch.set(next), SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
     });
 
     // An action can leave the requested page past the end (discarding the only chest of the
@@ -223,11 +275,20 @@ export class ChestsManagePageComponent {
     this.page.set(newPage);
   }
 
+  /** Enter sends the term without waiting for the debounce. */
+  protected applySearchNow(): void {
+    this.appliedSearch.set(this.searchTerm());
+  }
+
+  /** The empty state's button: the search and the filters of the popover. */
   protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.appliedSearch.set('');
     this.selectedStatus.set('ALL');
     this.page.set(0);
   }
 
+  /** Resets the filters of the popover and leaves the search as it is. */
   protected clearPanelFilters(): void {
     this.selectedStatus.set('ALL');
     this.page.set(0);
