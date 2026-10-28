@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
@@ -2570,5 +2571,53 @@ describe('ArcadeWalkwayComponent: answered questions (H2)', () => {
 
     expect(walkway.isAnswered(31)).toBe(true);
     expect(walkway.answeredCount()).toBe(1);
+  });
+});
+
+describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
+  const questions: StudentQuestion[] = [7, 8].map(itemVersionId => ({
+    itemVersionId,
+    statement: `Pregunta ${itemVersionId}`,
+    type: 'MULTIPLE_CHOICE',
+    points: 0,
+    payload: { multipleAnswers: true, options: ['a', 'b'] },
+  }));
+
+  /** Renders the walkway with the reward and the tour already done, so the rain may show. */
+  const renderWithReward = (reward: AttemptSettlementStep): HTMLElement => {
+    const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('questions', questions);
+    fixture.componentRef.setInput('answers', {});
+    fixture.componentRef.setInput('navigation', 'FREE');
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('reward', reward);
+    fixture.detectChanges();
+    fixture.componentInstance.tourDone.set(true);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('rains the coins of a passed attempt once the tour is done', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      adjusted: false,
+      passed: true,
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).not.toBeNull();
+  });
+
+  it('rains nothing when the attempt did not pass', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: 50,
+      lives: -1,
+      adjusted: false,
+      passed: false,
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
   });
 });

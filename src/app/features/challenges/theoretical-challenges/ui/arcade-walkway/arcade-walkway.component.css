@@ -199,6 +199,29 @@
   margin: 0.5rem 0 0;
 }
 
+/* The player fades into the door at the end of a delivery, in a few pixel steps. */
+.actor.player.entering {
+  opacity: 0;
+  transition: opacity 0.6s steps(4);
+}
+
+.exit-dialog {
+  grid-template-columns: 1fr;
+}
+
+.exit-title {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: inherit;
+}
+
+.exit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
 .dialog-body {
   display: grid;
   gap: 0.5rem;

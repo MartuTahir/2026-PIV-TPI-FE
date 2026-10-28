@@ -400,6 +400,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [answers]="answers()"
               [pet]="pets.pet()"
               [interactive]="!needsModeChoice()"
+              [autopilot]="true"
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"

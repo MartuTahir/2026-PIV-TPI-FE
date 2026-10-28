@@ -84,8 +84,8 @@ export class ArcadeCoinRainComponent {
       index,
       // A golden-ratio step spreads the columns without two neighbours falling together.
       left: 4 + ((index * 61.8) % 92),
-      delay: (index * 97) % 1100,
-      duration: 1500 + ((index * 53) % 700),
+      delay: (index * 97) % 800,
+      duration: 1000 + ((index * 53) % 500),
     }));
   });
 }

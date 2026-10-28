@@ -11,7 +11,7 @@
   [attr.role]="interactive() ? 'application' : null"
   [attr.aria-roledescription]="'arcadeWalkway.roleDescription' | t"
   [attr.aria-label]="
-    'theoretical.arcade.walkway.scene'
+    (autopilot() ? 'theoretical.arcade.walkway.sceneAuto' : 'theoretical.arcade.walkway.scene')
       | t: { count: questions().length, scene: 'arcadeAssets.scene.' + art().key | t }
   "
   (keydown)="onKeyDown($event)"
@@ -349,6 +349,7 @@
     <div
       arcadeActor
       class="actor player"
+      [class.entering]="playerGone()"
       [style.left.px]="screenLeft(playerX(), playerLevel())"
       [style.bottom]="screenLift(playerX(), playerLevel())"
       [style.--sprite]="playerSize() + 'cqh'"
@@ -445,6 +446,52 @@
     </section>
   }
 
+  @if (autopilot() && confirmingExit()) {
+    <!-- In the scene, like the question panel: the focus starts on "Seguir jugando", and the keys
+         of the scene stay off it (Esc keeps playing). -->
+    <section
+      #exitBox
+      class="dialog exit-dialog"
+      role="alertdialog"
+      aria-labelledby="exit-title"
+      tabindex="-1"
+      (keydown.escape)="cancelExit()"
+    >
+      <div class="dialog-body">
+        <h2 id="exit-title" class="exit-title">{{ 'arcadeWalkway.exitQuestion' | t }}</h2>
+        @if (pendingCount() > 0) {
+          <p class="exit-warning">
+            {{
+              (pendingCount() === 1
+                ? 'arcadeWalkway.exitMissingOne'
+                : 'arcadeWalkway.exitMissingMany'
+              ) | t: { count: pendingCount() }
+            }}
+          </p>
+          <p class="exit-note">{{ exitNavigationKey() | t }}</p>
+        }
+        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
+        <div class="exit-actions">
+          <button type="button" genericButton variant="secondary" size="sm" (click)="cancelExit()">
+            {{ 'arcadeWalkway.exitCancel' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            size="sm"
+            [variant]="pendingCount() > 0 ? 'danger' : 'primary'"
+            (click)="confirmExit()"
+          >
+            {{
+              (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
+                | t
+            }}
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
   @if (openMachine(); as machine) {
     <!-- The machine comes to the front: the question on top, its pad below, as in the question
          panel. Also an in-scene panel, not a modal; its keys stay off the scene. -->
@@ -529,13 +576,17 @@
       [busy]="busy()"
       [submitted]="submitted()"
       [hasTerrain]="!!art().terrain"
-      [touchControls]="touchControls()"
+      [touchControls]="touchControls() && !autopilot()"
       [speedLabel]="speedLabel()"
       [speedAriaLabel]="'theoretical.arcade.walkway.speed' | t: { speed: speedLabel() }"
       [answeredCount]="answeredCount()"
       [questionCount]="questions().length"
       [tourStatus]="tourStatus()"
       [nextLabel]="nextLabel()"
+      [autopilot]="autopilot()"
+      [chips]="questionChips()"
+      [canJump]="canJump()"
+      (jump)="jumpTo($event)"
       (cycleSpeed)="cycleSpeed()"
       (move)="setTouchDirection($event)"
       (climb)="setTouchClimb($event)"
@@ -593,7 +644,7 @@
      the focus starts on "Seguir jugando" and a key held at the door is ignored. -->
 <generic-confirm-modal
   destructive
-  [open]="confirmingExit()"
+  [open]="confirmingExit() && !autopilot()"
   [title]="'arcadeWalkway.exitQuestion' | t"
   [confirmLabel]="'arcadeWalkway.exitConfirm' | t"
   [cancelLabel]="'arcadeWalkway.exitCancel' | t"

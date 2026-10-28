@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -91,6 +91,7 @@ import {
   buildTerrain,
   Ladder,
   ladderPrompt,
+  LADDER_REACH,
   levelAt,
   onGround,
   PlayerMode,
@@ -184,6 +185,31 @@ export const SPEED = 420;
  * jog, and the legs keep up with the speed through the jog frame.
  */
 export const SPEED_STEPS = [1, 1.25, 1.5, 1.75, 2] as const;
+
+/**
+ * Longest an automatic walk takes, in seconds, whatever the distance: the first one after
+ * entering is quick, and the rest are trimmed so a long walkway never makes the student wait.
+ * A walk keeps the speed of `SPEED` when it is already shorter than this.
+ */
+const AUTO_FIRST_LEG_SECONDS = 1.5;
+const AUTO_LEG_SECONDS = 4;
+
+/** How many frames without moving the automatic walk waits before it places the player at its end. */
+const AUTO_STALL_FRAMES = 20;
+
+/**
+ * The walk to the door the student chose, or across the bridge they filled: short, because it only
+ * shows the answer, and a short stop on each one so the choice can be seen.
+ */
+const ANSWER_LEG_SECONDS = 1.2;
+const ANSWER_PAUSE_MS = 500;
+
+/**
+ * The closing scene of a delivery: the player goes on through the door (how far past it, in px) and
+ * fades into it (how long, in ms) before the result shows.
+ */
+const DOOR_ENTER_PX = 90;
+const DOOR_FADE_MS = 700;
 
 /** The localStorage key of the speed the student picked. */
 const SPEED_KEY = 'arcade-walkway-speed';
@@ -324,6 +350,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   imports: [
     StatementTextPipe,
     StatementViewComponent,
+    GenericButtonStyle,
     GenericConfirmModal,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
@@ -362,6 +389,7 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
+  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
   private readonly calculatorPad = viewChild(CalculatorPadComponent);
   private readonly typewriterPad = viewChild(TypewriterPadComponent);
   private readonly parchmentPad = viewChild(ParchmentPadComponent);
@@ -396,6 +424,12 @@ export class ArcadeWalkwayComponent {
 
   /** Off for the professor's preview: a still picture, without controls. */
   readonly interactive = input(true);
+
+  /**
+   * The player walks by itself, from character to character, and the student only answers in the
+   * dialog each one opens: no arrows, no E, no touch pad, no stepping on the doors or the bridge.
+   */
+  readonly autopilot = input(false);
 
   /** How the line is drawn on screen: flat by default. Only the drawing goes through it. */
   readonly levelLayout = input<LevelLayout>(WALKWAY_LAYOUT);
@@ -450,10 +484,12 @@ export class ArcadeWalkwayComponent {
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
-  /** The coins won, once the sign is up: they drive the rain over the scene. */
+  /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.coins > 0 ? step.coins : 0;
+    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
+      ? step.coins
+      : 0;
   });
 
   /**
@@ -1216,7 +1252,17 @@ export class ArcadeWalkwayComponent {
       clearTimeout(this.pixelTimer);
       clearTimeout(this.autoDetailTimer);
       this.stopWalking();
+      this.stopAutoWalk();
       this.stopTour();
+    });
+    // The walk starts once the scene is interactive (after the student picked the view).
+    effect(() => {
+      if (this.autopilot() && this.interactive() && !this.submitted() && !this.autoStarted) {
+        untracked(() => {
+          this.autoStarted = true;
+          afterNextRender(() => this.resumeAutopilot(), { injector: this.injector });
+        });
+      }
     });
     // Walking away from the station of an open sign closes it.
     effect(() => {
@@ -1227,7 +1273,7 @@ export class ArcadeWalkwayComponent {
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
-      if (this.submitted() && this.outcomes() !== null && !this.tourStarted) {
+      if (this.submitted() && this.outcomes() !== null && !this.tourStarted && !this.closing()) {
         untracked(() => this.startTour());
       }
     });
@@ -1560,6 +1606,10 @@ export class ArcadeWalkwayComponent {
       }
       return;
     }
+    if (this.autopilot()) {
+      // The player walks by itself: the arrows and E do nothing, only Escape in a dialog does.
+      return;
+    }
     if (event.key === 'Escape' && this.signIndex() !== null) {
       event.preventDefault();
       this.closeSign();
@@ -1752,7 +1802,9 @@ export class ArcadeWalkwayComponent {
    * @param index the question, from 0
    */
   private talkOrShowSign(index: number): void {
-    if (this.wholeMachine(index) !== null) {
+    if (this.autopilot()) {
+      this.openDialog(index);
+    } else if (this.wholeMachine(index) !== null) {
       // A machine for the whole question opens from its character, with no desk to walk to.
       // Frozen when it is locked, so the answer can still be read.
       this.machineIndex.set(index);
@@ -2115,14 +2167,84 @@ export class ArcadeWalkwayComponent {
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
-    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando".
+    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando"; the panel of
+    // the autopilot is ours, so the focus goes in by hand.
     this.confirmingExit.set(true);
+    afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** "Entregar": the page submits. */
+  /**
+   * What the exit panel tells about going back to the questions left without an answer: in
+   * `FORWARD_ONLY` there is no going back, in `FREE` the student can at any time.
+   */
+  readonly exitNavigationKey = computed(() =>
+    this.navigation() === 'FORWARD_ONLY'
+      ? 'arcadeWalkway.exitForwardOnly'
+      : 'arcadeWalkway.exitFree',
+  );
+
+  /** Whether the student can go back to any question: only in `FREE`, and while the attempt is open. */
+  readonly canJump = computed(
+    () => this.autopilot() && this.navigation() === 'FREE' && !this.submitted() && !this.disabled(),
+  );
+
+  /** One chip of the HUD per question: answered or not, and the one the player is at. */
+  readonly questionChips = computed(() => {
+    const at = this.openIndex() ?? this.reachedQuestion();
+    return this.questions().map((question, index) => ({
+      number: index + 1,
+      answered: this.isAnswered(question.itemVersionId),
+      current: index === at,
+    }));
+  });
+
+  /**
+   * Walks to any question by itself from wherever the player is: closes the dialog or the exit
+   * panel that is open and stops the walk in progress. Only in `FREE`.
+   * @param index the question, from 0
+   */
+  jumpTo(index: number): void {
+    if (!this.canJump() || this.isLocked(index)) {
+      return;
+    }
+    const open = this.openIndex();
+    if (open !== null) {
+      this.markVisited(open);
+      this.openIndex.set(null);
+    }
+    this.confirmingExit.set(false);
+    this.stopAutoWalk();
+    this.goToQuestion(index);
+  }
+
+  /** Whether the closing scene of the delivery is playing: the result waits for it. */
+  readonly closing = signal(false);
+
+  /** Whether the player already went into the door. */
+  private readonly entering = signal(false);
+
+  /** Whether the player is out of sight, gone through the door of a delivery. */
+  readonly playerGone = computed(() => this.entering() && (this.closing() || this.submitted()));
+
+  /**
+   * "Entregar": the page submits. With the autopilot the player also goes on through the door and
+   * fades into it, and the result waits for that, so the scene closes before the grade shows.
+   */
   confirmExit(): void {
     this.confirmingExit.set(false);
     this.exit.emit();
+    if (this.autopilot()) {
+      this.closing.set(true);
+      this.autoWalkTo(
+        this.doorX() + DOOR_ENTER_PX,
+        () => {
+          this.entering.set(true);
+          this.enactTimer = setTimeout(() => this.closing.set(false), DOOR_FADE_MS);
+        },
+        ANSWER_LEG_SECONDS,
+      );
+      return;
+    }
     this.scene()?.nativeElement.focus();
   }
 
@@ -2130,6 +2252,15 @@ export class ArcadeWalkwayComponent {
   cancelExit(): void {
     this.confirmingExit.set(false);
     this.scene()?.nativeElement.focus();
+    if (this.autopilot()) {
+      // Back to the first question left without an answer, when there is one to go back to.
+      const unanswered = this.questions().findIndex(
+        (question, index) => !this.isAnswered(question.itemVersionId) && !this.isLocked(index),
+      );
+      if (unanswered !== -1) {
+        this.goToQuestion(unanswered);
+      }
+    }
   }
 
   /**
@@ -2250,6 +2381,7 @@ export class ArcadeWalkwayComponent {
     this.markVisited(index);
     this.openIndex.set(null);
     this.scene()?.nativeElement.focus();
+    this.enactAnswer(index, () => this.resumeAutopilot());
   }
 
   /**
@@ -2689,6 +2821,250 @@ export class ArcadeWalkwayComponent {
       this.playerX(),
       this.navigation(),
     );
+  }
+
+  /** Whether the automatic walk already started: it starts once, then the dialogs resume it. */
+  private autoStarted = false;
+
+  private autoFrame: number | null = null;
+
+  private enactTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Whether the walk now running is the first one after entering, which is the quick one. */
+  private firstLeg = true;
+
+  /**
+   * Walks to the next character still to talk to, or to the door. The start, the dialogs and the
+   * exit confirmation call it to keep the player going by itself.
+   */
+  private resumeAutopilot(): void {
+    if (!this.autopilot() || this.submitted() || this.busy() || this.autoFrame !== null) {
+      return;
+    }
+    const target = this.nextTarget();
+    if (target === 'door') {
+      this.autoWalkTo(this.doorX(), () => this.askToExit());
+    } else {
+      this.goToQuestion(target);
+    }
+  }
+
+  /**
+   * Walks to a character by itself and opens its dialog there. A question already fixed (in
+   * `FORWARD_ONLY`) cannot be gone back to.
+   * @param index the question, from 0
+   */
+  goToQuestion(index: number): void {
+    if (this.submitted() || this.isLocked(index) || this.autoFrame !== null) {
+      return;
+    }
+    this.autoWalkTo(this.npcX(index) - TALK_RANGE / 2, () => this.openDialog(index));
+  }
+
+  /**
+   * Moves the player along the walkway to a point, jogging, then runs `arrive`. The walk keeps
+   * the student's speed but never lasts longer than its limit, so a far character is not far.
+   * @param x where the player ends, in world pixels
+   * @param arrive what happens once there
+   * @param seconds the longest the walk takes; the leg's usual limit when left out
+   */
+  private autoWalkTo(x: number, arrive: () => void, seconds?: number): void {
+    this.stopAutoWalk();
+    const limit = seconds ?? (this.firstLeg ? AUTO_FIRST_LEG_SECONDS : AUTO_LEG_SECONDS);
+    if (seconds === undefined) {
+      this.firstLeg = false;
+    }
+    const distance = Math.abs(x - this.playerX());
+    if (
+      distance < 1 ||
+      typeof requestAnimationFrame === 'undefined' ||
+      this.prefersReducedMotion()
+    ) {
+      this.placeOnGround(x);
+      arrive();
+      return;
+    }
+    const speed = Math.max(SPEED * this.speedFactor(), distance / limit);
+    let last = performance.now();
+    let stalled = 0;
+    const step = (time: number): void => {
+      // A long pause (a hidden tab) must not teleport the player.
+      const seconds = Math.min((time - last) / 1000, 0.05);
+      last = time;
+      const before = this.playerX();
+      const moved = this.autoStep(x, speed, seconds);
+      stalled = moved ? 0 : stalled + 1;
+      if (moved === null || stalled > AUTO_STALL_FRAMES) {
+        // Nothing can bring the player there (no ladder, a wall): it is placed, not left stuck.
+        this.autoFrame = null;
+        this.direction.set(0);
+        this.placeOnGround(x);
+        arrive();
+        return;
+      }
+      this.direction.set(moved ? (this.playerX() === before ? 0 : Math.sign(x - before)) : 0);
+      if (
+        this.playerMode() === 'walk' &&
+        this.playerLevel() === levelAt(this.terrain(), x) &&
+        Math.abs(x - this.playerX()) < 0.5
+      ) {
+        this.autoFrame = null;
+        this.direction.set(0);
+        this.placeOnGround(x);
+        arrive();
+        return;
+      }
+      this.autoFrame = requestAnimationFrame(step);
+    };
+    this.autoFrame = requestAnimationFrame(step);
+  }
+
+  /**
+   * One frame of the automatic walk: the player walks along their level, goes to the foot of the
+   * ladder that leads up to the level of the goal and climbs it rung by rung, and falls down an
+   * edge when the goal is lower: the same rules as walking by hand, only the input is decided here.
+   * @param x where the walk ends, in world pixels
+   * @param speed the pace of the walk, in px per second
+   * @param seconds the time of the frame
+   * @returns whether the player moved (or is climbing or falling), or null when they cannot get there
+   */
+  private autoStep(x: number, speed: number, seconds: number): boolean | null {
+    const terrain = this.terrain();
+    const state = this.playerState();
+    const goal = levelAt(terrain, x);
+    const here = state.x;
+    const toward = (to: number): number =>
+      here + Math.sign(to - here) * Math.min(Math.abs(to - here), speed * seconds);
+    let targetX = toward(x);
+    let climb: -1 | 0 | 1 = 0;
+    if (state.mode === 'climb') {
+      climb = goal > state.level ? 1 : -1;
+    } else if (state.mode === 'walk' && state.level < goal) {
+      const ladder = this.ladderTo(x, state.level);
+      if (ladder === undefined) {
+        return null;
+      }
+      if (Math.abs(ladder.x - here) <= LADDER_REACH + Math.abs(ladder.x - ladder.edge)) {
+        climb = 1;
+      } else {
+        targetX = toward(ladder.x);
+      }
+    }
+    // Climbing and falling run at the pace the student chose, like the walk.
+    const next = stepPlayer(terrain, state, { targetX, climb }, seconds * this.speedFactor());
+    this.playerX.set(next.x);
+    this.playerLevel.set(next.level);
+    this.playerMode.set(next.mode);
+    this.playerLadder.set(next.ladder);
+    if (next.mode === 'walk' && next.x !== here) {
+      this.facingLeft.set(next.x < here);
+    }
+    return next.mode !== 'walk' || next.x !== here || next.level !== state.level;
+  }
+
+  /**
+   * The ladder that leads up from a level towards a goal: the one that makes the shortest way.
+   * @param x the goal, in world pixels
+   * @param level the level the player stands on
+   * @returns the ladder, or undefined when none starts at that level
+   */
+  private ladderTo(x: number, level: number): Ladder | undefined {
+    const here = this.playerX();
+    const cost = (ladder: Ladder): number => Math.abs(ladder.x - here) + Math.abs(x - ladder.x);
+    return this.terrain()
+      .ladders.filter(ladder => ladder.low === level)
+      .sort((a, b) => cost(a) - cost(b))[0];
+  }
+
+  private stopAutoWalk(): void {
+    clearTimeout(this.enactTimer);
+    if (this.autoFrame !== null) {
+      cancelAnimationFrame(this.autoFrame);
+      this.autoFrame = null;
+    }
+    this.direction.set(0);
+  }
+
+  /**
+   * Shows the answer of a question on the scene once its dialog closes: the player walks to the
+   * door (the chest) the student chose, or across the bridge they filled, stops a moment there, and
+   * then goes on. The mechanics that have nothing to walk to (scrolls, crates, machines) just go on.
+   * @param index the question, from 0
+   * @param then what happens once the answer was shown
+   */
+  private enactAnswer(index: number, then: () => void): void {
+    const stops = this.answerStops(index);
+    const visit = (k: number): void => {
+      if (k >= stops.length) {
+        then();
+        return;
+      }
+      this.autoWalkTo(
+        stops[k],
+        () => {
+          this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
+        },
+        ANSWER_LEG_SECONDS,
+      );
+    };
+    visit(0);
+  }
+
+  /**
+   * Whether a machine took its own answer: the whole one, or the one of its blank in a `CLOZE`.
+   * @param spot the machine's spot
+   * @param response the saved answer of the question
+   * @returns true when the machine has its answer
+   */
+  private machineAnswered(spot: Spot, response: unknown): boolean {
+    const gap = blankOf(spot);
+    return (gap === undefined ? response : clozeBlankResponse(response, gap)) !== undefined;
+  }
+
+  /**
+   * Where the player stops to show the answer of a question: each door the student chose and each
+   * hole of a bridge that has its plank, from left to right; then, for an ordering, each scroll in
+   * the order they gave; and for a matching, each object followed by the pedestal they put it on.
+   * @param index the question, from 0
+   * @returns the x of each stop, in world pixels, in the order the player visits them
+   */
+  private answerStops(index: number): number[] {
+    const station = this.stations()[index];
+    const response = this.answers()[this.questions()[index]?.itemVersionId];
+    if (!station || this.submitted() || response === undefined) {
+      return [];
+    }
+    const spots = station.spots;
+    const at = (spot: number): number => this.spotX(index, spot);
+    const crossed: number[] = [];
+    spots.forEach((spot, k) => {
+      if (
+        (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
+        (machineMechanic(spot) !== null && this.machineAnswered(spot, response))
+      ) {
+        crossed.push(at(k));
+      }
+    });
+    const scrolls = spots.some(spot => spot.kind === 'scroll')
+      ? this.collectedOf(index).flatMap(item => {
+          const k = spots.findIndex(spot => spot.kind === 'scroll' && spot.item === item);
+          return k === -1 ? [] : [at(k)];
+        })
+      : [];
+    const delivered: number[] = [];
+    spots.forEach((spot, k) => {
+      const holder = spot.kind === 'pedestal' ? occupantOf(response, spot.right) : null;
+      if (holder === null) {
+        return;
+      }
+      const object = spots.findIndex(other => other.kind === 'item' && other.left === holder);
+      if (object !== -1) {
+        delivered.push(at(object));
+      }
+      delivered.push(at(k));
+    });
+    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered];
   }
 
   private openDialog(index: number): void {

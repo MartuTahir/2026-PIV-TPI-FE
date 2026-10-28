@@ -30,7 +30,8 @@
 }
 
 .hud-count,
-.tour-status {
+.tour-status,
+.chip {
   padding: 0.3rem 0.6rem;
   font-family: var(--font-retro, monospace);
   font-size: 0.8rem;
@@ -40,6 +41,41 @@
 
 .tour-status {
   margin: 0;
+}
+
+.chips {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 3px solid var(--walk-night);
+  cursor: pointer;
+}
+
+.chip.answered {
+  color: var(--walk-night);
+  background: var(--walk-gold);
+}
+
+.chip.current {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 1px;
+}
+
+.chip:disabled {
+  cursor: default;
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 2px;
 }
 
 .touch-controls {
