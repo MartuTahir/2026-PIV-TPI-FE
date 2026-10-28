@@ -69,25 +69,17 @@ export const ROADMAP_ROUTES: Routes = [
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'map' },
           { path: 'list', redirectTo: 'map' },
+          // Unified graph editor: units and nodes with their unlock rules.
           {
             path: 'map',
-            title: () => inject(I18nPort).t('courseMap.mapView'),
-            loadComponent: () =>
-              import('./pages/course-map-page/course-map-page.component').then(
-                m => m.CourseMapPageComponent,
-              ),
-          },
-          // Unified graph editor: units and nodes with the active node's unlock rule beside them.
-          {
-            path: 'graph',
             title: () => inject(I18nPort).t('graphEditor.title'),
-            // Unsaved rule drafts: the page asks to discard them or stay before leaving.
             canDeactivate: [unsavedChangesGuard],
             loadComponent: () =>
               import('./pages/graph-editor-page/graph-editor-page.component').then(
                 m => m.GraphEditorPageComponent,
               ),
           },
+          { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',
