@@ -3,7 +3,7 @@
  * i18n literals gate (AGENTS.md FORBIDDEN #12): user-facing copy goes through the dictionaries,
  * read with the `t` pipe or `I18nPort`, never written by hand in a .ts or .html file.
  *
- * Counts, per file of src/app (specs, stories and *.testing.ts helpers left out), the lines whose
+ * Counts, per file of src/app (specs, stories, *.testing.ts and help-sources.ts left out), the lines whose
  * string literals or markup carry Spanish (see i18n-literals-rules.mjs). Comments never count.
  * It cannot see copy without accents ("Guardar"), so a pass is not proof that a file is clean.
  *
@@ -36,7 +36,12 @@ const EXEMPT_FILES = {
   'src/app/core/models/problem-details.model.ts': 'agreed fallback while the dictionary loads',
 };
 
-const SKIPPED = /\.(spec|stories|testing)\.ts$/;
+/**
+ * Files that never reach the screen: specs, stories, test helpers, and the `help-sources.ts` of
+ * each slice (the evidence behind each help, read only by its spec and the documentation; its
+ * author names are proper nouns).
+ */
+const SKIPPED = /\.(spec|stories|testing)\.ts$|[\\/]help-sources\.ts$/;
 
 const args = process.argv.slice(2);
 const update = args.includes('--update');
