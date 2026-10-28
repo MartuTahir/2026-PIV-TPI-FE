@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -15,6 +16,7 @@ import { Observable, filter, last, map, of, switchMap, take, throwError, timeout
 import {
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
   GenericTabItem,
@@ -25,6 +27,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -39,6 +42,8 @@ import {
   AuditExportFormat,
   AUDIT_PAGE_SIZE,
   AuditFilters,
+  AuditPage,
+  AuditQuery,
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
@@ -102,6 +107,7 @@ export class AuditPdfJobError extends Error {
     GenericSkeleton,
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericPagination,
     GenericTabs,
     GenericTitle,
@@ -131,8 +137,16 @@ export class AdminAuditPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
+
+  /**
+   * The session has no organization (a platform account). The audit is the organization's: the
+   * Backoffice answers it only with an `X-Organization-Id`, so here the page asks nothing and
+   * explains it. Strictly `null`: `undefined` is a session without claims yet, not the platform.
+   */
+  readonly platformScope = computed(() => this.tokenStore.organizationId() === null);
 
   /** The tab on screen: the Backoffice parameters, or users and access (users-service). */
   readonly activeTab = signal<AuditTab>('parameters');
@@ -149,7 +163,7 @@ export class AdminAuditPageComponent {
   });
 
   selectTab(id: string): void {
-    if (id !== 'parameters' && id !== 'users') {
+    if ((id !== 'parameters' && id !== 'users') || this.platformScope()) {
       return;
     }
     this.closeChange();
@@ -175,21 +189,42 @@ export class AdminAuditPageComponent {
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
 
-  readonly auditResource = this.service.auditResource(() => {
+  /** What the page asks for; nothing in a platform session or before the filters are known. */
+  private readonly query = computed<AuditQuery | undefined>(() => {
     const filters = this.appliedFilters();
-    return filters ? { filters, offset: this.offset() } : undefined;
+    return filters && !this.platformScope() ? { filters, offset: this.offset() } : undefined;
   });
 
-  /** Loading: the filters are not known yet, or the page is on its way. */
+  readonly auditResource = this.service.auditResource(() => this.query());
+
+  /**
+   * The last page read for the query on screen. A failed refresh leaves the resource in error,
+   * where it holds no value; this keeps the records already read so the failure can show inline
+   * above them. A new query drops it: the records of another filter never sit under this one.
+   */
+  private readonly lastPage = linkedSignal<AuditQuery | undefined, AuditPage | undefined>({
+    source: () => this.query(),
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show. `value()` throws while a resource is in error, so it is only read once
+   * `hasValue()` says so; after a failure the page of the last successful read stays.
+   */
+  private readonly loadedPage = computed<AuditPage | undefined>(() =>
+    this.auditResource.hasValue() ? this.auditResource.value() : this.lastPage(),
+  );
+
+  /** Loading: the filters are not known yet, or the first page is on its way. */
   readonly loading = computed(
     () =>
       this.appliedFilters() === null ||
-      (this.auditResource.isLoading() && this.auditResource.value() === undefined),
+      (this.auditResource.isLoading() && this.loadedPage() === undefined),
   );
 
-  readonly entries = computed(() => this.auditResource.value()?.items ?? []);
-  readonly total = computed(() => this.auditResource.value()?.total ?? null);
-  readonly nextOffset = computed(() => this.auditResource.value()?.nextOffset ?? null);
+  readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  readonly total = computed(() => this.loadedPage()?.total ?? null);
+  readonly nextOffset = computed(() => this.loadedPage()?.nextOffset ?? null);
 
   /** Full name of each account the page has read, by account id: the screen never shows the id. */
   readonly personNames = computed<ReadonlyMap<string, string>>(
@@ -207,6 +242,12 @@ export class AdminAuditPageComponent {
     refreshWhileVisible(() => this.refreshInBackground());
     // The actors (and account-id resources) of the page on screen are asked for by name.
     effect(() => this.userLookup.request(personIdsOf(this.entries())));
+    // Remembers the page of every successful read, for the case where the next refresh fails.
+    effect(() => {
+      if (this.auditResource.hasValue()) {
+        this.lastPage.set(this.auditResource.value());
+      }
+    });
   }
 
   readonly failure = computed<AuditErrorView | null>(() => {
@@ -372,7 +413,7 @@ export class AdminAuditPageComponent {
 
   /** Asks for the page on screen again, unless the filters are not known or it is on its way. */
   private refreshInBackground(): void {
-    if (this.appliedFilters() !== null && !this.auditResource.isLoading()) {
+    if (this.query() !== undefined && !this.auditResource.isLoading()) {
       this.auditResource.reload();
     }
   }

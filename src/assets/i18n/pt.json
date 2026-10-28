@@ -11035,6 +11035,10 @@
           "noun": "registros",
           "navLabel": "Paginação de auditoria"
         },
+        "platformScope": {
+          "title": "A auditoria é consultada dentro de uma organização",
+          "description": "O histórico de parâmetros e de usuários e acessos pertence a cada organização. Entre em uma organização como administrador para vê-lo."
+        },
         "export": {
           "truncated": "Foram exportados os primeiros {{ max }} registros. Restrinja os filtros para exportar o restante.",
           "label": "Exportar",

@@ -11074,6 +11074,10 @@
           "noun": "records",
           "navLabel": "Audit pagination"
         },
+        "platformScope": {
+          "title": "The audit is read inside an organization",
+          "description": "The history of parameters and of users and access belongs to each organization. Enter an organization as an administrator to see it."
+        },
         "export": {
           "truncated": "The first {{ max }} records were exported. Narrow the filters to export the rest.",
           "label": "Export",

@@ -65,7 +65,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.SystemSettingsPageComponent,
           ),
       },
-      // Global administrative audit is platform-only, as GET /backoffice/audit.
       {
         path: 'dashboards',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -74,6 +73,8 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AdminDashboardsPageComponent,
           ),
       },
+      // The audit is the organization's (GET /backoffice/audit needs the organization context and the
+      // `backoffice.audit.read` permission); a platform session sees an explanation instead.
       {
         path: 'audit',
         canMatch: [permissionGuard('readAdministrativeAudit')],

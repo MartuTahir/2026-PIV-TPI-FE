@@ -54,6 +54,8 @@ interface FakeResourceState<T> {
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  /** As the real resource: false while it is in error or holds no value yet. */
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -66,6 +68,7 @@ function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
   const value = signal<T | undefined>(state.value);
   const fake: FakeResource<T> = {
     value: (): T | undefined => value(),
+    hasValue: (): boolean => state.error === undefined && value() !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -859,6 +862,27 @@ describe('AdminAuditPageComponent', () => {
       retryable: false,
     });
     expect(reportExports.track).not.toHaveBeenCalled();
+  });
+
+  it('exportHistory_pdf_forbidden_showsTheExportFailureAndKeepsThePageUsable', async () => {
+    // GIVEN an organization ADMIN without the report permission: the backend answers 403
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    reportExports.request.mockReturnValue(throwError(() => backendError(403, 'Access denied')));
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+    fixture.detectChanges();
+
+    // THEN the export failure callout names the lack of permission...
+    const callout = element().querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo exportar la auditoría');
+    expect(callout?.textContent).toContain(
+      'No tenés permisos para ver la auditoría administrativa.',
+    );
+    // ... and the table and the export stay available
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+    expect(fixture.componentInstance.exporting()).toBe(false);
+    expect(fixture.componentInstance.exportDisabled()).toBe(false);
   });
 
   it('exportHistory_json_downloadsEveryFilteredRecordWithTheFrontKeys', async () => {

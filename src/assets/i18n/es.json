@@ -11074,6 +11074,10 @@
           "noun": "registros",
           "navLabel": "Paginación de la auditoría"
         },
+        "platformScope": {
+          "title": "La auditoría se consulta dentro de una organización",
+          "description": "El historial de parámetros y de usuarios y accesos es de cada organización. Entrá a una organización como administrador para verlo."
+        },
         "export": {
           "truncated": "Se exportaron los primeros {{ max }} registros. Acotá los filtros para exportar el resto.",
           "label": "Exportar",
