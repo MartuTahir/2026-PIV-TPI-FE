@@ -8784,7 +8784,7 @@
         "metric": "Latest measured value:",
         "duration": "Configured duration:",
         "minutes": "{{ count }} min",
-        "triggeredAt": "Triggered: {{ date }}",
+        "triggeredAt": "Issue date: {{ date }}",
         "inactiveSince": "Inactive since: {{ date }}",
         "notified": "Notice sent on {{ date }} at {{ time }}",
         "notify": "Notify students",
@@ -8796,9 +8796,12 @@
           "course": "Course",
           "status": "Status",
           "value": "Latest measured value",
-          "triggeredAt": "Triggered",
-          "notification": "Notice"
-        }
+          "triggeredAt": "Issue date",
+          "notification": "Notice",
+          "actions": "Actions"
+        },
+        "delete": "Delete alert",
+        "deleteLabel": "Delete {{ indicator }} alert — {{ course }}"
       },
       "units": {
         "days": "days"
@@ -8815,7 +8818,9 @@
         "saveFailed": "The alert threshold could not be saved. {{ reason }}",
         "deleteFailed": "The threshold could not be deleted. {{ reason }}",
         "notifySent": "Notice sent to the affected students.",
-        "notifyFailed": "We couldn't send messages to the affected students. Check the status of the notifications service and try again."
+        "notifyFailed": "We couldn't send messages to the affected students. Check the status of the notifications service and try again.",
+        "alertDeleted": "Alert deleted.",
+        "alertDeleteFailed": "We could not delete the alert. Try again."
       },
       "deleteDialog": {
         "title": "Confirm deletion",
@@ -8833,6 +8838,10 @@
         "breached": "The recorded value ({{ value }}) broke the configured threshold.",
         "noMin": "no min.",
         "noMax": "no max."
+      },
+      "removeDialog": {
+        "title": "Delete this alert?",
+        "message": "The alert will be removed from the lists. Its record is preserved. If the indicator remains out of range, monitoring may generate another alert."
       }
     },
     "reportBuilder": {

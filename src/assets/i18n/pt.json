@@ -8784,7 +8784,7 @@
         "metric": "Último valor medido:",
         "duration": "Duração configurada:",
         "minutes": "{{ count }} min",
-        "triggeredAt": "Acionado: {{ date }}",
+        "triggeredAt": "Data de emissão: {{ date }}",
         "inactiveSince": "Inativo desde: {{ date }}",
         "notified": "Notificação enviada em {{ date }} às {{ time }}",
         "notify": "Notificar os alunos",
@@ -8796,9 +8796,12 @@
           "course": "Curso",
           "status": "Estado",
           "value": "Último valor medido",
-          "triggeredAt": "Disparado",
-          "notification": "Notificação"
-        }
+          "triggeredAt": "Data de emissão",
+          "notification": "Notificação",
+          "actions": "Ações"
+        },
+        "delete": "Excluir alerta",
+        "deleteLabel": "Excluir alerta de {{ indicator }} — {{ course }}"
       },
       "units": {
         "days": "dias"
@@ -8815,7 +8818,9 @@
         "saveFailed": "O limite de alerta não pôde ser salvo. {{ reason }}",
         "deleteFailed": "Não foi possível excluir o limite. {{ reason }}",
         "notifySent": "Notificação enviada aos alunos afetados.",
-        "notifyFailed": "Não foi possível enviar mensagens aos alunos afetados. Verifique o status do serviço de notificação e tente novamente."
+        "notifyFailed": "Não foi possível enviar mensagens aos alunos afetados. Verifique o status do serviço de notificação e tente novamente.",
+        "alertDeleted": "Alerta excluído.",
+        "alertDeleteFailed": "Não foi possível excluir o alerta. Tente novamente."
       },
       "deleteDialog": {
         "title": "Confirmar exclusão",
@@ -8833,6 +8838,10 @@
         "breached": "O valor registrado ({{ value }}) violou o limite configurado.",
         "noMin": "sem mín.",
         "noMax": "sem máx."
+      },
+      "removeDialog": {
+        "title": "Excluir este alerta?",
+        "message": "O alerta deixará de aparecer nas listas. Seu registro será preservado. Se o indicador continuar fora do intervalo, o monitoramento poderá gerar outro alerta."
       }
     },
     "reportBuilder": {
