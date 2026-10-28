@@ -586,4 +586,33 @@ describe('HttpBadgesAdapter', () => {
       expect(apiError?.status).toBe(403);
     });
   });
+
+  describe('getLevelCount', () => {
+    const URL = `/api/roadmap/courses/${COURSE_ID}/effective-parameters`;
+
+    it('counts the levels of the course curve, bare or inside the envelope', () => {
+      const counts: (number | null)[] = [];
+      const curve = [
+        { level: 1, xp_required: 0 },
+        { level: 2, xp_required: 500 },
+        { level: 3, xp_required: 1200 },
+      ];
+
+      adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
+      httpTesting.expectOne(URL).flush({ level_curve: curve });
+      adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
+      httpTesting.expectOne(URL).flush({ data: { level_curve: curve }, success: true });
+
+      expect(counts).toEqual([3, 3]);
+    });
+
+    it('answers null when the course sends no curve', () => {
+      let count: number | null | undefined;
+
+      adapter.getLevelCount(COURSE_ID).subscribe(n => (count = n));
+      httpTesting.expectOne(URL).flush({ level_curve: [] });
+
+      expect(count).toBeNull();
+    });
+  });
 });

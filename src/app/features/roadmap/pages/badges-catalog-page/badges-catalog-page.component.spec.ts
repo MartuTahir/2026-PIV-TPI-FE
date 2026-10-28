@@ -77,6 +77,7 @@ interface BadgesDataPortMock {
   update: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
+  getLevelCount: ReturnType<typeof vi.fn>;
 }
 
 describe('BadgesCatalogPageComponent', () => {
@@ -108,6 +109,7 @@ describe('BadgesCatalogPageComponent', () => {
       update: vi.fn(() => of(SAMPLE_BADGE)),
       remove: vi.fn(() => of(undefined)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
+      getLevelCount: vi.fn(() => of(10)),
     };
 
     const roleServiceMock = {
@@ -846,25 +848,50 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.valueCriterion.set(1_000_000_000_000_000);
       expect(comp.valueInvalid()).toBe(true);
-      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 1000000.');
+      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 2147483647.');
       expect(comp.formValid()).toBe(false);
 
-      comp.valueCriterion.set(1_000_000);
+      comp.valueCriterion.set(2_147_483_647);
       expect(comp.valueInvalid()).toBe(false);
       expect(comp.formValid()).toBe(true);
     });
 
-    it('rejects a decimal value and has a different limit for each reward', async () => {
+    it('rejects a decimal value', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.changeReward('MIN_XP');
+
+      comp.valueCriterion.set(1.5);
+
+      expect(comp.valueInvalid()).toBe(true);
+    });
+
+    it('limits the level to the levels the course really has', async () => {
       const comp = await open([SAMPLE_BADGE]);
       comp.changeReward('LEVEL_REACHED');
-      comp.valueCriterion.set(1.5);
-      expect(comp.valueInvalid()).toBe(true);
 
-      comp.valueCriterion.set(1_001);
-      expect(comp.valueInvalid()).toBe(true);
-      comp.changeReward('MAX_STREAK');
-      comp.valueCriterion.set(1_001);
+      comp.valueCriterion.set(10);
       expect(comp.valueInvalid()).toBe(false);
+      comp.valueCriterion.set(11);
+      expect(comp.valueInvalid()).toBe(true);
+      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 10.');
+      expect(comp.valueHint()).toContain('tu curso tiene 10 niveles');
+      comp.changeReward('MAX_STREAK');
+      comp.valueCriterion.set(11);
+      expect(comp.valueInvalid()).toBe(false);
+    });
+
+    it('lets the level go up to 200 while the levels of the course are unknown', async () => {
+      await setup([SAMPLE_BADGE]);
+      badgesDataMock.getLevelCount.mockReturnValue(of(null));
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      const comp = component as unknown as BadgesCatalogInternals;
+      comp.changeReward('LEVEL_REACHED');
+
+      comp.valueCriterion.set(200);
+      expect(comp.valueInvalid()).toBe(false);
+      comp.valueCriterion.set(201);
+      expect(comp.valueInvalid()).toBe(true);
     });
 
     it('says the unit of the value of each reward', async () => {

@@ -76,6 +76,11 @@ function toBadgesApiError(operation: string, error: unknown): BadgesApiError {
   return new BadgesApiError(operation, status, code, message);
 }
 
+/** The part of `GET /courses/{id}/effective-parameters` this adapter reads. */
+interface EffectiveParametersBody {
+  level_curve?: { level: number; xp_required: number }[];
+}
+
 /**
  * HTTP implementation of `BadgesDataPort` against `tpi-roadmap` endpoints.
  */
@@ -168,6 +173,23 @@ export class HttpBadgesAdapter extends BadgesDataPort {
           backendBadgeToBadgeCatalog(response.data),
         ),
         this.fail('update'),
+      );
+  }
+
+  /** The course's effective parameters carry its level curve (`level_curve`, one item per level). */
+  override getLevelCount(courseCohortId: string): Observable<number | null> {
+    return this.http
+      .get<EffectiveParametersBody | ApiResponse<EffectiveParametersBody>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/effective-parameters`,
+      )
+      .pipe(
+        map(response => {
+          // The route may answer the bare object or the `{ data }` envelope of the other routes.
+          const wrapped = (response as Partial<ApiResponse<EffectiveParametersBody>>).data;
+          const curve = (wrapped ?? (response as EffectiveParametersBody)).level_curve;
+          return Array.isArray(curve) && curve.length > 0 ? curve.length : null;
+        }),
+        this.fail('getLevelCount'),
       );
   }
 

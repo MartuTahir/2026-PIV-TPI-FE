@@ -3459,6 +3459,7 @@
       "value": "Valor",
       "valueXp": "XP que el alumno debe acumular (por ejemplo, 500).",
       "valueLevel": "Nivel que el alumno debe alcanzar (por ejemplo, 3).",
+      "valueLevelOf": "Nivel que el alumno debe alcanzar (tu curso tiene {{ max }} niveles).",
       "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",

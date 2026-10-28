@@ -3459,6 +3459,7 @@
       "value": "Value",
       "valueXp": "XP the student must gather (for example, 500).",
       "valueLevel": "Level the student must reach (for example, 3).",
+      "valueLevelOf": "Level the student must reach (your course has {{ max }} levels).",
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",

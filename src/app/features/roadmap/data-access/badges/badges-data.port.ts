@@ -1,6 +1,6 @@
 import { type ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { BadgeCatalog, NewBadge, StudentBadges } from './badges.models';
 
 /**
@@ -33,4 +33,12 @@ export abstract class BadgesDataPort {
    * leaves the catalog and stops being awarded, but the badges already earned are kept.
    */
   abstract remove(courseCohortId: string, badgeId: string): Observable<void>;
+  /**
+   * Number of levels of the course (the PAR-09 curve it really uses), or `null` when it cannot be
+   * known. A level badge for a level beyond it could never be earned.
+   */
+  getLevelCount(courseCohortId: string): Observable<number | null> {
+    void courseCohortId;
+    return of(null);
+  }
 }

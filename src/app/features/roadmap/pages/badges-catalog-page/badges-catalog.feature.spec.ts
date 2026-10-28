@@ -92,6 +92,10 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       timestamp: '2026-10-06T00:00:00Z',
     };
     initReq.flush(envelope);
+    // The editor also asks for the course's level curve, to know how many levels a badge can ask for.
+    httpTesting
+      .match(`/api/roadmap/courses/${COURSE_ID}/effective-parameters`)
+      .forEach(req => req.flush({ level_curve: [] }));
     await harness.fixture.whenStable();
 
     fixture = {

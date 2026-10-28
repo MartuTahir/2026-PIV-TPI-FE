@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
 import {
@@ -133,14 +133,13 @@ const SUGGESTED_BADGES: {
   { key: 'streak90', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 90 },
 ];
 /**
- * Highest value a teacher can put on each numeric criterion. The backend stores a 32-bit integer and
- * answers 400 beyond it, which the form could only show as «invalid criterion, value or icon».
+ * The backend stores the value as a 32-bit integer and answers 400 beyond it, which the form could
+ * only show as «invalid criterion, value or icon». XP and streak have no other limit: XP keeps adding
+ * past the last level and nothing caps a streak.
  */
-const VALUE_MAX: Partial<Record<BadgeCriterion, number>> = {
-  MIN_XP: 1_000_000,
-  LEVEL_REACHED: 1_000,
-  MAX_STREAK: 3_650,
-};
+const INT_MAX = 2_147_483_647;
+/** Most levels a course can have (PAR-09 allows 200); used while the real count is not known. */
+const LEVELS_MAX = 200;
 const VIEW_KEY = 'tpi.view.roadmap.badges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
@@ -574,8 +573,12 @@ export class BadgesCatalogPageComponent {
     switch (this.criterion()) {
       case 'MIN_XP':
         return this.i18n.t('badges.catalog.valueXp');
-      case 'LEVEL_REACHED':
-        return this.i18n.t('badges.catalog.valueLevel');
+      case 'LEVEL_REACHED': {
+        const levels = this.levelCount();
+        return levels
+          ? this.i18n.t('badges.catalog.valueLevelOf', { max: levels })
+          : this.i18n.t('badges.catalog.valueLevel');
+      }
       case 'MAX_STREAK':
         return this.i18n.t('badges.catalog.valueStreakDays');
       default:
@@ -628,10 +631,30 @@ export class BadgesCatalogPageComponent {
     return same ? this.i18n.t('badges.editor.repeatedRule', { name: same.name }) : '';
   });
 
+  /**
+   * Levels the course has, from its own PAR-09 curve (the default one has 10, a course may set up
+   * to 200). Null until it is known or when it cannot be read: the form then allows up to 200.
+   */
+  private readonly levelCountResource = rxResource({
+    params: () => (this.isTeacher() ? this.courseCohortId() || undefined : undefined),
+    stream: ({ params }) =>
+      this.data.getLevelCount(params).pipe(catchError(() => of<number | null>(null))),
+  });
+  protected readonly levelCount = computed(() =>
+    this.levelCountResource.hasValue() ? this.levelCountResource.value() : null,
+  );
+
   /** Highest value the chosen criterion accepts, or null when it has no value. */
   protected readonly valueMax = computed(() => {
-    const criterion = this.criterion();
-    return criterion ? (VALUE_MAX[criterion] ?? null) : null;
+    switch (this.criterion()) {
+      case 'MIN_XP':
+      case 'MAX_STREAK':
+        return INT_MAX;
+      case 'LEVEL_REACHED':
+        return this.levelCount() ?? LEVELS_MAX;
+      default:
+        return null;
+    }
   });
 
   /** The value typed is not a whole number within the allowed range. */
