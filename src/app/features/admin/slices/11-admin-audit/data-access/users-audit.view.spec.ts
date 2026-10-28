@@ -11,6 +11,7 @@ import {
 
 const ADMIN = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
 const STUDENT = '22222222-2222-4222-8222-222222222222';
+const ORGANIZATION = '33333333-3333-4333-8333-333333333333';
 
 const USER_STATE: UserAuditEntry = {
   rowId: `USER:${STUDENT}:7`,
@@ -204,6 +205,68 @@ describe('userAuditChange', () => {
     });
   });
 
+  it('unknownKindWithOrganizationId_neverShowsTheOrganizationRow', () => {
+    // GIVEN a kind the screen does not know, whose snapshot carries system ids
+    const unknown: UserAuditEntry = {
+      ...USER_STATE,
+      entityType: 'FUTURE_KIND',
+      changedFields: null,
+      snapshot: {
+        organization_id: ORGANIZATION,
+        external_user_id: '991',
+        generation: 3,
+        whitelist_entry_id: STUDENT,
+        label: 'Something',
+      },
+    };
+
+    // WHEN
+    const change = userAuditChange(unknown, null);
+
+    // THEN only the readable column is listed
+    expect(change).toEqual({ oldValue: null, newValue: { label: 'Something' } });
+  });
+
+  it('knownKindWithOrganizationId_listsOnlyTheAllowlistedFields', () => {
+    // GIVEN a known kind whose snapshot also carries the organization id
+    const created: UserAuditEntry = {
+      ...USER_STATE,
+      entityType: 'WHITELIST_ENTRY',
+      changedFields: null,
+      snapshot: { organization_id: ORGANIZATION, email: 'a@utn.edu.ar', role: 'STUDENT' },
+    };
+
+    // WHEN
+    const change = userAuditChange(created, null);
+
+    // THEN
+    expect(change).toEqual({
+      oldValue: null,
+      newValue: { email: 'a@utn.edu.ar', role: 'STUDENT' },
+    });
+    expect('organization_id' in (change?.newValue ?? {})).toBe(false);
+  });
+
+  it('updateOfUnknownKind_comparesNoSystemColumn', () => {
+    // GIVEN an update of an unknown kind that touched a system column and a readable one
+    const unknown: UserAuditEntry = {
+      ...USER_STATE,
+      entityType: 'FUTURE_KIND',
+      changedFields: ['organization_id', 'label'],
+      snapshot: { organization_id: ORGANIZATION, label: 'New' },
+    };
+    const before: UserAuditEntry = {
+      ...unknown,
+      snapshot: { organization_id: STUDENT, label: 'Old' },
+    };
+
+    // WHEN / THEN
+    expect(userAuditChange(unknown, before)).toEqual({
+      oldValue: { label: 'Old' },
+      newValue: { label: 'New' },
+    });
+  });
+
   it('update_withoutThePreviousState_hasNoComparison', () => {
     // GIVEN the previous state could not be read: showing only "after" would read as a creation
     expect(userAuditChange(USER_STATE, null)).toBeNull();
@@ -226,5 +289,21 @@ describe('userAuditPersonIds', () => {
 
     // WHEN / THEN
     expect(userAuditPersonIds([USER_STATE, request]).sort()).toEqual([ADMIN, STUDENT].sort());
+  });
+
+  it('systemIdsInsideTheSnapshots_areNotAskedForByName', () => {
+    // GIVEN a snapshot whose organization id is a UUID, next to a real person
+    const entry: UserAuditEntry = {
+      ...USER_STATE,
+      actorUser: null,
+      snapshot: {
+        organization_id: ORGANIZATION,
+        whitelist_entry_id: ADMIN,
+        added_by: STUDENT,
+      },
+    };
+
+    // WHEN / THEN only the person is looked up: an organization is not an account
+    expect(userAuditPersonIds([entry])).toEqual([STUDENT]);
   });
 });

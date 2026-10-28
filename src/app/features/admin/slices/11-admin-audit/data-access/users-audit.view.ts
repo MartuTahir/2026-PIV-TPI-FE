@@ -52,6 +52,20 @@ const VISIBLE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   LEGAL_SETTINGS: ['min_days_between_versions', 'fallback_locale'],
 };
 
+/**
+ * Columns that only make sense to the system, whatever the kind: the organization the record
+ * belongs to (the ADMIN is already inside it), the id the identity provider knows an account by,
+ * the generation counter and the whitelist link. The allowlist above already leaves them out for
+ * the known kinds; this keeps them out of a kind the screen does not know yet, which falls back to
+ * every column of its snapshot.
+ */
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set([
+  'organization_id',
+  'external_user_id',
+  'generation',
+  'whitelist_entry_id',
+]);
+
 /** The column that holds the state of a kind whose life is a sequence of states. */
 const STATUS_FIELDS: Readonly<Record<string, string>> = {
   USER: 'account_status',
@@ -182,7 +196,9 @@ export function userAuditChange(
   entry: UserAuditEntry,
   previous: UserAuditEntry | null,
 ): { oldValue: Record<string, unknown> | null; newValue: Record<string, unknown> } | null {
-  const visible = VISIBLE_FIELDS[entry.entityType] ?? Object.keys(entry.snapshot);
+  const visible = (VISIBLE_FIELDS[entry.entityType] ?? Object.keys(entry.snapshot)).filter(
+    field => !HIDDEN_FIELDS.has(field),
+  );
   if (entry.changedFields === null) {
     const created = pick(
       entry.snapshot,
@@ -199,14 +215,18 @@ export function userAuditChange(
 
 /**
  * Account ids the entries name, to read them by name: the actors and the people inside a snapshot
- * (who added, requested, resolved, invited or linked).
+ * (who added, requested, resolved, invited or linked). System columns hold ids of other things
+ * (the organization is a UUID too), so they are never asked for as accounts.
  *
  * @param entries audit entries
  */
 export function userAuditPersonIds(entries: UserAuditEntry[]): string[] {
   const ids = new Set<string>();
   for (const entry of entries) {
-    for (const value of [entry.actorUser, ...Object.values(entry.snapshot)]) {
+    const snapshotValues = Object.entries(entry.snapshot)
+      .filter(([field]) => !HIDDEN_FIELDS.has(field))
+      .map(([, value]) => value);
+    for (const value of [entry.actorUser, ...snapshotValues]) {
       if (typeof value === 'string' && isUuid(value)) {
         ids.add(value.trim());
       }
