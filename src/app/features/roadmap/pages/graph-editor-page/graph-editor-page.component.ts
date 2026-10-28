@@ -49,6 +49,7 @@ import type {
   PrerequisiteMode,
   RuleGroup,
   RuleNode,
+  Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -576,8 +577,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /** «Entrega final requiere Introducción»; symmetric relations never read as a direction. */
   private relationText(relation: EditorRelation): string {
-    const source = this.nameOf(relation.sourceId);
-    const target = this.nameOf(relation.targetId);
+    const source = this.nameOf(relation.sourceId, relation.sourceKind);
+    const target = this.nameOf(relation.targetId, relation.targetKind);
     // A blank own label falls back to the type's name, like an absent one.
     const label = relation.label?.trim()
       ? relation.label
@@ -595,7 +596,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * Display name of a node: an editable node first, then any activity, then the raw id, so a
    * stale reference still reads as something.
    */
-  private nameOf(id: string): string {
+  private nameOf(id: string, kind: 'node' | 'section' = 'node'): string {
+    if (kind === 'section') {
+      const find = (sections: readonly Section[]): string | undefined => {
+        for (const section of sections) {
+          if (section.id === id) return section.name;
+          const nested = find(section.subsections ?? []);
+          if (nested) return nested;
+        }
+        return undefined;
+      };
+      return find(this.store.sections()) ?? id;
+    }
     return this.nodesById().get(id)?.name ?? this.activities().get(id)?.name ?? id;
   }
 

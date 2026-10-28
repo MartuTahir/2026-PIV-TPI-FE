@@ -229,6 +229,16 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect((view.nativeElement as HTMLElement).textContent).toContain('Desbloqueo');
   });
 
+  it('uses section names in prerequisite relation sentences', () => {
+    const { page, sectionsSignal } = mount();
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u2' ? { ...section, prerequisiteSectionIds: ['u1'] } : section,
+      ),
+    );
+    expect(page.relationRows().map(row => row.text)).toContain('«Práctica» requiere «Fundamentos»');
+  });
+
   it('changes OR to AND in the draft without touching the confirmed arrows, and discards it', () => {
     const { page } = mount();
 
