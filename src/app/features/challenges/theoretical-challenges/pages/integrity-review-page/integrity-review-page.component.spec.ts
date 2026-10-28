@@ -55,6 +55,15 @@ describe('IntegrityReviewPageComponent', () => {
     fixture = TestBed.createComponent(IntegrityReviewPageComponent);
     fixture.detectChanges();
   });
+  it('has the shared page header: one level-1 title, the way back and the view toggle', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const titles = root.querySelectorAll('[role="heading"][aria-level="1"]');
+    expect(titles.length).toBe(1);
+    expect(titles[0]?.textContent).toContain('Revisión de integridad');
+    expect(root.querySelector('app-page a[href="/challenges"]')).not.toBeNull();
+    expect(root.querySelector('app-page generic-view-toggle')).not.toBeNull();
+  });
+
   it('lists the attempt and navigates to its detail', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Parcial de Java');

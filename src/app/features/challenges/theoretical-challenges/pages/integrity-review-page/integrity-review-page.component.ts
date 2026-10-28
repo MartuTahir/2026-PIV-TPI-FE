@@ -12,11 +12,11 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import {
   IntegrityReviewRow,
@@ -71,9 +71,9 @@ const savedViewMode = (): ViewMode => {
     GenericPagination,
     GenericSelect,
     GenericSpinner,
-    GenericTitle,
     GenericViewToggle,
     IntegrityReviewTableComponent,
+    PageComponent,
     TheoryNavComponent,
     TPipe,
   ],
@@ -82,20 +82,15 @@ const savedViewMode = (): ViewMode => {
   template: `
     <section class="review-page" [style.height.px]="frameHeight()">
       <app-theory-nav />
-      <header>
-        <generic-title [level]="2">{{ 'integrity.title' | t }}</generic-title>
-        <p>{{ 'integrity.subtitle' | t }}</p>
-      </header>
-      <div class="toolbar">
-        <generic-select
-          class="filter"
-          [label]="'integrity.challengeFilter' | t"
-          [options]="challengeOptions()"
-          [value]="service.challengeId()"
-          (valueChange)="setChallenge($event)"
-        />
+      <!-- The same header as the correction list: the page title, the way back and the view on one line. -->
+      <app-page
+        [title]="'integrity.title' | t"
+        [subtitle]="'integrity.subtitle' | t"
+        backLink="/challenges"
+        [backLabel]="'navbar.items.challenges' | t"
+      >
         <generic-view-toggle
-          class="view-toggle"
+          actions
           size="control"
           [mode]="viewMode()"
           (modeChange)="setViewMode($event)"
@@ -104,6 +99,15 @@ const savedViewMode = (): ViewMode => {
           [cardsTitle]="'integrity.view.cardsTitle' | t"
           [listLabel]="'integrity.view.list' | t"
           [listTitle]="'integrity.view.listTitle' | t"
+        />
+      </app-page>
+      <div class="toolbar">
+        <generic-select
+          class="filter"
+          [label]="'integrity.challengeFilter' | t"
+          [options]="challengeOptions()"
+          [value]="service.challengeId()"
+          (valueChange)="setChallenge($event)"
         />
       </div>
       <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
@@ -239,9 +243,8 @@ const savedViewMode = (): ViewMode => {
         min-height: 24rem;
         /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
         overflow-y: auto;
-      }
-      header p {
-        margin: 0;
+        /* The kit tabs bleed past the page edges; without this, overflow-y turns on a sideways scroll. */
+        overflow-x: hidden;
       }
       .toolbar {
         display: flex;
@@ -252,10 +255,6 @@ const savedViewMode = (): ViewMode => {
       .filter {
         flex: 0 1 32rem;
         min-width: 0;
-      }
-      .view-toggle {
-        flex: 0 0 auto;
-        margin-left: auto;
       }
       /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
       .results {
