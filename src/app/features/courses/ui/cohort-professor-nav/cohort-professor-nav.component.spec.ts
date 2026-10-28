@@ -79,7 +79,7 @@ describe('CohortProfessorNavComponent', () => {
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(8);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/community');
@@ -163,7 +163,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
-  it('shows student navigation with community and wellbeing', () => {
+  it('shows student navigation with ranking, community and wellbeing', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -178,6 +178,7 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
+      '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/wellbeing',
     ]);

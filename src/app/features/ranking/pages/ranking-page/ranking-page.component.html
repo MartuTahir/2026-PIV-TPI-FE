@@ -7,18 +7,6 @@
         <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
         <app-help-hint [topic]="helpTopics.promo" />
       </div>
-      <div class="head-actions">
-        @if (courseId(); as id) {
-          @if (courseName(); as name) {
-            <app-course-switcher
-              [courses]="choices()"
-              [courseId]="id"
-              [currentName]="name"
-              (courseChange)="onCourseChange($event)"
-            />
-          }
-        }
-      </div>
     </div>
     <generic-subtitle class="subtitle">
       {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}

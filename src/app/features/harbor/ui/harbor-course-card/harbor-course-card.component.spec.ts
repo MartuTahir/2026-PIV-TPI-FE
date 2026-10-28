@@ -72,11 +72,11 @@ describe('HarborCourseCardComponent', () => {
     expect(openedSpy).toHaveBeenCalledWith('c-1');
   });
 
-  it('renders a ranking link with /ranking/:id and accessible label (T-45.9)', () => {
+  it('renders a ranking link with /courses/:id/ranking and accessible label (T-45.9)', () => {
     fixture.detectChanges();
 
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'a[href="/ranking/c-1"]',
+      'a[href="/courses/c-1/ranking"]',
     );
     expect(link).not.toBeNull();
     expect(link?.getAttribute('aria-label')).toBe('Ver el ranking de Programación IV');

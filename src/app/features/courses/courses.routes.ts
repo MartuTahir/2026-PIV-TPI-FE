@@ -24,6 +24,7 @@ import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
+import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -455,6 +456,16 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
         ],
+      },
+      {
+        // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
+        path: 'ranking',
+        title: titleOf('ranking.page.title'),
+        providers: ROADMAP_DATA_PROVIDERS,
+        loadComponent: () =>
+          import('../ranking/pages/ranking-page/ranking-page.component').then(
+            m => m.RankingPageComponent,
+          ),
       },
       {
         path: 'wellbeing',

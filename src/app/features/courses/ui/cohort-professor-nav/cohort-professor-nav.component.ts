@@ -39,6 +39,7 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
   { id: 'integrity', label: 'courses.nav.integrity', path: 'integrity', icon: 'eye' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
   {
@@ -71,6 +72,7 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     path: 'my-attendance',
     icon: 'check',
   },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   {
     id: 'community',
     label: 'courses.nav.community',

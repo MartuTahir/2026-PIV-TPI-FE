@@ -12,7 +12,8 @@ export const RANKING_ROUTES: Routes = [
     providers: ROADMAP_DATA_PROVIDERS,
     children: [
       { path: '', component: RankingPageComponent },
-      { path: ':courseId', component: RankingPageComponent },
+      // NAV-10: a course's ranking lives inside the course now; old links land there.
+      { path: ':courseId', redirectTo: '/courses/:courseId/ranking' },
     ],
   },
 ];
