@@ -116,19 +116,21 @@
     </p>
   }
 
+  <!-- The wrapper is the only live region here: each callout ships with `live=true`,
+       which would announce the same feedback twice to screen readers. -->
   <div class="sharing-feedback" role="status" aria-live="polite">
     @if (sharingFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.key | t: { title: feedback.title } }}
       </generic-callout>
     }
     @if (publishFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
     @if (archiveFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
