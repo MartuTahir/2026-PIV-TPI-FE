@@ -31959,6 +31959,22 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "overview": {
+      "title": "Map overview",
+      "units": "Units",
+      "subsections": "Subsections",
+      "rules": "Rules",
+      "review": "To review",
+      "emptySection": "Empty section:",
+      "nodeWithoutRules": "Node without rules:",
+      "nothingToReview": "There are no items to review.",
+      "shortcuts": "Keyboard shortcuts",
+      "connect": "Connect",
+      "newNode": "New node",
+      "panels": "Open or close panels",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
     "connect": {
       "nodePort": "Connect from or to {{ name }}",
       "sectionPort": "Connect from or to section {{ name }}",

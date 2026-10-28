@@ -31133,6 +31133,22 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "overview": {
+      "title": "Resumo do mapa",
+      "units": "Unidades",
+      "subsections": "Subseções",
+      "rules": "Regras",
+      "review": "Para revisar",
+      "emptySection": "Seção vazia:",
+      "nodeWithoutRules": "Nó sem regras:",
+      "nothingToReview": "Não há itens para revisar.",
+      "shortcuts": "Atalhos de teclado",
+      "connect": "Conectar",
+      "newNode": "Novo nó",
+      "panels": "Abrir ou fechar painéis",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar"
+    },
     "connect": {
       "nodePort": "Conectar de ou para {{ name }}",
       "sectionPort": "Conectar de ou para a seção {{ name }}",

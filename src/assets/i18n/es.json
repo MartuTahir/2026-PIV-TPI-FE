@@ -31959,6 +31959,22 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "overview": {
+      "title": "Resumen del mapa",
+      "units": "Unidades",
+      "subsections": "Subsecciones",
+      "rules": "Reglas",
+      "review": "Para revisar",
+      "emptySection": "Sección vacía:",
+      "nodeWithoutRules": "Nodo sin reglas:",
+      "nothingToReview": "No hay elementos para revisar.",
+      "shortcuts": "Atajos de teclado",
+      "connect": "Conectar",
+      "newNode": "Nuevo nodo",
+      "panels": "Abrir o cerrar paneles",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar"
+    },
     "connect": {
       "nodePort": "Conectar desde o hacia {{ name }}",
       "sectionPort": "Conectar desde o hacia la sección {{ name }}",
