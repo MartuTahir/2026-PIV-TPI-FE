@@ -1238,3 +1238,177 @@ function labelAnchor(
     room: Math.max(0, chosen.length),
   };
 }
+
+/** An edge with explicit visible endpoint rectangles in world coordinates. */
+export interface BoundedEdgeInput {
+  readonly id: string;
+  /** A node rectangle, or the visible collapsed ancestor rectangle. */
+  readonly source: MapRect;
+  readonly target: MapRect;
+  /** The common frame; all points remain inside this rectangle. */
+  readonly frame: MapRect;
+  /** Rectangles of other nodes and labels, excluding both endpoints. */
+  readonly obstacles: readonly MapRect[];
+  readonly crossesRegions?: boolean;
+}
+
+/**
+ * Routes explicit visible endpoints inside their common frame. Pass node and label rectangles as
+ * obstacles, and replace hidden endpoints with their visible collapsed ancestor rectangles.
+ * Returns no route when the frame has no collision-free path; never returns an unsafe fallback.
+ * Earlier routes carry a penalty for reuse, separating parallel tracks where space permits.
+ */
+export function routeBoundedEdges(edges: readonly BoundedEdgeInput[]): RoutedEdge[] {
+  const occupied: { a: Point; b: Point }[] = [];
+  const result: RoutedEdge[] = [];
+  for (const edge of edges) {
+    const points = boundedPath(edge, occupied);
+    if (!points) continue;
+    for (let i = 1; i < points.length; i++) occupied.push({ a: points[i - 1], b: points[i] });
+    const anchor = labelAnchor(points, null);
+    result.push({
+      id: edge.id,
+      points,
+      d: pathOf(points, new Map()),
+      label: anchor.point,
+      labelRoom: anchor.room,
+      bundle: null,
+      bundleSize: 1,
+      crossesRegions: edge.crossesRegions ?? false,
+    });
+  }
+  return result;
+}
+
+/** Route on a visibility grid with a heading-dependent cost. */
+function boundedPath(
+  edge: BoundedEdgeInput,
+  occupied: readonly { a: Point; b: Point }[],
+): Point[] | null {
+  const { source, target, frame } = edge;
+  const right = target.x + target.width / 2 >= source.x + source.width / 2;
+  const sourcePort = {
+    x: right ? source.x + source.width : source.x,
+    y: source.y + source.height / 2,
+  };
+  const targetPort = {
+    x: right ? target.x : target.x + target.width,
+    y: target.y + target.height / 2,
+  };
+  const sign = right ? 1 : -1;
+  const start = { x: sourcePort.x + sign * 16, y: sourcePort.y };
+  const end = { x: targetPort.x - sign * (16 + ARROW_GAP), y: targetPort.y };
+  const tip = { x: targetPort.x - sign * ARROW_GAP, y: targetPort.y };
+  const boxes = [...edge.obstacles, source, target];
+  const inside = (p: Point): boolean =>
+    p.x >= frame.x &&
+    p.x <= frame.x + frame.width &&
+    p.y >= frame.y &&
+    p.y <= frame.y + frame.height;
+  const blocked = (a: Point, b: Point, box: MapRect): boolean => {
+    if (a.y === b.y)
+      return (
+        a.y > box.y &&
+        a.y < box.y + box.height &&
+        Math.min(a.x, b.x) < box.x + box.width &&
+        Math.max(a.x, b.x) > box.x
+      );
+    return (
+      a.x > box.x &&
+      a.x < box.x + box.width &&
+      Math.min(a.y, b.y) < box.y + box.height &&
+      Math.max(a.y, b.y) > box.y
+    );
+  };
+  if (
+    ![sourcePort, targetPort, start, end, tip].every(inside) ||
+    edge.obstacles.some(box => blocked(sourcePort, start, box) || blocked(end, tip, box)) ||
+    blocked(sourcePort, start, target) ||
+    blocked(end, tip, source)
+  )
+    return null;
+  const xs = [
+    ...new Set([
+      frame.x,
+      frame.x + frame.width,
+      start.x,
+      end.x,
+      ...boxes.flatMap(box => [box.x - 8, box.x + box.width + 8]),
+      ...occupied.flatMap(line => [line.a.x - 7, line.a.x + 7, line.b.x - 7, line.b.x + 7]),
+    ]),
+  ]
+    .filter(x => x >= frame.x && x <= frame.x + frame.width)
+    .sort((a, b) => a - b);
+  const ys = [
+    ...new Set([
+      frame.y,
+      frame.y + frame.height,
+      start.y,
+      end.y,
+      ...boxes.flatMap(box => [box.y - 8, box.y + box.height + 8]),
+      ...occupied.flatMap(line => [line.a.y - 7, line.a.y + 7, line.b.y - 7, line.b.y + 7]),
+    ]),
+  ]
+    .filter(y => y >= frame.y && y <= frame.y + frame.height)
+    .sort((a, b) => a - b);
+  const cols = xs.length;
+  const firstNode = ys.indexOf(start.y) * cols + xs.indexOf(start.x);
+  const lastNode = ys.indexOf(end.y) * cols + xs.indexOf(end.x);
+  const costs = new Float64Array(cols * ys.length * 4).fill(Infinity);
+  const prev = new Int32Array(costs.length).fill(-1);
+  const heap = new StateHeap();
+  const first = firstNode * 4 + (right ? RIGHT : LEFT);
+  costs[first] = 0;
+  heap.push(0, first);
+  let last = -1;
+  while (heap.size) {
+    const [cost, state] = heap.pop();
+    if (cost !== costs[state]) continue;
+    const node = Math.floor(state / 4);
+    const heading = state % 4;
+    if (node === lastNode && heading !== (right ? LEFT : RIGHT)) {
+      last = state;
+      break;
+    }
+    const col = node % cols;
+    const row = Math.floor(node / cols);
+    const a = { x: xs[col], y: ys[row] };
+    for (let direction = 0; direction < 4; direction++) {
+      if (direction === (heading + 2) % 4) continue;
+      const x = col + HEADINGS[direction].x;
+      const y = row + HEADINGS[direction].y;
+      if (x < 0 || x >= cols || y < 0 || y >= ys.length) continue;
+      const b = { x: xs[x], y: ys[y] };
+      if (boxes.some(box => blocked(a, b, box))) continue;
+      const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+      const overlap = occupied.some(
+        line =>
+          (a.y === b.y &&
+            line.a.y === line.b.y &&
+            Math.abs(a.y - line.a.y) < 7 &&
+            Math.min(a.x, b.x) < Math.max(line.a.x, line.b.x) &&
+            Math.max(a.x, b.x) > Math.min(line.a.x, line.b.x)) ||
+          (a.x === b.x &&
+            line.a.x === line.b.x &&
+            Math.abs(a.x - line.a.x) < 7 &&
+            Math.min(a.y, b.y) < Math.max(line.a.y, line.b.y) &&
+            Math.max(a.y, b.y) > Math.min(line.a.y, line.b.y)),
+      );
+      const next = (y * cols + x) * 4 + direction;
+      const nextCost =
+        cost + length + (direction === heading ? 0 : 25) + (overlap ? length * 4 : 0);
+      if (nextCost < costs[next]) {
+        costs[next] = nextCost;
+        prev[next] = state;
+        heap.push(nextCost, next);
+      }
+    }
+  }
+  if (last < 0) return null;
+  const path: Point[] = [];
+  for (let state = last; state >= 0; state = prev[state]) {
+    const node = Math.floor(state / 4);
+    path.push({ x: xs[node % cols], y: ys[Math.floor(node / cols)] });
+  }
+  return simplify([sourcePort, ...path.reverse(), tip]);
+}

@@ -4,6 +4,7 @@ import { DagreLayoutEngine } from './dagre-layout.engine';
 import {
   ARROW_GAP,
   routeEdges,
+  routeBoundedEdges,
   type Point,
   type RouteEdgeInput,
   type RoutedEdge,
@@ -1342,5 +1343,63 @@ describe('routeEdges on engine-made maps', () => {
         expect(routes[index].crossesRegions).toBe(relation.sourceRegion !== relation.targetRegion);
       });
     }
+  });
+});
+
+describe('routeBoundedEdges', () => {
+  const frame = { x: 0, y: 0, width: 500, height: 300 };
+  const source = { x: 30, y: 120, width: 60, height: 40 };
+  const target = { x: 410, y: 120, width: 60, height: 40 };
+  const obstacle = { x: 210, y: 100, width: 80, height: 80 };
+
+  it('avoids node and label obstacles while remaining inside the common frame', () => {
+    const label = { x: 130, y: 75, width: 60, height: 30 };
+    const [route] = routeBoundedEdges([
+      { id: 'a', source, target, frame, obstacles: [obstacle, label] },
+    ]);
+    expect(route).toBeDefined();
+    for (const point of route.points) {
+      expect(point.x).toBeGreaterThanOrEqual(frame.x);
+      expect(point.x).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(point.y).toBeGreaterThanOrEqual(frame.y);
+      expect(point.y).toBeLessThanOrEqual(frame.y + frame.height);
+    }
+    for (let i = 1; i < route.points.length; i++) {
+      const a = route.points[i - 1];
+      const b = route.points[i];
+      for (const box of [obstacle, label]) {
+        const intersects =
+          a.y === b.y
+            ? a.y > box.y &&
+              a.y < box.y + box.height &&
+              Math.min(a.x, b.x) < box.x + box.width &&
+              Math.max(a.x, b.x) > box.x
+            : a.x > box.x &&
+              a.x < box.x + box.width &&
+              Math.min(a.y, b.y) < box.y + box.height &&
+              Math.max(a.y, b.y) > box.y;
+        expect(intersects).toBe(false);
+      }
+    }
+    expect(route.d).toContain('Q');
+    expect(route.points.at(-1)?.x).toBe(target.x - ARROW_GAP);
+  });
+
+  it('separates parallel routes where the frame has room', () => {
+    const routes = routeBoundedEdges([
+      { id: 'a', source, target, frame, obstacles: [obstacle] },
+      { id: 'b', source, target, frame, obstacles: [obstacle] },
+    ]);
+    expect(routes).toHaveLength(2);
+    expect(routes[0].points).not.toEqual(routes[1].points);
+  });
+
+  it('accepts a collapsed ancestor rectangle as a visible endpoint', () => {
+    const collapsed = { x: 20, y: 110, width: 100, height: 50 };
+    const routes = routeBoundedEdges([
+      { id: 'a', source: collapsed, target, frame, obstacles: [] },
+    ]);
+    expect(routes).toHaveLength(1);
+    expect(routes[0].points[0].x).toBe(collapsed.x + collapsed.width);
   });
 });
