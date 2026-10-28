@@ -1,12 +1,15 @@
-import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
+
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
-import { ResultSummaryComponent } from './result-summary.component';
-import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
+import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
+import { ResultSummaryComponent } from './result-summary.component';
 
 @Component({
   standalone: true,
@@ -174,11 +177,14 @@ describe('ResultSummaryComponent', () => {
     const action = host.querySelector<HTMLButtonElement>('.compact-review-action');
     expect(action?.getAttribute('aria-label')).toBe('Abrir Revisión de la entrega');
     expect(action?.type).toBe('button');
+    expect(host.querySelectorAll('.bar-track button.seg').length).toBe(0);
+    expect(host.querySelectorAll('.bar-track span.seg').length).toBe(2);
+    expect(host.querySelectorAll('button').length).toBe(1);
     action?.click();
     expect(requestCount).toBe(1);
   });
 
-  it('animates criterion XP before modifiers and links the used boost to the course market', () => {
+  it('shows criterion XP before modifiers and a boost only when the item was used', () => {
     fixture.componentRef.setInput('experienceBreakdown', {
       totalAwarded: 80,
       rows: [
@@ -229,7 +235,7 @@ describe('ResultSummaryComponent', () => {
     expect(host.querySelector('.metric-value.xp')?.textContent).not.toContain('/ 100');
   });
 
-  it('keeps each XP segment paired with its rubric criterion when engine row IDs differ', () => {
+  it('leaves unmatched engine rows unlinked instead of assigning XP by position', () => {
     fixture.componentRef.setInput('experienceBreakdown', {
       totalAwarded: 70,
       rows: [
@@ -241,11 +247,109 @@ describe('ResultSummaryComponent', () => {
     fixture.detectChanges();
 
     const segments = component.experienceSegments();
-    expect(segments.map(segment => segment.criterionId)).toEqual(['tests', 'patterns']);
+    expect(segments.map(segment => segment.criterionId)).toEqual([null, null]);
     expect(segments.map(segment => segment.color)).toEqual([
-      'var(--accent-primary-fill)',
-      'var(--category-1)',
+      'var(--tpi-text-secondary)',
+      'var(--tpi-text-secondary)',
     ]);
+    fixture.componentRef.setInput('criteriaInteractive', true);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.xp-journey-track button').length).toBe(0);
+    expect(host.querySelectorAll('.xp-journey-track span.xp-journey-segment').length).toBe(2);
+  });
+
+  it('keeps a capped boost visible when a negative adjustment precedes it', () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 100,
+      rows: [
+        { rowId: 'criterion-tests', xpAwarded: 60 },
+        { rowId: 'criterion-patterns', xpAwarded: 40 },
+      ],
+      modifiers: [
+        { type: 'AI_ADJUSTMENT', aiUsageScore: 20, bonusXp: -20 },
+        { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonusXp: 20 },
+      ],
+    });
+    fixture.componentRef.setInput('experience', 100);
+    fixture.componentRef.setInput('maxExperience', 100);
+    fixture.componentRef.setInput('criteriaInteractive', true);
+    fixture.detectChanges();
+
+    const segments = component.experienceSegments();
+    expect(segments.map(segment => segment.xp)).toEqual([60, 40, 20]);
+    expect(segments[0].width).toBeCloseTo(50);
+    expect(segments[1].width).toBeCloseTo(33.33, 1);
+    expect(segments[2].width).toBeCloseTo(16.67, 1);
+    expect(segments.reduce((total, segment) => total + segment.width, 0)).toBeCloseTo(100);
+    expect(
+      host.querySelector('.xp-journey-track button[aria-label="Elixir de Sabiduría (2×): +20 XP"]'),
+    ).not.toBeNull();
+  });
+
+  it('counts the negative adjustment before the item boost without exceeding the XP cap', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      fixture.componentRef.setInput('experienceBreakdown', {
+        totalAwarded: 100,
+        rows: [
+          { rowId: 'criterion-tests', xpAwarded: 60 },
+          { rowId: 'criterion-patterns', xpAwarded: 40 },
+        ],
+        modifiers: [
+          { type: 'AI_ADJUSTMENT', aiUsageScore: 20, bonusXp: -20 },
+          { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonusXp: 20 },
+        ],
+      });
+      fixture.componentRef.setInput('experience', 100);
+      fixture.componentRef.setInput('maxExperience', 100);
+      fixture.componentRef.setInput('textAnimationKey', 'capped-boost');
+      fixture.componentRef.setInput('textAnimationActive', true);
+      fixture.detectChanges();
+
+      const displayedXp = (): number =>
+        Number(component.displayedExperienceText()?.replace(',', '.') ?? 0);
+      vi.advanceTimersByTime(2240);
+      fixture.detectChanges();
+      const beforeAdjustment = displayedXp();
+      expect(beforeAdjustment).toBeGreaterThan(95);
+      expect(beforeAdjustment).toBeLessThanOrEqual(100);
+
+      vi.advanceTimersByTime(160);
+      fixture.detectChanges();
+      const beforeBoost = displayedXp();
+      expect(beforeBoost).toBeLessThan(beforeAdjustment);
+      expect(beforeBoost).toBeGreaterThanOrEqual(80);
+
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+      expect(displayedXp()).toBeGreaterThan(beforeBoost);
+      expect(displayedXp()).toBeLessThanOrEqual(100);
+
+      vi.advanceTimersByTime(800);
+      fixture.detectChanges();
+      expect(displayedXp()).toBe(100);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not show an item or gold segment when no XP boost was used', () => {
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 70,
+      rows: [
+        { rowId: 'criterion-tests', xpAwarded: 40 },
+        { rowId: 'criterion-patterns', xpAwarded: 30 },
+      ],
+      modifiers: [],
+    });
+    fixture.detectChanges();
+
+    expect(component.xpBoostItem()).toBeNull();
+    expect(component.experienceSegments().map(segment => segment.id)).toEqual([
+      'criterion-tests',
+      'criterion-patterns',
+    ]);
+    expect(host.querySelector('.xp-boost-item')).toBeNull();
   });
 
   it('maps dimension XP rows to the same colors as the correction dimensions', () => {

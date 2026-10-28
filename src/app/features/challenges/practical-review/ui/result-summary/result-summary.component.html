@@ -213,7 +213,7 @@
         <!-- ui-kit#269: GenericStackedBar does not exist yet; this bar is the temporary stand-in. -->
         <div class="bar-track" role="group" [attr.aria-label]="barLabel()">
           @for (segment of segments(); track segment.id) {
-            @if (criteriaInteractive()) {
+            @if (!compact() && criteriaInteractive()) {
               <!-- ui-kit#269: GenericStackedBar does not yet expose interactive segments. -->
               <button
                 type="button"

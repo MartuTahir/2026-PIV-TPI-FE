@@ -24,6 +24,7 @@ import { breakdownColor } from '../result-breakdown/breakdown-colors';
 const KEY = 'practicalReview.resultSummary';
 const TEXT_COUNT_DURATION_MS = 800;
 const XP_SEGMENT_FILL_DURATION_MS = 1050;
+const XP_ADJUSTMENT_DURATION_MS = 150;
 
 /** Tells apart the summaries of the two tabs, which are both in the page. */
 let nextSummaryId = 0;
@@ -118,6 +119,9 @@ export class ResultSummaryComponent {
   private animationStartedAt = 0;
   private animationDurationMs = TEXT_COUNT_DURATION_MS;
   private animationExperienceSegments: ExperienceSegmentView[] = [];
+  private animationAdjustmentDelta = 0;
+  private animationAdjustmentStartMs = 0;
+  private animationAdjustmentDurationMs = 0;
   private animationResultTarget: number | null = null;
   private animationExperienceTarget: number | null = null;
   private animationCoinsTarget: number | null = null;
@@ -154,6 +158,29 @@ export class ResultSummaryComponent {
     this.animatedExperience.set(experience === null ? null : 0);
     this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
     this.animationExperienceSegments = this.compact() ? [] : this.experienceSegments();
+    this.animationAdjustmentDelta = this.compact()
+      ? 0
+      : (this.experienceBreakdown()?.modifiers ?? []).reduce(
+          (total, modifier) =>
+            modifier.type === 'ITEM_XP_BOOST' ? total : total + modifier.bonusXp,
+          0,
+        );
+    const rowSegments = this.animationExperienceSegments.filter(
+      segment => segment.criterionId !== 'boost',
+    );
+    this.animationAdjustmentStartMs = Math.max(
+      0,
+      ...rowSegments.map(segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS),
+    );
+    const boostSegment = this.animationExperienceSegments.find(
+      segment => segment.criterionId === 'boost',
+    );
+    this.animationAdjustmentDurationMs =
+      this.animationAdjustmentDelta === 0
+        ? 0
+        : boostSegment
+          ? Math.max(1, boostSegment.delay - this.animationAdjustmentStartMs)
+          : XP_ADJUSTMENT_DURATION_MS;
     this.animatedXpColor.set(this.animationExperienceSegments[0]?.color ?? null);
     this.animationDurationMs = this.compact()
       ? TEXT_COUNT_DURATION_MS
@@ -162,6 +189,7 @@ export class ResultSummaryComponent {
           ...this.animationExperienceSegments.map(
             segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS,
           ),
+          this.animationAdjustmentStartMs + this.animationAdjustmentDurationMs,
         );
     this.animationStartedAt = Date.now();
     this.runningAnimationKey.set(key);
@@ -239,7 +267,8 @@ export class ResultSummaryComponent {
       modifier => modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0,
     );
     const maximum = this.maxExperience();
-    const scale = maximum !== null && maximum > 0 ? maximum : total + (boost?.bonusXp ?? 0);
+    // Negative modifiers can make the final award fit the cap even when raw rows plus boost do not.
+    const scale = Math.max(maximum ?? 0, total + (boost?.bonusXp ?? 0));
     const rubricRows = this.breakdown()?.rows ?? [];
     const matchedCriteria = rows.map(row => {
       if (row.rowId === 'base') return null;
@@ -256,18 +285,6 @@ export class ResultSummaryComponent {
         null
       );
     });
-    const usedCriterionIds = new Set(
-      matchedCriteria.flatMap(criterion => (criterion ? [criterion.id] : [])),
-    );
-    const unmatchedRowIndexes = matchedCriteria.flatMap((criterion, index) =>
-      !criterion && rows[index]?.rowId !== 'base' ? [index] : [],
-    );
-    const unmatchedCriteria = rubricRows.filter(item => !usedCriterionIds.has(item.id));
-    if (unmatchedRowIndexes.length === unmatchedCriteria.length) {
-      unmatchedRowIndexes.forEach((rowIndex, index) => {
-        matchedCriteria[rowIndex] = unmatchedCriteria[index] ?? null;
-      });
-    }
     let offset = 0;
     const segments = rows.map((row, index) => {
       const criterion = matchedCriteria[index] ?? undefined;
@@ -650,13 +667,26 @@ export class ResultSummaryComponent {
     }
     if (this.animationExperienceTarget !== null) {
       const elapsed = Date.now() - this.animationStartedAt;
-      const segmentXp = this.animationExperienceSegments.reduce((total, segment) => {
-        const segmentProgress = Math.max(
-          0,
-          Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS),
-        );
-        return total + segment.xp * segmentProgress;
+      const segmentProgress = (segment: ExperienceSegmentView): number =>
+        Math.max(0, Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS));
+      const rowXp = this.animationExperienceSegments.reduce((total, segment) => {
+        if (segment.criterionId === 'boost') return total;
+        return total + segment.xp * segmentProgress(segment);
       }, 0);
+      const boostXp = this.animationExperienceSegments.reduce((total, segment) => {
+        if (segment.criterionId !== 'boost') return total;
+        return total + segment.xp * segmentProgress(segment);
+      }, 0);
+      const adjustmentProgress =
+        this.animationAdjustmentDurationMs === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(
+                1,
+                (elapsed - this.animationAdjustmentStartMs) / this.animationAdjustmentDurationMs,
+              ),
+            );
       const activeSegment = [...this.animationExperienceSegments]
         .reverse()
         .find(segment => elapsed >= segment.delay);
@@ -665,7 +695,7 @@ export class ResultSummaryComponent {
         this.animationExperienceSegments.length > 0
           ? progress >= 1
             ? this.animationExperienceTarget
-            : segmentXp
+            : rowXp + this.animationAdjustmentDelta * adjustmentProgress + boostXp
           : this.animationExperienceTarget * eased;
       this.animatedExperience.set(experienceValue);
     }
