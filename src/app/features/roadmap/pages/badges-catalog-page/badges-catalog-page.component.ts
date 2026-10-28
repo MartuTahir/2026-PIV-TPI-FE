@@ -134,10 +134,12 @@ const SUGGESTED_BADGES: {
 ];
 /**
  * The backend stores the value as a 32-bit integer and answers 400 beyond it, which the form could
- * only show as «invalid criterion, value or icon». XP and streak have no other limit: XP keeps adding
- * past the last level and nothing caps a streak.
+ * only show as «invalid criterion, value or icon». Neither XP nor a streak has a limit there, so
+ * these are sensible ones for a course: the default curve ends at 17,000 XP (this is about 60 times
+ * that), and a course runs a term, so a year of streak is more than it can reach.
  */
-const INT_MAX = 2_147_483_647;
+const XP_MAX = 1_000_000;
+const STREAK_MAX = 365;
 /** Most levels a course can have (PAR-09 allows 200); used while the real count is not known. */
 const LEVELS_MAX = 200;
 const VIEW_KEY = 'tpi.view.roadmap.badges';
@@ -648,8 +650,9 @@ export class BadgesCatalogPageComponent {
   protected readonly valueMax = computed(() => {
     switch (this.criterion()) {
       case 'MIN_XP':
+        return XP_MAX;
       case 'MAX_STREAK':
-        return INT_MAX;
+        return STREAK_MAX;
       case 'LEVEL_REACHED':
         return this.levelCount() ?? LEVELS_MAX;
       default:

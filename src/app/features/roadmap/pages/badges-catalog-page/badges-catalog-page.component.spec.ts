@@ -848,10 +848,10 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.valueCriterion.set(1_000_000_000_000_000);
       expect(comp.valueInvalid()).toBe(true);
-      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 2147483647.');
+      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 1000000.');
       expect(comp.formValid()).toBe(false);
 
-      comp.valueCriterion.set(2_147_483_647);
+      comp.valueCriterion.set(1_000_000);
       expect(comp.valueInvalid()).toBe(false);
       expect(comp.formValid()).toBe(true);
     });
@@ -878,6 +878,11 @@ describe('BadgesCatalogPageComponent', () => {
       comp.changeReward('MAX_STREAK');
       comp.valueCriterion.set(11);
       expect(comp.valueInvalid()).toBe(false);
+      comp.valueCriterion.set(365);
+      expect(comp.valueInvalid()).toBe(false);
+      comp.valueCriterion.set(366);
+      expect(comp.valueInvalid()).toBe(true);
+      expect(comp.valueError()).toBe('Poné un número entero entre 1 y 365.');
     });
 
     it('lets the level go up to 200 while the levels of the course are unknown', async () => {
