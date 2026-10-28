@@ -201,6 +201,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly needsPracticalPreparation = computed(
     () => !this.isEditing() && this.type() === 'PRACTICAL',
   );
+  /** Label of the primary button: its state machine lives here, not in a nested template ternary. */
+  readonly submitLabelKey = computed(() => {
+    if (this.submitting()) {
+      if (this.preparingPractical()) return 'challengeForm.practical.preparing';
+      return this.isEditing() ? 'challengeForm.saving' : 'challengeForm.creating';
+    }
+    if (this.createdChallenge()) return 'challengeForm.practical.retry';
+    if (!this.isEditing()) return 'challengeCreate.ui.page.continue';
+    return this.canContinueToContent() ? 'challengeForm.saveAndContinue' : 'challengeForm.save';
+  });
   /** URL context identifies the cohort, not its parent course. Resolve both from writable assignments. */
   readonly practicalDestination = computed<TeachingDestination | undefined>(() => {
     if (this.createdDestination()) return this.createdDestination();
@@ -223,6 +233,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         .some(language => language.code === this.programmingLanguage()) &&
       isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
   );
+  /** Inline notice shown while creation is blocked; present exactly when that notice is on screen. */
+  private readonly destinationNotice = viewChild<ElementRef<HTMLElement>>('destinationNotice');
   /** Controls visibility of the import/export drawer. */
   readonly importExportOpen = signal(false);
   /** Receives the rules card's engine validation without duplicating its rules here. */
@@ -1007,6 +1019,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
+      // The notice under the definition card already explains an unusable cohort: focusing it
+      // gives the feedback of the click as a single message, instead of a second callout
+      // worded differently (error sheet: "one message only").
+      const notice = this.destinationNotice();
+      if (!this.practicalDestination() && notice) {
+        notice.nativeElement.focus();
+        return;
+      }
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
     }

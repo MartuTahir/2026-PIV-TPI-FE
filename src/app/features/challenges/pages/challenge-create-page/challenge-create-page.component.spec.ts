@@ -446,6 +446,13 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('60');
   });
+
+  it('renders its actions as kit buttons, not native buttons wearing the directive', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('button[genericButton]').length).toBe(0);
+    expect(root.querySelectorAll('footer.actions generic-button').length).toBeGreaterThanOrEqual(2);
+    expect(root.querySelector('header.headrow generic-button.btn')).not.toBeNull();
+  });
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
@@ -1389,6 +1396,21 @@ describe('ChallengeCreatePageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
       ).toBeNull();
+    });
+
+    it('answers an unusable course cohort with a single message: the inline notice, no extra callout', async () => {
+      await openWithContext({ origin: 'course', courseCohortId: 'missing-cohort' });
+      fillRequired();
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(serviceStub.callCount).toBe(0);
+      expect(component.errorMessage()).toBe('');
+      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      const root = fixture.nativeElement as HTMLElement;
+      // No second, differently worded message on top of the notice.
+      expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
+      expect(document.activeElement).toBe(root.querySelector('.create-blocked'));
     });
 
     it('fills the basic fields a roadmap node editor already chose', async () => {

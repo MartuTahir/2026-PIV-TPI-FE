@@ -53,8 +53,7 @@
     <header class="headrow">
       <h1 id="pageTitle">{{ pageHeadingKey() | t }}</h1>
       <span class="sp"></span>
-      <button
-        genericButton
+      <generic-button
         variant="secondary"
         size="sm"
         type="button"
@@ -64,7 +63,7 @@
       >
         <generic-icon name="sort" [size]="12" />
         {{ 'challengeCreate.io.openLabel' | t }}
-      </button>
+      </generic-button>
     </header>
     @if (hasSubmitted() && titleError()) {
       <generic-callout
@@ -98,7 +97,7 @@
           [difficultyError]="difficultyError()"
         />
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
-          <p class="create-blocked" role="alert">
+          <p class="create-blocked" role="alert" #destinationNotice tabindex="-1">
             @if (teaching.error() || !teaching.enabled()) {
               {{ 'teachingDestination.failed' | t }}
             } @else if (hasCourseDestinationContext()) {
@@ -107,15 +106,14 @@
               {{ 'challengeForm.practical.destinationRequired' | t }}
             }
             @if (teaching.enabled()) {
-              <button
-                genericButton
+              <generic-button
                 variant="link"
                 type="button"
                 class="btn btn-link"
                 (click)="teaching.reload()"
               >
                 {{ 'teachingDestination.retry' | t }}
-              </button>
+              </generic-button>
             }
           </p>
         }
@@ -159,8 +157,7 @@
         </generic-button>
       }
     }
-    <button
-      genericButton
+    <generic-button
       variant="ghost"
       class="btn btn-cancel"
       type="button"
@@ -168,11 +165,10 @@
       (click)="requestCancel()"
     >
       {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
-    </button>
+    </generic-button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
       @if (canContinueToContent()) {
-        <button
-          genericButton
+        <generic-button
           variant="secondary"
           class="btn"
           type="button"
@@ -181,10 +177,9 @@
           (click)="submitEdit(false)"
         >
           {{ 'challengeForm.saveAndReturn' | t }}
-        </button>
+        </generic-button>
       }
-      <button
-        genericButton
+      <generic-button
         variant="primary"
         class="btn btn-primary"
         type="button"
@@ -192,23 +187,8 @@
         [disabled]="submitting()"
         (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
-        {{
-          (submitting()
-            ? preparingPractical()
-              ? 'challengeForm.practical.preparing'
-              : isEditing()
-                ? 'challengeForm.saving'
-                : 'challengeForm.creating'
-            : createdChallenge()
-              ? 'challengeForm.practical.retry'
-              : isEditing()
-                ? canContinueToContent()
-                  ? 'challengeForm.saveAndContinue'
-                  : 'challengeForm.save'
-                : 'challengeCreate.ui.page.continue'
-          ) | t
-        }}
-      </button>
+        {{ submitLabelKey() | t }}
+      </generic-button>
     }
   </footer>
   @if (pendingNavigation()) {

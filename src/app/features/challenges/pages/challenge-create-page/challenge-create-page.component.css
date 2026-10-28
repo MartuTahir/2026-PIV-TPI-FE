@@ -404,7 +404,10 @@
   color: var(--tpi-text-muted);
 }
 
-.create-page .btn {
+/* The mockup's button skin rides on the kit's own button: the page passes its classes to the
+   `generic-button` host, so the inner <button> is only reachable through ::ng-deep (as the
+   accounting dashboard does). */
+.create-page generic-button.btn ::ng-deep button {
   border: 1px solid var(--tpi-border-strong);
   background: var(--tpi-surface-2);
   padding: 9px var(--space-4);
@@ -414,22 +417,22 @@
   white-space: nowrap;
 }
 
-.create-page .btn:hover {
+.create-page generic-button.btn:hover ::ng-deep button {
   background: var(--tpi-surface-3);
 }
 
-.create-page .btn-primary {
+.create-page generic-button.btn-primary ::ng-deep button {
   background: var(--tpi-primary);
   border-color: var(--tpi-primary);
   color: var(--on-accent-primary);
 }
 
-.create-page .btn-primary:hover {
+.create-page generic-button.btn-primary:hover ::ng-deep button {
   filter: brightness(1.08);
   background: var(--tpi-primary);
 }
 
-.create-page .btn-link {
+.create-page generic-button.btn-link ::ng-deep button {
   background: none;
   border: 0;
   color: var(--tpi-primary);
