@@ -68,14 +68,12 @@ export const templateFilesEndpoint = (challengeId: string): string =>
 
 /**
  * Endpoint that commits the professor content and removes the deleted paths.
+ * The commit message travels in the JSON body, never as a query parameter.
  * @param challengeId challenge identifier
- * @param message optional commit message
  * @returns the template sync endpoint
  */
-export const templateSyncEndpoint = (challengeId: string, message?: string): string => {
-  const base = `${challengeEndpoint(challengeId)}/template/sync`;
-  return message ? `${base}?message=${encodeURIComponent(message)}` : base;
-};
+export const templateSyncEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/template/sync`;
 
 /**
  * Endpoint that reports the authoring content readiness of a challenge.
@@ -555,27 +553,35 @@ export class ChallengeAuthoringService {
   /**
    * Commits the professor content of the selected challenge and removes the
    * given paths. Removing the only required piece is rejected by the backend
-   * with a `400`.
+   * with a `400`. A save without a nonblank message is never sent.
    * @param files current content of every authoring file
    * @param deletedPaths repository relative paths to remove
-   * @param message optional commit message
+   * @param commitMessage message the professor wrote for this save
    * @returns the resulting commit
    */
   syncTemplate(
     files: readonly WorkspaceFileDto[],
-    deletedPaths: readonly string[] = [],
-    message?: string,
+    deletedPaths: readonly string[],
+    commitMessage: string,
   ): Observable<WorkspaceSyncResult> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
+    if (!commitMessage?.trim()) {
+      return throwError(() => new Error('A commit message is required'));
+    }
+    // The body is the snapshot of this save: a caller that keeps editing the same arrays while the
+    // fresh validation runs cannot change what the continuation sends.
     const body: TemplateSyncRequest = {
-      files,
-      deletedPaths,
-      expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
+      files: files.map(file => ({ ...file })),
+      deletedPaths: [...deletedPaths],
+      expectedRefs: (this.baselineRefs ?? templateRefsFromHeaders(undefined)).map(ref => ({
+        ...ref,
+      })),
+      commitMessage,
     };
-    const path = templateSyncEndpoint(id, message);
+    const path = templateSyncEndpoint(id);
     return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);

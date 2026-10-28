@@ -276,24 +276,19 @@
               (styleChange)="applyStyleChecks($event)"
             ></app-grading-plan-item-panel>
           }
-          @if (showReview()) {
+          @if (showPromptPanel()) {
+            <!-- One panel for the saved prompt and for its draft: editing never loses its place. -->
             <app-grading-plan-prompt
-              [entries]="reviewEntries()"
+              [entries]="showReview() ? reviewEntries() : draftPrompts()"
               [weights]="reviewWeights()"
-              [loading]="promptsLoading()"
-              [failed]="promptsFailed()"
+              [loading]="showReview() ? promptsLoading() : draftLoading()"
+              [failed]="showReview() ? promptsFailed() : draftFailed()"
               [approving]="approving() !== null"
+              [draft]="!showReview()"
+              [instructions]="doc.promptInstructions ?? null"
+              (instructionsChange)="changePromptInstructions($event)"
               (approve)="approvePrompts($event)"
-              (retry)="retryPrompts()"
-            />
-          } @else if (showDraftPreview()) {
-            <app-grading-plan-prompt
-              [entries]="draftPrompts()"
-              [weights]="reviewWeights()"
-              [loading]="draftLoading()"
-              [failed]="draftFailed()"
-              [draft]="true"
-              (retry)="refreshDraftPrompts()"
+              (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
             />
           }
         } @else {
