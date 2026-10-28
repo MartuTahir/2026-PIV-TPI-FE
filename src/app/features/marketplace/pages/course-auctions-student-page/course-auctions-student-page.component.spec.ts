@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GenericToast, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -117,12 +118,17 @@ describe('CourseAuctionsStudentPageComponent', () => {
   };
 
   const mockToast = {
-    success: (): string => 'id-1',
-    info: (): string => 'id-2',
-    error: (): string => 'id-3',
+    show: vi.fn((): string => 'id-0'),
+    success: vi.fn((): string => 'id-1'),
+    info: vi.fn((): string => 'id-2'),
+    error: vi.fn((): string => 'id-3'),
   };
 
   beforeEach(async () => {
+    mockToast.show.mockClear();
+    mockToast.success.mockClear();
+    mockToast.info.mockClear();
+    mockToast.error.mockClear();
     auctionsSignal.set(mockAuctions);
     mockOwnBids = {
       'auc-1': { bidId: 1, auctionId: 'auc-1', amount: 45, status: 'ACTIVE' },
@@ -234,7 +240,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
   });
 
-  it('fills the viewport height with market-fixed-viewport layout and compact notice', () => {
+  it('fills the viewport height with market-fixed-viewport layout without a reserve callout in the aside', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.getAttribute('data-market-viewport')).toBe('');
     const page = el.querySelector('.auctions-page');
@@ -242,7 +248,101 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(page?.hasAttribute('fitfill')).toBe(true);
 
     const callout = el.querySelector('aside.filters generic-callout');
-    expect(callout?.getAttribute('density')).toBe('compact');
-    expect(callout?.getAttribute('tone')).toBe('info');
+    expect(callout).toBeNull();
+  });
+
+  it('shows the coin reservation notice once on page entry as a 10s info toast and does not re-show on filter or view changes', () => {
+    expect(mockToast.show).toHaveBeenCalledTimes(1);
+    expect(mockToast.show).toHaveBeenCalledWith(
+      'info',
+      'marketplace.studentAuctions.reservedTitle',
+      'marketplace.studentAuctions.reservedNote',
+      10_000,
+    );
+
+    const target = fixture.componentInstance as unknown as {
+      setScope: (scope: string) => void;
+      setMode: (mode: string) => void;
+      setSearch: (val: string) => void;
+      setViewMode: (mode: 'cards' | 'list') => void;
+      clearFilters: () => void;
+    };
+
+    target.setScope('MINE');
+    target.setMode('VISIBLE');
+    target.setSearch('Escudo');
+    target.setViewMode('list');
+    target.clearFilters();
+    fixture.detectChanges();
+
+    expect(mockToast.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-dismisses the reserve toast after 10 seconds, pauses on hover/focus, and allows user dismissal', () => {
+    vi.useFakeTimers();
+    try {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [CourseAuctionsStudentPageComponent, GenericToast],
+        providers: [
+          provideRouter([]),
+          { provide: I18nPort, useValue: new FakeI18nPort() },
+          { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
+          { provide: CourseMarketContextService, useValue: mockContext },
+          { provide: MarketHeaderDataService, useValue: mockHeaderData },
+          ToastService,
+          UiToastService,
+        ],
+      });
+
+      const toastFixture = TestBed.createComponent(GenericToast);
+      const pageFixture = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+      pageFixture.componentRef.setInput('courseId', 'course-prog4');
+      pageFixture.detectChanges();
+      toastFixture.detectChanges();
+
+      const uiToast = TestBed.inject(UiToastService);
+      expect(uiToast.toasts().length).toBe(1);
+      expect(uiToast.toasts()[0].tone).toBe('info');
+      expect(uiToast.toasts()[0].duration).toBe(10_000);
+      expect(uiToast.toasts()[0].message).toBe(
+        'marketplace.studentAuctions.reservedTitle. marketplace.studentAuctions.reservedNote',
+      );
+
+      // Advance 6 seconds: still visible
+      vi.advanceTimersByTime(6_000);
+      expect(uiToast.toasts().length).toBe(1);
+
+      const toastHost = toastFixture.nativeElement as HTMLElement;
+
+      // Pause on hover (WCAG 2.2.1): timer should not expire while hovered
+      const region = toastHost.querySelector<HTMLElement>('.tpi-toast-container')!;
+      region.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(10_000);
+      expect(uiToast.toasts().length).toBe(1);
+
+      // Resume on mouseleave: remaining ~4 seconds should auto-dismiss it
+      region.dispatchEvent(new MouseEvent('mouseleave'));
+      vi.advanceTimersByTime(4_000);
+      expect(uiToast.toasts().length).toBe(0);
+
+      // Re-create page to verify manual dismissal via the close button
+      const secondPage = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+      secondPage.componentRef.setInput('courseId', 'course-prog4');
+      secondPage.detectChanges();
+      toastFixture.detectChanges();
+      expect(uiToast.toasts().length).toBe(1);
+
+      const closeBtn = toastHost.querySelector<HTMLButtonElement>('.tpi-toast button.close')!;
+      expect(closeBtn).toBeTruthy();
+      closeBtn.click();
+      toastFixture.detectChanges();
+      expect(uiToast.toasts().length).toBe(0);
+
+      secondPage.destroy();
+      toastFixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
