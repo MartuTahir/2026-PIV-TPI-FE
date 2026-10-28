@@ -41,7 +41,14 @@ describe('AttemptRewardComponent', () => {
   });
 
   it('shows the coins earned by a passed attempt with an explicit sign', () => {
-    const el = show({ kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false });
+    const el = show({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      xp: 12,
+      adjusted: false,
+      passed: true,
+    });
 
     expect(region()?.getAttribute('aria-busy')).toBe('false');
     expect(el.querySelector('.chip-coins strong')?.textContent?.trim()).toBe('+50');
@@ -51,7 +58,7 @@ describe('AttemptRewardComponent', () => {
   });
 
   it('shows the life lost by a failed attempt as a debit', () => {
-    const el = show({ kind: 'settled', coins: 0, lives: -1, adjusted: false });
+    const el = show({ kind: 'settled', coins: 0, lives: -1, adjusted: false, passed: false });
 
     expect(el.querySelector('.chip-coins')).toBeNull();
     const lives = el.querySelector('.chip-lives');
@@ -60,7 +67,7 @@ describe('AttemptRewardComponent', () => {
   });
 
   it('shows the grade change note when the movement is a reversal', () => {
-    const el = show({ kind: 'settled', coins: -20, lives: 0, adjusted: true });
+    const el = show({ kind: 'settled', coins: -20, lives: 0, adjusted: true, passed: true });
 
     expect(el.textContent).toContain(i18n.t('attemptResult.reward.adjusted'));
     expect(el.querySelector('.chip-coins')?.classList.contains('is-debit')).toBe(true);

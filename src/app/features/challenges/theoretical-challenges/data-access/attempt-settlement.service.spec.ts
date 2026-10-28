@@ -30,8 +30,18 @@ const COINS_PATH = `/accounting/courses/${COURSE}/accounts/me/coins-movements`;
 const LIVES_PATH = `/accounting/courses/${COURSE}/accounts/me/lives-movements`;
 
 /** A Motor answer for the attempt; only the fields the settlement reads matter. */
-const motor = (status: string, experience: number | null = null): MotorAttemptResult =>
-  ({ attemptId: ATTEMPT, challengeId: CHALLENGE, status, experience }) as MotorAttemptResult;
+const motor = (
+  status: string,
+  experience: number | null = null,
+  verdict: string | null = 'PASSED',
+): MotorAttemptResult =>
+  ({
+    attemptId: ATTEMPT,
+    challengeId: CHALLENGE,
+    status,
+    experience,
+    verdict,
+  }) as MotorAttemptResult;
 
 const coin = (
   sourceReferenceId: string | null,
@@ -133,7 +143,7 @@ describe('AttemptSettlementService', () => {
     expect(steps).toEqual([
       { kind: 'correcting' },
       { kind: 'settling' },
-      { kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false },
+      { kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false, passed: true },
     ]);
   });
 
@@ -169,22 +179,58 @@ describe('AttemptSettlementService', () => {
 
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      xp: 12,
+      adjusted: false,
+      passed: true,
+    });
     expect(reload).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['PASSED', true],
+    ['FAILED', false],
+    [null, false],
+  ])('marks the settlement passed only for a PASSED verdict, here %s', async (verdict, passed) => {
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, verdict));
+    routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      xp: 12,
+      adjusted: false,
+      passed,
+    });
+  });
+
   it('reads the life lost by a failed attempt', async () => {
-    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, 'FAILED'));
     routes[LIVES_PATH] = (): Observable<unknown> => of(page([life(ATTEMPT, -1)]));
     const steps: AttemptSettlementStep[] = [];
 
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 0, lives: -1, xp: 0, adjusted: false });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 0,
+      lives: -1,
+      xp: 0,
+      adjusted: false,
+      passed: false,
+    });
   });
 
   it('flags a grade change reversal as an adjustment', async () => {
@@ -196,7 +242,14 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 30, lives: 0, xp: 0, adjusted: true });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 30,
+      lives: 0,
+      xp: 0,
+      adjusted: true,
+      passed: true,
+    });
   });
 
   it('reports pending-manual at once when a professor corrects the attempt', async () => {

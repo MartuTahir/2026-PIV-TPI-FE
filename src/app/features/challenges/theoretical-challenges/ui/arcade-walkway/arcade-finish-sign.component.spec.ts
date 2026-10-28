@@ -82,6 +82,7 @@ describe('ArcadeFinishSignComponent', () => {
           coins: 50,
           lives: 0,
           adjusted: false,
+          passed: true,
         });
         fixture.detectChanges();
         TestBed.tick();
@@ -95,6 +96,36 @@ describe('ArcadeFinishSignComponent', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('shows no coins to a failed or unknown verdict, even with coins in the account', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.reward-chip')).toBeNull();
+      expect(host().querySelector('.finish-reward')).toBeNull();
+    });
+
+    it('keeps the life lost by a failed attempt without a coins chip', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 0,
+        lives: -1,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      const chips = host().querySelectorAll('.reward-chip');
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.querySelector('generic-icon')).not.toBeNull();
+      expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('-1');
     });
 
     it('shows nothing about rewards when there are none to tell', () => {
