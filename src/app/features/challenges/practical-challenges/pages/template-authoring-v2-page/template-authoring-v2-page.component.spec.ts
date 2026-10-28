@@ -4111,10 +4111,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
-      const tooltipHost = host.querySelector<HTMLElement>('.action-group-save generic-tooltip');
+      const tooltipHost = save.closest<HTMLElement>('generic-tooltip');
 
       expect(tooltipHost).not.toBeNull();
-      expect(save.closest('generic-tooltip')).toBe(tooltipHost);
+      expect(tooltipHost?.closest('.action-group-save')).not.toBeNull();
       expect(save.disabled).toBe(false);
       expect(save.getAttribute('aria-disabled')).toBe('true');
       expect(save.hasAttribute('title')).toBe(false);
