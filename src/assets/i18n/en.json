@@ -10551,7 +10551,8 @@
           "dynamicBadge": "Dynamic",
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
-          "driftBadge": "Differs from declared"
+          "driftBadge": "Differs from declared",
+          "deprecatedBadge": "Deprecated"
         },
         "create": {
           "button": "Create parameter",
@@ -10731,7 +10732,7 @@
           "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
-          "affectedWarningNotice": "Deleting this parameter will cause consumer services to fall back to hardcoded defaults or encounter unexpected behavior.",
+          "affectedWarningNotice": "When deprecating this parameter, consuming services transition to the agreed behavior for its absence or fallback default.",
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Delete parameter",
           "cancelButton": "Cancel",

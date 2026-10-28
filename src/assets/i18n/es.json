@@ -10551,7 +10551,8 @@
           "dynamicBadge": "Dinámico",
           "noMicroBadge": "Aún sin conexión",
           "plannedBadge": "Esperando a {{ micro }}",
-          "driftBadge": "Difiere de lo que declaró"
+          "driftBadge": "Difiere de lo que declaró",
+          "deprecatedBadge": "En desuso"
         },
         "create": {
           "button": "Crear parámetro",
@@ -10731,7 +10732,7 @@
           "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
           "affectedWarningTitle": "Impacto en servicios consumidores",
           "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
-          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios afectados dejarán de recibir configuraciones dinámicas y pasarán a utilizar valores por defecto o podrían registrar comportamientos inesperados.",
+          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
           "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
           "confirmButton": "Eliminar parámetro",
           "cancelButton": "Cancelar",

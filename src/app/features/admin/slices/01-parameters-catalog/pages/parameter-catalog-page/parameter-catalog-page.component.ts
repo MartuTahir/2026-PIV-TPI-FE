@@ -151,14 +151,23 @@ export class ParameterCatalogPageComponent {
   ];
 
   /**
-   * Row menu entries: a read-only session sees them disabled.
-   * TODO(ui-kit#K3): disable the whole row trigger once the kit supports it.
+   * Row menu entries computed per row:
+   * - read-only sessions see all items disabled.
+   * - deprecated parameters disable edit and delete actions while keeping history accessible.
    */
-  readonly rowMenuItems = computed<GenericMenuItem[]>(() =>
-    this.isReadOnly()
-      ? this.rowActions.map(item => ({ ...item, disabled: true }))
-      : this.rowActions,
-  );
+  rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
+    const isReadOnly = this.isReadOnly();
+    const isDeprecated = Boolean(row['isDeprecated']);
+    return this.rowActions.map(item => {
+      if (isReadOnly) {
+        return { ...item, disabled: true };
+      }
+      if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+        return { ...item, disabled: true };
+      }
+      return item;
+    });
+  }
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
@@ -351,6 +360,8 @@ export class ParameterCatalogPageComponent {
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
       plannedLabel: this.plannedLabel(param.ownerMicroservice),
+      status: param.status,
+      isDeprecated: param.status === 'DEPRECATED',
     })),
   );
 
@@ -490,7 +501,7 @@ export class ParameterCatalogPageComponent {
    * @returns whether the drawer opened; a read-only role cannot open it.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly()) {
+    if (this.isReadOnly() || param.status === 'DEPRECATED') {
       return false;
     }
     this.historyKey.set(null);
@@ -522,7 +533,7 @@ export class ParameterCatalogPageComponent {
       return false;
     }
     const param = this.allParameters().find(p => p.key === key);
-    if (!param) {
+    if (!param || param.status === 'DEPRECATED') {
       return false;
     }
     this.deleteError.set(null);

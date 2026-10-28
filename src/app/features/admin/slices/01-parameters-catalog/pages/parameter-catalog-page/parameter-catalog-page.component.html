@@ -85,6 +85,11 @@
                 {{ 'admin.backoffice.parameters.catalog.driftBadge' | t }}
               </generic-badge>
             }
+            @if (row['isDeprecated']) {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.deprecatedBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>
@@ -101,7 +106,7 @@
             align="right"
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
-            [items]="rowMenuItems()"
+            [items]="rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
             "

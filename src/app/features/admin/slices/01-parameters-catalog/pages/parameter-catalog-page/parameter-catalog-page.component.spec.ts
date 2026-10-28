@@ -1626,5 +1626,71 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.deleteError()).toBeTruthy();
       expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
     });
+
+    it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN - simulate successful delete and reload returning DEPRECATED status
+      fixture.componentInstance.confirmDelete();
+      const updatedParams = apiParameters.map(p =>
+        p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
+      );
+      resource.setValue(updatedParams);
+      fixture.detectChanges();
+
+      // THEN
+      const par01Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
+      expect(par01Row).toBeDefined();
+      expect(par01Row!['isDeprecated']).toBe(true);
+
+      const menu = fixture.componentInstance.rowMenuFor(par01Row!);
+      const editItem = menu.find(i => i.id === 'edit');
+      const deleteItem = menu.find(i => i.id === 'delete');
+      const historyItem = menu.find(i => i.id === 'history');
+
+      expect(editItem?.disabled).toBe(true);
+      expect(deleteItem?.disabled).toBe(true);
+      expect(historyItem?.disabled).toBeFalsy();
+
+      // Attempting to open edit or delete modal directly returns false
+      const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
+      expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
+    });
+
+    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
+      // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
+      const updatedParams = [
+        ...apiParameters,
+        {
+          key: 'PAR-03',
+          name: 'Vidas iniciales',
+          value: 5,
+          version: 2,
+          status: 'DEPRECATED' as const,
+        },
+      ];
+      await createFixture();
+      resource.setValue(updatedParams);
+      fixture.detectChanges();
+
+      // THEN - external parameters should not duplicate or overwrite DEPRECATED status
+      const par03Matches = fixture.componentInstance
+        .allParameters()
+        .filter(p => p.key === 'PAR-03');
+      expect(par03Matches.length).toBe(1);
+      expect(par03Matches[0].status).toBe('DEPRECATED');
+
+      const par03Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-03');
+      expect(par03Row!['isDeprecated']).toBe(true);
+
+      const menu = fixture.componentInstance.rowMenuFor(par03Row!);
+      expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
+      expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
+    });
   });
 });
