@@ -68,9 +68,9 @@ describe('AdminAuditFiltersComponent', () => {
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
     // Only the period: with a single theme, a theme select would offer no real choice
     expect(element.querySelectorAll('generic-select').length).toBe(1);
-    // No "Aplicar": the filters apply as they change, and "Limpiar filtros" waits for a filter;
-    // "Actualizar" is always there to ask again for what is on screen
-    expect(buttons().map(button => button.textContent?.trim())).toEqual(['Actualizar']);
+    // No "Aplicar" and no "Actualizar": the filters apply as they change, the page refreshes the
+    // history by itself, and "Limpiar filtros" waits for a filter
+    expect(buttons()).toEqual([]);
   });
 
   it('init_emitsOnceTheLast7DaysTheBarShows', () => {
@@ -450,76 +450,6 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('refresh_relativePeriodLeftOpen_asksAgainCountedUpToNow', () => {
-    // GIVEN "Últimas 24 horas" applied and the screen left open for an hour
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 23, 10, 0));
-    component.setPeriod('24h');
-    settle();
-    emitted = [];
-    vi.setSystemTime(new Date(2026, 9, 23, 11, 0));
-    settle();
-    expect(emitted).toEqual([]);
-
-    // WHEN
-    component.refresh();
-    settle();
-
-    // THEN one query, counted back from the new now
-    expect(emitted).toEqual([
-      expect.objectContaining({ from: '2026-10-22T11:00', to: '2026-10-23T11:00' }),
-    ]);
-  });
-
-  it('refresh_sameFiltersOnScreen_asksAgainOnce', () => {
-    // GIVEN a period without dates, which a new now does not change
-    component.setPeriod('any');
-    settle();
-    emitted = [];
-
-    // WHEN the button is pressed
-    const refresh = buttons().find(button => button.textContent?.trim() === 'Actualizar');
-    expect(refresh).toBeDefined();
-    refresh?.click();
-    settle();
-
-    // THEN the same query goes again, once
-    expect(emitted).toEqual([
-      { resource: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
-    ]);
-  });
-
-  it('refresh_whileTyping_appliesThePendingSearchAtOnce', () => {
-    // GIVEN a text still waiting for the typing to stop
-    vi.useFakeTimers();
-    component.search.set('PAR-13');
-    settle();
-
-    // WHEN
-    component.refresh();
-    settle();
-    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
-
-    // THEN it went at once and only once
-    expect(emitted.map(filters => filters.resource)).toEqual(['PAR-13']);
-  });
-
-  it('refresh_invalidCustomRange_queriesNothing', () => {
-    // GIVEN
-    component.setPeriod('custom');
-    component.customFrom.set('2026-10-10');
-    component.customTo.set('2026-10-01');
-    settle();
-    emitted = [];
-
-    // WHEN
-    component.refresh();
-    settle();
-
-    // THEN
-    expect(emitted).toEqual([]);
-  });
-
   it('clear_whileTyping_dropsThePendingSearch', () => {
     // GIVEN a text still waiting for the typing to stop
     vi.useFakeTimers();
@@ -548,8 +478,9 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(anyBounds).toEqual({ from: '', to: '' });
     expect(emptyBounds).toEqual({ from: '', to: '' });
-    expect(today.from.startsWith('2026-10-09T00:00')).toBe(true);
-    expect(today.to.startsWith('2026-10-09T23:59')).toBe(true);
+    // A relative period has no upper bound: the history it asks for reaches the present, so an
+    // automatic refresh brings the events that arrived since the filters were applied
+    expect(today).toEqual({ from: '2026-10-09T00:00', to: '' });
     expect(custom).toEqual({ from: '2026-03-15T00:00', to: '2026-03-20T23:59' });
   });
 

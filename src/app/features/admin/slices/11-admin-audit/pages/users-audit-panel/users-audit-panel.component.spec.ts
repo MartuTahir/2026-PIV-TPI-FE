@@ -83,10 +83,11 @@ describe('UsersAuditPanelComponent', () => {
     expect(params.get('page')).toBe('0');
     expect(params.get('size')).toBe('10');
     expect(params.has('entity')).toBe(false);
-    const days =
-      (Date.parse(params.get('to') ?? '') - Date.parse(params.get('from') ?? '')) / 86_400_000;
+    // From the start of the day a week ago up to the present: no upper bound
+    const days = (Date.now() - Date.parse(params.get('from') ?? '')) / 86_400_000;
+    expect(params.has('to')).toBe(false);
     expect(days).toBeGreaterThan(7);
-    expect(days).toBeLessThan(8.1);
+    expect(days).toBeLessThan(8);
   });
 
   it('firstLoad_asksTheActorsByNameAndShowsTheRecord', async () => {

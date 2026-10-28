@@ -114,12 +114,6 @@ export class AdminAuditFiltersComponent {
 
   readonly isEventMenuOpen = signal(false);
 
-  /**
-   * Counts the presses of {@link refresh}: the relative periods ("Últimas 24 horas", "Últimos 7
-   * días") are counted up to the moment of the last change, so asking again needs a change.
-   */
-  private readonly refreshes = signal(0);
-
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
   readonly visibleCategories = computed(() => {
@@ -245,8 +239,6 @@ export class AdminAuditFiltersComponent {
     if (this.rangeError() !== '') {
       return null;
     }
-    // Read so that refresh() recomputes the bounds; any other change recomputes them too.
-    this.refreshes();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     const entity = this.entity() === 'all' ? '' : this.entity();
     return {
@@ -282,19 +274,6 @@ export class AdminAuditFiltersComponent {
     const timer = setTimeout(() => this.emit(filters), SEARCH_DEBOUNCE_MS);
     onCleanup(() => clearTimeout(timer));
   });
-
-  /**
-   * Asks again for the filters on screen, with a relative period counted up to now: without
-   * "Aplicar" it is the only way to see the events that arrived since the last query. It applies
-   * at once, even a pending search, and sends nothing while the custom range is invalid.
-   */
-  refresh(): void {
-    this.refreshes.update(count => count + 1);
-    const filters = this.currentFilters();
-    if (filters !== null) {
-      this.emit(filters);
-    }
-  }
 
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
@@ -359,28 +338,23 @@ export function calculatePeriodBounds(
     return { from: '', to: '' };
   }
 
-  const toDate = new Date(now);
   const fromDate = new Date(now);
 
   if (period === 'today') {
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   } else if (period === '24h') {
     fromDate.setTime(now.getTime() - 24 * 60 * 60 * 1000);
   } else if (period === '7d') {
     fromDate.setDate(fromDate.getDate() - 7);
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   } else if (period === '30d') {
     fromDate.setDate(fromDate.getDate() - 30);
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   }
 
-  return {
-    from: formatLocalDatetime(fromDate),
-    to: formatLocalDatetime(toDate),
-  };
+  // A relative period reaches the present, so it has no upper bound: the automatic refresh of
+  // the screen then brings the events that arrived after the filters were applied.
+  return { from: formatLocalDatetime(fromDate), to: '' };
 }
 
 function formatLocalDatetime(date: Date): string {

@@ -57,6 +57,7 @@ import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-a
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
+import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel.component';
 
@@ -179,7 +180,9 @@ export class AdminAuditPageComponent {
 
   /** Loading: the filters are not known yet, or the page is on its way. */
   readonly loading = computed(
-    () => this.appliedFilters() === null || this.auditResource.isLoading(),
+    () =>
+      this.appliedFilters() === null ||
+      (this.auditResource.isLoading() && this.auditResource.value() === undefined),
   );
 
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
@@ -198,6 +201,8 @@ export class AdminAuditPageComponent {
   );
 
   constructor() {
+    // No service pushes audit events: the page asks again by itself, keeping what is on screen.
+    refreshWhileVisible(() => this.refreshInBackground());
     // The actors (and account-id resources) of the page on screen are asked for by name.
     effect(() => this.userLookup.request(personIdsOf(this.entries())));
   }
@@ -361,6 +366,13 @@ export class AdminAuditPageComponent {
   goToPage(index: number): void {
     this.closeChange();
     this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
+  }
+
+  /** Asks for the page on screen again, unless the filters are not known or it is on its way. */
+  private refreshInBackground(): void {
+    if (this.appliedFilters() !== null && !this.auditResource.isLoading()) {
+      this.auditResource.reload();
+    }
   }
 
   retry(): void {

@@ -35,6 +35,7 @@ import {
 } from '../../../07-admin-dashboard-shell/services/report-export.service';
 import { calculatePeriodBounds } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
+import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
 import {
   AdminAuditPageComponent,
   EXPORT_NAMES_TIMEOUT_MS,
@@ -957,12 +958,63 @@ describe('AdminAuditPageComponent', () => {
     expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
   });
 
-  it('exportDisabled_whileThePageLoads_isTrue', async () => {
+  it('exportDisabled_whileTheFirstPageLoads_isTrue', async () => {
     // GIVEN / WHEN
-    await createFixture({ value: { items: [entry], total: 1, nextOffset: null }, isLoading: true });
+    await createFixture({ isLoading: true });
 
     // THEN
     expect(fixture.componentInstance.exportDisabled()).toBe(true);
+  });
+
+  describe('live updates (no "Actualizar" button)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, 'hidden');
+    });
+
+    it('everyTenSeconds_whileTheTabIsVisible_asksForTheHistoryAgain', async () => {
+      // GIVEN
+      vi.useFakeTimers();
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      vi.advanceTimersByTime(AUDIT_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('hiddenTab_asksNothingUntilItIsShownAgain', async () => {
+      // GIVEN the ADMIN switched to another browser tab
+      vi.useFakeTimers();
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+
+      // WHEN
+      vi.advanceTimersByTime(3 * AUDIT_REFRESH_MS);
+
+      // THEN nothing while hidden; at once when back
+      expect(resource.reloadCalls).toBe(0);
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('backgroundRefresh_keepsTheTableTheOpenDetailAndTheExport', async () => {
+      // GIVEN a page on screen with its detail open, being asked for again
+      await createFixture({
+        value: { items: [entry], total: 1, nextOffset: null },
+        isLoading: true,
+      });
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // THEN nothing jumps: no skeleton, the same detail, the export still available
+      expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+      expect(element().querySelector('.table-card[aria-busy="true"]')).toBeNull();
+      expect(fixture.componentInstance.openChange()?.eventId).toBe('evt-1');
+      expect(fixture.componentInstance.exportDisabled()).toBe(false);
+    });
   });
 
   it('exportDisabled_afterTheHistoryFailed_isTrue', async () => {

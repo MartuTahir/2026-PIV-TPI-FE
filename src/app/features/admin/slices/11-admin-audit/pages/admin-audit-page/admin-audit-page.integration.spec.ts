@@ -93,11 +93,11 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     // WHEN
     const request = answerAudit();
 
-    // THEN one request, bounded to the week on screen (answerAudit expects exactly one)
+    // THEN one request, from a week ago up to the present (answerAudit expects exactly one)
     const from = new Date(request.request.params.get('from') ?? '');
-    const to = new Date(request.request.params.get('to') ?? '');
-    const days = (to.getTime() - from.getTime()) / 86_400_000;
+    const days = (Date.now() - from.getTime()) / 86_400_000;
     expect(filters.period()).toBe('7d');
+    expect(request.request.params.has('to')).toBe(false);
     expect(days).toBeGreaterThan(7);
     expect(days).toBeLessThan(8);
   });

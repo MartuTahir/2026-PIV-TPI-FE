@@ -27,6 +27,7 @@ import {
   UserAuditQuery,
 } from '../../data-access/users-audit.models';
 import { userAuditActorLabel, userAuditKindLabel } from '../../data-access/users-audit.labels';
+import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { UsersAuditService } from '../../data-access/users-audit.service';
 import { userAuditPersonIds } from '../../data-access/users-audit.view';
 import {
@@ -106,7 +107,10 @@ export class UsersAuditPanelComponent {
 
   readonly auditResource = this.service.usersAuditResource(() => this.query());
 
-  readonly loading = computed(() => this.auditResource.isLoading());
+  /** Only the first load shows the skeleton: a refresh keeps the table on screen. */
+  readonly loading = computed(
+    () => this.auditResource.isLoading() && this.auditResource.value() === undefined,
+  );
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? 0);
 
@@ -128,6 +132,12 @@ export class UsersAuditPanelComponent {
   );
 
   constructor() {
+    // No service pushes audit events: the tab asks again by itself, keeping what is on screen.
+    refreshWhileVisible(() => {
+      if (!this.auditResource.isLoading()) {
+        this.auditResource.reload();
+      }
+    });
     // The actors and the people inside the snapshots of the page on screen are asked by name.
     effect(() => this.userLookup.request(userAuditPersonIds(this.entries())));
   }
@@ -153,6 +163,9 @@ export class UsersAuditPanelComponent {
   readonly openRowId = signal<string | null>(null);
   readonly openEntry = computed(
     () => this.entries().find(entry => entry.rowId === this.openRowId()) ?? null,
+    // A refresh brings new objects for the same rows: the open detail does not read its previous
+    // state again.
+    { equal: (a, b) => a?.rowId === b?.rowId },
   );
 
   /** The record's state right before the open entry, read only when a detail is open. */

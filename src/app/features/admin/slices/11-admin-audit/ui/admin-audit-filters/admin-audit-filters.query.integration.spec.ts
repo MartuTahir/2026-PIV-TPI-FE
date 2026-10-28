@@ -225,9 +225,9 @@ describe('AdminAuditFiltersComponent query building', () => {
     const last30d = calculatePeriodBounds('30d', '', '', fixedNow);
 
     // THEN: minute precision, day-aligned presets and the same end of day
-    expect(last24h).toEqual({ from: '2026-10-08T12:00', to: '2026-10-09T12:00' });
-    expect(last7d).toEqual({ from: '2026-10-02T00:00', to: '2026-10-09T23:59' });
-    expect(last30d).toEqual({ from: '2026-09-09T00:00', to: '2026-10-09T23:59' });
+    expect(last24h).toEqual({ from: '2026-10-08T12:00', to: '' });
+    expect(last7d).toEqual({ from: '2026-10-02T00:00', to: '' });
+    expect(last30d).toEqual({ from: '2026-09-09T00:00', to: '' });
   });
 
   it('presetPeriod_afterACustomRange_emitsMinuteBoundsWithoutLeftovers', () => {
@@ -247,7 +247,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     const filters = emitted[emitted.length - 1];
     expect(filters.resource).toBe('PAR-13');
     expect(filters.from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-    expect(filters.to).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-    expect(filters.from < filters.to).toBe(true);
+    // A preset reaches the present: no upper bound, so nothing of the custom range is left over
+    expect(filters.to).toBe('');
   });
 });
