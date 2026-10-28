@@ -19,10 +19,15 @@
               </button>
             </h3>
             <div class="table-actions">
+              @if (canEdit(item)) {
+                <generic-button variant="secondary" size="sm" (click)="edit.emit(item)">
+                  {{ 'teacherCatalog.edit' | t }}
+                </generic-button>
+              }
               <generic-dropdown
                 iconOnly
                 align="right"
-                [label]="'teacherCatalog.columns.actions' | t"
+                [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
               />
@@ -191,10 +196,15 @@
         <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="table-actions">
+          @if (canEdit(item)) {
+            <generic-button variant="secondary" size="sm" (click)="edit.emit(item)">
+              {{ 'teacherCatalog.edit' | t }}
+            </generic-button>
+          }
           <generic-dropdown
             iconOnly
             align="right"
-            [label]="'teacherCatalog.columns.actions' | t"
+            [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"
           />
