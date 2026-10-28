@@ -26,34 +26,37 @@
 <div class="grade-row">
   <!-- A form with one field: Enter submits it natively, with no key handler. -->
   <span class="visually-hidden" [id]="hintId">{{ 'manualCorrection.gradeHint' | t }}</span>
-  <form class="grade-field" (submit)="settleFromKeyboard($event)">
-    <generic-input
-      [label]="'manualCorrection.gradeLabel' | t: { max: max() }"
-      [ariaDescribedBy]="hintId"
-      [value]="grade()"
-      (valueChange)="gradeChange.emit($event)"
-      [error]="gradeError()"
-      [unit]="'/ ' + max()"
-    />
-  </form>
-  @if (presets().length) {
-    <div
-      class="grade-presets"
-      role="group"
-      [attr.aria-label]="'manualCorrection.presets.label' | t"
-    >
-      @for (preset of presets(); track preset.label) {
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [ariaLabel]="'manualCorrection.presets.set' | t: { value: preset.value }"
-          (click)="gradeChange.emit(preset.value)"
-        >
-          {{ preset.label }}
-        </generic-button>
-      }
-    </div>
-  }
+  <!-- The quick grades right under the box, as wide as it. -->
+  <div class="grade-block">
+    <form class="grade-field" (submit)="settleFromKeyboard($event)">
+      <generic-input
+        [label]="'manualCorrection.gradeLabel' | t: { max: max() }"
+        [ariaDescribedBy]="hintId"
+        [value]="grade()"
+        (valueChange)="gradeChange.emit($event)"
+        [error]="gradeError()"
+        [unit]="'/ ' + max()"
+      />
+    </form>
+    @if (presets().length) {
+      <div
+        class="grade-presets"
+        role="group"
+        [attr.aria-label]="'manualCorrection.presets.label' | t"
+      >
+        @for (preset of presets(); track preset.label) {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [ariaLabel]="'manualCorrection.presets.set' | t: { value: preset.value }"
+            (click)="gradeChange.emit(preset.value)"
+          >
+            {{ preset.label }}
+          </generic-button>
+        }
+      </div>
+    }
+  </div>
   <div class="grade-actions">
     @if (historyAvailable()) {
       <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
