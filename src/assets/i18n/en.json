@@ -11814,7 +11814,18 @@
       "restoreError": "The system value could not be restored. Try again.",
       "restoreErrorTitle": "The value could not be restored",
       "saved": "The value of {{ name }} was saved.",
-      "restored": "{{ name }} went back to the system value."
+      "restored": "{{ name }} went back to the system value.",
+      "searchLabel": "Search parameters",
+      "searchPlaceholder": "Search by name or key (e.g. PAR-12)...",
+      "statusFilterLabel": "Filter by status",
+      "filter": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "all": "All"
+      },
+      "statusBadge": {
+        "inactive": "Inactive"
+      }
     },
     "teacherPanel": {
       "help": {

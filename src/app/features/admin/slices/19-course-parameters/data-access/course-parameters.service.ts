@@ -23,6 +23,7 @@ interface WireCourseDefault {
   value: unknown;
   version: number;
   value_type?: string;
+  status?: string;
   consumers?: string[];
   constraints?: Record<string, unknown>;
 }
@@ -41,6 +42,7 @@ export function toDefaultView(wire: WireCourseDefault): CourseParameterView {
     name: wire.name ?? wire.key,
     description: wire.description ?? '',
     valueType: wire.value_type ?? '',
+    status: wire.status ?? 'ACTIVE',
     consumers: wire.consumers ?? [],
     constraints: wire.constraints ?? {},
     globalValue: wire.value,
@@ -59,9 +61,11 @@ export class CourseParametersService {
   private readonly httpService = inject(HttpGenericService);
 
   /** Course parameters with their default value; system parameters are not in the answer. */
-  courseDefaults(): Observable<CourseParameterView[]> {
+  courseDefaults(status?: string): Observable<CourseParameterView[]> {
+    const params = status ? { status } : undefined;
     return this.httpService
       .get<WireCourseDefault[]>(`${PARAMETERS_ENDPOINT}/course-defaults`, {
+        params,
         context: skipCaseConversion(),
       })
       .pipe(map(raw => (Array.isArray(raw) ? raw.map(toDefaultView) : [])));

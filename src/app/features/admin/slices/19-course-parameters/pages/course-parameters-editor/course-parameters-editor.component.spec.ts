@@ -49,6 +49,14 @@ const OUTDATED: CourseParameterView = {
   basedOnGlobalVersion: 2,
 };
 
+const INACTIVE_PARAM: CourseParameterView = {
+  ...PAR_13,
+  key: 'PAR-99',
+  name: 'Parámetro Inactivo Deprecado',
+  status: 'DEPRECATED',
+  value: 0,
+};
+
 const VALID: ParameterValidation = { valid: true, errors: [], globalVersion: 2 };
 
 /** Port of the course, in memory: it keeps what the editor asks it to save. */
@@ -211,6 +219,63 @@ describe('CourseParametersEditorComponent', () => {
 
       const list = host.querySelector('ul[aria-label="Parámetros del curso"]');
       expect(list?.querySelectorAll(':scope > li').length).toBe(2);
+    });
+
+    it('filters parameters by default to active only, hiding inactive/deprecated parameters', async () => {
+      port.loaded = of([PAR_13, PAR_12, INACTIVE_PARAM]);
+      await render();
+
+      expect(text()).toContain('PAR-13');
+      expect(text()).toContain('PAR-12');
+      expect(text()).not.toContain('PAR-99');
+    });
+
+    it('shows inactive parameters when selecting the Inactive status filter', async () => {
+      port.loaded = of([PAR_13, PAR_12, INACTIVE_PARAM]);
+      await render();
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('.filter-box button');
+      const inactiveBtn = Array.from(segmentedButtons).find(b =>
+        b.textContent?.includes('Inactivos'),
+      );
+      expect(inactiveBtn).toBeDefined();
+      inactiveBtn?.click();
+      await settle();
+
+      expect(text()).toContain('PAR-99');
+      expect(text()).toContain('Inactivo');
+      expect(text()).not.toContain('PAR-13');
+      expect(text()).not.toContain('PAR-12');
+    });
+
+    it('shows all parameters when selecting the All status filter', async () => {
+      port.loaded = of([PAR_13, PAR_12, INACTIVE_PARAM]);
+      await render();
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('.filter-box button');
+      const allBtn = Array.from(segmentedButtons).find(b => b.textContent?.includes('Todos'));
+      expect(allBtn).toBeDefined();
+      allBtn?.click();
+      await settle();
+
+      expect(text()).toContain('PAR-13');
+      expect(text()).toContain('PAR-12');
+      expect(text()).toContain('PAR-99');
+    });
+
+    it('filters parameters by search query input', async () => {
+      port.loaded = of([PAR_13, PAR_12]);
+      await render();
+
+      const searchInput = host.querySelector<HTMLInputElement>('.search-box input');
+      expect(searchInput).not.toBeNull();
+      if (searchInput) {
+        typeInto(searchInput, 'vidas');
+      }
+      await settle();
+
+      expect(text()).toContain('PAR-12');
+      expect(text()).not.toContain('PAR-13');
     });
   });
 
