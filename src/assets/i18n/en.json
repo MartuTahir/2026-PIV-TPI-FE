@@ -18357,6 +18357,41 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "challengeIntro": {
+      "routeTitle": "Before you start",
+      "back": "Back to the course",
+      "loading": "Loading the challenge...",
+      "statement": "Statement",
+      "noStatement": "The professor did not write a statement for this challenge.",
+      "rules": "How the attempt works",
+      "itemsAllowed": "You can use items from your backpack.",
+      "llmAllowed": "You can use the AI assistant.",
+      "start": "Start challenge",
+      "resume": "Resume attempt",
+      "exhausted": "You have used every attempt of this challenge.",
+      "openFromMap": "Open the challenge from the course map to start it.",
+      "errorTitle": "We could not load the challenge",
+      "errorDescription": "Try again in a few seconds.",
+      "retry": "Retry",
+      "missingTitle": "This challenge is not available",
+      "missingDescription": "It may not be published yet or it may have been archived.",
+      "facts": {
+        "attempts": "Attempts",
+        "attemptsOf": "{{ used }} of {{ total }} used",
+        "unlimited": "Unlimited",
+        "time": "Time",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "No time limit",
+        "threshold": "To pass",
+        "thresholdFrom": "{{ score }} or more",
+        "thresholdAbove": "More than {{ score }}",
+        "due": "Deadline",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Coins",
+        "coinsValue": "+{{ amount }} coins"
+      }
     }
   },
   "attemptLaunch": {

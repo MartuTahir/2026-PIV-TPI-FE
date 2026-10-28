@@ -423,22 +423,38 @@ export class SectionResourcesContainerComponent {
   }
 
   /**
-   * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
-   * attempt screen can offer a way back to that unit in the roadmap.
+   * Opens the challenge introduction from the simplified view: the student reads the statement and
+   * the rules there, and starts the attempt from it (row 83). The node, its type, its unit and its
+   * lives policy travel with it, so the attempt opens exactly as the node used to open it.
    * @param node the challenge node tapped
    */
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
-    this.attempts.open({
-      courseId: this.courseCohortId(),
-      nodeId: node.id,
-      challengeId: node.challengeId,
-      nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
-      sectionId: unit.id,
-      livesPolicy: node.livesPolicy,
-    });
+    if (this.attempts.canReattach(node.id)) {
+      // The student left this node's attempt while it was being created: go straight back to it.
+      this.attempts.open({
+        courseId: this.courseCohortId(),
+        nodeId: node.id,
+        challengeId: node.challengeId,
+        nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
+        sectionId: unit.id,
+        livesPolicy: node.livesPolicy,
+      });
+      return;
+    }
+    void this.router.navigate(
+      ['/courses', this.courseCohortId(), 'challenges', node.challengeId, 'intro'],
+      {
+        queryParams: {
+          nodeId: node.id,
+          nodeType: node.type,
+          sectionId: unit.id,
+          livesPolicy: node.livesPolicy ?? null,
+        },
+      },
+    );
   }
 
   /**

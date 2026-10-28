@@ -97,6 +97,7 @@ describe('SectionResourcesContainerComponent', () => {
             opening: attemptOpening,
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
+            canReattach: (): boolean => false,
           },
         },
       ],
@@ -435,7 +436,7 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.getAttribute('aria-label')).toContain('Completado');
     });
 
-    it('shows a completed challenge as text, and requires an explicit repeat action', () => {
+    it('shows a completed challenge as text, and its repeat action goes through the introduction', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;
       const attempts = TestBed.inject(ChallengeAttemptService);
@@ -454,33 +455,42 @@ describe('SectionResourcesContainerComponent', () => {
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Repetir'))
         ?.click();
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
+        {
+          queryParams: {
+            nodeId: passedNode.id,
+            nodeType: passedNode.type,
+            sectionId: 'unit-1',
+            livesPolicy: null,
+          },
+        },
+      );
+      expect(attempts.open).not.toHaveBeenCalled();
     });
 
-    it('keeps opening an incomplete challenge from its title', () => {
+    it('opens the introduction of an incomplete challenge from its title', () => {
       prepareNode(false);
       const attempts = TestBed.inject(ChallengeAttemptService);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.node-title-link button',
       );
 
       titleButton?.click();
 
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
+        {
+          queryParams: {
+            nodeId: passedNode.id,
+            nodeType: passedNode.type,
+            sectionId: 'unit-1',
+            livesPolicy: null,
+          },
+        },
+      );
+      expect(attempts.open).not.toHaveBeenCalled();
     });
   });
 
@@ -848,9 +858,35 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     );
   }
 
+  it('sends a node without a pending attempt to its introduction, not to the Motor', () => {
+    buttons()[0].click();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'cohort-1', 'challenges', 'challenge-a', 'intro'],
+      {
+        queryParams: {
+          nodeId: 'a',
+          nodeType: 'practical-challenge',
+          sectionId: 'unit-1',
+          livesPolicy: null,
+        },
+      },
+    );
+    http.expectNone(req => req.url.endsWith('/eligibility'));
+    http.expectNone(intentos);
+  });
+
   it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
     expect(buttons()).toHaveLength(2);
-    buttons()[0].click();
+    // The introduction started the attempt of node a, as its Start button does.
+    TestBed.inject(ChallengeAttemptService).open({
+      courseId: 'cohort-1',
+      nodeId: 'a',
+      challengeId: 'challenge-a',
+      nodeType: 'practical-challenge',
+      sectionId: 'unit-1',
+      livesPolicy: undefined,
+    });
     expect(navigate).toHaveBeenCalledTimes(1);
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);
