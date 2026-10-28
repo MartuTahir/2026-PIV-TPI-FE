@@ -40,7 +40,7 @@ students and professors, and show the linked challenge in the thread.
 ## Tasks
 - [x] T1 Data access: `CohortChallengesService` (+ model) calling `/roadmap/courses/{id}/challenges` through `HttpGenericService`, unwrap `ApiResponse`; spec first. Route: delegated writer.
 - [x] T2 Editor page: `challengesList` from the cohort list; staff all, student crossed with COMPLETED attempts; no UUID labels; loading / error (403, 503) / empty states; route-provided challenge handled without leaking the UUID. Specs first. Route: delegated writer.
-- [ ] T3 Post editor UI: remove the manual UUID input, toggles and `challengeHint`; empty-state for students; adjust inputs; specs first. Route: delegated writer.
+- [x] T3 Post editor UI: remove the manual UUID input, toggles and `challengeHint`; empty-state for students; adjust inputs; specs first. Route: delegated writer.
 - [ ] T4 Thread block: "Resolución de: <title>" (link for staff, text for students, neutral text when title is null/unknown), fetched for `CHALLENGE_RESOLUTION` posts. Specs first. Route: delegated writer.
 - [ ] T5 i18n es/en: new keys, reword `challengesFailure`/`challengesLoading`, delete obsolete keys (`challengeLabel`, `challengePlaceholder`, `challengeHint`, `challengeManualToggle`, `challengeListToggle`). Route: delegated writer (with T2-T4).
 - [ ] T6 Verification: focused specs per task, `npm run check:fast`, community suite, `npm run verify`. Route: delegated writer, parent spot check.
@@ -66,3 +66,8 @@ Mapping by one read-only explorer (done, handoff in session). Writer trigger fir
 - GREEN: `npx ng test --no-watch --include 'src/app/features/community/pages/post-editor-page/*.spec.ts' --include 'src/app/features/community/ui/post-editor/*.spec.ts'` -> `Test Files 2 passed (2) / Tests 67 passed (67)`.
 - The editor inputs/outputs were renamed (`attemptsLoading`/`attemptsFailed`/`retryAttempts` -> `challengesLoading`/`challengesFailed`/`retryChallenges`) because they now cover the cohort list too.
 - pt.json is outside the allowed edit surfaces; the new/removed keys need the matching pt.json change (dictionaries.spec checks es/en/pt parity). Reported to the parent.
+
+### T3
+- RED: `3 failed | 32 passed (35)`, e.g. `AssertionError: expected null not to be null` (empty state missing) and `expected <input …(7)></input> to be null` (manual UUID field still rendered on failure).
+- GREEN: `Test Files 2 passed (2) / Tests 70 passed (70)` (post-editor + post-editor-page specs).
+- Obsolete keys `challengeLabel`, `challengePlaceholder`, `challengeHint`, `challengeManualToggle`, `challengeListToggle` removed from es/en after `git grep` found no other use; new keys `challengesEmptyTitle`, `challengesEmptyDescription`.

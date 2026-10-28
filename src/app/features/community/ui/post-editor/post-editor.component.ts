@@ -19,6 +19,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericEmptyState,
   GenericInput,
   GenericSegmented,
   GenericSegmentedOption,
@@ -78,6 +79,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
   standalone: true,
   imports: [
     GenericCard,
+    GenericEmptyState,
     GenericTitle,
     GenericSegmented,
     GenericSelect,
@@ -178,7 +180,6 @@ export class PostEditorComponent {
   readonly activeTab = signal<string>('write');
   readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
-  readonly manualChallengeInput = signal(false);
 
   /** Tracks whether submit was triggered at least once. */
   readonly hasAttemptedSubmit = signal(false);

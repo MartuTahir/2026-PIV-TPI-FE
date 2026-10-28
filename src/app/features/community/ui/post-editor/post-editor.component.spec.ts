@@ -78,14 +78,18 @@ describe('PostEditorComponent', () => {
     expect(host.querySelector('generic-segmented')).not.toBeNull();
   });
 
-  it('switches to CHALLENGE_RESOLUTION and renders challenge input', () => {
+  it('switches to CHALLENGE_RESOLUTION and renders the challenge select, never a text field', () => {
+    fixture.componentRef.setInput('challenges', [
+      { id: '123e4567-e89b-12d3-a456-426614174000', title: 'Desafío 1: BFS' },
+    ]);
     component.selectedType.set('CHALLENGE_RESOLUTION');
     fixture.detectChanges();
 
     expect(component.isResolution()).toBe(true);
     const compiled = fixture.nativeElement as HTMLElement;
     const labels = Array.from(compiled.querySelectorAll('label')).map(l => l.textContent?.trim());
-    expect(labels.some(l => l?.includes('Desafío'))).toBe(true);
+    expect(labels.some(l => l?.includes('Seleccionar desafío'))).toBe(true);
+    expect(compiled.querySelector('generic-input input[placeholder*="123e4567"]')).toBeNull();
   });
 
   it('exposes a single named group for choosing the post type', () => {
@@ -285,19 +289,47 @@ describe('PostEditorComponent', () => {
     expect(compiled.querySelector('generic-select')).toBeTruthy();
   });
 
-  it('allows toggling between challenge select dropdown and manual UUID input', () => {
+  it('offers no way to type a challenge identifier or to switch to one', () => {
     fixture.componentRef.setInput('challenges', [
       { id: '123e4567-e89b-12d3-a456-426614174000', title: 'Desafío 1: BFS' },
     ]);
     component.selectedType.set('CHALLENGE_RESOLUTION');
     fixture.detectChanges();
 
-    expect(component.manualChallengeInput()).toBe(false);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.challenge-mode-toggle')).toBeNull();
+    expect(host.textContent).not.toContain('Ingresar ID manualmente');
+    expect(host.textContent).not.toContain('123e4567');
+  });
 
-    component.manualChallengeInput.set(true);
+  it('shows an empty state, not a text field, when there is no challenge to pick', () => {
+    component.selectedType.set('CHALLENGE_RESOLUTION');
     fixture.detectChanges();
 
-    expect(component.manualChallengeInput()).toBe(true);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+    expect(host.querySelector('generic-select[ng-reflect-label="Seleccionar desafío"]')).toBeNull();
+    expect(
+      Array.from(host.querySelectorAll('label')).some(l => l.textContent?.includes('Desafío')),
+    ).toBe(false);
+  });
+
+  it('does not show the empty state while loading or after a failure', () => {
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    fixture.componentRef.setInput('challengesLoading', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+
+    fixture.componentRef.setInput('challengesLoading', false);
+    fixture.componentRef.setInput('challengesFailed', true);
+    fixture.detectChanges();
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
+  it('does not show the empty state for a question', () => {
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-empty-state')).toBeNull();
   });
 
   it('emits cancelled event when clicking cancel', () => {
@@ -539,7 +571,7 @@ describe('PostEditorComponent', () => {
     },
   );
 
-  it('keeps manual challenge entry available when completed attempts cannot be loaded', () => {
+  it('shows a retry callout, without a text field, when the challenges cannot be loaded', () => {
     const retry = vi.fn();
     component.retryChallenges.subscribe(retry);
     component.onTypeChange('CHALLENGE_RESOLUTION');
@@ -550,10 +582,6 @@ describe('PostEditorComponent', () => {
     expect(callout).not.toBeNull();
     callout?.querySelector<HTMLButtonElement>('button')?.click();
     expect(retry).toHaveBeenCalledOnce();
-    const input = Array.from(host.querySelectorAll<HTMLInputElement>('generic-input input')).find(
-      field => field.placeholder.includes('123e4567'),
-    );
-    expect(input).toBeDefined();
-    expect(input?.disabled).toBe(false);
+    expect(host.querySelector('generic-input input[placeholder*="123e4567"]')).toBeNull();
   });
 });

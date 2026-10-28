@@ -81,53 +81,23 @@
             </button>
           </generic-callout>
         }
-        @if (hasChallengeOptions() && !manualChallengeInput()) {
-          <generic-select
-            [label]="'community.postEditor.challengeSelectLabel' | t"
-            [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
-            [options]="challengeOptions()"
-            [value]="challengeId()"
-            (valueChange)="onChallengeChange($event)"
-            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
-            [required]="true"
-            [disabled]="isFormDisabled()"
-          />
-          <div class="challenge-mode-toggle">
-            <button
-              genericButton
-              type="button"
-              variant="link"
-              size="sm"
-              [disabled]="isFormDisabled()"
-              (click)="manualChallengeInput.set(true)"
-            >
-              {{ 'community.postEditor.challengeManualToggle' | t }}
-            </button>
-          </div>
-        } @else {
-          <generic-input
-            [label]="'community.postEditor.challengeLabel' | t"
-            [placeholder]="'community.postEditor.challengePlaceholder' | t"
-            [hint]="'community.postEditor.challengeHint' | t"
-            [value]="challengeId()"
-            (valueChange)="onChallengeChange($event)"
-            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
-            [required]="true"
-            [disabled]="isFormDisabled()"
-          />
+        @if (!challengesLoading() && !challengesFailed()) {
           @if (hasChallengeOptions()) {
-            <div class="challenge-mode-toggle">
-              <button
-                genericButton
-                type="button"
-                variant="link"
-                size="sm"
-                [disabled]="isFormDisabled()"
-                (click)="manualChallengeInput.set(false)"
-              >
-                {{ 'community.postEditor.challengeListToggle' | t }}
-              </button>
-            </div>
+            <generic-select
+              [label]="'community.postEditor.challengeSelectLabel' | t"
+              [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
+              [options]="challengeOptions()"
+              [value]="challengeId()"
+              (valueChange)="onChallengeChange($event)"
+              [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+              [required]="true"
+              [disabled]="isFormDisabled()"
+            />
+          } @else {
+            <generic-empty-state
+              [title]="'community.postEditor.challengesEmptyTitle' | t"
+              [description]="'community.postEditor.challengesEmptyDescription' | t"
+            />
           }
         }
       </div>
