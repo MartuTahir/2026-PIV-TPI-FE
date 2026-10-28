@@ -143,7 +143,7 @@ let nextMentionListId = 0;
     TPipe,
   ],
   template: `
-    <section class="channel">
+    <section class="channel" [class.channel--polling]="tool() === 'poll'">
       <header class="channel__header">
         <div class="channel__heading">
           <h2 class="channel__title">{{ channelName() }}</h2>
@@ -710,6 +710,17 @@ let nextMentionListId = 0;
       align-items: end;
     }
 
+    /* When the poll composer is open it takes the full height; the feed and text input hide. */
+    .channel--polling .channel__feed,
+    .channel--polling .channel__agent-status,
+    .channel--polling .channel__composer {
+      display: none;
+    }
+
+    .channel--polling app-chat-poll-composer {
+      flex: 1 1 auto;
+    }
+
     /* The suggestions open above the field, the side with room at the foot of the chat. */
     .channel__mentions {
       grid-column: 1 / -1;
@@ -914,7 +925,7 @@ export class CourseChannelViewComponent {
   /** Tool open above the composer. */
   readonly tool = signal<'none' | 'poll' | 'audio'>('none');
   /** Whether the "Anclados" accordion is collapsed (starts open). */
-  readonly pinsCollapsed = signal(false);
+  readonly pinsCollapsed = signal(true);
 
   toggleTool(tool: 'poll' | 'audio'): void {
     this.tool.update(current => (current === tool ? 'none' : tool));
