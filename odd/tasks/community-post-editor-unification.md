@@ -1,16 +1,19 @@
 # community-post-editor-unification
 
 ## Objective
+
 Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed card to edit or delete my posts) in ONE PR
 (explicit user choice). #209 is closed: the editor stays Markdown and gets a formatting toolbar + preview, built in-house like
 `features/challenges/ui/challenge-rich-text-field` but inserting Markdown syntax. No HTML paste, no new dependency.
 
 ## Problem
+
 - Two editors plus a third inline one: `app-post-editor` (routes `new`/`posts/new` + feed drawer) and the inline post edit in
   `thread-page` (comma-separated tags, plain textarea, no preview, edit reason).
 - `post-editor` cannot load an existing post. Two duplicate creation routes. The feed card has no actions.
 
 ## Decisions (taken by the parent; user chose one PR and Markdown)
+
 - Branch `feature/community-post-editor-unification`, STACKED on `feature/community-challenge-picker` (#204 already reshaped
   `post-editor`/`post-editor-page`). Draft PR later; it depends on the #204 PR (itself waiting for tpi-roadmap#364).
 - Edit lives on a single route `posts/:postId/edit` used by the thread menu AND by the feed card (no drawer edit mode).
@@ -28,14 +31,16 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - Size: ~1000-1250 authored lines (above the ~400 heuristic). Accepted: single PR was explicitly requested. Mention it in the PR.
 
 ## Constraints
+
 - `AGENTS.md`: standalone/OnPush, `input()/output()`, `inject()`, `@if/@for`, signals, kit components only, tokens, i18n via `t`/`I18nPort`
   in es+en, `SKIP_ERROR_TOAST` for absorbed calls, code and comments in English. NO `Co-Authored-By`/AI attribution (CI rejects it).
   No push, no PR, never `ng build`, never `--no-verify`. Conventional commits, one per task, tests first (Vitest, strict TDD).
 - Conflict: open PR #1721 splits `thread-page.component.ts` (rebase will be needed for the removal of the inline edit).
 
 ## Tasks
+
 - [x] T1 Markdown helper `data-access/markdown-format.ts` (pure) + spec. Seam: pure function.
-- [ ] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
+- [x] T2 Toolbar in the editor (`ui/markdown-toolbar` or inside `ui/post-editor`) wired to the textarea + editor spec. Seam: toolbar role, arrows, shortcuts, focus, resulting textarea value.
 - [ ] T3 Edit mode in `post-editor` and `post-editor-page` (preload, locked forum, reason, dirty vs loaded post, `updatePost`, 409/422/403 mapping, success navigation back to the thread). Seam: editor spec + page spec.
 - [ ] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
 - [ ] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
@@ -45,15 +50,24 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - [ ] T9 Draft PR: NOT until the user says so.
 
 ## Route declaration
+
 Mapping by one read-only explorer (done). Two sequential delegated writers to keep each bounded: writer 1 = T1-T4, writer 2 = T5-T7 (+T8).
 
 ## Open items
+
 - Real check against roadmap is part of the #204 PR, not this one.
 - Backend deep links to `posts/new` (notifications/emails) could not be checked from the front.
 - Feed edit uses the route, so the feed loses its scroll/state on return (accepted tradeoff).
 - RDD is off (global).
 
 ## Progress / evidence
+
 - T1 (route: delegated writer 1; trigger: writer for T1-T4). RED: stub `applyMarkdown` returned its input; spec failed with
   `AssertionError: expected { value: 'say hello now', …(2) } to deeply equal { value: 'say **hello** now', …(2) }`
   (18 failed). GREEN: `Tests 18 passed (18)` for `markdown-format.spec.ts`.
+- T2 (delegated writer 1). Toolbar is `ui/markdown-toolbar` (native `button genericButton` + `GenericTooltip`, letters as labels,
+  `TODO(ui-kit#K6)`); roving tabindex, arrows/Home/End, Esc, Alt+F10, Ctrl/Cmd+B/I/K through `handleShortcut` bound on the
+  body `generic-textarea`. RED toolbar spec (stub component): `AssertionError: expected [] to have a length of 1 but got +0` plus
+  null `TypeError`s (9 failed). RED editor integration: `AssertionError: expected 'word' to be '**word**'` (3 failed).
+  GREEN: toolbar spec `Tests 11 passed (11)`; editor + toolbar `Tests 49 passed (49)`. Undo history of the textarea is not
+  preserved (value is replaced as a whole).

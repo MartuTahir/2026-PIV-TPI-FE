@@ -155,7 +155,13 @@
         class="tabpanel-content"
       >
         @if (activeTab() === 'write') {
+          <app-markdown-toolbar
+            #markdownToolbar
+            [textareaId]="bodyTextareaId()"
+            [disabled]="isFormDisabled()"
+          />
           <generic-textarea
+            (keydown)="markdownToolbar.handleShortcut($event)"
             [label]="'community.postEditor.contentLabel' | t"
             [placeholder]="'community.postEditor.contentPlaceholder' | t"
             [value]="content()"

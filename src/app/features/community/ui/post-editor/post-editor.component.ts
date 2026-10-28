@@ -53,6 +53,7 @@ import {
   validateQuestion,
 } from '../../data-access/question-editor.validation';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
+import { MarkdownToolbarComponent } from '../markdown-toolbar/markdown-toolbar.component';
 import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
 import { tagTone } from '../community-post-card/community-post-card.component';
@@ -90,6 +91,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericCallout,
     GenericButtonStyle,
     CommunityMarkdownComponent,
+    MarkdownToolbarComponent,
     CommunityTagInputComponent,
     PostAttachmentUploadComponent,
     TPipe,
@@ -220,6 +222,9 @@ export class PostEditorComponent {
       { id: 'preview', label: this.i18n.t('community.postEditor.tabPreview') },
     ];
   });
+
+  /** Id of the body textarea, which the formatting toolbar edits. */
+  readonly bodyTextareaId = computed(() => this.bodyInput()?.textareaId ?? '');
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
 

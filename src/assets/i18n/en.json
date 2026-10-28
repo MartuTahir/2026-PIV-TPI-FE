@@ -26359,6 +26359,16 @@
       "tabWrite": "Write",
       "tabPreview": "Preview",
       "tabsAriaLabel": "Content editor",
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
       "previewEmpty": "No content to preview.",
       "challengeSelectLabel": "Select challenge",
       "challengeSelectPlaceholder": "Choose the corresponding challenge",

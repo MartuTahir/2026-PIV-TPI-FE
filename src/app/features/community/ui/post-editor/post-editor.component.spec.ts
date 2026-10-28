@@ -584,4 +584,49 @@ describe('PostEditorComponent', () => {
     expect(retry).toHaveBeenCalledOnce();
     expect(host.querySelector('generic-input input[placeholder*="123e4567"]')).toBeNull();
   });
+
+  describe('formatting toolbar', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const textarea = (): HTMLTextAreaElement => host().querySelector('generic-textarea textarea')!;
+
+    it('formats the selection of the body and keeps the content signal in sync', () => {
+      document.body.appendChild(host());
+      component.edit('contentMarkdown', 'say hello now');
+      fixture.detectChanges();
+      textarea().focus();
+      textarea().setSelectionRange(4, 9);
+
+      host().querySelector<HTMLButtonElement>('[role="toolbar"] button[data-cmd="bold"]')!.click();
+      fixture.detectChanges();
+
+      expect(component.content()).toBe('say **hello** now');
+      expect(document.activeElement).toBe(textarea());
+      host().remove();
+    });
+
+    it('answers Ctrl+B typed in the body', () => {
+      component.edit('contentMarkdown', 'word');
+      fixture.detectChanges();
+      textarea().setSelectionRange(0, 4);
+
+      textarea().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+
+      expect(component.content()).toBe('**word**');
+    });
+
+    it('is only offered while writing and is off while the form is disabled', () => {
+      expect(host().querySelector('[role="toolbar"]')).not.toBeNull();
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+      for (const button of host().querySelectorAll<HTMLButtonElement>('[role="toolbar"] button'))
+        expect(button.disabled).toBe(true);
+
+      fixture.componentRef.setInput('loading', false);
+      component.activeTab.set('preview');
+      fixture.detectChanges();
+      expect(host().querySelector('[role="toolbar"]')).toBeNull();
+    });
+  });
 });
