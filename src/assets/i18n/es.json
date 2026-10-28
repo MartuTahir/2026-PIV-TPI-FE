@@ -26151,6 +26151,8 @@
       "selectLabel": "Foro"
     },
     "thread": {
+      "resolutionOfLabel": "Resolución de:",
+      "resolutionUntitled": "Desafío sin título",
       "answersCount": "Respuestas ({{ count }})",
       "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",

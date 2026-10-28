@@ -41,7 +41,7 @@ students and professors, and show the linked challenge in the thread.
 - [x] T1 Data access: `CohortChallengesService` (+ model) calling `/roadmap/courses/{id}/challenges` through `HttpGenericService`, unwrap `ApiResponse`; spec first. Route: delegated writer.
 - [x] T2 Editor page: `challengesList` from the cohort list; staff all, student crossed with COMPLETED attempts; no UUID labels; loading / error (403, 503) / empty states; route-provided challenge handled without leaking the UUID. Specs first. Route: delegated writer.
 - [x] T3 Post editor UI: remove the manual UUID input, toggles and `challengeHint`; empty-state for students; adjust inputs; specs first. Route: delegated writer.
-- [ ] T4 Thread block: "Resolución de: <title>" (link for staff, text for students, neutral text when title is null/unknown), fetched for `CHALLENGE_RESOLUTION` posts. Specs first. Route: delegated writer.
+- [x] T4 Thread block: "Resolución de: <title>" (link for staff, text for students, neutral text when title is null/unknown), fetched for `CHALLENGE_RESOLUTION` posts. Specs first. Route: delegated writer.
 - [ ] T5 i18n es/en: new keys, reword `challengesFailure`/`challengesLoading`, delete obsolete keys (`challengeLabel`, `challengePlaceholder`, `challengeHint`, `challengeManualToggle`, `challengeListToggle`). Route: delegated writer (with T2-T4).
 - [ ] T6 Verification: focused specs per task, `npm run check:fast`, community suite, `npm run verify`. Route: delegated writer, parent spot check.
 - [ ] T7 Draft PR to `develop` with the repo template; note the dependency on tpi-roadmap#364. Route: parent.
@@ -71,3 +71,9 @@ Mapping by one read-only explorer (done, handoff in session). Writer trigger fir
 - RED: `3 failed | 32 passed (35)`, e.g. `AssertionError: expected null not to be null` (empty state missing) and `expected <input …(7)></input> to be null` (manual UUID field still rendered on failure).
 - GREEN: `Test Files 2 passed (2) / Tests 70 passed (70)` (post-editor + post-editor-page specs).
 - Obsolete keys `challengeLabel`, `challengePlaceholder`, `challengeHint`, `challengeManualToggle`, `challengeListToggle` removed from es/en after `git grep` found no other use; new keys `challengesEmptyTitle`, `challengesEmptyDescription`.
+
+### T4
+- Staff link: `<a genericButton variant="link" [routerLink]="['/challenges', id, 'preview']">`. Route verified in `src/app/features/challenges/challenges.routes.ts` (`:challengeId/preview`, `canMatch: [permissionGuard('previewChallenges')]`), mounted at `challenges` in `core/routing/authenticated-shell.routes.ts`. `canLink` = `PermissionsService.can('previewChallenges')`.
+- Component spec RED (empty-template stub): `3 failed | 2 passed (5)`, e.g. `AssertionError: expected undefined to be '/challenges/123e4567-e89b-12d3-a456-426614174000/preview'`. GREEN: `Tests 5 passed (5)`.
+- Thread spec RED (no block yet): `5 failed | 168 passed (173)`, e.g. `AssertionError: expected "vi.fn()" to be called with arguments: [ 'c-100' ]`. GREEN: `Tests 173 passed (173)`.
+- Text is built from `resolutionOfLabel` ("Resolución de:") plus the title (or `resolutionUntitled`), so the link text is only the title.

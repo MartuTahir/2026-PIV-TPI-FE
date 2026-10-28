@@ -432,3 +432,7 @@
     flex-wrap: wrap;
   }
 }
+
+.resolution-challenge {
+  margin-block-end: var(--space-3);
+}

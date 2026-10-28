@@ -26151,6 +26151,8 @@
       "selectLabel": "Forum"
     },
     "thread": {
+      "resolutionOfLabel": "Resolution of:",
+      "resolutionUntitled": "Untitled challenge",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
