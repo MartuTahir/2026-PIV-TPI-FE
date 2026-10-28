@@ -3,13 +3,15 @@ import {
   Component,
   computed,
   effect,
+  DestroyRef,
+  Injector,
   inject,
   ResourceRef,
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { switchMap, timer } from 'rxjs';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, filter, map, of, switchMap, take, timeout, timer } from 'rxjs';
 
 import {
   GenericButton,
@@ -27,16 +29,27 @@ import { AnnouncePaginationDirective } from '../../../../../../core/a11y/paginat
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
+import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
+import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import {
   AuditPerson,
+  UserAuditEntry,
   USERS_AUDIT_PAGE_SIZE,
   USER_AUDIT_KINDS,
   UserAuditQuery,
 } from '../../data-access/users-audit.models';
-import { userAuditActorLabel, userAuditKindLabel } from '../../data-access/users-audit.labels';
+import {
+  UserAuditExportRow,
+  toUserAuditExportRow,
+  userAuditActorLabel,
+  userAuditKindLabel,
+} from '../../data-access/users-audit.labels';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { UsersAuditService } from '../../data-access/users-audit.service';
 import { userAuditPersonIds } from '../../data-access/users-audit.view';
@@ -51,6 +64,9 @@ import {
   UsersAuditDrawerComponent,
 } from '../../ui/users-audit-drawer/users-audit-drawer.component';
 import { UsersAuditTableComponent } from '../../ui/users-audit-table/users-audit-table.component';
+
+/** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
+const EXPORT_NAMES_TIMEOUT_MS = 10_000;
 
 /** How long the people search waits after the last key before it asks. */
 export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
@@ -69,6 +85,7 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
   selector: 'app-users-audit-panel',
   standalone: true,
   imports: [
+    AdminAuditExportComponent,
     AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
@@ -90,6 +107,17 @@ export class UsersAuditPanelComponent {
   private readonly service = inject(UsersAuditService);
   private readonly i18n = inject(I18nPort);
   protected readonly userLookup = inject(UserLookupService);
+  private readonly exportService = inject(ExportService);
+  private readonly format = inject(RegionalFormatService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+
+  /** The users history has no Backoffice PDF report: JSON and CSV, made in the browser. */
+  readonly exportFormats: AuditExportFormat[] = ['json', 'csv'];
+  /** True while the history is being read for an export. */
+  readonly exporting = signal(false);
+  private readonly exportTruncated = signal(false);
+  private readonly exportError = signal<unknown>(null);
 
   readonly pageSize = USERS_AUDIT_PAGE_SIZE;
   /** Modules chosen; none means every module. */
@@ -286,6 +314,57 @@ export class UsersAuditPanelComponent {
     this.restart();
   }
 
+  /** Nothing to export while the first page loads, after a failure or without entries. */
+  readonly exportDisabled = computed(
+    () => this.loading() || this.failure() !== null || this.entries().length === 0,
+  );
+
+  /** Notice that the cap cut the last export short, in the active language. */
+  readonly exportNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    return this.exportTruncated()
+      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+      : null;
+  });
+
+  /** Why the last export failed, if it did. */
+  readonly exportFailure = computed<AuditErrorView | null>(() => {
+    this.i18n.lang();
+    const error = this.exportError();
+    return error ? describeAuditError(error, this.i18n) : null;
+  });
+
+  /**
+   * Downloads every entry that matches the filters on screen (up to {@link MAX_EXPORT_ROWS}), not
+   * only the page: as JSON (the entries without traces) or as CSV with the texts of the table.
+   */
+  exportHistory(format: AuditExportFormat): void {
+    const query = this.query();
+    if (this.exporting() || this.exportDisabled() || query === undefined || format === 'pdf') {
+      return;
+    }
+    this.exporting.set(true);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
+    this.service
+      .fetchForExport(query)
+      .pipe(
+        switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          this.save(result.entries, format);
+          this.exportTruncated.set(result.truncated);
+          this.exporting.set(false);
+        },
+        error: (error: unknown) => {
+          this.exportError.set(error);
+          this.exporting.set(false);
+        },
+      });
+  }
+
   goToPage(index: number): void {
     this.openRowId.set(null);
     this.page.set(Math.max(0, index));
@@ -301,6 +380,60 @@ export class UsersAuditPanelComponent {
 
   retry(): void {
     this.auditResource.reload();
+  }
+
+  /** Asks for the names the export mentions and waits for them, up to a limit. */
+  private withNames<T extends { entries: UserAuditEntry[] }>(result: T): Observable<T> {
+    const ids = userAuditPersonIds(result.entries);
+    this.userLookup.request(ids);
+    const answered = computed(() =>
+      ids.every(
+        id =>
+          this.userLookup.users().has(id) ||
+          this.userLookup.unknown().has(id) ||
+          this.userLookup.failed().has(id),
+      ),
+    );
+    if (answered()) {
+      return of(result);
+    }
+    return toObservable(answered, { injector: this.injector }).pipe(
+      filter(Boolean),
+      take(1),
+      timeout({ first: EXPORT_NAMES_TIMEOUT_MS, with: () => of(true) }),
+      map(() => result),
+    );
+  }
+
+  private save(entries: UserAuditEntry[], format: AuditExportFormat): void {
+    const today = new Date();
+    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+      .map(part => String(part).padStart(2, '0'))
+      .join('-');
+    const fileName = `auditoria-usuarios-accesos-${day}`;
+    if (format === 'json') {
+      this.exportService.exportToJson(entries, fileName);
+      return;
+    }
+    const naming = { names: this.names(), resolving: false };
+    const rows = entries.map(entry =>
+      toUserAuditExportRow(
+        this.i18n,
+        entry,
+        naming,
+        this.format.dateTime(entry.changedAt) || MISSING_VALUE,
+      ),
+    );
+    const header = (key: string): string => this.i18n.t(`admin.backoffice.audit.users.${key}`);
+    const columns: CsvColumn<UserAuditExportRow>[] = [
+      { key: 'changedAt', header: header('table.columns.changedAt') },
+      { key: 'actor', header: header('table.columns.actor') },
+      { key: 'action', header: header('table.columns.action') },
+      { key: 'kind', header: header('table.columns.kind') },
+      { key: 'subject', header: header('table.columns.subject') },
+      { key: 'changes', header: header('export.changes') },
+    ];
+    this.exportService.exportToCsv(rows, fileName, columns);
   }
 
   private restart(): void {

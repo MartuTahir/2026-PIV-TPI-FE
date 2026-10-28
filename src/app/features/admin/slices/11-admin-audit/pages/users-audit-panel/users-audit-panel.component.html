@@ -57,6 +57,13 @@
         (valueChange)="customTo.set($event)"
       />
     }
+    <!-- Every entry that matches the filters, not only this page: JSON or CSV. -->
+    <app-admin-audit-export
+      [formats]="exportFormats"
+      [disabled]="exportDisabled()"
+      [exporting]="exporting()"
+      (exportRequested)="exportHistory($event)"
+    />
   </div>
 
   <!-- Always mounted, so the start of a load is announced. -->
@@ -84,6 +91,19 @@
       }
     </generic-callout>
   } @else {
+    @if (exportNotice(); as notice) {
+      <generic-callout
+        tone="warning"
+        [title]="'admin.backoffice.audit.page.exportPartialTitle' | t"
+      >
+        <p>{{ notice }}</p>
+      </generic-callout>
+    }
+    @if (exportFailure(); as error) {
+      <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
+        <p>{{ error.message }}</p>
+      </generic-callout>
+    }
     <app-users-audit-table
       [entries]="entries()"
       [names]="names()"

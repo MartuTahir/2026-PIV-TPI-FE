@@ -1,5 +1,6 @@
 import { I18nPort } from '../../../../../core/i18n';
-import { personLabel } from './audit-entry.view';
+import { auditFieldLabel } from './audit-diff.labels';
+import { csvSafe, personLabel } from './audit-entry.view';
 import { UserAuditEntry } from './users-audit.models';
 import { userAuditAction, userAuditOutcome, userAuditSubject } from './users-audit.view';
 
@@ -90,4 +91,43 @@ export function userAuditActorLabel(
   return entry.actorService
     ? i18n.t(`${USERS_KEYS}.actor.service`, { name: entry.actorService })
     : i18n.t(`${USERS_KEYS}.actor.noActor`);
+}
+
+/** One users and access entry flattened for the CSV export: the texts the table shows. */
+export type UserAuditExportRow = Record<string, unknown> & {
+  changedAt: string;
+  actor: string;
+  action: string;
+  kind: string;
+  subject: string;
+  /** Names of the columns that changed, e.g. "Rol, Estado de la cuenta". */
+  changes: string;
+};
+
+/**
+ * One row of the users and access CSV: when, who, what happened, module, record and the columns
+ * that changed, every person named and every text made safe for a spreadsheet.
+ *
+ * @param i18n translations
+ * @param entry audit entry
+ * @param naming names read so far
+ * @param changedAt the moment, already formatted as the table shows it
+ */
+export function toUserAuditExportRow(
+  i18n: I18nPort,
+  entry: UserAuditEntry,
+  naming: UserAuditNaming,
+  changedAt: string,
+): UserAuditExportRow {
+  const text = (value: string): string => csvSafe(value) as string;
+  return {
+    changedAt,
+    actor: text(userAuditActorLabel(i18n, entry, naming)),
+    action: text(userAuditActionLabel(i18n, entry)),
+    kind: text(userAuditKindLabel(i18n, entry.entityType)),
+    subject: text(userAuditSubjectLabel(i18n, entry)),
+    changes: text(
+      (entry.changedFields ?? []).map(field => auditFieldLabel(i18n, field)).join(', '),
+    ),
+  };
 }

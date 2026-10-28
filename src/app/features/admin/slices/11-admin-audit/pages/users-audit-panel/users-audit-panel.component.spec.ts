@@ -8,6 +8,7 @@ import { API } from '../../../../../../core/config/api.config';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { By } from '@angular/platform-browser';
 import { GenericCombobox } from '@2026-p4-fe/ui';
@@ -52,8 +53,14 @@ describe('UsersAuditPanelComponent', () => {
     return new URLSearchParams(request.request.params.toString());
   }
 
+  let exportService: {
+    exportToCsv: ReturnType<typeof vi.fn>;
+    exportToJson: ReturnType<typeof vi.fn>;
+  };
+
   beforeEach(() => {
     lookup = { users: signal(new Map()), request: vi.fn() };
+    exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn() };
     TestBed.configureTestingModule({
       imports: [UsersAuditPanelComponent],
       providers: [
@@ -61,6 +68,7 @@ describe('UsersAuditPanelComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
+        { provide: ExportService, useValue: exportService },
         {
           provide: UserLookupService,
           useValue: {
@@ -222,6 +230,64 @@ describe('UsersAuditPanelComponent', () => {
     expect(fixture.componentInstance.actorOptions()).toContainEqual(
       expect.objectContaining({ value: ADMIN, label: 'Ana Pérez', description: 'ana@utn.edu.ar' }),
     );
+  });
+
+  it('exportCsv_namesEveryColumnAsTheTableDoes', async () => {
+    // GIVEN the role change on screen, its actor already named
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    const [rows, , columns] = exportService.exportToCsv.mock.calls[0] as [
+      Record<string, unknown>[],
+      string,
+      { header: string }[],
+    ];
+    expect(columns.map(column => column.header)).toEqual([
+      'Fecha y hora',
+      'Responsable',
+      'Tipo de evento',
+      'Módulo / Entidad',
+      'Registro afectado',
+      'Campos modificados',
+    ]);
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        actor: 'Ana Pérez',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
+        subject: 'Beto Gómez',
+        changes: 'Rol',
+      }),
+    );
+    expect(JSON.stringify(rows)).not.toContain(ADMIN);
+  });
+
+  it('exportJson_savesTheEntriesWithoutTraces', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [{ ...ROLE_CHANGE_WIRE, trace_id: '00-abc-01' }], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(exportService.exportToJson.mock.calls[0][0])).not.toContain('00-abc-01');
   });
 
   it('detailOpened_readsThePreviousStateOfThatRecord', async () => {

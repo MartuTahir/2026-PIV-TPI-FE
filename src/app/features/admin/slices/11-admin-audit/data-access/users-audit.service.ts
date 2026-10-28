@@ -1,13 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import { AUDIT_EXPORT_PAGE_SIZE, MAX_EXPORT_ROWS } from './admin-audit.models';
 import { toIsoInstant } from './admin-audit.service';
 import {
   AuditPerson,
@@ -57,6 +58,47 @@ export class UsersAuditService {
           : undefined;
       },
       { parse: toUserAuditPage },
+    );
+  }
+
+  /**
+   * Reads every entry that matches the filters on screen, page by page from the first one, for an
+   * export. It stops at {@link MAX_EXPORT_ROWS} entries or when the history ends.
+   *
+   * @param query filters on screen; its page is ignored
+   * @returns the entries, newest first, and whether the cap cut them short
+   */
+  fetchForExport(
+    query: UserAuditQuery,
+  ): Observable<{ entries: UserAuditEntry[]; truncated: boolean }> {
+    const start = { entries: [] as UserAuditEntry[], page: 0, total: Number.POSITIVE_INFINITY };
+    return of(start).pipe(
+      expand(progress =>
+        progress.entries.length >= Math.min(progress.total, MAX_EXPORT_ROWS)
+          ? EMPTY
+          : this.httpService
+              .get<unknown>(API.usersAdminAudit, {
+                params: {
+                  ...buildUsersAuditParams({ ...query, page: progress.page }),
+                  size: AUDIT_EXPORT_PAGE_SIZE,
+                },
+                context: context(),
+              })
+              .pipe(
+                map(toUserAuditPage),
+                map(page => ({
+                  // An empty page ends the export even if the total said more.
+                  entries: [...progress.entries, ...page.items],
+                  page: progress.page + 1,
+                  total: page.items.length === 0 ? progress.entries.length : page.total,
+                })),
+              ),
+      ),
+      last(),
+      map(progress => ({
+        entries: progress.entries.slice(0, MAX_EXPORT_ROWS),
+        truncated: progress.total > MAX_EXPORT_ROWS,
+      })),
     );
   }
 

@@ -10905,7 +10905,10 @@
             "yes": "Sim",
             "no": "Não"
           },
-          "actionWithResult": "{{ action }}: {{ result }}"
+          "actionWithResult": "{{ action }}: {{ result }}",
+          "export": {
+            "changes": "Campos alterados"
+          }
         },
         "diff": {
           "who": "Responsável",

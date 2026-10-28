@@ -141,6 +141,33 @@ describe('UsersAuditService', () => {
     expect(await firstValueFrom(service.previousState(created))).toBeNull();
   });
 
+  it('fetchForExport_readsEveryPageUpToTheCap', async () => {
+    // GIVEN 130 entries: two pages of the largest size users-service accepts
+    const wire = (count: number, from: number): Record<string, unknown>[] =>
+      Array.from({ length: count }, (_, i) => ({
+        entity_type: 'USER',
+        entity_id: ACCOUNT,
+        version: from + i,
+        changed_at: '2026-10-27T15:00:00Z',
+        snapshot: {},
+        changed_fields: ['role'],
+      }));
+    const query = { kinds: ['USER'], from: '', to: '', page: 3 };
+
+    // WHEN
+    const result = firstValueFrom(service.fetchForExport(query));
+    const first = http.expectOne(candidate => candidate.params.get('page') === '0');
+    first.flush({ items: wire(100, 0), total: 130 });
+    const second = http.expectOne(candidate => candidate.params.get('page') === '1');
+    second.flush({ items: wire(30, 100), total: 130 });
+
+    // THEN the filters on screen, every match, from the first page whatever page is on screen
+    expect(first.request.params.get('size')).toBe('100');
+    expect(first.request.params.get('entity')).toBe('USER');
+    expect((await result).entries).toHaveLength(130);
+    expect((await result).truncated).toBe(false);
+  });
+
   it('searchPeople_asksTheDirectoryForActiveAccountsByNameEmailOrFileNumber', async () => {
     // GIVEN / WHEN
     const people = firstValueFrom(service.searchPeople(' ana '));
