@@ -189,14 +189,10 @@ const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
+  // NAV-15: ranking, market and inventory live in each course, so the student's bar only opens the
+  // home and the courses.
   STUDENT: {
-    primary: [
-      dashboard,
-      courses,
-      ranking,
-      { path: '/accounting', labelKey: 'navbar.items.wallet', icon: 'wallet' },
-      marketplace,
-    ],
+    primary: [dashboard, courses],
     secondary: [],
   },
   PROFESSOR: {

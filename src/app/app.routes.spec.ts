@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -32,7 +31,7 @@ async function navigateAs(
           isAuthenticated: (): boolean => authenticated,
           roles: (): string[] => ['STUDENT'],
           isAdmin: (): boolean => false,
-          hasAnyRole: (): boolean => false,
+          hasAnyRole: (roles: readonly string[]): boolean => roles.includes('STUDENT'),
           // An organization session from a token without the slug claim, so the root URLs apply.
           organizationId: (): string | null | undefined => (authenticated ? 'org-tup' : undefined),
           organizationSlug: (): string | null => null,
@@ -120,9 +119,8 @@ describe('app routes', () => {
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
-      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
-        expect(await navigateAs(true, url)).toBe(url);
-        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
+      it(`sends a student from ${url} to their courses when they opened none (NAV-15)`, async () => {
+        expect(await navigateAs(true, url)).toBe('/courses');
       });
     }
 

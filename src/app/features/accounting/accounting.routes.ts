@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
+import { toLastCourse } from '../courses/data-access/course-access.guard';
 import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
@@ -32,12 +33,14 @@ const COURSE_INVENTORY_PATHS: Record<string, string[]> = {
 
 /**
  * NAV-12: Economía lives in each course market ("Mi inventario"). A link that names its course
- * (`?course=`) lands there; without one, the page stays the global hub with its course picker.
+ * (`?course=`) lands there; without one, a student goes to the course they opened last, and other
+ * roles keep the global hub with its course picker.
  */
-const toCourseInventory: CanActivateFn = route => {
+const toCourseInventory: CanActivateFn = (route, state) => {
   const { course, ...queryParams } = route.queryParams as Record<string, string>;
-  if (!course) return true;
   const sub = COURSE_INVENTORY_PATHS[route.paramMap.get('view') ?? ''] ?? [];
+  // NAV-15: without a course, a student lands on the inventory of the course they opened last.
+  if (!course) return toLastCourse('market', 'inventory', ...sub)(route, state);
   return inject(Router).createUrlTree(['/courses', course, 'market', 'inventory', ...sub], {
     queryParams,
   });

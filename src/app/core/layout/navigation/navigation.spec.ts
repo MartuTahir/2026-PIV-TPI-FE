@@ -24,14 +24,8 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/accounting',
-      '/marketplace',
-    ]);
+  it('gives students only the home and their courses (NAV-15)', () => {
+    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses']);
     // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });

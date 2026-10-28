@@ -12,6 +12,7 @@ import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
+import { toLastCourse } from '../courses/data-access/course-access.guard';
 
 import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
@@ -250,6 +251,7 @@ export const MARKETPLACE_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    canActivate: [toLastCourse('market')],
     component: CatalogManageListPageComponent,
     data: {
       mode: 'enter',

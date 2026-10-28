@@ -30,25 +30,10 @@ describe('ATTEMPTS_ROUTES', () => {
     expect(screens.map(route => route.path)).toEqual([':attemptId/review']);
   });
 
-  describe('NAV-14 · the global list redirects into a course', () => {
-    const list = flat(ATTEMPTS_ROUTES).find(route => route.path === '' && route.redirectTo);
-    const target = (): string =>
-      TestBed.runInInjectionContext(() => (list?.redirectTo as () => UrlTree)().toString());
-
-    it('keeps the guard of the student on the list', () => {
-      expect(list?.canMatch).toHaveLength(1);
-    });
-
-    it('sends the student to the attempts of the course opened last', () => {
-      localStorage.setItem('tpi-courses-last-access', JSON.stringify({ a: 1, b: 2 }));
-      expect(target()).toBe('/courses/b/progress/attempts');
-      localStorage.removeItem('tpi-courses-last-access');
-    });
-
-    it('sends the student to their courses when they opened none', () => {
-      localStorage.removeItem('tpi-courses-last-access');
-      expect(target()).toBe('/courses');
-    });
+  it('sends the global list into the course opened last (NAV-14)', () => {
+    const list = flat(ATTEMPTS_ROUTES).find(route => route.path === '' && route.canActivate);
+    expect(list?.canMatch).toHaveLength(1);
+    expect(list?.canActivate).toHaveLength(1);
   });
 
   it('keeps the guard of the student on every screen', () => {

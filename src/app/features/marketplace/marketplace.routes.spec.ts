@@ -121,6 +121,7 @@ function setup(
       provideSpanishI18n(),
       provideRouter([
         { path: 'dashboard', component: Blank },
+        { path: 'courses', component: Blank },
         ...courseMarketRoutes(),
         {
           path: 'marketplace',
@@ -169,7 +170,15 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
     expect(matched?.data['heading']).toBe(DEFAULT_HEADING);
   });
 
-  it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
+  it('sends a STUDENT to the market of a course, or to their courses when they opened none (NAV-15)', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace');
+
+    expect(router.url).toBe('/courses');
+  });
+
+  it.each<Role>(['GESTOR', 'ADMIN'])(
     'gives %s the course picker in enter mode, without redirecting',
     async role => {
       const router = setup([role]);
@@ -351,16 +360,6 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
-  it('shows the "Economía" heading at /marketplace for a STUDENT', async () => {
-    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Economía');
-  });
-
-  it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
-    await headingAt('/marketplace', ['STUDENT']);
-
-    expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
-  });
-
   it('asks Cursos only for the ACTIVE cohorts of a PROFESSOR at /marketplace', async () => {
     await headingAt('/marketplace', ['PROFESSOR']);
 
@@ -433,24 +432,24 @@ describe('MARKETPLACE_ROUTES · student course market (NAV-11)', () => {
 });
 
 describe('MARKETPLACE_ROUTES · legacy auctions path', () => {
-  it('sends /marketplace/auctions to the course picker instead of course-less auctions', async () => {
+  it('sends /marketplace/auctions to the courses instead of course-less auctions', async () => {
     const router = setup(['STUDENT']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/marketplace/auctions');
 
-    expect(router.url).toBe('/marketplace');
+    expect(router.url).toBe('/courses');
   });
 });
 
 describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
   it.each(['/marketplace/offers/7', '/marketplace/inventory'])(
-    'sends the course-less %s to the course picker',
+    'sends the course-less %s to the courses',
     async url => {
       const router = setup(['STUDENT']);
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(url);
 
-      expect(router.url).toBe('/marketplace');
+      expect(router.url).toBe('/courses');
     },
   );
 });

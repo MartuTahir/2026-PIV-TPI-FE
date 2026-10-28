@@ -5,6 +5,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { describe, expect, it } from 'vitest';
 
+import { Role } from '../../core/models/auth.model';
+import { TokenStoreService } from '../../core/services/token-store.service';
 import { ACCOUNTING_ROUTES, accountingViewMatcher } from './accounting.routes';
 
 @Component({ template: '' })
@@ -31,10 +33,12 @@ describe('accountingViewMatcher', () => {
 });
 
 describe('ACCOUNTING_ROUTES · NAV-12 redirect into the course market', () => {
-  async function landAt(url: string): Promise<string> {
+  async function landAt(url: string, roles: Role[] = ['PROFESSOR']): Promise<string> {
     TestBed.configureTestingModule({
       providers: [
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => roles } },
         provideRouter([
+          { path: 'courses', component: Blank },
           {
             path: 'accounting',
             children: ACCOUNTING_ROUTES.map(route => ({ ...route, component: Blank })),
@@ -60,7 +64,22 @@ describe('ACCOUNTING_ROUTES · NAV-12 redirect into the course market', () => {
     expect(await landAt(from)).toBe(to);
   });
 
-  it('keeps the global hub when the link names no course', async () => {
+  it('keeps the global hub for staff when the link names no course', async () => {
     expect(await landAt('/accounting/inventory')).toBe('/accounting/inventory');
+  });
+
+  it('sends a student to the inventory of the course opened last (NAV-15)', async () => {
+    localStorage.setItem('tpi-courses-last-access', JSON.stringify({ a: 1, b: 2 }));
+    try {
+      expect(await landAt('/accounting/inventory', ['STUDENT'])).toBe(
+        '/courses/b/market/inventory/equipment',
+      );
+    } finally {
+      localStorage.removeItem('tpi-courses-last-access');
+    }
+  });
+
+  it('sends a student who opened no course to their courses', async () => {
+    expect(await landAt('/accounting', ['STUDENT'])).toBe('/courses');
   });
 });

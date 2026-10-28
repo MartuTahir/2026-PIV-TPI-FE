@@ -1,9 +1,9 @@
 import { inject } from '@angular/core';
-import { Router, Routes, UrlTree } from '@angular/router';
+import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
-import { lastAccessedCourseId } from '../courses/data-access/course-access.util';
+import { toLastCourse } from '../courses/data-access/course-access.guard';
 
 /**
  * Student attempt history, mounted by the root router at `/attempts`.
@@ -27,13 +27,8 @@ export const ATTEMPTS_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         canMatch: [permissionGuard('viewOwnAttempts')],
-        redirectTo: (): UrlTree => {
-          const router = inject(Router);
-          const course = lastAccessedCourseId();
-          return course
-            ? router.createUrlTree(['/courses', course, 'progress', 'attempts'])
-            : router.createUrlTree(['/courses']);
-        },
+        canActivate: [toLastCourse('progress', 'attempts')],
+        children: [],
       },
       {
         // Review of a corrected practical attempt. The challenge id travels as a query param
