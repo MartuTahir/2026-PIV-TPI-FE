@@ -1,6 +1,7 @@
 import {
   ChestPrizeOfferSource,
   chestPrizeEligibility,
+  savedChestPrizeBlock,
   toChestOfferOptions,
 } from './chest-prize-offers';
 
@@ -146,5 +147,15 @@ describe('toChestOfferOptions', () => {
 
   it('returns an empty list for an empty catalog', () => {
     expect(toChestOfferOptions([], NOW)).toEqual([]);
+  });
+});
+
+describe('savedChestPrizeBlock', () => {
+  it('asks to replace only a saved copy of a boost by duration', () => {
+    expect(savedChestPrizeBlock({ itemType: 'BOOST_XP', boostMode: 'TTL' })).toBe('TTL_BOOST');
+    expect(savedChestPrizeBlock({ itemType: 'BOOST_COINS', boostMode: 'TTL' })).toBe('TTL_BOOST');
+    expect(savedChestPrizeBlock({ itemType: 'BOOST_XP', boostMode: 'PER_EXAM' })).toBeNull();
+    expect(savedChestPrizeBlock({ itemType: 'SHIELD', boostMode: null })).toBeNull();
+    expect(savedChestPrizeBlock({ itemType: 'LIFE' })).toBeNull();
   });
 });

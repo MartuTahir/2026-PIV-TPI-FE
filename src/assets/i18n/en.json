@@ -6758,7 +6758,7 @@
       "prizeOffers": {
         "groups": {
           "available": "Can be picked",
-          "blocked": "Cannot be a prize"
+          "blocked": "Cannot be picked"
         },
         "state": {
           "INACTIVE": "paused",
@@ -6767,18 +6767,18 @@
         "soldOut": "sold out",
         "optionWithNotes": "{{ option }} · {{ notes }}",
         "blockedOption": "{{ option }} — unavailable: {{ reason }}",
-        "missingOption": "{{ name }} — no longer in the catalog",
+        "keptOption": "{{ name }} — the saved copy is kept",
         "blocked": {
           "TTL_BOOST": "boost by duration",
           "INCOMPLETE": "incomplete configuration"
         },
         "rowError": {
           "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
-          "missing": "This offer is no longer in the course catalog. Pick another one.",
           "rejected": "The market did not accept this offer as a prize. Pick another one."
         },
         "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
-        "createOffer": "Create an offer"
+        "createOffer": "Create an offer",
+        "loadFailedTitle": "The course offers could not be loaded"
       },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",

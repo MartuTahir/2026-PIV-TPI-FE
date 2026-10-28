@@ -62,7 +62,11 @@ describe('ChestFormComponent prize offers', () => {
     };
   }
 
-  function savedPrize(sourceOfferId: number, name: string): ChestResponse['prizes'][number] {
+  function savedPrize(
+    sourceOfferId: number,
+    name: string,
+    copy: Partial<ChestResponse['prizes'][number]> = {},
+  ): ChestResponse['prizes'][number] {
     return {
       prizeId: sourceOfferId,
       rewardKind: 'ITEM',
@@ -74,8 +78,11 @@ describe('ChestFormComponent prize offers', () => {
       itemValue: 50,
       itemType: 'SHIELD',
       name,
+      ...copy,
     };
   }
+  const TTL_COPY = { itemType: 'BOOST_XP', boostMode: 'TTL', durationMinutes: 60 } as const;
+  const PER_EXAM_COPY = { itemType: 'BOOST_XP', boostMode: 'PER_EXAM', attempts: 1 } as const;
 
   function addPrize(): void {
     (component as unknown as { addPrize: () => void }).addPrize();
@@ -110,7 +117,7 @@ describe('ChestFormComponent prize offers', () => {
 
     const [select] = offerSelects();
     const groups = Array.from(select.querySelectorAll('optgroup'));
-    expect(groups.map(g => g.label)).toEqual(['Se pueden elegir', 'No se pueden dar como premio']);
+    expect(groups.map(g => g.label)).toEqual(['Se pueden elegir', 'No se pueden elegir']);
     expect(Array.from(groups[0].querySelectorAll('option')).map(o => o.disabled)).toEqual([false]);
 
     const blocked = Array.from(groups[1].querySelectorAll('option'));
@@ -173,15 +180,58 @@ describe('ChestFormComponent prize offers', () => {
     expect(notice.querySelector('a')).not.toBeNull();
   });
 
-  it('keeps a saved prize whose offer can no longer be one, flags it and blocks the save', () => {
-    render([SHIELD, TTL], { prizes: [savedPrize(TTL.id, 'Boost XP')] });
+  it('keeps a saved prize by its saved copy when its offer can no longer be picked', () => {
+    // The offer became a boost by duration after the copy: tpi-market keeps the PER_EXAM copy.
+    render([SHIELD, TTL, INCOMPLETE], {
+      prizes: [savedPrize(TTL.id, 'Boost XP', PER_EXAM_COPY), savedPrize(INCOMPLETE.id, 'Vida')],
+    });
+
+    const selects = offerSelects();
+    expect(selects.map(s => s.value)).toEqual([String(TTL.id), String(INCOMPLETE.id)]);
+    expect(selects.map(s => s.selectedOptions[0].textContent?.trim())).toEqual([
+      'Boost XP — se mantiene la copia guardada',
+      'Vida — se mantiene la copia guardada',
+    ]);
+    expect(selects.every(s => s.selectedOptions[0].disabled)).toBe(true);
+    expect(selects.every(s => s.getAttribute('aria-invalid') !== 'true')).toBe(true);
+
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    expect(emitted[0].prizes.map(p => p.sourceOfferId)).toEqual([TTL.id, INCOMPLETE.id]);
+  });
+
+  it('keeps a saved prize whose offer left the catalog under its saved name, without an error', () => {
+    render([SHIELD], { prizes: [savedPrize(99, 'Escudo borrado')] });
 
     const [select] = offerSelects();
-    expect(select.value).toBe(String(TTL.id));
+    expect(select.value).toBe('99');
+    const kept = optionsOf(select).find(o => o.value === '99')!;
+    expect(kept.textContent?.trim()).toBe('Escudo borrado — se mantiene la copia guardada');
+    expect(kept.disabled).toBe(true);
+    expect(select.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('flags a saved copy of a boost by duration and blocks the save until it is replaced', () => {
+    // A TTL copy is only possible while the flag was on; the offer itself may look fine today.
+    render([SHIELD, option({ id: 6, name: 'Boost hoy por examen', itemType: 'BOOST_XP' })], {
+      prizes: [
+        savedPrize(6, 'Boost por tiempo', TTL_COPY),
+        savedPrize(99, 'TTL borrado', TTL_COPY),
+      ],
+    });
+
+    const selects = offerSelects();
+    expect(selects.map(s => s.value)).toEqual(['6', '99']);
+    expect(selects.map(s => s.getAttribute('aria-invalid'))).toEqual(['true', 'true']);
     expect(host().querySelector('.offer-col')?.textContent).toContain(
       'Esta oferta no se puede dar como premio (boost por tiempo). Elegí otra.',
     );
-    expect(select.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      optionsOf(selects[1])
+        .find(o => o.value === '99')
+        ?.textContent?.trim(),
+    ).toBe('TTL borrado — no disponible: boost por tiempo');
 
     const emitted: ChestRequest[] = [];
     component.save.subscribe(value => emitted.push(value));
@@ -189,28 +239,19 @@ describe('ChestFormComponent prize offers', () => {
     expect(emitted).toEqual([]);
 
     pick(0, SHIELD.id);
+    (component as unknown as { removePrize: (id: number) => void }).removePrize(
+      component.prizes()[1].id,
+    );
+    fixture.detectChanges();
     component.onSubmit();
     expect(emitted[0].prizes.map(p => p.sourceOfferId)).toEqual([SHIELD.id]);
-  });
-
-  it('keeps a saved prize whose offer left the catalog under its saved name', () => {
-    render([SHIELD], { prizes: [savedPrize(99, 'Escudo borrado')] });
-
-    const [select] = offerSelects();
-    expect(select.value).toBe('99');
-    const missing = optionsOf(select).find(o => o.value === '99')!;
-    expect(missing.textContent?.trim()).toBe('Escudo borrado — ya no está en el catálogo');
-    expect(missing.disabled).toBe(true);
-    expect(host().querySelector('.offer-col')?.textContent).toContain(
-      'Esta oferta ya no está en el catálogo del curso. Elegí otra.',
-    );
   });
 
   for (const status of ['PUBLISHED', 'DEACTIVATED'] as const) {
     it(`shows a frozen ${status} prize without an error: its prizes cannot change`, () => {
       render([SHIELD, TTL], {
         status,
-        prizes: [savedPrize(TTL.id, 'Boost XP'), savedPrize(99, 'Escudo borrado')],
+        prizes: [savedPrize(TTL.id, 'Boost XP', TTL_COPY), savedPrize(99, 'Escudo borrado')],
       });
 
       const selects = offerSelects();

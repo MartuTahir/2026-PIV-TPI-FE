@@ -44,6 +44,7 @@ import {
   CHEST_PRIZE_BLOCK_KEYS,
   ChestOfferOption,
   ChestPrizeBlock,
+  savedChestPrizeBlock,
 } from '../../data-access/chest-prize-offers';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 
@@ -174,36 +175,52 @@ export class ChestFormComponent {
   protected readonly hasEligibleOffers = computed(() => this.offerSelectOptions().length > 0);
 
   /**
-   * Prizes of the saved chest whose offer is no longer in the course catalog. They stay
-   * listed, disabled and under their saved name, so the form neither loses nor blanks them.
+   * Prizes of the saved chest by their offer: their saved name and whether their saved copy
+   * has to be replaced. The copy, not the offer as it is today, is what the chest delivers.
    */
-  private readonly missingSavedPrizes = computed(() => {
-    const listed = new Set(this.availableOffers().map(o => o.id));
-    const missing = new Map<number, string>();
+  private readonly savedPrizes = computed(() => {
+    const saved = new Map<number, { name: string; block: ChestPrizeBlock | null }>();
     for (const prize of this.initialChest()?.prizes ?? []) {
-      if (!listed.has(prize.sourceOfferId)) missing.set(prize.sourceOfferId, prize.name);
+      saved.set(prize.sourceOfferId, { name: prize.name, block: savedChestPrizeBlock(prize) });
     }
-    return missing;
+    return saved;
   });
 
-  /** Offers that cannot be prizes, listed apart and disabled with their reason (US-14145 BDD 2). */
-  private readonly blockedOfferOptions = computed<GenericSelectOption[]>(() => [
-    ...this.availableOffers()
-      .filter(o => o.blockedReason)
-      .map(o => ({
-        value: String(o.id),
-        label: this.i18n.t('marketplace.chests.prizeOffers.blockedOption', {
-          option: this.offerOptionLabel(o),
-          reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[o.blockedReason!]),
+  /**
+   * Options that cannot be picked anew, disabled (US-14145 BDD 2): offers that cannot be prizes,
+   * with their reason, and saved prizes whose offer can no longer be picked or left the catalog.
+   * Those stay listed under their saved name, so the form neither loses nor blanks them.
+   */
+  private readonly blockedOfferOptions = computed<GenericSelectOption[]>(() => {
+    const saved = this.savedPrizes();
+    const blockedLabel = (option: string, reason: ChestPrizeBlock): string =>
+      this.i18n.t('marketplace.chests.prizeOffers.blockedOption', {
+        option,
+        reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[reason]),
+      });
+    const savedLabel = (prize: { name: string; block: ChestPrizeBlock | null }): string =>
+      prize.block
+        ? blockedLabel(prize.name, prize.block)
+        : this.i18n.t('marketplace.chests.prizeOffers.keptOption', { name: prize.name });
+    const listed = new Set(this.availableOffers().map(o => o.id));
+    return [
+      ...this.availableOffers()
+        .filter(o => o.blockedReason)
+        .map(o => {
+          const prize = saved.get(o.id);
+          return {
+            value: String(o.id),
+            label: prize
+              ? savedLabel(prize)
+              : blockedLabel(this.offerOptionLabel(o), o.blockedReason!),
+            disabled: true,
+          };
         }),
-        disabled: true,
-      })),
-    ...[...this.missingSavedPrizes()].map(([id, name]) => ({
-      value: String(id),
-      label: this.i18n.t('marketplace.chests.prizeOffers.missingOption', { name }),
-      disabled: true,
-    })),
-  ]);
+      ...[...saved]
+        .filter(([id]) => !listed.has(id))
+        .map(([id, prize]) => ({ value: String(id), label: savedLabel(prize), disabled: true })),
+    ];
+  });
 
   /** Both groups when some offer cannot be picked; empty means the flat option list. */
   protected readonly offerSelectGroups = computed<GenericSelectGroup[]>(() => {
@@ -225,16 +242,18 @@ export class ChestFormComponent {
   /**
    * Error of each prize row, by its local id: the offer the market refused on the last save
    * (`prizes[i].source_offer_id`, `i` counting only the prizes sent), or, while prizes can
-   * change, a picked offer that cannot be a prize. Never the backend text.
+   * change, a prize that cannot be one: a saved prize by its saved copy, any other by its
+   * offer. Never the backend text.
    */
   protected readonly prizeOfferErrors = computed<Record<number, string>>(() => {
     const errors: Record<number, string> = {};
     const server = this.activeServerErrors();
-    const blocked = new Map<number, ChestPrizeBlock>();
+    const blocked = new Map<number, ChestPrizeBlock | null>();
     for (const o of this.availableOffers()) {
       if (o.blockedReason) blocked.set(o.id, o.blockedReason);
     }
-    const missing = this.missingSavedPrizes();
+    // A saved prize keeps its copy when the draft is saved again (ChestPrizeMerger).
+    for (const [id, prize] of this.savedPrizes()) blocked.set(id, prize.block);
     const frozen = this.isFrozen();
     let sentIndex = 0;
     for (const p of this.prizes()) {
@@ -250,8 +269,6 @@ export class ChestFormComponent {
         errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.blocked', {
           reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[reason]),
         });
-      } else if (missing.has(p.sourceOfferId)) {
-        errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.missing');
       }
     }
     return errors;

@@ -100,11 +100,30 @@ export function chestPrizeEligibility(offer: ChestPrizeOfferSource): ChestPrizeE
   if (!identity || !hasDeliveryConfiguration(offer)) {
     return { eligible: false, reason: 'INCOMPLETE' };
   }
-  const boost = offer.itemType === 'BOOST_XP' || offer.itemType === 'BOOST_COINS';
-  if (boost && offer.configuration?.boostMode === 'TTL') {
+  if (isTtlBoost(offer.itemType, offer.configuration?.boostMode)) {
     return { eligible: false, reason: 'TTL_BOOST' };
   }
   return { eligible: true };
+}
+
+function isTtlBoost(itemType: ItemType, boostMode: BoostMode | null | undefined): boolean {
+  return (itemType === 'BOOST_XP' || itemType === 'BOOST_COINS') && boostMode === 'TTL';
+}
+
+/**
+ * Why a prize already saved in a draft must be replaced, judged by its saved copy and not by
+ * the offer it came from. tpi-market keeps the copy of every unchanged prize when a draft is
+ * saved again (`ChestPrizeMerger`), so an offer paused, deleted or edited after the copy does
+ * not matter. Only a copy of a boost by duration does: US-14145 leaves them out of the prizes,
+ * and the chest cannot be bought while `market.offers.ttl-boost.enabled` is off.
+ *
+ * @returns the reason, or `null` when the saved prize can stay
+ */
+export function savedChestPrizeBlock(prize: {
+  readonly itemType: ItemType;
+  readonly boostMode?: BoostMode | null;
+}): ChestPrizeBlock | null {
+  return isTtlBoost(prize.itemType, prize.boostMode) ? 'TTL_BOOST' : null;
 }
 
 /**

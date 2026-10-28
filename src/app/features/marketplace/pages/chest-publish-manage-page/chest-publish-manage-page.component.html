@@ -23,6 +23,13 @@
       <div class="loading-state">
         <generic-skeleton variant="card" />
       </div>
+    } @else if (offersErrorMessage(); as message) {
+      <app-error-state
+        [title]="'marketplace.chests.prizeOffers.loadFailedTitle' | t"
+        [description]="message"
+        [retryLabel]="'marketplace.manage.retry' | t"
+        (retry)="offersResource.reload()"
+      />
     } @else {
       <app-chest-form
         [courseId]="courseId()"

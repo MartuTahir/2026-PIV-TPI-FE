@@ -14,6 +14,7 @@ import { GenericCallout, GenericConfirmModal, GenericSkeleton } from '@2026-p4-f
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
@@ -43,6 +44,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericConfirmModal,
     GenericSkeleton,
     PageComponent,
+    ErrorStateComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestFormComponent,
@@ -93,6 +95,20 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   readonly errorDetail = signal<string | null>(null);
 
   readonly forbidden = computed(() => isMarketForbidden(this.offersResource.error()));
+
+  /**
+   * Why the course offers could not be loaded. Without them the prize picker would look like a
+   * course with no offers, so the form waits for a retry.
+   */
+  protected readonly offersErrorMessage = computed(() => {
+    const error = this.offersResource.error();
+    if (!error || isMarketForbidden(error)) return null;
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.loadCatalogFallback'),
+    );
+  });
 
   onSubmit(request: ChestRequest): void {
     this.isSubmitting.set(true);
