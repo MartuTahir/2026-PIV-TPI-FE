@@ -747,6 +747,31 @@ let nextMentionListId = 0;
       width: 2.375rem;
       height: 2.375rem;
       padding: 0;
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease,
+        transform 120ms ease;
+    }
+
+    .channel__actions button.channel__control:not(.channel__send):hover:not(:disabled) {
+      border-color: var(--tpi-text-secondary);
+      background: var(--bg-surface-alt);
+      color: var(--tpi-text);
+    }
+
+    .channel__actions button.channel__control:not(.channel__send):active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .channel__actions button.channel__control {
+        transition: none;
+      }
+
+      .channel__actions button.channel__control:active:not(:disabled) {
+        transform: none;
+      }
     }
 
     /* Send: the platform's light blue, rounded like its neighbours, dimmed while there is nothing to send. */

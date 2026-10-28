@@ -93,6 +93,31 @@
   width: 2rem;
   flex: 0 0 2rem;
   padding: 0;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.panel-tool:hover:not(:disabled) {
+  border-color: var(--tpi-text-secondary);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text);
+}
+
+.panel-tool:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-tool {
+    transition: none;
+  }
+
+  .panel-tool:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .expanded-back-icon {
