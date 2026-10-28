@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedTag } from '../../data-access/feed.models';
+import { FeedCard } from '../../data-access/feed-view';
+import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 import { CommunityDiscoveryComponent } from './community-discovery.component';
 import { TAG_EXPLORER_INLINE_COUNT } from '../community-tag-explorer/community-tag-explorer.component';
 
@@ -55,5 +58,74 @@ describe('CommunityDiscoveryComponent trending topics', () => {
     fixture.componentInstance.tagSelected.subscribe(tag => picked.push(tag));
     host.querySelector<HTMLButtonElement>('.topics .topic')?.click();
     expect(picked).toEqual(['tag0']);
+  });
+});
+
+describe('CommunityDiscoveryComponent post actions', () => {
+  const card = (id: string): FeedCard =>
+    ({
+      id,
+      title: `Publicación ${id}`,
+      status: 'unanswered',
+      isFeatured: false,
+      isHidden: false,
+      tags: [],
+      extraTagCount: 0,
+      authorName: 'Ana',
+      avatarUrl: null,
+      createdAt: '2026-10-17T12:00:00Z',
+      createdAgo: 'hace 2 horas',
+      score: 0,
+      answersCount: 0,
+      myVote: 0,
+      excerpt: null,
+      authorUserId: 'u1',
+      postType: 'QUESTION',
+      isLocked: false,
+      images: [],
+      files: [],
+    }) satisfies FeedCard;
+
+  it('hands the cards the viewer and passes edit and delete requests up with the post id', () => {
+    TestBed.configureTestingModule({
+      imports: [CommunityDiscoveryComponent],
+      providers: [provideRouter([]), provideFakeI18n()],
+    });
+    const fixture = TestBed.createComponent(CommunityDiscoveryComponent);
+    const viewer = {
+      userId: 'u9',
+      cohortRole: 'STUDENT',
+      isStaff: false,
+      isReadOnly: false,
+      permissions: null,
+    };
+    fixture.componentRef.setInput('cohortId', 'c1');
+    fixture.componentRef.setInput('news', {
+      cards: [card('a')],
+      isLoading: false,
+      hasError: false,
+    });
+    fixture.componentRef.setInput('mostRated', {
+      cards: [card('b')],
+      isLoading: false,
+      hasError: false,
+    });
+    fixture.componentRef.setInput('viewer', viewer);
+    fixture.detectChanges();
+    const cards = fixture.debugElement
+      .queryAll(By.directive(CommunityPostCardComponent))
+      .map(debug => debug.componentInstance as CommunityPostCardComponent);
+    const edits: string[] = [];
+    const deletes: string[] = [];
+    fixture.componentInstance.editRequested.subscribe(id => edits.push(id));
+    fixture.componentInstance.deleteRequested.subscribe(id => deletes.push(id));
+
+    expect(cards.map(c => c.viewer())).toEqual([viewer, viewer]);
+
+    cards[0]?.editRequested.emit('a');
+    cards[1]?.deleteRequested.emit('b');
+
+    expect(edits).toEqual(['a']);
+    expect(deletes).toEqual(['b']);
   });
 });

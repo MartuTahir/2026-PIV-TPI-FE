@@ -26,6 +26,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { VoteValue } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 
 /** Cards shown while the first page loads. */
@@ -82,6 +83,10 @@ export class CommunityFeedComponent {
   readonly votingIds = input<ReadonlySet<string>>(new Set());
   /** Whether the person may feature questions (permission and not read only). */
   readonly canFeature = input(false);
+
+  readonly viewer = input<ThreadViewerContext | null>(null);
+  readonly editRequested = output<string>();
+  readonly deleteRequested = output<string>();
 
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();

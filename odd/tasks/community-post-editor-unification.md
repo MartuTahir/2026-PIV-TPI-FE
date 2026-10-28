@@ -45,7 +45,7 @@ Issues tpi-community#229 (unify the post editors) and #207 (⋮ menu on the feed
 - [x] T4 Routes: remove `posts/new`, add `posts/:postId/edit` with the same guards; update `community.routes.spec.ts` and the access guard spec.
 - [x] T5 Remove the inline post edit from `thread-page` (block, signals, methods, css, specs); the Edit menu item navigates to the edit route; untangle the answer-edit cross references. Seam: thread spec.
 - [x] T6 Stores: `removePost(id)` in feed and discovery stores. Seam: store specs (items, total).
-- [ ] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
+- [x] T7 Card ⋮ menu + delete flow: permission adapter for `FeedCard`, menu visible only when allowed, click does not navigate, Edit navigates to the edit route, Delete with destructive confirm and local removal, wiring in feed, discovery and community page, i18n. Seam: card spec + page spec.
 - [ ] T8 Verification: focused specs, `npm run check:fast`, community folder specs, i18n parity (es/en), `npm run verify` (known failures not ours: prettier on `admin.routes.spec.ts`, untracked docs plan; `dictionaries.spec` fails on develop because pt.json lacks ~502 keys).
 - [ ] T9 Draft PR: NOT until the user says so.
 
@@ -100,3 +100,14 @@ defined` (2 failed, 2 passed). RED guard spec (routes file reverted): `NG04002: 
   [ 'p2' ]`; discovery `AssertionError: expected [ 'a', 'b' ] to deeply equal [ 'a' ]` (the unknown-id specs pass on the stub by
   design: no-op). GREEN: `Tests 30 passed (30)` for both store specs. `removePost` in the feed store filters `items` and
   decrements `total` only when the id is in the page; the discovery store filters both sections.
+- T7 (delegated writer 2). RED helpers (stubs): `AssertionError: expected '' to be 'community.thread.errors.locked'` and
+  `expected true to be false` (18 failed, 5 passed); GREEN `post-delete-errors` + `feed-card-permissions` specs, with
+  thread-permissions and thread specs `Tests 219 passed (219)`. RED card/feed/discovery (inputs/outputs stubbed, no template):
+  `AssertionError: expected [] to deeply equal [ 'edit', 'delete' ]`, `expected [ null, null ] to deeply equal [ { userId: 'u9', …(4) }, …(1) ]`
+  (7 failed); GREEN `Tests 96 passed (96)`. RED community page: `AssertionError: expected null to deeply equal { userId: 'u-1', …(4) }`,
+  `expected "navigate" to be called with arguments`, `expected undefined to be true` (10 failed, 97 passed); GREEN `Tests 113 passed (113)`.
+  Design: `canEditPost`/`canDeletePost` widened with `Pick` (thread behaviour unchanged); `feed-card-permissions.ts` maps a
+  `FeedCard` (`authorUserId`, `isLocked`) onto them; the card gets ONE input `viewer` (`ThreadViewerContext | null`) instead of
+  boolean flags, because the rule depends on each card's author. The delete error mapping is `post-delete-errors.ts`
+  (`postDeleteErrorKey`), now used by the thread page and the community page. No new i18n keys: the menu reuses
+  `community.thread.actions.{postLabel,edit,delete}` and the modal `community.thread.deleteConfirm.{postTitle,postMessage,confirm,cancel,successPost}`.

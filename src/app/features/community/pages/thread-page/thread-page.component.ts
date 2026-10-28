@@ -78,6 +78,7 @@ import {
   canReport,
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -658,7 +659,7 @@ export class ThreadPageComponent implements OnInit {
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
-            message: this.resolveDeleteError(err),
+            message: this.i18n.t(postDeleteErrorKey(err)),
           });
         },
       });
@@ -692,7 +693,7 @@ export class ThreadPageComponent implements OnInit {
           },
           error: err => {
             this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
+            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
           },
         });
     } else {
@@ -716,7 +717,7 @@ export class ThreadPageComponent implements OnInit {
           },
           error: err => {
             this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
+            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
           },
         });
     }
@@ -1647,27 +1648,6 @@ export class ThreadPageComponent implements OnInit {
       }
     }
     return this.i18n.t('community.thread.edit.error');
-  }
-
-  /**
-   * Resolves a user-facing error message for failed delete operations.
-   */
-  private resolveDeleteError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.deleteConfirm.error');
   }
 
   /**

@@ -239,7 +239,10 @@
                 [currentUserId]="feed.currentUserId()"
                 [votingIds]="feed.votingIds()"
                 [canFeature]="canFeature()"
+                [viewer]="viewer()"
                 (vote)="voteInDiscovery($event)"
+                (editRequested)="editPost($event)"
+                (deleteRequested)="requestDelete($event)"
                 (featureRequested)="openFeature($event)"
                 (tagSelected)="feed.setTag($event)"
                 (seeAll)="feed.browseTab($event)"
@@ -264,7 +267,10 @@
                 [currentUserId]="feed.currentUserId()"
                 [votingIds]="feed.votingIds()"
                 [canFeature]="canFeature()"
+                [viewer]="viewer()"
                 (vote)="feed.vote($event.postId, $event.value)"
+                (editRequested)="editPost($event)"
+                (deleteRequested)="requestDelete($event)"
                 (featureRequested)="openFeature($event)"
                 (sortChange)="feed.setTab($event)"
                 (tagSelected)="feed.setTag($event)"
@@ -366,6 +372,19 @@
   [cancelLabel]="'community.forums.archiveConfirm.cancel' | t"
   (confirmed)="confirmArchive()"
   (cancelled)="cancelArchive()"
+/>
+
+<!-- Deleting hides the content of the post, so it is always confirmed. -->
+<generic-confirm-modal
+  [open]="isDeleteConfirmOpen()"
+  (openChange)="isDeleteConfirmOpen.set($event)"
+  [title]="'community.thread.deleteConfirm.postTitle' | t"
+  [message]="'community.thread.deleteConfirm.postMessage' | t"
+  [confirmLabel]="'community.thread.deleteConfirm.confirm' | t"
+  [cancelLabel]="'community.thread.deleteConfirm.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
 />
 
 <!-- Featuring is audited: the backend requires a reason, written in the moderation panel. -->
