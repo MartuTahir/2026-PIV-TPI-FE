@@ -19,7 +19,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericIcon,
-  GenericInsigniaIcon,
   GenericPopover,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -51,7 +50,6 @@ export type StudentCourseCardView = ViewMode | 'summary';
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
-    GenericInsigniaIcon,
     RouterLink,
     GenericPopover,
     StudentCourseHudComponent,

@@ -163,7 +163,7 @@
 
 .course-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
 }
@@ -172,7 +172,7 @@
   flex: 0 0 auto;
   width: 0.75rem;
   height: 0.75rem;
-  margin-top: 0;
+  margin-top: 0.5rem;
   border-radius: 50%;
 }
 
@@ -180,6 +180,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  flex: 0 0 auto;
   gap: var(--space-2);
 }
 
@@ -209,9 +210,13 @@
 
 .course-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.course-card:not(.row) .course-title-row {
+  flex: 1 1 auto;
 }
 
 .course-divider {
@@ -231,10 +236,13 @@
   gap: var(--space-2) var(--space-3);
 }
 
+.course-card.row .color-mark {
+  display: none;
+}
+
 .course-title {
   margin: 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--tpi-text);
   font-family: var(--font-ui);
   font-size: var(--fs-h2);
@@ -315,14 +323,8 @@
   }
 }
 
-/*
- * Every card of the grid has the same height, so the rows line up and the hover matches the
- * border: the name takes two lines at most and the tag line is kept even when there is no tag.
- */
+/* Keep card rows aligned while allowing long course titles to wrap in full. */
 .grid .course-card .course-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   min-height: calc(2 * 1.3em);
 }
 

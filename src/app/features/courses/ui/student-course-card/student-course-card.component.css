@@ -227,6 +227,10 @@
   stroke-linejoin: round;
 }
 
+.ranking-icon {
+  color: var(--tpi-text);
+}
+
 /* Row / List layout */
 .period-text {
   display: inline-flex;

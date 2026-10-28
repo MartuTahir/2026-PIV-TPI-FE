@@ -88,6 +88,18 @@
                 >
                   <div class="course-body">
                     <header class="course-header">
+                      @if (view() === 'cards') {
+                        <div class="course-title-row">
+                          @if (course.color) {
+                            <span
+                              class="color-mark"
+                              [style.background]="course.color | visionColor"
+                              aria-hidden="true"
+                            ></span>
+                          }
+                          <h3 class="course-title">{{ course.name }}</h3>
+                        </div>
+                      }
                       <div class="course-meta">
                         <generic-badge
                           [tone]="statusInfo(course.status).tone"
@@ -107,16 +119,11 @@
                       </div>
                     </header>
                     <div class="course-main">
-                      <div class="course-title-row">
-                        @if (course.color) {
-                          <span
-                            class="color-mark"
-                            [style.background]="course.color | visionColor"
-                            aria-hidden="true"
-                          ></span>
-                        }
-                        <h3 class="course-title">{{ course.name }}</h3>
-                      </div>
+                      @if (view() === 'list') {
+                        <div class="course-title-row">
+                          <h3 class="course-title">{{ course.name }}</h3>
+                        </div>
+                      }
                       <div class="course-divider" aria-hidden="true"></div>
                       <div class="course-tags">
                         @if (course.commission) {

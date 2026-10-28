@@ -104,7 +104,7 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards[2].querySelector('.course-period')?.textContent).toMatch(/2026/);
   });
 
-  it('places the color marker beside the title and keeps status badges in the card header', () => {
+  it('places the title and color marker beside the status badges in the card header', () => {
     const { el } = open(
       [
         course('a', 'Arquitectura de sistemas operativos', '2026-03-01', {
@@ -117,8 +117,7 @@ describe('RankingCoursePickerComponent', () => {
     const header = card.querySelector('.course-header')!;
 
     expect(header.querySelectorAll('.course-meta generic-badge')).toHaveLength(2);
-    expect(header.querySelector('.course-title')).toBeNull();
-    const titleRow = card.querySelector('.course-title-row')!;
+    const titleRow = header.querySelector('.course-title-row')!;
     expect(titleRow.querySelector('.color-mark')).not.toBeNull();
     expect(titleRow.querySelector('.course-title')?.textContent).toContain(
       'Arquitectura de sistemas operativos',

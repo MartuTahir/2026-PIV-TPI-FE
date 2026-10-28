@@ -66,7 +66,7 @@ describe('StudentCourseCardComponent', () => {
     expect(gridLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(gridLink?.querySelector('generic-insignia-icon[kind="trophy"]')).not.toBeNull();
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
 
     // List view
     fixture.componentRef.setInput('view', 'list');
@@ -76,7 +76,7 @@ describe('StudentCourseCardComponent', () => {
     expect(rowLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(rowLink?.querySelector('generic-insignia-icon[kind="trophy"]')).not.toBeNull();
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
