@@ -459,32 +459,46 @@
 
 /* ---------------------------------------------------------------------------------------- */
 
-/* Port on the right edge of each card in connect mode: 10 px dot, 24 px hit area. */
+/* Ports stay keyboard reachable and appear on hover or focus. */
 .handle {
+  z-index: 4;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  opacity: 0;
+  touch-action: none;
+}
+
+.node-handle {
   position: absolute;
   top: 50%;
   right: -12px;
-  z-index: 3;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
   transform: translateY(-50%);
-  cursor: crosshair;
-  touch-action: none;
-  pointer-events: auto;
 }
 
-.handle::after {
-  content: '';
+.handle:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.card-slot:hover .handle,
+.card-slot:focus-within .handle,
+.region-head:hover .handle,
+.region-head:focus-within .handle,
+.handle[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.connection-feedback {
   position: absolute;
-  inset: 7px;
-  border: 2px solid var(--tpi-primary);
-  border-radius: 50%;
+  z-index: 6;
+  max-width: 18rem;
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
   background: var(--tpi-surface);
-}
-
-.handle:hover::after {
-  background: var(--tpi-primary);
+  color: var(--tpi-text);
+  pointer-events: none;
 }
 
 .viewport.is-linking,

@@ -6,7 +6,6 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { LayoutResult } from '../../domain/map-layout/map-layout';
 import {
   LearningMapCanvasComponent,
-  type LearningMapConnection,
   type LearningMapNode,
   type LearningMapRelation,
   type LearningMapUnit,
@@ -415,30 +414,71 @@ describe('LearningMapCanvasComponent', () => {
     expect(announcement()).toBe('Relación cancelada');
   });
 
-  // Rule: after two clicks the quick type picker opens next to the target card, so the event
-  // carries the target's right-middle point in viewport pixels (learning-map-editor.md › Relate
-  // mode). jsdom has no layout: the camera stays at (0, 0, 1) and the viewport measures 0 × 0.
-  // Given «Introducción» picked,
-  // When the teacher presses «Entrega final»,
-  // Then `connect` carries the pair and the anchor at the target's right edge, vertically centred.
-  it('anchors the two-click connection next to the target card', () => {
-    const connections = collect(fixture.componentInstance.connect);
+  it('requests a prerequisite directly after picking two cards', () => {
+    const connections = collect(fixture.componentInstance.connectRequested);
     setInput('connectMode', true);
-    const target = layout().nodes.get('E')!;
-
     clickButton(card('A'));
     clickButton(card('E'));
-
-    expect(connections).toEqual<LearningMapConnection[]>([
-      {
-        from: 'A',
-        to: 'E',
-        x: target.x + target.width,
-        y: target.y + target.height / 2,
-        viewportWidth: 0,
-        viewportHeight: 0,
-      },
+    expect(connections).toEqual([
+      { sourceId: 'A', sourceKind: 'node', targetId: 'E', targetKind: 'node' },
     ]);
+  });
+
+  it('draws the ghost and requests a valid pointer connection without selecting a node', () => {
+    const requests = collect(fixture.componentInstance.connectRequested);
+    const selected = collect(fixture.componentInstance.selectNode);
+    const canvas = fixture.componentInstance as unknown as {
+      startRelationDrag(event: PointerEvent, endpoint: { id: string; kind: 'node' }): void;
+      onPointerMove(event: PointerEvent): void;
+      onPointerUp(event: PointerEvent): void;
+    };
+    const pointer = (x: number, y: number): PointerEvent =>
+      ({
+        button: 0,
+        pointerId: 1,
+        clientX: x,
+        clientY: y,
+        preventDefault: () => undefined,
+        stopPropagation: () => undefined,
+      }) as PointerEvent;
+    const source = layout().nodes.get('A')!;
+    const target = layout().nodes.get('E')!;
+    canvas.startRelationDrag(pointer(source.x, source.y), { id: 'A', kind: 'node' });
+    canvas.onPointerMove(pointer(target.x + 10, target.y + 10));
+    fixture.detectChanges();
+    expect(host().querySelector('.preview-link')).not.toBeNull();
+    expect(text(host().querySelector('.connection-feedback'))).toContain('Destino válido');
+    canvas.onPointerUp(pointer(target.x + 10, target.y + 10));
+    expect(requests).toEqual([
+      { sourceId: 'A', sourceKind: 'node', targetId: 'E', targetKind: 'node' },
+    ]);
+    expect(selected).toEqual([]);
+  });
+
+  it('supports keyboard port connections to section headers and validation feedback', () => {
+    const connections = collect(fixture.componentInstance.connectRequested);
+    setInput('validateConnection', () => ({ allowed: false, reason: 'Destino bloqueado' }));
+    const source = card('A').parentElement!.querySelector<HTMLButtonElement>('.node-handle')!;
+    const target = region('u3').querySelector<HTMLButtonElement>('.region-handle')!;
+    clickButton(source);
+    clickButton(target);
+    expect(connections).toEqual([]);
+    expect(announcement()).toBe('Destino bloqueado');
+    setInput('validateConnection', () => ({ allowed: true, reason: '' }));
+    clickButton(target);
+    expect(connections).toEqual([
+      { sourceId: 'A', sourceKind: 'node', targetId: 'u3', targetKind: 'section' },
+    ]);
+  });
+
+  it('requests creation inside a section with a selected prerequisite', () => {
+    const requests = collect(fixture.componentInstance.createRequested);
+    clickButton(card('A').parentElement!.querySelector<HTMLButtonElement>('.node-handle')!);
+    const create = Array.from(region('u4').querySelectorAll<HTMLButtonElement>('button')).find(
+      button => text(button) === 'Crear acá',
+    )!;
+    clickButton(create);
+    expect(requests).toEqual([{ sectionId: 'u4', prerequisiteId: 'A' }]);
   });
 
   // Rule: in «Relacionar» aria-pressed tells the picked source, not the selection, so a screen

@@ -36,6 +36,32 @@ import {
 } from '../../domain/map-layout/map-camera';
 import type { RegionAccent } from '../../domain/region-theme';
 
+/** Endpoint of a prerequisite connection on the map. */
+export interface LearningMapEndpoint {
+  readonly id: string;
+  readonly kind: 'node' | 'section';
+}
+
+/** Connection request from a prerequisite endpoint to its dependent endpoint. */
+export interface LearningMapConnectionRequest {
+  readonly sourceId: string;
+  readonly sourceKind: 'node' | 'section';
+  readonly targetId: string;
+  readonly targetKind: 'node' | 'section';
+}
+
+/** Creation request optionally scoped to a section and a prerequisite. */
+export interface LearningMapCreateRequest {
+  readonly sectionId?: string;
+  readonly prerequisiteId?: string;
+}
+
+/** Validation feedback; reason is a display-ready localized message. */
+export interface LearningMapConnectionValidation {
+  readonly allowed: boolean;
+  readonly reason: string;
+}
+
 /** A learning node drawn as a compact card inside its region. */
 export interface LearningMapNode {
   /** Node id: the key of its card in the layout, of relation ends and of `selectNode`. */
@@ -68,6 +94,8 @@ export interface LearningMapUnit {
   readonly accent: RegionAccent;
   /** Every node of the unit in display order; the region's view decides which ones get a card. */
   readonly nodes: readonly LearningMapNode[];
+  readonly parentId?: string | null;
+  readonly depth?: number;
 }
 
 /** One relation to draw. `requires` points from the prerequisite to the node that needs it. */
@@ -131,6 +159,11 @@ export interface LearningMapPendingLink {
 interface RelationDragState {
   /** Card whose handle started the drag. */
   readonly source: string;
+  readonly sourceKind: LearningMapEndpoint['kind'];
+  readonly startClient: { readonly x: number; readonly y: number };
+  readonly moved: boolean;
+  readonly targetKind: LearningMapEndpoint['kind'] | null;
+  readonly reason: string;
   /** Pointer in world coordinates (through the camera). */
   readonly pointer: { readonly x: number; readonly y: number };
   /** Shown card under the pointer, possibly the source itself; `null` over empty space. */
@@ -256,6 +289,13 @@ export class LearningMapCanvasComponent {
    * The page passes `isConnectable`; typing and validating happen after `connect`.
    */
   readonly canConnect = input<(from: string, to: string) => boolean>(() => true);
+  /** Validate a prerequisite connection; reason must be localized by the caller. */
+  readonly validateConnection = input<
+    (source: LearningMapEndpoint, target: LearningMapEndpoint) => LearningMapConnectionValidation
+  >(() => ({ allowed: true, reason: '' }));
+  readonly connectRequested = output<LearningMapConnectionRequest>();
+  readonly createRequested = output<LearningMapCreateRequest>();
+  protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
   /**
    * Relations waiting for confirmation, drawn dashed until saved: the pair being typed in the
    * picker and prerequisites that only exist in a rule draft.
@@ -272,9 +312,8 @@ export class LearningMapCanvasComponent {
   /** Id of the unit whose name the teacher pressed in a region header. */
   readonly selectUnit = output<string>();
   /**
-   * Source and target picked in connect mode, by drag or by two activations, with where to open
-   * the quick type picker. Never emitted for a drop on the source, on empty space or on a card
-   * `canConnect` refuses.
+   * Legacy connection event retained for input compatibility; new prerequisite gestures emit
+   * `connectRequested` instead and never open a relation-type picker.
    */
   readonly connect = output<LearningMapConnection>();
   /** «+ Agregar primer nodo» of an empty region, with that unit's id. */
@@ -401,6 +440,8 @@ export class LearningMapCanvasComponent {
     return this.engine.calculate({
       regions: this.units().map(unit => ({
         id: unit.id,
+        parentId: unit.parentId,
+        depth: unit.depth,
         nodeIds: unit.nodes.map(node => node.id),
         shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
         // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
@@ -739,7 +780,7 @@ export class LearningMapCanvasComponent {
 
   /**
    * A card's click, Enter or Space. Outside connect mode it selects the node. In connect mode the
-   * first activation picks the source and the second emits `connect`; activating the source again
+   * first activation picks the source and the second requests a prerequisite; activating it again
    * cancels instead.
    */
   protected activate(node: LearningMapNode): void {
@@ -758,20 +799,19 @@ export class LearningMapCanvasComponent {
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
-    // Keyboard and clicks: the picker opens next to the target card.
-    const target = this.layout().nodes.get(node.id);
-    const camera = this.camera();
-    this.emitConnect(
-      from,
-      node.id,
-      target ? (target.x + target.width) * camera.zoom + camera.x : 0,
-      target ? (target.y + target.height / 2) * camera.zoom + camera.y : 0,
-    );
+    const source: LearningMapEndpoint = { id: from, kind: 'node' };
+    const target: LearningMapEndpoint = { id: node.id, kind: 'node' };
+    const status = this.connectionStatus(source, target);
+    if (!status.allowed) {
+      this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+      return;
+    }
+    this.emitConnectionRequest(source, target);
+    this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Relation drag (connect mode): a temporary, separate interaction on top of the map. It only
-  // produces source + target; the page types it, and once saved the normal pipeline draws it.
+  // Relation drag: temporary interaction that emits a prerequisite request without persisting it.
   // ---------------------------------------------------------------------------------------------
 
   /**
@@ -805,76 +845,170 @@ export class LearningMapCanvasComponent {
     return null;
   }
 
-  /** Card state while a relation is dragged: source, valid or invalid target, or nothing. */
+  /** Validates identity locally before consulting the caller. */
+  private connectionStatus(
+    source: LearningMapEndpoint,
+    target: LearningMapEndpoint,
+  ): LearningMapConnectionValidation {
+    if (source.id === target.id && source.kind === target.kind) {
+      return { allowed: false, reason: this.i18n.t('graphEditor.connect.sameEndpoint') };
+    }
+    return this.validateConnection()(source, target);
+  }
+
+  /** Find the deepest containing section; only the header is a connection endpoint. */
+  private sectionAt(point: { x: number; y: number }): { id: string; header: boolean } | null {
+    const candidates = [...this.layout().regions.entries()]
+      .filter(
+        ([, box]) =>
+          point.x >= box.x &&
+          point.x <= box.x + box.width &&
+          point.y >= box.y &&
+          point.y <= box.y + box.height,
+      )
+      .sort((a, b) => (b[1].depth ?? 0) - (a[1].depth ?? 0));
+    const found = candidates[0];
+    return found
+      ? { id: found[0], header: point.y <= found[1].y + MAP_METRICS.regionHeader }
+      : null;
+  }
+
   protected dropState(nodeId: string): 'source' | 'valid' | 'invalid' | null {
     const drag = this.relationDrag();
     if (!drag) return null;
-    if (nodeId === drag.source) return 'source';
-    return this.canConnect()(drag.source, nodeId) ? 'valid' : 'invalid';
+    if (nodeId === drag.source && drag.sourceKind === 'node') return 'source';
+    return this.connectionStatus(
+      { id: drag.source, kind: drag.sourceKind },
+      { id: nodeId, kind: 'node' },
+    ).allowed
+      ? 'valid'
+      : 'invalid';
   }
 
-  /**
-   * `pointerdown` on a card's handle in connect mode (primary button only): starts a relation drag
-   * from that card and the auto-pan loop. The pointer is captured on the viewport, so moves and the
-   * release keep arriving there after the pointer leaves the card.
-   */
-  protected startRelationDrag(event: PointerEvent, node: LearningMapNode): void {
-    if (event.button !== 0 || !this.connectMode()) return;
+  /** A port click provides a keyboard and single-pointer alternative to dragging. */
+  protected activatePort(endpoint: LearningMapEndpoint): void {
+    const source = this.keyboardSource();
+    if (!source) {
+      this.keyboardSource.set(endpoint);
+      this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+      return;
+    }
+    const status = this.connectionStatus(source, endpoint);
+    if (!status.allowed) {
+      this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+      return;
+    }
+    this.keyboardSource.set(null);
+    this.emitConnectionRequest(source, endpoint);
+    this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+  }
+
+  protected createFromKeyboard(sectionId?: string): void {
+    const source = this.keyboardSource();
+    if (!source) return;
+    this.keyboardSource.set(null);
+    this.createRequested.emit({ ...(sectionId ? { sectionId } : {}), prerequisiteId: source.id });
+    this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
+  }
+
+  private emitConnectionRequest(source: LearningMapEndpoint, target: LearningMapEndpoint): void {
+    this.connectRequested.emit({
+      sourceId: source.id,
+      sourceKind: source.kind,
+      targetId: target.id,
+      targetKind: target.kind,
+    });
+  }
+
+  protected startRelationDrag(event: PointerEvent, endpoint: LearningMapEndpoint): void {
+    if (event.button !== 0) return;
     event.preventDefault();
-    // The viewport's own pointerdown would otherwise start a pan under the drag.
     event.stopPropagation();
-    // A drag replaces a source picked by click; both gestures never mix.
     this.connectFrom.set(null);
     this.lastClient = { x: event.clientX, y: event.clientY };
     this.relationDrag.set({
-      source: node.id,
+      source: endpoint.id,
+      sourceKind: endpoint.kind,
+      startClient: { x: event.clientX, y: event.clientY },
+      moved: false,
+      targetKind: null,
+      reason: '',
       pointer: this.toWorld(event.clientX, event.clientY),
       target: null,
       valid: false,
       pointerId: event.pointerId,
     });
     this.viewport().nativeElement.setPointerCapture?.(event.pointerId);
-    this.announcement.set(this.i18n.t('graphEditor.canvas.dragStarted', { name: node.name }));
+    this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
     this.scheduleAutoPan();
   }
 
-  /**
-   * Moves the preview's end to a client point and hit-tests the card under it in world
-   * coordinates. Runs on pointer moves, auto-pan frames and wheel zooms during the drag; `valid`
-   * needs a card other than the source that `canConnect` accepts.
-   */
   private updateRelationDrag(clientX: number, clientY: number): void {
     const drag = this.relationDrag();
     if (!drag) return;
     this.lastClient = { x: clientX, y: clientY };
     const pointer = this.toWorld(clientX, clientY);
-    const target = this.nodeAt(pointer);
-    const valid =
-      target !== null && target !== drag.source && this.canConnect()(drag.source, target);
-    this.relationDrag.set({ ...drag, pointer, target, valid });
+    const moved =
+      drag.moved || Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) >= 4;
+    if (moved && !drag.moved) this.keyboardSource.set(null);
+    const node = this.nodeAt(pointer);
+    const section = node ? null : this.sectionAt(pointer);
+    const target = node ?? (section?.header ? section.id : null);
+    const targetKind = node ? 'node' : section?.header ? 'section' : null;
+    const status =
+      target && targetKind
+        ? this.connectionStatus(
+            { id: drag.source, kind: drag.sourceKind },
+            { id: target, kind: targetKind },
+          )
+        : { allowed: false, reason: '' };
+    if (target !== drag.target || targetKind !== drag.targetKind || status.reason !== drag.reason) {
+      this.announcement.set(
+        target
+          ? status.allowed
+            ? this.i18n.t('graphEditor.connect.valid')
+            : status.reason || this.i18n.t('graphEditor.connect.invalid')
+          : '',
+      );
+    }
+    this.relationDrag.set({
+      ...drag,
+      moved:
+        drag.moved || Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) >= 4,
+      pointer,
+      target,
+      targetKind,
+      valid: status.allowed,
+      reason: status.reason,
+    });
   }
 
-  /**
-   * Release of the dragging pointer. A drop on a valid card emits `connect` anchored at the drop
-   * point; a drop on empty space, on the source or on a refused card only announces the
-   * cancellation.
-   */
   private finishRelationDrag(): void {
     const drag = this.relationDrag();
     this.stopRelationDrag();
     if (!drag) return;
-    if (!drag.target || !drag.valid) {
-      this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
+    if (!drag.moved) {
+      this.activatePort({ id: drag.source, kind: drag.sourceKind });
       return;
     }
-    // The picker opens where the pointer was released, in viewport pixels.
-    const rect = this.viewport().nativeElement.getBoundingClientRect();
-    this.emitConnect(
-      drag.source,
-      drag.target,
-      this.lastClient.x - rect.left,
-      this.lastClient.y - rect.top,
-    );
+    if (drag.target && drag.targetKind) {
+      if (drag.valid) {
+        this.emitConnectionRequest(
+          { id: drag.source, kind: drag.sourceKind },
+          { id: drag.target, kind: drag.targetKind },
+        );
+        this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+      } else {
+        this.announcement.set(drag.reason || this.i18n.t('graphEditor.connect.invalid'));
+      }
+      return;
+    }
+    const section = this.sectionAt(drag.pointer);
+    this.createRequested.emit({
+      ...(section ? { sectionId: section.id } : {}),
+      prerequisiteId: drag.source,
+    });
+    this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
   }
 
   /** Abandons the drag without emitting (Escape, a cancelled pointer) and announces it. */
@@ -901,12 +1035,6 @@ export class LearningMapCanvasComponent {
   private cancelAutoPan(): void {
     if (this.autoPanFrame !== null) cancelAnimationFrame(this.autoPanFrame);
     this.autoPanFrame = null;
-  }
-
-  /** Emits `connect` with the picker anchor and the viewport size the page clamps it to. */
-  private emitConnect(from: string, to: string, x: number, y: number): void {
-    const size = this.viewportSize();
-    this.connect.emit({ from, to, x, y, viewportWidth: size.width, viewportHeight: size.height });
   }
 
   /**
@@ -950,12 +1078,28 @@ export class LearningMapCanvasComponent {
   protected readonly previewPath = computed(() => {
     const drag = this.relationDrag();
     if (!drag) return null;
-    const source = this.layout().nodes.get(drag.source);
+    const source =
+      drag.sourceKind === 'node'
+        ? this.layout().nodes.get(drag.source)
+        : this.layout().regions.get(drag.source);
     if (!source) return null;
-    const start = { x: source.x + source.width, y: source.y + source.height / 2 };
-    const target = drag.valid && drag.target ? this.layout().nodes.get(drag.target) : undefined;
+    const start = {
+      x: source.x + source.width,
+      y: source.y + (drag.sourceKind === 'section' ? MAP_METRICS.regionHeader : source.height) / 2,
+    };
+    const target =
+      drag.valid && drag.target
+        ? drag.targetKind === 'section'
+          ? this.layout().regions.get(drag.target)
+          : this.layout().nodes.get(drag.target)
+        : undefined;
     const end = target
-      ? { x: target.x - ARROW_GAP, y: target.y + target.height / 2 }
+      ? {
+          x: target.x - ARROW_GAP,
+          y:
+            target.y +
+            (drag.targetKind === 'section' ? MAP_METRICS.regionHeader : target.height) / 2,
+        }
       : drag.pointer;
     const middle = (start.x + end.x) / 2;
     return `M ${start.x} ${start.y} C ${middle} ${start.y}, ${middle} ${end.y}, ${end.x} ${end.y}`;
@@ -1112,6 +1256,7 @@ export class LearningMapCanvasComponent {
    */
   protected onPointerMove(event: PointerEvent): void {
     if (this.relationDrag()) {
+      if (this.relationDrag()?.pointerId !== event.pointerId) return;
       this.updateRelationDrag(event.clientX, event.clientY);
       return;
     }
@@ -1126,6 +1271,7 @@ export class LearningMapCanvasComponent {
   /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
     if (this.relationDrag()?.pointerId === event.pointerId) {
+      this.updateRelationDrag(event.clientX, event.clientY);
       this.finishRelationDrag();
       return;
     }
@@ -1178,6 +1324,12 @@ export class LearningMapCanvasComponent {
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
       this.cancelRelationDrag();
+      return;
+    }
+    if (event.key === 'Escape' && this.keyboardSource()) {
+      event.preventDefault();
+      this.keyboardSource.set(null);
+      this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
     if (event.key === 'Escape' && this.connectFrom()) {

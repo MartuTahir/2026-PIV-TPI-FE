@@ -31959,6 +31959,18 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "connect": {
+      "nodePort": "Conectar desde o hacia {{ name }}",
+      "sectionPort": "Conectar desde o hacia la sección {{ name }}",
+      "pickTarget": "Elegí un destino para el requisito; Escape cancela.",
+      "sameEndpoint": "Un elemento no puede depender de sí mismo.",
+      "valid": "Destino válido",
+      "invalid": "No se puede conectar con este destino.",
+      "requested": "Conexión solicitada.",
+      "create": "Crear nodo con este requisito",
+      "createHere": "Crear acá",
+      "createRequested": "Creación de nodo solicitada."
+    },
     "title": "Mapa de aprendizaje",
     "subtitle": "Elegí un nodo para ver y editar su regla de desbloqueo. Las flechas muestran las reglas guardadas.",
     "loading": "Cargando el mapa de aprendizaje…",

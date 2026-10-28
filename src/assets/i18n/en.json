@@ -31959,6 +31959,18 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "connect": {
+      "nodePort": "Connect from or to {{ name }}",
+      "sectionPort": "Connect from or to section {{ name }}",
+      "pickTarget": "Choose a destination for the prerequisite; Escape cancels.",
+      "sameEndpoint": "An item cannot depend on itself.",
+      "valid": "Valid destination",
+      "invalid": "Cannot connect to this destination.",
+      "requested": "Connection requested.",
+      "create": "Create node with this prerequisite",
+      "createHere": "Create here",
+      "createRequested": "Node creation requested."
+    },
     "title": "Learning map",
     "subtitle": "Choose a node to see and edit its unlock rule. The arrows show the saved rules.",
     "loading": "Loading the learning map…",

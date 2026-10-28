@@ -11,6 +11,11 @@
     >
       −
     </button>
+    @if (keyboardSource()) {
+      <button type="button" genericButton variant="quiet" size="sm" (click)="createFromKeyboard()">
+        {{ 'graphEditor.connect.create' | t }}
+      </button>
+    }
     <span class="zoom-value" aria-live="polite">{{ zoomPercent() }}%</span>
     <button
       type="button"
@@ -108,6 +113,33 @@
                 {{ 'graphEditor.canvas.summarise' | t }}
               </button>
             }
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="handle region-handle"
+              data-handle
+              [attr.aria-label]="'graphEditor.connect.sectionPort' | t: { name: unit.name }"
+              [attr.aria-pressed]="
+                keyboardSource()?.id === unit.id && keyboardSource()?.kind === 'section'
+              "
+              (pointerdown)="startRelationDrag($event, { id: unit.id, kind: 'section' })"
+              (click)="activatePort({ id: unit.id, kind: 'section' })"
+            >
+              <span aria-hidden="true">→</span>
+            </button>
+            @if (keyboardSource()) {
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                (click)="createFromKeyboard(unit.id)"
+              >
+                {{ 'graphEditor.connect.createHere' | t }}
+              </button>
+            }
             <span class="region-count">
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
             </span>
@@ -193,16 +225,22 @@
                       {{ cardDescription(node) }}
                     </span>
                   </button>
-                  @if (connectMode()) {
-                    <!-- Pointer handle to drag a new relation; keyboard users pick two cards instead. -->
-                    <span
-                      class="handle"
-                      data-handle
-                      aria-hidden="true"
-                      [attr.title]="'graphEditor.canvas.handle' | t"
-                      (pointerdown)="startRelationDrag($event, node)"
-                    ></span>
-                  }
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    class="handle node-handle"
+                    data-handle
+                    [attr.aria-label]="'graphEditor.connect.nodePort' | t: { name: node.name }"
+                    [attr.aria-pressed]="
+                      keyboardSource()?.id === node.id && keyboardSource()?.kind === 'node'
+                    "
+                    (pointerdown)="startRelationDrag($event, { id: node.id, kind: 'node' })"
+                    (click)="activatePort({ id: node.id, kind: 'node' })"
+                  >
+                    <span aria-hidden="true">→</span>
+                  </button>
                 </li>
               }
             </ul>
@@ -273,6 +311,22 @@
         }
       </svg>
 
+      @if (relationDrag(); as drag) {
+        @if (drag.target) {
+          <span
+            class="connection-feedback"
+            [style.left.px]="drag.pointer.x + 12"
+            [style.top.px]="drag.pointer.y + 12"
+          >
+            <span aria-hidden="true">{{ drag.valid ? '✓' : '×' }}</span>
+            {{
+              drag.valid
+                ? ('graphEditor.connect.valid' | t)
+                : drag.reason || ('graphEditor.connect.invalid' | t)
+            }}
+          </span>
+        }
+      }
       @for (item of drawn(); track item.relation.key) {
         @if (item.showLabel) {
           <span

@@ -31133,6 +31133,18 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "connect": {
+      "nodePort": "Conectar de ou para {{ name }}",
+      "sectionPort": "Conectar de ou para a seção {{ name }}",
+      "pickTarget": "Escolha um destino para o pré-requisito; Escape cancela.",
+      "sameEndpoint": "Um item não pode depender de si mesmo.",
+      "valid": "Destino válido",
+      "invalid": "Não é possível conectar a este destino.",
+      "requested": "Conexão solicitada.",
+      "create": "Criar nó com este pré-requisito",
+      "createHere": "Criar aqui",
+      "createRequested": "Criação de nó solicitada."
+    },
     "title": "Mapa de aprendizagem",
     "subtitle": "Escolha um nó para ver e editar sua regra de desbloqueio. As setas mostram as regras salvas.",
     "loading": "Carregando o mapa de aprendizagem…",
