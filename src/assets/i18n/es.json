@@ -13986,6 +13986,9 @@
       "searchPlaceholder": "Buscar materia...",
       "emptyTitle": "Sin materias",
       "emptyDescription": "No se encontraron materias con el criterio ingresado.",
+      "emptyFilteredTitle": "No encontramos esa materia",
+      "emptyFilteredDescription": "Probá con otro nombre o limpiá la búsqueda para volver a ver tus materias.",
+      "clearSearch": "Limpiar búsqueda",
       "cardMode": {
         "label": "Abrir cursos en Modo Aventura",
         "hint": "El Modo Aventura abre el mapa 3D interactivo; desactivado muestra el temario directo."

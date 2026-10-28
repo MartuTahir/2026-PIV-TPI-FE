@@ -362,6 +362,20 @@ describe('AttendanceHistoryPageComponent', () => {
     expect(studentNames()).toEqual([]);
   });
 
+  it('offers to clear the search when the matrix is filtered to no students', () => {
+    searchFor('zzz');
+    const clearButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button button'),
+    ).find(button => button.textContent?.includes('Borrar'));
+
+    expect(clearButton).toBeDefined();
+
+    clearButton?.click();
+    fixture.detectChanges();
+
+    expect(studentNames()).toEqual(['Ana Lopez', 'Bruno Diaz']);
+  });
+
   it('sorts the students alphabetically from the header of the name column', () => {
     const header = (): HTMLElement =>
       Array.from(

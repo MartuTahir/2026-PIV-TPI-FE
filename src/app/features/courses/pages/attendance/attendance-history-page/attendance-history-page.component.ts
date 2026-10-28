@@ -241,7 +241,15 @@ interface SelectedCell {
               <generic-empty-state
                 [title]="'courses.attendance.history.matrix.search.emptyTitle' | t"
                 [description]="'courses.attendance.history.matrix.search.emptyBody' | t"
-              />
+              >
+                @if (hasQuery()) {
+                  <div action>
+                    <generic-button variant="ghost" size="sm" (click)="clearQuery()">
+                      {{ 'courses.attendance.history.matrix.search.clear' | t }}
+                    </generic-button>
+                  </div>
+                }
+              </generic-empty-state>
             } @else {
               <!-- The table is drawn again when the alerts open or close: its layout breaks otherwise. -->
               @for (opened of [showFlagged()]; track opened) {
@@ -696,6 +704,7 @@ export class AttendanceHistoryPageComponent {
 
   /** What the professor typed to find a student. */
   protected readonly query = signal('');
+  protected readonly hasQuery = computed(() => plainText(this.query()).length > 0);
 
   /** Direction the professor sorted the names in; unsorted keeps the order of the roster. */
   private readonly sortDirection = signal<'asc' | 'desc' | undefined>('asc');
@@ -714,6 +723,10 @@ export class AttendanceHistoryPageComponent {
         this.nameOf(first).localeCompare(this.nameOf(second), 'es', { sensitivity: 'base' }) * sign,
     );
   });
+
+  protected clearQuery(): void {
+    this.query.set('');
+  }
 
   protected readonly matrixRows = computed(() =>
     this.visibleStudents().map(student => {

@@ -11,6 +11,7 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericButton,
   GenericEmptyState,
   GenericSearchField,
   GenericSegmented,
@@ -48,6 +49,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   selector: 'app-student-courses',
   standalone: true,
   imports: [
+    GenericButton,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
@@ -104,9 +106,24 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
 
     @if (visible().length === 0) {
       <generic-empty-state
-        [title]="'courses.student.emptyTitle' | t"
-        [description]="'courses.student.emptyDescription' | t"
-      />
+        [title]="
+          (hasSearch() ? 'courses.student.emptyFilteredTitle' : 'courses.student.emptyTitle') | t
+        "
+        [description]="
+          (hasSearch()
+            ? 'courses.student.emptyFilteredDescription'
+            : 'courses.student.emptyDescription'
+          ) | t
+        "
+      >
+        @if (hasSearch()) {
+          <div action>
+            <generic-button variant="ghost" size="sm" (click)="clearSearch()">
+              {{ 'courses.student.clearSearch' | t }}
+            </generic-button>
+          </div>
+        }
+      </generic-empty-state>
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
         @for (course of visible(); track course.id) {
@@ -229,6 +246,8 @@ export class StudentCoursesComponent {
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
 
+  readonly hasSearch = computed(() => this.search().trim().length > 0);
+
   readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -285,5 +304,9 @@ export class StudentCoursesComponent {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
     }
+  }
+
+  clearSearch(): void {
+    this.search.set('');
   }
 }

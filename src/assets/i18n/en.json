@@ -13986,6 +13986,9 @@
       "searchPlaceholder": "Search subject...",
       "emptyTitle": "No subjects",
       "emptyDescription": "No subjects match your search.",
+      "emptyFilteredTitle": "We couldn't find that subject",
+      "emptyFilteredDescription": "Try another name or clear the search to see your subjects again.",
+      "clearSearch": "Clear search",
       "cardMode": {
         "label": "Open courses in Adventure Mode",
         "hint": "Adventure Mode opens the interactive 3D map; turned off shows the syllabus."

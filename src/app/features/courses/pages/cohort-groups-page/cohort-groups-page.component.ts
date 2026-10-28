@@ -127,7 +127,7 @@ const DELETE_GROUP_ACTION = 'delete';
       </app-course-tab-header>
 
       @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
+        <generic-callout tone="success" [title]="'courses.general.savedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
@@ -147,7 +147,7 @@ const DELETE_GROUP_ACTION = 'delete';
         </div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
-          role="status"
+          role="alert"
           [title]="'courses.groups.loadErrorTitle' | t"
           [description]="'courses.groups.loadErrorBody' | t"
         >
@@ -194,7 +194,7 @@ const DELETE_GROUP_ACTION = 'delete';
               } @else if (studentsResource.error()) {
                 <generic-empty-state
                   class="workspace-state"
-                  role="status"
+                  role="alert"
                   [title]="'courses.groups.studentsErrorTitle' | t"
                   [description]="'courses.groups.studentsErrorBody' | t"
                 >

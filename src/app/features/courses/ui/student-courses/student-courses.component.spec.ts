@@ -106,6 +106,21 @@ describe('StudentCoursesComponent', () => {
     expect(visibleCount()).toBe(1);
   });
 
+  it('explains a filtered empty state and clears the search', () => {
+    fixture.componentInstance.search.set('zzz');
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No encontramos esa materia');
+    const clearButton = element().querySelector('generic-button');
+    expect(clearButton?.textContent).toContain('Limpiar búsqueda');
+
+    fixture.componentInstance.clearSearch();
+    fixture.detectChanges();
+
+    expect(visibleCount()).toBe(2);
+    expect(element().textContent).not.toContain('No encontramos esa materia');
+  });
+
   it('switches between grid and list layouts', () => {
     expect(element().querySelector('.courses-grid')).not.toBeNull();
 
