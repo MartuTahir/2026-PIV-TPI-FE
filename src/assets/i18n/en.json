@@ -26881,7 +26881,10 @@
   "integrity": {
     "title": "Integrity review",
     "quietQuestions": "Nothing recorded to review: {{ questions }}.",
-    "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
+    "help": {
+      "title": "Integrity review",
+      "step1": "Review attempts with open alerts. The student name is shown only in this review."
+    },
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
     "challengeFilter": "Challenge",

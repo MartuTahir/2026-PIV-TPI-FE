@@ -17,7 +17,9 @@ import {
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import {
   IntegrityReviewRow,
   IntegrityReviewTableComponent,
@@ -61,6 +63,7 @@ const savedViewMode = (): ViewMode => {
   selector: 'app-integrity-review-page',
   standalone: true,
   imports: [
+    HelpHintComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
@@ -85,10 +88,11 @@ const savedViewMode = (): ViewMode => {
       <!-- The same header as the correction list: the page title, the way back and the view on one line. -->
       <app-page
         [title]="'integrity.title' | t"
-        [subtitle]="'integrity.subtitle' | t"
         backLink="/challenges"
         [backLabel]="'navbar.items.challenges' | t"
       >
+        <!-- What the queue is, behind the "i" beside the title, as in the correction list. -->
+        <app-help-hint titleAside [topic]="helpTopic" />
         <generic-view-toggle
           actions
           size="control"
@@ -336,6 +340,7 @@ const savedViewMode = (): ViewMode => {
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
   protected readonly frameHeight = windowFitHeight();

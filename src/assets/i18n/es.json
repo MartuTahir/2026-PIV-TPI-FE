@@ -26881,7 +26881,10 @@
   "integrity": {
     "title": "Revisión de integridad",
     "quietQuestions": "Sin nada registrado para revisar: {{ questions }}.",
-    "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
+    "help": {
+      "title": "Revisión de integridad",
+      "step1": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión."
+    },
     "detailTitle": "{{ attempt }} · revisión de integridad",
     "detailTitleShort": "Detalle de integridad",
     "challengeFilter": "Desafío",
