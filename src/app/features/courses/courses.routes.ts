@@ -452,47 +452,55 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
+        // NAV-22: the gradebook, the corrections and the appeals, as tabs of one section.
         loadComponent: () =>
-          import('./pages/cohort-grades-page/cohort-grades-page.component').then(
-            m => m.CohortGradesPageComponent,
+          import('./pages/cohort-grades-layout-page/cohort-grades-layout-page.component').then(
+            m => m.CohortGradesLayoutPageComponent,
           ),
-        data: {
-          title: 'courses.routes.grades.title',
-          description: 'courses.routes.grades.description',
-        },
-      },
-      {
-        // TEMPORARY, while the challenges screen is retired: the professor's manual correction
-        // queue, reached from the gradebook and kept inside the course shell.
-        path: 'grades/corrections',
-        title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('correctAttempts')],
-        canActivate: [cohortProfessorGuard],
-        loadComponent: () =>
-          import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
-            m => m.ManualCorrectionPageComponent,
-          ),
-        data: {
-          showTheoryNav: false,
-          title: 'courses.routes.gradesCorrections.title',
-          description: 'courses.routes.gradesCorrections.description',
-        },
-      },
-      {
-        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
-        // the only route to them: the professor reaches theory from the course, not /challenges.
-        path: 'grades/appeals',
-        title: titleOf('courses.routes.gradesAppeals.title'),
-        canMatch: [permissionGuard('correctAttempts')],
-        canActivate: [cohortProfessorGuard],
-        loadComponent: () =>
-          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
-            m => m.AppealQueuePageComponent,
-          ),
-        data: {
-          title: 'courses.routes.gradesAppeals.title',
-          description: 'courses.routes.gradesAppeals.description',
-        },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/cohort-grades-page/cohort-grades-page.component').then(
+                m => m.CohortGradesPageComponent,
+              ),
+            data: {
+              title: 'courses.routes.grades.title',
+              description: 'courses.routes.grades.description',
+            },
+          },
+          {
+            // TEMPORARY, while the challenges screen is retired: the professor's manual correction
+            // queue, reached from the gradebook and kept inside the course shell.
+            path: 'corrections',
+            title: titleOf('courses.routes.gradesCorrections.title'),
+            canMatch: [permissionGuard('correctAttempts')],
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
+                m => m.ManualCorrectionPageComponent,
+              ),
+            data: {
+              showTheoryNav: false,
+              title: 'courses.routes.gradesCorrections.title',
+              description: 'courses.routes.gradesCorrections.description',
+            },
+          },
+          {
+            // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+            // the only route to them: the professor reaches theory from the course, not /challenges.
+            path: 'appeals',
+            title: titleOf('courses.routes.gradesAppeals.title'),
+            canMatch: [permissionGuard('correctAttempts')],
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+                m => m.AppealQueuePageComponent,
+              ),
+            data: {
+              title: 'courses.routes.gradesAppeals.title',
+              description: 'courses.routes.gradesAppeals.description',
+            },
+          },
+        ],
       },
       {
         // HU111: the professor's question bank of this course, with its editor, inside the course shell.
