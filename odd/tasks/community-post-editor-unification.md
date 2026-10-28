@@ -87,17 +87,17 @@ arguments: [ 'post-1', +0, 1 ]` (19 failed); GREEN `Tests 56 passed (56)`.
 defined` (2 failed, 2 passed). RED guard spec (routes file reverted): `NG04002: Cannot match any routes. URL Segment:
 'courses/cohort-1/community/posts/post-1/edit'`. GREEN: routes + guard specs `Tests 10 passed (10)`.
 - T5 (delegated writer 2). RED (new specs before touching the page): `AssertionError: expected "navigate" to be called with
-  arguments: [ [ '/courses', 'c-100', …(4) ] ]` and `AssertionError: expected <generic-input …(4)>…(1)</generic-input> to be null`
+arguments: [ [ '/courses', 'c-100', …(4) ] ]` and `AssertionError: expected <generic-input …(4)>…(1)</generic-input> to be null`
   (2 failed, 173 passed). GREEN: thread spec `Tests 168 passed (168)` after deleting the post-only inline-edit specs and the two
   post/answer cross-warning specs. The inline post form, its signals, `startEditPost`/`submitEditPost`/etc. are gone; `Edit` in
   the menu navigates to `['/courses', cohortId, 'community', 'posts', postId, 'edit']`. `restorePostFocus` stays (moderation
   cancel uses it) without the removed trigger fallback; `.inline-edit-form`, `.summary-list`, `.edit-actions-row` CSS stays
   because answer editing shares it (no post-only CSS existed). i18n: removed `community.thread.edit.{titleLabel,titleHint,
-  tagsLabel,tagsHint}` and `errors.{titleRequired,titleLength,tagsCount}` (es+en; `git grep` found no use outside the spec fake
+tagsLabel,tagsHint}` and `errors.{titleRequired,titleLength,tagsCount}` (es+en; `git grep` found no use outside the spec fake
   dictionary, cleaned too). Kept `contentLabel/contentRequired/contentLength/reasonLabel/reasonHint/save/saving/cancel/
-  summary.title/successPost`: answer edit or the editor still use them.
+summary.title/successPost`: answer edit or the editor still use them.
 - T6 (delegated writer 2). RED (stub `removePost` doing nothing): feed `AssertionError: expected [ 'p1', 'p2' ] to deeply equal
-  [ 'p2' ]`; discovery `AssertionError: expected [ 'a', 'b' ] to deeply equal [ 'a' ]` (the unknown-id specs pass on the stub by
+[ 'p2' ]`; discovery `AssertionError: expected [ 'a', 'b' ] to deeply equal [ 'a' ]` (the unknown-id specs pass on the stub by
   design: no-op). GREEN: `Tests 30 passed (30)` for both store specs. `removePost` in the feed store filters `items` and
   decrements `total` only when the id is in the page; the discovery store filters both sections.
 - T7 (delegated writer 2). RED helpers (stubs): `AssertionError: expected '' to be 'community.thread.errors.locked'` and
