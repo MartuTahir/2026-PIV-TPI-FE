@@ -166,6 +166,22 @@ describe('LlmProviderCardComponent', () => {
       ]);
     });
 
+    it('aReadOnlyViewerCanOnlySeeTheDetail', () => {
+      render({ ...GROQ_CARD, funds: FUNDS }, { editable: false, fundsEditable: false });
+
+      expect(fixture.componentInstance.menuItems().map(item => item.id)).toEqual(['detail']);
+    });
+
+    it('aReadOnlyViewerWhoMayLoadFundsKeepsTheBalanceEntries', () => {
+      render({ ...GROQ_CARD, funds: FUNDS }, { editable: false });
+
+      expect(fixture.componentInstance.menuItems().map(item => item.id)).toEqual([
+        'detail',
+        'topUp',
+        'correctFunds',
+      ]);
+    });
+
     it('blocksRotationWhileTheVaultIsDown', () => {
       render(GROQ_CARD, { vaultDown: true });
 

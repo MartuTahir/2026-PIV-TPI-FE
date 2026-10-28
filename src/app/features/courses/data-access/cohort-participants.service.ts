@@ -8,10 +8,8 @@ import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   AssignParticipantGroupRequest,
   ChangeParticipantRoleRequest,
-  ChangeParticipantStatusRequest,
   COHORT_PARTICIPANT_GROUP_ENDPOINT,
   COHORT_PARTICIPANT_ROLE_ENDPOINT,
-  COHORT_PARTICIPANT_STATUS_ENDPOINT,
   COHORT_PARTICIPANTS_ENDPOINT,
   COHORT_PROFESSOR_ENDPOINT,
   CohortParticipant,
@@ -138,29 +136,5 @@ export class CohortParticipantsService {
     ).replace('{participantId}', encodeURIComponent(participantId));
 
     return this.httpService.put<CohortParticipant>(endpoint, payload);
-  }
-
-  /**
-   * Updates a participant's status (e.g. 'INACTIVE' for baja, 'ACTIVE' for alta).
-   * Calls `PATCH /course/course-cohorts/{cohortId}/participants/{participantId}/status`.
-   */
-  changeParticipantStatus(
-    cohortId: string,
-    participantId: string,
-    payload: ChangeParticipantStatusRequest,
-  ): Observable<CohortParticipant> {
-    if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador del curso.'));
-    }
-    if (!participantId) {
-      return throwError(() => new Error('Falta el identificador del participante.'));
-    }
-
-    const endpoint = COHORT_PARTICIPANT_STATUS_ENDPOINT.replace(
-      '{cohortId}',
-      encodeURIComponent(cohortId),
-    ).replace('{participantId}', encodeURIComponent(participantId));
-
-    return this.httpService.patch<CohortParticipant>(endpoint, payload);
   }
 }

@@ -83,4 +83,30 @@ describe('OrganizationBrandComponent', () => {
 
     expect(logo()?.getAttribute('src')).toBe(next);
   });
+
+  it('shows an organization name alongside its logo', () => {
+    const systemLogo = 'data:image/png;base64,AAAA';
+    const organizationLogo = 'data:image/png;base64,BBBB';
+    settings.settings.set({ ...settings.settings(), organizationLogo: systemLogo });
+    fixture.componentRef.setInput('customBrand', true);
+    fixture.componentRef.setInput('organizationName', 'Facultad de Ingeniería');
+    fixture.componentRef.setInput('organizationLogoUrl', organizationLogo);
+    fixture.detectChanges();
+
+    expect(logo()?.getAttribute('src')).toBe(organizationLogo);
+    expect(host().textContent).toContain('Facultad de Ingeniería');
+    expect(host().querySelector('a.brand-link')?.getAttribute('aria-label')).toBe(
+      'Facultad de Ingeniería',
+    );
+  });
+
+  it('shows the organization name when no organization logo is configured', () => {
+    fixture.componentRef.setInput('customBrand', true);
+    fixture.componentRef.setInput('organizationName', 'Facultad de Ingeniería');
+    fixture.componentRef.setInput('organizationLogoUrl', null);
+    fixture.detectChanges();
+
+    expect(logo()).toBeNull();
+    expect(host().textContent).toContain('Facultad de Ingeniería');
+  });
 });
