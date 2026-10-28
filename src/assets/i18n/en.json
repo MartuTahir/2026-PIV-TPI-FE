@@ -1343,7 +1343,8 @@
         "atLeast": "To pass: {{ value }} or more"
       },
       "gateFlag": "{{ name }} below the minimum",
-      "barTotal": "Total {{ value }} of 100"
+      "barTotal": "Total {{ value }} of 100",
+      "xpBoostMarketLink": "Get more in the marketplace"
     }
   },
   "challengeForm": {

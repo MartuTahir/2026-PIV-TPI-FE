@@ -1343,7 +1343,8 @@
         "atLeast": "Para aprovar: {{ value }} ou mais"
       },
       "gateFlag": "{{ name }} abaixo do mínimo",
-      "barTotal": "Total {{ value }} de 100"
+      "barTotal": "Total {{ value }} de 100",
+      "reward": "Recompensa"
     }
   },
   "challengeForm": {

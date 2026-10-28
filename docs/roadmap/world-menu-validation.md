@@ -30,6 +30,7 @@ Desde la raíz del frontend, en PowerShell:
 $env:NG_BUILD_MAX_WORKERS = '1'
 $env:VITEST_MAX_WORKERS = '1'
 $taskSpecs = @((git diff --name-only --diff-filter=ACMR origin/develop -- '*.spec.ts'), (git ls-files --others --exclude-standard -- '*.spec.ts')) | ForEach-Object { $_ } | Where-Object { $_ -like 'src/*.spec.ts' } | Sort-Object -Unique
+$taskSpecs = @(@($taskSpecs) + @('src/app/core/i18n/dictionaries.spec.ts')) | Sort-Object -Unique
 $taskArgs = @('ng', 'test', '--no-watch') + @($taskSpecs | ForEach-Object { '--include=' + $_ })
 npx @taskArgs
 node --test scripts/tests/roadmap-stage-music-assets.test.mjs
@@ -43,7 +44,15 @@ En el sandbox de Windows se reprodujo ENOENT al leer temporales de Vitest en una
 
 ## Resultado de la entrega
 
-Los resultados finales se completan después de integrar develop y ejecutar las comprobaciones sobre esa revisión. No se consideran evidencia válida los conteos de iteraciones anteriores del diseño.
+Validación local del 28 de octubre de 2026 después de integrar origin/develop (ed9fc70b2):
+
+- **409 pruebas unitarias aprobadas en 24 archivos**, incluidas las seis comprobaciones de diccionarios.
+- **13 pruebas de assets Ogg/Opus aprobadas**: inventario completo de doce pistas y cabeceras válidas.
+- **422 comprobaciones aprobadas en total**; no se cuenta una prueba más de una vez por sus reejecuciones.
+- Se corrigió la expectativa del test de cámara para el selector unificado y la paridad de las claves reward/xpBoostMarketLink recibidas al integrar develop.
+- La revisión de UI no detecta bloqueantes nuevos del harness; sus recomendaciones se justifican debajo.
+- **npm run verify aprobado**: ESLint sin errores (230 advertencias), Stylelint, Prettier, foco de overlays, navegación, tokens, uso del kit y commits convencionales. No se incrementan baselines ni se omiten hooks.
+- No se ejecutó ng build localmente.
 
 ## Revisión de UI y accesibilidad
 
@@ -55,6 +64,7 @@ Decisiones específicas frente al informe automático:
 - El indicador circular de nivel conserva role=progressbar, etiqueta y rango. GenericProgress no ofrece variante circular en la versión instalada.
 - Las cargas breves de paneles remotos conservan spinners del kit con nombre accesible. El modal mantiene dimensiones fijas y no se simulan métricas para dibujar un estado cargado.
 - La reserva superior del podio corresponde al encuadre del personaje 3D, no a una separación arbitraria entre textos.
+- El title sobre el dato de asistencia ausente pertenece a una celda de solo lectura heredada, no a un botón de ayuda nuevo; la versión compacta conserva la semántica de la página original.
 - El círculo arcoíris representa un pigmento seleccionable del avatar; no reemplaza tokens de superficies o acentos del tema.
 
 La revisión estática no demuestra contraste efectivo, ausencia de desbordamiento a cualquier zoom ni comportamiento autenticado de todas las rutas. Esos puntos se verifican con el recorrido manual siguiente.
