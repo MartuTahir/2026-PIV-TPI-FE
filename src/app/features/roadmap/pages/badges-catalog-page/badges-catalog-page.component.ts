@@ -545,6 +545,44 @@ export class BadgesCatalogPageComponent {
     () => this.type() === 'PER_NODE' || this.needsNodeByCriterion(),
   );
 
+  /**
+   * A badge of the catalog, from any origin, that already has the rule being typed: same criterion
+   * and value, or the same node. The backend only rejects a repeated name, so a repeated rule would
+   * give the student two badges for one deed. It is a warning, not a block: the teacher may want it.
+   */
+  protected readonly repeatedRule = computed<BadgeCatalog | null>(() => {
+    if (this.editing()) return null;
+    const nodeId = this.nodeId();
+    if (this.type() === 'PER_NODE') {
+      if (!nodeId) return null;
+      return (
+        this.badges().find(
+          b =>
+            b.nodeId === nodeId &&
+            (b.type === 'PER_NODE' || b.criterion === CRITERION_SPECIFIC_NODE),
+        ) ?? null
+      );
+    }
+    const criterion = this.criterion();
+    if (!criterion) return null;
+    const value = this.needsValue() ? this.valueCriterion() : null;
+    if (this.needsValue() && !value) return null;
+    return (
+      this.badges().find(
+        b =>
+          b.type === 'CROSS_CUTTING' &&
+          b.criterion === criterion &&
+          (b.valueCriterion ?? null) === value,
+      ) ?? null
+    );
+  });
+
+  protected readonly repeatedRuleText = computed(() => {
+    this.i18n.lang();
+    const same = this.repeatedRule();
+    return same ? this.i18n.t('badges.editor.repeatedRule', { name: same.name }) : '';
+  });
+
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
     // Editing only changes the name, the description and the icon: the rule stays as it was.

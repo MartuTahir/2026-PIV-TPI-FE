@@ -3543,6 +3543,8 @@
       "previewName": "Nombre de la insignia",
       "rewardLabel": "¿Qué premia?",
       "rewardPick": "Elegí qué premia y acá vas a ver qué te pide.",
+      "repeatedRuleTitle": "Ya existe una insignia con esta regla",
+      "repeatedRule": "Ya existe «{{ name }}» con esta regla. Si la creás igual, los alumnos van a recibir las dos.",
       "reward": {
         "MIN_XP": "XP",
         "LEVEL_REACHED": "Nivel",

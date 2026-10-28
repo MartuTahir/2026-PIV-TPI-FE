@@ -155,6 +155,16 @@
                       }
                     </div>
                   }
+
+                  @if (repeatedRuleText(); as repeated) {
+                    <generic-callout
+                      role="status"
+                      tone="warning"
+                      [title]="'badges.editor.repeatedRuleTitle' | t"
+                    >
+                      <p>{{ repeated }}</p>
+                    </generic-callout>
+                  }
                 }
               </section>
             </div>

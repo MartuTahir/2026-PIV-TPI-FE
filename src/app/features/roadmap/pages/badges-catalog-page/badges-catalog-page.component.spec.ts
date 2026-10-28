@@ -29,6 +29,8 @@ interface BadgesCatalogInternals {
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
   valueCriterion: WritableSignal<number | null>;
+  repeatedRule: Signal<BadgeCatalog | null>;
+  repeatedRuleText: Signal<string>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
   query: WritableSignal<string>;
@@ -736,6 +738,41 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.changeReward('ZONE_P90');
       expect(comp.rewardKind()).toBe('NODE');
+    });
+
+    it('warns, without blocking, when the rule typed already exists in the catalog', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      comp.changeReward('MIN_XP');
+      comp.valueCriterion.set(100);
+
+      expect(comp.repeatedRule()?.badgeId).toBe('b-1');
+      expect(comp.repeatedRuleText()).toContain('«Pionero»');
+      comp.name.set('Otra');
+      comp.iconSel.set('generic_star');
+      expect(comp.formValid()).toBe(true);
+    });
+
+    it('does not warn for another value, another reward or an unfinished rule', async () => {
+      const comp = await open([SAMPLE_BADGE, NODE_BADGE]);
+
+      comp.changeReward('MIN_XP');
+      expect(comp.repeatedRule()).toBeNull();
+      comp.valueCriterion.set(200);
+      expect(comp.repeatedRule()).toBeNull();
+      comp.changeReward('MAX_STREAK');
+      comp.valueCriterion.set(100);
+      expect(comp.repeatedRule()).toBeNull();
+    });
+
+    it('warns when the node chosen already has a badge', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.changeReward('NODE');
+      expect(comp.repeatedRule()).toBeNull();
+      comp.nodeId.set(NODE_BADGE.nodeId!);
+
+      expect(comp.repeatedRule()?.badgeId).toBe('b-5');
     });
 
     it('says the unit of the value of each reward', async () => {

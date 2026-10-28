@@ -3543,6 +3543,8 @@
       "previewName": "Badge name",
       "rewardLabel": "What does it reward?",
       "rewardPick": "Pick what it rewards and what it asks for shows up here.",
+      "repeatedRuleTitle": "A badge with this rule already exists",
+      "repeatedRule": "«{{ name }}» already has this rule. If you create it anyway, students will receive both.",
       "reward": {
         "MIN_XP": "XP",
         "LEVEL_REACHED": "Level",
