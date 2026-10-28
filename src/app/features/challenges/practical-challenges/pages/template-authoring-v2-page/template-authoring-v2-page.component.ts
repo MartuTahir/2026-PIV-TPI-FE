@@ -3749,6 +3749,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const prefix = 'practicalAuthoringV2.componentAdd.notice.';
     if (stale) return `${prefix}stale`;
     if (codes.includes('COMPOSITION_ABSENT_LEGACY')) return `${prefix}legacy`;
+    if (codes.includes('STACK_NOT_REPRESENTABLE')) return `${prefix}notRepresentable`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
     }

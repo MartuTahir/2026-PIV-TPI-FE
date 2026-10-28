@@ -4465,6 +4465,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
       });
 
+      it('explains a stack the first composition cannot represent and keeps the draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'STACK_NOT_REPRESENTABLE', repairable: false }],
+        });
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('no se puede describir como componentes'),
+          8000,
+        );
+      });
+
       it('rebases on a stale baseline before the first composition and leaves the dialog open', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: 'Main.java', content: 'class Main {}' }]);

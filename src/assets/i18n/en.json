@@ -22998,6 +22998,7 @@
         "stale": "The repository changed while you were editing. Your draft was kept and refreshed; review it and add the component again.",
         "unavailable": "This technology cannot be scaffolded right now. Try another one or come back later.",
         "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
+        "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       }
