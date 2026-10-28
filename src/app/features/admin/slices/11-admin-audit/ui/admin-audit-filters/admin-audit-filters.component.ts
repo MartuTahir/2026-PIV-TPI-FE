@@ -142,19 +142,11 @@ export class AdminAuditFiltersComponent {
 
   // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
   /** i18n key of the range error, or '' when the range is valid. */
-  readonly rangeError = computed(() => {
-    if (this.period() !== 'custom') {
-      return '';
-    }
-    const today = this.today();
-    if (this.customFrom() > today || this.customTo() > today) {
-      return FUTURE_DATE_KEY;
-    }
-    if (this.customFrom() && this.customTo() && this.customFrom() > this.customTo()) {
-      return INVERTED_RANGE_KEY;
-    }
-    return '';
-  });
+  readonly rangeError = computed(() =>
+    this.period() === 'custom'
+      ? customRangeError(this.customFrom(), this.customTo(), this.today())
+      : '',
+  );
 
   /** Refreshes the today cap, so a screen left open past midnight keeps working. */
   refreshToday(): void {
@@ -317,6 +309,22 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     a.from === b.from &&
     a.to === b.to
   );
+}
+
+/**
+ * i18n key of what is wrong with a custom date range, or '' when it is valid: a day in the future
+ * (the history has nothing there yet) or a "from" after the "to". Both tabs share it.
+ *
+ * @param from first day, `yyyy-MM-dd` in local time, or ''
+ * @param to last day, `yyyy-MM-dd` in local time, or ''
+ * @param today local today, `yyyy-MM-dd`
+ */
+export function customRangeError(from: string, to: string, today: string): string {
+  // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
+  if (from > today || to > today) {
+    return FUTURE_DATE_KEY;
+  }
+  return from && to && from > to ? INVERTED_RANGE_KEY : '';
 }
 
 /**

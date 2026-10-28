@@ -10820,7 +10820,9 @@
             "label": "Filtros de usuários e acessos",
             "kind": "Módulo / Entidade",
             "allKinds": "Todos os módulos",
-            "period": "Período"
+            "period": "Período",
+            "from": "De",
+            "to": "Até"
           },
           "kinds": {
             "USER": "Contas",
@@ -11007,7 +11009,7 @@
             "last24Hours": "Últimas 24 horas",
             "last30Days": "Últimos 30 dias",
             "any": "Qualquer data",
-            "custom": "Personalizado…"
+            "custom": "Intervalo de datas (de / até)"
           },
           "clear": "Limpar filtros",
           "customRange": "Faixa personalizada:",

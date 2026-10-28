@@ -411,7 +411,7 @@ describe('AdminAuditFiltersComponent', () => {
       'Últimas 24 horas',
       'Últimos 30 días',
       'Cualquier fecha',
-      'Personalizado…',
+      'Rango de fechas (desde / hasta)',
     ]);
   });
 

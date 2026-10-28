@@ -101,19 +101,68 @@ describe('UsersAuditPanelComponent', () => {
     expect(text).toContain('Actualización de rol');
   });
 
-  it('kindChosen_asksOnlyThatKindFromTheFirstPage', async () => {
+  it('severalModulesChosen_asksOnlyThoseKindsFromTheFirstPage', async () => {
     // GIVEN
     await answer();
     fixture.componentInstance.goToPage(2);
     await answer();
 
     // WHEN
-    fixture.componentInstance.setKind('STAFF_INVITATION');
+    fixture.componentInstance.setKinds(['USER', 'STAFF_INVITATION']);
     const params = await answer({ items: [], total: 0 });
 
-    // THEN
-    expect(params.get('entity')).toBe('STAFF_INVITATION');
+    // THEN users-service filters the whole log by any of them
+    expect(params.get('entity')).toBe('USER,STAFF_INVITATION');
     expect(params.get('page')).toBe('0');
+  });
+
+  it('modules_areOfferedInAMultiSelect', async () => {
+    // GIVEN / WHEN
+    await answer();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-multi-select-dropdown')).not.toBeNull();
+    expect(fixture.componentInstance.kindOptions().map(option => option.label)).toContain(
+      'Invitaciones de personal',
+    );
+  });
+
+  it('dateRange_asksFromTheFirstDayToTheEndOfTheLastOne', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-10-20');
+    fixture.componentInstance.customTo.set('2026-10-27');
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN `to` is exclusive in users-service: the whole last day is included
+    expect(params.get('from')).toBe(new Date('2026-10-20T00:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-10-28T00:00').toISOString());
+    const dates = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input input[type="date"]'),
+    );
+    expect(dates).toHaveLength(2);
+  });
+
+  it('invertedDateRange_asksNothingAndSaysWhy', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-10-27');
+    fixture.componentInstance.customTo.set('2026-10-20');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'La fecha "desde" debe ser anterior a la fecha "hasta".',
+    );
   });
 
   it('detailOpened_readsThePreviousStateOfThatRecord', async () => {

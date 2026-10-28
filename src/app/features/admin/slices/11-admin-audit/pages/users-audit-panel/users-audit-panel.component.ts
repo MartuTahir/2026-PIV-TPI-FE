@@ -11,6 +11,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
+  GenericInput,
   GenericPagination,
   GenericSelect,
   GenericSelectOption,
@@ -18,6 +19,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
@@ -34,15 +38,13 @@ import {
   DEFAULT_PERIOD,
   PERIOD_OPTIONS,
   calculatePeriodBounds,
+  customRangeError,
 } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import {
   PreviousStateStatus,
   UsersAuditDrawerComponent,
 } from '../../ui/users-audit-drawer/users-audit-drawer.component';
 import { UsersAuditTableComponent } from '../../ui/users-audit-table/users-audit-table.component';
-
-/** Value of the kind filter that asks for every kind. */
-const ALL_KINDS = 'all';
 
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
@@ -58,9 +60,11 @@ const ALL_KINDS = 'all';
     AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
+    GenericInput,
     GenericPagination,
     GenericSelect,
     GenericSkeleton,
+    MultiSelectDropdownComponent,
     TPipe,
     UsersAuditDrawerComponent,
     UsersAuditTableComponent,
@@ -75,34 +79,44 @@ export class UsersAuditPanelComponent {
   protected readonly userLookup = inject(UserLookupService);
 
   readonly pageSize = USERS_AUDIT_PAGE_SIZE;
-  readonly kind = signal(ALL_KINDS);
-  /** A relative period, counted when the tab asks; the custom range is left to the parameters tab. */
+  /** Modules chosen; none means every module. */
+  readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
+  /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
+  readonly customFrom = signal('');
+  readonly customTo = signal('');
   readonly page = signal(0);
 
-  readonly kindOptions = computed<GenericSelectOption[]>(() => {
+  readonly kindOptions = computed<MultiSelectOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: ALL_KINDS, label: this.i18n.t('admin.backoffice.audit.users.filters.allKinds') },
-      ...USER_AUDIT_KINDS.map(kind => ({
-        value: kind,
-        label: userAuditKindLabel(this.i18n, kind),
-      })),
-    ];
+    return USER_AUDIT_KINDS.map(kind => ({
+      value: kind,
+      label: userAuditKindLabel(this.i18n, kind),
+    }));
   });
 
   readonly periodOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return PERIOD_OPTIONS.filter(option => option.value !== 'custom').map(option => ({
+    return PERIOD_OPTIONS.map(option => ({
       value: option.value,
       label: this.i18n.t(option.labelKey),
     }));
   });
 
-  readonly query = computed<UserAuditQuery>(() => {
-    const { from, to } = calculatePeriodBounds(this.period(), '', '');
-    const kind = this.kind();
-    return { kinds: kind === ALL_KINDS ? [] : [kind], from, to, page: this.page() };
+  /** i18n key of what is wrong with the custom range, or '' (the same rules as the other tab). */
+  readonly rangeError = computed(() =>
+    this.period() === 'custom'
+      ? customRangeError(this.customFrom(), this.customTo(), todayIsoDate())
+      : '',
+  );
+
+  /** The request of the tab; none while the custom range is invalid, so nothing wrong is asked. */
+  readonly query = computed<UserAuditQuery | undefined>(() => {
+    if (this.rangeError() !== '') {
+      return undefined;
+    }
+    const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
+    return { kinds: this.kinds(), from, to, page: this.page() };
   });
 
   readonly auditResource = this.service.usersAuditResource(() => this.query());
@@ -201,13 +215,18 @@ export class UsersAuditPanelComponent {
   });
 
   /** A new filter starts from the first page and closes the open detail. */
-  setKind(kind: string): void {
-    this.kind.set(kind);
+  setKinds(kinds: string[]): void {
+    this.kinds.set(kinds);
     this.restart();
   }
 
+  /** A preset drops the days of the custom range, so they are never sent by mistake. */
   setPeriod(period: string): void {
     this.period.set(period);
+    if (period !== 'custom') {
+      this.customFrom.set('');
+      this.customTo.set('');
+    }
     this.restart();
   }
 

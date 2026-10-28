@@ -10820,7 +10820,9 @@
             "label": "Users and access filters",
             "kind": "Module / Entity",
             "allKinds": "All modules",
-            "period": "Period"
+            "period": "Period",
+            "from": "From",
+            "to": "To"
           },
           "kinds": {
             "USER": "Accounts",
@@ -11007,7 +11009,7 @@
             "last24Hours": "Last 24 hours",
             "last30Days": "Last 30 days",
             "any": "Any date",
-            "custom": "Custom…"
+            "custom": "Date range (from / to)"
           },
           "clear": "Clear filters",
           "customRange": "Custom range:",
