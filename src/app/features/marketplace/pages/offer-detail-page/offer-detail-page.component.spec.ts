@@ -229,7 +229,7 @@ describe('OfferDetailPageComponent', () => {
 
     const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
     const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
-    expect(routerLink?.urlTree?.toString()).toBe('/marketplace/course/COURSE_PROG4_2026');
+    expect(routerLink?.urlTree?.toString()).toBe('/courses/COURSE_PROG4_2026/market/catalog');
 
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });

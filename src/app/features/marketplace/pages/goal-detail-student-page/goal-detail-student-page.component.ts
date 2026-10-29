@@ -212,7 +212,7 @@ const LONG_TITLE_LENGTH = 60;
               </h3>
               <div class="progress-head">
                 <span class="amounts">
-                  <generic-icon name="coin" [size]="16" />
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   {{
                     'marketplace.goals.student.progress'
                       | t: { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
