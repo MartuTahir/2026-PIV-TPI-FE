@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -49,6 +51,10 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
   let service: { addCase: ReturnType<typeof vi.fn>; updateCase: ReturnType<typeof vi.fn> };
   let navigate: ReturnType<typeof vi.fn>;
 
+  const writeGranted = signal(true);
+
+  beforeEach(() => writeGranted.set(true));
+
   function render(caseId: string, detail: GoldenSetDetail = version('DRAFT')): HTMLElement {
     resource = fakeResource<GoldenSetDetail | undefined>(detail);
     service = {
@@ -59,6 +65,7 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
       imports: [GoldenSetCasePageComponent],
       providers: [
         provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => writeGranted() } },
         provideRouter([]),
         {
           provide: InstitutionalGoldenSetsService,
@@ -80,6 +87,18 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('keeps an existing draft case readable but blocks save when write permission is revoked', () => {
+    const host = render('case-1');
+    writeGranted.set(false);
+    fixture.detectChanges();
+    expect(page.messages()).toHaveLength(2);
+    expect(page.editable()).toBe(false);
+    expect(host.querySelector('generic-textarea textarea')?.hasAttribute('disabled')).toBe(true);
+    page.save();
+    expect(service.updateCase).not.toHaveBeenCalled();
+    expect(service.addCase).not.toHaveBeenCalled();
+  });
 
   it('editing round-trips every field, including the ones the screen does not show', () => {
     render('case-1');

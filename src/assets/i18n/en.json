@@ -12407,6 +12407,7 @@
       }
     },
     "goldenSetCases": {
+      "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
       "title": "Institutional golden set",
       "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
       "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",

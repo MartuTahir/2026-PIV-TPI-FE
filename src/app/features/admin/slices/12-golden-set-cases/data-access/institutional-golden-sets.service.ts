@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -34,14 +35,19 @@ const WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 @Injectable({ providedIn: 'root' })
 export class InstitutionalGoldenSetsService {
   private readonly http = inject(HttpGenericService);
+  private readonly permissions = inject(PermissionsService);
 
   /** @returns every institutional version, drafts included, with its cases summarized */
   goldenSetsResource(): CalibrationResource<Page<GoldenSetVersion>> {
     return safe(
-      this.http.resource<Page<GoldenSetVersion>>(() => ({
-        url: INSTITUTIONAL_GOLDEN_SETS_ENDPOINT,
-        context: WIRE.context,
-      })),
+      this.http.resource<Page<GoldenSetVersion>>(() =>
+        this.permissions.can('viewInstitutionalGoldenSet')
+          ? {
+              url: INSTITUTIONAL_GOLDEN_SETS_ENDPOINT,
+              context: WIRE.context,
+            }
+          : undefined,
+      ),
     );
   }
 
@@ -50,7 +56,9 @@ export class InstitutionalGoldenSetsService {
     return safe(
       this.http.resource<GoldenSetDetail>(() => {
         const id = versionId();
-        return id ? { url: this.versionUrl(id), context: WIRE.context } : undefined;
+        return id && this.permissions.can('viewInstitutionalGoldenSet')
+          ? { url: this.versionUrl(id), context: WIRE.context }
+          : undefined;
       }),
     );
   }

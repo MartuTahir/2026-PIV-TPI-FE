@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -55,6 +57,10 @@ describe('GoldenSetCasesPageComponent', () => {
     }
   });
 
+  const writeGranted = signal(true);
+
+  beforeEach(() => writeGranted.set(true));
+
   function render(items: Page<GoldenSetVersion> | undefined = VERSIONS): HTMLElement {
     resource = fakeResource<Page<GoldenSetVersion> | undefined>(items);
     service = {
@@ -66,6 +72,7 @@ describe('GoldenSetCasesPageComponent', () => {
       imports: [GoldenSetCasesPageComponent],
       providers: [
         provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => writeGranted() } },
         provideRouter([]),
         {
           provide: InstitutionalGoldenSetsService,
@@ -83,6 +90,30 @@ describe('GoldenSetCasesPageComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('keeps versions readable but hides creation and mutation menus without write permission', () => {
+    const host = render();
+    writeGranted.set(false);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('generic-content-card')).toHaveLength(3);
+    expect(host.querySelector('form.create')).toBeNull();
+    expect(page.actionsOf(VERSIONS.items[0])).toEqual([]);
+    expect(page.actionsOf(VERSIONS.items[1])).toEqual([]);
+  });
+
+  it('rejects direct create, next-version and delete calls after write permission is revoked', () => {
+    render();
+    page.onAction(VERSIONS.items[1], { id: 'delete-draft', label: '' });
+    writeGranted.set(false);
+    page.setName('Blocked');
+    page.create();
+    page.onAction(VERSIONS.items[0], { id: 'next-version', label: '' });
+    page.confirmDelete();
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.nextVersion).not.toHaveBeenCalled();
+    expect(service.deleteDraft).not.toHaveBeenCalled();
+    expect(page.deleteOpen()).toBe(false);
+  });
 
   it('lists every version, families together and newest first, with its state', () => {
     const host = render();

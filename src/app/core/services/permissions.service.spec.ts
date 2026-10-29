@@ -131,6 +131,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAiModels',
     'viewAiConsumption',
     'viewAiCalibration',
+    'viewInstitutionalGoldenSet',
+    'manageInstitutionalGoldenSet',
     'viewAiRubricTemplates',
     'manageAiProviders',
     'manageAiModels',
@@ -736,5 +738,40 @@ describe('PermissionsService · aggregated statistics codes', () => {
 
   it('keeps the organization pack screens off the role fallback of a GESTOR', () => {
     expect(permissionsFor('GESTOR', 'error').can('readOrganizationPacks')).toBe(false);
+  });
+});
+
+describe('institutional GoldenSet permissions', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  for (const [capability, code] of [
+    ['viewInstitutionalGoldenSet', 'llm.golden-set.read'],
+    ['manageInstitutionalGoldenSet', 'llm.golden-set.write'],
+  ] as const) {
+    it(`grants ${capability} only with its own permission code`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(true);
+    });
+    it(`does not substitute calibration access for ${capability}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', ['llm.calibrations.read']).can(capability)).toBe(
+        false,
+      );
+    });
+    it(`honors an explicit ${code} grant for a permission-managed account without legacy roles`, () => {
+      const permissions = permissionsFor('ADMIN', 'ready', [code]);
+      TestBed.inject(TokenStoreService).patchClaims({ roles: [] });
+      expect(permissions.can(capability)).toBe(true);
+    });
+    it(`does not open organization GoldenSet to a platform session with ${code}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code], null).can(capability)).toBe(false);
+    });
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      it(`keeps the backend role condition for ${role} despite ${code}`, () => {
+        expect(permissionsFor(role, 'ready', [code]).can(capability)).toBe(false);
+      });
+    }
+  }
+  it('does not grant writes to a read-only ADMIN', () => {
+    const permissions = permissionsFor('ADMIN', 'ready', ['llm.golden-set.read']);
+    expect(permissions.can('manageInstitutionalGoldenSet')).toBe(false);
   });
 });

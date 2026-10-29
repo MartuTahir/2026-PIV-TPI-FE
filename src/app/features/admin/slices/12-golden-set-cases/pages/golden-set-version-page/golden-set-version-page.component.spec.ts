@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -45,6 +47,10 @@ describe('GoldenSetVersionPageComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn> };
   let navigate: ReturnType<typeof vi.fn>;
 
+  const writeGranted = signal(true);
+
+  beforeEach(() => writeGranted.set(true));
+
   function render(version: GoldenSetDetail): HTMLElement {
     resource = fakeResource<GoldenSetDetail | undefined>(version);
     service = {
@@ -57,6 +63,7 @@ describe('GoldenSetVersionPageComponent', () => {
       imports: [GoldenSetVersionPageComponent],
       providers: [
         provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => writeGranted() } },
         provideRouter([]),
         {
           provide: InstitutionalGoldenSetsService,
@@ -76,6 +83,38 @@ describe('GoldenSetVersionPageComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('renders a draft read-only and rejects publish/remove handlers without write permission', () => {
+    const host = render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    writeGranted.set(false);
+    fixture.detectChanges();
+    expect(page.editable()).toBe(false);
+    expect(host.querySelector('a[href$="/new"]')).toBeNull();
+    page.requestPublish();
+    page.askRemove(goldenCase(0));
+    page.confirmPending();
+    expect(page.confirmOpen()).toBe(false);
+    expect(service.publish).not.toHaveBeenCalled();
+    expect(service.deleteCase).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending publication when write permission is revoked', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    page.requestPublish();
+    expect(page.confirmOpen()).toBe(true);
+    writeGranted.set(false);
+    page.confirmPending();
+    expect(service.publish).not.toHaveBeenCalled();
+    expect(page.confirmOpen()).toBe(false);
+  });
+
+  it('does not create the next version without write permission', () => {
+    render(detail('PUBLISHED', [goldenCase(0)]));
+    writeGranted.set(false);
+    page.createNextVersion();
+    expect(page.canCreateNext()).toBe(false);
+    expect(service.nextVersion).not.toHaveBeenCalled();
+  });
 
   it('lists the cases with whether each has every reference score', () => {
     const host = render(detail('DRAFT', [goldenCase(0), goldenCase(1, false)]));
