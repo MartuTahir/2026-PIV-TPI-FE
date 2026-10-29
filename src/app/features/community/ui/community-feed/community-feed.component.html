@@ -156,6 +156,9 @@
               (tagSelected)="tagSelected.emit($event)"
               (vote)="vote.emit({ postId: card.id, value: $event })"
               (featureRequested)="featureRequested.emit(card)"
+              [viewer]="viewer()"
+              (editRequested)="editRequested.emit($event)"
+              (deleteRequested)="deleteRequested.emit($event)"
             />
           </li>
         }

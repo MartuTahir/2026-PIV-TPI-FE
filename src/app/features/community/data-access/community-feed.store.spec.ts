@@ -411,4 +411,34 @@ describe('CommunityFeedStore', () => {
       http.expectNone(VOTE_URL);
     });
   });
+
+  describe('removePost', () => {
+    async function twoPostStore(): Promise<CommunityFeedStore> {
+      const store = await createStore();
+      const two = page({ total: 2 });
+      two.items.push({ ...two.items[0], id: 'p2', title: 'Segunda publicación del foro' });
+      feedRequest().flush(two);
+      await settle();
+      return store;
+    }
+
+    it('drops the post from the page and from the total, without asking again', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('p1');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p2']);
+      expect(store.total()).toBe(1);
+      http.expectNone(request => request.url === FEED_URL);
+    });
+
+    it('does nothing for a post that is not in the page', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('unknown');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p1', 'p2']);
+      expect(store.total()).toBe(2);
+    });
+  });
 });

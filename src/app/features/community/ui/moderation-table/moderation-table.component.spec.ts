@@ -115,10 +115,19 @@ describe('ModerationTableComponent', () => {
     return host.querySelector('.tpi-table-detail-row');
   }
 
-  it('names every column the moderator reads, in the order of the tray', () => {
+  it('names every column in the order the three tabs share: date and person first', () => {
     show([report()]);
 
-    expect(headers()).toEqual(['Contenido', 'Motivo', 'Quién reportó', 'Fecha', 'Acciones']);
+    expect(headers()).toEqual(['Fecha', 'Quién reportó', 'Contenido', 'Motivo', 'Acciones']);
+  });
+
+  it('lets the moderator sort the data columns, not the actions', () => {
+    show([report()]);
+
+    const sortable = Array.from(host.querySelectorAll('table.tpi-data thead th'))
+      .filter(th => th.querySelector('button') !== null)
+      .map(th => th.textContent?.trim());
+    expect(sortable).toEqual(['Fecha', 'Quién reportó', 'Contenido', 'Motivo']);
   });
 
   it('gives the table an accessible name that tells which tab is being read', () => {
@@ -205,7 +214,7 @@ describe('ModerationTableComponent', () => {
   it('offers hide and dismiss on a pending report, and view on every one', () => {
     show([report({ status: 'PENDING' })]);
 
-    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Ocultar', 'Desestimar']);
+    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Ocultar', 'Rechazar']);
   });
 
   it('offers restore on a resolved report whose content is hidden, so a wrong hide can be undone', () => {
@@ -246,7 +255,7 @@ describe('ModerationTableComponent', () => {
     show([report({ status: 'PENDING', targetHidden: true })]);
 
     expect(host.querySelector('tbody tr')?.textContent).toContain('Oculto');
-    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Desestimar', 'Restaurar']);
+    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Rechazar', 'Restaurar']);
   });
 
   it('offers neither hide nor restore when the content no longer exists', () => {
@@ -255,7 +264,7 @@ describe('ModerationTableComponent', () => {
     expect(openDetail()?.querySelector('.detail-content-state')?.textContent).toContain(
       'Ya no existe',
     );
-    expect(openMenu('El contenido ya no está disponible')).toEqual(['Ver hilo', 'Desestimar']);
+    expect(openMenu('El contenido ya no está disponible')).toEqual(['Ver hilo', 'Rechazar']);
   });
 
   it('offers hide on a dismissed report whose content is shown, and no dismiss', () => {

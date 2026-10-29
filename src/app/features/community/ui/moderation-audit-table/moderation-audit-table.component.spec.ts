@@ -114,6 +114,50 @@ describe('ModerationAuditTableComponent', () => {
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
   });
 
+  it('puts the date and the person first and sorts by the real values of the rows', () => {
+    fixture.componentRef.setInput('items', [
+      item({ id: 'old', createdAt: '2025-12-31T10:00:00Z', moderatorDisplayName: 'Zoe' }),
+      item({ id: 'new', createdAt: '2026-01-02T10:00:00Z', moderatorDisplayName: 'Ana' }),
+    ]);
+    fixture.componentRef.setInput('total', 2);
+    fixture.detectChanges();
+
+    const headers = Array.from(host.querySelectorAll('table.tpi-data thead th')).map(th =>
+      th.textContent?.trim(),
+    );
+    expect(headers.slice(0, 3)).toEqual([
+      'community.moderation.audit.table.date',
+      'community.moderation.audit.table.moderator',
+      'community.moderation.audit.table.target',
+    ]);
+
+    const moderatorHeader = host.querySelectorAll<HTMLElement>('table.tpi-data thead th')[1];
+    moderatorHeader.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    const firstModerator = host.querySelector('table.tpi-data tbody tr td:nth-child(2)');
+    expect(firstModerator?.textContent?.trim()).toBe('Ana');
+  });
+
+  it('shows the link to the question as a button, with no underline of its own', () => {
+    fixture.componentRef.setInput('items', [item({ targetExcerpt: null })]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    const link = host.querySelector<HTMLAnchorElement>('table a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/posts/post-100');
+    expect(link?.getAttribute('variant')).toBe('secondary');
+    expect(host.querySelector('.target-link')).toBeNull();
+  });
+
+  it('keeps the pager under the table even with a single page', () => {
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('renders the audit table when items are present', () => {
     const row = item();
     fixture.componentRef.setInput('items', [row]);
@@ -122,6 +166,80 @@ describe('ModerationAuditTableComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('generic-table')).not.toBeNull();
+  });
+
+  it('shows the role and the action as badges, never as translation keys of unknown codes', () => {
+    fixture.componentRef.setInput('items', [
+      item({ action: 'LOCK_POST', moderatorRole: 'STUDENT' }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.detectChanges();
+
+    const badges = Array.from(host.querySelectorAll('generic-table generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+    expect(badges).toContain('community.moderation.audit.roles.STUDENT');
+    expect(badges).toContain('community.moderation.audit.actions.LOCK_POST');
+  });
+
+  it('offers the action codes the backend records in the action filter', () => {
+    fixture.detectChanges();
+
+    const options = Array.from(
+      host.querySelectorAll<HTMLOptionElement>('generic-select select option'),
+    ).map(option => option.value);
+    expect(options).toEqual([
+      '',
+      'HIDE_CONTENT',
+      'RESTORE_CONTENT',
+      'CLOSE_POST',
+      'REOPEN_POST',
+      'LOCK_POST',
+      'UNLOCK_POST',
+      'MARK_DUPLICATE',
+      'FEATURE_POST',
+      'EDIT_TITLE',
+      'EDIT_BODY',
+      'EDIT_TAGS',
+    ]);
+  });
+
+  it('reads an action or a role it does not know as words, and a missing role as unknown', () => {
+    expect(component.actionLabel('ARCHIVE_POST')).toBe('Archive post');
+    expect(component.roleLabel(null)).toBe('community.moderation.audit.roles.unknown');
+    expect(component.actionTone('CLOSE_POST')).toBe('danger');
+    expect(component.actionTone('REOPEN_POST')).toBe('success');
+    expect(component.roleTone('PROFESSOR')).toBe('primary');
+  });
+
+  it('emits every keystroke of the search field and Enter with the current term', () => {
+    const typed: string[] = [];
+    const submitted: string[] = [];
+    component.searchChange.subscribe(value => typed.push(value));
+    component.searchSubmit.subscribe(value => submitted.push(value));
+    fixture.componentRef.setInput('searchValue', 'oc');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const input = host.querySelector<HTMLInputElement>('generic-search-field input');
+    if (!input) throw new Error('Search field not rendered');
+    input.value = 'ocu';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(typed).toEqual(['ocu']);
+    expect(submitted).toEqual(['oc']);
+  });
+
+  it('treats an applied search as a filter: no results offer to reset', () => {
+    fixture.componentRef.setInput('items', []);
+    fixture.componentRef.setInput('searchTerm', 'nadie');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('community.moderation.audit.filteredEmptyTitle');
+    expect(empty?.querySelector('button')).not.toBeNull();
   });
 
   it('emits actionFilterChange when action select changes', () => {
