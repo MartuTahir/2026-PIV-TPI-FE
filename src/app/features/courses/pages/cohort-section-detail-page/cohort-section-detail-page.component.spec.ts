@@ -177,12 +177,12 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(service.sectionResource.reload).not.toHaveBeenCalled();
   });
 
-  it('keeps "Añadir contenido" for the staff when only the sections list fails', () => {
+  it('keeps "Añadir a la sección" for the staff when only the sections list fails', () => {
     service.listResource.error.set(new Error('GET /sections failed'));
     fixture.detectChanges();
 
     expect(component.currentDepth()).toBe(1);
-    expect(compiled.textContent).toContain('Añadir contenido');
+    expect(compiled.textContent).toContain('Añadir a la sección');
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {
