@@ -660,7 +660,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.lastHandledChallengeId = draft.challengeId;
     this.difficulty.set(draft.difficulty);
     this.isMandatory.set(draft.isMandatory);
-    this.livesPolicy.set(draft.livesPolicy);
+    this.livesPolicy.set(draft.livesPolicy === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
     this.usesAi.set(draft.usesAi);
     this.available.set(draft.available);
     this.availableFromField.set(draft.availableFromField);
