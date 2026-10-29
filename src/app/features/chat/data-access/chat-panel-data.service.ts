@@ -10,6 +10,7 @@ import type {
   CohortParticipant,
   CohortParticipantPageResponse,
 } from '../../courses/data-access/cohort-groups.models';
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatMuteService } from './chat-mute.service';
@@ -46,7 +47,7 @@ import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
 import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
-import { PlatformDirectoryService } from './platform-directory.service';
+import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,
@@ -134,8 +135,8 @@ export class ChatPanelDataService {
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
   /** Every conversation the caller belongs to. */
-  readonly conversations = computed<readonly Conversation[]>(
-    () => this.chat.conversations.value() ?? [],
+  readonly conversations = computed<readonly Conversation[]>(() =>
+    this.chat.conversations.hasValue() ? (this.chat.conversations.value() ?? []) : [],
   );
   /**
    * Whether the conversations resource failed.
@@ -518,22 +519,37 @@ export class ChatPanelDataService {
     return [...course, ...admins];
   }
 
-  /** Admins and professors from the platform directory. A forbidden call stays empty. */
+  /**
+   * Admins and professors from the staff directory (`users.directory.read`). A professor's
+   * directory never lists ADMIN accounts, so the administrators come from `/users/admin-contacts`
+   * (DEC-57) instead. A forbidden call stays empty.
+   */
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    this.platformDirectory
+    const directory$ = this.platformDirectory
       .users()
-      .pipe(
-        catchError(() => of<readonly DirectoryUser[]>([])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(users => {
-        const people = users.flatMap(user => {
+      .pipe(catchError(() => of<readonly DirectoryUser[]>([])));
+    const adminContacts$ =
+      role === 'PROFESSOR'
+        ? this.http
+            .get<readonly DirectoryUser[]>('/users/admin-contacts')
+            .pipe(catchError(() => of<readonly DirectoryUser[]>([])))
+        : of<readonly DirectoryUser[]>([]);
+    forkJoin([directory$, adminContacts$])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([users, admins]) => {
+        const rows = [
+          ...directoryRows(users),
+          ...directoryRows(admins).map(admin => ({ ...admin, role: 'ADMIN' })),
+        ];
+        const seen = new Set<string>();
+        const people = rows.flatMap(user => {
           const staffRole = chatRole(user.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
           const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
-          if (!user.id || !name) return [];
+          if (!user.id || !name || seen.has(user.id)) return [];
+          seen.add(user.id);
           return [
             {
               userId: user.id,
@@ -565,7 +581,10 @@ export class ChatPanelDataService {
    * only once all of them have settled.
    */
   private hydrate(cohorts: readonly MyCohortSummary[]): void {
-    this.coursesBase.set(cohorts.map(cohort => ({ id: cohort.id, name: cohort.courseBaseName })));
+    // The cohort's own name: a student in several cohorts of one subject must tell them apart.
+    this.coursesBase.set(
+      cohorts.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
+    );
     this.coursePhasesState.set(
       new Map(cohorts.map(cohort => [cohort.id, chatPhase(cohort.status)])),
     );

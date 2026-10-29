@@ -1,5 +1,6 @@
 import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../../core/format';
 import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { badgeDescription, badgeName } from './badge-text';
@@ -39,22 +40,14 @@ export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
 }
 
 /**
- * Award date in the active language (dd/mm/yyyy in Spanish).
- * @param i18n translation port
+ * Award date with the system format and time zone.
+ * @param format regional formatter
  * @param isoDate ISO-8601 instant
  * @returns the date, or empty when unknown
  */
-export function badgeDate(i18n: I18nPort, isoDate?: string): string {
-  const date = isoDate ? new Date(isoDate) : null;
-  if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(
-    i18n.lang() === 'en' ? 'en-US' : i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
-    {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    },
-  ).format(date);
+export function badgeDate(format: Pick<RegionalFormatService, 'date'>, isoDate?: string): string {
+  if (!isoDate || Number.isNaN(Date.parse(isoDate))) return '';
+  return format.date(isoDate);
 }
 
 /**
@@ -67,12 +60,13 @@ export function badgeDate(i18n: I18nPort, isoDate?: string): string {
  */
 export function badgeShowcaseItem(
   i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'date'>,
   badge: StudentBadge,
   earned: boolean,
   imageUrl?: string,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
-  const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
+  const date = earned ? badgeDate(format, badge.grantedIn) : '';
   const when = date ? i18n.t('badges.mine.earnedOn', { date }) : '';
   const description = [reason, when].filter(Boolean).join(' · ');
   return {

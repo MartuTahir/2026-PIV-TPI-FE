@@ -19,6 +19,7 @@ import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -67,6 +68,7 @@ import {
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
   private readonly attemptsService = inject(MyAttemptsService);
+  private readonly permissions = inject(PermissionsService);
   readonly store = inject(CommunityStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -99,8 +101,12 @@ export class PostEditorPageComponent {
   private createdPostId: string | null = null;
   private nextAttachmentUploadId = 0;
 
+  // Only a student has its own attempts (engine-challenge.my-attempt.read); Motor caps the page at 48.
   protected readonly attemptsResource = this.attemptsService.resource(
-    () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
+    () =>
+      this.permissions.can('viewOwnAttempts')
+        ? { page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }
+        : undefined,
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
 

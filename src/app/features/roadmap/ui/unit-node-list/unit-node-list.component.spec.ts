@@ -1,7 +1,11 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
   MissingRule,
@@ -39,10 +43,24 @@ describe('UnitNodeListComponent', () => {
     type: UnitNodeEntry['type'] = 'theory',
   ): UnitNodeEntry => ({ id, type, status: 'locked', isMandatory: true, blockReason });
 
+  it('reacts to the system clock and zone without changing the unlock instant', () => {
+    const el = render([
+      { ...locked('exam', 'exam_date_restricted', 'boss'), availableAt: '2026-10-25T01:30:00Z' },
+    ]);
+    expect(el.textContent).toContain('24/10/2026 a las 22:30');
+    const settings = TestBed.inject(SystemSettingsService);
+    settings.update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+    fixtures.get(el)!.detectChanges();
+    expect(el.textContent).toContain('2026-10-24 a las 10:30');
+    expect(el.textContent).not.toContain('22:30');
+    settings.update('SYS-02', 'UTC').subscribe();
+    fixtures.get(el)!.detectChanges();
+    expect(el.textContent).toContain('2026-10-25 a las 01:30');
+  });
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [UnitNodeListComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
   });
 
@@ -570,3 +588,6 @@ describe('UnitNodeListComponent', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

@@ -9,12 +9,13 @@ export class MyAttemptsService {
   private readonly http = inject(HttpGenericService);
 
   resource(
-    query: () => MyAttemptsQuery,
+    query: () => MyAttemptsQuery | undefined,
     context?: HttpContext,
   ): HttpResourceRef<MyAttemptsPage | undefined> {
     return this.http.resource<MyAttemptsPage>(
       () => {
         const value = query();
+        if (!value) return undefined;
         const params = new URLSearchParams({
           page: String(value.page),
           size: String(value.size),

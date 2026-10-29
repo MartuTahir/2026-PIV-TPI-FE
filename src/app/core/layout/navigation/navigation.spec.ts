@@ -4,8 +4,11 @@ import {
   backofficeNavigation,
   isNavItemActive,
   NAVIGATION_BY_ROLE,
+  navigationFor,
+  navigationForRole,
   NavItem,
   primaryRole,
+  platformNavigation,
 } from './navigation';
 
 describe('shell navigation', () => {
@@ -57,13 +60,107 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
   });
 
+  it('gives managers the ranking beside the courses, and not to admins', () => {
+    const all = (): boolean => true;
+    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const secondaryOf = (navigation: { secondary: readonly NavItem[] }): string[] =>
+      navigation.secondary.map(item => item.path);
+
+    expect(secondaryOf(NAVIGATION_BY_ROLE.GESTOR)).toEqual(['/courses', '/ranking']);
+    expect(secondaryOf(navigationForRole('GESTOR', all))).toEqual(['/courses', '/ranking']);
+    expect(secondaryOf(navigationForRole('GESTOR', noBackoffice))).toEqual(['/ranking']);
+    expect(secondaryOf(navigationFor(['GESTOR'], all))).toContain('/ranking');
+    expect(secondaryOf(navigationForRole('ADMIN', all))).not.toContain('/ranking');
+    expect(secondaryOf(navigationFor(['ADMIN'], all))).not.toContain('/ranking');
+  });
+
+  it('builds the session navigation as the rail does, also without Backoffice access', () => {
+    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const professorWithUsers = (capability: string): boolean =>
+      capability === 'openBackoffice' || capability === 'readUsers';
+
+    for (const role of ['ADMIN', 'GESTOR'] as const) {
+      expect(navigationFor([role], noBackoffice)).toEqual(navigationForRole(role, noBackoffice));
+      expect(navigationFor([role], () => true)).toEqual(navigationForRole(role, () => true));
+    }
+    expect(navigationFor(['GESTOR'], noBackoffice).primary.map(item => item.path)).toEqual([
+      '/dashboard',
+      '/courses',
+    ]);
+    expect(navigationFor(['PROFESSOR', 'STUDENT'], professorWithUsers)).toEqual(
+      navigationForRole('PROFESSOR', professorWithUsers),
+    );
+  });
+
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {
     const gestor = backofficeNavigation(capability =>
-      ['manageUsers', 'manageWhitelist'].includes(capability),
+      ['readUsers', 'manageWhitelist'].includes(capability),
     );
 
     expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users']);
     expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual(['/admin']);
+  });
+
+  it('adds granted Backoffice destinations to a role navigation by permission', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'readUsers',
+    );
+
+    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
+    expect(professor.secondary.map(item => item.path)).toContain('/admin/users');
+  });
+
+  it('offers the teacher panel from the existing Backoffice menu when reports are granted', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+    );
+
+    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).toContain(
+      '/admin/reports/teacher',
+    );
+  });
+
+  it('hides the AI-governance Backoffice entry when its permission is denied', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+    );
+
+    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(
+      '/admin/ia-governance/alerts',
+    );
+  });
+
+  it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
+    const admin = navigationForRole('ADMIN', () => false);
+
+    expect(admin.primary.map(item => item.path)).toEqual(['/dashboard', '/courses']);
+    expect(admin.secondary).toEqual([]);
+  });
+
+  it('offers platform audit only with platform access capability', () => {
+    const withoutAccess = platformNavigation(() => false);
+    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+
+    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/audit');
+    expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
+  });
+
+  it('offers the base packs only with platform access capability', () => {
+    const withoutAccess = platformNavigation(() => false);
+    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+
+    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/base-packs');
+    expect(withAccess.primary.map(item => item.path)).toContain('/platform/base-packs');
+  });
+
+  it('keeps platform navigation inside the platform consoles with no course destination', () => {
+    const paths = platformNavigation(() => true).primary.map(item => item.path);
+
+    expect(paths.every(path => path.startsWith('/platform'))).toBe(true);
+    expect(paths).not.toContain('/courses');
   });
 
   it('keeps every route of a role reachable only once', () => {
@@ -86,6 +183,7 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(courses, '/courses')).toBe(true);
     expect(isNavItemActive(courses, '/courses/12/edit?tab=1#top')).toBe(true);
     expect(isNavItemActive(courses, '/courses-archive')).toBe(false);
+    expect(isNavItemActive(courses, '/o/tup/courses/12/edit?tab=1#top')).toBe(true);
   });
 
   it('lights a group on any of its sections, not only on the one it leads to', () => {

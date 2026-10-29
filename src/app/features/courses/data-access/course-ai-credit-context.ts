@@ -245,23 +245,31 @@ export function courseCreditCost(costs: CourseCreditCosts, i18n: I18nPort): stri
     : courseCreditUsd(costs.costUsd, i18n);
 }
 
-const LIMITING_STATUSES: ReadonlySet<string> = new Set([
-  'INITIALIZATION_REQUIRED',
+/**
+ * Availability statuses that need attention. They only exist in a course that limits by credits
+ * (ENFORCE): an account there opens itself on the student's first AI use, from their credits or an
+ * initial allocation of the course pool, so "not initialized" does not block; a pool that cannot
+ * open it, or no credits left, does.
+ */
+const BLOCKING_STATUSES: ReadonlySet<string> = new Set([
   'PENDING_COURSE_POOL',
   'INSUFFICIENT_BUDGET',
 ]);
 
 /**
- * Only a state the professor should know about: debt, an availability that limits the student, or
- * an account that is not initialized yet (its zero balance is not a real allocation).
+ * Only a state the professor should know about. A block comes first, because it is what stops the
+ * student; then spending over the allocation; then the account that opens on first use. A course
+ * without limits never initializes accounts, so an account there reads "not initialized" even with
+ * credits: that says nothing and is not shown.
  */
 export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: I18nPort): string {
-  if (hasCreditValue(student.balance.debt.exactCredits)) return i18n.t('aiCredits.balance.debt');
-  if (LIMITING_STATUSES.has(student.availability.status))
-    return i18n.t('aiCredits.availability.status.' + student.availability.status);
-  return student.availability.initializationStatus === 'READY'
-    ? ''
-    : i18n.t('courseAiCredits.students.uninitialized');
+  const status = student.availability.status;
+  if (BLOCKING_STATUSES.has(status)) return i18n.t('aiCredits.availability.status.' + status);
+  if (hasCreditValue(student.balance.debt.exactCredits))
+    return i18n.t('courseAiCredits.students.status.overspent');
+  return status === 'INITIALIZATION_REQUIRED'
+    ? i18n.t('aiCredits.availability.status.' + status)
+    : '';
 }
 
 /** Accent-insensitive name matching shared by professor student lists. */

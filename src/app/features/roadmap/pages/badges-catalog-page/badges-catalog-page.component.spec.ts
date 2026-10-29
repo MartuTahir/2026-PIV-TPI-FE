@@ -15,6 +15,13 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+
+/** Every capability granted except the badge catalogue when a test turns it off. */
+let canManageBadges = true;
+const permissionsStub = {
+  can: (capability: string): boolean => capability !== 'manageBadges' || canManageBadges,
+};
 
 interface BadgesCatalogInternals {
   store: RoadmapStore;
@@ -147,6 +154,7 @@ describe('BadgesCatalogPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [BadgesCatalogPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideRouter([
           { path: 'roadmap/badges/:id', component: BadgesCatalogPageComponent },
           { path: 'badges/:id', component: BadgesCatalogPageComponent },
@@ -173,6 +181,17 @@ describe('BadgesCatalogPageComponent', () => {
       expect(page.querySelector('app-student-badges')).not.toBeNull();
       expect(page.textContent).toContain('Mis insignias');
       expect(page.textContent).not.toContain('Pionero');
+    });
+
+    it('a teacher without the badge catalogue (the GESTOR pack) sends no request', async () => {
+      canManageBadges = false;
+      await setup([SAMPLE_BADGE], 'TEACHER');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      canManageBadges = true;
+
+      expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
+      expect(harness.routeNativeElement!.textContent).not.toContain('Pionero');
     });
 
     it('the professor still sees the catalog', async () => {

@@ -1,8 +1,11 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
@@ -50,6 +53,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const getStudentBadges = vi.fn(answer);
     TestBed.configureTestingModule({
       providers: [
+        provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: { getStudentBadges } },
         {
@@ -163,3 +167,6 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

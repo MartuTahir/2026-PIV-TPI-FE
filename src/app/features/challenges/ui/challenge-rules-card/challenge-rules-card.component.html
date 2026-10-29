@@ -180,47 +180,49 @@
       />
     </div>
 
-    <div class="field">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.aiLabel' | t }}
-        <app-field-help placement="right" field="llmAllowed" />
-      </div>
-      <div class="ai-ctl">
-        <generic-filter-chips
-          class="ai-uses"
-          appearance="pill"
-          size="md"
-          [label]="'challengeCreate.rules.aiGroupLabel' | t"
-          [options]="aiUseOptions()"
-          [value]="aiUses()"
-          (valueChange)="setAiUses($event)"
-          [multiple]="true"
-          [disabled]="disabled() || aiLocked()"
-          [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
-        />
-      </div>
-      <!-- The live region stays in the page, so a notice that appears later is announced. -->
-      <div class="ai-live" aria-live="polite">
-        @if (aiNotice()) {
-          <div class="hint hint-notice" id="aiHint">
-            <span>{{ aiHintText() }}</span>
-            @if (canRetryAi()) {
-              <button
-                genericButton
-                variant="link"
-                type="button"
-                class="ai-retry"
-                (click)="retryAiPermission()"
-              >
-                {{ 'challengeCreate.rules.aiRetry' | t }}
-              </button>
-            }
-          </div>
+    @if (!aiHidden()) {
+      <div class="field">
+        <div class="lbl">
+          {{ 'challengeCreate.rules.aiLabel' | t }}
+          <app-field-help placement="right" field="llmAllowed" />
+        </div>
+        <div class="ai-ctl">
+          <generic-filter-chips
+            class="ai-uses"
+            appearance="pill"
+            size="md"
+            [label]="'challengeCreate.rules.aiGroupLabel' | t"
+            [options]="aiUseOptions()"
+            [value]="aiUses()"
+            (valueChange)="setAiUses($event)"
+            [multiple]="true"
+            [disabled]="disabled() || aiLocked()"
+            [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
+          />
+        </div>
+        <!-- The live region stays in the page, so a notice that appears later is announced. -->
+        <div class="ai-live" aria-live="polite">
+          @if (aiNotice()) {
+            <div class="hint hint-notice" id="aiHint">
+              <span>{{ aiHintText() }}</span>
+              @if (canRetryAi()) {
+                <button
+                  genericButton
+                  variant="link"
+                  type="button"
+                  class="ai-retry"
+                  (click)="retryAiPermission()"
+                >
+                  {{ 'challengeCreate.rules.aiRetry' | t }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        @if (evaluatorReasonText(); as reason) {
+          <div class="hint hint-notice" id="aiEvalReason">{{ reason }}</div>
         }
       </div>
-      @if (evaluatorReasonText(); as reason) {
-        <div class="hint hint-notice" id="aiEvalReason">{{ reason }}</div>
-      }
-    </div>
+    }
   </div>
 </section>
