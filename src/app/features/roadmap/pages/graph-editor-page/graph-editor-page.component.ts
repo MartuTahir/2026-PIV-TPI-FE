@@ -1487,20 +1487,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (
       !id ||
       this.zoneSaving() ||
+      this.creationSaving() ||
+      this.pendingCreated() ||
       this.selectedSectionDepth() >= 5 ||
       name.length < 3 ||
       name.length > 80
     )
       return;
+    const origin = this.creationSnapshot();
     this.zoneSaving.set(true);
     this.store.addZone(
       id,
       name,
-      () => {
+      section => {
         this.zoneSaving.set(false);
         this.zoneFormOpen.set(false);
         this.zoneName.set('');
-        this.sectionActionComplete(id);
+        this.createdEntity(section.id, 'section', origin);
       },
       {
         onError: () => {
@@ -1757,14 +1760,25 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.selectedRelationKey() !== origin.relation
         )
           return;
-        this.closeCreation();
+        if (origin.context) this.closeCreation();
         this.selectedRelationKey.set(null);
         this.selectedUnitId.set(pending.kind === 'section' ? pending.id : null);
         this.selectedId.set(pending.kind === 'node' ? pending.id : null);
         this.openContextualPanel();
         this.announce('graphEditor.save.saved');
         afterNextRender(
-          () => this.graphCanvas()?.focusElement({ id: pending.id, kind: pending.kind }),
+          () => {
+            const stillSelected =
+              pending.kind === 'node'
+                ? this.selectedId() === pending.id
+                : this.selectedUnitId() === pending.id;
+            if (
+              stillSelected &&
+              this.store.roadmapId() === origin.roadmap &&
+              this.store.courseCohortId() === origin.course
+            )
+              this.graphCanvas()?.focusElement({ id: pending.id, kind: pending.kind });
+          },
           { injector: this.injector },
         );
       },
