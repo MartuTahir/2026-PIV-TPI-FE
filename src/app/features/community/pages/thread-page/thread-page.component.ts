@@ -12,7 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -37,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -48,6 +49,7 @@ import {
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
@@ -84,6 +86,7 @@ import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moder
 import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
@@ -128,6 +131,7 @@ export const AGENT_MAX_CHECKS = 24;
     GenericSpinner,
     GenericTextarea,
     GenericTooltip,
+    ChallengeResolutionLinkComponent,
     CommentButtonComponent,
     CommentThreadComponent,
     CommunityAuthorComponent,
@@ -149,6 +153,8 @@ export const AGENT_MAX_CHECKS = 24;
 export class ThreadPageComponent implements OnInit {
   readonly store = inject(CommunityStore);
   private readonly communityService = inject(CommunityService);
+  private readonly cohortChallenges = inject(CohortChallengesService);
+  private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
@@ -162,6 +168,37 @@ export class ThreadPageComponent implements OnInit {
 
   /** Active thread detail. */
   readonly post = signal<PostDetail | null>(null);
+
+  /**
+   * Published challenges of the cohort of a resolution post. Keyed by cohort, so moving between
+   * threads of one cohort reuses the list and a stale response can never replace a newer one.
+   */
+  private readonly resolutionCohortId = computed(() => {
+    const post = this.post();
+    return post?.postType === 'CHALLENGE_RESOLUTION' && post.challengeId
+      ? (post.cohortId ?? undefined)
+      : undefined;
+  });
+
+  private readonly cohortChallengeList = rxResource({
+    params: () => this.resolutionCohortId(),
+    stream: ({ params }) => this.cohortChallenges.list(params),
+  });
+
+  /** Title of the challenge a resolution answers; `null` while unknown or when the lookup fails. */
+  readonly resolutionChallengeTitle = computed<string | null>(() => {
+    const challengeId = this.post()?.challengeId;
+    if (!challengeId || this.cohortChallengeList.error() || !this.cohortChallengeList.hasValue()) {
+      return null;
+    }
+    return (
+      this.cohortChallengeList.value()?.find(challenge => challenge.challengeId === challengeId)
+        ?.title ?? null
+    );
+  });
+
+  /** Only staff may open the read-only preview of a challenge. */
+  readonly canOpenChallenge = computed(() => this.permissions.can('previewChallenges'));
 
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);

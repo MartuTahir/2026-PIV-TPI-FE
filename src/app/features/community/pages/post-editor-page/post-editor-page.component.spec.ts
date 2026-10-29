@@ -1,6 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
@@ -10,12 +9,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import {
-  MyAttemptsPage,
-  MyAttemptsQuery,
-} from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
-import { CohortMe, Forum, PostResponse } from '../../data-access/community.models';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CohortChallenge, CohortMe, Forum, PostResponse } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
@@ -28,9 +25,9 @@ describe('PostEditorPageComponent', () => {
     createPost: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
   };
-  let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
+  let myAttemptsServiceMock: { listAll: ReturnType<typeof vi.fn> };
+  let cohortChallengesMock: { list: ReturnType<typeof vi.fn> };
   let permissionsMock: { can: ReturnType<typeof vi.fn> };
-  let lastAttemptsQuery: MyAttemptsQuery | null | undefined = null;
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -119,6 +116,17 @@ describe('PostEditorPageComponent', () => {
       },
       slug as never,
     );
+
+  const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const CHALLENGE_UUID = '123e4567-e89b-12d3-a456-426614174000';
+
+  /** Published challenges of the cohort, as Roadmap lists them. */
+  const mockCohortChallenges: CohortChallenge[] = [
+    { challengeId: 'chal-1', title: 'Desafío 1' },
+    { challengeId: 'chal-2', title: 'Desafío 2' },
+    { challengeId: 'chal-3', title: 'Desafío 3 (sin completar)' },
+    { challengeId: CHALLENGE_UUID, title: null },
+  ];
 
   const mockAttemptsData: MyAttemptsPage = {
     data: [
@@ -220,20 +228,11 @@ describe('PostEditorPageComponent', () => {
       ),
     };
 
-    myAttemptsServiceMock = {
-      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery | undefined) => {
-        lastAttemptsQuery = queryFn();
-        return {
-          value: signal(mockAttemptsData),
-          hasValue: (): boolean => true,
-          isLoading: signal(false),
-          error: signal(undefined),
-          reload: vi.fn(),
-        };
-      }),
-    };
+    myAttemptsServiceMock = { listAll: vi.fn().mockReturnValue(of(mockAttemptsData.data)) };
 
-    permissionsMock = { can: vi.fn().mockReturnValue(true) };
+    cohortChallengesMock = { list: vi.fn().mockReturnValue(of(mockCohortChallenges)) };
+
+    permissionsMock = { can: vi.fn((c: string) => c !== 'previewChallenges') };
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
@@ -269,6 +268,7 @@ describe('PostEditorPageComponent', () => {
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
+        { provide: CohortChallengesService, useValue: cohortChallengesMock },
         { provide: PermissionsService, useValue: permissionsMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
@@ -614,38 +614,162 @@ describe('PostEditorPageComponent', () => {
     expect(queryFixture.componentInstance.returnParams()['tab']).toBeNull();
   });
 
-  it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
-    expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
-    expect(lastAttemptsQuery?.status).toBe('COMPLETED');
-    expect(lastAttemptsQuery?.size).toBe(48);
+  describe('challenge picker', () => {
+    const asStaff = (): void => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: 'PROFESSOR' },
+        community: store.community()!,
+        forums: mockForums,
+      });
+    };
 
-    // Only chal-1 and chal-2 (cohort-100 + COMPLETED) are included.
-    // chal-other-cohort (cohort-other-999) and chal-open (STARTED) are filtered out.
-    // Note: community has courseBaseId: 'course-1' != cohortId: 'cohort-100', verifying that attempt.courseId is matched against cohortId.
-    expect(component.challengesList().length).toBe(2);
-    expect(component.challengesList().map(c => c.id)).toEqual(['chal-1', 'chal-2']);
+    const settled = async (): Promise<PostEditorPageComponent> => {
+      myAttemptsServiceMock.listAll.mockClear();
+      const created = TestBed.createComponent(PostEditorPageComponent);
+      created.detectChanges();
+      await created.whenStable();
+      created.detectChanges();
+      return created.componentInstance;
+    };
 
-    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
-      if (key === 'desafio' || key === 'challengeId') return 'chal-999';
-      if (key === 'desafioTitulo' || key === 'challengeTitle') return 'Mi Desafío Favorito';
-      return null;
+    it('asks Roadmap for the challenges of the cohort', async () => {
+      await settled();
+      expect(cohortChallengesMock.list).toHaveBeenCalledWith('cohort-100');
     });
 
-    const newFixture = TestBed.createComponent(PostEditorPageComponent);
-    const newComponent = newFixture.componentInstance;
+    it('lets a student pick only the challenges he completed, with their titles', async () => {
+      const page = await settled();
 
-    expect(newComponent.routeChallengeId()).toBe('chal-999');
-    expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
-    expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
+      expect(myAttemptsServiceMock.listAll).toHaveBeenCalledOnce();
+      expect(myAttemptsServiceMock.listAll.mock.calls[0][0]).toMatchObject({ status: 'COMPLETED' });
+      // chal-3 is published but never completed, chal-open is STARTED, the UUID one has no attempt.
+      expect(page.challengesList()).toEqual([
+        { id: 'chal-1', title: 'Desafío 1' },
+        { id: 'chal-2', title: 'Desafío 2' },
+      ]);
+    });
+
+    it('lets staff pick every challenge of the cohort', async () => {
+      asStaff();
+      const page = await settled();
+
+      expect(page.challengesList().map(option => option.id)).toEqual([
+        'chal-1',
+        'chal-2',
+        'chal-3',
+        CHALLENGE_UUID,
+      ]);
+    });
+
+    it('lets a global admin without a cohort role pick every challenge', async () => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: 'STUDENT' },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      const page = await settled();
+
+      expect(page.challengesList().map(option => option.id)).toEqual([
+        'chal-1',
+        'chal-2',
+        'chal-3',
+        CHALLENGE_UUID,
+      ]);
+    });
+
+    it('labels a challenge without title with a neutral text, never with its UUID', async () => {
+      asStaff();
+      const page = await settled();
+
+      const untitled = page.challengesList().find(option => option.id === CHALLENGE_UUID);
+      expect(untitled?.title).toBe('Desafío sin título');
+      expect(page.challengesList().some(option => UUID_PATTERN.test(option.title))).toBe(false);
+    });
+
+    it('treats a blank title as untitled', async () => {
+      asStaff();
+      cohortChallengesMock.list.mockReturnValue(of([{ challengeId: 'chal-1', title: '   ' }]));
+      const page = await settled();
+
+      expect(page.challengesList()).toEqual([{ id: 'chal-1', title: 'Desafío sin título' }]);
+    });
+
+    it('offers nothing to a student who completed none of the challenges', async () => {
+      myAttemptsServiceMock.listAll.mockReturnValue(of([]));
+
+      const page = await settled();
+
+      expect(page.challengesList()).toEqual([]);
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesLoading()).toBe(false);
+    });
+
+    it.each([403, 503])('reports a %s from Roadmap as a failure with retry', async status => {
+      cohortChallengesMock.list.mockReturnValue(
+        throwError(() => createApiError(status, 'forbidden')),
+      );
+      const page = await settled();
+
+      expect(page.challengesFailed()).toBe(true);
+      expect(page.challengesList()).toEqual([]);
+
+      cohortChallengesMock.list.mockReturnValue(of(mockCohortChallenges));
+      page.retryChallenges();
+      await fixture.whenStable();
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesList().length).toBe(2);
+    });
+
+    it('also reports a failure of the attempts of a student and retries them', async () => {
+      myAttemptsServiceMock.listAll.mockReturnValue(throwError(() => new Error('down')));
+      const page = await settled();
+
+      expect(page.challengesFailed()).toBe(true);
+      expect(page.challengesList()).toEqual([]);
+
+      myAttemptsServiceMock.listAll.mockReturnValue(of(mockAttemptsData.data));
+      page.retryChallenges();
+      await fixture.whenStable();
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesList().length).toBe(2);
+    });
+
+    it('preselects the challenge of the route with the title of the list', async () => {
+      activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+        if (key === 'desafio') return 'chal-2';
+        return null;
+      });
+      const page = await settled();
+
+      expect(page.routeChallengeId()).toBe('chal-2');
+      expect(page.initialType()).toBe('CHALLENGE_RESOLUTION');
+      expect(page.initialChallengeId()).toBe('chal-2');
+      expect(page.challengesList().find(option => option.id === 'chal-2')?.title).toBe('Desafío 2');
+    });
+
+    it('does not preselect nor list a route challenge the person may not resolve', async () => {
+      activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+        if (key === 'desafio') return 'chal-999';
+        return null;
+      });
+      const page = await settled();
+
+      expect(page.initialType()).toBe('CHALLENGE_RESOLUTION');
+      expect(page.initialChallengeId()).toBe('');
+      expect(page.challengesList().some(option => option.id === 'chal-999')).toBe(false);
+    });
   });
 
   it('does not read own attempts for a role without them, such as a professor', () => {
+    myAttemptsServiceMock.listAll.mockClear();
     permissionsMock.can.mockImplementation(
       (capability: string) => capability !== 'viewOwnAttempts',
     );
     TestBed.createComponent(PostEditorPageComponent);
     expect(permissionsMock.can).toHaveBeenCalledWith('viewOwnAttempts');
-    expect(lastAttemptsQuery).toBeUndefined();
+    expect(myAttemptsServiceMock.listAll).not.toHaveBeenCalled();
   });
 
   it('does not create a second post while the first publication is pending', () => {

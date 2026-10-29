@@ -151,6 +151,15 @@
               />
             }
 
+            @if (p.postType === 'CHALLENGE_RESOLUTION' && !p.isDeleted && !isEditingPost()) {
+              <app-challenge-resolution-link
+                class="resolution-challenge"
+                [title]="resolutionChallengeTitle()"
+                [challengeId]="p.challengeId ?? null"
+                [canLink]="canOpenChallenge()"
+              />
+            }
+
             <div class="thread-body">
               @if (p.isDeleted) {
                 <div class="deleted-notice">

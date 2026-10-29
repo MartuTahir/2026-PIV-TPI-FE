@@ -19,6 +19,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericEmptyState,
   GenericInput,
   GenericSegmented,
   GenericSegmentedOption,
@@ -78,6 +79,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
   standalone: true,
   imports: [
     GenericCard,
+    GenericEmptyState,
     GenericTitle,
     GenericSegmented,
     GenericSelect,
@@ -126,9 +128,9 @@ export class PostEditorComponent {
 
   /** List of available challenges for selection in resolution posts. */
   readonly challenges = input<ChallengeOption[]>([]);
-  readonly attemptsLoading = input(false);
-  readonly attemptsFailed = input(false);
-  readonly retryAttempts = output<void>();
+  readonly challengesLoading = input(false);
+  readonly challengesFailed = input(false);
+  readonly retryChallenges = output<void>();
 
   /** Initial challenge identifier if pre-selected via navigation. */
   readonly initialChallengeId = input<string>('');
@@ -178,7 +180,6 @@ export class PostEditorComponent {
   readonly activeTab = signal<string>('write');
   readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
-  readonly manualChallengeInput = signal(false);
 
   /** Tracks whether submit was triggered at least once. */
   readonly hasAttemptedSubmit = signal(false);
