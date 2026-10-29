@@ -456,6 +456,11 @@
       "already-registered": "That email is already registered.",
       "already-registered-other-role": "That email is already registered with another role. If you want it to have another role, you can manage it from the user administration panel.",
       "last-admin": "At least one administrator must remain.",
+      "last-org-admin": "At least one organization administrator must remain.",
+      "permission-conflict": "This permission pack cannot be deleted while it is assigned to accounts.",
+      "permission-escalation": "You cannot grant permissions you do not have.",
+      "permission-wrong-scope": "This permission does not apply to this account type.",
+      "unknown-permission": "This permission is no longer available. Refresh the page and try again.",
       "invalid-transition": "That change is not allowed in the current state.",
       "too-many-attempts": "Too many attempts. Wait a moment and try again.",
       "duplicate-roster-entry": "That email is already in the course roster.",
@@ -2846,7 +2851,6 @@
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
     "xpValue": "up to {{ value }} XP",
-    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
@@ -3004,7 +3008,8 @@
       "unavailable": "We could not load the challenge catalog right now. Try again later.",
       "network": "We could not load the challenge catalog. Check your internet connection and try again.",
       "generic": "We could not load the challenge catalog. Try again in a few moments."
-    }
+    },
+    "xpFlatValue": "{{ value }} XP"
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -3334,7 +3339,9 @@
       "range": "Enter a value between {{ min }} and {{ max }}.",
       "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
-      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
+      "effectsRequired": "Items need at least one allowed effect. Turn item use off and on again to allow every effect.",
+      "effectsRefused": "The server did not accept item use without allowed effects. Turn item use off and on again to allow every effect."
     },
     "grading": {
       "maxScoreMinimum": "It has to be at least the approval threshold ({{ threshold }}).",
@@ -3349,9 +3356,9 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xp": "Maximum XP to award",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
+      "xp": "Maximum XP to award",
       "xpFlat": "XP to award",
       "xpHelpName": "XP award rule"
     },
@@ -3545,15 +3552,11 @@
     "mainNav": "Main navigation",
     "more": "More",
     "secondaryNav": "More sections",
-    "home": "TUP, go home",
+    "home": "Platform, go home",
     "breadcrumb": "Breadcrumb",
     "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
-      "arcade": "Arcade",
-      "theme": "Theme",
-      "dark": "Dark",
-      "light": "Light",
       "themeLightShort": "Light theme",
       "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
@@ -3561,7 +3564,6 @@
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
-      "equipment": "Equipment",
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
@@ -3571,7 +3573,13 @@
       "signOut": "Sign out",
       "signOutConfirmTitle": "Sign out?",
       "signOutConfirmText": "Are you sure you want to sign out?",
-      "aiKeys": "My AI keys"
+      "wallet": "Wallet",
+      "aiKeys": "My AI keys",
+      "arcade": "Arcade",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "equipment": "Equipment"
     },
     "roles": {
       "STUDENT": "Student",
@@ -3599,19 +3607,6 @@
         "invalidLink": "The activation link is invalid or has expired.",
         "failed": "We couldn't activate the account. Try again."
       }
-    },
-    "gates": {
-      "accountPending": "Your account is not active yet. You cannot open that section until it is.",
-      "passwordChange": "You need to change your password before you continue.",
-      "termsPending": "There are new terms and conditions. Accept them to keep browsing.",
-      "onboardingPending": "Finish the welcome tour to access the platform."
-    },
-    "session": {
-      "alreadySignedIn": "You are already signed in to the platform.",
-      "expired": "Your session is no longer valid. Please sign in again to continue.",
-      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
-      "renewFailed": "We could not renew your session. Check your internet connection.",
-      "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
     },
     "passwordStrength": {
       "label": "Password strength",
@@ -3667,6 +3662,7 @@
     "login": {
       "title": "Sign in to TPI 2026",
       "subtitle": "Continue with your institutional email.",
+      "platformOrganizationHelp": "If you belong to an organization, sign in from its address, for example /o/tup.",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
@@ -3766,6 +3762,7 @@
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
+      "accountCreated": "Your account was created. Sign in.",
       "errors": {
         "title": "We couldn't validate the invitation",
         "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
@@ -3868,6 +3865,15 @@
         "confirm": "Sign out"
       }
     },
+    "navigation": {
+      "backToLogin": "Back to sign in",
+      "signIn": "Sign in",
+      "resendActivation": "Resend link"
+    },
+    "registrationErrors": {
+      "domainNotAllowedStudent": "Your email does not belong to a domain allowed by this organization. Check the allowed domains with an administrator.",
+      "domainNotAllowedStaff": "Your email isn't allowed for this organization. Review the allowed domains or contact an administrator."
+    },
     "resendActivation": {
       "errors": {
         "generic": "We couldn't process the request. Try again in a moment."
@@ -3928,6 +3934,19 @@
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
       }
+    },
+    "gates": {
+      "accountPending": "Your account is not active yet. You cannot open that section until it is.",
+      "passwordChange": "You need to change your password before you continue.",
+      "termsPending": "There are new terms and conditions. Accept them to keep browsing.",
+      "onboardingPending": "Finish the welcome tour to access the platform."
+    },
+    "session": {
+      "alreadySignedIn": "You are already signed in to the platform.",
+      "expired": "Your session is no longer valid. Please sign in again to continue.",
+      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
+      "renewFailed": "We could not renew your session. Check your internet connection.",
+      "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
     }
   },
   "profile": {
@@ -3968,7 +3987,9 @@
         "tooManyAttempts": "Wait a few seconds and try again",
         "notLinked": "Google is not linked",
         "unknown": "We could not complete the action with your Google account. Try again in a moment."
-      }
+      },
+      "emptyDescription": "Link your Google account to sign in without a password.",
+      "emptyTitle": "No Google account linked"
     },
     "secondaryEmail": {
       "title": "Backup email",
@@ -4006,7 +4027,9 @@
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
-      }
+      },
+      "emptyDescription": "Add a personal email as a backup.",
+      "emptyTitle": "No backup email"
     },
     "identity": {
       "verified": "Verified",
@@ -4138,7 +4161,8 @@
       "reset": "Reset",
       "save": "Save",
       "saved": "Colour saved",
-      "resetDone": "Colour reset to the theme default"
+      "resetDone": "Colour reset to the theme default",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
     },
     "security": {
       "title": "Account security",
@@ -4149,7 +4173,8 @@
       "sessions": "Connected devices",
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
-      "mustChange": "Please update your password to secure your account before your next sign-in."
+      "mustChange": "Please update your password to secure your account before your next sign-in.",
+      "lead": "Manage the password of your institutional account."
     },
     "notificationPreferences": {
       "title": "Access request notifications",
@@ -4246,7 +4271,9 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again.",
+      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "accepted": "Accepted (version {{ version }})"
     },
     "signOut": {
       "title": "Sign out",
@@ -4516,7 +4543,6 @@
     "totp": {
       "title": "Authenticator",
       "loading": "Loading…",
-      "refreshFailed": "We could not sync the status of your authenticator app.",
       "on": "On",
       "off": "Off",
       "codesLeft": "Recovery codes available: {{ count }}.",
@@ -4568,7 +4594,9 @@
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
         "unknown": "We could not update two-step verification. Check the code and your connection and try again."
-      }
+      },
+      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+      "refreshFailed": "We could not sync the status of your authenticator app."
     },
     "help": {
       "password": {
@@ -9391,6 +9419,7 @@
         "generic": "We could not change the role. Try again."
       },
       "closeLabel": "Close role panel",
+      "capabilitiesNotice": "The role is a label: it changes how the user is shown and their home screen. What they can do comes from their assigned permission packs, which do not change with the role.",
       "title": "Change role"
     },
     "usersList": {
@@ -9486,8 +9515,6 @@
       "emptyEnabled": "There are no enabled emails yet.",
       "pageStatus": "Page {{ page }} of {{ pages }} · {{ count }} emails",
       "noun": "emails",
-      "nounRequests": "requests",
-      "requestsRange": "Showing {{ from }}–{{ to }} of {{ total }} requests",
       "approveNote": "When approved, the email is enabled as",
       "approve": "Approve",
       "reject": "Reject",
@@ -9550,128 +9577,19 @@
         "REVOKED": "Revoked",
         "EXPIRED": "Expired",
         "LOCKED": "Locked"
-      }
+      },
+      "readOnlyAction": "Read only",
+      "invitePermissionNeeded": "You do not have permission to enable email addresses from this screen.",
+      "readOnlyTitle": "Read-only access",
+      "nounRequests": "requests",
+      "requestsRange": "Showing {{ from }}–{{ to }} of {{ total }} requests"
     },
     "aiConsumption": {
-      "credits": {
-        "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
-        "course": {
-          "picker": "Course",
-          "emptyTitle": "Pick a course",
-          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Student credits",
-          "accounts": "Initialized student accounts: {{ count }}",
-          "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
-          "usageTitle": "AI usage in the period",
-          "physicalCost": "Recorded physical cost",
-          "costIncomplete": "(known subtotal · incomplete)",
-          "featuresTitle": "By feature",
-          "partialValue": "{{ value }} (incomplete)",
-          "columns": {
-            "feature": "Feature",
-            "attempts": "Attempts",
-            "tokens": "Tokens",
-            "cost": "Physical cost"
-          }
-        },
-        "period": {
-          "title": "Period",
-          "default": "No custom dates",
-          "description": "Filters the AI usage; the balance is always the current one.",
-          "from": "From",
-          "to": "To",
-          "apply": "Apply",
-          "clear": "Clear dates",
-          "invalid": "Fill in both dates, with “From” on or before “To” and up to 366 days."
-        },
-        "summary": {
-          "asOf": "Balance read: {{ date }} UTC",
-          "discrepancyTitle": "Incomplete financial information",
-          "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero.",
-          "amountsTitle": "See financial detail",
-          "amountsSummary": "Every amount of the accounts is zero."
-        },
-        "balance": {
-          "available": "Available",
-          "allocated": "Allocated",
-          "consumed": "Consumed",
-          "reserved": "Reserved",
-          "debt": "Debt"
-        },
-        "quality": {
-          "estimated": {
-            "true": "There are estimated settlements."
-          },
-          "partial": {
-            "true": "There are settlements with partial information."
-          },
-          "pending": "Attempts pending settlement: {{ count }}.",
-          "warningTitle": "Quality warnings"
-        },
-        "amount": {
-          "unknown": "No data",
-          "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}"
-        },
-        "tokens": {
-          "title": "Tokens",
-          "description": "What the models processed and generated for the students of the course. They are not credits or charges.",
-          "period": "Period: {{ from }} to {{ to }} (UTC).",
-          "input": "Input tokens",
-          "output": "Output tokens",
-          "total": "Total tokens",
-          "recorded": "Reported total",
-          "incomplete": "Known subtotal · incomplete",
-          "attempts": "Recorded attempts: {{ recorded }} · partial: {{ partial }} · no evidence: {{ unknown }} · pending: {{ pending }}.",
-          "estimates": "Includes estimates",
-          "legacy": "Includes historical records"
-        },
-        "policy": {
-          "title": "How credits are calculated",
-          "summary": "Official conversion, formula and rounding. It cannot be edited.",
-          "conversion": "Conversion",
-          "conversionValue": "1 USD = {{ factor }} credits",
-          "formula": "Formula",
-          "scale": "Precision",
-          "scaleValue": "{{ scale }} decimals in exact credits",
-          "roundingMode": {
-            "FLOOR": "Downwards",
-            "DOWN": "Towards zero",
-            "CEILING": "Upwards"
-          },
-          "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
-          "version": "Version",
-          "roundingOf": {
-            "available": "Rounding of the available",
-            "amounts": "Rounding of the amounts",
-            "debt": "Rounding of the debt"
-          }
-        }
-      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
       },
       "help": {
-        "creditsBalance": {
-          "title": "What each amount means",
-          "step1": "Available: what the accounts still have to use. Allocated: what they received.",
-          "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
-          "step3": "Debt: what was spent beyond the allocation."
-        },
-        "creditsCourse": {
-          "title": "Credits of the course students",
-          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
-        },
-        "creditsUsage": {
-          "title": "AI usage",
-          "step1": "Tokens are what the models processed and generated; physical cost is what the provider recorded. Neither is a charge in credits.",
-          "step2": "An incomplete total shows only the known part: what is missing is not zero.",
-          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt."
-        },
         "monthSummary": {
           "title": "Month summary",
           "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
@@ -9718,6 +9636,28 @@
           "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
+        },
+        "estimated": {
+          "title": "Estimated amounts",
+          "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
+          "step2": "The displayed values are estimates and may differ from the AI provider's final invoice."
+        },
+        "creditsBalance": {
+          "title": "What each amount means",
+          "step1": "Available: what the accounts still have to use. Allocated: what they received.",
+          "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
+          "step3": "Debt: what was spent beyond the allocation."
+        },
+        "creditsCourse": {
+          "title": "Credits of the course students",
+          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
+          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+        },
+        "creditsUsage": {
+          "title": "AI usage",
+          "step1": "Tokens are what the models processed and generated; physical cost is what the provider recorded. Neither is a charge in credits.",
+          "step2": "An incomplete total shows only the known part: what is missing is not zero.",
+          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt."
         }
       },
       "state": {
@@ -10194,6 +10134,103 @@
           "topUpZero": "To add funds, the amount must be greater than zero.",
           "reasonRequired": "The reason is required.",
           "reasonTooLong": "The reason cannot exceed 500 characters."
+        }
+      },
+      "credits": {
+        "title": "Credits of the course students",
+        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "course": {
+          "picker": "Course",
+          "emptyTitle": "Pick a course",
+          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
+          "balanceTitle": "Student credits",
+          "accounts": "Initialized student accounts: {{ count }}",
+          "noAccountsTitle": "No initialized accounts",
+          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "usageTitle": "AI usage in the period",
+          "physicalCost": "Recorded physical cost",
+          "costIncomplete": "(known subtotal · incomplete)",
+          "featuresTitle": "By feature",
+          "partialValue": "{{ value }} (incomplete)",
+          "columns": {
+            "feature": "Feature",
+            "attempts": "Attempts",
+            "tokens": "Tokens",
+            "cost": "Physical cost"
+          }
+        },
+        "period": {
+          "title": "Period",
+          "default": "No custom dates",
+          "description": "Filters the AI usage; the balance is always the current one.",
+          "from": "From",
+          "to": "To",
+          "apply": "Apply",
+          "clear": "Clear dates",
+          "invalid": "Fill in both dates, with “From” on or before “To” and up to 366 days."
+        },
+        "summary": {
+          "asOf": "Balance read: {{ date }} UTC",
+          "discrepancyTitle": "Incomplete financial information",
+          "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero.",
+          "amountsTitle": "See financial detail",
+          "amountsSummary": "Every amount of the accounts is zero."
+        },
+        "balance": {
+          "available": "Available",
+          "allocated": "Allocated",
+          "consumed": "Consumed",
+          "reserved": "Reserved",
+          "debt": "Debt"
+        },
+        "quality": {
+          "estimated": {
+            "true": "There are estimated settlements."
+          },
+          "partial": {
+            "true": "There are settlements with partial information."
+          },
+          "pending": "Attempts pending settlement: {{ count }}.",
+          "warningTitle": "Quality warnings"
+        },
+        "amount": {
+          "unknown": "No data",
+          "unknownHint": "Not enough information; it does not mean zero.",
+          "exact": "Exact: {{ value }} credits · {{ usd }}"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "description": "What the models processed and generated for the students of the course. They are not credits or charges.",
+          "period": "Period: {{ from }} to {{ to }} (UTC).",
+          "input": "Input tokens",
+          "output": "Output tokens",
+          "total": "Total tokens",
+          "recorded": "Reported total",
+          "incomplete": "Known subtotal · incomplete",
+          "attempts": "Recorded attempts: {{ recorded }} · partial: {{ partial }} · no evidence: {{ unknown }} · pending: {{ pending }}.",
+          "estimates": "Includes estimates",
+          "legacy": "Includes historical records"
+        },
+        "policy": {
+          "title": "How credits are calculated",
+          "summary": "Official conversion, formula and rounding. It cannot be edited.",
+          "conversion": "Conversion",
+          "conversionValue": "1 USD = {{ factor }} credits",
+          "formula": "Formula",
+          "scale": "Precision",
+          "scaleValue": "{{ scale }} decimals in exact credits",
+          "roundingMode": {
+            "FLOOR": "Downwards",
+            "DOWN": "Towards zero",
+            "CEILING": "Upwards"
+          },
+          "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
+          "version": "Version",
+          "roundingOf": {
+            "available": "Rounding of the available",
+            "amounts": "Rounding of the amounts",
+            "debt": "Rounding of the debt"
+          }
         }
       }
     },
@@ -10700,7 +10737,6 @@
         "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Usage by course",
-        "aiCredits": "Credits",
         "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
@@ -10709,7 +10745,10 @@
         "reportBuilder": "Report builder",
         "audit": "Audit",
         "settings": "System settings",
-        "dashboards": "Dashboards"
+        "dashboards": "Dashboards",
+        "organization": "Organization",
+        "permissions": "Roles and permissions",
+        "aiCredits": "Credits"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -13405,7 +13444,8 @@
         "linkTtl": "Link validity (hours)",
         "alertDays": "Days before notifying the professor",
         "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
-        "alertDaysError": "Enter an integer between {{ min }} and {{ max }}."
+        "alertDaysError": "Enter an integer between {{ min }} and {{ max }}.",
+        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }})."
       }
     }
   },
@@ -14448,9 +14488,9 @@
     },
     "student": {
       "subtitles": {
-        "active": "Your active subjects in the University Technical Degree in Programming.",
+        "active": "Your active subjects in progress.",
         "history": "Subjects from previous terms and your academic history, read-only.",
-        "all": "Every subject registered in your University Technical Degree in Programming plan."
+        "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
       "tabs": {
@@ -15924,6 +15964,7 @@
       "subtitle": "Choose how you want to add students to this course.",
       "manualErrorTitle": "Couldn't add the student",
       "email": "Institutional email",
+      "emailPlaceholder": "first.last@your-institution.edu",
       "adding": "Adding...",
       "add": "Add student",
       "csvErrorTitle": "Couldn't process the file",
@@ -20322,7 +20363,7 @@
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
     "difficultyLabel": "Difficulty",
     "rewardTitle": "Reward",
-    "rewardBody": "This challenge awards {{ xp }} XP when passed.",
+    "rewardBody": "This challenge awards {{ xp }} base XP when passed; the total may vary with performance.",
     "backType": "← Type",
     "nextReview": "Next: review →",
     "reviewTitle": "Review before saving",
@@ -20578,6 +20619,17 @@
     "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
+    "challengeSource": "Challenge source",
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
+    "challengeOpening": "Opening the challenge editor…",
+    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -20601,10 +20653,10 @@
     },
     "createChallenge": "Create new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
-    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
+    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} base XP, which may vary with performance.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "difficulty": "Difficulty",
-    "difficultyXp": "Awards {{ xp }} XP.",
+    "difficultyXp": "Awards {{ xp }} base XP; the total may vary with performance.",
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
@@ -20692,7 +20744,6 @@
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
-    "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
     "materialSourceNew": "File",
     "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
     "materialSourceLink": "Link",
@@ -20741,7 +20792,6 @@
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "allowedRetries": "Allowed attempts",
     "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no retries.",
-    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
@@ -20752,39 +20802,6 @@
     },
     "materialSourceHtml": "HTML code",
     "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",
-    "help": "Help",
-    "helpAbout": "Help about: {{ topic }}",
-    "scopeTitle": "Scope of these changes",
-    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
-    "rulesPicker": {
-      "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
-      "unitsLabel": "Elements that can be a prerequisite",
-      "newHint": "If you pick nothing here, the node unlocks after the previous node of its unit.",
-      "startSelection": "Choose prerequisites",
-      "finishSelection": "Finish selection",
-      "cancelSelection": "Discard the pick",
-      "added": "“{{ name }}” joined the rule.",
-      "removed": "“{{ name }}” left the rule.",
-      "selectionMode": "Selection mode on: pick the elements and finish with “Finish selection”.",
-      "selectionKept": "Selection finished: what you chose stays in the rule, not saved yet.",
-      "selectionCleared": "The pick was discarded: the rule is as it was."
-    },
-    "challengeSource": "Challenge source",
-    "challengeTabs": {
-      "existing": "Existing challenge",
-      "new": "New challenge"
-    },
-    "challengeSummary": {
-      "chosen": "Chosen challenge",
-      "type": "Type: {{ value }}",
-      "difficulty": "Difficulty: {{ value }}",
-      "edit": "Edit challenge",
-      "change": "Change"
-    },
-    "newChallengeTitle": "A new challenge is authored in the Motor",
-    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
-    "challengeOpening": "Opening the challenge editor…",
-    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
     "materialSourceRichContent": "Rich content",
     "materialSourceRichContentHint": "Write, paste, or upload an HTML file for this reading.",
     "materialSourceRichContentMarkdown": "Text or Markdown",
@@ -20813,7 +20830,31 @@
     "removePublishedResourceBody": "You will remove {{ name }} from this section. This action cannot be undone.",
     "removePublishedResourceConfirm": "Remove resource",
     "resourceRemovalErrorTitle": "The resource could not be removed",
-    "resourceRemovalError": "We could not remove this resource. Check your connection and try again."
+    "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
+    "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
+    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
+    "help": "Help",
+    "helpAbout": "Help about: {{ topic }}",
+    "rulesPicker": {
+      "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
+      "unitsLabel": "Elements that can be a prerequisite",
+      "startSelection": "Choose prerequisites",
+      "finishSelection": "Finish selection",
+      "cancelSelection": "Discard the pick",
+      "added": "“{{ name }}” joined the rule.",
+      "removed": "“{{ name }}” left the rule.",
+      "selectionMode": "Selection mode on: pick the elements and finish with “Finish selection”.",
+      "selectionKept": "Selection finished: what you chose stays in the rule, not saved yet.",
+      "selectionCleared": "The pick was discarded: the rule is as it was.",
+      "newHint": "If you pick nothing here, the node unlocks after the previous node of its unit."
+    },
+    "challengeSummary": {
+      "chosen": "Chosen challenge",
+      "type": "Type: {{ value }}",
+      "difficulty": "Difficulty: {{ value }}",
+      "edit": "Edit challenge",
+      "change": "Change"
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -21123,9 +21164,6 @@
     "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },
   "islandCard": {
-    "zoneOf": "🌀 Zone of {{ name }}",
-    "zoneOne": "🌀 {{ n }} zone",
-    "zoneMany": "🌀 {{ n }} zones",
     "complete": "✅ Completed",
     "completeShort": "✅ Complete",
     "noDescription": "No description",
@@ -21141,7 +21179,10 @@
     "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter",
-    "nextStepLabel": "Next step:"
+    "nextStepLabel": "Next step:",
+    "zoneOf": "🌀 Zone of {{ name }}",
+    "zoneOne": "🌀 {{ n }} zone",
+    "zoneMany": "🌀 {{ n }} zones"
   },
   "worldsPage": {
     "groupLabel": "Group",
@@ -21249,8 +21290,6 @@
     "readingOk": "Reading registered",
     "readingFailed": "Reading could not be recorded. Select Mark as read again; if it persists, refresh the roadmap.",
     "syncOk": "Units synced with Subjects",
-    "templateOk": "Roadmap created from the template",
-    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again.",
     "sectionAdded": "Unit added",
     "sectionAddFailed": "The unit could not be added. Check its details and refresh the roadmap before trying to add it again.",
     "sectionSaved": "Unit saved",
@@ -21639,6 +21678,24 @@
     }
   },
   "inventoryRm": {
+    "effect": {
+      "ABSORB_FAILURE": "Shield: absorbs one failure",
+      "XP_MULTIPLIER": "XP multiplier",
+      "COIN_MULTIPLIER": "Coin multiplier"
+    },
+    "itemType": {
+      "SHIELD": "Shield",
+      "BOOST_XP": "XP booster",
+      "BOOST_COINS": "Coin booster",
+      "LIFE": "Extra life",
+      "LOOT_CHEST": "Chest"
+    },
+    "scope": {
+      "ALL": "All challenges",
+      "THEORETICAL_ONLY": "Theoretical only",
+      "PRACTICAL_ONLY": "Practical only",
+      "NO_EXAMS": "No exams"
+    },
     "error": {
       "notEnrolledTitle": "You are not enrolled in this course",
       "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
@@ -21649,9 +21706,26 @@
     },
     "title": "MY INVENTORY",
     "lives": "{{ current }} of {{ max }} lives",
+    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
+    "staleTitle": "Outdated data",
+    "staleDefault": "Accounting did not answer; the last known information is shown.",
+    "lastRead": "Last read: {{ at }}",
+    "retry": "try again",
+    "emptyTitle": "You have no items yet",
+    "emptyBody": "Items are earned by completing challenges.",
+    "page": "INVENTORY",
+    "back": "◀ Back",
+    "loading": "Loading inventory...",
+    "pageRetry": "Retry",
+    "blocked": {
+      "noCourseTitle": "Choose a course to see your inventory",
+      "noCourseBody": "Open the inventory from one of your courses: each course has its own.",
+      "chooseCourse": "Go to my courses",
+      "notStudentTitle": "The inventory is for students",
+      "notStudentBody": "Sign in with a student account to see your inventory."
+    },
     "livesCurrent": "{{ current }} lives",
     "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
-    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
     "board": {
       "title": "My backpack",
       "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
@@ -21682,24 +21756,7 @@
     "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
     "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
     "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
-    "staleTitle": "Outdated data",
-    "staleDefault": "Accounting did not answer; the last known information is shown.",
-    "lastRead": "Last read: {{ at }}",
-    "retry": "try again",
-    "emptyTitle": "You have no items yet",
-    "emptyBody": "Items are earned by completing challenges.",
-    "page": "INVENTORY",
-    "back": "◀ Back",
-    "loading": "Loading inventory...",
-    "pageRetry": "Retry",
-    "blocked": {
-      "noCourseTitle": "Choose a course to see your inventory",
-      "noCourseBody": "Open the inventory from one of your courses: each course has its own.",
-      "chooseCourse": "Go to my courses",
-      "notStudentTitle": "The inventory is for students",
-      "notStudentBody": "Sign in with a student account to see your inventory."
-    }
+    "noneToEquipBody": "Items that are in use or already spent do not show up here."
   },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
@@ -21743,6 +21800,7 @@
     "openedLateBody": "It was created while you were leaving the previous screen. Open it whenever you want to continue with the challenge.",
     "openedLateAction": "Open the attempt",
     "openedLateDismiss": "Dismiss notice",
+    "linkGitAccount": "Link my account",
     "failures": {
       "session": "We could not prepare the attempt because your session expired. Sign in again.",
       "forbidden": "You do not have permission to open this challenge. Return to the course and contact its teacher.",
@@ -23232,139 +23290,6 @@
     "diagramLabel": "Diagram {{ index }}",
     "diagramError": "The diagram could not be displayed."
   },
-  "practicalAuthoringCopilot": {
-    "activator": "Authoring copilot",
-    "panelTitle": "Authoring copilot",
-    "panelHint": "Generate custom proposals for this challenge.",
-    "phase": {
-      "idle": "No proposal",
-      "starting": "Sending",
-      "active": "Generating",
-      "ready": "Needs review",
-      "deciding": "Deciding",
-      "accepted": "Accepted",
-      "rejected": "Rejected",
-      "failed": "Failed",
-      "expired": "Expired",
-      "stale": "Outdated",
-      "uncertain": "Not applied"
-    },
-    "pendingStatus": "Waiting for the copilot to start generating…",
-    "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
-    "spinnerLabel": "Generation in progress",
-    "pollingRetry": "We could not read the status. Retrying…",
-    "confirmed": {
-      "title": "The acceptance was confirmed on the server",
-      "message": "It was not applied to your draft because the draft changed or the response does not match. Review the confirmed content read-only; do not retry the acceptance."
-    },
-    "uncertain": {
-      "title": "Decision status",
-      "message": "Nothing was applied to the draft. Check the server status and review the proposal read-only if needed; do not retry the acceptance automatically.",
-      "consult": "Check status",
-      "consulting": "Checking…",
-      "consultedAccepted": "The server recorded the acceptance, but it was not applied to the draft. Review the confirmed content and apply it manually.",
-      "consultedAcceptedReadOnly": "The server recorded the acceptance, but this read shows the original proposal, not the accepted subset. Nothing was applied to the draft; do not apply it automatically.",
-      "consultedPending": "The proposal is still pending a decision.",
-      "consultedRejected": "The server recorded the rejection. The draft did not change.",
-      "consultFailed": "We could not check the status. Try again later."
-    },
-    "summary": "Summary",
-    "filesTitle": "Proposed files",
-    "filesHint": "Choose the included files. Accepting does not save: it changes the local draft.",
-    "selectionCount": "{{ selected }} of {{ total }} files included in the acceptance.",
-    "explorerHint": "Proposal under review: Enter opens the diff. Nothing is saved until you use Save.",
-    "selectAll": "Select all",
-    "clearSelection": "Clear selection",
-    "kind": {
-      "create": "New",
-      "modify": "Modified",
-      "delete": "Deleted"
-    },
-    "preview": "Preview",
-    "previewOf": "View the change to {{ path }}",
-    "includeFile": "Include {{ name }}",
-    "previewTitle": "Proposed version",
-    "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
-    "backToEditor": "Back to editor",
-    "recovery": {
-      "checking": "Checking whether this challenge has a pending proposal…",
-      "failedGate": "We could not check whether a pending proposal exists. Try again before generating.",
-      "title": "Check pending",
-      "retry": "Check again",
-      "failed": "We could not check whether this challenge has a pending proposal. Retry the check or reload the page later."
-    },
-    "accept": "Accept selected",
-    "accepting": "Accepting…",
-    "reject": "Reject",
-    "rejecting": "Rejecting…",
-    "noSelection": "Select at least one file to accept.",
-    "errorTitle": "The operation could not be completed",
-    "instruction": {
-      "label": "What do you want to change?",
-      "hint": "Describe the change against the saved revision. It merges with your local edits without overwriting them; nothing is saved automatically.",
-      "placeholder": "For example: add null validation and a test for the empty case.",
-      "tooLong": "The instruction allows up to {{ max }} characters because the copilot adds the layout rules. Shorten it and try again."
-    },
-    "generate": "Generate proposal",
-    "gate": {
-      "unavailable": "The copilot is not available in this context.",
-      "authoringDisabled": "The copilot is not enabled for this cohort.",
-      "draftDirty": "Save or discard the draft changes before generating.",
-      "saving": "Wait for the save in progress to finish before generating.",
-      "conflicts": "Review the draft conflicts before generating.",
-      "preparing": "Wait for the repository and the current revision to be ready.",
-      "noRevision": "There is no saved revision to generate from yet.",
-      "forbidden": "You do not have permission to author this challenge."
-    },
-    "outcome": {
-      "accepted": "Proposal accepted. The changes are in the local draft; you can generate another without saving and use Save whenever you want to persist them.",
-      "creationUncertain": "We could not confirm whether generation started. Nothing was applied to the draft. Retry with the same instruction to reuse the attempt.",
-      "loadingProposal": "Reading the proposal…",
-      "rejected": "Proposal rejected. The draft did not change.",
-      "generationFailed": "Generation failed. Review the instruction and try again.",
-      "expired": "The proposal expired. Generate a new one.",
-      "cancelled": "Generation was cancelled. You can generate a new proposal.",
-      "stale": "The revision changed and the proposal is outdated. Generate a new one."
-    },
-    "readOnlyHint": "Content confirmed by the server. It was not applied to the draft; copy what you need.",
-    "readOnlyUnconfirmedHint": "Read-only view of the original proposal. It is not the content confirmed by the server or the accepted subset; do not apply it as if it were.",
-    "error": {
-      "invalid_authoring_request": "The instruction is not valid.",
-      "authoring_operation_active": "There is already an active operation for this challenge. Wait for it to finish.",
-      "authoring_proposal_pending": "There is already a proposal pending review. Decide it before generating another.",
-      "authoring_operation_expired": "The operation expired. Generate a new one.",
-      "authoring_proposal_expired": "The proposal expired. Generate a new one.",
-      "stale_authoring_proposal": "The saved revision changed. Save and generate a new proposal.",
-      "invalid_authoring_change_set": "The proposal cannot be applied to the current draft.",
-      "authoring_base_revision_unavailable": "We could not read the saved revision. Save and try again.",
-      "idempotency_key_reused": "The previous attempt does not match this instruction. Generate a new proposal.",
-      "authoring_operation_not_found": "We could not find the operation. Generate a new proposal.",
-      "authoring_proposal_not_found": "We could not find the proposal. Generate a new one.",
-      "authoring_proposal_decided": "The proposal was already decided. Check its status.",
-      "course_authoring_policy_unavailable": "The authoring policy is not available. Try again later.",
-      "authoring_provider_unavailable": "The copilot provider is not available. Try again later.",
-      "generic": "We could not complete the copilot operation. Try again later."
-    },
-    "failure": {
-      "emptySelection": "Select at least one file.",
-      "duplicatePath": "The file {{ path }} is repeated.",
-      "unknownPath": "The file {{ path }} does not belong to the proposal.",
-      "unsafePath": "The path {{ path }} is not safe.",
-      "pathConflict": "The path {{ path }} conflicts with another file.",
-      "missingFile": "The file {{ path }} is no longer in the draft.",
-      "hashMismatch": "The file {{ path }} changed since the proposal was generated.",
-      "invalidChange": "The operation on {{ path }} is not valid.",
-      "unexpectedPath": "The response included a file you did not select.",
-      "mismatchedChange": "The response does not match the reviewed proposal.",
-      "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again.",
-      "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
-      "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again.",
-      "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again.",
-      "snapshotUnavailable": "We could not read the exact draft the proposal was generated from. Nothing was shown or accepted; reload the page and try again.",
-      "snapshotMismatch": "The draft returned by the server does not match the one that generated the proposal. Nothing was shown or accepted; generate the proposal again.",
-      "mergeConflict": "The file {{ path }} has local edits and proposed edits that overlap. Nothing was applied: resolve those lines by hand and try again."
-    }
-  },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
     "commitMessageLabel": "Commit message (required)",
@@ -23570,18 +23495,6 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "status": {
-      "new": "New",
-      "modified": "Modified",
-      "deleted": "Deleted",
-      "proposed": "Proposed",
-      "included": "Included",
-      "excluded": "Excluded",
-      "hiddenTests": "Hidden",
-      "hiddenTestsAria": "Contains hidden tests",
-      "addToAcceptance": "Include {{ path }} in the acceptance",
-      "removeFromAcceptance": "Remove {{ path }} from the acceptance"
-    },
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
@@ -23653,7 +23566,6 @@
     "createIn": "Create in {{ directory }}",
     "contextActions": "Explorer actions",
     "resizeExplorer": "Resize file explorer",
-    "resizeCopilot": "Resize the authoring copilot panel",
     "collapseExplorer": "Collapse file explorer",
     "expandExplorer": "Expand file explorer",
     "rename": "Rename",
@@ -23673,6 +23585,21 @@
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
+    "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",
+    "saveRefsUnavailable": "We could not read the current version of the template, so we did not save to avoid overwriting changes. Reload the page and try again.",
+    "status": {
+      "new": "New",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "proposed": "Proposed",
+      "included": "Included",
+      "excluded": "Excluded",
+      "hiddenTests": "Hidden",
+      "hiddenTestsAria": "Contains hidden tests",
+      "addToAcceptance": "Include {{ path }} in the acceptance",
+      "removeFromAcceptance": "Remove {{ path }} from the acceptance"
+    },
+    "resizeCopilot": "Resize the authoring copilot panel",
     "exitCourse": "Back to course",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
@@ -24797,32 +24724,6 @@
       "inviteBotConfirming": "Confirming the Discord bot installation…",
       "inviteBotCancelled": "You cancelled the Discord bot installation.",
       "inviteBotInvalid": "The bot invitation expired or is missing required parameters."
-    },
-    "courseAlerts": {
-      "title": "Early Inactivity Alerts",
-      "subtitle": "Configure thresholds to detect students at risk of dropout or prolonged inactivity.",
-      "statusActive": "Active",
-      "statusDisabled": "Disabled",
-      "switchLabel": "Automatic evaluation enabled",
-      "switchHint": "The system will daily evaluate course logins and submissions.",
-      "thresholdDays": "Days of inactivity",
-      "thresholdDaysPlaceholder": "e.g. 7",
-      "thresholdPercent": "Minimum student percentage",
-      "thresholdPercentPlaceholder": "e.g. 10",
-      "helpDaysTitle": "Days of inactivity",
-      "helpDaysStep1": "Defines how many consecutive days without submissions or course logins are considered inactive.",
-      "helpDaysStep2": "The nightly scan evaluates enrolled students and triggers alerts if they exceed this limit.",
-      "helpPercentTitle": "Student percentage",
-      "helpPercentStep1": "Percentage of the course that must be inactive to trigger the collective alert to the teaching team.",
-      "saveRule": "Save rule",
-      "saving": "Saving...",
-      "saveSuccess": "Alert rule saved successfully.",
-      "saveError": "Could not save alert rule.",
-      "triggerAlert": "Test alert now",
-      "triggering": "Evaluating...",
-      "triggerSuccess": "Alert generated in your notification bell.",
-      "triggerError": "Could not generate test alert.",
-      "validationError": "Check the values: days must be between 1 and 90, and percentage between 1 and 100."
     },
     "guide": {
       "openButton": "Interactive guide",
@@ -28607,6 +28508,650 @@
       "activateBody": "The LLM evaluator is not activated until you approve the prompt. Meanwhile the challenge keeps using the internal engine.",
       "keepBody": "New attempts of this challenge cannot start until you approve the prompt of the saved rubric.",
       "review": "Review and approve"
+    }
+  },
+  "organization": {
+    "notFound": {
+      "heading": "Organization not found",
+      "description": "We could not find this organization. Check the link or request a new one from your institution."
+    },
+    "unavailable": {
+      "heading": "We could not load the organization",
+      "description": "Something went wrong temporarily. Try again in a moment.",
+      "retry": "Try again"
+    },
+    "sessionMismatch": {
+      "title": "This session can't open another organization",
+      "description": "We sent you back to the organization in your session. To enter another one, sign out and start a new session from its sign-in page."
+    },
+    "platform": {
+      "pendingTitle": "Platform access",
+      "pendingDescription": "The administration console will be available in a later stage.",
+      "noun": "organizations",
+      "emptyDescription": "New organizations will appear here after they are created.",
+      "suspendConfirmDescription": "This revokes the organization’s sessions and prevents its members from signing in until it is reactivated.",
+      "brand": {
+        "logoUrlPlaceholder": "https://example.edu/logo.png",
+        "previewCaption": "This is how it will look on the sign-in screen:",
+        "saved": "The organization branding was updated.",
+        "logoUrlHint": "Optional. Public link to the image; it must start with https://.",
+        "description": "Name and logo people see when they enter the organization and in its sidebar and topbar.",
+        "logoUrlInvalid": "Enter a valid URL starting with https://.",
+        "save": "Save branding",
+        "displayNameHint": "Optional. If left empty, the organization name is used.",
+        "logoUrl": "Logo (URL)",
+        "title": "Sign-in branding",
+        "displayNameTooLong": "The display name can have up to 160 characters.",
+        "previewLabel": "Brand preview",
+        "saveError": "We could not save the branding. Check the data and try again.",
+        "saving": "Saving branding…",
+        "displayName": "Name shown on the sign-in screen",
+        "logoUrlTooLong": "The URL can have up to 2048 characters.",
+        "logoFailed": "We could not load the image from that URL. Check that the link is public and points to an image."
+      },
+      "suspending": "Suspending organization…",
+      "navigation": {
+        "organizations": "Organizations",
+        "label": "Platform administration",
+        "brand": "Platform",
+        "permissions": "Roles and permissions",
+        "accounts": "Platform accounts",
+        "basePacks": "Base packs"
+      },
+      "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
+      "actionFailed": "We could not apply the change",
+      "readDeniedTitle": "You cannot view organizations",
+      "loading": "Loading organizations…",
+      "invitationExpires": "Invitation expires",
+      "forbiddenTitle": "You do not have permission for this action",
+      "accessDeniedTitle": "You cannot manage organizations",
+      "allowedDomainsSave": "Save allowed domains",
+      "allowedDomainsDuplicate": "That domain is already in the list.",
+      "reactivateAction": "Reactivate organization",
+      "description": "Manage organizations from your platform account.",
+      "listLabel": "Platform organizations",
+      "organizationDetails": "Organization information",
+      "createdAt": "Created",
+      "allowedDomainsSaved": "The allowed email domains were updated.",
+      "createSuccessTitle": "Organization created",
+      "initialAdmin": "First administrator’s email",
+      "allowedDomainsEmpty": "The list is empty, so emails from any domain are accepted.",
+      "createErrorTitle": "We could not create the organization",
+      "allowedDomainsLabel": "Allowed email domains",
+      "nameTooLong": "The name can be up to 160 characters.",
+      "title": "Organization management",
+      "createAction": "Create organization",
+      "slug": "Organization identifier",
+      "suspendConfirmTitle": "Suspend {{name}}?",
+      "initialAdminEmail": "First administrator’s email",
+      "pageOutOfRangeTitle": "This page is no longer available",
+      "listErrorTitle": "We could not load organizations",
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "createTitle": "Create an organization",
+      "suspendAction": "Suspend organization",
+      "allowedDomainsPlaceholder": "frc.utn.edu.ar",
+      "updatedAt": "Last updated",
+      "actionComplete": "Change applied",
+      "suspendSuccess": "The organization was suspended and its active sessions were revoked.",
+      "loadingDetail": "Loading organization details…",
+      "listDescription": "Review each organization’s status and open its details.",
+      "required": "Complete this field.",
+      "createError": "We could not create the organization. Review the details and try again.",
+      "allowedDomainsConflict": "The organization changed while you were editing. Reload its details and try again.",
+      "allowedDomainsError": "We could not update the allowed domains. Review the list and try again.",
+      "listTitle": "Organizations",
+      "allowedDomainRemove": "Remove {{domain}}",
+      "allowedDomainsHint": "Add one domain at a time without @. Example: frc.utn.edu.ar. With no domains, emails from any domain are accepted.",
+      "initialAdminEmailHint": "An invitation will be issued for this email address.",
+      "reactivateError": "We could not reactivate the organization. Try again.",
+      "createDescription": "Enter the identifier, name, and email address of the first organization administrator.",
+      "reactivateSuccess": "The organization was reactivated. Its members need to sign in again.",
+      "createSuccessDescription": "The {{name}} organization has been created.",
+      "allowedDomainsSaving": "Saving domains…",
+      "allowedDomainsDescription": "Restrict new organization accounts and invitations to these exact email domains. Leave blank to allow any domain.",
+      "emailInvalid": "Enter a valid email address.",
+      "listErrorDescription": "Check your connection and try again.",
+      "courseVocabulary": "Here, Course is a specific teaching group and Subject is the academic unit shared by courses.",
+      "createNotFound": "We could not find the create service. Return to the list and try again.",
+      "forbiddenDescription": "Your account does not have the required permission. Ask a platform administrator for access.",
+      "initialAdminDomainMismatch": "The first administrator’s email must use one of the allowed domains.",
+      "name": "Organization name",
+      "detailTitle": "Organization details",
+      "backToList": "Back to organizations",
+      "creating": "Creating organization…",
+      "detailNotFoundTitle": "We could not find this organization",
+      "slugHint": "Used in the organization’s links. 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen. Example: tup-frc.",
+      "confirmSuspend": "Suspend organization",
+      "listNotFoundTitle": "We could not find the organization list",
+      "allowedDomainsTitle": "Allowed email domains",
+      "accessDeniedDescription": "This account does not have the required platform permission. Ask a platform administrator if you need access.",
+      "reactivating": "Reactivating organization…",
+      "suspendError": "We could not suspend the organization. Try again.",
+      "allowedDomainsAdd": "Add domain",
+      "viewDetails": "View details",
+      "createValidation": "Check the highlighted fields and try again.",
+      "emptyTitle": "There are no organizations yet",
+      "allowedDomainsInvalid": "Enter a valid DNS domain without @, for example frc.utn.edu.ar.",
+      "detailErrorDescription": "Check your connection and try again.",
+      "detailNotFoundDescription": "The organization may no longer exist. Return to the list and choose another one.",
+      "allowedDomainEntryLabel": "Email domain",
+      "pageOutOfRangeDescription": "The list changed and there are no organizations on this page.",
+      "createConflict": "That identifier or email is already in use. Review the details and try different values.",
+      "firstPage": "Return to the first page",
+      "slugInvalid": "The identifier must be 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen.",
+      "detailErrorTitle": "We could not load the details"
+    },
+    "permissions": {
+      "includedPermissions": "Included permissions",
+      "permissionCountOne": "{{ count }} permission",
+      "editPack": "Edit pack",
+      "grantTitle": "Assign access",
+      "effectiveDescription": "Current permissions after packs, direct permissions, and denials are applied.",
+      "packCreated": "The permission pack was created.",
+      "sourceUnknown": "Source unavailable",
+      "table": {
+        "permission": "Permission",
+        "sources": "Source",
+        "status": "Effective status",
+        "description": "Description",
+        "permissions": "Permissions",
+        "action": "Action",
+        "scope": "Scope",
+        "pack": "Pack",
+        "default": "Default",
+        "caption": "Account effective permissions",
+        "expand": "Show details",
+        "collapse": "Hide details",
+        "details": "Details"
+      },
+      "deletePack": "Delete pack",
+      "noDirectPermissions": "There are no direct permissions or denials.",
+      "packTechnicalDetails": "Technical details",
+      "accessToggleLabel": "Allow {{ permission }}",
+      "loadErrorTitle": "We could not load permissions",
+      "partialAccessTitle": "Partial view",
+      "partialAccessDescription": "You do not have permission to view the catalogue or packs. The table shows only the access available to your account.",
+      "packPermissionCountOne": "{{ count }} permission",
+      "noEffectiveDescription": "Effective permissions appear after a pack or direct permission is assigned.",
+      "packsTitle": "Permission packs",
+      "effectiveAllowed": "Granted",
+      "version": "Version {{ version }}",
+      "defaultForRole": "Role default",
+      "editPermissionsDescription": "Change the permissions included in “{{ name }}”. The pack name and description cannot be edited here.",
+      "descriptionLabel": "Description",
+      "accountTitle": "Account permissions",
+      "source": {
+        "packUnavailable": "Pack unavailable",
+        "directAllow": "Exception: granted",
+        "directDeny": "Exception: denied",
+        "rolePack": "Role pack: {{ role }}",
+        "pack": "Pack: {{ name }}"
+      },
+      "roles": {
+        "student": "Student",
+        "platformSuperAdmin": "Platform super administrator",
+        "teacher": "Teacher",
+        "admin": "Administrator",
+        "manager": "Manager"
+      },
+      "removePack": "Remove pack",
+      "accountDescription": "Review effective permissions and the source of each assignment.",
+      "packDeleted": "The permission pack was deleted.",
+      "tabs": {
+        "accounts": "Accounts",
+        "packs": "Assigned packs",
+        "roles": "Roles",
+        "accesses": "Accesses"
+      },
+      "copyableTechnicalCode": "Copyable code",
+      "setDefaultTitle": "Use {{ name }} for {{ role }}?",
+      "createPackTitle": "Create an organization pack",
+      "savePack": "Save changes",
+      "help": {
+        "accessExceptions": {
+          "step1": "Rules for this account that add or block permissions beyond those inherited from its role and packs.",
+          "title": "Access exceptions"
+        }
+      },
+      "keyLabel": "Identifier",
+      "packView": {
+        "list": "List",
+        "label": "Pack view",
+        "cards": "Cards"
+      },
+      "defaultBadge": "Default",
+      "savingPack": "Saving…",
+      "assignedPacksTitle": "Assigned packs",
+      "effectiveTitle": "Effective permissions",
+      "backToAccounts": "Back to accounts",
+      "backToUsers": "Back to users",
+      "searchPermissionsTitle": "Search permissions",
+      "searchPermissionsLabel": "Search by permission, code, status, source, or service",
+      "searchPermissionsPlaceholder": "Enter a permission, service, or status",
+      "clearPermissionSearch": "Clear permission search",
+      "permissionGroupSummary": "Allowed: {{ allowed }} · Denied: {{ denied }}",
+      "allowedCountOne": "{{ count }} allowed",
+      "allowedCount": "{{ count }} allowed",
+      "deniedCountOne": "{{ count }} denied",
+      "deniedCount": "{{ count }} denied",
+      "noPermissionSearchResultsTitle": "No permissions found",
+      "noPermissionSearchResults": "Try another name, code, status, source, or service.",
+      "services": {
+        "accounting": "Accounting",
+        "community": "Community",
+        "llm": "Language models",
+        "notifications": "Notifications",
+        "roadmap": "Roadmap",
+        "sandbox": "Sandbox",
+        "practicalChallenge": "Practical challenges",
+        "theoreticalChallenge": "Theoretical challenges",
+        "engineChallenge": "Challenge engine",
+        "users": "Users",
+        "course": "Courses",
+        "organization": "Organization",
+        "platform": "Platform",
+        "market": "Market",
+        "backoffice": "Backoffice"
+      },
+      "effect": {
+        "deny": "Deny",
+        "allow": "Allow"
+      },
+      "scopePlatform": "Platform",
+      "nameLabel": "Name",
+      "defaultPackSet": "The default pack was updated.",
+      "errors": {
+        "required": "Enter an identifier, name, and at least one permission.",
+        "escalation": "You cannot grant permissions that you do not hold.",
+        "lastAdmin": "At least one active platform administrator must remain.",
+        "generic": "Review your connection and the details, then try again.",
+        "denied": "You do not have permission to make this change.",
+        "wrongScope": "The permission or pack does not belong to this scope.",
+        "lastOrgAdmin": "At least one organization administrator must remain.",
+        "conflict": "The change cannot be applied because the pack is duplicated or assigned.",
+        "unknownPermission": "That permission is unavailable. Refresh the page and try again."
+      },
+      "packUpdated": "The pack permissions were updated.",
+      "resetPackAction": "Restore factory permissions",
+      "packReset": "The pack went back to its factory permissions.",
+      "permissionPlaceholder": "Choose a permission",
+      "settingDefault": "Saving…",
+      "assignedPacksDescription": "Packs that provide permissions to this account.",
+      "roleLoadErrorTitle": "We could not load the role pack",
+      "description": "Review each role and pack, then manage the effective access of accounts.",
+      "notDefaultForRole": "Not a default",
+      "selectPermissions": "Included permissions",
+      "roleUnknown": "Role unavailable",
+      "roleTitle": "Permissions by role",
+      "setDefaultAction": "Set as default",
+      "accountsDescription": "Open an account in the directory to review or change its effective permissions.",
+      "clearDirectPermission": "Clear override",
+      "defaultForSpecificRole": "Default for {{ role }}",
+      "rolePackUnavailableTitle": "No factory pack is available",
+      "effectiveDenied": "Denied",
+      "cancelEdit": "Cancel editing",
+      "scopeOrganization": "Organization",
+      "packLabel": "Available pack",
+      "permissionNoun": "permissions",
+      "packTableCaption": "Packs available in this scope",
+      "sourcesDescription": "Packs add permissions; direct permissions can allow or deny them.",
+      "loading": "Loading permissions…",
+      "setDefaultDescription": "It will be assigned to new accounts with {{ role }}. Existing accounts will not change.",
+      "packPermissionCountMany": "{{ count }} permissions",
+      "packsDescription": "Each pack groups permissions that can be assigned to an account.",
+      "openAccounts": "Open account directory",
+      "deletePackTitle": "Delete the pack {{ name }}?",
+      "permissionCountMany": "{{ count }} permissions",
+      "emptyPermissions": "This pack does not include any permissions.",
+      "assignPack": "Assign pack",
+      "deniedDescription": "Ask an administrator to grant you access.",
+      "rolePackUnavailableDescription": "We could not find the baseline pack for this role.",
+      "defaultRoleTitle": "Default pack for new accounts",
+      "packPermissionCount": "{{ count }} permissions",
+      "noAssignedPacksTitle": "No packs are assigned",
+      "defaultUnavailable": "Not reported",
+      "roleDescription": "Role permissions show the system baseline.",
+      "defaultPackTooltip": "It applies to new accounts with the role you choose; existing accounts do not change.",
+      "resetDirectPermission": "Reset",
+      "deniedTitle": "You cannot view permissions",
+      "noEffectiveTitle": "The account has no effective permissions",
+      "defaultRoleLabel": "Role for new accounts",
+      "editPackTitle": "Edit an organization pack",
+      "accountId": "Account identifier",
+      "sourcesTitle": "Permission sources",
+      "factoryPackNameUnavailable": "Factory pack unavailable",
+      "permissionCount": "{{ count }} permissions",
+      "assignedPackTableCaption": "Packs assigned to this account",
+      "packPlaceholder": "Choose a pack",
+      "defaultRoleNotReported": "A default pack exists, but its role was not reported.",
+      "noDefaultPackForRole": "No default pack is reported for {{ role }}.",
+      "saveDirectPermission": "Save direct permission",
+      "actionComplete": "Change applied",
+      "roleLabel": "Role",
+      "permissionLabel": "Permission",
+      "exceptionsTitle": "Access exceptions",
+      "deletePackDescription": "Accounts that have it assigned will stop receiving its permissions. This cannot be undone.",
+      "confirmDefault": "Confirm",
+      "loadErrorDescription": "Check your connection and try again.",
+      "technicalCode": "Technical code",
+      "manageUser": "Manage permissions",
+      "accountsTitle": "Accounts",
+      "emptyPacksDescription": "No permission packs were found for this scope.",
+      "accountNameUnavailable": "Name unavailable",
+      "title": "Roles and permissions",
+      "noAssignedPacks": "No packs are assigned.",
+      "effectLabel": "Effect",
+      "actionFailed": "We could not apply the change",
+      "emptyPacksTitle": "No packs are available",
+      "deletingPack": "Deleting…",
+      "directTitle": "Direct permissions",
+      "packNoun": "packs",
+      "accessUpdated": "The account permissions were updated.",
+      "unknownPermissionLabel": "Permission description unavailable",
+      "effectTooltip": "Grant enables this permission for the account; Deny blocks it even when it comes from a role or pack; Reset removes the exception.",
+      "createPack": "Create pack",
+      "packNameUnavailable": "Unnamed pack"
+    },
+    "basePacks": {
+      "title": "Base packs",
+      "subtitle": "The permissions each role starts with in every organization.",
+      "scopeTitle": "Scope of a change",
+      "scopeDescription": "Adding or removing a permission changes the base pack of every organization that did not customize it. Administrator and Organization admin change together. New registry permissions are added once on their own: if you remove one, it does not come back.",
+      "packLabel": "Base pack",
+      "permissionCount": "{{ count }} permissions",
+      "addLabel": "Permission to add",
+      "addPlaceholder": "Choose a permission from the catalogue",
+      "addAction": "Add permission",
+      "removeAction": "Remove",
+      "removeAria": "Remove {{ permission }}",
+      "saving": "Saving…",
+      "locked": "Cannot be removed",
+      "added": "The permission was added to the base pack.",
+      "removed": "The permission was removed from the base pack.",
+      "emptyTitle": "This pack has no permissions",
+      "emptyDescription": "Add permissions from the catalogue so the role can use the platform.",
+      "confirmAddTitle": "Add “{{ permission }}” to {{ pack }}?",
+      "confirmRemoveTitle": "Remove “{{ permission }}” from {{ pack }}?",
+      "confirmDescription": "The change applies right away to every organization that uses this pack without customizing it, and is recorded in the history.",
+      "confirmAdminDescription": "The change applies right away to Administrator and Organization admin in every organization that did not customize them, and is recorded in the history.",
+      "packs": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Professor",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator",
+        "ORG_ADMIN": "Organization admin",
+        "PLATFORM_SUPER_ADMIN": "Platform super admin"
+      },
+      "history": {
+        "title": "Recent changes",
+        "empty": "There are no changes to the base packs yet.",
+        "loadError": "We could not load the history. Refresh the page to try again.",
+        "system": "Service registry",
+        "actions": {
+          "ADDED": "Added",
+          "REMOVED": "Removed",
+          "SEEDED": "Seeded"
+        }
+      },
+      "errors": {
+        "generic": "We could not save the change. Check your connection and try again.",
+        "unknownPermission": "That permission is no longer in the catalogue. Refresh the page and try again.",
+        "wrongScope": "That permission does not belong to this pack: platform permissions only go to the platform pack.",
+        "locked": "That permission cannot be removed: without it nobody could manage packs or access again.",
+        "denied": "You are not allowed to edit the base packs."
+      }
+    },
+    "platformAccounts": {
+      "view": {
+        "cardsTitle": "Show cards",
+        "listTitle": "Show list",
+        "cards": "Cards",
+        "groupLabel": "Account view",
+        "list": "List"
+      },
+      "suspendConfirmTitle": "Suspend the account of {{name}}?",
+      "confirmSuspend": "Suspend account",
+      "manageAccess": "Manage permissions",
+      "lifecycleErrorTitle": "We could not apply the change",
+      "reactivateSuccess": "The account was reactivated. The person must sign in again.",
+      "creating": "Creating account…",
+      "lifecycleError": "We could not change the account status. Try again.",
+      "listTitle": "Registered accounts",
+      "status": {
+        "suspended": "Suspended",
+        "active": "Active"
+      },
+      "createErrorTitle": "We could not create the account",
+      "lastNamesLabel": "Last name",
+      "createdTitle": "Account created",
+      "suspendAction": "Suspend account",
+      "emptyTitle": "There are no platform accounts yet",
+      "mustChangePassword": "The person must change it before continuing.",
+      "createdAt": "Created:",
+      "firstPage": "Return to the first page",
+      "firstNamesRequired": "Enter a first name.",
+      "passwordOneTime": "Copy this password now: it is shown only once.",
+      "noun": "accounts",
+      "accessTitle": "Account permissions",
+      "pageOutOfRangeTitle": "This page is no longer available",
+      "createdDescription": "The account for {{email}} was created.",
+      "createDescription": "The account is created as active and must change its temporary password on first sign-in.",
+      "emailInvalid": "Enter a valid email address.",
+      "readDeniedTitle": "You cannot view accounts",
+      "pageOutOfRangeDescription": "The list changed and there are no accounts on this page.",
+      "actionComplete": "Change applied",
+      "updating": "Updating…",
+      "readDeniedDescription": "Ask a platform administrator to grant you access.",
+      "emptyDescription": "New accounts will appear in this list.",
+      "listDescription": "Manage the status and permissions of each account.",
+      "defaultPackDescription": "The default pack {{ pack }} will be used when the account is created.",
+      "description": "Manage accounts that can access the platform console.",
+      "createTitle": "Create a super administrator",
+      "duplicateEmail": "An account already uses this email address.",
+      "superAdmin": "Platform super administrator",
+      "actionFailed": "We could not apply the change",
+      "loading": "Loading platform accounts…",
+      "createError": "Review the details and try again.",
+      "suspendConfirmDescription": "This person will not be able to sign in to the platform until you reactivate the account.",
+      "defaultPackTitle": "Initial pack for new accounts",
+      "errorTitle": "We could not load the accounts",
+      "listLabel": "Platform accounts",
+      "lastAdmin": "The last active platform administrator cannot be suspended.",
+      "title": "Platform accounts",
+      "suspendSuccess": "The account was suspended and its active sessions were revoked.",
+      "reactivateAction": "Reactivate account",
+      "createAction": "Create account",
+      "dismissCredential": "I saved the password",
+      "emailLabel": "Email",
+      "firstNamesLabel": "First name",
+      "lastNamesRequired": "Enter a last name.",
+      "errorDescription": "Check your connection and try again."
+    },
+    "domains": {
+      "confirmDescription": "{{ count }} active accounts use email addresses that would fall outside the new list. Existing accounts will not be changed.",
+      "save": "Save changes",
+      "description": "Review which domains are allowed for new accounts and invitations.",
+      "confirmSave": "Confirm and save",
+      "accountsOutside": "Active accounts that would fall outside the list: {{ count }}.",
+      "impactErrorTitle": "We could not calculate the impact",
+      "impactError": "Check your connection and try again before saving.",
+      "noDomains": "No domains are listed. This policy does not restrict domains.",
+      "errors": {
+        "required": "Enter at least one full domain.",
+        "invalid": "Enter valid domains without @, URLs, or wildcards.",
+        "server": "The server rejected the list. Correct the domains and try again."
+      },
+      "unrestrictedTitle": "There is no domain restriction",
+      "preview": "Preview impact",
+      "deniedDescription": "Ask an organization administrator to grant you read access to organization settings.",
+      "errorTitle": "We could not load the allowed domains",
+      "writer": "Editing available",
+      "readOnly": "You have read-only access.",
+      "confirmTitle": "Save this policy?",
+      "deniedTitle": "You cannot view this setting",
+      "accountsTotal": "Active accounts in the organization: {{ count }}.",
+      "inputHint": "Enter full domains without @. Separate them with commas or line breaks.",
+      "impactUnavailable": "The server did not return impact details for this list.",
+      "inputLabel": "Allowed domains",
+      "policyDescription": "This list applies to new accounts and invitations. Existing accounts are not changed.",
+      "errorDescription": "Check your connection and try again. If the problem continues, contact an administrator.",
+      "otherOrganizationsUse": "Other organizations also allow {{ domain }}: {{ count }}.",
+      "previewRequired": "Review the impact before saving these changes.",
+      "loading": "Loading organization settings…",
+      "allowedTitle": "Allowed email domains",
+      "previewing": "Calculating impact…",
+      "impactTitle": "Policy impact",
+      "saving": "Saving…",
+      "add": "Add domains",
+      "saveErrorTitle": "We could not save the policy",
+      "saveError": "Check the values and try again.",
+      "title": "Organization",
+      "unrestrictedDescription": "Emails from any domain are accepted.",
+      "editTitle": "Edit allowed domains"
+    }
+  },
+  "termsNotice": {
+    "title": "There's a new version of the Terms and Conditions",
+    "acceptNow": "Accept now",
+    "simple": "We published a new version. Accepting it isn't mandatory yet.",
+    "dismiss": "Got it",
+    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
+    "actionFailed": "We couldn't process that action. Please try again."
+  },
+  "practicalAuthoringCopilot": {
+    "activator": "Authoring copilot",
+    "panelTitle": "Authoring copilot",
+    "panelHint": "Generate custom proposals for this challenge.",
+    "phase": {
+      "idle": "No proposal",
+      "starting": "Sending",
+      "active": "Generating",
+      "ready": "Needs review",
+      "deciding": "Deciding",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "failed": "Failed",
+      "expired": "Expired",
+      "stale": "Outdated",
+      "uncertain": "Not applied"
+    },
+    "pendingStatus": "Waiting for the copilot to start generating…",
+    "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
+    "spinnerLabel": "Generation in progress",
+    "pollingRetry": "We could not read the status. Retrying…",
+    "confirmed": {
+      "title": "The acceptance was confirmed on the server",
+      "message": "It was not applied to your draft because the draft changed or the response does not match. Review the confirmed content read-only; do not retry the acceptance."
+    },
+    "uncertain": {
+      "title": "Decision status",
+      "message": "Nothing was applied to the draft. Check the server status and review the proposal read-only if needed; do not retry the acceptance automatically.",
+      "consult": "Check status",
+      "consulting": "Checking…",
+      "consultedAccepted": "The server recorded the acceptance, but it was not applied to the draft. Review the confirmed content and apply it manually.",
+      "consultedAcceptedReadOnly": "The server recorded the acceptance, but this read shows the original proposal, not the accepted subset. Nothing was applied to the draft; do not apply it automatically.",
+      "consultedPending": "The proposal is still pending a decision.",
+      "consultedRejected": "The server recorded the rejection. The draft did not change.",
+      "consultFailed": "We could not check the status. Try again later."
+    },
+    "summary": "Summary",
+    "filesTitle": "Proposed files",
+    "filesHint": "Choose the included files. Accepting does not save: it changes the local draft.",
+    "selectionCount": "{{ selected }} of {{ total }} files included in the acceptance.",
+    "explorerHint": "Proposal under review: Enter opens the diff. Nothing is saved until you use Save.",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "kind": {
+      "create": "New",
+      "modify": "Modified",
+      "delete": "Deleted"
+    },
+    "preview": "Preview",
+    "previewOf": "View the change to {{ path }}",
+    "includeFile": "Include {{ name }}",
+    "previewTitle": "Proposed version",
+    "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
+    "backToEditor": "Back to editor",
+    "recovery": {
+      "checking": "Checking whether this challenge has a pending proposal…",
+      "failedGate": "We could not check whether a pending proposal exists. Try again before generating.",
+      "title": "Check pending",
+      "retry": "Check again",
+      "failed": "We could not check whether this challenge has a pending proposal. Retry the check or reload the page later."
+    },
+    "accept": "Accept selected",
+    "accepting": "Accepting…",
+    "reject": "Reject",
+    "rejecting": "Rejecting…",
+    "noSelection": "Select at least one file to accept.",
+    "errorTitle": "The operation could not be completed",
+    "instruction": {
+      "label": "What do you want to change?",
+      "hint": "Describe the change against the saved revision. It merges with your local edits without overwriting them; nothing is saved automatically.",
+      "placeholder": "For example: add null validation and a test for the empty case.",
+      "tooLong": "The instruction allows up to {{ max }} characters because the copilot adds the layout rules. Shorten it and try again."
+    },
+    "generate": "Generate proposal",
+    "gate": {
+      "unavailable": "The copilot is not available in this context.",
+      "authoringDisabled": "The copilot is not enabled for this cohort.",
+      "draftDirty": "Save or discard the draft changes before generating.",
+      "saving": "Wait for the save in progress to finish before generating.",
+      "conflicts": "Review the draft conflicts before generating.",
+      "preparing": "Wait for the repository and the current revision to be ready.",
+      "noRevision": "There is no saved revision to generate from yet.",
+      "forbidden": "You do not have permission to author this challenge."
+    },
+    "outcome": {
+      "accepted": "Proposal accepted. The changes are in the local draft; you can generate another without saving and use Save whenever you want to persist them.",
+      "creationUncertain": "We could not confirm whether generation started. Nothing was applied to the draft. Retry with the same instruction to reuse the attempt.",
+      "loadingProposal": "Reading the proposal…",
+      "rejected": "Proposal rejected. The draft did not change.",
+      "generationFailed": "Generation failed. Review the instruction and try again.",
+      "expired": "The proposal expired. Generate a new one.",
+      "cancelled": "Generation was cancelled. You can generate a new proposal.",
+      "stale": "The revision changed and the proposal is outdated. Generate a new one."
+    },
+    "readOnlyHint": "Content confirmed by the server. It was not applied to the draft; copy what you need.",
+    "readOnlyUnconfirmedHint": "Read-only view of the original proposal. It is not the content confirmed by the server or the accepted subset; do not apply it as if it were.",
+    "error": {
+      "invalid_authoring_request": "The instruction is not valid.",
+      "authoring_operation_active": "There is already an active operation for this challenge. Wait for it to finish.",
+      "authoring_proposal_pending": "There is already a proposal pending review. Decide it before generating another.",
+      "authoring_operation_expired": "The operation expired. Generate a new one.",
+      "authoring_proposal_expired": "The proposal expired. Generate a new one.",
+      "stale_authoring_proposal": "The saved revision changed. Save and generate a new proposal.",
+      "invalid_authoring_change_set": "The proposal cannot be applied to the current draft.",
+      "authoring_base_revision_unavailable": "We could not read the saved revision. Save and try again.",
+      "idempotency_key_reused": "The previous attempt does not match this instruction. Generate a new proposal.",
+      "authoring_operation_not_found": "We could not find the operation. Generate a new proposal.",
+      "authoring_proposal_not_found": "We could not find the proposal. Generate a new one.",
+      "authoring_proposal_decided": "The proposal was already decided. Check its status.",
+      "course_authoring_policy_unavailable": "The authoring policy is not available. Try again later.",
+      "authoring_provider_unavailable": "The copilot provider is not available. Try again later.",
+      "generic": "We could not complete the copilot operation. Try again later."
+    },
+    "failure": {
+      "emptySelection": "Select at least one file.",
+      "duplicatePath": "The file {{ path }} is repeated.",
+      "unknownPath": "The file {{ path }} does not belong to the proposal.",
+      "unsafePath": "The path {{ path }} is not safe.",
+      "pathConflict": "The path {{ path }} conflicts with another file.",
+      "missingFile": "The file {{ path }} is no longer in the draft.",
+      "hashMismatch": "The file {{ path }} changed since the proposal was generated.",
+      "invalidChange": "The operation on {{ path }} is not valid.",
+      "unexpectedPath": "The response included a file you did not select.",
+      "mismatchedChange": "The response does not match the reviewed proposal.",
+      "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again.",
+      "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
+      "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again.",
+      "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again.",
+      "snapshotUnavailable": "We could not read the exact draft the proposal was generated from. Nothing was shown or accepted; reload the page and try again.",
+      "snapshotMismatch": "The draft returned by the server does not match the one that generated the proposal. Nothing was shown or accepted; generate the proposal again.",
+      "mergeConflict": "The file {{ path }} has local edits and proposed edits that overlap. Nothing was applied: resolve those lines by hand and try again."
     }
   },
   "sectionDrawer": {

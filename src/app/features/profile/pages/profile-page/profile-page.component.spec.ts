@@ -451,6 +451,19 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(logoutCalls).toBe(1);
   });
 
+  it('returns to the login of the organization after logging out', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/uba/profile');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    openSecurityTab();
+    clickButton('Cerrar sesión');
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+
+    expect(navigate).toHaveBeenCalledWith('/o/uba/login');
+  });
+
   describe('dyslexia switch', () => {
     // The mode writes to <html> and localStorage, which outlive the fixture.
     afterEach(() => {
@@ -648,6 +661,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             // PermissionsService reads these; no session claims in this spec.
             hasAnyRole: (): boolean => false,
             isAdmin: (): boolean => false,
+            organizationId: (): string | null => 'org-1',
+            organizationSlug: (): string | null => 'tup',
           },
         },
         {

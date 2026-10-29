@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -42,6 +42,8 @@ function render(
 }
 
 describe('ResetPasswordPageComponent', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
   it('offers a new link instead of the submit button when the link has no code', () => {
     const fixture = render(null, () => of(undefined));
     const host = fixture.nativeElement as HTMLElement;
@@ -108,6 +110,31 @@ describe('ResetPasswordPageComponent', () => {
       token: 'reset-token',
       newPassword: 'Secret12345!',
     });
+  });
+
+  it('returns to the login route for the current organization', () => {
+    TestBed.configureTestingModule({
+      imports: [ResetPasswordPageComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { confirmPasswordReset: vi.fn() } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ token: 'reset-token' }) } },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/reset?token=reset-token');
+    const fixture = TestBed.createComponent(ResetPasswordPageComponent);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const component = fixture.componentInstance as unknown as { goLogin(): void };
+
+    component.goLogin();
+
+    expect(navigate).toHaveBeenCalledWith('/o/tup/login');
+    fixture.destroy();
   });
 
   it('warns about a predictable new password without blocking the reset', async () => {
