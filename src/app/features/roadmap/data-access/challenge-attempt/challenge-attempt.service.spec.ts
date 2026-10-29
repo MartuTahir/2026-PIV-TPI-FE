@@ -154,7 +154,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       // The attempt's screen shows the items the student agreed to.
       expect(readAttemptItems('att-7')).toEqual({
         items: [{ id: 'inst-1', name: 'Escudo', art: { kind: 'shield', tier: 1 } }],
-        checked: false,
+        courseId: 'c-1',
+        challengeId: 'chal-1',
       });
       sessionStorage.clear();
     });

@@ -9,7 +9,7 @@ import {
   readAttemptItems,
   reservedFor,
   saveAttemptItems,
-  stillReserved,
+  stateOf,
 } from './attempt-items';
 
 function unit(
@@ -43,18 +43,12 @@ describe('attempt items', () => {
     ]);
   });
 
-  it('keeps of the confirmed items only those the Motor reserved', () => {
-    const items = [unit('a', 'RESERVED'), unit('b', 'EQUIPPED'), unit('stale', 'RESERVED')];
+  it('tells whether the Motor took each confirmed item while the attempt runs', () => {
+    const items = [unit('a', 'RESERVED'), unit('b', 'EQUIPPED')];
 
-    expect(
-      stillReserved(
-        [
-          { id: 'a', name: 'A' },
-          { id: 'b', name: 'B' },
-        ],
-        items,
-      ),
-    ).toEqual([{ id: 'a', name: 'A' }]);
+    expect(stateOf({ id: 'a', name: 'A' }, items)).toBe('reserved');
+    expect(stateOf({ id: 'b', name: 'B' }, items)).toBe('notTaken');
+    expect(stateOf({ id: 'gone', name: 'Gone' }, items)).toBe('notTaken');
   });
 
   it('reads the units the challenge consumed only from what Accounting records', () => {
@@ -88,11 +82,16 @@ describe('attempt items', () => {
   it('keeps the entry items of each attempt for the tab', () => {
     expect(readAttemptItems('att-1')).toBeNull();
 
-    saveAttemptItems('att-1', { items: [{ id: 'a', name: 'Escudo' }], checked: false });
+    saveAttemptItems('att-1', {
+      items: [{ id: 'a', name: 'Escudo' }],
+      courseId: 'c-1',
+      challengeId: 'chal-1',
+    });
 
     expect(readAttemptItems('att-1')).toEqual({
       items: [{ id: 'a', name: 'Escudo' }],
-      checked: false,
+      courseId: 'c-1',
+      challengeId: 'chal-1',
     });
     expect(readAttemptItems('att-2')).toBeNull();
   });
@@ -103,9 +102,9 @@ describe('attempt items', () => {
 
     sessionStorage.setItem(
       'educa_attempt_items:att-1',
-      '{"items":[{"id":"a"},{"id":"b","name":"B"}],"checked":true}',
+      '{"items":[{"id":"a"},{"id":"b","name":"B"}],"courseId":7}',
     );
-    expect(readAttemptItems('att-1')).toEqual({ items: [{ id: 'b', name: 'B' }], checked: true });
+    expect(readAttemptItems('att-1')).toEqual({ items: [{ id: 'b', name: 'B' }] });
   });
 
   it('remembers for the tab that the student hid the items of an attempt', () => {

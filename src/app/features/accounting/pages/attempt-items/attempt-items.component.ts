@@ -34,17 +34,19 @@ import {
   readAttemptItems,
   reservedFor,
   saveAttemptItems,
-  stillReserved,
+  stateOf,
 } from '../../data-access/attempt-items';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /** An item of the attempt with what became of it, once there is a result. */
 interface AttemptItemRow extends AttemptItem {
-  outcome: AttemptItemOutcome | null;
+  outcome: AttemptItemOutcome;
 }
 
 /** Badge of each outcome: the label says it, the tone only repeats it. */
-const OUTCOME_TONE: Record<AttemptItemOutcome, 'gold' | 'success' | 'neutral'> = {
+const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 'neutral'> = {
+  reserved: 'primary',
+  notTaken: 'neutral',
   consumed: 'gold',
   returned: 'success',
   pending: 'neutral',
@@ -103,27 +105,26 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'gold' | 'success' | 'neutral'> =
                 <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="24" />
               }
               <span>{{ row.name }}</span>
-              @if (row.outcome; as outcome) {
-                <generic-badge size="sm" [tone]="toneOf(outcome)">
-                  {{ 'attemptItems.outcome.' + outcome | t }}
-                </generic-badge>
-              }
+              <generic-badge size="sm" [tone]="toneOf(row.outcome)">
+                {{ 'attemptItems.outcome.' + row.outcome | t }}
+              </generic-badge>
             </li>
           }
         </ul>
-        @if (settled()) {
-          @if (pending()) {
-            <p class="note">{{ 'attemptItems.pendingNote' | t }}</p>
-            <generic-button
-              variant="link"
-              size="sm"
-              [disabled]="items.isLoading()"
-              (click)="items.reload()"
-            >
-              {{ 'attemptItems.refresh' | t }}
-            </generic-button>
-          }
-        } @else {
+        @if (settled() ? pending() : notTaken()) {
+          <p class="note">
+            {{ (settled() ? 'attemptItems.pendingNote' : 'attemptItems.notTakenNote') | t }}
+          </p>
+          <generic-button
+            variant="link"
+            size="sm"
+            [disabled]="items.isLoading()"
+            (click)="items.reload()"
+          >
+            {{ 'attemptItems.refresh' | t }}
+          </generic-button>
+        }
+        @if (!settled()) {
           <p class="note">{{ 'attemptItems.spentNote' | t }}</p>
         }
       </generic-disclosure>
@@ -188,7 +189,7 @@ export class AttemptItemsComponent {
   private readonly accounting = inject(AccountingApiService);
 
   protected readonly items = this.accounting.myItemsResource(() =>
-    this.hidden() ? undefined : (this.courseId() ?? undefined),
+    this.hidden() ? undefined : (this.course() ?? undefined),
   );
   protected readonly help = ACCOUNTING_HELP_TOPICS.itemUse;
 
@@ -197,6 +198,11 @@ export class AttemptItemsComponent {
     source: this.attemptId,
     computation: attemptId => readAttemptItems(attemptId),
   });
+  /** Course and challenge of the attempt: from the page, or as the roadmap kept them on entry. */
+  private readonly course = computed(() => this.courseId() ?? this.entered()?.courseId ?? null);
+  private readonly challenge = computed(
+    () => this.challengeId() ?? this.entered()?.challengeId ?? null,
+  );
   /** The student closed the box for this attempt. */
   private readonly hidden = linkedSignal<string, boolean>({
     source: this.attemptId,
@@ -207,20 +213,23 @@ export class AttemptItemsComponent {
   protected readonly confirmingHide = signal(false);
 
   constructor() {
-    // The first read of an attempt in progress tells which of the items the Motor did reserve.
+    // Without the entry of the roadmap, Accounting can still name what it reserved for the
+    // challenge: it is kept, so the result can tell what became of it.
     effect(() => {
       const inventory = this.items.hasValue() ? this.items.value() : undefined;
-      const challengeId = this.challengeId();
+      const challengeId = this.challenge();
       if (!inventory || !challengeId || this.settled()) return;
       untracked(() => {
-        const entry = this.entered();
-        if (entry?.checked) return;
-        const units = inventory.items ?? [];
-        const items = entry ? stillReserved(entry.items, units) : reservedFor(units, challengeId);
-        if (!entry && items.length === 0) return;
-        const checked: AttemptEntry = { items, checked: true };
-        this.entered.set(checked);
-        saveAttemptItems(this.attemptId(), checked);
+        if (this.entered()) return;
+        const reserved = reservedFor(inventory.items ?? [], challengeId);
+        if (reserved.length === 0) return;
+        const entry: AttemptEntry = {
+          items: reserved,
+          courseId: this.course() ?? undefined,
+          challengeId,
+        };
+        this.entered.set(entry);
+        saveAttemptItems(this.attemptId(), entry);
       });
     });
     // The result arrives while the page is open: read again to see what it spent.
@@ -234,8 +243,8 @@ export class AttemptItemsComponent {
 
   /** The rows to show, or null while there is nothing to tell (or the attempt used no items). */
   protected readonly rows = computed<AttemptItemRow[] | null>(() => {
-    const challengeId = this.challengeId();
-    if (this.hidden() || !this.courseId() || !challengeId || !this.items.hasValue()) return null;
+    const challengeId = this.challenge();
+    if (this.hidden() || !this.course() || !challengeId || !this.items.hasValue()) return null;
     const inventory = this.items.value()?.items ?? [];
     const settled = this.settled();
     let entered = this.entered()?.items ?? null;
@@ -246,9 +255,13 @@ export class AttemptItemsComponent {
     if (!entered?.length) return null;
     return entered.map(item => ({
       ...item,
-      outcome: settled ? outcomeOf(item, inventory, challengeId) : null,
+      outcome: settled ? outcomeOf(item, inventory, challengeId) : stateOf(item, inventory),
     }));
   });
+
+  protected readonly notTaken = computed(
+    () => this.rows()?.some(row => row.outcome === 'notTaken') ?? false,
+  );
 
   protected readonly pending = computed(
     () => this.rows()?.some(row => row.outcome === 'pending') ?? false,
@@ -266,7 +279,7 @@ export class AttemptItemsComponent {
         .join(', ') ?? '',
   );
 
-  protected toneOf(outcome: AttemptItemOutcome): 'gold' | 'success' | 'neutral' {
+  protected toneOf(outcome: AttemptItemOutcome): 'primary' | 'gold' | 'success' | 'neutral' {
     return OUTCOME_TONE[outcome];
   }
 

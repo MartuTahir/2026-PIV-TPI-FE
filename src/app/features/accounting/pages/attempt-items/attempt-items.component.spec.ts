@@ -82,11 +82,12 @@ describe('AttemptItemsComponent', () => {
   function enteredWith(...names: [string, string][]): void {
     saveAttemptItems('att-1', {
       items: names.map(([id, name]) => ({ id, name })),
-      checked: false,
+      courseId: 'c-1',
+      challengeId: 'chal-1',
     });
   }
 
-  it('shows, closed, the confirmed items the Motor reserved while the attempt is in progress', async () => {
+  it('shows, closed, the confirmed items and whether the Motor took each while in progress', async () => {
     enteredWith(['a', 'Escudo'], ['b', 'Poción']);
     render();
     await answer([
@@ -96,13 +97,37 @@ describe('AttemptItemsComponent', () => {
     ]);
 
     expect(text()).toContain('Entraste con estos ítems');
-    expect(rowsText()).toEqual(['Escudo']);
+    expect(rowsText()).toEqual(['Escudo Reservado', 'Poción No entró']);
+    expect(text()).toContain('El desafío no tomó los ítems marcados «No entró»');
     expect(text()).toContain('se gastan según el resultado');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
-    expect(readAttemptItems('att-1')).toEqual({
-      items: [{ id: 'a', name: 'Escudo' }],
-      checked: true,
-    });
+  });
+
+  it('keeps showing the items when the reservation is not visible yet, and reads again on demand', async () => {
+    enteredWith(['a', 'Escudo']);
+    render();
+    await answer([unit('a', 'Escudo', 'EQUIPPED')]);
+
+    expect(rowsText()).toEqual(['Escudo No entró']);
+    const refresh = [...(box()?.querySelectorAll('button') ?? [])].find(
+      b => b.textContent?.trim() === 'Actualizar',
+    );
+    refresh?.click();
+    fixture.detectChanges();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+
+    expect(rowsText()).toEqual(['Escudo Reservado']);
+  });
+
+  it('reads the course and challenge kept on entry when the address does not bring them', async () => {
+    enteredWith(['a', 'Escudo']);
+    fixture.componentRef.setInput('courseId', null);
+    fixture.componentRef.setInput('challengeId', null);
+    fixture.componentRef.setInput('attemptId', 'att-1');
+    fixture.detectChanges();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+
+    expect(rowsText()).toEqual(['Escudo Reservado']);
   });
 
   it('shows nothing when the attempt entered without items, whatever else is reserved', async () => {
@@ -119,7 +144,8 @@ describe('AttemptItemsComponent', () => {
       unit('other', 'Bomba', 'RESERVED', { reservedChallengeId: 'chal-2' }),
     ]);
 
-    expect(rowsText()).toEqual(['Escudo']);
+    expect(rowsText()).toEqual(['Escudo Reservado']);
+    expect(readAttemptItems('att-1')?.items.map(item => item.id)).toEqual(['a']);
   });
 
   it('tells, open, which items the result spent and which went back, once it is settled', async () => {

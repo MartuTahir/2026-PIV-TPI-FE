@@ -317,7 +317,7 @@ export class ChallengeAttemptService {
           if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload };
           return this.startAttempt(challengeId, payload).pipe(
-            tap(attempt => this.keepEntryItems(attempt.attemptId, entryItems)),
+            tap(attempt => this.keepEntryItems(attempt, command.courseId, entryItems)),
           );
         }),
       ),
@@ -330,11 +330,16 @@ export class ChallengeAttemptService {
    * Keeps for the attempt's screen the items the student agreed to enter with. A resumed attempt
    * keeps what it entered with the first time.
    */
-  private keepEntryItems(attemptId: string, items: readonly EntryItem[]): void {
-    if (items.length === 0 || readAttemptItems(attemptId)) return;
-    saveAttemptItems(attemptId, {
+  private keepEntryItems(
+    attempt: StartAttemptResponse,
+    courseId: string,
+    items: readonly EntryItem[],
+  ): void {
+    if (items.length === 0 || readAttemptItems(attempt.attemptId)) return;
+    saveAttemptItems(attempt.attemptId, {
       items: items.map(item => ({ id: item.itemInstanceId, name: item.itemName, art: item.art })),
-      checked: false,
+      courseId,
+      challengeId: attempt.challengeId,
     });
   }
 

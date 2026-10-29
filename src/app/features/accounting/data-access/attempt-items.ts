@@ -10,10 +10,11 @@ export interface AttemptItem {
 }
 
 /**
- * What became of an item once the attempt is over: the result spent it, it went back to the
- * backpack, or Accounting has not settled the attempt yet.
+ * Where an item of the attempt stands. While the attempt runs it is reserved or was not taken;
+ * once it is over the result spent it, it went back to the backpack, or Accounting has not
+ * settled the attempt yet.
  */
-export type AttemptItemOutcome = 'consumed' | 'returned' | 'pending';
+export type AttemptItemOutcome = 'reserved' | 'notTaken' | 'consumed' | 'returned' | 'pending';
 
 const STORAGE_PREFIX = 'educa_attempt_items:';
 const HIDDEN_PREFIX = 'educa_attempt_items_hidden:';
@@ -34,17 +35,15 @@ export function reservedFor(
 }
 
 /**
- * The confirmed items the Motor did reserve: the challenge may take fewer than the student was
- * asked about, and those stay equipped.
+ * Where an entry item stands while the attempt runs: the Motor reserved it, or the challenge did
+ * not take it (its policy accepts fewer items, or the reservation is not visible yet).
  */
-export function stillReserved(
-  entered: readonly AttemptItem[],
+export function stateOf(
+  item: AttemptItem,
   items: readonly BackendInventoryItem[],
-): AttemptItem[] {
-  const reserved = new Set(
-    items.filter(item => item.status === 'RESERVED').map(item => item.itemInstanceId),
-  );
-  return entered.filter(item => reserved.has(item.id));
+): 'reserved' | 'notTaken' {
+  const now = items.find(unit => unit.itemInstanceId === item.id);
+  return now?.status === 'RESERVED' ? 'reserved' : 'notTaken';
 }
 
 /**
@@ -81,12 +80,13 @@ export function outcomeOf(
 }
 
 /**
- * The items an attempt entered with, as this tab saw them. `checked` tells whether they were
- * already compared with what the Motor reserved.
+ * The items an attempt entered with, as this tab saw them, with the course and challenge they
+ * belong to, so the attempt screen does not depend on its address to read them again.
  */
 export interface AttemptEntry {
   items: AttemptItem[];
-  checked: boolean;
+  courseId?: string;
+  challengeId?: string;
 }
 
 /** The entry of an attempt kept for the tab; null when this tab never saw it. */
@@ -96,10 +96,13 @@ export function readAttemptItems(attemptId: string): AttemptEntry | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
-    const { items, checked } = parsed as Record<string, unknown>;
-    return Array.isArray(items)
-      ? { items: items.filter(isAttemptItem), checked: checked === true }
-      : null;
+    const { items, courseId, challengeId } = parsed as Record<string, unknown>;
+    if (!Array.isArray(items)) return null;
+    return {
+      items: items.filter(isAttemptItem),
+      ...(typeof courseId === 'string' ? { courseId } : {}),
+      ...(typeof challengeId === 'string' ? { challengeId } : {}),
+    };
   } catch {
     return null;
   }

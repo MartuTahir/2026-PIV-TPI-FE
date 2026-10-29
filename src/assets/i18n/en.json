@@ -21558,6 +21558,7 @@
     "settledTitle": "Items of the attempt",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "pendingNote": "The attempt is still being settled: the items are still reserved.",
+    "notTakenNote": "The challenge did not take the items marked “Not taken”: they are still equipped.",
     "refresh": "Refresh",
     "hide": "Hide the attempt items",
     "hideConfirm": {
@@ -21567,6 +21568,8 @@
       "cancel": "Cancel"
     },
     "outcome": {
+      "reserved": "Reserved",
+      "notTaken": "Not taken",
       "consumed": "Used",
       "returned": "Back in your backpack",
       "pending": "Settling"
