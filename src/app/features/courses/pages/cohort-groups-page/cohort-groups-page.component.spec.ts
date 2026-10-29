@@ -364,6 +364,7 @@ describe('CohortGroupsPageComponent', () => {
         totalElements: 1,
         totalPages: 1,
       }),
+      hasValue: () => true,
       isLoading: () => false,
       error: () => null,
       reload: vi.fn(),
