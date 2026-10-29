@@ -5526,6 +5526,11 @@
       "toggleFallback": "We could not update the offer.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
+      "pauseConfirm": {
+        "title": "Pause \"{{ name }}\"?",
+        "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
+        "confirm": "Pause offer"
+      },
       "cohortFallback": "the cohort",
       "publishTitle": "Publish item",
       "publishSubtitle": "Add a new offer to the storefront of {{ name }}.",
