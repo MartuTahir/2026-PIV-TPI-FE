@@ -64,6 +64,12 @@ describe('translation dictionaries', () => {
     }
   });
 
+  it('have no Unicode replacement characters', () => {
+    for (const dictionary of [es, en, pt]) {
+      expect(JSON.stringify(dictionary)).not.toContain('\uFFFD');
+    }
+  });
+
   describe('practical frontend authoring keys', () => {
     const requiredKeys = [
       'practicalFrontend.label',

@@ -505,6 +505,7 @@
       "practical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "theoretical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "refactoring-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
+      "refactoring-metrics-unavailable": "A solução não pôde ser analisada, então não foi avaliada como zero. Avise o professor para revisar a entrega.",
       "bug-fix-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
       "terms-pending": "Você deve aceitar os termos e condições atuais antes de continuar.",
       "resource-not-found": "Não encontramos o que você procurava.",
@@ -1377,7 +1378,8 @@
       },
       "gateFlag": "{{ name }} abaixo do mínimo",
       "barTotal": "Total {{ value }} de 100",
-      "reward": "Recompensa"
+      "reward": "Recompensa",
+      "xpBoostMarketLink": "Obter mais no mercado"
     }
   },
   "challengeForm": {
@@ -6348,7 +6350,11 @@
           "myContributionPending": "Sua contribuição: {{ amount }} moedas ({{ pending }} em processo)",
           "viewDetail": "Ver meta",
           "viewDetailFor": "Ver meta {{ title }}",
-          "moreTags": "Mais tags"
+          "moreTags": "Mais tags",
+          "compactProgress": "{{ confirmed }} / {{ target }} moedas",
+          "remainingCoins": "Faltam {{ amount }} moedas",
+          "rewardLabel": "Recompensa",
+          "rewardFallback": "Recompensa da meta"
         },
         "detail": {
           "benefitTitle": "Benefício",
@@ -6827,6 +6833,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Podem ser escolhidas",
+          "blocked": "Não podem ser escolhidas"
+        },
+        "state": {
+          "INACTIVE": "pausada",
+          "EXPIRED": "vencida"
+        },
+        "soldOut": "esgotada",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — indisponível: {{ reason }}",
+        "keptOption": "{{ name }} — a cópia salva é mantida",
+        "blocked": {
+          "TTL_BOOST": "boost por tempo",
+          "INCOMPLETE": "configuração incompleta"
+        },
+        "rowError": {
+          "blocked": "Esta oferta não pode ser prêmio ({{ reason }}). Escolha outra.",
+          "rejected": "O mercado não aceitou esta oferta como prêmio. Escolha outra."
+        },
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
+        "createOffer": "Criar uma oferta",
+        "loadFailedTitle": "Não foi possível carregar as ofertas do curso"
+      },
       "errors": {
         "limitReached": "Você atingiu o limite de compras para este baú neste período.",
         "versionConflict": "O baú foi modificado por outro usuário. Recarregue a página para ver as alterações.",
@@ -16527,6 +16558,7 @@
       "hud": {
         "title": "Personalização",
         "liveView": "Cais 3D · Visão ao vivo",
+        "customColor": "Escolher uma cor personalizada",
         "ready": "Pronto",
         "readyAria": "Salvar alterações e voltar ao cais",
         "closeAria": "Fechar o editor e voltar ao cais",
@@ -19849,7 +19881,7 @@
     "myClasses": "← Meus cursos",
     "backToWorlds": "◀ Mundos",
     "progressTitle": "Nós visitados: {{ visited }} de {{ total }} · Leituras obrigatórias: {{ reading }}",
-    "settings": "⚙️ Configurações",
+    "settings": "Opções",
     "settingsAvatar": "Personagem: {{ name }}",
     "controlsHelp": "Controles do mundo",
     "worlds": "Mundos",
@@ -19883,7 +19915,6 @@
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "readSummary": "Você leu {{ read }} de {{ available }}. Toque em um para ir até ele no mapa.",
     "noNodes": "Esta unidade ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",
@@ -23377,6 +23408,7 @@
       "status": {
         "NOT_RUN": "Não executado",
         "UNAVAILABLE": "Estado não disponível",
+        "FORBIDDEN": "Sem permissão",
         "PENDING": "Em execução",
         "PENDING_DELAYED": "Em execução (atrasado)",
         "STALE": "Desatualizado",
@@ -23433,7 +23465,7 @@
       "previewLimits": {
         "files": "O rascunho deve ter entre 1 e 100 arquivos (sem contar os testes) para testá-lo.",
         "size": "O código do rascunho excede os 512 KB que o teste admite.",
-        "java": "O rascunho precisa de pelo menos um arquivo .java para testá-lo."
+        "source": "O rascunho precisa de pelo menos um arquivo de código da linguagem do desafio para testá-lo."
       },
       "missingTitle": "Faltam arquivos obrigatórios",
       "missingBody": "O desafio ainda não está completo. Adicione ou corrija estes arquivos antes de salvar:",
@@ -23841,6 +23873,7 @@
     "retry": "Tentar novamente",
     "errorForbidden": "Só o professor responsável pelo curso pode alterar o personagem-guia.",
     "previewAria": "Pré-visualização de {{ name }}",
+    "rotateHint": "Arraste para girar o personagem. Você também pode usar as setas esquerda e direita.",
     "noPreview": "Seu navegador não pode exibir a visualização 3D."
   },
   "codeLines": {
@@ -25521,7 +25554,8 @@
         "loading": "Carregando histórico do moderador",
         "emptyTitle": "Ainda não há moderadores",
         "emptyDescription": "Quando você designar um aluno como moderador, ele aparecerá aqui com seu histórico.",
-        "noun": "atribuições"
+        "noun": "atribuições",
+        "reassign": "Redesignar"
       },
       "assign": {
         "title": "Atribuir moderador",
@@ -25543,7 +25577,8 @@
           "studentRequired": "Escolha um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "reassignTitle": "Redesignar moderador"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -25561,28 +25596,27 @@
         }
       },
       "page": {
-        "title": "Moderadores",
         "subtitle": "Designe alunos como moderadores da coorte e revise o histórico de designações.",
         "assignButton": "Atribuir moderador",
-        "loading": "Carregando moderadores de coorte",
         "loadError": {
           "title": "Não foi possível carregar os moderadores",
           "description": "Não foi possível carregar os moderadores. Tente novamente em alguns instantes."
         },
         "retry": "Tentar novamente",
-        "denied": {
-          "title": "Você não tem permissão para gerenciar moderadores",
-          "description": "Somente a equipe docente da coorte pode atribuir e revogar moderadores."
-        },
-        "permissionsError": {
-          "title": "Não conseguimos carregar suas permissões nesta coorte",
-          "description": "Sem as suas permissões não podemos saber se você pode gerenciar moderadores. Tente de novo em alguns segundos."
-        },
         "toast": {
           "assigned": "Moderador designado.",
           "revoked": "Designação revogada."
-        },
-        "entryLink": "Gerenciar moderadores"
+        }
+      },
+      "filters": {
+        "all": "Todos",
+        "noResultsDescription": "Tente outra busca ou mude o estado.",
+        "noResultsTitle": "Nenhum moderador corresponde aos filtros",
+        "reset": "Limpar filtros",
+        "results": "Moderadores encontrados: {{ count }}.",
+        "searchLabel": "Buscar moderadores",
+        "searchPlaceholder": "Aluno, quem designou, motivo ou data…",
+        "statusLabel": "Estado"
       }
     },
     "markdown": {
@@ -25784,6 +25818,18 @@
         "title": "Como responder",
         "step1": "Escreva sua resposta de forma clara e respeitosa.",
         "step2": "Você pode incluir explicações detalhadas e trechos de código para ajudar seus colegas."
+      },
+      "audit": {
+        "step1": "Cada ação de moderação sobre o conteúdo (ocultar, restaurar, fechar, bloquear, destacar ou editar) fica registrada e não pode ser apagada.",
+        "step2": "Mostra quem a fez, com qual papel, se agiu como aluno moderador e o motivo que escreveu.",
+        "step3": "Docentes, gestores e administradores a veem; os alunos moderadores não.",
+        "title": "Auditoria"
+      },
+      "reports": {
+        "step1": "Cada denúncia aponta uma pergunta, resposta ou comentário que alguém da turma considera inapropriado, com o motivo.",
+        "step2": "A seta à esquerda de cada linha abre o detalhe: o conteúdo completo, a descrição da denúncia, o estado, o autor e, se já foi decidida, quem a revisou, quando e por quê.",
+        "step3": "No menu ⋮ você pode ver o tópico, ocultar o conteúdo, restaurá-lo ou rejeitar a denúncia; ocultar e restaurar ficam registrados na Auditoria.",
+        "title": "Denúncias"
       }
     },
     "moderation": {
@@ -25793,10 +25839,9 @@
       "loading": "Carregando as denúncias da coorte",
       "readOnlyDescription": "A comunidade está arquivada: você poderá ler as denúncias, mas não resolvê-las.",
       "tabs": {
-        "pending": "Pendentes",
-        "resolved": "Resolvido",
-        "dismissed": "Rejeitado",
-        "audit": "Auditoria"
+        "audit": "Auditoria",
+        "moderators": "Moderadores",
+        "reports": "Denúncias"
       },
       "audit": {
         "title": "Auditoria de Moderação",
@@ -25825,22 +25870,26 @@
           "no": "Não"
         },
         "actions": {
+          "EDIT_TAGS": "Editar tags",
+          "EDIT_TITLE": "Editar título",
+          "EDIT_BODY": "Editar conteúdo",
           "HIDE_CONTENT": "Ocultar conteúdo",
           "RESTORE_CONTENT": "Restaurar conteúdo",
-          "CLOSE_QUESTION": "Fechar pergunta",
-          "REOPEN": "Reabrir pergunta",
-          "LOCK": "Bloquear",
-          "UNLOCK": "Desbloquear",
-          "DUPLICATE": "Marcar como duplicada",
-          "FEATURE": "Destacar",
-          "DISMISS_REPORT": "Descartar denúncia"
+          "MARK_DUPLICATE": "Marcar como duplicada",
+          "FEATURE_POST": "Destacar publicação",
+          "CLOSE_POST": "Fechar publicação",
+          "REOPEN_POST": "Reabrir publicação",
+          "LOCK_POST": "Bloquear publicação",
+          "UNLOCK_POST": "Desbloquear publicação",
+          "unknown": "Ação desconhecida"
         },
         "roles": {
           "STUDENT": "Aluno",
           "PROFESSOR": "Professor",
           "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
           "GESTOR": "Gestor",
-          "ADMIN": "Administrador"
+          "ADMIN": "Administrador",
+          "unknown": "Desconhecido"
         },
         "target": {
           "viewPost": "Ver pergunta",
@@ -25857,6 +25906,11 @@
           "previous": "Página anterior",
           "next": "Próxima página",
           "page": "Página"
+        },
+        "search": {
+          "label": "Buscar na auditoria",
+          "placeholder": "Moderador, ação, conteúdo ou motivo…",
+          "results": "Registros encontrados: {{ count }}."
         }
       },
       "column": {
@@ -25961,6 +26015,16 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "intro": {
+        "audit": "Histórico das ações de moderação da turma: quem fez o quê e por quê.",
+        "reports": "Revise o que a comunidade denunciou e decida o que fazer com cada conteúdo."
+      },
+      "statusFilter": {
+        "dismissed": "Rejeitadas",
+        "label": "Estado",
+        "pending": "Pendentes",
+        "resolved": "Resolvidas"
       }
     },
     "postModeration": {
@@ -26007,7 +26071,8 @@
         "notFound": "Essa questão não existe mais.",
         "invalid": "Não foi possível aplicar a ação com esses dados. Verifique o motivo e tente novamente.",
         "generic": "Não foi possível aplicar a ação. Tente novamente daqui a pouco."
-      }
+      },
+      "reasonOptionalHint": "Opcional. Se você deixar vazio, a auditoria registra «Sin motivo» (sem motivo)."
     },
     "duplicate": {
       "title": "Marcar como duplicado",
@@ -26086,7 +26151,8 @@
         "restore": "Restaurar conteúdo",
         "dismiss": "Dispensar relatório"
       },
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "reasonOptionalHint": "Opcional. Se você deixar vazio, a auditoria registra «Sin motivo» (sem motivo)."
     },
     "hidden": {
       "badge": "Oculto",
@@ -26347,6 +26413,8 @@
       "selectLabel": "Fórum"
     },
     "thread": {
+      "resolutionOfLabel": "Resolução de:",
+      "resolutionUntitled": "Desafio sem título",
       "answersCount": "Respostas ({{ count }})",
       "viewsCount": "{{ count }} visualizações",
       "answersTitle": "Respostas",
@@ -26444,10 +26512,6 @@
       "edit": {
         "title": "Editar postagem",
         "answerTitle": "Editar resposta",
-        "titleLabel": "Título",
-        "titleHint": "Entre 10 e 255 caracteres.",
-        "tagsLabel": "Etiquetas",
-        "tagsHint": "Entre 1 e 5, separados por vírgula.",
         "contentLabel": "Conteúdo",
         "reasonLabel": "Motivo da edição",
         "reasonHint": "Obrigatório ao editar o conteúdo de outras pessoas.",
@@ -26455,9 +26519,6 @@
         "saving": "Salvando...",
         "cancel": "Cancelar",
         "errors": {
-          "titleRequired": "O título não pode ficar vazio.",
-          "titleLength": "O título deve ter entre 10 e 255 caracteres.",
-          "tagsCount": "Deve incluir entre 1 e 5 etiquetas.",
           "contentRequired": "O conteúdo não pode estar vazio.",
           "contentLength": "O conteúdo não pode exceder 30.000 caracteres.",
           "reasonRequired": "O motivo é obrigatório ao editar conteúdo de outras pessoas.",
@@ -26518,7 +26579,8 @@
         }
       },
       "filterByTag": "Ver perguntas com a etiqueta {{ tag }}",
-      "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar."
+      "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar.",
+      "pageTitle": "Pergunta"
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -26543,9 +26605,6 @@
       "typeLabel": "Tipo de postagem",
       "typeQuestion": "Pergunta",
       "typeResolution": "Resolução do desafio",
-      "challengeLabel": "Desafio",
-      "challengePlaceholder": "Insira o ID do desafio (por exemplo, 123e4567-e89b-12d3-a456-426614174000)",
-      "challengeHint": "Identificador único do desafio a ser resolvido.",
       "forumLabel": "Fórum de destino",
       "forumPlaceholder": "Selecione um fórum",
       "titleInputLabel": "Título",
@@ -26559,8 +26618,6 @@
       "previewEmpty": "Não há conteúdo para visualizar.",
       "challengeSelectLabel": "Selecionar desafio",
       "challengeSelectPlaceholder": "Escolha o desafio correspondente",
-      "challengeManualToggle": "Inserir ID manualmente",
-      "challengeListToggle": "Escolher entre meus desafios",
       "tagsLabel": "Etiquetas",
       "tagsPlaceholder": "java, spring, algoritmos",
       "tagsHint": "Entre 1 e 5, separados por vírgula.",
@@ -26574,13 +26631,30 @@
       "successToastTitle": "Postagem criada",
       "successQuestionBody": "Sua pergunta foi publicada com sucesso.",
       "successResolutionBody": "Sua resolução foi publicada com sucesso.",
-      "challengesLoading": "Carregando desafios concluídos…",
-      "challengesFailure": "Não foi possível carregar os desafios. Você pode tentar novamente ou inserir o ID do desafio.",
+      "challengesLoading": "Carregando desafios…",
+      "challengesFailure": "Não foi possível carregar os desafios. Tente novamente em instantes.",
+      "challengeUntitled": "Desafio sem título",
+      "challengesEmptyTitle": "Ainda não há desafios para escolher",
+      "challengesEmptyDescription": "Para publicar uma resolução, um estudante precisa ter concluído antes o desafio desta coorte.",
       "titleCount": "{{ count }} / {{ max }} caracteres",
       "removeTag": "Remover etiqueta {{ tag }}",
       "maxTagsReached": "Limite de 5 tags atingido",
       "tagUsage": "{{ count }} perguntas",
-      "tagsCount": "{{ current }}/{{ max }} etiquetas"
+      "tagsCount": "{{ current }}/{{ max }} etiquetas",
+      "backToThread": "Voltar à publicação",
+      "editNotAllowed": "Você não pode editar esta publicação. Ela pode estar fechada ou excluída, ou pertencer a outra pessoa.",
+      "lockedHint": "O tipo e o fórum de uma publicação não podem ser alterados durante a edição.",
+      "bodyLockedHint": "Somente o autor ou a equipe docente podem alterar o texto. Você pode editar o título e as etiquetas.",
+      "toolbar": {
+        "label": "Formato do texto",
+        "bold": "Negrito (Ctrl+B)",
+        "italic": "Itálico (Ctrl+I)",
+        "code": "Código",
+        "link": "Link (Ctrl+K)",
+        "list": "Lista",
+        "heading": "Título",
+        "quote": "Citação"
+      }
     },
     "questionEditor": {
       "heading": "Fazer uma pergunta",
@@ -26725,7 +26799,7 @@
     "management": {
       "title": "Gestão",
       "moderation": "Moderação",
-      "moderators": "Moderadores"
+      "pendingAria": "{{ count }} denúncias pendentes"
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ({{ count }})",
@@ -29569,5 +29643,86 @@
     "dismiss": "Entendido",
     "withDeadline": "A partir de {{ date }}, você terá que aceitar os novos termos.",
     "actionFailed": "Não foi possível processar a ação. Tente novamente."
+  },
+  "worldSettings": {
+    "title": "Opções",
+    "subtitle": "Personalize sua experiência",
+    "sections": "Seções de configurações",
+    "sound": "Som",
+    "camera": "Câmeras",
+    "effects": "Efeitos",
+    "soundHint": "Ajuste o volume do mundo ao seu gosto.",
+    "music": "Música",
+    "musicHint": "A trilha sonora de cada cenário",
+    "soundEffects": "Efeitos sonoros",
+    "soundEffectsHint": "Passos, botões, recompensas e sons do jogo",
+    "cameraHint": "Escolha como explorar o mundo.",
+    "effectsHint": "Personalize os efeitos visuais do cenário.",
+    "visualEffects": "Efeitos visuais",
+    "visualEffectsHint": "Partículas, luzes e animações ambientais. Não altera o som.",
+    "instant": "As alterações são aplicadas imediatamente",
+    "overviewCameraHint": "A câmera do arquipélago é fixa. Esta preferência se aplica dentro das etapas.",
+    "overviewEffectsHint": "Esta preferência de efeitos visuais se aplica dentro das etapas."
+  },
+  "nodeMenu": {
+    "toggle": "Nós · {{ count }}",
+    "go": "Ir ao nó",
+    "goNamed": "Ir para {{ name }}",
+    "details": "Mais detalhes",
+    "detailsNamed": "Mais detalhes de {{ name }}",
+    "goPrerequisite": "Ir ao pré-requisito"
+  },
+  "worldMenu": {
+    "sections": "Seções do menu",
+    "title": "Menu",
+    "wellbeing": "Bem-estar",
+    "ranking": "Ranking",
+    "profile": "Perfil",
+    "inventory": "Inventário",
+    "equipment": "Equipamento",
+    "loading": "Carregando…",
+    "noCourse": "Nenhum curso selecionado.",
+    "loadError": "Não foi possível carregar esta seção.",
+    "retry": "Tentar novamente",
+    "noWellbeing": "Ainda não há dados suficientes de bem-estar.",
+    "noRanking": "Ainda não há posições disponíveis.",
+    "you": "Você",
+    "points": "pontos",
+    "xp": "XP",
+    "coins": "Moedas",
+    "lives": "Vidas",
+    "balanceUnavailable": "Moedas e vidas indisponíveis.",
+    "character": "Personagem",
+    "cape": "Capa",
+    "helmet": "Capacete",
+    "saveAvatar": "Salvar",
+    "avatarApplied": "Avatar atualizado.",
+    "avatarLocalOnly": "O avatar está salvo neste dispositivo. Tentaremos sincronizá-lo novamente.",
+    "characters": {
+      "Knight": "Cavaleiro",
+      "Barbarian": "Bárbaro",
+      "Mage": "Mago",
+      "Ranger": "Explorador",
+      "Rogue": "Ladino",
+      "Skeleton_Warrior": "Guerreiro esqueleto",
+      "Skeleton_Mage": "Mago esqueleto",
+      "Skeleton_Rogue": "Ladino esqueleto",
+      "Skeleton_Minion": "Esqueleto",
+      "Mannequin": "Manequim"
+    },
+    "experience": "Experiência",
+    "level": "Nível {{ level }}",
+    "levelProgressAria": "Progresso do nível {{ level }}",
+    "noPet": "Nenhum mascote equipado.",
+    "petPreview": "Prévia 3D do seu mascote equipado",
+    "wellbeingTabs": {
+      "score": "Pontuação geral",
+      "evolution": "Evolução",
+      "pillars": "Pilares",
+      "improvement": "Melhoria",
+      "previous": "Recomendação anterior",
+      "next": "Próxima recomendação",
+      "page": "Recomendação {{page}}"
+    }
   }
 }

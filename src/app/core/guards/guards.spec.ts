@@ -131,12 +131,13 @@ describe('authGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('sends an unscoped anonymous visitor to the platform login', () => {
+  it('sends an anonymous visitor on a link naming no organization to the platform login, never to a default one', () => {
     setup(false);
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
     );
     expect(tree.toString().startsWith('/platform/login')).toBe(true);
+    expect(tree.toString()).not.toContain('/o/');
   });
 
   it('keeps an anonymous visitor of a platform page on the platform login', () => {
@@ -416,7 +417,7 @@ describe('returnUrl through a real navigation', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          // An unscoped visitor uses the platform namespace without inventing an organization.
+          // A visitor with no organization in the URL or the session signs in at the platform login.
           { path: 'platform/login', component: Blank },
           {
             path: '',

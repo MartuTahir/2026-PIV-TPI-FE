@@ -620,6 +620,18 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(text(fixture)).toContain('Reintentar');
     });
 
+    it.each([
+      { status: 403, message: 'No tenés permiso para generar preguntas en este curso.' },
+      { status: 429, message: 'Llegaste al límite de solicitudes.' },
+      { status: 503, message: 'El generador no está disponible ahora.' },
+    ])('explains material loading failures by status ($status)', ({ status, message }) => {
+      material.value.set(undefined);
+      material.error.set(new HttpErrorResponse({ status }));
+      const fixture = render();
+      expect(text(fixture)).toContain(message);
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
     it('is startled when the history cannot be loaded, and keeps the retry', () => {
       requests.value.set(undefined);
       requests.error.set(new Error('down'));

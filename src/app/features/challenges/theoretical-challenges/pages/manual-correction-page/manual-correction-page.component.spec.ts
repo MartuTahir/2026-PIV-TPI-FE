@@ -401,7 +401,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     expect(text(fixture)).toContain('No tenés permiso para corregir esta respuesta.');
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
-    expect(service.reload).not.toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the stale callout for a 409 the interceptor wrapped in an ApiError, never its detail', () => {
@@ -425,7 +425,7 @@ describe('ManualCorrectionPageComponent', () => {
       'No pudimos confirmar que la nota se haya guardado. Actualizá el estado de las respuestas antes de volver a intentar.',
     );
     expect(text(fixture)).not.toContain('la correccion ya fue asentada');
-    expect(service.reload).not.toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the settle failure for a generic ApiError, never its detail', () => {
@@ -787,6 +787,19 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
+
+  it.each([0, 403, 404, 409])(
+    'refreshes the queue after refused or uncertain writes (%s)',
+    status => {
+      pendingValue.set([answer()]);
+      service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+      expect(service.reload).toHaveBeenCalledTimes(1);
+      expect(text(fixture)).not.toContain('Venció el plazo de corrección');
+    },
+  );
 
   describe('moving between answers (HU123)', () => {
     const three = (): PendingCorrection[] => [

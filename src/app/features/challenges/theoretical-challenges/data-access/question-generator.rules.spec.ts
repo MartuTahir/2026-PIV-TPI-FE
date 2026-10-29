@@ -661,6 +661,14 @@ describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a
     );
   });
 
+  it('stops indirect cause cycles and still unwraps nested HTTP failures', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(httpFailureOf(first)).toBeUndefined();
+    expect(httpFailureOf(new Error('wrapped', { cause: problem(403, {}) }))?.status).toBe(403);
+  });
+
   it('reads the status and the body of either shape', () => {
     expect(httpFailureOf(apiError(409, { error: 'ai_disabled' }))).toEqual({
       status: 409,

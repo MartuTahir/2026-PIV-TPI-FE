@@ -19,7 +19,7 @@ import { chartPoints, formatSignedNumber, localeOf } from '../../data-access/wel
   standalone: true,
   imports: [GenericBadge, GenericCard, GenericChart, GenericEmptyState, GenericTitle, TPipe],
   template: `
-    <generic-card padding="md">
+    <generic-card [padding]="compact() ? 'sm' : 'md'">
       <header class="card-head">
         <div class="card-title">
           <p class="eyebrow">{{ 'wellbeing.trend.title' | t }}</p>
@@ -36,7 +36,7 @@ import { chartPoints, formatSignedNumber, localeOf } from '../../data-access/wel
         <generic-chart
           type="line"
           [data]="points()"
-          [height]="250"
+          [height]="compact() ? 100 : 250"
           [caption]="'wellbeing.trend.caption' | t"
         />
       } @else {
@@ -86,6 +86,7 @@ import { chartPoints, formatSignedNumber, localeOf } from '../../data-access/wel
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WellbeingTrendComponent {
+  readonly compact = input(false);
   readonly evolution = input<WellbeingEvolution | null>(null);
 
   private readonly i18n = inject(I18nPort);

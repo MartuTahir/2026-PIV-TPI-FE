@@ -28,7 +28,6 @@ import {
 } from '../../data-access/integrity-contact.models';
 import { IntegrityContactService } from '../../data-access/integrity-contact.service';
 import {
-  IntegrityFlag,
   IntegrityReviewEvent,
   IntegrityReviewQuestion,
 } from '../../data-access/integrity-review.models';
@@ -308,6 +307,7 @@ export class IntegrityReviewDetailPageComponent {
         error: (error: unknown) => {
           if (evaluationId !== this.evaluationId() || epoch !== this.contextEpoch) return;
           this.setState(flagId, { busy: false, errorKey: resolutionErrorKey(error) });
+          if (httpStatusOf(error) === 0) this.detail.reload();
         },
       });
   }
@@ -322,7 +322,7 @@ export class IntegrityReviewDetailPageComponent {
   private readonly historyStates = signal<Readonly<Record<string, IntegrityContactHistoryState>>>(
     {},
   );
-  /** The alerts that take a contact, as one string: the history is read again only when that set changes. */
+  /** The alerts whose history is displayed, as one string: the history is read again only when that set changes. */
   private readonly contactableFlagIds = computed(() =>
     (this.detail.value()?.evaluationId === this.evaluationId()
       ? (this.detail.value()?.questions ?? [])
@@ -352,10 +352,6 @@ export class IntegrityReviewDetailPageComponent {
       if (!ids) return;
       untracked(() => ids.split(',').forEach(flagId => this.loadHistory(flagId)));
     });
-  }
-  /** The form is for alerts still open for the professor: OPEN, or CONTACTED and waiting for a decision. */
-  protected canContact(flag: IntegrityFlag): boolean {
-    return flag.status === 'OPEN' || flag.status === 'CONTACTED';
   }
   protected contactStateOf(flagId: string): FlagContactState {
     return this.contactStates()[flagId] ?? IDLE_CONTACT;

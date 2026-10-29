@@ -169,16 +169,22 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .languages()
       .map(language => ({ value: language.code, label: language.name })),
   );
+  /** Capability of the selected language, as the server-driven catalog reports it. */
+  readonly languageDescriptor = computed(() =>
+    this.languageCatalog.descriptor(this.programmingLanguage()),
+  );
   /**
    * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
    * hunting, code completion) need Java.
    */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return creatablePracticalTypes(this.programmingLanguage()).map(type => ({
-      value: type,
-      label: this.i18n.t('contentPage.type.' + type),
-    }));
+    return creatablePracticalTypes(this.programmingLanguage(), this.languageDescriptor()).map(
+      type => ({
+        value: type,
+        label: this.i18n.t('contentPage.type.' + type),
+      }),
+    );
   });
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
   readonly practicalTypeHint = computed(() => {
@@ -221,7 +227,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
-      isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
+      isCreatablePracticalType(
+        this.practicalType(),
+        this.programmingLanguage(),
+        this.languageDescriptor(),
+      ),
   );
   /** Controls visibility of the import/export drawer. */
   readonly importExportOpen = signal(false);
@@ -854,10 +864,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     // selector does not show.
     effect(() => {
       const language = this.programmingLanguage();
+      const descriptor = this.languageDescriptor();
       untracked(() => {
-        if (!isCreatablePracticalType(this.practicalType(), language)) {
-          const offered = creatablePracticalTypes(language);
+        if (!isCreatablePracticalType(this.practicalType(), language, descriptor)) {
+          const offered = creatablePracticalTypes(language, descriptor);
           this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
+        }
+        if (this.practicalType() === String(PracticalChallengeType.Refactoring)) {
+          this.frontendKind.set('none');
         }
       });
     });
@@ -1151,7 +1165,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (
       !destination ||
       !this.practicalConfigurationValid() ||
-      !isCreatablePracticalType(practicalType, this.programmingLanguage())
+      !isCreatablePracticalType(
+        practicalType,
+        this.programmingLanguage(),
+        this.languageDescriptor(),
+      )
     ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
@@ -1217,7 +1235,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    */
   private creationArguments(type: PracticalChallengeType): [] | [string] | [undefined, string] {
     const language = fixedLanguageOf(type) ?? this.programmingLanguage();
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    if (
+      type === PracticalChallengeType.Refactoring ||
+      language !== String(ProgrammingLanguage.Java)
+    ) {
+      return [language];
+    }
     const frontendKind = this.frontendKind();
     return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }

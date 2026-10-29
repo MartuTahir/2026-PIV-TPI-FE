@@ -275,6 +275,18 @@ describe('IntegrityReviewDetailPageComponent', () => {
     http.verify();
   });
 
+  it('reconciles an uncertain resolution with the server without repeating the write', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    discardFirstAlert(host);
+    http.expectOne(req => req.method === 'PATCH').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'No pudimos confirmar la resolución de la alerta.',
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
   it('a 409 keeps the page, shows the conflict on that alert and does not reload (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 

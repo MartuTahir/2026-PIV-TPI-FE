@@ -85,7 +85,7 @@
             [label]="'challengeCreate.ui.definition.modality' | t"
             [labelHidden]="true"
             [value]="practicalType()"
-            (valueChange)="practicalType.set($event)"
+            (valueChange)="onPracticalTypeChange($event)"
             [options]="practicalTypeOptions()"
             [disabled]="disabled() || readOnly()"
             [required]="true"

@@ -78,12 +78,11 @@ import {
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU121: the longest feedback the service keeps. */
 export const MAX_FEEDBACK_LENGTH = 2000;
-
-/** Statuses after which the answer is no longer this professor's to grade. */
 
 /** HU96: how often the page moves its clock, so the deadlines and the handoff do not go stale. */
 const CLOCK_TICK_MS = 60_000;
@@ -1848,6 +1847,9 @@ export class ManualCorrectionPageComponent {
       });
       return;
     }
+    // Reconcile refused or unconfirmed writes with the current queue; keep typed drafts.
+    const status = httpStatusOf(error);
+    if (status !== null && [0, 403, 404, 409].includes(status)) this.service.reload();
     const failure = correctionFailure(this.i18n, error);
     if (failure.reason) this.setReasonError(item.correctionId, failure.reason);
     this.setError(item.correctionId, failure.points ?? (failure.reason ? null : failure.message));

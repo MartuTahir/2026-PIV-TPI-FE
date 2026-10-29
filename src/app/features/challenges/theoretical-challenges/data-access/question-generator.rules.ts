@@ -644,8 +644,12 @@ export interface HttpFailure {
  * @returns the status and the body, or undefined when the error is not an HTTP failure
  */
 export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
-  if (error instanceof Error && error.cause && error.cause !== error)
-    return httpFailureOf(error.cause);
+  const visited = new Set<unknown>();
+  while (error instanceof Error && error.cause) {
+    if (visited.has(error)) return undefined;
+    visited.add(error);
+    error = error.cause;
+  }
   if (error instanceof ApiError) {
     return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
