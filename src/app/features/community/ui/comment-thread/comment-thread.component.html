@@ -1,9 +1,9 @@
 <!-- One nested container under the parent: the comments read as replies to it. -->
-@if (comments().length > 0 || composerOpen()) {
+@if (visibleComments().length > 0 || composerOpen()) {
   <div class="comment-nest">
-    @if (comments().length > 0) {
+    @if (visibleComments().length > 0) {
       <ul class="comment-list" [attr.aria-label]="'community.thread.comments.listLabel' | t">
-        @for (comment of comments(); track comment.id) {
+        @for (comment of visibleComments(); track comment.id) {
           <li class="comment" [id]="'comment-' + comment.id" tabindex="-1">
             <div class="comment-head">
               <app-community-author
@@ -36,9 +36,7 @@
               }
             </div>
 
-            @if (comment.isDeleted) {
-              <p class="comment-note">{{ 'community.thread.comments.deleted' | t }}</p>
-            } @else if (comment.contentText === null) {
+            @if (comment.contentText === null) {
               <p class="comment-note">{{ 'community.thread.comments.hidden' | t }}</p>
             } @else {
               @if (comment.isHidden) {

@@ -181,13 +181,11 @@ describe('CommentThreadComponent', () => {
       expect(textarea()).toBeNull();
     });
 
-    it('shows «Comentario eliminado» instead of the text of a deleted comment', () => {
+    it('does not render a deleted comment', () => {
       fixture.componentRef.setInput('comments', [deletedComment]);
       fixture.detectChanges();
 
-      const item = root().querySelector<HTMLElement>('li.comment')!;
-      expect(item.textContent).toContain('Comentario eliminado');
-      expect(item.querySelector('button')).toBeNull();
+      expect(root().querySelector('li.comment')).toBeNull();
     });
 
     it('shows a notice for a comment moderation hid from this viewer', () => {

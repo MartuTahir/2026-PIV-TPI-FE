@@ -116,6 +116,11 @@ export class CommentThreadComponent {
   /** Error shown under the field: only after the first submit, then always up to date. */
   protected readonly errorKey = computed(() => (this.attempted() ? this.issueKey() : ''));
 
+  /** Non-deleted comments visible in the thread. */
+  protected readonly visibleComments = computed(() =>
+    this.comments().filter(comment => !comment.isDeleted),
+  );
+
   /** Comment being confirmed when it belongs to this thread, or null. */
   protected readonly confirmingComment = computed<PostComment | null>(() => {
     const id = this.confirmingCommentId();
