@@ -48,6 +48,17 @@
       [class.is-collapsed]="!inspectorOpen()"
       [style.height.px]="workspaceHeight()"
     >
+      <aside class="structure-pane">
+        <app-graph-structure-tree
+          [sections]="store.sections()"
+          [selectedId]="selectedUnitId() ?? selectedId()"
+          [collapsedIds]="collapsedTreeIds()"
+          (select)="selectTreeItem($event)"
+          (toggle)="toggleTree($event)"
+          (expandAll)="collapsedTreeIds.set([])"
+          (collapseAll)="collapseAllTree()"
+        />
+      </aside>
       <div class="graph-pane">
         @if (creationRuleError()) {
           <generic-callout tone="danger">
@@ -309,7 +320,9 @@
                   genericButton
                   variant="primary"
                   size="sm"
-                  [disabled]="zoneName().trim().length < 3 || zoneName().trim().length > 80"
+                  [disabled]="
+                    zoneSaving() || zoneName().trim().length < 3 || zoneName().trim().length > 80
+                  "
                   (click)="createZone()"
                 >
                   {{ 'graphEditor.wizard.createZone' | t }}
@@ -412,9 +425,11 @@
             }
           </app-node-inspector>
         } @else {
-          <div class="panel-body">
-            <p class="hint">{{ 'graphEditor.panel.empty' | t }}</p>
-          </div>
+          <app-graph-overview-panel
+            [counts]="overviewCounts()"
+            [reviewItems]="overviewReview()"
+            (reviewItemSelected)="selectTreeItem($event)"
+          />
         }
       </aside>
     </div>

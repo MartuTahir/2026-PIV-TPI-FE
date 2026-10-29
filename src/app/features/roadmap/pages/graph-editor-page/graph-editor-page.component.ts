@@ -70,7 +70,7 @@ import type {
   RuleNode,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import {
@@ -117,8 +117,7 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
-import { initialGraphOwner } from '../../domain/graph-editor-entry';
-import { isRuleGroup, ruleLeaves, validateRule } from '../../domain/rule-tree';
+import { isRuleGroup, validateRule } from '../../domain/rule-tree';
 import { hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
@@ -147,6 +146,15 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
+import {
+  GraphStructureTreeComponent,
+  type GraphTreeSelection,
+} from '../../ui/graph-structure-tree/graph-structure-tree.component';
+import {
+  GraphOverviewPanelComponent,
+  type GraphOverviewCounts,
+  type GraphOverviewReviewItem,
+} from '../../ui/graph-overview-panel/graph-overview-panel.component';
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
 import { GraphEditorSession, type SaveState } from './graph-editor-session';
@@ -271,6 +279,8 @@ interface PendingConnection {
     NodeConnectionsComponent,
     NodeInspectorComponent,
     NodeCreationWizardComponent,
+    GraphStructureTreeComponent,
+    GraphOverviewPanelComponent,
     PendingRelationInspectorComponent,
     RelationInspectorComponent,
     RouterLink,
@@ -354,6 +364,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /** The row with the map and the inspector, measured so it fills the window below it. */
   private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
+  private readonly graphCanvas = viewChild(LearningMapCanvasComponent);
 
   /**
    * Height from the workspace's top to the bottom of the window, so the page never scrolls.
@@ -586,7 +597,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly selectedUnit = computed(() => {
     return editorSelectedUnitOf(
-      this.store.sections(),
+      withSubsections(this.store.sections()),
       this.selectedUnitId(),
       regionThemeOf,
       biome => this.i18n.t(BIOME_LABEL[biome].label),
@@ -603,6 +614,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   readonly zoneFormOpen = signal(false);
+  readonly zoneSaving = signal(false);
   readonly zoneName = signal('');
   readonly selectedSectionManaged = computed(() =>
     isSectionManagedInCourses(this.store.sectionById(this.selectedUnitId() ?? '')),
@@ -622,11 +634,25 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   createZone(): void {
     const id = this.selectedUnitId();
     const name = this.zoneName().trim();
-    if (!id || this.selectedSectionDepth() >= 5 || name.length < 3 || name.length > 80) return;
-    this.store.addZone(id, name, () => {
-      this.zoneFormOpen.set(false);
-      this.zoneName.set('');
-    });
+    if (
+      !id ||
+      this.zoneSaving() ||
+      this.selectedSectionDepth() >= 5 ||
+      name.length < 3 ||
+      name.length > 80
+    )
+      return;
+    this.zoneSaving.set(true);
+    this.store.addZone(
+      id,
+      name,
+      () => {
+        this.zoneSaving.set(false);
+        this.zoneFormOpen.set(false);
+        this.zoneName.set('');
+      },
+      { onError: () => this.zoneSaving.set(false) },
+    );
   }
 
   publishContent(request: SectionContentPublishRequest): void {
@@ -953,20 +979,82 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly selectedId = linkedSignal<EditorNode[], string | null>({
     source: this.nodes,
     computation: (nodes, previous) => {
-      const kept = previous?.value;
-      if (kept && nodes.some(node => node.id === kept)) return kept;
-      // An entry point may ask for a node (`?node=`); otherwise the first node with a rule.
-      return initialGraphOwner(nodes, this.requestedNode(), () => {
-        const withRule = nodes.find(node => {
-          const activity = this.activities().get(node.id);
-          return activity
-            ? ruleLeaves(savedNodeRuleOf(activity, this.store.connections())).length > 0
-            : false;
-        });
-        return withRule?.id ?? nodes[0]?.id ?? null;
-      });
+      if (previous)
+        return previous.value && nodes.some(node => node.id === previous.value)
+          ? previous.value
+          : null;
+      const requested = this.requestedNode();
+      return requested && nodes.some(node => node.id === requested) ? requested : null;
     },
   });
+
+  readonly collapsedTreeIds = signal<readonly string[]>([]);
+  readonly allSections = computed(() => withSubsections(this.store.sections()));
+  readonly overviewCounts = computed<GraphOverviewCounts>(() => {
+    const sections = this.allSections();
+    const typeCounts = new Map<string, number>();
+    for (const node of this.nodes()) {
+      const label = this.typeLabel(node);
+      typeCounts.set(label, (typeCounts.get(label) ?? 0) + 1);
+    }
+    const rules =
+      this.nodes().filter(node => {
+        const activity = this.activities().get(node.id);
+        if (!activity) return false;
+        const rule = savedNodeRuleOf(activity, this.store.connections());
+        return rule.operands.length > 0 || !!rule.minXp;
+      }).length +
+      sections.filter(
+        section =>
+          (section.prerequisiteSectionIds?.length ?? 0) > 0 ||
+          (section.rule?.operands.length ?? 0) > 0 ||
+          !!section.rule?.minXp,
+      ).length;
+    return {
+      units: this.store.sections().length,
+      subsections: sections.length - this.store.sections().length,
+      nodesByType: [...typeCounts].map(([label, count]) => ({ label, count })),
+      rules,
+    };
+  });
+  readonly overviewReview = computed<GraphOverviewReviewItem[]>(() => {
+    const empty = this.allSections()
+      .filter(
+        section => !section.activities.some(isEditableActivity) && !section.subsections?.length,
+      )
+      .map(section => ({ id: section.id, name: section.name, kind: 'section' as const }));
+    const missing = this.nodes()
+      .filter(node => {
+        const activity = this.activities().get(node.id);
+        if (!activity) return false;
+        const rule = savedNodeRuleOf(activity, this.store.connections());
+        return !rule.operands.length && !rule.minXp;
+      })
+      .map(node => ({ id: node.id, name: node.name, kind: 'node' as const }));
+    return [...empty, ...missing];
+  });
+
+  toggleTree(id: string): void {
+    this.collapsedTreeIds.update(ids =>
+      ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id],
+    );
+  }
+
+  collapseAllTree(): void {
+    this.collapsedTreeIds.set(this.allSections().map(section => section.id));
+  }
+
+  selectTreeItem(item: GraphTreeSelection): void {
+    this.mode.set('select');
+    this.creationContext.set(null);
+    this.inspectorManuallyClosed.set(false);
+    if (item.kind === 'section') {
+      this.selectedId.set(null);
+      this.closeEdgeEditor(false);
+      this.selectedUnitId.set(item.id);
+    } else this.onSelectNode({ id: item.id });
+    afterNextRender(() => this.graphCanvas()?.focusElement(item), { injector: this.injector });
+  }
 
   /** The node of the node view; `null` shows the empty inspector. */
   readonly owner = computed<EditorNode | null>(() => {

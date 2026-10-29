@@ -225,6 +225,24 @@ describe('RoadmapStore', () => {
     expect(feedback).not.toHaveBeenCalled();
   });
 
+  describe('subsection creation callbacks', () => {
+    it('reports the created section on success', () => {
+      store.open(COURSE_SEED_ID);
+      const created = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onCreated: created });
+      expect(created).toHaveBeenCalledOnce();
+    });
+
+    it('reports an error so the caller can unlock retry', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onError: failed });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
+  });
+
   describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
     function failRemoval(error: object): MockInstance<SaveFeedbackService['error']> {
       store.open(COURSE_SEED_ID);

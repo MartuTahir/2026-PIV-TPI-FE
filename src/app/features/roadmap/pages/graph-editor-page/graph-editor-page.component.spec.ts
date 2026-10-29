@@ -114,7 +114,7 @@ interface Mounted {
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
 }
 
-function mount(query: Record<string, string> = {}): Mounted {
+function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -216,7 +216,23 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(store.addZone).not.toHaveBeenCalled();
     page.zoneName.set('New subsection');
     page.createZone();
-    expect(store.addZone).toHaveBeenCalledWith('u1', 'New subsection', expect.any(Function));
+    expect(store.addZone).toHaveBeenCalledWith(
+      'u1',
+      'New subsection',
+      expect.any(Function),
+      expect.any(Object),
+    );
+  });
+
+  it('blocks repeated subsection creation until its callback settles', () => {
+    const { page } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    page.selectedUnitId.set('u1');
+    page.zoneName.set('New subsection');
+    page.createZone();
+    page.createZone();
+    expect(store.addZone).toHaveBeenCalledTimes(1);
+    expect(page.zoneSaving()).toBe(true);
   });
 
   it('opens creation with the canvas section and prerequisite context', () => {
@@ -231,10 +247,25 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.creationContext()).toEqual({});
   });
 
+  it('starts with the overview when no node is requested', () => {
+    const { page, view } = mount({});
+    expect(page.selectedId()).toBeNull();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-graph-overview-panel'),
+    ).not.toBeNull();
+  });
+
+  it('selects a section from the structure tree', () => {
+    const { page } = mount({});
+    page.selectTreeItem({ id: 'u1', kind: 'section' });
+    expect(page.selectedUnitId()).toBe('u1');
+    expect(page.selectedId()).toBeNull();
+  });
+
   it('opens on the node an entry point asks for, and ignores an unknown one', () => {
     expect(mount({ node: 'F' }).page.selectedId()).toBe('F');
     TestBed.resetTestingModule();
-    expect(mount({ node: 'ghost' }).page.selectedId()).toBe('E');
+    expect(mount({ node: 'ghost' }).page.selectedId()).toBeNull();
   });
 
   it('opens on E with its nested rule and draws every relation of the scene', () => {

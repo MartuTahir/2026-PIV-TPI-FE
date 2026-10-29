@@ -16,6 +16,14 @@ describe('roadmapErrorMessage', () => {
     i18n = TestBed.inject(I18nPort);
   });
 
+  it('explains both legacy and backend section depth errors', () => {
+    for (const code of ['section.too-deep', 'ROADMAP_SECTION_TOO_DEEP']) {
+      expect(roadmapErrorMessage({ code }, FALLBACK, i18n)).toBe(
+        i18n.t('graphEditor.save.sectionTooDeep'),
+      );
+    }
+  });
+
   it('uses the shared dictionary and preserves the backend interpolation params', () => {
     const translated = new FakeI18nPort({
       'errors.byCode.ROADMAP_NODE_RETRIES_OUT_OF_RANGE': 'Maximum retries: {{ maxRetries }}',

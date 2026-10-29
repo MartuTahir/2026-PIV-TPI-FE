@@ -149,6 +149,16 @@ const toScreen = (x: number, y: number): { x: number; y: number } => {
  * Zoom controls: the buttons and keys the teacher uses to get closer or see the whole course.
  * The limits (35 %–160 %) keep cards readable on one end and the map overviewable on the other.
  */
+describe('LearningMapCanvasComponent external selection', () => {
+  it('focuses a requested node through the canvas API', () => {
+    resize(800, 600);
+    const card = cards()[0];
+    const focus = vi.spyOn(card, 'focus');
+    fixture.componentInstance.focusElement({ id: card.dataset['node']!, kind: 'node' });
+    expect(focus).toHaveBeenCalled();
+  });
+});
+
 describe('LearningMapCanvasComponent zoom controls', () => {
   // Rule: «Acercar» zooms 15 % per press up to MAX_ZOOM 1.6 (learning-map-layout.md › Camera
   // math; map-camera.ts).

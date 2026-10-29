@@ -31975,6 +31975,7 @@
   },
   "graphEditor": {
     "save": {
+      "sectionTooDeep": "The section has reached the maximum depth of five. Choose a shallower section.",
       "nodePartial": "The node was created, but its requirement was not saved: {{ reason }}",
       "unsaved": "Save or discard rule changes before adding a requirement.",
       "refreshFailed": "The server accepted the change, but the map could not be refreshed. Retry the read.",

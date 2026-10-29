@@ -1030,6 +1030,24 @@ export class LearningMapCanvasComponent {
     return null;
   }
 
+  /** Focuses an endpoint and reveals it in the camera. */
+  focusElement(endpoint: LearningMapEndpoint): void {
+    this.focusEndpoint(endpoint);
+    const rect =
+      endpoint.kind === 'node'
+        ? this.layout().nodes.get(endpoint.id)
+        : this.layout().regions.get(endpoint.id);
+    if (rect)
+      this.setCamera(
+        centreOn(
+          this.camera(),
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+          this.viewportSize(),
+        ),
+      );
+  }
+
   private focusEndpoint(endpoint: LearningMapEndpoint): void {
     const elements = this.endpointElements();
     const element = elements.find(item => {
