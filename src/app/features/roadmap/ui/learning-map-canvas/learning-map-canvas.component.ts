@@ -320,6 +320,14 @@ export class LearningMapCanvasComponent {
     valid: boolean;
   } | null>(null);
   private suppressNodeClick = false;
+  private longPress: {
+    pointerId: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private pinch: { distance: number; camera: MapCamera; x: number; y: number } | null = null;
   readonly initiallyCollapsed = input<readonly string[]>([]);
   readonly collapseChanged = output<readonly string[]>();
   protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
@@ -804,6 +812,7 @@ export class LearningMapCanvasComponent {
       observer?.observe(element);
     });
     this.destroyRef.onDestroy(() => {
+      this.clearLongPress();
       observer?.disconnect();
       // A drag still in progress would otherwise keep re-arming frames on a destroyed view.
       this.cancelAutoPan();
@@ -945,6 +954,10 @@ export class LearningMapCanvasComponent {
   protected activate(node: LearningMapNode): void {
     if (this.suppressNodeClick) {
       this.suppressNodeClick = false;
+      return;
+    }
+    if (this.keyboardSource()) {
+      this.chooseTouchTarget({ id: node.id, kind: 'node' });
       return;
     }
     if (!this.connectMode()) {
@@ -1150,6 +1163,42 @@ export class LearningMapCanvasComponent {
   protected requestCreation(sectionId: string, prerequisiteId?: string, event?: Event): void {
     if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus();
     this.createRequested.emit({ sectionId, ...(prerequisiteId ? { prerequisiteId } : {}) });
+  }
+
+  /** Start choosing a destination from an external inspector action. */
+  beginConnection(source: LearningMapEndpoint): void {
+    this.connectFrom.set(null);
+    this.keyboardSource.set(source);
+    this.keyboardTarget.set(null);
+    this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+  }
+
+  protected chooseTouchTarget(endpoint: LearningMapEndpoint): void {
+    const source = this.keyboardSource();
+    if (!source) return;
+    this.keyboardTarget.set(endpoint);
+    const status = this.connectionStatus(source, endpoint);
+    this.announcement.set(
+      status.allowed
+        ? this.i18n.t('graphEditor.connect.valid')
+        : status.reason || this.i18n.t('graphEditor.connect.invalid'),
+    );
+  }
+
+  protected cancelTouchConnection(): void {
+    this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
+    this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
+  }
+
+  protected confirmTouchTarget(): void {
+    const target = this.keyboardTarget();
+    if (target) this.activatePort(target);
+  }
+
+  protected activateSection(id: string): void {
+    if (this.keyboardSource()) this.chooseTouchTarget({ id, kind: 'section' });
+    else this.selectUnit.emit(id);
   }
 
   /** A port click provides a keyboard and single-pointer alternative to dragging. */
@@ -1565,7 +1614,33 @@ export class LearningMapCanvasComponent {
    * any other cancelled pointer ends a pan like a release.
    */
   protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
-    if (event.button !== 0 || this.connectMode() || this.relationDrag()) return;
+    if (event.button !== 0 || this.connectMode() || this.keyboardSource() || this.relationDrag())
+      return;
+    if (event.pointerType === 'touch') {
+      this.clearLongPress();
+      const pointerId = event.pointerId;
+      const x = event.clientX;
+      const y = event.clientY;
+      const target = event.currentTarget as Element;
+      const timer = setTimeout(() => {
+        this.longPress = null;
+        this.nodeMove.set({
+          nodeId,
+          sectionId,
+          pointerId,
+          x,
+          y,
+          moved: false,
+          targetSectionId: null,
+          targetIndex: -1,
+          reason: '',
+          valid: false,
+        });
+        target.setPointerCapture?.(pointerId);
+      }, 500);
+      this.longPress = { pointerId, x, y, timer };
+      return;
+    }
     this.nodeMove.set({
       nodeId,
       sectionId,
@@ -1579,6 +1654,11 @@ export class LearningMapCanvasComponent {
       valid: false,
     });
     (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+  }
+
+  private clearLongPress(): void {
+    if (this.longPress) clearTimeout(this.longPress.timer);
+    this.longPress = null;
   }
 
   private updateNodeMove(event: PointerEvent): void {
@@ -1609,6 +1689,9 @@ export class LearningMapCanvasComponent {
   }
 
   protected onPointerCancel(event: PointerEvent): void {
+    if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
+    this.touches.delete(event.pointerId);
+    this.pinch = null;
     if (this.nodeMove()?.pointerId === event.pointerId) {
       this.nodeMove.set(null);
       return;
@@ -1628,6 +1711,23 @@ export class LearningMapCanvasComponent {
    */
   protected onPointerDown(event: PointerEvent): void {
     const target = event.target as Element | null;
+    if (event.pointerType === 'touch' && !target?.closest('.zoom-tools, .minimap, [data-handle]')) {
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.touches.size === 2 && !this.nodeMove() && !this.relationDrag()) {
+        this.clearLongPress();
+        const [a, b] = [...this.touches.values()];
+        this.pinch = {
+          distance: Math.hypot(a.x - b.x, a.y - b.y),
+          camera: this.camera(),
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+        };
+        this.drag = null;
+        this.dragging.set(false);
+        this.viewport().nativeElement.setPointerCapture?.(event.pointerId);
+        return;
+      }
+    }
     if (event.button !== 0 || target?.closest(NO_PAN)) return;
     this.drag = {
       pointer: event.pointerId,
@@ -1645,6 +1745,33 @@ export class LearningMapCanvasComponent {
    * distance from where it went down. Other pointers are ignored.
    */
   protected onPointerMove(event: PointerEvent): void {
+    if (
+      this.longPress?.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - this.longPress.x, event.clientY - this.longPress.y) >= 8
+    )
+      this.clearLongPress();
+    if (this.touches.has(event.pointerId))
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pinch && this.touches.size >= 2) {
+      const [a, b] = [...this.touches.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const rect = this.viewport().nativeElement.getBoundingClientRect();
+      const { camera, x, y } = this.pinch;
+      if (this.pinch.distance > 0) {
+        const next = zoomAt(
+          camera,
+          (camera.zoom * distance) / this.pinch.distance,
+          x - rect.left,
+          y - rect.top,
+        );
+        this.setCamera({
+          ...next,
+          x: next.x + (a.x + b.x) / 2 - x,
+          y: next.y + (a.y + b.y) / 2 - y,
+        });
+      }
+      return;
+    }
     if (this.nodeMove()?.pointerId === event.pointerId) {
       this.updateNodeMove(event);
       return;
@@ -1664,6 +1791,14 @@ export class LearningMapCanvasComponent {
 
   /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
+    if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
+    this.touches.delete(event.pointerId);
+    if (this.pinch) {
+      this.pinch = null;
+      this.drag = null;
+      this.dragging.set(false);
+      return;
+    }
     if (this.nodeMove()?.pointerId === event.pointerId) {
       this.updateNodeMove(event);
       const drag = this.nodeMove();

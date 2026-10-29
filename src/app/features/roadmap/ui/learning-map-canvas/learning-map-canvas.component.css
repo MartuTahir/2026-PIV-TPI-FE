@@ -478,8 +478,8 @@
 /* Ports stay keyboard reachable and appear on hover or focus. */
 .handle {
   z-index: 4;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: calc(44px / var(--map-zoom));
+  min-height: calc(44px / var(--map-zoom));
   padding: 0;
   opacity: 0;
   touch-action: none;
@@ -497,6 +497,8 @@
   outline-offset: 2px;
 }
 
+.card-slot.is-selected .handle,
+.region-head.is-selected .handle,
 .card-slot:hover .handle,
 .card-slot:focus-within .handle,
 .region-head:hover .handle,
@@ -622,6 +624,7 @@
 }
 
 .node-add:focus-visible,
+.card-slot.is-selected .node-add,
 .card-slot:hover .node-add,
 .card-slot:focus-within .node-add {
   opacity: 1;

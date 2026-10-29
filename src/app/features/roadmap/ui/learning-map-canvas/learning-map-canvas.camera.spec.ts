@@ -796,3 +796,54 @@ describe('LearningMapCanvasComponent keyboard navigation', () => {
     expect(press(viewport(), 'Escape')).toBe(false);
   });
 });
+
+describe('touch gestures', () => {
+  function touch(target: Element, type: string, id: number, x: number, y: number): void {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: 'touch' } });
+    target.dispatchEvent(event);
+  }
+
+  it('pans the background and pinches to zoom', () => {
+    resize(800, 600);
+    const before = camera();
+    touch(viewport(), 'pointerdown', 1, 100, 100);
+    touch(viewport(), 'pointermove', 1, 140, 130);
+    expect(camera().x).not.toBe(before.x);
+    touch(viewport(), 'pointerdown', 2, 200, 100);
+    const zoom = camera().zoom;
+    touch(viewport(), 'pointermove', 2, 300, 100);
+    expect(camera().zoom).toBeGreaterThan(zoom);
+    touch(viewport(), 'pointerup', 2, 300, 100);
+    touch(viewport(), 'pointerup', 1, 140, 130);
+  });
+
+  it('starts node dragging only after a long press', () => {
+    vi.useFakeTimers();
+    const card = cards()[0];
+    touch(card, 'pointerdown', 3, 100, 100);
+    const state = fixture.componentInstance as unknown as { nodeMove: () => unknown };
+    expect(state.nodeMove()).toBeNull();
+    vi.advanceTimersByTime(500);
+    expect(state.nodeMove()).not.toBeNull();
+    touch(card, 'pointercancel', 3, 100, 100);
+    vi.useRealTimers();
+  });
+
+  it('selects a destination by touch and confirms an externally started connection', () => {
+    const requests: unknown[] = [];
+    fixture.componentInstance.connectRequested.subscribe(request => requests.push(request));
+    fixture.componentInstance.beginConnection({ id: 'A', kind: 'node' });
+    fixture.detectChanges();
+    const target = cards()[1];
+    touch(target, 'pointerdown', 4, 100, 100);
+    touch(target, 'pointerup', 4, 100, 100);
+    target.click();
+    fixture.detectChanges();
+    expect(requests).toEqual([]);
+    button('Confirmar').click();
+    expect(requests).toEqual([
+      { sourceId: 'A', sourceKind: 'node', targetId: 'B', targetKind: 'node' },
+    ]);
+  });
+});

@@ -16,6 +16,22 @@
         {{ 'graphEditor.connect.create' | t }}
       </button>
     }
+    @if (keyboardSource()) {
+      <button
+        type="button"
+        genericButton
+        variant="quiet"
+        size="sm"
+        (click)="cancelTouchConnection()"
+      >
+        {{ 'graphEditor.overview.cancel' | t }}
+      </button>
+    }
+    @if (keyboardSource() && keyboardTarget()) {
+      <button type="button" genericButton variant="quiet" size="sm" (click)="confirmTouchTarget()">
+        {{ 'graphEditor.overview.confirm' | t }}
+      </button>
+    }
     <span class="zoom-value" aria-live="polite">{{ zoomPercent() }}%</span>
     <button
       type="button"
@@ -35,6 +51,7 @@
   <div
     #viewport
     class="viewport"
+    [style.--map-zoom]="zoom()"
     [class.is-dragging]="dragging()"
     [class.is-linking]="relationDrag() !== null"
     [class.is-blocked]="
@@ -80,7 +97,11 @@
           [style.height.px]="regionRect(unit.id).height"
           [attr.aria-labelledby]="'lm-region-' + unit.id"
         >
-          <header class="region-head" [style.height.px]="metrics.regionHeader">
+          <header
+            [class.is-selected]="selectedUnitId() === unit.id"
+            class="region-head"
+            [style.height.px]="metrics.regionHeader"
+          >
             <span class="region-icon" aria-hidden="true">{{ unit.icon }}</span>
             <h3 class="region-title">
               <button
@@ -93,7 +114,7 @@
                 [attr.data-drop]="keyboardDropState({ id: unit.id, kind: 'section' })"
                 [id]="'lm-region-' + unit.id"
                 [attr.aria-pressed]="selectedUnitId() === unit.id"
-                (click)="selectUnit.emit(unit.id)"
+                (click)="activateSection(unit.id)"
               >
                 {{ unit.name }}
               </button>
@@ -202,6 +223,7 @@
               @for (node of visibleNodes().get(unit.id) ?? []; track node.id) {
                 <li
                   class="card-slot"
+                  [class.is-selected]="selectedId() === node.id"
                   [style.left.px]="cardRect(unit.id, node.id).x"
                   [style.top.px]="cardRect(unit.id, node.id).y"
                   [style.width.px]="cardRect(unit.id, node.id).width"
