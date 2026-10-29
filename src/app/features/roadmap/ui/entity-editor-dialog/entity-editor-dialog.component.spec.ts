@@ -2050,6 +2050,28 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
     expect(actions()).toContain(es.entityEditor.challengeSummary.change);
   });
 
+  it('opens the questions again once the author replaces an archived challenge with a published one', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-archived');
+    fixture.componentRef.setInput('challengeUnavailable', true);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('currentUserId', 'author-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+
+    expect(component.archivedChallengeChosen()).toBe(false);
+    expect(component.chosenQuizEdit()).toBe('available');
+  });
+
   it('keeps the generic "Editar" for a practical challenge', async () => {
     await openSaved({
       nodeType: 'practical-challenge',

@@ -874,7 +874,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /**
    * The "Editar preguntas" action of the chosen theoretical challenge, with the same rule as the
-   * catalog panel: only its author or an administrator gets it, and an archived one shows it closed.
+   * catalog panel: only its author or an administrator gets it, and an archived one shows it closed
+   * while it is still the chosen one; a replacement picked for it is judged on its own.
    * Null when the action is not offered, so the generic "Editar" stays for practical challenges.
    */
   readonly chosenQuizEdit = computed<QuizEditAvailability | null>(() => {
@@ -883,7 +884,9 @@ export class EntityEditorDialogComponent implements OnInit {
     const item = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     const canManage = this.isAdmin() || (!!item && item.authorId === this.currentUserId());
     if (!offersQuizEdit({ type: 'THEORETICAL' }, canManage)) return null;
-    return quizEditAvailability({ status: this.challengeUnavailable() ? 'ARCHIVED' : 'PUBLISHED' });
+    return quizEditAvailability({
+      status: this.archivedChallengeChosen() ? 'ARCHIVED' : 'PUBLISHED',
+    });
   });
 
   /** A theoretical challenge someone else authored: neither its data nor its questions are ours. */
