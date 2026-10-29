@@ -31974,6 +31974,11 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "search": {
+      "label": "Buscar nodos y secciones",
+      "noResults": "No se encontraron resultados.",
+      "position": "Resultado {{ current }} de {{ total }}."
+    },
     "panels": {
       "treeClosedStatus": "Estructura cerrada.",
       "treeOpenStatus": "Estructura abierta.",

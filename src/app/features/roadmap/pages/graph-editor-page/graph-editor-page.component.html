@@ -12,6 +12,14 @@
     />
   } @else {
     <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
+      <generic-input
+        class="toolbar-search"
+        type="search"
+        [label]="'graphEditor.search.label' | t"
+        [value]="searchQuery()"
+        (valueChange)="setSearchQuery($event)"
+        (keydown)="searchNext($event)"
+      />
       <generic-segmented
         size="sm"
         [label]="'graphEditor.mode.label' | t"
@@ -41,6 +49,10 @@
         />
       </div>
     </div>
+
+    @if (searchQuery().trim() && !searchResults().length) {
+      <p role="status">{{ 'graphEditor.search.noResults' | t }}</p>
+    }
 
     <div
       #workspace

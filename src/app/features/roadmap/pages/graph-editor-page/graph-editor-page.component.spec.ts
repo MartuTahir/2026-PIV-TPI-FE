@@ -109,6 +109,7 @@ interface Mounted {
   saveUnitRules: ReturnType<typeof vi.fn>;
   addRelation: ReturnType<typeof vi.fn>;
   editActivity: ReturnType<typeof vi.fn>;
+  moveActivityToSection: ReturnType<typeof vi.fn>;
   updateRelation: ReturnType<typeof vi.fn>;
   removeRelation: ReturnType<typeof vi.fn>;
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
@@ -447,6 +448,35 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       expect.any(Function),
     );
     expect(page.dirty()).toBe(false);
+  });
+});
+
+describe('GraphEditorPageComponent search', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('finds sections and nodes case- and accent-insensitively and cycles matches', () => {
+    const { page } = mount();
+    page.setSearchQuery('PRACTICA');
+    expect(page.searchResults()).toEqual([
+      { id: 'u2', kind: 'section' },
+      { id: 'B', kind: 'node' },
+    ]);
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.selectedUnitId()).toBe('u2');
+    expect(page.searchIndex()).toBe(0);
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.selectedId()).toBe('B');
+    expect(page.searchIndex()).toBe(1);
+  });
+
+  it('announces no matches and ignores other keys', () => {
+    const { page } = mount();
+    page.setSearchQuery('no matching item');
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.searchResults()).toEqual([]);
+    expect(page.liveStatus()).toBe('No se encontraron resultados.');
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(page.searchIndex()).toBe(-1);
   });
 });
 

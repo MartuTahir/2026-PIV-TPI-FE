@@ -31974,6 +31974,11 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "search": {
+      "label": "Search nodes and sections",
+      "noResults": "No results found.",
+      "position": "Result {{ current }} of {{ total }}."
+    },
     "panels": {
       "treeClosedStatus": "Structure closed.",
       "treeOpenStatus": "Structure open.",

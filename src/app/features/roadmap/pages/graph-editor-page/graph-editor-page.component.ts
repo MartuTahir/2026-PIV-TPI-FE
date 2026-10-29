@@ -1150,6 +1150,54 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return [...empty, ...missing];
   });
 
+  readonly searchQuery = signal('');
+  readonly searchResults = computed<GraphTreeSelection[]>(() => {
+    const query = searchable(this.searchQuery());
+    if (!query) return [];
+    return [
+      ...this.allSections()
+        .filter(section => searchable(section.name).includes(query))
+        .map(section => ({ id: section.id, kind: 'section' as const })),
+      ...this.nodes()
+        .filter(node => searchable(node.name).includes(query))
+        .map(node => ({ id: node.id, kind: 'node' as const })),
+    ];
+  });
+  readonly searchIndex = signal(-1);
+
+  setSearchQuery(value: string): void {
+    this.searchQuery.set(value);
+    this.searchIndex.set(-1);
+  }
+
+  searchNext(event: KeyboardEvent): void {
+    if (
+      event.key !== 'Enter' ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    const results = this.searchResults();
+    if (!results.length) {
+      this.announce('graphEditor.search.noResults');
+      return;
+    }
+    const index = (this.searchIndex() + 1) % results.length;
+    this.searchIndex.set(index);
+    this.selectTreeItem(results[index]);
+    this.announce('graphEditor.search.position', { current: index + 1, total: results.length });
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.toolbar-search input')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
+  }
+
   toggleTree(id: string): void {
     this.collapsedTreeIds.update(ids =>
       ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id],

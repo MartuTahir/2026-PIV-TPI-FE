@@ -31148,6 +31148,11 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "search": {
+      "label": "Buscar nós e seções",
+      "noResults": "Nenhum resultado encontrado.",
+      "position": "Resultado {{ current }} de {{ total }}."
+    },
     "panels": {
       "treeClosedStatus": "Estrutura fechada.",
       "treeOpenStatus": "Estrutura aberta.",
