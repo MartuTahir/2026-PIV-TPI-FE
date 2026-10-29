@@ -286,6 +286,7 @@ describe('CohortLayoutPageComponent', () => {
 
       expect(inviteSpy).toHaveBeenCalledTimes(2);
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual([]);
       expect(fixture.componentInstance.assignmentError()).toBe('');

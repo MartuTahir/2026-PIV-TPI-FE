@@ -426,9 +426,10 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() =>
-    this.effectiveCohortId(),
-  );
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() => {
+    this.contextFacade.participantsRefreshTrigger();
+    return this.effectiveCohortId();
+  });
 
   /**
    * Participants list from the official participants endpoint, with optimistic local overrides applied.

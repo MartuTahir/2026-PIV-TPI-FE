@@ -58,6 +58,14 @@ export class CohortContextFacade {
   readonly saveCodeError = signal<string>('');
 
   /** Whether a cohort is currently loaded in context. */
+  /** Reactive counter incremented when participants/professors are mutated to notify views. */
+  readonly participantsRefreshTrigger = signal<number>(0);
+
+  /** Notifies all views (such as participants tab) to reload their participants list. */
+  notifyParticipantsChanged(): void {
+    this.participantsRefreshTrigger.update(count => count + 1);
+  }
+
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
   /** Whether the cohort is archived, which leaves it read-only for everyone (US-06, CA6). */

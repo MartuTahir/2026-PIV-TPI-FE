@@ -415,6 +415,8 @@ export class CohortLayoutPageComponent {
           // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
           if (successful.length > 0) {
             this.rosterResource.reload();
+            this.facade.loadCohort(cohortId);
+            this.facade.notifyParticipantsChanged();
           }
 
           if (failed.length === 0) {
