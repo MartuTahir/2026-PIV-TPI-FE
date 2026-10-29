@@ -190,8 +190,7 @@
 }
 
 .course-card.row .course-body {
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: var(--space-3);
 }
