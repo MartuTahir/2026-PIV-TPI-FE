@@ -23267,7 +23267,7 @@
       "previewNotFound": "La prueba del borrador venció o no existe. Volvé a probarla.",
       "previewLimits": {
         "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
-        "size": "El c�digo del borrador supera los 512 KB que admite la prueba.",
+        "size": "El código del borrador supera los 512 KB que admite la prueba.",
         "source": "El borrador necesita al menos un archivo de código del lenguaje del desafío para probarlo."
       },
       "missingTitle": "Faltan archivos requeridos",
