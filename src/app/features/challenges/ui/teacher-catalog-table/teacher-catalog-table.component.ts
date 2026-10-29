@@ -88,6 +88,8 @@ export class TeacherCatalogTableComponent {
   readonly sharingBusyId = input<string | null>(null);
   /** Challenge being published in Motor; its action stays visible but cannot be repeated. */
   readonly publishingChallengeId = input<string | null>(null);
+  /** Challenge whose archive request is in flight; its row answers everything as disabled. */
+  readonly archivingChallengeId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -172,7 +174,10 @@ export class TeacherCatalogTableComponent {
       actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
 
-    return actions;
+    // The row is mid-flight while its archive request runs: nothing else may act on it.
+    return this.archivingChallengeId() === item.id
+      ? actions.map(action => ({ ...action, disabled: true }))
+      : actions;
   }
 
   onActionSelect(item: Challenge, actionId: string): void {

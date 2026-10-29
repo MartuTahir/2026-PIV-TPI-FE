@@ -261,6 +261,45 @@ describe('TeacherCatalogTableComponent', () => {
     expect(actions.some(a => a.id === 'history')).toBe(false);
   });
 
+  describe('a row whose archive request is running', () => {
+    it('disables the whole row: title, menu and every action', async () => {
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.title-toggle')?.disabled).toBe(true);
+      // The kit's trigger is disabled through aria-disabled; its menu items get the real disabled.
+      expect(element.querySelector('generic-dropdown button')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      const actions = component.rowActionsFor(draft);
+      expect(actions.length).toBeGreaterThan(0);
+      expect(actions.every(action => action.disabled)).toBe(true);
+    });
+
+    it('leaves the other rows of the catalog alone', async () => {
+      const other: Challenge = { ...draft, id: 'draft-2', title: 'Otro' };
+      fixture.componentRef.setInput('challenges', [draft, other]);
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      const titles = element.querySelectorAll<HTMLButtonElement>('.title-toggle');
+      expect(titles[0]?.disabled).toBe(true);
+      expect(titles[1]?.disabled).toBe(false);
+      expect(component.rowActionsFor(other).some(action => action.disabled)).toBe(false);
+    });
+
+    it('applies the same disable in the cards view', async () => {
+      fixture.componentRef.setInput('viewMode', 'cards');
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.cards .title-toggle')?.disabled).toBe(true);
+      expect(
+        element.querySelector('.cards generic-dropdown button')?.getAttribute('aria-disabled'),
+      ).toBe('true');
+    });
+  });
+
   describe('attempt tracking action', () => {
     const published: Challenge = { ...draft, id: 'published-1', status: 'PUBLISHED' };
 
