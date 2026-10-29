@@ -131,7 +131,7 @@ import { ShopReach } from '../../data-access/shop-reach';
           genericButton
           size="sm"
           [variant]="hasOffers() ? 'primary' : 'ghost'"
-          [routerLink]="['/marketplace/course', cohort().id]"
+          [routerLink]="['/courses', cohort().id, 'market']"
         >
           {{
             (hasOffers()

@@ -198,6 +198,14 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('uses the neutral platform brand in empty logo and favicon previews', () => {
+    expect(
+      Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
+        placeholder.textContent?.trim(),
+      ),
+    ).toEqual(['Plataforma', 'Plataforma']);
+  });
+
   function globalGitRegion(): HTMLElement {
     return element.querySelector<HTMLElement>('[aria-labelledby="h-settings-global-git"]')!;
   }

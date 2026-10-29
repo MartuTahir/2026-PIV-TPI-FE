@@ -5,7 +5,7 @@
 Esta especificación cubre tres mejoras en la pantalla `/admin/settings` (slice `18-system-settings`) y en el shell (`app-sidebar`, `app-topbar`):
 
 1. **Formato de hora (12 h vs 24 h)**: elegir explícitamente entre el ciclo de 12 horas (`hh:mm a`) y el de 24 horas (`HH:mm`), componiendo y persistiendo el patrón bajo `SYS-03` (`dateTimeFormat`). **El default es 24 h** (`dd/MM/yyyy HH:mm`, igual que el seed `V36` del backoffice).
-2. **Logotipo de la organización (multitenant, `SYS-07`)**: configurar y persistir el logo de la organización como data URL base64. El shell lo dibuja en el rail del sidebar y en el topbar, con fallback al texto institucional "TUP". **Detrás del flag `environment.organizationLogoEnabled` (apagado)** hasta que el backoffice conozca `SYS-07`.
+2. **Logotipo de la organización (multitenant, `SYS-07`)**: configurar y persistir el logo de la organización como data URL base64. El shell lo dibuja en el rail del sidebar y en el topbar, con fallback a la marca neutral "Plataforma". **Detrás del flag `environment.organizationLogoEnabled` (apagado)** hasta que el backoffice conozca `SYS-07`.
 3. **Alineación del botón `+ Agregar` en dominios institucionales**: reemplazar el margen mágico (`margin-top: var(--space-6)`) por el patrón del UI kit, alineado con el `generic-input`.
 
 ---
@@ -27,7 +27,7 @@ Esta especificación cubre tres mejoras en la pantalla `/admin/settings` (slice 
   - **Caja de render**: el logo se contiene (`object-fit: contain`) en la caja de la marca; no se validan dimensiones en píxeles.
 - **Persistencia**: `organizationLogo: string | null` en `SystemSettings`, mapeado a `SYS-07`, default `null`. Quitar el logo envía `null`.
 - **Seguridad**: solo se aceptan `data:image/(svg+xml|png|webp);base64,…`; cualquier otro valor del backend cae a "sin logo". El SVG se dibuja dentro de `<img>`, que no ejecuta scripts.
-- **Accesibilidad**: el link de la marca lleva `aria-label` ("Inicio"); la imagen es decorativa (`alt=""`). Si la imagen falla se vuelve al texto "TUP".
+- **Accesibilidad**: el link de la marca lleva `aria-label` ("Inicio"); la imagen es decorativa (`alt=""`). Si la imagen falla se vuelve al texto "Plataforma".
 - **Pendiente antes de prender el flag**: que el backoffice incorpore la regla y el seed de `SYS-07` (tipo, tamaño máximo, semántica de borrado); revisar el peso del payload de `/system-settings`, que todo usuario carga en el shell; ocultar una de las dos marcas (rail o topbar) según el ancho y fijar la caja del logo en el topbar.
 
 ### 2.3 Alineación del botón de agregar dominio
@@ -75,7 +75,7 @@ Lo usan el sidebar y el topbar, solo con `environment.organizationLogoEnabled` e
   @if (logoUrl(); as logo) {
   <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
   } @else {
-  <span class="brand-text">TUP</span>
+  <span class="brand-text">Plataforma</span>
   }
 </a>
 ```
