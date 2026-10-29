@@ -264,3 +264,9 @@
 .place generic-list-item {
   min-width: 0;
 }
+
+.place-count {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}

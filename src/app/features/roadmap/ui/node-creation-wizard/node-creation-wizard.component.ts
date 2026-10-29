@@ -320,13 +320,18 @@ const NODE_NAME_MIN = 2;
                 <div genericRadioList class="place" [attr.aria-label]="'nodeWizard.section' | t">
                   @for (place of places(); track place.section.id) {
                     <generic-list-item
-                      [style.padding-left]="'calc(8px + ' + place.depth + ' * 16px)'"
+                      [style.padding-left]="
+                        'calc(var(--space-2) + ' + place.depth + ' * var(--space-4))'
+                      "
                       [title]="place.section.name"
-                      [meta]="'courseEditor.nodesBadge' | t: { n: place.nodeCount }"
                       [clickable]="true"
                       [selected]="sectionId() === place.section.id"
                       (itemClick)="sectionId.set(place.section.id)"
-                    />
+                    >
+                      <span trailing class="place-count">
+                        {{ 'courseEditor.nodesBadge' | t: { n: place.nodeCount } }}
+                      </span>
+                    </generic-list-item>
                   }
                 </div>
                 <!-- Where the node goes: asked with the unit, the student walks it in this order -->

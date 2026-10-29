@@ -120,10 +120,10 @@
 }
 
 .region-title {
-  min-width: 0;
+  min-width: 8ch;
   margin: 0;
   font-size: var(--fs-h3);
-  flex: 1 1 0;
+  flex: 1 1 auto;
 }
 
 .region-name {
@@ -143,6 +143,10 @@
 .region-head > * {
   max-width: 100%;
   min-width: 0;
+}
+
+.region-head > .region-title {
+  min-width: 8ch;
 }
 
 .region-count {
@@ -554,7 +558,11 @@
   min-width: 24px;
   min-height: 24px;
   top: 15px;
-  right: -8px;
+  right: -24px;
+}
+
+.region-handle::after {
+  content: none;
 }
 
 .handle:hover {
@@ -749,6 +757,8 @@
 
 .region:not(.is-zone) .region-name {
   font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 600;
 }
 
 .region-toggle,

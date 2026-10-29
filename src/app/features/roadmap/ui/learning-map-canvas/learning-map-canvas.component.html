@@ -128,7 +128,9 @@
                 variant="quiet"
                 size="sm"
                 class="region-name"
-                [attr.title]="unit.name"
+                [attr.title]="
+                  unit.name + ' · ' + ('graphEditor.frame.level' | t: { n: (unit.depth ?? 0) + 1 })
+                "
                 [attr.data-section]="unit.id"
                 [attr.data-drop]="keyboardDropState({ id: unit.id, kind: 'section' })"
                 [id]="'lm-region-' + unit.id"
@@ -172,9 +174,6 @@
                 {{ 'graphEditor.connect.createHere' | t }}
               </button>
             }
-            <span class="region-count">
-              {{ 'graphEditor.frame.level' | t: { n: (unit.depth ?? 0) + 1 } }}
-            </span>
             <span class="region-count">
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
             </span>
