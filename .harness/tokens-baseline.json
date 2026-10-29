@@ -131,7 +131,7 @@
     "color": 30
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
-    "font-size": 2
+    "font-size": 1
   },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.css": {
     "font-size": 4,
