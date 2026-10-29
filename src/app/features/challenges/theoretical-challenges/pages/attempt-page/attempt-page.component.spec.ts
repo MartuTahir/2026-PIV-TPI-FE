@@ -2253,7 +2253,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).not.toBeNull();
       });
 
-      it('shows the arcade delivery status over the scene', () => {
+      it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -2264,10 +2264,9 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(
-          host().querySelector(
-            'app-arcade-walkway .scene-delivery generic-callout.delivery-status',
-          ),
+          host().querySelector('app-arcade-walkway section[arcadeDeliverySign]'),
         ).not.toBeNull();
+        expect(host().querySelector('generic-callout.delivery-status')).toBeNull();
       });
 
       it('lets the arcade run its own tour when it has a grade, and opens the result from its sign', () => {
@@ -2445,17 +2444,15 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).not.toContain('Sin cambios');
     });
 
-    it('puts the time and the save status over the arcade scene, with no bar above it', () => {
+    it('puts the time over the arcade scene, with no bar above it and no save status', () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
       page.answer(7, { value: true });
       fixture.detectChanges();
 
       expect(host().querySelector('.attempt-header')).toBeNull();
-      expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
-      expect(
-        host().querySelector('.scene-corner.end .header-status .slot-save generic-badge'),
-      ).not.toBeNull();
+      expect(host().querySelector('.scene-corner:not(.end) app-attempt-timer')).not.toBeNull();
+      expect(host().querySelector('.scene-corner .slot-save')).toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {
@@ -2527,7 +2524,7 @@ describe('AttemptPageComponent', () => {
       expect(timer()?.classList.contains('timer-off')).toBe(false);
     });
 
-    it('over the arcade scene the hidden time folds away, as before', () => {
+    it('over the arcade scene the hidden time fades and keeps its place, as in the classic header', () => {
       vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
       service.view.mockReturnValue(
         of({ ...arcadeView, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
@@ -2537,9 +2534,21 @@ describe('AttemptPageComponent', () => {
       host().querySelector<HTMLButtonElement>('.eye-toggle')!.click();
       fixture.detectChanges();
 
-      expect(host().querySelector('app-attempt-timer')?.classList.contains('visually-hidden')).toBe(
-        true,
-      );
+      expect(host().querySelector('app-attempt-timer')?.classList.contains('timer-off')).toBe(true);
+    });
+
+    it('puts the clock with its eye on the left and only the view on the right, with no save status', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      render();
+
+      const start = host().querySelector('[sceneCorner]');
+      const end = host().querySelector('[sceneCornerEnd]');
+
+      expect(start?.querySelector('app-attempt-timer')).not.toBeNull();
+      expect(start?.querySelector('.eye-toggle')?.textContent?.trim()).toBe('');
+      expect(end?.querySelector('.mode-switch')).not.toBeNull();
+      expect(end?.querySelector('app-attempt-timer')).toBeNull();
+      expect(host().querySelector('.slot-save')).toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {

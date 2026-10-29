@@ -67,7 +67,7 @@
 .finish-title {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3.6cqh;
+  font-size: var(--finish-title-size, 3.6cqh);
   color: var(--sign-accent);
 }
 
@@ -158,8 +158,18 @@
   padding: 0 1cqh;
   height: calc(var(--px) * 12);
   line-height: calc(var(--px) * 12);
-  color: var(--sign-edge);
-  text-shadow: none;
+
+  /* One line: a title that wraps falls out of the ribbon and over the board. */
+  white-space: nowrap;
+
+  --finish-title-size: 2.6cqh;
+
+  color: var(--sign-ribbon-ink, var(--sign-edge));
+  text-shadow:
+    1px 0 0 var(--sign-ribbon-outline, transparent),
+    -1px 0 0 var(--sign-ribbon-outline, transparent),
+    0 1px 0 var(--sign-ribbon-outline, transparent),
+    0 -1px 0 var(--sign-ribbon-outline, transparent);
   border: solid transparent;
   border-width: 0 calc(var(--px) * 20);
   border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;

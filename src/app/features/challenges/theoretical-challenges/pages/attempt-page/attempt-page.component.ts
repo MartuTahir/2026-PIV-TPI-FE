@@ -240,16 +240,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
                 [title]="'theoretical.attempt.timer.toggle' | t"
+                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
                 <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
-                {{ 'theoretical.attempt.timer.show' | t }}
+                <!-- Over the scene the eye needs no words: it sits next to the clock. -->
+                @if (!shownArcade()) {
+                  {{ 'theoretical.attempt.timer.show' | t }}
+                }
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. In the
-                   classic header it only fades, so it keeps its place; over the scene it folds away. -->
+                   classic header and over the scene it only fades, so it keeps its place; over the scene it
+                   wears the colors of the world. -->
               <app-attempt-timer
-                [class.visually-hidden]="!timerShown() && shownArcade()"
-                [class.timer-off]="!timerShown() && !shownArcade()"
+                [class.timer-off]="!timerShown()"
+                [themed]="shownArcade()"
                 [closesAt]="view()?.closesAt ?? null"
                 [serverTime]="view()?.serverTime ?? null"
                 [receivedAt]="viewReceivedAt()"
@@ -257,13 +262,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 (expired)="timeUp()"
               />
             </span>
-            <span class="slot-save">
-              @if (showSaveBadge()) {
-                <generic-badge [tone]="saveTone()" appearance="outline">
-                  {{ saveLabel() }}
-                </generic-badge>
-              }
-            </span>
+            <!-- The arcade shows no save status: the answers are kept as they are given. -->
+            @if (!shownArcade()) {
+              <span class="slot-save">
+                @if (showSaveBadge()) {
+                  <generic-badge [tone]="saveTone()" appearance="outline">
+                    {{ saveLabel() }}
+                  </generic-badge>
+                }
+              </span>
+            }
           </div>
         }
       </ng-template>
@@ -401,6 +409,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [answers]="answers()"
               [pet]="pets.pet()"
               [interactive]="!needsModeChoice()"
+              [autopilot]="true"
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
@@ -414,27 +423,26 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
+              [delivery]="delivery()"
               (exit)="submit()"
+              (seeResult)="showResultNow()"
               (detail)="openDetail()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
+              <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
+                   the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (roadmapLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
                     {{ 'theoretical.attempt.header.backToRoadmap' | t }}
                   </generic-button>
                 }
-                <ng-container [ngTemplateOutlet]="modeControl" />
-              </div>
-              <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />
               </div>
-              @if (delivering()) {
-                <div sceneCornerEnd class="scene-delivery">
-                  <ng-container [ngTemplateOutlet]="deliveryStatus" />
-                </div>
-              }
+              <div sceneCornerEnd class="scene-controls">
+                <ng-container [ngTemplateOutlet]="modeControl" />
+              </div>
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
@@ -629,15 +637,30 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         --walk-ratio: auto;
       }
 
-      /* The switch over the scene: a plate that reads on any backdrop. */
+      /* The controls over the scene: no plate, each one reads on its own. */
       .scene-controls {
         display: flex;
         align-items: center;
         gap: 0.75rem;
-        padding: 0.35rem 0.6rem;
-        border-radius: 0.5rem;
-        background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
         color: var(--tpi-text);
+      }
+
+      /* The clock first and its eye after it: the eye sits at the right of the clock. */
+      .scene-controls .slot-time {
+        flex-direction: row-reverse;
+        gap: 0.15rem;
+      }
+
+      /* The eye has no surface of its own: a pixel-dark outline lets it read over any sky. */
+      .scene-controls .eye-toggle {
+        color: #fff;
+        filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 2px rgb(0 0 0 / 70%));
+      }
+
+      /* The small buttons have their own surface, since the scene behind them is a picture. */
+      .scene-controls .help-dot,
+      .scene-controls .mode-switch {
+        background: var(--tpi-bg);
       }
 
       @media (width <= 820px) {
@@ -719,17 +742,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         align-items: center;
       }
 
-      /* Over the arcade scene the slots are transparent: the time and the badge flow as before. */
-      .slot-time,
-      .slot-save {
-        display: contents;
-      }
-
       /*
-       * In the classic header each slot keeps its place: the save status goes from "Guardando..." to
-       * "Guardado ..." or to nothing, and the time can be hidden, without moving anything else.
+       * In the classic header and over the arcade scene each slot keeps its place: the save status
+       * goes from "Guardando..." to "Guardado ..." or to nothing, and the time can be hidden,
+       * without moving anything else, so nothing jumps when the view changes.
        */
-      .attempt-header .slot-time {
+      .slot-time {
         display: flex;
         gap: 0.6rem;
         align-items: center;
@@ -737,7 +755,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         font-variant-numeric: tabular-nums;
       }
 
-      .attempt-header .slot-save {
+      .slot-save {
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -972,12 +990,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         to {
           transform: translate(0.4rem, -0.25rem) rotate(6deg);
         }
-      }
-
-      /* Over the arcade scene, under its time and save status. */
-      .scene-delivery {
-        margin-top: 0.5rem;
-        max-width: 22rem;
       }
     `,
   ],

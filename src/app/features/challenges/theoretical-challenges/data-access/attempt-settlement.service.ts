@@ -53,6 +53,9 @@ export const MOTOR_STATUS_COMPLETED = 'COMPLETED';
 /** Motor status of an attempt waiting for a professor's manual correction. */
 export const MOTOR_STATUS_PENDING_MANUAL = 'PENDING_MANUAL';
 
+/** Motor verdict of an attempt the student passed. */
+export const MOTOR_VERDICT_PASSED = 'PASSED';
+
 /**
  * Entries of the own movements read for the settlement. The attempt's entries are the newest, so
  * the first page holds them; the backend caps the size.
@@ -70,6 +73,8 @@ export interface AttemptSettlementSettled {
   xp?: number;
   /** Whether an entry is a reversal from a grade change ("Ajuste por cambio de nota"). */
   adjusted: boolean;
+  /** Whether Motor's verdict is PASSED; unknown counts as not passed. */
+  passed: boolean;
 }
 
 /** The attempt ended with no change in the account. */
@@ -206,7 +211,12 @@ export class AttemptSettlementService {
           }
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            this.settleMovements(courseId, attemptId, result.experience),
+            this.settleMovements(
+              courseId,
+              attemptId,
+              result.experience,
+              result.verdict === MOTOR_VERDICT_PASSED,
+            ),
           );
         }),
       ),
@@ -218,13 +228,14 @@ export class AttemptSettlementService {
     courseId: string,
     attemptId: string,
     experience: number | null | undefined,
+    passed: boolean,
   ): Observable<AttemptSettlement> {
     return pollUntil(
       this.readMovements(courseId, attemptId),
       movements => movements.count > 0,
     ).pipe(
       switchMap(movements => {
-        const outcome = this.outcomeOf(movements, experience);
+        const outcome = this.outcomeOf(movements, experience, passed);
         // Only a real change reads the account again, after the animation has played.
         return outcome.kind === 'settled'
           ? concat(
@@ -243,6 +254,7 @@ export class AttemptSettlementService {
   private outcomeOf(
     movements: AttemptMovements | undefined,
     experience: number | null | undefined,
+    passed: boolean,
   ): AttemptSettlement {
     if (!movements) return { kind: 'timeout' };
     const xp = typeof experience === 'number' && experience > 0 ? experience : undefined;
@@ -259,6 +271,7 @@ export class AttemptSettlementService {
       lives: movements.lives,
       xp: typeof experience === 'number' ? experience : undefined,
       adjusted: movements.adjusted,
+      passed,
     };
   }
 

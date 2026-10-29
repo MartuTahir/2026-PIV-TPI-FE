@@ -15,10 +15,38 @@
     <span class="hud-count">
       {{ 'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questionCount() } }}
     </span>
+    @if (autopilot() && chips().length > 1) {
+      <ol class="chips" [attr.aria-label]="'arcadeWalkway.chipsLabel' | t">
+        @for (chip of chips(); track chip.number; let i = $index) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [variant]="chip.answered ? 'primary' : 'secondary'"
+              class="chip"
+              [class.answered]="chip.answered"
+              [class.current]="chip.current"
+              [disabled]="!canJump() || submitted()"
+              [attr.aria-current]="chip.current ? 'step' : null"
+              [attr.aria-label]="
+                (chip.answered ? 'arcadeWalkway.chipAnswered' : 'arcadeWalkway.chipPending')
+                  | t: { number: chip.number }
+              "
+              (click)="jump.emit(i)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              {{ chip.number }}
+            </button>
+          </li>
+        }
+      </ol>
+    }
   </div>
   <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
   <!-- Gone while a pad or a dialog is open: it would lie over the "Entregar" of the machine. -->
-  @if (!submitted() && !busy()) {
+  @if (!submitted() && !busy() && !autopilot()) {
     <button type="button" class="pixel-button" (click)="goToNext.emit()">
       {{ nextLabel() }}
     </button>

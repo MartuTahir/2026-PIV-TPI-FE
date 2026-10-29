@@ -28,6 +28,18 @@
         role="alert"
       >
         <p>{{ errorMessage() }}</p>
+        @if (gitAuthoringError()) {
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            href="/profile"
+            target="_blank"
+            rel="noopener"
+          >
+            {{ 'practicalAuthoringV2.linkGit' | t }}
+          </a>
+        }
       </generic-callout>
     }
     <p class="tpi-sr-only" role="status">
@@ -120,7 +132,6 @@
           }"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"
-          [aiLocked]="isEditing()"
           [(aiEvaluator)]="aiEvaluator"
           [evaluatorAvailable]="evaluatorAvailable()"
           [evaluatorReason]="evaluatorReason()"
@@ -159,13 +170,27 @@
       {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
     </button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
+      @if (canContinueToContent()) {
+        <button
+          genericButton
+          variant="secondary"
+          class="btn"
+          type="button"
+          data-testid="save-and-return"
+          [disabled]="submitting()"
+          (click)="submitEdit(false)"
+        >
+          {{ 'challengeForm.saveAndReturn' | t }}
+        </button>
+      }
       <button
         genericButton
         variant="primary"
         class="btn btn-primary"
         type="button"
+        data-testid="submit-challenge"
         [disabled]="submitting()"
-        (click)="onSubmit()"
+        (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{
           (submitting()
@@ -177,7 +202,9 @@
             : createdChallenge()
               ? 'challengeForm.practical.retry'
               : isEditing()
-                ? 'challengeForm.save'
+                ? canContinueToContent()
+                  ? 'challengeForm.saveAndContinue'
+                  : 'challengeForm.save'
                 : 'challengeCreate.ui.page.continue'
           ) | t
         }}

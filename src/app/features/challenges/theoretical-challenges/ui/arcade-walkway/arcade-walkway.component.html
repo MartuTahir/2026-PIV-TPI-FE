@@ -11,7 +11,7 @@
   [attr.role]="interactive() ? 'application' : null"
   [attr.aria-roledescription]="'arcadeWalkway.roleDescription' | t"
   [attr.aria-label]="
-    'theoretical.arcade.walkway.scene'
+    (autopilot() ? 'theoretical.arcade.walkway.sceneAuto' : 'theoretical.arcade.walkway.scene')
       | t: { count: questions().length, scene: 'arcadeAssets.scene.' + art().key | t }
   "
   (keydown)="onKeyDown($event)"
@@ -23,7 +23,12 @@
   <div class="scene-corner">
     <ng-content select="[sceneCorner]" />
   </div>
-  <div class="scene-corner end">
+  <div
+    class="scene-corner end"
+    [style.--sign-edge]="art().sign.edge"
+    [style.--sign-paper]="reading().paper"
+    [style.--sign-paper-ink]="reading().ink"
+  >
     <ng-content select="[sceneCornerEnd]" />
   </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
@@ -349,6 +354,7 @@
     <div
       arcadeActor
       class="actor player"
+      [class.entering]="playerGone()"
       [style.left.px]="screenLeft(playerX(), playerLevel())"
       [style.bottom]="screenLift(playerX(), playerLevel())"
       [style.--sprite]="playerSize() + 'cqh'"
@@ -415,7 +421,19 @@
          Focus moves in when it opens and back to the scene when it closes (Esc closes it). -->
     <section
       #dialogBox
-      class="dialog"
+      class="dialog question-dialog"
+      [class.art]="art().sign.art !== undefined"
+      [style.--sign-board]="art().sign.board"
+      [style.--sign-edge]="art().sign.edge"
+      [style.--sign-ink]="art().sign.ink"
+      [style.--sign-accent]="art().sign.accent"
+      [style.--sign-accent-ink]="art().sign.accentInk"
+      [style.--sign-paper]="reading().paper"
+      [style.--sign-paper-ink]="reading().ink"
+      [style.--sign-art-board]="signArt('board')"
+      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
@@ -423,26 +441,64 @@
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
+      <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
+      <h3 class="dialog-ribbon" aria-hidden="true">
+        {{
+          'theoretical.arcade.walkway.questionRibbon'
+            | t: { number: dialog.index + 1, total: questions().length }
+        }}
+      </h3>
       <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
       <div class="dialog-body">
-        <app-theory-question-answer
-          [itemVersionId]="dialog.question.itemVersionId"
-          [index]="dialog.index + 1"
-          [statement]="dialog.question.statement"
-          [type]="dialog.question.type"
-          [payload]="dialog.question.payload"
-          [points]="dialog.question.points"
-          [disabled]="disabled()"
-          [response]="answers()[dialog.question.itemVersionId]"
-          (responseChange)="
-            answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
-          "
-        />
+        <!-- Only the question scrolls: "Entregar" stays in sight under it, on the right. -->
+        <div class="dialog-scroll">
+          <app-theory-question-answer
+            [itemVersionId]="dialog.question.itemVersionId"
+            [index]="dialog.index + 1"
+            [statement]="dialog.question.statement"
+            [type]="dialog.question.type"
+            [payload]="dialog.question.payload"
+            [points]="dialog.question.points"
+            [disabled]="disabled()"
+            [response]="answers()[dialog.question.itemVersionId]"
+            (responseChange)="
+              answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
+            "
+          />
+        </div>
         <button type="button" class="pixel-button" (click)="closeDialog()">
-          {{ 'arcadeWalkway.keepWalking' | t }}
+          {{ 'theoretical.arcade.walkway.deliver' | t }}
         </button>
       </div>
     </section>
+  }
+
+  @if (deliveryPhase(); as phase) {
+    <!-- One sign for the whole delivery, in the colors of the scene: the question at the door, the
+         plane, the tick. The focus starts on it, and the keys of the scene stay off it (Esc keeps
+         playing). -->
+    <section
+      #exitBox
+      arcadeDeliverySign
+      tabindex="-1"
+      [class.art]="art().sign.art !== undefined"
+      [phase]="phase"
+      [pendingCount]="pendingCount()"
+      [style.--sign-board]="art().sign.board"
+      [style.--sign-edge]="art().sign.edge"
+      [style.--sign-ink]="art().sign.ink"
+      [style.--sign-outline]="art().sign.outline ?? art().sign.edge"
+      [style.--sign-accent]="art().sign.accent"
+      [style.--sign-accent-ink]="art().sign.accentInk"
+      [style.--sign-art-board]="signArt('board')"
+      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
+      (keydown.escape)="cancelExit()"
+      (cancel)="cancelExit()"
+      (confirm)="confirmExit()"
+      (seeResult)="seeResult.emit()"
+    ></section>
   }
 
   @if (openMachine(); as machine) {
@@ -523,19 +579,24 @@
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
-  @if (interactive()) {
+  <!-- With a question open only the question is on screen: no counter, chips or speed. -->
+  @if (interactive() && openIndex() === null) {
     <app-arcade-hud
       [disabled]="disabled()"
       [busy]="busy()"
       [submitted]="submitted()"
       [hasTerrain]="!!art().terrain"
-      [touchControls]="touchControls()"
+      [touchControls]="touchControls() && !autopilot()"
       [speedLabel]="speedLabel()"
       [speedAriaLabel]="'theoretical.arcade.walkway.speed' | t: { speed: speedLabel() }"
       [answeredCount]="answeredCount()"
       [questionCount]="questions().length"
       [tourStatus]="tourStatus()"
       [nextLabel]="nextLabel()"
+      [autopilot]="autopilot()"
+      [chips]="questionChips()"
+      [canJump]="canJump()"
+      (jump)="jumpTo($event)"
       (cycleSpeed)="cycleSpeed()"
       (move)="setTouchDirection($event)"
       (climb)="setTouchClimb($event)"
@@ -566,6 +627,8 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
+      [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (detail)="seeDetail()"
       (back)="leave.emit()"
     ></section>
@@ -593,7 +656,7 @@
      the focus starts on "Seguir jugando" and a key held at the door is ignored. -->
 <generic-confirm-modal
   destructive
-  [open]="confirmingExit()"
+  [open]="confirmingExit() && !autopilot()"
   [title]="'arcadeWalkway.exitQuestion' | t"
   [confirmLabel]="'arcadeWalkway.exitConfirm' | t"
   [cancelLabel]="'arcadeWalkway.exitCancel' | t"

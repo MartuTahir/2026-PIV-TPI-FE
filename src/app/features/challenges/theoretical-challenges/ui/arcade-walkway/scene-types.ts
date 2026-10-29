@@ -96,6 +96,10 @@ export interface SignArt {
   ribbon: string;
   /** How many pixels of each end of `ribbon` are its tails. */
   ribbonSlice: number;
+  /** The ink of a title written on the ribbon, readable on its colors. */
+  ribbonInk: string;
+  /** The outline of that title, the opposite of the ink, for the ribbon's mixed colors. */
+  ribbonOutline: string;
 }
 
 /** The art of the mechanics, when the scene has its own; without it they are drawn in CSS. */

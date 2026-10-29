@@ -53,10 +53,10 @@ export class ArcadeFinishSignComponent {
     return kind === 'correcting' || kind === 'settling';
   });
 
-  /** The coins won; 0 when there is nothing settled to show. */
+  /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
   protected readonly coinsWon = computed(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? step.coins : 0;
+    return step?.kind === 'settled' && step.passed ? step.coins : 0;
   });
 
   /** The lives lost or won, shown beside the coins. */

@@ -1,0 +1,50 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
+
+describe('ArcadeDeliverySignComponent', () => {
+  let fixture: ComponentFixture<ArcadeDeliverySignComponent>;
+
+  function render(phase: DeliveryPhase, pendingCount = 0): HTMLElement {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    fixture = TestBed.createComponent(ArcadeDeliverySignComponent);
+    fixture.componentRef.setInput('phase', phase);
+    fixture.componentRef.setInput('pendingCount', pendingCount);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('asks as an alertdialog with the two ways out', () => {
+    const host = render('confirm');
+
+    expect(host.getAttribute('role')).toBe('alertdialog');
+    expect(host.querySelectorAll('button').length).toBe(2);
+  });
+
+  it('warns about the unanswered questions and changes the confirm button', () => {
+    const host = render('confirm', 2);
+
+    expect(host.querySelector('.sign-warning')).not.toBeNull();
+    expect(host.textContent).toContain('Entregar as');
+  });
+
+  it('says the attempt is on its way, with no buttons', () => {
+    const host = render('sending');
+
+    expect(host.getAttribute('role')).toBe('status');
+    expect(host.querySelector('.plane')).not.toBeNull();
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('shows the tick and offers the result once it was sent', () => {
+    const host = render('sent');
+    let seen = 0;
+    fixture.componentInstance.seeResult.subscribe(() => seen++);
+
+    expect(host.querySelector('app-sent-check')).not.toBeNull();
+    host.querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(seen).toBe(1);
+  });
+});
