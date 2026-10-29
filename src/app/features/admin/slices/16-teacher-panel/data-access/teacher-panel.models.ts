@@ -13,6 +13,29 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
+/** Endpoint of the platform overview snapshot (B3). */
+export const PLATFORM_OVERVIEW_ENDPOINT = '/backoffice/reports/platform/overview';
+
+/** Platform-wide risk distribution across all courses. */
+export interface PlatformOverviewRiskDistribution {
+  readonly status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE';
+  readonly enrollments: number | null;
+  readonly levels: Partial<Record<RiskLevel, number>> | null;
+}
+
+/** Platform-wide approval rate across all courses. */
+export interface PlatformOverviewApprovalRate {
+  readonly status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE';
+  readonly rate: number | null;
+}
+
+/** Snapshot of platform-wide indicators when no specific course is selected. */
+export interface PlatformOverview {
+  readonly generatedAt?: string;
+  readonly riskDistribution?: PlatformOverviewRiskDistribution;
+  readonly approvalRate?: PlatformOverviewApprovalRate;
+}
+
 /**
  * Title of the manual alert behind a notice to one student. Students receive only the message;
  * the title names the alert in the Backoffice list (`ManualAlertRequestDto`).

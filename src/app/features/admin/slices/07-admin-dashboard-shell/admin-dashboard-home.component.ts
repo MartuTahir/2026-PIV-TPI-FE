@@ -55,6 +55,7 @@ import type {
 import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
+  PlatformOverview,
   TeacherPanel,
   countAtLevel,
   countTrends,
@@ -279,6 +280,11 @@ export class AdminDashboardHomeComponent {
       value,
     }));
   });
+  readonly dashboardCourseQueryParams = computed(() => {
+    const courseId = this.selectedCourse();
+    return courseId ? { tab: 'courses', courseId } : { tab: 'courses' };
+  });
+
   readonly dashboardCoursePoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     const preview = this.dashboardCoursePreview();
@@ -361,8 +367,12 @@ export class AdminDashboardHomeComponent {
 
   /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
   readonly selectedCourse = computed<string | null>(() => {
+    const picked = this.pickedCourse();
+    if (picked !== null) {
+      return picked ? picked : null;
+    }
     const { ids, busiest, catalogDefault } = this.courseChoice();
-    return this.pickedCourse() ?? busiest ?? ids[0] ?? catalogDefault;
+    return busiest ?? ids[0] ?? catalogDefault;
   });
 
   /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
@@ -371,9 +381,19 @@ export class AdminDashboardHomeComponent {
     return id ? this.courses.label(id) : '';
   });
 
-  private readonly panel = this.isAdmin
-    ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
-    : undefined;
+  private readonly teacherPanelService = this.isAdmin ? inject(TeacherPanelService) : undefined;
+
+  private readonly panel = this.teacherPanelService?.panelResource(
+    () => this.selectedCourse() ?? undefined,
+  );
+
+  private readonly platformOverview = this.teacherPanelService?.overviewResource(() =>
+    Boolean(this.isAdmin && !this.selectedCourse()),
+  );
+
+  private readonly lastPlatformOverview: () => PlatformOverview | undefined = lastLoaded(
+    this.platformOverview,
+  );
 
   private readonly audit = this.canReadPlatformAudit
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
@@ -404,7 +424,12 @@ export class AdminDashboardHomeComponent {
   readonly satisfactionState = computed(() =>
     blockStateOf(this.satisfaction, this.lastSatisfaction() !== undefined),
   );
-  readonly riskState = computed(() => blockStateOf(this.panel, this.lastPanel() !== undefined));
+  readonly riskState = computed(() => {
+    if (this.selectedCourse()) {
+      return blockStateOf(this.panel, this.lastPanel() !== undefined);
+    }
+    return blockStateOf(this.platformOverview, this.lastPlatformOverview() !== undefined);
+  });
   readonly changesState = computed(() => blockStateOf(this.audit, this.lastAudit() !== undefined));
 
   /** Whether a reload failed while a block keeps showing older data (shown as "Sin actualizar"). */
@@ -413,6 +438,7 @@ export class AdminDashboardHomeComponent {
       this.status.refreshFailed() ||
       (this.lastSatisfaction() !== undefined && Boolean(this.satisfaction?.error())) ||
       (this.lastPanel() !== undefined && Boolean(this.panel?.error())) ||
+      (this.lastPlatformOverview() !== undefined && Boolean(this.platformOverview?.error())) ||
       (this.lastAudit() !== undefined && Boolean(this.audit?.error())),
   );
 
@@ -424,19 +450,36 @@ export class AdminDashboardHomeComponent {
   readonly staleSourceCount = this.status.staleSourceCount;
 
   private readonly riskCounts = computed(() => {
-    const panel = this.lastPanel();
-    return panel
-      ? {
-          high: countAtLevel(panel, 'RED'),
-          medium: countAtLevel(panel, 'YELLOW'),
-          low: countAtLevel(panel, 'GREEN'),
-        }
-      : null;
+    const course = this.selectedCourse();
+    if (course) {
+      const panel = this.lastPanel();
+      return panel
+        ? {
+            high: countAtLevel(panel, 'RED'),
+            medium: countAtLevel(panel, 'YELLOW'),
+            low: countAtLevel(panel, 'GREEN'),
+          }
+        : null;
+    }
+    const overview = this.lastPlatformOverview();
+    if (overview?.riskDistribution?.levels) {
+      return {
+        high: overview.riskDistribution.levels.RED ?? 0,
+        medium: overview.riskDistribution.levels.YELLOW ?? 0,
+        low: overview.riskDistribution.levels.GREEN ?? 0,
+      };
+    }
+    return null;
   });
 
   readonly highRiskStudents = computed(() => this.riskCounts()?.high ?? null);
   /** All students returned by the panel, including those without a computed risk. */
-  readonly studentsInCourse = computed(() => this.lastPanel()?.students.length ?? 0);
+  readonly studentsInCourse = computed(() => {
+    if (this.selectedCourse()) {
+      return this.lastPanel()?.students.length ?? 0;
+    }
+    return this.lastPlatformOverview()?.riskDistribution?.enrollments ?? 0;
+  });
   /** The classified population represented by the risk chart and its percentages. */
   readonly studentsWithRisk = computed(() => {
     const counts = this.riskCounts();
@@ -592,6 +635,18 @@ export class AdminDashboardHomeComponent {
   /** Approval rate of the course and when its risk was last computed, whichever of them is known. */
   readonly riskFacts = computed(() => {
     this.i18n.lang();
+    if (!this.selectedCourse()) {
+      const overview = this.lastPlatformOverview();
+      if (!overview) {
+        return '';
+      }
+      if (overview.approvalRate?.status === 'AVAILABLE' && overview.approvalRate.rate !== null) {
+        return this.i18n.t('admin.backoffice.home.riskChart.approval', {
+          rate: Math.round(overview.approvalRate.rate),
+        });
+      }
+      return '';
+    }
     const panel = this.lastPanel();
     if (!panel) {
       return '';
@@ -622,6 +677,9 @@ export class AdminDashboardHomeComponent {
   /** How many students got worse and how many better since the previous computation, as text. */
   readonly riskTrend = computed(() => {
     this.i18n.lang();
+    if (!this.selectedCourse()) {
+      return null;
+    }
     const panel = this.lastPanel();
     if (!panel) {
       return null;
@@ -644,6 +702,9 @@ export class AdminDashboardHomeComponent {
   /** The most frequent reasons of risk among the students at high or medium risk. */
   readonly riskReasons = computed<RiskReason[]>(() => {
     this.i18n.lang();
+    if (!this.selectedCourse()) {
+      return [];
+    }
     const counts = new Map<string, number>();
     for (const student of this.lastPanel()?.students ?? []) {
       if (student.riskLevel !== 'RED' && student.riskLevel !== 'YELLOW') {
@@ -721,6 +782,7 @@ export class AdminDashboardHomeComponent {
       this.status.loading() ||
       (this.satisfaction?.isLoading() ?? false) ||
       (this.panel?.isLoading() ?? false) ||
+      (this.platformOverview?.isLoading() ?? false) ||
       (this.audit?.isLoading() ?? false),
   );
 
@@ -774,16 +836,18 @@ export class AdminDashboardHomeComponent {
    * @param courseId course the admin chose; an empty value is ignored.
    */
   selectCourse(courseId: string): void {
-    if (courseId) {
-      this.pickedCourse.set(courseId);
-    }
+    this.pickedCourse.set(courseId);
   }
 
   /** Reads every block again; a request still in flight ignores the reload, so reads never pile up. */
   private reloadAll(): void {
     this.status.reload();
     this.satisfaction?.reload();
-    this.panel?.reload();
+    if (this.selectedCourse()) {
+      this.panel?.reload();
+    } else {
+      this.platformOverview?.reload();
+    }
     this.audit?.reload();
   }
 
@@ -797,7 +861,11 @@ export class AdminDashboardHomeComponent {
   };
 
   readonly reloadRisk = (): void => {
-    this.panel?.reload();
+    if (this.selectedCourse()) {
+      this.panel?.reload();
+    } else {
+      this.platformOverview?.reload();
+    }
   };
 
   readonly reloadChanges = (): void => {
