@@ -184,6 +184,11 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
 /** Everything the Backoffice offers, for a role that may open it all. */
 const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
 
+/** The manager also reaches the ranking, to follow every course it manages, beside the courses. */
+function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
+  return { ...navigation, secondary: [...navigation.secondary, ranking] };
+}
+
 /**
  * Shell navigation per global role, following the redesign mock: the primary items are
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
@@ -203,7 +208,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [dashboard, courses, ranking, marketplace],
     secondary: [],
   },
-  GESTOR: ADMIN_NAVIGATION,
+  GESTOR: withManagerRanking(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };
 
@@ -213,9 +218,10 @@ export function navigationForRole(
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
   if (role === 'ADMIN' || role === 'GESTOR') {
-    return can('openBackoffice')
+    const navigation = can('openBackoffice')
       ? backofficeNavigation(can)
       : { primary: [dashboard, courses], secondary: [] };
+    return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
   }
   const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
   const base = NAVIGATION_BY_ROLE[role];
@@ -236,7 +242,6 @@ export function navigationFor(
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
   const role = primaryRole(roles);
-  return role === 'ADMIN' || role === 'GESTOR'
-    ? backofficeNavigation(can)
-    : NAVIGATION_BY_ROLE[role];
+  if (role === 'GESTOR') return withManagerRanking(backofficeNavigation(can));
+  return role === 'ADMIN' ? backofficeNavigation(can) : NAVIGATION_BY_ROLE[role];
 }
