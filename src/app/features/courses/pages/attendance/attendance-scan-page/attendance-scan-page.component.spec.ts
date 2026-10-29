@@ -42,7 +42,11 @@ describe('AttendanceScanPageComponent', () => {
     ).find(element => element.textContent?.includes(label))!;
   }
 
-  async function open(hash: string, isAuthenticated: boolean): Promise<void> {
+  async function open(
+    hash: string,
+    isAuthenticated: boolean,
+    organizationSlug: string | null = 'utn',
+  ): Promise<void> {
     window.history.replaceState(null, '', `/attendance/scan${hash}`);
     await TestBed.configureTestingModule({
       imports: [AttendanceScanPageComponent],
@@ -56,7 +60,7 @@ describe('AttendanceScanPageComponent', () => {
           provide: TokenStoreService,
           useValue: {
             isAuthenticated: signal(isAuthenticated),
-            organizationSlug: signal<string | null>(null),
+            organizationSlug: signal<string | null>(organizationSlug),
           },
         },
         {
@@ -116,17 +120,26 @@ describe('AttendanceScanPageComponent', () => {
     expect(text()).toContain('Asistencia registrada');
   });
 
-  it('sends a student without session to the login and back to this page without the fragment', async () => {
+  it('uses the session organization for a student without a scoped route', async () => {
     await open('#c=class-1&t=abc123', false);
 
     expect(text()).toContain('Iniciar sesión');
     button('Iniciar sesión').click();
 
-    // The legacy organization-less QR opens the default organization's login, never the platform's.
+    // The route has no organization, so the session organization supplies the scan context.
     expect(vi.mocked(router.navigateByUrl).mock.calls[0]?.[0].toString()).toBe(
-      '/o/tup/login?returnUrl=%2Fo%2Ftup%2Fattendance%2Fscan',
+      '/o/utn/login?returnUrl=%2Fo%2Futn%2Fattendance%2Fscan',
     );
     expect(currentClaim).not.toHaveBeenCalled();
+  });
+
+  it('shows the existing error state when neither route nor session supplies an organization', async () => {
+    await open('#c=class-1&t=abc123', false, null);
+
+    expect(claimCall).not.toHaveBeenCalled();
+    expect(text()).toContain('No pudimos registrar tu asistencia');
+    expect(text()).not.toContain('Iniciar sesión');
+    expect(window.location.hash).toBe('');
   });
 
   it('sends a student scanning an organization QR to that organization login', async () => {
