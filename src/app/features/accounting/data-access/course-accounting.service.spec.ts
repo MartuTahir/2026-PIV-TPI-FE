@@ -177,22 +177,43 @@ describe('CourseAccountingService', () => {
       course.reload();
       await settle();
       const retry = http.match(ENROLLMENTS_URL);
-      const retriedEnrollmentLookup = retry.length === 1;
-      if (retriedEnrollmentLookup) {
-        retry[0].flush([enrollment('c-1', 'MSI')]);
-        await settle();
-        const account = http.match(ACCOUNT_URL);
-        const items = http.match(ITEMS_URL);
-        const xp = http.match(XP_URL);
-        account.forEach(request => request.flush(ACCOUNT));
-        items.forEach(request => request.flush(INVENTORY));
-        xp.forEach(request => request.flush(XP));
-        await settle();
-      }
+      expect(retry.length).toBe(1);
+      retry[0].flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const account = http.match(ACCOUNT_URL);
+      const items = http.match(ITEMS_URL);
+      const xp = http.match(XP_URL);
+      account.forEach(request => request.flush(ACCOUNT));
+      items.forEach(request => request.flush(INVENTORY));
+      xp.forEach(request => request.flush(XP));
+      await settle();
       expect(surfacedError).toBe(true);
       expect(stoppedLoading).toBe(true);
-      expect(retriedEnrollmentLookup).toBe(true);
       expect(course.value()?.courseName).toBe('MSI');
+    });
+
+    it('reports when the active course is absent from the resolved enrollment list', async () => {
+      await enrolled([]);
+      const course = openCourse('c-1');
+      await settle();
+
+      expect(course.noCourse()).toBe(true);
+      expect(course.value()).toBeUndefined();
+      expect(course.error()).toBeUndefined();
+      expect(course.isLoading()).toBe(false);
+      http.expectNone(() => true);
+    });
+
+    it('keeps enrollment failures separate from course accounting failures', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(course.error()).toBeInstanceOf(HttpErrorResponse);
+      expect(course.accountingError()).toBeUndefined();
     });
 
     it('builds the course from Accounting and Roadmap', async () => {

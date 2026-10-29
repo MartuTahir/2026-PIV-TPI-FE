@@ -30,6 +30,10 @@ export interface CourseAccountingRef {
   readonly isLoading: Signal<boolean>;
   /** Error of enrollment, account or inventory requests, the sources needed to show the course. */
   readonly error: Signal<unknown>;
+  /** Account and inventory errors only; Course enrollment errors are logged by the course list. */
+  readonly accountingError: Signal<unknown>;
+  /** True after enrollments resolve when the requested course is not among them. */
+  readonly noCourse: Signal<boolean>;
   reload(): void;
   /**
    * Marks as EQUIPPED exactly the instances Accounting says are equipped now, and the rest
@@ -126,6 +130,8 @@ export class CourseAccountingService {
       }
       return toCourseAccounting(current, state, inventory.items, valueOf(xp) ?? null);
     });
+    const accountingError = computed(() => account.error() ?? items.error());
+    const error = computed(() => this.enrollments.error() ?? accountingError());
     return {
       value,
       // Include the enrollment lookup: until it resolves, the course-scoped requests are idle.
@@ -136,7 +142,16 @@ export class CourseAccountingService {
           items.isLoading() ||
           xp.isLoading(),
       ),
-      error: computed(() => this.enrollments.error() ?? account.error() ?? items.error()),
+      error,
+      accountingError,
+      noCourse: computed(
+        () =>
+          Boolean(courseId()) &&
+          this.enrollments.hasValue() &&
+          !this.enrollments.isLoading() &&
+          !this.enrollments.error() &&
+          !course(),
+      ),
       reload: (): void => {
         // If Course failed, retry it first; the account resources start from its resolved course.
         if (!this.enrollments.hasValue()) {

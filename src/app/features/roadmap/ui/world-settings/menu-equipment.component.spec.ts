@@ -39,6 +39,8 @@ describe('MenuEquipmentComponent', () => {
               return {
                 value,
                 error,
+                accountingError: signal(undefined),
+                noCourse: signal(false),
                 isLoading: signal(false),
                 reload,
                 applyEquipped: vi.fn(),
@@ -76,5 +78,42 @@ describe('MenuEquipmentComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.click();
     expect(reload).toHaveBeenCalledOnce();
     TestBed.resetTestingModule();
+  });
+
+  it('shows an empty-course message after enrollments resolve without the active course', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: CourseAccountingService,
+          useValue: {
+            courseAccounting: (): CourseAccountingRef => ({
+              value: signal(undefined),
+              error: signal(undefined),
+              accountingError: signal(undefined),
+              noCourse: signal(true),
+              isLoading: signal(false),
+              reload: vi.fn(),
+              applyEquipped: vi.fn(),
+              reloadItems: vi.fn(),
+            }),
+          },
+        },
+        { provide: AccountingApiService, useValue: {} },
+      ],
+    });
+    TestBed.overrideComponent(MenuEquipmentComponent, {
+      remove: { imports: [EconomyInventoryComponent] },
+      add: { imports: [SuitcaseStub] },
+    });
+    const fixture = TestBed.createComponent(MenuEquipmentComponent);
+    fixture.componentRef.setInput('courseId', 'course-a');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No hay un curso seleccionado.',
+    );
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
   });
 });

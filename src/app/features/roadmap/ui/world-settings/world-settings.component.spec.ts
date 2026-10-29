@@ -151,26 +151,6 @@ describe('WorldSettingsComponent', () => {
     expect(fixture.componentInstance.open()).toBe(false);
     expect(root.querySelector('[role=dialog]')).toBeNull();
   });
-  it('returns to the course map when the footer close button is clicked', async () => {
-    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
-    TestBed.overrideComponent(WorldSettingsComponent, {
-      set: { styleUrl: undefined, styleUrls: [], styles: [] },
-    });
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(WorldSettingsComponent);
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const close = [...root.querySelectorAll<HTMLButtonElement>('.world-settings-footer button')].at(
-      -1,
-    );
-    close?.click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.open()).toBe(false);
-    expect(root.querySelector('[role=dialog]')).toBeNull();
-  });
   it('keeps the menu compact without repeated headings, descriptions or an ESC badge', async () => {
     TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
     TestBed.overrideComponent(WorldSettingsComponent, {

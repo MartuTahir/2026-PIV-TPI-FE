@@ -550,6 +550,8 @@ describe('WorldMenu profile', () => {
     expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
     expect(root.querySelector('app-mentor-preview')).not.toBeNull();
     expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('app-harbor-avatar-hud')?.getAttribute('aria-busy')).toBeNull();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('worldMenu.loading');
   });
   it('shows course level progress above a Fall Guys style editor with preview beside options', async () => {
     const { fixture } = await create();

@@ -48,7 +48,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         } @else if (applied()) {
           <span>{{ 'worldMenu.avatarApplied' | t }}</span>
         }
-        @if (account.isLoading()) {
+        @if (!loaded() || account.isLoading()) {
           <span>{{ 'worldMenu.loading' | t }}</span>
         } @else if (!account.hasValue()) {
           <span>{{ 'worldMenu.balanceUnavailable' | t }}</span>
@@ -123,7 +123,6 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
     <!-- Render the local avatar immediately; the remote load only updates its baseline later. -->
     <app-harbor-avatar-hud
       class="world-menu-avatar-editor"
-      [attr.aria-busy]="!loaded()"
       [embedded]="true"
       [config]="draft()"
       (configChange)="updateDraft($event)"
