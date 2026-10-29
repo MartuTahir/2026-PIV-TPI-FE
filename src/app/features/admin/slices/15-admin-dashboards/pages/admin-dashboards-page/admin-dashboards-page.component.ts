@@ -32,6 +32,12 @@ import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
 export type DashboardTab = 'courses' | 'users' | 'accounting' | 'market';
 
+interface DashboardQueryRange {
+  from: string;
+  to: string;
+  courseId?: string;
+}
+
 @Component({
   selector: 'app-admin-dashboards-page',
   standalone: true,
@@ -156,14 +162,15 @@ export class AdminDashboardsPageComponent {
     orderStatusDistribution: [],
   };
 
-  private readonly queryRange = computed(() => {
+  private readonly queryRange = computed<DashboardQueryRange | null>(() => {
     if (this.dateRangeError() !== null) {
       return null;
     }
+    const courseId = this.selectedCourseId();
     return {
       from: this.fromDate(),
       to: this.toDate(),
-      courseId: this.selectedCourseId() || undefined,
+      ...(courseId ? { courseId } : {}),
     };
   });
 
@@ -171,7 +178,7 @@ export class AdminDashboardsPageComponent {
 
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string; courseId?: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
       tap(() => {
         this.coursesLoading.set(true);
         this.coursesError.set(null);
@@ -199,7 +206,7 @@ export class AdminDashboardsPageComponent {
 
   readonly userMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string; courseId?: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
       tap(() => {
         this.usersLoading.set(true);
         this.usersError.set(null);
@@ -227,7 +234,7 @@ export class AdminDashboardsPageComponent {
 
   readonly accountingMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string; courseId?: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
       tap(() => {
         this.accountingLoading.set(true);
         this.accountingError.set(null);
@@ -255,7 +262,7 @@ export class AdminDashboardsPageComponent {
 
   readonly marketMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string; courseId?: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
       tap(() => {
         this.marketLoading.set(true);
         this.marketError.set(null);
