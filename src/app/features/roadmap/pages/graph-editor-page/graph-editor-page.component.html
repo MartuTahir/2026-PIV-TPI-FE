@@ -493,6 +493,14 @@
                 }
               </section>
             }
+            <generic-select
+              id="section-biome"
+              [ariaLabel]="'roadmapNodes.biome' | t"
+              [options]="sectionBiomeOptions()"
+              [value]="store.sectionById(unit.id)?.biome ?? 'Forest'"
+              [disabled]="sectionActionBusy()"
+              (valueChange)="changeSectionBiome($event)"
+            />
             @if (sectionMenus().get(unit.id); as actions) {
               <div class="section-actions">
                 @for (action of actions; track action.id) {
@@ -585,20 +593,16 @@
                 </button>
               }
             }
-            <a
+            <button
+              type="button"
               genericButton
               variant="ghost"
               size="sm"
               class="rules-button"
-              [routerLink]="unitRulesLink()"
-              [queryParams]="{
-                owner: 'section',
-                id: unit.id,
-                returnUrl: '/roadmap/teacher/course/' + courseCohortId() + '/graph',
-              }"
+              (click)="openSectionRules(unit.id)"
             >
               ⚙ {{ 'graphEditor.rule.configure' | t }}
-            </a>
+            </button>
           </div>
         } @else if (owner(); as current) {
           <app-node-inspector

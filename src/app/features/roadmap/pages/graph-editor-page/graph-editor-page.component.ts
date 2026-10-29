@@ -85,6 +85,7 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { Biome } from '../../data-access/roadmap/biomes';
 import type { NodeShape } from '../../domain/map-layout/map-layout';
 import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import {
@@ -929,19 +930,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const visit = (sections: readonly Section[], depth: number): void => {
       const siblings = [...sections].sort((a, b) => a.order - b.order);
       siblings.forEach((section, index) => {
+        const items: GenericMenuItem[] = [];
+        const add = (id: string): void => {
+          items.push({ id, label: this.i18n.t(`graphEditor.sectionActions.${id}`) });
+        };
+        add('biome');
+        add('rule');
         if (isSectionManagedInCourses(section) || this.isOwnRoadmap()) {
-          const items: GenericMenuItem[] = [];
-          const add = (id: string): void => {
-            items.push({ id, label: this.i18n.t(`graphEditor.sectionActions.${id}`) });
-          };
           if (depth < 5) add('add');
           add('rename');
           add(section.visible === false ? 'show' : 'hide');
           if (index > 0) add('up');
           if (index < siblings.length - 1) add('down');
           add('delete');
-          menus.set(section.id, items);
         }
+        menus.set(section.id, items);
         visit(section.subsections ?? [], depth + 1);
       });
     };
@@ -962,6 +965,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
+    if (request.action === 'biome') {
+      this.focusAfterRender('#section-biome select');
+      return;
+    }
+    if (request.action === 'rule') {
+      this.openSectionRules(section.id);
+      return;
+    }
     if (section.courseSectionId) {
       this.managedSectionAction(section, request.action);
       return;
@@ -1008,6 +1019,43 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         );
       }
     }
+  }
+
+  readonly sectionBiomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+      value,
+      label: this.i18n.t(BIOME_LABEL[value].label),
+    }));
+  });
+
+  changeSectionBiome(value: string): void {
+    const section = this.store.sectionById(this.selectedUnitId() ?? '');
+    if (
+      !section ||
+      this.sectionActionBusy() ||
+      !(value in BIOME_LABEL) ||
+      value === (section.biome ?? 'Forest')
+    )
+      return;
+    this.sectionActionBusy.set(true);
+    this.store.editSection(
+      section.id,
+      { name: section.name, xpThreshold: section.xpThreshold, biome: value as Biome },
+      () => this.sectionActionComplete(section.id),
+      () => this.sectionActionFailed(),
+    );
+  }
+
+  openSectionRules(id: string): void {
+    void this.router.navigate([this.unitRulesLink()], {
+      queryParams: {
+        owner: 'section',
+        id,
+        returnUrl: this.router.url,
+        ...(this.store.roadmapId() ? { roadmap: this.store.roadmapId() } : {}),
+      },
+    });
   }
 
   readonly managedEditing = signal<SectionResponse | null>(null);
@@ -1140,12 +1188,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   private managedActionComplete(id: string): void {
-    if (this.store.roadmapId()) {
-      this.sectionActionComplete(id);
-      return;
-    }
     this.store.syncSections({
       quiet: true,
+      includeSecondary: true,
       onOk: () => this.sectionActionComplete(id),
       onError: () => this.sectionActionFailed(),
     });

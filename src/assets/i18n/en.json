@@ -31976,6 +31976,8 @@
   },
   "graphEditor": {
     "sectionActions": {
+      "biome": "Theme / biome",
+      "rule": "Section rule",
       "menu": "Actions for {{ name }}",
       "add": "Add subsection",
       "rename": "Rename",

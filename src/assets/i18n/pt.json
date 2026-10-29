@@ -31150,6 +31150,8 @@
   },
   "graphEditor": {
     "sectionActions": {
+      "biome": "Tema / bioma",
+      "rule": "Regra da seção",
       "menu": "Ações de {{ name }}",
       "add": "Adicionar subseção",
       "rename": "Renomear",
