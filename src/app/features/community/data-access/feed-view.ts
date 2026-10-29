@@ -242,10 +242,6 @@ function statusOf(post: FeedPost): FeedCardStatus {
       return 'closed';
     case 'HIDDEN':
       return 'hidden';
-    case 'SOLVED':
-      return 'resolved';
-    case 'ANSWERED':
-      return 'answered';
     default:
       if (post.hasAcceptedAnswer) return 'resolved';
       return post.answersCount > 0 ? 'answered' : 'unanswered';
