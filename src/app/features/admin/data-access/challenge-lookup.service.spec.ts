@@ -1,15 +1,29 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { ChallengeLookupService, challengePreviewEndpoint } from './challenge-lookup.service';
+import {
+  CHALLENGE_LOOKUP_CONCURRENCY,
+  ChallengeLookupService,
+  challengePreviewEndpoint,
+} from './challenge-lookup.service';
 
 const CHALLENGE_ID = '9b2f0d6e-3c1a-4f8e-a2b4-6d7c8e9f0a1b';
 const OTHER_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+
+/** One id more than the lookups allowed in flight at once. */
+const QUEUED_IDS: readonly string[] = [
+  CHALLENGE_ID,
+  OTHER_ID,
+  'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f',
+  'd4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a',
+  'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b',
+];
 
 /** The preview endpoint as it goes out: the HTTP service puts the `/api` base in front. */
 const wireUrl = (id: string): string => `/api${challengePreviewEndpoint(id)}`;
@@ -153,6 +167,52 @@ describe('ChallengeLookupService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('request_moreIdsThanTheConcurrency_startsTheNextOneWhenAnActiveLookupEnds', () => {
+    // GIVEN
+    const first = QUEUED_IDS[0];
+    const fifth = QUEUED_IDS[CHALLENGE_LOOKUP_CONCURRENCY];
+    service.request(QUEUED_IDS);
+
+    // WHEN: an id in flight and the queued one are asked for again before any answer
+    service.request([first, fifth]);
+
+    // THEN: only the first four are in flight, each once
+    const active = controller.match(() => true);
+    expect(active.map(request => request.request.url)).toEqual(
+      QUEUED_IDS.slice(0, CHALLENGE_LOOKUP_CONCURRENCY).map(wireUrl),
+    );
+    active[0].flush({ title: 'Recursión' });
+    const next = controller.match(() => true);
+    expect(next.map(request => request.request.url)).toEqual([wireUrl(fifth)]);
+    next[0].flush({ title: 'Punteros' });
+    for (const request of active.slice(1)) {
+      request.flush({ title: 'Listas' });
+    }
+    expect(service.names().get(first)).toBe('Recursión');
+    expect(service.names().get(fifth)).toBe('Punteros');
+    expect(service.names().size).toBe(QUEUED_IDS.length);
+  });
+
+  it('ownerDestroyed_withLookupsInFlightAndQueued_cancelsTheActiveAndNeverStartsTheQueued', () => {
+    // GIVEN: a lookup owned by a page injector, with four ids in flight and one queued
+    const owner = createEnvironmentInjector(
+      [ChallengeLookupService],
+      TestBed.inject(EnvironmentInjector),
+    );
+    const lookup = owner.get(ChallengeLookupService);
+    lookup.request(QUEUED_IDS);
+    const active = controller.match(() => true);
+    expect(active.length).toBe(CHALLENGE_LOOKUP_CONCURRENCY);
+
+    // WHEN: the user leaves the page
+    owner.destroy();
+
+    // THEN
+    expect(active.every(request => request.cancelled)).toBe(true);
+    controller.expectNone(() => true);
+    expect(lookup.names().size).toBe(0);
   });
 
   it('request_idWithReservedCharacters_goesEncodedIntoThePath', () => {
