@@ -113,7 +113,7 @@ export class StudentBadgesComponent {
     this.i18n.lang();
     const themeKey = this.insigniaThemeKey();
     return this.celebrated().map(b =>
-      badgeShowcaseItem(this.i18n, b, true, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(this.i18n, this.regional, b, true, insignia3dImageOf(b.code, themeKey)),
     );
   });
 
