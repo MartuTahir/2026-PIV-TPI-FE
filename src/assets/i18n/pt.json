@@ -3564,6 +3564,13 @@
       "earnedOf": "{{ earned }} de {{ total }} alunos",
       "nobody": "Ninguém ganhou ainda"
     },
+    "celebration": {
+      "titleOne": "Você ganhou uma insígnia!",
+      "titleMany": "Você ganhou {{ n }} insígnias!",
+      "subtitle": "Veja o que você conquistou desde a última vez.",
+      "view": "Ver minhas insígnias",
+      "close": "Fechar"
+    },
     "system": {
       "badge_first_steps": {
         "name": "Primeiros passos",

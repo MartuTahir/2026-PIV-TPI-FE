@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericModal,
   GenericSpinner,
   GenericSubtitle,
   ThemeService as UiThemeService,
@@ -14,7 +27,14 @@ import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
+import {
+  newlyEarned,
+  readSeen,
+  seenKey,
+  writeSeen,
+} from '../../data-access/badges/badge-celebration';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
+import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 
@@ -29,6 +49,7 @@ import { insignia3dImageOf } from '../badge-icons/insignia-3d';
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
     GenericSubtitle,
     TPipe,
@@ -75,6 +96,76 @@ export class StudentBadgesComponent {
       badgeShowcaseItem(this.i18n, b, true, insignia3dImageOf(b.code, themeKey)),
     );
   });
+
+  // ── celebration of a badge just earned
+  private readonly document = inject(DOCUMENT);
+  private readonly earnedSection = viewChild<ElementRef<HTMLElement>>('earnedSection');
+
+  /** The badges earned since the student last looked, shown in the celebration. */
+  protected readonly celebrated = signal<StudentBadge[]>([]);
+  protected readonly celebrationOpen = signal(false);
+  /** Pieces of confetti; drawn only with CSS and hidden for who asked for less motion. */
+  protected readonly confetti = Array.from({ length: 18 }, (_, i) => i);
+
+  protected readonly celebratedItems = computed(() => {
+    this.i18n.lang();
+    const themeKey = this.insigniaThemeKey();
+    return this.celebrated().map(b =>
+      badgeShowcaseItem(this.i18n, b, true, insignia3dImageOf(b.code, themeKey)),
+    );
+  });
+
+  protected readonly celebrationTitle = computed(() => {
+    this.i18n.lang();
+    const n = this.celebrated().length;
+    return n === 1
+      ? this.i18n.t('badges.celebration.titleOne')
+      : this.i18n.t('badges.celebration.titleMany', { n });
+  });
+
+  constructor() {
+    effect(() => {
+      // `value()` throws while the resource is in error: only read it when there is one.
+      const earned = this.badges.hasValue() ? this.badges.value().earned : undefined;
+      if (earned) untracked(() => this.celebrateNew(earned));
+    });
+  }
+
+  /**
+   * Celebrates the badges earned since the student last looked. The first time nothing is
+   * celebrated (they would all be «new»); what was seen is remembered right away so reloading the
+   * page does not celebrate it again. Without a usable storage nothing is celebrated at all.
+   */
+  private celebrateNew(earned: StudentBadge[]): void {
+    const studentId = this.auth.currentUser()?.id;
+    let storage: Storage | undefined;
+    try {
+      storage = this.document.defaultView?.localStorage;
+    } catch {
+      storage = undefined;
+    }
+    if (!studentId || !storage) return;
+    const key = seenKey(this.courseCohortId(), studentId);
+    const seen = readSeen(storage, key);
+    const fresh = newlyEarned(earned, seen);
+    const remembered = writeSeen(storage, key, [...(seen ?? []), ...earned.map(b => b.badgeId)]);
+    if (fresh.length > 0 && remembered) {
+      this.celebrated.set(fresh);
+      this.celebrationOpen.set(true);
+    }
+  }
+
+  /** Closes the celebration and takes the student to their earned badges. */
+  protected viewEarned(): void {
+    this.celebrationOpen.set(false);
+    const section = this.earnedSection()?.nativeElement;
+    if (!section) return;
+    const reduced = this.document.defaultView?.matchMedia?.(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    section.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    section.focus({ preventScroll: true });
+  }
 
   protected readonly pending = computed(() => {
     this.i18n.lang();

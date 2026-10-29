@@ -3564,6 +3564,13 @@
       "earnedOf": "{{ earned }} of {{ total }} students",
       "nobody": "Nobody has earned it yet"
     },
+    "celebration": {
+      "titleOne": "You earned a badge!",
+      "titleMany": "You earned {{ n }} badges!",
+      "subtitle": "Look at what you achieved since last time.",
+      "view": "See my badges",
+      "close": "Close"
+    },
     "system": {
       "badge_first_steps": {
         "name": "First steps",

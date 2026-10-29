@@ -13,7 +13,7 @@
     </generic-button>
   </generic-empty-state>
 } @else {
-  <section class="mine-section" aria-labelledby="mine-earned">
+  <section #earnedSection class="mine-section" aria-labelledby="mine-earned" tabindex="-1">
     <generic-subtitle id="mine-earned">
       {{ 'badges.mine.earnedCount' | t: { n: earned().length } }}
     </generic-subtitle>
@@ -48,3 +48,32 @@
     </section>
   }
 }
+
+<generic-modal
+  [(open)]="celebrationOpen"
+  size="md"
+  [title]="celebrationTitle()"
+  [subtitle]="'badges.celebration.subtitle' | t"
+  [closeLabel]="'badges.celebration.close' | t"
+>
+  <div class="celebration" aria-hidden="true">
+    @for (piece of confetti; track piece) {
+      <span class="confetti" [style.--i]="piece"></span>
+    }
+  </div>
+  <generic-badge-showcase
+    [badges]="celebratedItems()"
+    [interactive]="false"
+    [earnedLabel]="'ranking.detail.earned' | t"
+    [lockedLabel]="'ranking.detail.locked' | t"
+    [badgeLabel]="'ranking.detail.badge' | t"
+  />
+  <div footer class="celebration-footer">
+    <generic-button variant="ghost" size="md" type="button" (click)="celebrationOpen.set(false)">
+      {{ 'badges.celebration.close' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="md" type="button" (click)="viewEarned()">
+      {{ 'badges.celebration.view' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

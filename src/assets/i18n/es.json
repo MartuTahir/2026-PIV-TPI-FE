@@ -3564,6 +3564,13 @@
       "earnedOf": "{{ earned }} de {{ total }} alumnos",
       "nobody": "Nadie la ganó todavía"
     },
+    "celebration": {
+      "titleOne": "¡Ganaste una insignia!",
+      "titleMany": "¡Ganaste {{ n }} insignias!",
+      "subtitle": "Mirá lo que lograste desde la última vez.",
+      "view": "Ver mis insignias",
+      "close": "Cerrar"
+    },
     "system": {
       "badge_first_steps": {
         "name": "Primeros pasos",

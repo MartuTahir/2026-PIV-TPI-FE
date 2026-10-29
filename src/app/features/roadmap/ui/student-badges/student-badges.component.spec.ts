@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -34,7 +34,11 @@ const BADGES: StudentBadges = {
   ],
 };
 
+const SEEN_KEY = 'tpi.badges.seen.course-1.student-1';
+
 describe('StudentBadgesComponent («Mis insignias»)', () => {
+  beforeEach(() => localStorage.clear());
+
   async function render(
     answer: () => Observable<StudentBadges> = () => of(BADGES),
     userId: string | null = 'student-1',
@@ -57,6 +61,9 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const fixture = TestBed.createComponent(StudentBadgesComponent);
     fixture.componentRef.setInput('courseCohortId', 'course-1');
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // The celebration opens from an effect that runs after the badges arrive: one more pass shows it.
     await fixture.whenStable();
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement, getStudentBadges };
@@ -101,5 +108,58 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
   it('asks for nothing without a signed-in student', async () => {
     const { getStudentBadges } = await render(undefined, null);
     expect(getStudentBadges).not.toHaveBeenCalled();
+  });
+
+  describe('celebration of a badge just earned', () => {
+    it('celebrates nothing the first time: the badges earned long ago are not all new', async () => {
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+      expect(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')).toEqual(['b-1']);
+    });
+
+    it('celebrates a badge earned since the last visit, with a button to see them', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+
+      const { el } = await render();
+
+      expect(el.textContent).toContain('¡Ganaste una insignia!');
+      expect(el.textContent).toContain('Ver mis insignias');
+      expect(el.querySelectorAll('.confetti').length).toBeGreaterThan(0);
+      expect(el.querySelector('.celebration')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('remembers it, so reloading the page does not celebrate it again', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+      await render();
+      TestBed.resetTestingModule();
+
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+    });
+
+    it('does not celebrate what was already seen', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-1']));
+
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+    });
+
+    it('says how many when there are several', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+      const many: StudentBadges = {
+        pending: [],
+        earned: [
+          ...BADGES.earned,
+          { ...BADGES.earned[0], badgeId: 'b-9', name: 'Otra', grantedIn: '2026-10-13T15:00:00Z' },
+        ],
+      };
+
+      const { el } = await render(() => of(many));
+
+      expect(el.textContent).toContain('¡Ganaste 2 insignias!');
+    });
   });
 });
