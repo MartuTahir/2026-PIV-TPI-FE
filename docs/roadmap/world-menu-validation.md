@@ -89,3 +89,11 @@ Las capturas aportadas durante la iteración y las comprobaciones HTTP del bundl
 The review regression set passed 259 tests across six files: stage music, ranking rules, the full ranking page, compact menu panels, the map page and dictionary parity. Tests cover application-base-relative audio paths, consecutive-place zone boundaries, empty/small cohorts and required World3dService methods in map test doubles. The map suite was rerun after completing the inline mocks (111 passing tests); the other five files passed 148 tests. The sandbox temporary-file ENOENT required running the suite on the host. jsdom still reports its existing unimplemented canvas/media APIs. No ng build was run.
 
 Ogg Opus compatibility was verified against the WebKit Safari 18.4 release article linked in stage-audio.md. Older Apple decoder support remains a documented limitation; no alternate audio assets or Safari playback verification are claimed.
+
+## Second review regression matrix
+
+Final result: 405 tests passed across 12 files. The UI-kit audit reported no new harness blockers; its title-attribute suggestions on app-error-state are component inputs, not native title tooltips. Existing compact spinners, circular XP and 3D headroom retain the rationale above.
+
+New tests first reproduced HUD-focus movement loss (W and ArrowUp), missing controller lock inheritance, late avatar-load draft replacement, compact prerequisite navigation, teacher tie renumbering and ambiguous anonymous own-row replacement. Error-state tests assert the shared alert region and working retries; audio tests assert that unsupported playback is logged without registering an autoplay retry. Coverage also includes editable-field input ownership and the complete-page ranking regression suite.
+
+Authenticated visual/gateway verification remains a manual follow-up; these checks exercise components and engine logic with controlled browser/media doubles. No ng build is used.

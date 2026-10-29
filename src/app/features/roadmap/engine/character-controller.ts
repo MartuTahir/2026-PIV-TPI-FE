@@ -62,7 +62,7 @@ export class CharacterController {
         e.defaultPrevented ||
         (e.target instanceof Element &&
           e.target.closest(
-            'input, textarea, select, button, [role="dialog"], [contenteditable="true"]',
+            'input, textarea, select, [role="dialog"], [contenteditable]:not([contenteditable="false"])',
           ))
       )
         return;

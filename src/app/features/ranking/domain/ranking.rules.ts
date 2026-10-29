@@ -292,3 +292,14 @@ export function coursePlacement(place: number, total: number): { zone: Zone; per
 export function standingOf(row: PromotionData): 'promo' | 'risk' | 'regular' {
   return isCandidatePromotion(row) ? 'promo' : inRiskRegularity(row) ? 'risk' : 'regular';
 }
+
+/** Stable source order breaks identical backend positions without losing the row identity. */
+export function consecutiveCourseRows<T extends { position: number }>(
+  rows: readonly T[],
+  total: number,
+): { row: T; sourceIndex: number; place: number; zone: Zone; percentile: number }[] {
+  return rows
+    .map((row, sourceIndex) => ({ row, sourceIndex }))
+    .sort((a, b) => a.row.position - b.row.position)
+    .map((entry, index) => ({ ...entry, place: index + 1, ...coursePlacement(index + 1, total) }));
+}

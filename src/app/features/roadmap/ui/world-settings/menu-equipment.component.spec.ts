@@ -70,6 +70,9 @@ describe('MenuEquipmentComponent', () => {
     error.set(new Error('offline'));
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(SuitcaseStub))).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-error-state [role=alert]'),
+    ).not.toBeNull();
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.click();
     expect(reload).toHaveBeenCalledOnce();
     TestBed.resetTestingModule();

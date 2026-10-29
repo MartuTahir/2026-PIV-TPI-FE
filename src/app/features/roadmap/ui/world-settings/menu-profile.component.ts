@@ -211,8 +211,10 @@ export class MenuProfileComponent {
       .then(() => {
         if (this.destroyRef.destroyed) return;
         const config = sanitizeModularConfig(this.avatars.read());
-        this.draft.set(config);
+        // A late remote baseline must not overwrite choices already made in this menu.
+        const edited = this.dirty();
         this.saved.set(config);
+        if (!edited) this.draft.set(config);
         this.loaded.set(true);
       })
       .catch(() => {

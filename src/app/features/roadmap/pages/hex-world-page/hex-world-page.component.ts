@@ -157,7 +157,6 @@ import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.comp
 import {
   isUnitLocked,
   loadUnitContent,
-  readingSummaryOf,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
 } from '../../data-access/roadmap/unit-content';
@@ -885,8 +884,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return next ? this.i18n.t(next.key, next.params) : null;
   });
 
-  protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
-
   /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
   protected readonly readingProgress = rxResource({
     // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
@@ -1009,7 +1006,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly menuRoadmapId = computed(() => this.store.roadmapId() ?? '');
   protected readonly menuXpTotal = computed(() => this.store.progress()?.xpTotal ?? null);
   protected readonly menuLevel = this.store.level;
-  protected readonly menuGroupId = computed(() => this.store.selectedGroupId());
 
   protected refreshMenuAvatar(): void {
     void this.world3d.refreshAvatar();

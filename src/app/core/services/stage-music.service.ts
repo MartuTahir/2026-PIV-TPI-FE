@@ -1,4 +1,5 @@
 import { effect, inject, Injectable, OnDestroy } from '@angular/core';
+import { LoggerService } from '../logger/logger.service';
 import { WorldAudioPreferences } from './world-audio-preferences.service';
 
 export type MusicStage =
@@ -19,6 +20,7 @@ export type MusicStage =
 @Injectable({ providedIn: 'root' })
 export class StageMusicService implements OnDestroy {
   private readonly preferences = inject(WorldAudioPreferences);
+  private readonly logger = inject(LoggerService);
   private player: HTMLAudioElement | null = null;
   private stage: MusicStage | null = null;
   // Invalidate delayed play() promises and autoplay retries after a scene changes or closes.
@@ -94,7 +96,15 @@ export class StageMusicService implements OnDestroy {
       })
       .catch((error: unknown) => {
         if (generation !== this.generation) return;
-        if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return;
+        if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') {
+          // Codec/network failures stay non-blocking but remain visible to diagnostics.
+          this.logger.error('Stage music playback failed', {
+            stage: this.stage,
+            name:
+              error instanceof Error || error instanceof DOMException ? error.name : 'UnknownError',
+          });
+          return;
+        }
         this.clearRetry();
         this.retry = (): void => {
           this.clearRetry();

@@ -10,6 +10,7 @@ try {
 }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LoggerService } from '../logger/logger.service';
 import { StageMusicService, type MusicStage } from './stage-music.service';
 
 describe('StageMusicService', () => {
@@ -57,6 +58,25 @@ describe('StageMusicService', () => {
     } finally {
       base.remove();
     }
+  });
+
+  it('records unsupported playback without scheduling an autoplay retry', async () => {
+    const log = vi
+      .spyOn(TestBed.inject(LoggerService), 'error')
+      .mockImplementation(() => undefined);
+    vi.mocked(player.play).mockRejectedValueOnce(
+      new DOMException('Unsupported codec', 'NotSupportedError'),
+    );
+    service.select('harbor');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(log).toHaveBeenCalledWith('Stage music playback failed', {
+      stage: 'harbor',
+      name: 'NotSupportedError',
+    });
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(player.play).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 
   it('updates a playing track when the volume changes and restores mute', async () => {

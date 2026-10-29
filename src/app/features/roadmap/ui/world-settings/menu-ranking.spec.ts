@@ -3,6 +3,35 @@ import type { RankingView } from '../../../ranking/data-access/ranking.models';
 import { menuRankingRows } from './menu-ranking';
 
 describe('compact menu ranking', () => {
+  it('renumbers teacher ties consecutively and keeps the source row index', () => {
+    const view = {
+      role: 'TEACHER',
+      totalEnrolled: 20,
+      rows: [
+        { position: 1, name: 'A', lastName: '', xpTotal: 10 },
+        { position: 2, name: 'B', lastName: '', xpTotal: 5 },
+        { position: 2, name: 'C', lastName: '', xpTotal: 5 },
+      ],
+    } as unknown as RankingView;
+    expect(menuRankingRows(view).map(r => [r.position, r.sourceIndex])).toEqual([
+      [1, 0],
+      [2, 1],
+      [3, 2],
+    ]);
+  });
+  it('does not identify somebody else when the own anonymous position is ambiguous', () => {
+    const view = {
+      role: 'STUDENT',
+      totalEnrolled: 20,
+      list: [1, 2, 2, 4].map(position => ({ position, xpTotal: 0 })),
+      top3: [],
+      me: { studentId: 'me', position: 2, name: 'Ana', lastName: '', xpTotal: 0 },
+    } as unknown as RankingView;
+    const rows = menuRankingRows(view);
+    expect(rows.slice(0, 4).every(r => !r.own)).toBe(true);
+    expect(rows.slice(0, 4).map(r => r.label)).not.toContain('Ana');
+    expect(rows[4]).toMatchObject({ own: true, label: 'Ana', position: 2 });
+  });
   it('does not collapse students sharing a backend position', () => {
     const list = Array.from({ length: 12 }, () => ({ position: 1, xpTotal: 0 }));
     const view = { role: 'STUDENT', list, top3: [], me: null } as unknown as RankingView;

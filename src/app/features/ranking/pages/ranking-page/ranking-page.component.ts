@@ -79,7 +79,7 @@ import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   censorRow,
-  coursePlacement,
+  consecutiveCourseRows,
   standingOf,
   positionGap,
   rankBy,
@@ -1052,14 +1052,10 @@ export class RankingPageComponent {
    */
   private withZones(lines: Line[]): Line[] {
     const total = this.total();
-    return [...lines]
-      .sort((a, b) => a.position - b.position)
-      .map((line, i) => {
-        const place = i + 1;
-        const { zone, percentile } = coursePlacement(place, total);
-        const row = { ...line.row, zone, percentile };
-        return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
-      });
+    return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
+      const row = { ...line.row, zone, percentile };
+      return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
+    });
   }
 
   /**

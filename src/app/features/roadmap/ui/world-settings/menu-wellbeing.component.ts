@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import {
   GenericBadge,
-  GenericButton,
   GenericButtonStyle,
   GenericIcon,
   GenericCard,
@@ -19,6 +18,7 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { DEFAULT_PET } from '../../../challenges/theoretical-challenges/data-access/student-pet';
 import { WellbeingHeroComponent } from '../../../notifications/wellbeing/ui/wellbeing-hero/wellbeing-hero.component';
 import { WellbeingTrendComponent } from '../../../notifications/wellbeing/ui/wellbeing-trend/wellbeing-trend.component';
@@ -38,8 +38,8 @@ import {
   selector: 'app-menu-wellbeing',
   host: { class: 'world-menu-wellbeing' },
   imports: [
+    ErrorStateComponent,
     TPipe,
-    GenericButton,
     GenericButtonStyle,
     GenericIcon,
     GenericSpinner,
@@ -58,10 +58,12 @@ import {
     } @else if (wellbeing.isLoading()) {
       <generic-spinner [label]="'worldMenu.loading' | t" />
     } @else if (wellbeing.error()) {
-      <p role="status">{{ 'worldMenu.loadError' | t }}</p>
-      <generic-button size="sm" variant="secondary" (click)="wellbeing.reload()">
-        {{ 'worldMenu.retry' | t }}
-      </generic-button>
+      <app-error-state
+        [title]="'worldMenu.wellbeing' | t"
+        [description]="'worldMenu.loadError' | t"
+        [retryLabel]="'worldMenu.retry' | t"
+        (retry)="wellbeing.reload()"
+      />
     } @else if (wellbeing.value(); as value) {
       @if (value.score === null) {
         <p>{{ 'worldMenu.noWellbeing' | t }}</p>

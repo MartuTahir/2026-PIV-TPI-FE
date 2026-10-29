@@ -160,11 +160,7 @@ import { MenuProfileComponent } from './menu-profile.component';
           }
           @if (visited().has('ranking')) {
             <div class="world-menu-ranking-panel" [hidden]="active() !== 'ranking'">
-              <app-menu-ranking
-                [courseId]="courseId()"
-                [roadmapId]="roadmapId()"
-                [groupId]="groupId()"
-              />
+              <app-menu-ranking [courseId]="courseId()" [roadmapId]="roadmapId()" />
             </div>
           }
           @if (visited().has('profile')) {
@@ -212,7 +208,6 @@ export class WorldSettingsComponent {
   readonly xpTotal = input<number | null>(null);
   readonly level = input<StudentLevel | null | undefined>(null);
   readonly roadmapId = input('');
-  readonly groupId = input<string | null>(null);
   readonly camera = input<View>('free');
   readonly effects = input(true);
   readonly cameraChange = output<View>();

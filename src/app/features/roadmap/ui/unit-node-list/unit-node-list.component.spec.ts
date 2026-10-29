@@ -91,6 +91,24 @@ describe('UnitNodeListComponent', () => {
     fixtures.get(el)?.detectChanges();
   }
 
+  it('uses the prerequisite action as the compact navigation destination', () => {
+    const el = render([pending, locked('target', 'prerequisite_pending')]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('prerequisiteIds', new Map([['target', [pending.id]]]));
+    fixture.detectChanges();
+    const row = fixture.componentInstance as unknown as {
+      rows(): { id: string; action?: { targetId: string } }[];
+    };
+    const action = row.rows().find(r => r.id === 'target')?.action;
+    expect(action?.targetId).toBe(pending.id);
+    const picked = vi.fn();
+    fixture.componentInstance.picked.subscribe(picked);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    el.querySelector<HTMLElement>('[data-node-id="target"] .node-go')!.click();
+    expect(picked).toHaveBeenCalledWith(pending.id);
+  });
+
   it('shows all compact rows and separates navigation from details', () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const el = render([read, pending, locked('n-3', 'no_lives')]);
@@ -104,11 +122,12 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('.compact-node').length).toBe(3);
     expect(el.querySelector('generic-card')).toBeNull();
     expect(el.textContent).not.toContain('Obligatorio');
-    el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-go')!.click();
-    expect(picked).toEqual(['n-3']);
+    expect(el.querySelector('[data-node-id="n-3"] .node-go')).toBeNull();
+    el.querySelector<HTMLElement>('[data-node-id="n-2"] .node-go')!.click();
+    expect(picked).toEqual(['n-2']);
     el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-details')!.click();
     expect(details).toEqual(['n-3']);
-    expect(picked).toEqual(['n-3']);
+    expect(picked).toEqual(['n-2']);
   });
 
   it('keeps an empty compact list empty and includes every item in a long list', () => {

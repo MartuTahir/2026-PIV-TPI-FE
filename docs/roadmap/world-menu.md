@@ -80,3 +80,11 @@ La comprobación del bundle servido no equivale a una auditoría visual autentic
 ## Review maintenance
 
 Both ranking views use coursePlacement and standingOf from the ranking domain for consecutive-place percentile zones and state classification. The compact view keeps unknown source metrics absent. World3dService methods are called directly; test doubles implement the same required methods. The unused hexWorld.readSummary dictionary entry has been removed from all three locales.
+
+## Regression handling after review
+
+HUD buttons may keep keyboard focus without disabling WASD or arrows. Editable fields and dialogs still own their keys, and World3dService retains the overlay lock before each asynchronous controller creation, including unit reloads. The profile keeps a locally edited draft when the persisted baseline arrives late. Compact node navigation uses the same RowAction target as the detail modal and omits navigation when no action exists.
+
+The full ranking and menu use consecutiveCourseRows for stable course positions and source indices before limiting the menu to ten entries. Original row indices preserve metrics across backend ties. A missing own identity can only match one anonymous original position; ambiguous ties keep all anonymous entries and add the own row separately with no inferred percentile or promotion state. The menu intentionally ranks the whole course, so the unused group input and bindings were removed. The obsolete reading summary computed was removed with its already deleted dictionary key.
+
+Ranking, wellbeing and equipment load failures use the shared ErrorStateComponent with alert semantics and resource-specific retry actions.

@@ -7,8 +7,9 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericSpinner } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
@@ -20,7 +21,7 @@ import { EconomyInventoryComponent } from '../../../accounting/ui/economy-invent
 /** Uses the same accounting resource and suitcase as the course equipment page. */
 @Component({
   selector: 'app-menu-equipment',
-  imports: [TPipe, GenericButton, GenericSpinner, EconomyInventoryComponent],
+  imports: [ErrorStateComponent, TPipe, GenericSpinner, EconomyInventoryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!courseId()) {
@@ -28,10 +29,12 @@ import { EconomyInventoryComponent } from '../../../accounting/ui/economy-invent
     } @else if (accounting.isLoading()) {
       <generic-spinner [label]="'worldMenu.loading' | t" />
     } @else if (accounting.error()) {
-      <p role="status">{{ 'worldMenu.loadError' | t }}</p>
-      <generic-button size="sm" (click)="accounting.reload()">
-        {{ 'worldMenu.retry' | t }}
-      </generic-button>
+      <app-error-state
+        [title]="'worldMenu.equipment' | t"
+        [description]="'worldMenu.loadError' | t"
+        [retryLabel]="'worldMenu.retry' | t"
+        (retry)="accounting.reload()"
+      />
     } @else if (accounting.value(); as course) {
       <app-economy-inventory
         [course]="course"
