@@ -52,6 +52,16 @@
           [value]="mode()"
           (valueChange)="setMode($event)"
         />
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="sm"
+          [disabled]="batchActive() || !!savingOwner()"
+          (click)="startBatch()"
+        >
+          {{ 'graphEditor.batch.start' | t }}
+        </button>
         <ul class="legend" [attr.aria-label]="'graphEditor.legend.label' | t">
           <li class="legend-item" data-style="solid">{{ 'graphEditor.legend.requires' | t }}</li>
           <li class="legend-item" data-style="dashed">{{ 'graphEditor.legend.recommends' | t }}</li>
@@ -89,6 +99,99 @@
       </generic-disclosure>
     } @else {
       <ng-container *ngTemplateOutlet="editorTools" />
+    }
+    @if (batchActive()) {
+      <section class="batch-panel" aria-labelledby="batch-heading">
+        <h2 id="batch-heading" tabindex="-1">{{ 'graphEditor.batch.heading' | t }}</h2>
+        <p role="status">
+          {{
+            (batchPhase() === 'target'
+              ? 'graphEditor.batch.pickTargetInstructions'
+              : 'graphEditor.batch.instructions'
+            ) | t
+          }}
+        </p>
+        <p>{{ 'graphEditor.batch.selectedCount' | t: { count: batchSources().length } }}</p>
+        @if (batchSources().length) {
+          <p>{{ batchSourceNames() }}</p>
+        }
+        <generic-select
+          [label]="'graphEditor.batch.target' | t"
+          [options]="batchTargetOptions()"
+          [value]="batchTarget() ? batchTarget()!.kind + ':' + batchTarget()!.id : ''"
+          [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+          (valueChange)="setBatchTarget($event)"
+        />
+        <generic-select
+          [label]="'graphEditor.batch.operator' | t"
+          [options]="batchOperatorOptions()"
+          [value]="batchOperator()"
+          [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+          (valueChange)="setBatchOperator($event)"
+        />
+        <generic-disclosure [title]="'graphEditor.batch.sourceList' | t">
+          <div class="batch-list">
+            @for (item of batchOptions(); track item.kind + ':' + item.id) {
+              <generic-checkbox
+                [label]="item.name"
+                [checked]="batchSelectedKeys().includes(item.kind + ':' + item.id)"
+                [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+                (checkedChange)="toggleBatchSource({ id: item.id, kind: item.kind }, $event)"
+              />
+            }
+          </div>
+        </generic-disclosure>
+        @if (batchTarget(); as target) {
+          <p>
+            {{
+              'graphEditor.batch.preview'
+                | t
+                  : {
+                      target: nameOfBatch(target),
+                      count: batchSources().length,
+                      operator: batchOperatorLabel(),
+                    }
+            }}
+          </p>
+        }
+        @if (batchError()) {
+          <generic-callout tone="danger">{{ batchError() }}</generic-callout>
+        }
+        <div class="batch-actions">
+          <button
+            type="button"
+            genericButton
+            variant="secondary"
+            size="sm"
+            [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+            (click)="batchPhase.set('target')"
+          >
+            {{ 'graphEditor.batch.pickTarget' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="primary"
+            size="sm"
+            [disabled]="
+              !!savingOwner() || refreshingConnection() || !batchTarget() || !batchSources().length
+            "
+            (click)="saveBatch()"
+          >
+            {{ (batchReadOnlyRetry() ? 'graphEditor.save.retry' : 'graphEditor.batch.save') | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            size="sm"
+            [disabled]="!!savingOwner()"
+            (click)="cancelBatch()"
+          >
+            {{ 'graphEditor.inspector.cancel' | t }}
+          </button>
+        </div>
+      </section>
     }
     @if (hasNoVisibleRoadmaps()) {
       <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
@@ -237,6 +340,7 @@
 
         <app-learning-map-canvas
           [nodeShape]="nodeShape()"
+          [batchSelectedKeys]="batchActive() ? batchSelectedKeys() : []"
           [units]="canvasUnits()"
           [sectionMenus]="sectionMenus()"
           [nodeMenus]="nodeMenus()"

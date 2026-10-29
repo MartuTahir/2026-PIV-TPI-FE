@@ -503,6 +503,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationContext.set(null);
     this.wizardDraft.set(null);
     this.pickOwner.set(null);
+    this.batchActive.set(false);
+    this.batchSources.set([]);
+    this.batchTarget.set(null);
     this.pickerOpen.set(false);
     this.cancelPending(false);
     this.contextualPanelOpen.set(false);
@@ -935,6 +938,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * relation view closes without moving focus.
    */
   onSelectUnit(unitId: string): void {
+    if (this.batchActive()) {
+      this.batchCanvasPick({ id: unitId, kind: 'section' });
+      return;
+    }
     if (this.pickOwner()) {
       this.pickCandidate({ id: unitId, kind: 'section' });
       return;
@@ -2087,6 +2094,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   selectTreeItem(item: GraphTreeSelection): void {
+    if (this.batchActive()) {
+      this.batchCanvasPick(item);
+      return;
+    }
     if (this.pickOwner()) {
       this.pickCandidate(item);
       return;
@@ -2532,6 +2543,179 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : null;
   }
 
+  readonly batchActive = signal(false);
+  readonly batchPhase = signal<'sources' | 'target'>('sources');
+  readonly batchSources = signal<readonly LearningMapEndpoint[]>([]);
+  readonly batchTarget = signal<LearningMapEndpoint | null>(null);
+  readonly batchOperator = signal<PrerequisiteMode>('AND');
+  readonly batchError = signal('');
+  readonly batchReadOnlyRetry = signal(false);
+  readonly batchOptions = computed(() => [
+    ...this.allSections().map(section => ({
+      id: section.id,
+      kind: 'section' as const,
+      name: section.name,
+    })),
+    ...this.nodes().map(node => ({ id: node.id, kind: 'node' as const, name: node.name })),
+  ]);
+  readonly batchOperatorOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'AND', label: this.i18n.t('graphEditor.batch.and') },
+    { value: 'OR', label: this.i18n.t('graphEditor.batch.or') },
+  ]);
+  readonly batchSourceNames = computed(() =>
+    this.batchSources()
+      .map(source => this.nameOf(source.id, source.kind))
+      .join(', '),
+  );
+  readonly batchOperatorLabel = computed(() =>
+    this.i18n.t(this.batchOperator() === 'AND' ? 'graphEditor.batch.and' : 'graphEditor.batch.or'),
+  );
+  readonly batchSelectedKeys = computed(() =>
+    this.batchSources().map(source => `${source.kind}:${source.id}`),
+  );
+  readonly batchTargetOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('graphEditor.batch.chooseTarget') },
+    ...this.batchOptions().map(item => ({ value: `${item.kind}:${item.id}`, label: item.name })),
+  ]);
+
+  startBatch(owner: LearningMapEndpoint | null = null): void {
+    if (this.savingOwner()) return;
+    this.mode.set('select');
+    this.pickOwner.set(null);
+    this.batchSources.set([]);
+    this.batchTarget.set(owner);
+    this.batchPhase.set('sources');
+    this.batchOperator.set('AND');
+    this.batchError.set('');
+    this.batchReadOnlyRetry.set(false);
+    this.batchActive.set(true);
+    if (this.isMobile()) this.mobilePanel.set(null);
+    this.announce('graphEditor.batch.instructions');
+    this.focusAfterRender('#batch-heading');
+  }
+
+  cancelBatch(): void {
+    if (this.savingOwner()) return;
+    this.batchActive.set(false);
+    this.batchSources.set([]);
+    this.batchTarget.set(null);
+    this.batchError.set('');
+    this.announce('graphEditor.announce.connectOff');
+  }
+
+  batchCanvasPick(endpoint: LearningMapEndpoint): void {
+    if (this.batchPhase() === 'target') {
+      this.batchTarget.set(endpoint);
+      this.batchPhase.set('sources');
+      this.announce('graphEditor.batch.targetSelected', {
+        name: this.nameOf(endpoint.id, endpoint.kind),
+      });
+      return;
+    }
+    this.toggleBatchSource(
+      endpoint,
+      !this.batchSelectedKeys().includes(`${endpoint.kind}:${endpoint.id}`),
+    );
+  }
+
+  toggleBatchSource(source: LearningMapEndpoint, checked: boolean): void {
+    if (this.savingOwner() || this.batchReadOnlyRetry()) return;
+    const target = this.batchTarget();
+    if (checked && target) {
+      const verdict = this.validateCanvasConnection(source, target);
+      if (!verdict.allowed) {
+        this.batchError.set(verdict.reason);
+        this.liveAlert.set(verdict.reason);
+        return;
+      }
+    }
+    const remaining = this.batchSources().filter(
+      item => item.id !== source.id || item.kind !== source.kind,
+    );
+    this.batchSources.set(checked ? [...remaining, source] : remaining);
+    this.batchError.set('');
+    this.announce('graphEditor.batch.selectedCount', { count: this.batchSources().length });
+  }
+
+  nameOfBatch(item: LearningMapEndpoint): string {
+    return this.nameOf(item.id, item.kind);
+  }
+
+  setBatchTarget(value: string): void {
+    const item = this.batchOptions().find(
+      candidate => `${candidate.kind}:${candidate.id}` === value,
+    );
+    this.batchTarget.set(item ? { id: item.id, kind: item.kind } : null);
+    this.batchError.set('');
+  }
+
+  setBatchOperator(value: string): void {
+    if (value === 'AND' || value === 'OR') this.batchOperator.set(value);
+  }
+
+  saveBatch(): void {
+    if (this.savingOwner() || this.refreshingConnection()) return;
+    const target = this.batchTarget();
+    const sources = this.batchSources();
+    if (!target || !sources.length) return;
+    if (this.batchReadOnlyRetry()) {
+      this.refreshingConnection.set(true);
+      this.store.reloadConfirmed(
+        () => {
+          this.refreshingConnection.set(false);
+          this.batchReadOnlyRetry.set(false);
+          this.cancelBatch();
+          this.announce('graphEditor.save.saved');
+        },
+        () => {
+          this.refreshingConnection.set(false);
+          this.batchError.set(this.i18n.t('graphEditor.save.refreshFailed'));
+        },
+      );
+      return;
+    }
+    for (const source of sources) {
+      const verdict = this.validateCanvasConnection(source, target);
+      if (!verdict.allowed) {
+        this.batchError.set(verdict.reason);
+        this.liveAlert.set(verdict.reason);
+        return;
+      }
+    }
+    const previous = this.connectionRule(target);
+    if (!previous) return;
+    const leaves: RuleNode[] = sources.map(source => ({
+      elementId: source.id,
+      elementType: source.kind === 'node' ? 'NODE' : 'SECTION',
+    }));
+    const hasPrevious = previous.operands.length > 0 || previous.minXp !== undefined;
+    const newGroup: RuleGroup = { op: this.batchOperator(), operands: leaves };
+    const rule: RuleGroup = hasPrevious ? { op: 'AND', operands: [previous, newGroup] } : newGroup;
+    this.batchError.set('');
+    this.announce('graphEditor.save.saving');
+    this.session.saveConnectionRule(
+      target.id,
+      target.kind,
+      rule,
+      () => {
+        this.cancelBatch();
+        this.announce('graphEditor.save.saved');
+        afterNextRender(() => this.graphCanvas()?.focusElement(target), {
+          injector: this.injector,
+        });
+      },
+      error => {
+        const reason =
+          error === 'refresh-failed'
+            ? this.i18n.t('graphEditor.save.refreshFailed')
+            : roadmapErrorMessage(error, this.i18n.t('graphEditor.save.failed'), this.i18n);
+        this.batchReadOnlyRetry.set(error === 'refresh-failed');
+        this.batchError.set(reason);
+        this.liveAlert.set(reason);
+      },
+    );
+  }
+
   readonly pickOwner = signal<LearningMapEndpoint | null>(null);
   readonly pendingSectionRemoval = signal<InspectorConnection | null>(null);
   readonly removalError = signal('');
@@ -2584,14 +2768,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   startPickMode(): void {
     const owner = this.activeEndpoint();
-    if (!owner || this.savingOwner()) return;
-    this.mode.set('select');
-    this.pickOwner.set(owner);
-    if (this.isMobile()) this.mobilePanel.set(null);
-    this.announce('graphEditor.inspector.pickInstructions');
+    if (owner) this.startBatch(owner);
   }
 
   cancelPickMode(): void {
+    if (this.batchActive()) {
+      this.cancelBatch();
+      return;
+    }
     if (!this.pickOwner()) return;
     this.pickOwner.set(null);
     this.announce('graphEditor.announce.connectOff');
@@ -3141,6 +3325,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * and announces the node with its rule. The previous node's draft stays.
    */
   onSelectNode(node: { readonly id: string }): void {
+    if (this.batchActive()) {
+      this.batchCanvasPick({ id: node.id, kind: 'node' });
+      return;
+    }
     if (this.pickOwner()) {
       this.pickCandidate({ id: node.id, kind: 'node' });
       return;

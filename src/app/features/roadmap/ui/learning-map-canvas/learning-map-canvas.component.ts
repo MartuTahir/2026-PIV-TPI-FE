@@ -285,6 +285,7 @@ export class LearningMapCanvasComponent {
    * summarised region always keeps its card. The page passes `null` while a relation or a unit is
    * selected.
    */
+  readonly batchSelectedKeys = input<readonly string[]>([]);
   readonly selectedId = input<string | null>(null);
   /** Selected relation: only it and its two ends stay at full strength; its label always shows. */
   readonly selectedRelationKey = input<string | null>(null);

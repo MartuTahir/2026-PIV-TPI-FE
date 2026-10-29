@@ -165,6 +165,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "A prerequisite is outside the allowed path. Open Rules and select available preceding items.",
       "ROADMAP_RULE_EMPTY_GROUP": "A rule group is empty. Add a condition or remove the group before saving.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "A condition is repeated. Remove the duplicate and save the rules again.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "Minimum XP must be a whole number. Correct it and save again.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
@@ -31975,6 +31976,23 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "batch": {
+      "start": "Connect multiple sources",
+      "heading": "Connect requirements",
+      "instructions": "Select sources on the map or in the list and choose a destination.",
+      "target": "Destination",
+      "chooseTarget": "Choose a destination",
+      "pickTarget": "Choose destination on map",
+      "operator": "Combine sources",
+      "and": "All (AND)",
+      "or": "Any (OR)",
+      "sourceList": "Choose sources from the list",
+      "selectedCount": "Selected sources: {{ count }}",
+      "targetSelected": "Selected destination: {{ name }}",
+      "preview": "Destination: {{ target }} · {{ count }} sources · {{ operator }}",
+      "save": "Save requirements",
+      "pickTargetInstructions": "Tap or select the destination node or section."
+    },
     "nodeActions": {
       "menu": "Actions for {{ name }}",
       "edit": "Edit node",

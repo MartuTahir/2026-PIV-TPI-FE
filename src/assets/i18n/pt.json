@@ -165,6 +165,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "Um pré-requisito não pertence ao percurso permitido. Abra Regras e escolha os elementos anteriores disponíveis.",
       "ROADMAP_RULE_EMPTY_GROUP": "Há um grupo de regras vazio. Adicione uma condição ou remova o grupo antes de salvar.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "Há uma condição repetida. Remova a repetição e salve as regras de novo.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "O XP mínimo deve ser um número inteiro. Corrija e salve novamente.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "O XP mínimo não pode ser negativo. Corrija e salve novamente.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "As novas tentativas excedem o limite permitido. Verifique o valor em Editar e salve novamente.",
       "ROADMAP_COURSE_ARCHIVED": "O curso está arquivado: seus roteiros são somente leitura.",
@@ -31149,6 +31150,23 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "batch": {
+      "start": "Conectar várias fontes",
+      "heading": "Conectar requisitos",
+      "instructions": "Selecione fontes no mapa ou na lista e escolha um destino.",
+      "target": "Destino",
+      "chooseTarget": "Escolher destino",
+      "pickTarget": "Escolher destino no mapa",
+      "operator": "Combinar as fontes",
+      "and": "Todas (E)",
+      "or": "Qualquer (OU)",
+      "sourceList": "Escolher fontes na lista",
+      "selectedCount": "Fontes selecionadas: {{ count }}",
+      "targetSelected": "Destino selecionado: {{ name }}",
+      "preview": "Destino: {{ target }} · {{ count }} fontes · {{ operator }}",
+      "save": "Salvar requisitos",
+      "pickTargetInstructions": "Toque ou selecione o nó ou a seção de destino."
+    },
     "nodeActions": {
       "menu": "Ações de {{ name }}",
       "edit": "Editar nó",

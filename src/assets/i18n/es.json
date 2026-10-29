@@ -165,6 +165,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "Un prerrequisito no pertenece al recorrido permitido. Abrí Reglas y elegí los elementos anteriores disponibles.",
       "ROADMAP_RULE_EMPTY_GROUP": "Hay un grupo de reglas vacío. Agregá una condición o quitá el grupo antes de guardar.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "Hay una condición repetida. Quitá la repetición y guardá las reglas de nuevo.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "El XP mínimo debe ser un número entero. Corregilo y guardá de nuevo.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "El mínimo de XP no puede ser negativo. Corregilo y guardá de nuevo.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Los reintentos superan el límite permitido. Revisá el valor en Editar y guardá de nuevo.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
@@ -31975,6 +31976,23 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "batch": {
+      "start": "Conectar varias fuentes",
+      "heading": "Conectar requisitos",
+      "instructions": "Seleccioná fuentes en el mapa o en la lista y elegí un destino.",
+      "target": "Destino",
+      "chooseTarget": "Elegir destino",
+      "pickTarget": "Elegir destino en el mapa",
+      "operator": "Combinar las fuentes",
+      "and": "Todas (Y)",
+      "or": "Cualquiera (O)",
+      "sourceList": "Elegir fuentes desde la lista",
+      "selectedCount": "Fuentes seleccionadas: {{ count }}",
+      "targetSelected": "Destino seleccionado: {{ name }}",
+      "preview": "Destino: {{ target }} · {{ count }} fuentes · {{ operator }}",
+      "save": "Guardar requisitos",
+      "pickTargetInstructions": "Tocá o seleccioná el nodo o la sección de destino."
+    },
     "nodeActions": {
       "menu": "Acciones de {{ name }}",
       "edit": "Editar nodo",

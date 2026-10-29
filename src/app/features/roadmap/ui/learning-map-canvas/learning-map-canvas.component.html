@@ -88,7 +88,9 @@
           [class.is-empty]="isEmptyRegion(unit)"
           [class.is-zone]="(unit.depth ?? 0) > 0"
           [class.is-dimmed]="regionDimmed(unit)"
-          [class.is-selected]="selectedUnitId() === unit.id"
+          [class.is-selected]="
+            selectedUnitId() === unit.id || batchSelectedKeys().includes('section:' + unit.id)
+          "
           [class.is-move-target]="nodeMove()?.targetSectionId === unit.id"
           [class.is-move-invalid]="nodeMove()?.targetSectionId === unit.id && !nodeMove()?.valid"
           [class.is-edge-end]="isEdgeEndpoint(unit.id)"
@@ -134,7 +136,9 @@
                 [attr.data-section]="unit.id"
                 [attr.data-drop]="keyboardDropState({ id: unit.id, kind: 'section' })"
                 [id]="'lm-region-' + unit.id"
-                [attr.aria-pressed]="selectedUnitId() === unit.id"
+                [attr.aria-pressed]="
+                  selectedUnitId() === unit.id || batchSelectedKeys().includes('section:' + unit.id)
+                "
                 (click)="activateSection(unit.id)"
               >
                 {{ unit.name }}
@@ -252,13 +256,18 @@
                       relationDrag()?.target === node.id ||
                       (keyboardTarget()?.id === node.id && keyboardTarget()?.kind === 'node')
                     "
-                    [class.is-selected]="selectedId() === node.id"
+                    [class.is-selected]="
+                      selectedId() === node.id || batchSelectedKeys().includes('node:' + node.id)
+                    "
                     [class.is-edge-end]="isEdgeEndpoint(node.id)"
                     [class.is-source]="connectFrom() === node.id"
                     [class.is-optional]="node.optional"
                     [class.is-landmark]="node.landmark"
                     [attr.aria-pressed]="
-                      connectMode() ? connectFrom() === node.id : selectedId() === node.id
+                      connectMode()
+                        ? connectFrom() === node.id
+                        : selectedId() === node.id ||
+                          batchSelectedKeys().includes('node:' + node.id)
                     "
                     [attr.aria-describedby]="'lm-desc-' + node.id"
                     (pointerdown)="startNodeMove($event, node.id, unit.id)"
