@@ -20644,7 +20644,7 @@
       "ownCountNone": "The challenge defines every value.",
       "inheritAll": "Inherit everything again",
       "inheritedValue": "Value inherited from the challenge",
-      "inheritedNone": "The challenge sets no value here: the Motor decides.",
+      "inheritedNone": "No value on the challenge",
       "noTimeLimit": "No time limit",
       "inheritedMinutes": "{{ minutes }} min · set by the challenge",
       "ownMinutes": "{{ minutes }} min · this node only",
@@ -20667,7 +20667,9 @@
         "ai": "Artificial intelligence",
         "items": "Items allowed in the challenge"
       },
-      "replacesHere": "Replaced on this node only"
+      "replacesHere": "Replaced on this node only",
+      "reset": "Reset",
+      "resetAll": "Reset everything"
     },
     "ai": {
       "rolesLabel": "Assistants this node may use",
@@ -20891,7 +20893,7 @@
     "tabs": {
       "identity": "Information",
       "availability": "Settings",
-      "rules": "Rules",
+      "rules": "Prerequisites",
       "appearance": "Appearance"
     },
     "availableFrom": "Available from",
@@ -20970,7 +20972,16 @@
       "change": "Change"
     },
     "titleNode": "Node title",
-    "descriptionNodeOptional": "Node description (optional)"
+    "descriptionNodeOptional": "Node description (optional)",
+    "changeIcon": "Change icon",
+    "groupHelp": {
+      "timeLimit": "How long the student has for each attempt. Empty = no limit.",
+      "retries": "The window the node is open and how many attempts it allows. Empty = no limit.",
+      "difficulty": "Difficulty of the challenge and the XP it grants.",
+      "lives": "Consumes a life per attempt, or recovers them.",
+      "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
+      "items": "Market items the student may use in this challenge."
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",

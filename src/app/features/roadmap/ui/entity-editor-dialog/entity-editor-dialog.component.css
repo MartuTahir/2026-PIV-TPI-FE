@@ -925,18 +925,6 @@
   gap: var(--space-3);
 }
 
-/* ---------------------------------------------------------------- origin toggle */
-
-/*
- * The pair that decides where a value comes from sits in the disclosure head, to the right of the
- * title, as the mock asks. It is two pressed-state buttons, so the state is read without colour.
- */
-.origin-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 /* ---------------------------------------------------------------- group body */
 
 /*
@@ -1022,4 +1010,40 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- group stack */
+
+/* The window and the attempts are read one after the other, not squeezed side by side. */
+.group-stack {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+/* Reset of one group, under the value it gives back. */
+.group-reset {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: var(--space-1);
+}
+
+/* ---------------------------------------------------------------- icon row */
+
+/* Compact icon: the current one, its name and the way to the catalogue. */
+.icon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.icon-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.icon-catalogue {
+  margin-top: var(--space-3);
 }

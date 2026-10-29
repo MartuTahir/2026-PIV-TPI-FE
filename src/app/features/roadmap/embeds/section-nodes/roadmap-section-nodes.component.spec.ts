@@ -78,11 +78,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
   /** Opens the challenge picker of the node dialog: the list lives behind «Cambiar desafío». */
   function openChallengePicker(): void {
-    const change = spanishI18n().t('entityEditor.challengePicker.change');
+    const i18n = spanishI18n();
+    const labels = [
+      i18n.t('entityEditor.challengePicker.change'),
+      i18n.t('entityEditor.challengePicker.pickChallenge'),
+    ];
     const hosts = document.querySelectorAll('.roadmap-node-dialogs');
     const host = hosts[hosts.length - 1];
     const trigger = Array.from(host?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(
-      button => (button.textContent ?? '').includes(change),
+      button => labels.some(label => (button.textContent ?? '').includes(label)),
     );
     trigger?.click();
   }

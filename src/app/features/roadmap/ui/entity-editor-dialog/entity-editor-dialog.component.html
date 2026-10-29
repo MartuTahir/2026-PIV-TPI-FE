@@ -380,16 +380,35 @@
           <!-- The icon of the node: the chosen one over the type's own, as a closed radio group. -->
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.icon' | t }}</legend>
-            <generic-icon-picker
-              [label]="'entityEditor.icon' | t"
-              [options]="iconOptions()"
-              [value]="effectiveIconKey()"
-              (valueChange)="setIconKey($event)"
-            >
-              <ng-template genericIconPickerPreview let-option>
-                <app-icon-3d [iconKey]="option.value" [size]="40" />
-              </ng-template>
-            </generic-icon-picker>
+            <div class="icon-row">
+              <app-icon-3d [iconKey]="effectiveIconKey()" [size]="28" />
+              <span class="icon-name">{{ iconKeyLabel[effectiveIconKey()] | t }}</span>
+              <button
+                type="button"
+                genericButton
+                variant="ghost"
+                size="sm"
+                [attr.aria-expanded]="iconsOpen()"
+                aria-controls="node-icon-catalogue"
+                (click)="iconsOpen.set(!iconsOpen())"
+              >
+                {{ 'entityEditor.changeIcon' | t }}
+              </button>
+            </div>
+            @if (iconsOpen()) {
+              <div id="node-icon-catalogue" class="icon-catalogue">
+                <generic-icon-picker
+                  [label]="'entityEditor.icon' | t"
+                  [options]="iconOptions()"
+                  [value]="effectiveIconKey()"
+                  (valueChange)="setIconKey($event)"
+                >
+                  <ng-template genericIconPickerPreview let-option>
+                    <app-icon-3d [iconKey]="option.value" [size]="40" />
+                  </ng-template>
+                </generic-icon-picker>
+              </div>
+            }
           </fieldset>
         }
 
@@ -708,6 +727,16 @@
                 <generic-button variant="primary" size="sm" (click)="openChallengeSelection()">
                   {{ 'entityEditor.challengePicker.pickChallenge' | t }}
                 </generic-button>
+                @if (canAuthorChallenge()) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="challengeAuthoring()"
+                    (click)="requestNewChallenge()"
+                  >
+                    {{ 'entityEditor.challengePicker.createNew' | t }}
+                  </generic-button>
+                }
               </div>
             }
           </section>
@@ -807,32 +836,19 @@
           [open]="isGroupOpen('timeLimit')"
           (openChange)="setGroupOpen('timeLimit', $event)"
         >
-          <div
-            disclosureActions
-            class="origin-toggle"
-            role="group"
-            [attr.aria-label]="'entityEditor.overrides.originLabel' | t"
-          >
-            <button
-              type="button"
-              genericButton
-              size="sm"
-              [variant]="isGroupOwn('timeLimit') ? 'primary' : 'ghost'"
-              [attr.aria-pressed]="isGroupOwn('timeLimit')"
-              (click)="setTimeLimitOrigin('own')"
-            >
-              {{ 'entityEditor.overrides.own' | t }}
-            </button>
-            <button
-              type="button"
-              genericButton
-              size="sm"
-              [variant]="isGroupOwn('timeLimit') ? 'ghost' : 'secondary'"
-              [attr.aria-pressed]="!isGroupOwn('timeLimit')"
-              (click)="setTimeLimitOrigin('inherit')"
-            >
-              {{ 'entityEditor.overrides.inherit' | t }}
-            </button>
+          <div disclosureActions>
+            <generic-tooltip [text]="'entityEditor.windowHint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.timeLimit' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
           </div>
           <div class="group-body">
             <div class="group-field">
@@ -840,10 +856,9 @@
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.timeLimit' | t"
-                [hint]="'entityEditor.minutesPerAttempt' | t"
                 [error]="timeLimitError()"
-                [disabled]="timeLimitOrigin() === 'inherit'"
                 [(value)]="timeLimitField"
+                (valueChange)="markOwn('timeLimit')"
               />
             </div>
             <div class="inherited-block">
@@ -863,6 +878,11 @@
                   {{ 'entityEditor.overrides.replacesHere' | t }}
                 </generic-badge>
               }
+              @if (isGroupOwn('timeLimit')) {
+                <generic-button variant="ghost" size="sm" (click)="resetGroup('timeLimit')">
+                  {{ 'entityEditor.overrides.reset' | t }}
+                </generic-button>
+              }
             </div>
           </div>
         </generic-disclosure>
@@ -874,35 +894,22 @@
           [open]="isGroupOpen('retries')"
           (openChange)="setGroupOpen('retries', $event)"
         >
-          <div
-            disclosureActions
-            class="origin-toggle"
-            role="group"
-            [attr.aria-label]="'entityEditor.overrides.originLabel' | t"
-          >
-            <button
-              type="button"
-              genericButton
-              size="sm"
-              [variant]="isGroupOwn('retries') ? 'primary' : 'ghost'"
-              [attr.aria-pressed]="isGroupOwn('retries')"
-              (click)="setRetriesOrigin('own')"
-            >
-              {{ 'entityEditor.overrides.own' | t }}
-            </button>
-            <button
-              type="button"
-              genericButton
-              size="sm"
-              [variant]="isGroupOwn('retries') ? 'ghost' : 'secondary'"
-              [attr.aria-pressed]="!isGroupOwn('retries')"
-              (click)="setRetriesOrigin('inherit')"
-            >
-              {{ 'entityEditor.overrides.inherit' | t }}
-            </button>
+          <div disclosureActions>
+            <generic-tooltip [text]="'entityEditor.windowHint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.retries' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
           </div>
-          <div class="group-body">
-            <div class="group-field window-grid">
+          <div class="group-stack">
+            <div class="window-grid">
               <generic-date-time-field
                 [label]="'entityEditor.availableFrom' | t"
                 [dateLabel]="'entityEditor.date' | t"
@@ -916,32 +923,41 @@
                 [error]="windowError()"
                 [(value)]="availableUntilField"
               />
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'entityEditor.allowedRetries' | t"
-                [error]="retriesError()"
-                [disabled]="retriesOrigin() === 'inherit'"
-                [(value)]="allowedRetriesField"
-              />
             </div>
-            <div class="inherited-block">
-              <span class="inherited-label">
-                {{ 'entityEditor.overrides.inheritedValue' | t }}
-              </span>
-              <span class="inherited-value">
-                {{
-                  (inherited().retries === null
-                    ? 'entityEditor.overrides.unlimitedRetries'
-                    : 'entityEditor.overrides.inheritedRetries'
-                  ) | t: { retries: inherited().retries ?? 0 }
-                }}
-              </span>
-              @if (isGroupOwn('retries')) {
-                <generic-badge tone="primary" appearance="soft" size="sm">
-                  {{ 'entityEditor.overrides.replacesHere' | t }}
-                </generic-badge>
-              }
+            <div class="group-body">
+              <div class="group-field">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.allowedRetries' | t"
+                  [error]="retriesError()"
+                  [(value)]="allowedRetriesField"
+                  (valueChange)="markOwn('retries')"
+                />
+              </div>
+              <div class="inherited-block">
+                <span class="inherited-label">
+                  {{ 'entityEditor.overrides.inheritedValue' | t }}
+                </span>
+                <span class="inherited-value">
+                  {{
+                    (inherited().retries === null
+                      ? 'entityEditor.overrides.inheritedNone'
+                      : 'entityEditor.overrides.inheritedRetries'
+                    ) | t: { retries: inherited().retries ?? 0 }
+                  }}
+                </span>
+                @if (isGroupOwn('retries')) {
+                  <generic-badge tone="primary" appearance="soft" size="sm">
+                    {{ 'entityEditor.overrides.replacesHere' | t }}
+                  </generic-badge>
+                }
+                @if (isGroupOwn('retries')) {
+                  <generic-button variant="ghost" size="sm" (click)="resetGroup('retries')">
+                    {{ 'entityEditor.overrides.reset' | t }}
+                  </generic-button>
+                }
+              </div>
             </div>
           </div>
         </generic-disclosure>
@@ -954,41 +970,28 @@
             [open]="isGroupOpen('difficulty')"
             (openChange)="setGroupOpen('difficulty', $event)"
           >
-            <div
-              disclosureActions
-              class="origin-toggle"
-              role="group"
-              [attr.aria-label]="'entityEditor.overrides.originLabel' | t"
-            >
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [variant]="isGroupOwn('difficulty') ? 'primary' : 'ghost'"
-                [attr.aria-pressed]="isGroupOwn('difficulty')"
-                (click)="setDifficultyOrigin('own')"
-              >
-                {{ 'entityEditor.overrides.own' | t }}
-              </button>
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [variant]="isGroupOwn('difficulty') ? 'ghost' : 'secondary'"
-                [attr.aria-pressed]="!isGroupOwn('difficulty')"
-                (click)="setDifficultyOrigin('inherit')"
-              >
-                {{ 'entityEditor.overrides.inherit' | t }}
-              </button>
+            <div disclosureActions>
+              <generic-tooltip [text]="'entityEditor.difficultyXp' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout'
+                      | t: { topic: ('entityEditor.groupHelp.difficulty' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
             </div>
             <div class="group-body">
               <div class="group-field">
                 <generic-select
                   [label]="'entityEditor.difficulty' | t"
                   [options]="difficultyOptions()"
-                  [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
-                  [disabled]="difficultyOrigin() === 'inherit'"
                   [(value)]="difficultyValue"
+                  (valueChange)="markOwn('difficulty')"
                 />
               </div>
               <div class="inherited-block">
@@ -1014,6 +1017,11 @@
                     {{ 'entityEditor.overrides.replacesHere' | t }}
                   </generic-badge>
                 }
+                @if (isGroupOwn('difficulty')) {
+                  <generic-button variant="ghost" size="sm" (click)="resetGroup('difficulty')">
+                    {{ 'entityEditor.overrides.reset' | t }}
+                  </generic-button>
+                }
               </div>
             </div>
           </generic-disclosure>
@@ -1026,9 +1034,22 @@
               [open]="isGroupOpen('lives')"
               (openChange)="setGroupOpen('lives', $event)"
             >
+              <div disclosureActions>
+                <generic-tooltip [text]="'entityEditor.livesHint' | t">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [iconOnly]="true"
+                    [ariaLabel]="
+                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.lives' | t) }
+                    "
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </generic-button>
+                </generic-tooltip>
+              </div>
               <div class="group-body single">
                 <div class="group-field">
-                  <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
                   <generic-segmented
                     [label]="'entityEditor.livesPolicy' | t"
                     [options]="livesOptions()"
@@ -1048,40 +1069,27 @@
               [open]="isGroupOpen('ai')"
               (openChange)="setGroupOpen('ai', $event)"
             >
-              <div
-                disclosureActions
-                class="origin-toggle"
-                role="group"
-                [attr.aria-label]="'entityEditor.overrides.originLabel' | t"
-              >
-                <button
-                  type="button"
-                  genericButton
-                  size="sm"
-                  [variant]="isGroupOwn('ai') ? 'primary' : 'ghost'"
-                  [attr.aria-pressed]="isGroupOwn('ai')"
-                  (click)="setAiOrigin('own')"
-                >
-                  {{ 'entityEditor.overrides.own' | t }}
-                </button>
-                <button
-                  type="button"
-                  genericButton
-                  size="sm"
-                  [variant]="isGroupOwn('ai') ? 'ghost' : 'secondary'"
-                  [attr.aria-pressed]="!isGroupOwn('ai')"
-                  (click)="setAiOrigin('inherit')"
-                >
-                  {{ 'entityEditor.overrides.inherit' | t }}
-                </button>
+              <div disclosureActions>
+                <generic-tooltip [text]="usesAiHint()">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [iconOnly]="true"
+                    [ariaLabel]="
+                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.ai' | t) }
+                    "
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </generic-button>
+                </generic-tooltip>
               </div>
               <div class="group-body single">
                 <div class="group-field">
                   <generic-switch
                     [label]="'entityEditor.usesAi' | t"
-                    [hint]="usesAiHint()"
                     [disabled]="!aiAllowed()"
                     [(checked)]="usesAi"
+                    (checkedChange)="markOwn('ai')"
                   />
                   @if (usesAi()) {
                     <div
@@ -1099,6 +1107,13 @@
                       }
                     </div>
                   }
+                  @if (isGroupOwn('ai')) {
+                    <div class="group-reset">
+                      <generic-button variant="ghost" size="sm" (click)="resetGroup('ai')">
+                        {{ 'entityEditor.overrides.reset' | t }}
+                      </generic-button>
+                    </div>
+                  }
                 </div>
               </div>
             </generic-disclosure>
@@ -1111,10 +1126,30 @@
             [open]="isGroupOpen('items')"
             (openChange)="setGroupOpen('items', $event)"
           >
+            <div disclosureActions>
+              <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.items' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
+            </div>
             <div class="group-body single">
               <div class="group-field">
-                <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
                 <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
+                @if (isGroupOwn('items')) {
+                  <div class="group-reset">
+                    <generic-button variant="ghost" size="sm" (click)="resetGroup('items')">
+                      {{ 'entityEditor.overrides.reset' | t }}
+                    </generic-button>
+                  </div>
+                }
               </div>
             </div>
           </generic-disclosure>
@@ -1134,7 +1169,7 @@
               [disabled]="ownGroups().length === 0"
               (click)="inheritEverything()"
             >
-              {{ 'entityEditor.overrides.inheritAll' | t }}
+              {{ 'entityEditor.overrides.resetAll' | t }}
             </generic-button>
           </div>
         }

@@ -231,6 +231,7 @@
       [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [challengeDefaults]="challengeDefaultsFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"

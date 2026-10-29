@@ -1936,7 +1936,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(component.aiAllowed()).toBe(false);
     expect(component.usesAi()).toBe(false);
     expect(saved().usesAi).toBe(false);
-    expect(text()).toContain(es.entityEditor.usesAiDisabledHint);
+    // The explanation lives in the group tooltip now, not as a hint under the switch.
+    expect(component.usesAiHint()).toBe(es.entityEditor.usesAiDisabledHint);
   });
 
   it('saves the AI of the node when the course allows it', async () => {
@@ -2504,6 +2505,9 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
 
   it('draws the kit picker with one choice per icon', async () => {
     await open();
+    // The catalogue stays folded under the compact row until the teacher asks for it.
+    component.iconsOpen.set(true);
+    fixture.detectChanges();
     const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-icon-picker');
 
     expect(picker).not.toBeNull();

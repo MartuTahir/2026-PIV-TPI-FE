@@ -20644,7 +20644,7 @@
       "ownCountNone": "Todos los valores los define el desafío.",
       "inheritAll": "Volver a heredar todo",
       "inheritedValue": "Valor heredado del desafío",
-      "inheritedNone": "El desafío no define este valor: lo decide el Motor.",
+      "inheritedNone": "Sin valor en el desafío",
       "noTimeLimit": "Sin límite de tiempo",
       "inheritedMinutes": "{{ minutes }} min · lo define el desafío",
       "ownMinutes": "{{ minutes }} min · solo este nodo",
@@ -20667,7 +20667,9 @@
         "ai": "Inteligencia artificial",
         "items": "Ítems permitidos en el desafío"
       },
-      "replacesHere": "Se sustituye solo en este nodo"
+      "replacesHere": "Se sustituye solo en este nodo",
+      "reset": "Restablecer",
+      "resetAll": "Restablecer todo"
     },
     "ai": {
       "rolesLabel": "Asistentes que puede usar el nodo",
@@ -20891,7 +20893,7 @@
     "tabs": {
       "identity": "Información",
       "availability": "Configuración",
-      "rules": "Reglas",
+      "rules": "Prerrequisitos",
       "appearance": "Apariencia"
     },
     "availableFrom": "Disponible desde",
@@ -20970,7 +20972,16 @@
       "change": "Cambiar"
     },
     "titleNode": "Título del nodo",
-    "descriptionNodeOptional": "Descripción del nodo (opcional)"
+    "descriptionNodeOptional": "Descripción del nodo (opcional)",
+    "changeIcon": "Cambiar icono",
+    "groupHelp": {
+      "timeLimit": "Cuánto tiempo tiene el alumno para cada intento. Vacío = sin límite.",
+      "retries": "Ventana en la que el nodo está abierto y cuántos intentos permite. Vacío = sin límite.",
+      "difficulty": "Dificultad del desafío y el XP que otorga.",
+      "lives": "Consume una vida por intento, o las recupera.",
+      "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
+      "items": "Ítems del mercado que el alumno puede usar en este desafío."
+    }
   },
   "courseEditor": {
     "backToCourse": "Volver al curso",

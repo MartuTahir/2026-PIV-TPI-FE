@@ -2065,6 +2065,56 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.aiRoles().includes(role);
   }
 
+  /**
+   * Editing a field is what makes a group the node's own: there is no toggle to flip first, so
+   * typing or picking a value moves it out of «inherited» on its own.
+   */
+  markOwn(group: OverrideGroup): void {
+    switch (group) {
+      case 'timeLimit':
+        this.timeLimitOrigin.set('own');
+        break;
+      case 'retries':
+        this.retriesOrigin.set('own');
+        break;
+      case 'difficulty':
+        this.difficultyOrigin.set('own');
+        break;
+      case 'ai':
+        this.aiOrigin.set('own');
+        break;
+      case 'items':
+      case 'lives':
+        break;
+    }
+  }
+
+  /** Gives one group back to the challenge; the group keeps working for the rest. */
+  resetGroup(group: OverrideGroup): void {
+    switch (group) {
+      case 'timeLimit':
+        this.setTimeLimitOrigin('inherit');
+        break;
+      case 'retries':
+        this.setRetriesOrigin('inherit');
+        break;
+      case 'difficulty':
+        this.setDifficultyOrigin('inherit');
+        break;
+      case 'ai':
+        this.setAiOrigin('inherit');
+        break;
+      case 'items':
+        this.itemEffects.set([...ITEM_EFFECTS]);
+        break;
+      case 'lives':
+        break;
+    }
+  }
+
+  /** Whether the icon catalogue is unfolded under the compact icon row. */
+  readonly iconsOpen = signal(false);
+
   /** Gives every overridable group back to the challenge, in one action. */
   inheritEverything(): void {
     this.setTimeLimitOrigin('inherit');
