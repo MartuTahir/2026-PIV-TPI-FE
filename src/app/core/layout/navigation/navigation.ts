@@ -184,11 +184,6 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
 /** Everything the Backoffice offers, for a role that may open it all. */
 const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
 
-/** The manager also reaches the ranking, to follow every course it manages, beside the courses. */
-function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
-  return { ...navigation, secondary: [...navigation.secondary, ranking] };
-}
-
 /**
  * Shell navigation per global role, following the redesign mock: the primary items are
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
@@ -208,7 +203,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [dashboard, courses, ranking, marketplace],
     secondary: [],
   },
-  GESTOR: withManagerRanking(ADMIN_NAVIGATION),
+  GESTOR: ADMIN_NAVIGATION,
   ADMIN: ADMIN_NAVIGATION,
 };
 
@@ -218,10 +213,9 @@ export function navigationForRole(
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
   if (role === 'ADMIN' || role === 'GESTOR') {
-    const navigation = can('openBackoffice')
+    return can('openBackoffice')
       ? backofficeNavigation(can)
       : { primary: [dashboard, courses], secondary: [] };
-    return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
   }
   const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
   const base = NAVIGATION_BY_ROLE[role];
@@ -236,14 +230,13 @@ export function primaryRole(roles: readonly Role[]): Role {
   return ROLE_PRECEDENCE.find(role => roles.includes(role)) ?? 'STUDENT';
 }
 
-/**
- * The navigation the shell shows for a session, for its most privileged role. It is the same menu
- * the rail builds with {@link navigationForRole}, so the breadcrumb never names a section the rail
- * hides (an ADMIN or GESTOR without `openBackoffice` gets only the home and the courses).
- */
+/** The navigation the shell shows for a session: the Backoffice roles get the groups they may open. */
 export function navigationFor(
   roles: readonly Role[],
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
-  return navigationForRole(primaryRole(roles), can);
+  const role = primaryRole(roles);
+  return role === 'ADMIN' || role === 'GESTOR'
+    ? backofficeNavigation(can)
+    : NAVIGATION_BY_ROLE[role];
 }

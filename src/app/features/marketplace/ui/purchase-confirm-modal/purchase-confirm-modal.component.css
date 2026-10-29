@@ -1,3 +1,45 @@
+.coin-rain {
+  position: fixed;
+  z-index: calc(var(--z-modal, 1000) + 1);
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 600px;
+}
+
+.falling-coin {
+  position: absolute;
+  top: -3rem;
+  animation: coin-fall 1.25s linear var(--coin-delay) both;
+}
+
+.falling-coin generic-item-icon {
+  display: block;
+  animation: coin-turn 0.65s linear var(--coin-delay) 3;
+}
+
+@keyframes coin-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-20deg);
+  }
+
+  to {
+    transform: translate3d(var(--coin-drift), calc(100dvh + 6rem), 0) rotate(150deg);
+  }
+}
+
+@keyframes coin-turn {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-rain {
+    display: none;
+  }
+}
+
 .detail {
   display: grid;
   gap: var(--space-3);
