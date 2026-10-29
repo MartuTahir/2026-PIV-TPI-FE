@@ -97,7 +97,7 @@
           @for (participant of participants(); track participant.id) {
             <tr
               class="participant-row"
-              [class.editing-row]="activeEditId() === participant.id"
+              [class.editing-row]="isRowEditing(participant)"
               [class.inactive-row]="isInactive(participant)"
               [class.selected-row]="isSelected(participant.id)"
             >
@@ -140,7 +140,7 @@
                 </generic-tooltip>
               </td>
               <td class="role-cell">
-                @if (activeEditId() === participant.id && !isInactive(participant)) {
+                @if (isRowEditing(participant)) {
                   <div class="inline-dropdown-container">
                     <button
                       type="button"
@@ -208,7 +208,7 @@
               </td>
               <td class="group-cell">
                 @if (isStudent(participant)) {
-                  @if (activeEditId() === participant.id && !isInactive(participant)) {
+                  @if (isRowEditing(participant)) {
                     <div class="inline-dropdown-container">
                       <button
                         type="button"
@@ -302,7 +302,7 @@
                     [name]="getDisplayName(participant)"
                     [canEdit]="canEdit()"
                     [canViewProgress]="canViewProgress(participant)"
-                    [editing]="activeEditId() === participant.id"
+                    [editing]="isRowEditing(participant)"
                     [inactive]="isInactive(participant)"
                     [canWithdraw]="canManage(participant)"
                     (viewProgress)="viewProgress.emit(participant)"

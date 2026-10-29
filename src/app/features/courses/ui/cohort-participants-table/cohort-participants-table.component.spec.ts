@@ -223,6 +223,19 @@ describe('CohortParticipantsTableComponent', () => {
     expect(groupTriggerStudent).not.toBeNull();
   });
 
+  it('automatically enables edit mode for selected rows', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.componentRef.setInput('selectedIds', [mockParticipants[1].id]);
+    fixture.detectChanges();
+
+    expect(component.isRowEditing(mockParticipants[1])).toBe(true);
+    expect(component.isRowEditing(mockParticipants[0])).toBe(false);
+
+    const rows = element.querySelectorAll<HTMLTableRowElement>('.participant-row');
+    expect(rows[1].classList.contains('editing-row')).toBe(true);
+    expect(rows[0].classList.contains('editing-row')).toBe(false);
+  });
+
   it('opens role dropdown upon clicking role and emits changeRole when selecting an option', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);

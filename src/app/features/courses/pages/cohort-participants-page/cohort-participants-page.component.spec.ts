@@ -1109,6 +1109,21 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Removido de Grupo Alpha');
   });
 
+  it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
+    const participants = component.combinedParticipants();
+    component.selectedParticipantIds.set([participants[0].id, participants[1].id]);
+
+    const group = cohortGroupsService.groupsData()[1];
+    component.onToggleParticipantGroup({
+      participant: participants[0],
+      group,
+      selected: true,
+    });
+
+    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+    expect(participantsService.reloaded).toBe(true);
+  });
+
   describe('Status filtering and deactivation flows', () => {
     it('filters participants by status (ACTIVE / INACTIVE)', () => {
       // Mock participants: 1 validated (active), 1 active

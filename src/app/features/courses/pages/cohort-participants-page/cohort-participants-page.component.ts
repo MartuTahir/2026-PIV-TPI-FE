@@ -125,6 +125,13 @@ function safeResourceContent<T>(
  * last connection sorting, pagination, and role/group assignment modal workflows.
  * Consumes exclusively the official participants endpoint (GET /participants).
  */
+interface BulkMutationResult {
+  id: string;
+  userKey?: string;
+  success: boolean;
+  error?: unknown;
+}
+
 @Component({
   selector: 'app-cohort-participants-page',
   standalone: true,
@@ -1006,15 +1013,25 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
+    const isBulk =
+      this.selectedParticipantIds().includes(participant.id) &&
+      this.selectedParticipantIds().length > 1;
+    const all = this.combinedParticipants();
+    const targets: CohortParticipant[] = isBulk
+      ? all.filter(
+          p => this.selectedParticipantIds().includes(p.id) && !isParticipantInactive(p.status),
+        )
+      : [participant];
+
     this.actionError.set('');
-    const targetKey = participant.id;
-    const userKey = participant.userId;
 
     this.localRoleOverrides.update(map => {
       const next = new Map(map);
-      next.set(targetKey, newRole);
-      if (userKey) {
-        next.set(userKey, newRole);
+      for (const t of targets) {
+        next.set(t.id, newRole);
+        if (t.userId) {
+          next.set(t.userId, newRole);
+        }
       }
       return next;
     });
@@ -1022,41 +1039,50 @@ export class CohortParticipantsPageComponent {
     if (newRole !== 'STUDENT') {
       this.localGroupOverrides.update(map => {
         const next = new Map(map);
-        next.delete(targetKey);
-        if (userKey) {
-          next.delete(userKey);
+        for (const t of targets) {
+          next.delete(t.id);
+          if (t.userId) {
+            next.delete(t.userId);
+          }
         }
         return next;
       });
     }
 
-    this.participantsService
-      .changeParticipantRole(cohortId, participant.id, { newRole })
-      .subscribe({
-        next: () => {
-          this.participantsResource.reload();
-          this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
-            tone: 'green',
-          });
-        },
-        error: (err: unknown) => {
+    const requests: Observable<BulkMutationResult>[] = targets.map(t =>
+      this.participantsService.changeParticipantRole(cohortId, t.id, { newRole }).pipe(
+        map((): BulkMutationResult => ({ id: t.id, userKey: t.userId, success: true })),
+        catchError((err: unknown) =>
+          of<BulkMutationResult>({ id: t.id, userKey: t.userId, success: false, error: err }),
+        ),
+      ),
+    );
+
+    forkJoin(requests).subscribe({
+      next: (results: BulkMutationResult[]) => {
+        const failed = results.filter(r => !r.success);
+        if (failed.length > 0) {
           this.localRoleOverrides.update(map => {
             const next = new Map(map);
-            next.delete(targetKey);
-            if (userKey) {
-              next.delete(userKey);
+            for (const f of failed) {
+              next.delete(f.id);
+              if (f.userKey) {
+                next.delete(f.userKey);
+              }
             }
             return next;
           });
-          // One toast only: the request skips the global toast and the page callout stays empty.
-          const message = userErrorMessage(
-            err,
-            this.i18n,
-            this.i18n.t('courses.participants.errors.role'),
-          );
-          this.toast.show(message, { tone: 'red' });
-        },
-      });
+        }
+        this.participantsResource.reload();
+        if (failed.length === 0) {
+          this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
+            tone: 'green',
+          });
+        } else {
+          this.toast.show(this.i18n.t('courses.participants.errors.role'), { tone: 'red' });
+        }
+      },
+    });
   }
 
   onToggleParticipantGroup(event: {
@@ -1070,53 +1096,78 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
+    const isBulk =
+      this.selectedParticipantIds().includes(participant.id) &&
+      this.selectedParticipantIds().length > 1;
+    const all = this.combinedParticipants();
+    const targets: CohortParticipant[] = isBulk
+      ? all.filter(
+          p =>
+            this.selectedParticipantIds().includes(p.id) &&
+            p.role === 'STUDENT' &&
+            !isParticipantInactive(p.status),
+        )
+      : [participant];
+
     this.actionError.set('');
-    const targetKey = participant.id;
-    const userKey = participant.userId;
 
-    // Current groups list
-    const currentGroups = participant.groups ?? [];
-    const nextGroups = selected
-      ? [...currentGroups.filter(g => g.id !== group.id), group]
-      : currentGroups.filter(g => g.id !== group.id);
+    const previousGroupsMap = new Map<string, CohortGroup[]>();
+    for (const t of targets) {
+      previousGroupsMap.set(t.id, t.groups ?? []);
+    }
 
-    // Optimistic local override
     this.localGroupOverrides.update(map => {
       const next = new Map(map);
-      next.set(targetKey, nextGroups);
-      if (userKey) {
-        next.set(userKey, nextGroups);
+      for (const t of targets) {
+        const currentGroups = t.groups ?? [];
+        const nextGroups = selected
+          ? [...currentGroups.filter(g => g.id !== group.id), group]
+          : currentGroups.filter(g => g.id !== group.id);
+        next.set(t.id, nextGroups);
+        if (t.userId) {
+          next.set(t.userId, nextGroups);
+        }
       }
       return next;
     });
 
-    const mutation$ = selected
-      ? this.cohortGroupsService.addStudentToGroup(cohortId, participant.id, group.id)
-      : this.cohortGroupsService.removeStudentFromGroup(cohortId, participant.id, group.id);
+    const requests: Observable<BulkMutationResult>[] = targets.map(t =>
+      (selected
+        ? this.cohortGroupsService.addStudentToGroup(cohortId, t.id, group.id)
+        : this.cohortGroupsService.removeStudentFromGroup(cohortId, t.id, group.id)
+      ).pipe(
+        map((): BulkMutationResult => ({ id: t.id, userKey: t.userId, success: true })),
+        catchError((err: unknown) =>
+          of<BulkMutationResult>({ id: t.id, userKey: t.userId, success: false, error: err }),
+        ),
+      ),
+    );
 
-    mutation$.subscribe({
-      next: () => {
+    forkJoin(requests).subscribe({
+      next: (results: BulkMutationResult[]) => {
+        const failed = results.filter(r => !r.success);
+        if (failed.length > 0) {
+          this.localGroupOverrides.update(map => {
+            const next = new Map(map);
+            for (const f of failed) {
+              const prev = previousGroupsMap.get(f.id) ?? [];
+              next.set(f.id, prev);
+              if (f.userKey) {
+                next.set(f.userKey, prev);
+              }
+            }
+            return next;
+          });
+        }
         this.participantsResource.reload();
-        const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
-        this.toast.show(actionLabel, { tone: 'green' });
-      },
-      error: (err: unknown) => {
-        // Revert optimistic override
-        this.localGroupOverrides.update(map => {
-          const next = new Map(map);
-          next.set(targetKey, currentGroups);
-          if (userKey) {
-            next.set(userKey, currentGroups);
-          }
-          return next;
-        });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.group'),
-        );
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
+        if (failed.length === 0) {
+          const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
+          this.toast.show(actionLabel, { tone: 'green' });
+        } else {
+          const message = this.i18n.t('courses.participants.errors.group');
+          this.actionError.set(message);
+          this.toast.show(message, { tone: 'danger' });
+        }
       },
     });
   }

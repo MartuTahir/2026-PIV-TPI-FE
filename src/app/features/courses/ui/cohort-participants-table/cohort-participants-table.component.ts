@@ -266,6 +266,16 @@ export class CohortParticipantsTableComponent {
     return this.i18n.has(label) ? this.i18n.t(label) : label;
   }
 
+  isRowEditing(participant: CohortParticipant): boolean {
+    if (this.isInactive(participant)) {
+      return false;
+    }
+    if (this.selectedIds().includes(participant.id)) {
+      return true;
+    }
+    return this.activeEditId() === participant.id;
+  }
+
   isInactive(participant: CohortParticipant): boolean {
     return isParticipantInactive(participant.status);
   }
