@@ -1,5 +1,5 @@
 import type { HttpResourceRef } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ChallengeResponse } from '../../types/challenge-response';
@@ -33,6 +33,17 @@ export class IntegrityReviewService {
     const challengeId = this.challengeId().trim();
     if (challengeId) params.set('challenge_id', challengeId);
     return `${INTEGRITY_REVIEW_PATH}?${params.toString()}`;
+  });
+
+  /**
+   * Resolving the last attempt of the last page leaves that page empty while others still hold
+   * pending ones: going back to the last page that exists keeps the queue reviewable.
+   */
+  private readonly keepPageInRange = effect(() => {
+    const result = this.list.value();
+    if (!result || result.items.length > 0 || result.total === 0) return;
+    const lastPage = Math.max(0, Math.ceil(result.total / this.size()) - 1);
+    if (this.page() > lastPage) this.page.set(lastPage);
   });
 
   readonly challenges = this.http.resource<ChallengeResponse>(

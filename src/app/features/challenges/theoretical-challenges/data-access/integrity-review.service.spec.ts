@@ -71,6 +71,31 @@ describe('IntegrityReviewService', () => {
     expect(service.list.value()?.items[0]?.challengeId).toBe('challenge-1');
   });
 
+  it('goes back to the last page that exists when a resolution empties the current one', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges();
+    await settled();
+
+    service.size.set(6);
+    service.page.set(1);
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=1&size=6&status=OPEN`)
+      .flush({ items: [], page: 1, size: 6, total: 6 });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(service.page()).toBe(0);
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=6&status=OPEN`)
+      .flush({ items: [], page: 0, size: 6, total: 0 });
+    await settled();
+  });
+
   it('names each challenge with the title of the professor own theoretical challenges', async () => {
     TestBed.tick();
     http
