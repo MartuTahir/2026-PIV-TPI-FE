@@ -9,7 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from './admin-course-catalog.service';
-import { CourseLookupService, courseCohortEndpoint } from './course-lookup.service';
+import { CourseLookupService, courseCohortEndpoint, isCohortId } from './course-lookup.service';
 
 const COURSE_ID = '0776184b-80eb-4727-b626-ad50de2c057b';
 const OTHER_ID = 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9';
@@ -188,6 +188,14 @@ describe('CourseLookupService', () => {
     controller.expectNone(wireUrl('all'));
   });
 
+  it('does not ask T02 for a course code, which is not a cohort id', () => {
+    service.request(['TUP-BO-FIX-2026', COURSE_ID]);
+
+    controller.expectNone(wireUrl('TUP-BO-FIX-2026'));
+    controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: 'Programación IV' });
+    expect(service.label('TUP-BO-FIX-2026')).toBe(UNNAMED);
+  });
+
   it('skips blank ids, spaces included', () => {
     service.request(['', '   ']);
 
@@ -203,5 +211,13 @@ describe('CourseLookupService', () => {
 
     expect(service.label(`  ${COURSE_ID}  `)).toBe('Programación IV');
     expect(service.label(COURSE_ID)).toBe('Programación IV');
+  });
+});
+
+describe('isCohortId', () => {
+  it('accepts a UUID in either case and rejects a course code', () => {
+    expect(isCohortId(COURSE_ID)).toBe(true);
+    expect(isCohortId(COURSE_ID.toUpperCase())).toBe(true);
+    expect(isCohortId('TUP-BO-FIX-2026')).toBe(false);
   });
 });

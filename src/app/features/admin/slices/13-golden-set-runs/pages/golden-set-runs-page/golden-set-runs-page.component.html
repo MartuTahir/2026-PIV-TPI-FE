@@ -4,9 +4,13 @@
       <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
       <app-help-hint [topic]="help.calibrationRuns" />
     </div>
-    <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
-      {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
-    </generic-button>
+    @if (canStart()) {
+      <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
+        {{
+          (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t
+        }}
+      </generic-button>
+    }
   </header>
 
   @if (calloutMessage(); as message) {

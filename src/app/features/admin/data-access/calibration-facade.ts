@@ -1,5 +1,6 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
+import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../core/models/problem-details.model';
 
@@ -67,16 +68,15 @@ const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
 
 /**
  * Whether the profile query failed only because there is no profile yet: llm-service
- * answers 409 for it, and the page shows it as an empty state, not as a failure.
+ * answers 409 (`LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED`) for it, and the page shows it
+ * as an empty state, not as a failure. The answer is a problem body, so it arrives as the
+ * ApiError of the auth interceptor, not as the raw response.
  *
  * @param error the error of the profile query.
  * @returns true when it is the "no profile configured" answer.
  */
 export function isMissingProfile(error: unknown): boolean {
-  return (
-    (error instanceof ApiError && error.problem.status === STATUS_NO_PROFILE) ||
-    (error instanceof HttpErrorResponse && error.status === STATUS_NO_PROFILE)
-  );
+  return httpStatusOf(error) === STATUS_NO_PROFILE;
 }
 
 /** What to tell the ADMIN when a call of the golden set facade fails. */

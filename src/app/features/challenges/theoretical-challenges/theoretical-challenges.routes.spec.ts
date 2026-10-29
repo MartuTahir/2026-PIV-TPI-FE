@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
+  CanMatchFn,
+  PartialMatchRouteSnapshot,
   Route,
   convertToParamMap,
   provideRouter,
@@ -9,14 +11,14 @@ import {
   UrlTree,
 } from '@angular/router';
 
-import { AuthService } from '../../../core/auth/auth.service';
 import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { UserCapabilitiesService } from '../../../core/services/user-capabilities.service';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
-import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+import { THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */
 const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
@@ -35,6 +37,32 @@ const EXPECTED_TITLES: Record<string, string> = {
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
   'recalculation-conflicts': 'Conflictos de recálculo',
+};
+
+/**
+ * What each mounted screen asks: the role of the pack that holds it by default and the catalogue code
+ * the backend checks on the endpoints the screen calls (`registry/generated/permissions.json`).
+ */
+const ACCESS: Record<string, { role: Role; code: string }> = {
+  generator: { role: 'PROFESSOR', code: 'theoretical-challenge.item.write' },
+  'generator/:cohortId/requests/:requestId': {
+    role: 'PROFESSOR',
+    code: 'theoretical-challenge.item.write',
+  },
+  quizzes: { role: 'PROFESSOR', code: 'theoretical-challenge.content.write' },
+  'quizzes/:contentId/preview': { role: 'PROFESSOR', code: 'theoretical-challenge.content.write' },
+  'authoring/:challengeId': { role: 'PROFESSOR', code: 'theoretical-challenge.content.write' },
+  'attempts/:attemptId': { role: 'STUDENT', code: 'theoretical-challenge.attempt.write' },
+  'attempts/:attemptId/review': { role: 'STUDENT', code: 'theoretical-challenge.attempt.read' },
+  'teacher/attempts/:attemptId': {
+    role: 'PROFESSOR',
+    code: 'theoretical-challenge.correction.write',
+  },
+  corrections: { role: 'PROFESSOR', code: 'theoretical-challenge.correction.write' },
+  ':challengeId/rectify': { role: 'PROFESSOR', code: 'theoretical-challenge.correction.write' },
+  'recalculation-conflicts': { role: 'PROFESSOR', code: 'theoretical-challenge.correction.write' },
+  integrity: { role: 'PROFESSOR', code: 'theoretical-challenge.integrity.read' },
+  'integrity/:evaluationId': { role: 'PROFESSOR', code: 'theoretical-challenge.integrity.read' },
 };
 
 /** Every route, whichever group it sits in. */
@@ -60,56 +88,84 @@ const crumbOf = (group: Route, route: ActivatedRouteSnapshot): string => {
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
+  const organizationId = signal<string | null>('org-1');
+  const state = signal<'loading' | 'ready' | 'error'>('error');
+  const codes = signal<readonly string[]>([]);
   const tokenStore = {
+    isAuthenticated: (): boolean => true,
+    organizationId: (): string | null => organizationId(),
     hasAnyRole: (allowed: Role[]): boolean => {
       const current = role();
       return current !== undefined && allowed.includes(current);
     },
   };
+  const capabilities = {
+    state: (): 'loading' | 'ready' | 'error' => state(),
+    has: (code: string): boolean => codes().includes(code),
+  };
 
   beforeEach(() => {
     role.set(undefined);
+    organizationId.set('org-1');
+    state.set('error');
+    codes.set([]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: TokenStoreService, useValue: tokenStore },
-        // AuthService keeps the legacy role names; the guard must not read them.
-        { provide: AuthService, useValue: { roles: signal('teacher') } },
+        { provide: UserCapabilitiesService, useValue: capabilities },
       ],
     });
   });
 
-  for (const required of ['PROFESSOR', 'STUDENT'] as const) {
-    it(`allows the ${required} role`, () => {
-      role.set(required);
-      expect(TestBed.runInInjectionContext(() => localRoleGuard(required)())).toBe(true);
-    });
-
-    for (const actual of [
-      undefined,
-      'ADMIN',
-      required === 'PROFESSOR' ? 'STUDENT' : 'PROFESSOR',
-    ] as const) {
-      it(`denies ${actual ?? 'missing role'} when ${required} is required`, () => {
-        role.set(actual);
-        const result = TestBed.runInInjectionContext(() => localRoleGuard(required)());
-        expect(result instanceof UrlTree).toBe(true);
-        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
-      });
-    }
-  }
+  /** Runs the route guard the way the router does and says whether the screen is offered. */
+  const matches = (route: Route): boolean | UrlTree =>
+    TestBed.runInInjectionContext(() =>
+      (route.canMatch![0] as CanMatchFn)(route, [], {} as PartialMatchRouteSnapshot),
+    ) as boolean | UrlTree;
 
   for (const route of ROUTES.filter(route => route.loadComponent)) {
-    it(`protects the mounted ${route.path} route`, () => {
-      const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
-      // HU123: the review of a request also checks the course, after the role.
-      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
-      const guard = route.canActivate![0] as () => true | UrlTree;
-      role.set(required);
-      expect(TestBed.runInInjectionContext(guard)).toBe(true);
-      role.set(required === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
-      expect(TestBed.runInInjectionContext(guard) instanceof UrlTree).toBe(true);
+    it(`HU112 - ${route.path}: guarded by one capability, not by a role read in the guard`, () => {
+      expect(ACCESS[route.path!]).toBeDefined();
+      expect(route.canMatch?.length).toBe(1);
+      // HU123: the review of a request also checks the course, after the capability.
+      expect(route.canActivate?.length ?? 0).toBe(route.path === DRAFT_REVIEW_PATH ? 1 : 0);
+    });
+
+    it(`HU112 - ${route.path}: with the snapshot ready, the catalogue code decides`, () => {
+      const { role: pack, code } = ACCESS[route.path!];
+      role.set(pack);
+      state.set('ready');
+
+      codes.set([code]);
+      expect(matches(route)).toBe(true);
+
+      codes.set([]);
+      const denied = matches(route);
+      expect(denied instanceof UrlTree).toBe(true);
+      expect(TestBed.inject(Router).serializeUrl(denied as UrlTree)).toBe('/dashboard');
+    });
+
+    it(`HU112 - ${route.path}: without a snapshot, the role of the pack keeps the access`, () => {
+      const { role: pack } = ACCESS[route.path!];
+      state.set('error');
+
+      role.set(pack);
+      expect(matches(route)).toBe(true);
+
+      role.set(pack === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
+      expect(matches(route) instanceof UrlTree).toBe(true);
+    });
+
+    it(`HU112 - ${route.path}: an account without organization is not offered the screen`, () => {
+      const { role: pack, code } = ACCESS[route.path!];
+      role.set(pack);
+      state.set('ready');
+      codes.set([code]);
+      organizationId.set(null);
+
+      expect(matches(route) instanceof UrlTree).toBe(true);
     });
 
     it(`resolves the ${route.path} route title to its translated heading`, () => {
@@ -122,7 +178,9 @@ describe('theoretical challenge authorization', () => {
 
   it('never puts a guard on a redirect, which the router rejects for the whole slice (NG04014)', () => {
     const guardedRedirects = ROUTES.filter(
-      route => route.redirectTo !== undefined && route.canActivate !== undefined,
+      route =>
+        route.redirectTo !== undefined &&
+        (route.canActivate !== undefined || route.canMatch !== undefined),
     ).map(route => route.path);
 
     expect(guardedRedirects).toEqual([]);
@@ -137,7 +195,7 @@ describe('theoretical challenge authorization', () => {
   it('lets into the review of a request only a professor of its course (HU123)', () => {
     const review = ROUTES.find(route => route.path === DRAFT_REVIEW_PATH);
 
-    expect(review?.canActivate?.[1]).toBe(cohortProfessorGuard);
+    expect(review?.canActivate?.[0]).toBe(cohortProfessorGuard);
   });
 
   it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {
@@ -147,12 +205,12 @@ describe('theoretical challenge authorization', () => {
     expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
-  it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
+  it('keeps the shortcut to a new quiz behind the capability guard of the authoring route', () => {
     const shortcut = ROUTES.find(route => route.path === 'quizzes/new');
     const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
-    expect(authoring?.canActivate?.length).toBe(1);
+    expect(authoring?.canMatch?.length).toBe(1);
   });
 
   it('sends the crumb of each group to a screen the group contains', () => {

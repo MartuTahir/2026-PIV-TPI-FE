@@ -1,21 +1,37 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { API } from '../config/api.config';
 import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
 import { isLoginChallenge, MeResponse } from '../models/auth.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService (users-service wire contract)', () => {
   let service: AuthService;
   let http: HttpTestingController;
+  let router: { url: string };
 
   beforeEach(() => {
+    router = { url: '/' };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        { provide: Router, useValue: router },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -24,20 +40,125 @@ describe('AuthService (users-service wire contract)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    history.replaceState({}, '', '/');
+  });
 
-  it('sends the login credentials and reads challenge_id as camelCase', () => {
+  it('uses the platform contract from root login before router navigation', () => {
+    history.replaceState({}, '', '/login');
+    router.url = '/';
     let challengeId: string | undefined;
     service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe(value => {
       if (isLoginChallenge(value)) challengeId = value.challengeId;
     });
 
-    const req = http.expectOne('/api/users/public/auth/login');
+    const req = http.expectOne(API.platformLogin);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar', password: 'secret' });
     req.flush({ challenge_id: 'ch-1', message: 'Enter the code', remember_device_allowed: true });
 
     expect(challengeId).toBe('ch-1');
+  });
+
+  it('sends the organization slug with an organization-scoped login', () => {
+    router.url = '/o/tup/login';
+    service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe();
+
+    const req = http.expectOne(API.login);
+    expect(req.request.body).toEqual({
+      email: 'ana@utn.edu.ar',
+      password: 'secret',
+      organization_slug: 'tup',
+    });
+    req.flush({ challenge_id: 'ch-1', message: 'Enter the code' });
+  });
+
+  it('uses the platform login endpoint without adding an organization slug', () => {
+    router.url = '/platform/login';
+    service.login({ email: 'admin@example.com', password: 'secret' }).subscribe();
+
+    const req = http.expectOne(API.platformLogin);
+    expect(req.request.body).toEqual({ email: 'admin@example.com', password: 'secret' });
+    req.flush({ challenge_id: 'platform-challenge', message: 'Enter the code' });
+  });
+
+  it('uses the platform verification endpoint and retains trusted-device choices', () => {
+    router.url = '/platform/verify-code';
+    service
+      .verify2fa({ challengeId: 'platform-challenge', code: '123456', rememberDevice: true })
+      .subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformVerify2fa);
+    expect(req.request.body).toEqual({
+      challenge_id: 'platform-challenge',
+      code: '123456',
+      remember_device: true,
+    });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('sends organization verification to the organization named by the route', () => {
+    router.url = '/o/tup/verify-code';
+    service.verify2fa({ challengeId: 'organization-challenge', code: '123456' }).subscribe({
+      error: () => undefined,
+    });
+
+    const req = http.expectOne(API.verify2fa);
+    expect(req.request.body).toEqual({
+      challenge_id: 'organization-challenge',
+      code: '123456',
+      organization_slug: 'tup',
+    });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('sends startup refresh to the organization in the initial URL before router startup', () => {
+    history.replaceState({}, '', '/o/tup/dashboard?source=welcome');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.refresh);
+    expect(req.request.body).toEqual({ organization_slug: 'tup' });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('uses the platform refresh for the root login before router startup', () => {
+    history.replaceState({}, '', '/login');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformRefresh);
+    expect(req.request.body).toEqual({});
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('keeps platform refresh when the return URL points to an organization', () => {
+    history.replaceState({}, '', '/platform/login?returnUrl=%2Fo%2Ftup%2Fdashboard');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformRefresh);
+    expect(req.request.body).toEqual({});
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('alternates between the platform and organization refresh without crossing endpoints', () => {
+    router.url = '/platform/organizations';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const platform = http.expectOne(API.platformRefresh);
+    expect(platform.request.body).toEqual({});
+    platform.flush({}, { status: 500, statusText: 'Server Error' });
+
+    router.url = '/o/tup/dashboard';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const organization = http.expectOne(API.refresh);
+    expect(organization.request.body).toEqual({ organization_slug: 'tup' });
+    organization.flush({}, { status: 500, statusText: 'Server Error' });
+
+    router.url = '/platform/organizations';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+    http.expectOne(API.platformRefresh).flush({}, { status: 500, statusText: 'Server Error' });
   });
 
   it('sends force_challenge and reads remember_device_allowed', () => {
@@ -75,6 +196,8 @@ describe('AuthService (users-service wire contract)', () => {
       first_login: false,
       guided_tour_completed: true,
       email_verified: true,
+      organization_id: 'org-tup',
+      organization_slug: 'tup',
     });
 
     expect(result).toEqual({ expiresIn: 900, trustedDevice: true });
@@ -215,6 +338,35 @@ describe('AuthService (users-service wire contract)', () => {
     req.flush(null);
   });
 
+  it('uses the platform recovery endpoints in the platform namespace', () => {
+    router.url = '/platform/forgot-password';
+    service.requestPasswordReset({ email: 'admin@example.com' }).subscribe();
+    service.requestSecondaryPasswordReset({ email: 'admin@example.com' }).subscribe();
+    service.confirmPasswordReset({ token: 'reset-token', newPassword: 'new' }).subscribe();
+
+    const reset = http.expectOne(API.platformPasswordReset);
+    expect(reset.request.body).toEqual({ email: 'admin@example.com' });
+    reset.flush(null);
+    http.expectOne(API.platformPasswordResetSecondary).flush({});
+    const confirm = http.expectOne(API.platformPasswordResetConfirm);
+    expect(confirm.request.body).toEqual({ token: 'reset-token', new_password: 'new' });
+    confirm.flush(null);
+  });
+
+  it('uses the platform second-factor and Google endpoints in the platform namespace', () => {
+    router.url = '/platform/verify-code';
+    service
+      .sendAlternateCode({ challengeId: 'platform-challenge', channel: 'SECONDARY' })
+      .subscribe();
+    http.expectOne(API.platformAlternateCode).flush({});
+
+    router.url = '/platform/login';
+    service.loginWithGoogle('google-credential').subscribe({ error: () => undefined });
+    const google = http.expectOne(API.platformGoogleLogin);
+    expect(google.request.body).toEqual({ credential: 'google-credential' });
+    google.flush('', { status: 401, statusText: 'Unauthorized' });
+  });
+
   it('sends the password change in snake_case', () => {
     service.changePassword({ currentPassword: 'old', newPassword: 'new' }).subscribe();
 
@@ -250,6 +402,8 @@ describe('AuthService (users-service wire contract)', () => {
       first_login: false,
       guided_tour_completed: true,
       email_verified: true,
+      organization_id: 'org-tup',
+      organization_slug: 'tup',
     });
 
     expect(me?.firstNames).toBe('Ana');
@@ -257,5 +411,7 @@ describe('AuthService (users-service wire contract)', () => {
     expect(me?.accountStatus).toBe('ACTIVE');
     expect(me?.mustChangePassword).toBe(false);
     expect(me?.guidedTourCompleted).toBe(true);
+    expect(me?.organizationId).toBe('org-tup');
+    expect(me?.organizationSlug).toBe('tup');
   });
 });
