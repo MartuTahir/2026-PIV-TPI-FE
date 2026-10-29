@@ -361,6 +361,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const unnamedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     unnamedFixture.detectChanges();
     expect(getCohortSpy).toHaveBeenCalledTimes(1);
+    // A failed read falls back to the unnamed-course label: no global toast on top.
+    expect(getCohortSpy.mock.calls[0] as unknown[]).toEqual(['course-1', { quiet: true }]);
 
     await unnamedFixture.componentInstance.i18n.setLang('en');
     unnamedFixture.detectChanges();

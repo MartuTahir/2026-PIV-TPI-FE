@@ -228,7 +228,7 @@ export class StudentAttemptsService {
             return of<ChallengeCourseAssignment[]>(parsed);
           }
 
-          return this.coursesService.getMyCohorts().pipe(
+          return this.coursesService.getMyCohorts(undefined, undefined, { quiet: true }).pipe(
             map(cohorts => {
               const nameMap = new Map<string, string>();
               for (const cohort of cohorts) {
