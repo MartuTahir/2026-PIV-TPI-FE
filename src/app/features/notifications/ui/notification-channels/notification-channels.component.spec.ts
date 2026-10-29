@@ -146,7 +146,7 @@ describe('NotificationChannelsComponent', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(3);
     expect(host().textContent).toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
-    expect(host().textContent).toContain('Sonido del chat');
+    expect(host().textContent).toContain('Sonidos habilitados');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );

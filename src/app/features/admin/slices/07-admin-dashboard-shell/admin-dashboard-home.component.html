@@ -10,7 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
-          [allowAll]="true"
+          [allowAll]="canReadPlatformOverview"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
@@ -27,7 +27,7 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" routerLink="/admin/alerts">
+      <a class="stat" [routerLink]="scopePath('/admin/alerts')">
         <generic-stat
           icon="alert"
           [label]="'admin.backoffice.home.stats.alerts.label' | t"
@@ -58,7 +58,7 @@
           "
         />
       </a>
-      <a class="stat" routerLink="/admin/reports/kpis">
+      <a class="stat" [routerLink]="scopePath('/admin/reports/kpis')">
         <generic-stat
           icon="star"
           [label]="'admin.backoffice.home.stats.csat.label' | t"
@@ -67,20 +67,22 @@
           [hint]="satisfactionHint()"
         />
       </a>
-      <a class="stat" routerLink="/admin/ingestion">
-        <generic-stat
-          icon="clock"
-          [label]="'admin.backoffice.home.stats.data.label' | t"
-          [value]="sourcesState() === 'ready' ? sourcesUpToDate() : '—'"
-          [of]="
-            sourcesState() === 'ready'
-              ? ('admin.backoffice.home.stats.data.of' | t: { total: sourceTotal() })
-              : ''
-          "
-          [tone]="staleSourceCount() > 0 ? 'gold' : 'success'"
-          [hint]="sourcesState() === 'ready' ? dataHint() : ''"
-        />
-      </a>
+      @if (canReadSourcesFreshness) {
+        <a class="stat" [routerLink]="scopePath('/admin/ingestion')">
+          <generic-stat
+            icon="clock"
+            [label]="'admin.backoffice.home.stats.data.label' | t"
+            [value]="sourcesState() === 'ready' ? sourcesUpToDate() : '—'"
+            [of]="
+              sourcesState() === 'ready'
+                ? ('admin.backoffice.home.stats.data.of' | t: { total: sourceTotal() })
+                : ''
+            "
+            [tone]="staleSourceCount() > 0 ? 'gold' : 'success'"
+            [hint]="sourcesState() === 'ready' ? dataHint() : ''"
+          />
+        </a>
+      }
     </section>
 
     <div class="grid">
@@ -112,43 +114,45 @@
             }
           </section>
 
-          <section class="changes" aria-labelledby="changes-title">
-            <div class="panel-head">
-              <div class="title-row">
-                <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-                <app-help-hint [topic]="help.recentChanges" />
+          @if (canReadPlatformAudit) {
+            <section class="changes" aria-labelledby="changes-title">
+              <div class="panel-head">
+                <div class="title-row">
+                  <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+                  <app-help-hint [topic]="help.recentChanges" />
+                </div>
+                <a genericButton variant="secondary" size="sm" routerLink="/platform/audit">
+                  {{ 'admin.backoffice.home.changes.link' | t }}
+                </a>
               </div>
-              <a genericButton variant="secondary" size="sm" routerLink="/admin/audit">
-                {{ 'admin.backoffice.home.changes.link' | t }}
-              </a>
-            </div>
-            @switch (changesState()) {
-              @case ('loading') {
-                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-              }
-              @case ('error') {
-                <ng-container
-                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
-                />
-              }
-              @default {
-                @if (recentChanges().length === 0) {
-                  <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
-                } @else {
-                  <ul class="feed">
-                    @for (entry of recentChanges(); track entry.eventId) {
-                      <li>
-                        <time [attr.datetime]="entry.occurredAt">
-                          {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
-                        </time>
-                        <span>{{ entry.label }}</span>
-                      </li>
-                    }
-                  </ul>
+              @switch (changesState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+                  />
+                }
+                @default {
+                  @if (recentChanges().length === 0) {
+                    <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+                  } @else {
+                    <ul class="feed">
+                      @for (entry of recentChanges(); track entry.eventId) {
+                        <li>
+                          <time [attr.datetime]="entry.occurredAt">
+                            {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
+                          </time>
+                          <span>{{ entry.label }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
                 }
               }
-            }
-          </section>
+            </section>
+          }
         </generic-card>
 
         <generic-card padding="md">
@@ -451,7 +455,12 @@
                   <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
                   <app-help-hint [topic]="help.courseSatisfaction" />
                 </div>
-                <a genericButton variant="secondary" size="sm" routerLink="/admin/reports/kpis">
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="scopePath('/admin/reports/kpis')"
+                >
                   {{ 'admin.backoffice.home.csatChart.link' | t }}
                 </a>
                 <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
@@ -492,68 +501,73 @@
             </section>
           </generic-card>
 
-          <generic-card padding="md">
-            <section aria-labelledby="fresh-title" [attr.aria-busy]="sourcesState() === 'loading'">
-              <div class="panel-head">
-                <div class="title-row">
-                  <h3 id="fresh-title">{{ 'admin.backoffice.home.freshness.title' | t }}</h3>
-                  <app-help-hint [topic]="help.dataFreshness" />
+          @if (canReadSourcesFreshness) {
+            <generic-card padding="md">
+              <section
+                aria-labelledby="fresh-title"
+                [attr.aria-busy]="sourcesState() === 'loading'"
+              >
+                <div class="panel-head">
+                  <div class="title-row">
+                    <h3 id="fresh-title">{{ 'admin.backoffice.home.freshness.title' | t }}</h3>
+                    <app-help-hint [topic]="help.dataFreshness" />
+                  </div>
+                  <span class="meta">{{ 'admin.backoffice.home.freshness.sub' | t }}</span>
                 </div>
-                <span class="meta">{{ 'admin.backoffice.home.freshness.sub' | t }}</span>
-              </div>
-              @switch (sourcesState()) {
-                @case ('loading') {
-                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
-                }
-                @case ('error') {
-                  <ng-container
-                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
-                  />
-                }
-                @default {
-                  @if (freshnessRows().length === 0) {
-                    <generic-empty-state
-                      [title]="'admin.backoffice.home.freshness.emptyTitle' | t"
-                      [description]="'admin.backoffice.home.freshness.emptyDescription' | t"
+                @switch (sourcesState()) {
+                  @case ('loading') {
+                    <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
+                  }
+                  @case ('error') {
+                    <ng-container
+                      *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
                     />
-                  } @else {
-                    <ul class="fresh">
-                      @for (row of freshnessRows(); track row.name) {
-                        <li class="fresh-row">
-                          <span class="source">{{ row.name }}</span>
-                          <generic-progress
-                            aria-hidden="true"
-                            size="sm"
-                            [tone]="row.stale ? 'gold' : 'primary'"
-                            [value]="row.value"
-                            [max]="row.max"
-                          />
-                          <span class="reading">
-                            @if (row.minutes === null) {
-                              {{ 'admin.backoffice.home.freshness.never' | t }}
-                            } @else {
-                              {{
-                                'admin.backoffice.home.freshness.minutes'
-                                  | t: { count: row.minutes }
-                              }}
-                            }
-                            @if (row.stale) {
-                              <span class="late">
-                                <generic-icon name="clock" [size]="14" />
-                                <span class="tpi-sr-only">
-                                  {{ 'admin.backoffice.home.freshness.late' | t }}
+                  }
+                  @default {
+                    @if (freshnessRows().length === 0) {
+                      <generic-empty-state
+                        [title]="'admin.backoffice.home.freshness.emptyTitle' | t"
+                        [description]="'admin.backoffice.home.freshness.emptyDescription' | t"
+                      />
+                    } @else {
+                      <ul class="fresh">
+                        @for (row of freshnessRows(); track row.name) {
+                          <li class="fresh-row">
+                            <span class="source">{{ row.name }}</span>
+                            <generic-progress
+                              aria-hidden="true"
+                              size="sm"
+                              [tone]="row.stale ? 'gold' : 'primary'"
+                              [value]="row.value"
+                              [max]="row.max"
+                            />
+                            <span class="reading">
+                              @if (row.minutes === null) {
+                                {{ 'admin.backoffice.home.freshness.never' | t }}
+                              } @else {
+                                {{
+                                  'admin.backoffice.home.freshness.minutes'
+                                    | t: { count: row.minutes }
+                                }}
+                              }
+                              @if (row.stale) {
+                                <span class="late">
+                                  <generic-icon name="clock" [size]="14" />
+                                  <span class="tpi-sr-only">
+                                    {{ 'admin.backoffice.home.freshness.late' | t }}
+                                  </span>
                                 </span>
-                              </span>
-                            }
-                          </span>
-                        </li>
-                      }
-                    </ul>
+                              }
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    }
                   }
                 }
-              }
-            </section>
-          </generic-card>
+              </section>
+            </generic-card>
+          }
         </div>
       </div>
     </div>
@@ -569,12 +583,16 @@
         <ul class="quick-links">
           @if (canManageUsers) {
             <li>
-              <a routerLink="/admin/users">{{ 'admin.backoffice.sections.users' | t }}</a>
+              <a [routerLink]="scopePath('/admin/users')">
+                {{ 'admin.backoffice.sections.users' | t }}
+              </a>
             </li>
           }
           @if (canManageWhitelist) {
             <li>
-              <a routerLink="/admin/whitelist">{{ 'admin.backoffice.sections.whitelist' | t }}</a>
+              <a [routerLink]="scopePath('/admin/whitelist')">
+                {{ 'admin.backoffice.sections.whitelist' | t }}
+              </a>
             </li>
           }
         </ul>

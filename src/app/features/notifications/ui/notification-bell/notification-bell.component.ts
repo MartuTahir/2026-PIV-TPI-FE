@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
 } from '@angular/core';
@@ -26,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
+import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
@@ -34,10 +34,7 @@ import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
-import {
-  isActionExecuted,
-  type UserNotification,
-} from '../../data-access/models/notification.model';
+import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { filterTabLabel } from '../../data-access/notification-category-label';
 import { categoryAccent } from '../../data-access/notification-filter-tabs';
@@ -131,9 +128,9 @@ export class NotificationBellComponent {
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
-  private readonly toast = inject(ToastService);
   private readonly tokens = inject(TokenStoreService);
   private readonly invitationsApi = inject(ExternalInvitationsService);
+  readonly routePrefix = input('');
 
   private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
   private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
@@ -150,9 +147,6 @@ export class NotificationBellComponent {
     const items = this.service.notifications();
     return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
   });
-
-  /** ID of the notification currently executing a direct action, or null if none. */
-  protected readonly executingActionId = signal<string | null>(null);
 
   /**
    * Full card of a clamped item, shown over the list while the pointer is on the item or the
@@ -275,15 +269,6 @@ export class NotificationBellComponent {
     return code ? filterTabLabel(this.i18n, code) : null;
   }
 
-  /** A notice can be acted on when the server marked it or sent a button label. */
-  showsAction(item: UserNotification): boolean {
-    return (
-      item.isActionable === true ||
-      Boolean(item.actionLabel?.trim()) ||
-      Boolean(item.actionType?.trim())
-    );
-  }
-
   /** Shows the full card of an item whose title or body is cut. */
   showPeek(item: UserNotification, event: Event): void {
     const element = event.currentTarget;
@@ -315,51 +300,23 @@ export class NotificationBellComponent {
       this.chatPanel.open();
       return;
     }
-    void this.router.navigateByUrl(item.targetUrl);
-  }
-
-  protected isActionDisabled(item: UserNotification): boolean {
-    return this.executingActionId() === item.id || isActionExecuted(item);
-  }
-
-  protected getActionLabel(item: UserNotification): string {
-    if (isActionExecuted(item)) {
-      return this.i18n.t('notifications.actionExecuted');
-    }
-    return item.actionLabel ?? this.i18n.t('notifications.executeAction');
-  }
-
-  protected onExecuteAction(event: MouseEvent, item: UserNotification): void {
-    event.stopPropagation();
-    if (this.isActionDisabled(item)) {
-      return;
-    }
-
-    this.executingActionId.set(item.id);
-    this.service.executeAction(item.id).subscribe({
-      next: response => {
-        this.executingActionId.set(null);
-        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
-        this.service.markAsRead(item.id);
-        this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
-      },
-      error: (_err: HttpErrorResponse) => {
-        this.executingActionId.set(null);
-        this.toast.error(this.i18n.t('notifications.actionError'));
-      },
-    });
+    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), item.targetUrl));
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */
   openChannels(): void {
     this.service.closePanel();
-    void this.router.navigate([HISTORY_ROUTE], { queryParams: CHANNELS_TAB_QUERY });
+    void this.router.navigate([scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE)], {
+      queryParams: CHANNELS_TAB_QUERY,
+    });
   }
 
   /** Leaves the panel for the invitation centre. */
   openInvitations(): void {
     this.service.closePanel();
-    void this.router.navigate([HISTORY_ROUTE], { queryParams: INVITATIONS_TAB_QUERY });
+    void this.router.navigate([scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE)], {
+      queryParams: INVITATIONS_TAB_QUERY,
+    });
   }
 
   /** How long ago the notice arrived, abbreviated: "Hace 4 min". */
