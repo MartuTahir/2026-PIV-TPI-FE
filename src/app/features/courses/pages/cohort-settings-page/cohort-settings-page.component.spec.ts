@@ -827,7 +827,8 @@ describe('CohortSettingsPageComponent', () => {
       component.activateCohort();
 
       expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
-      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1');
+      // A failed read leaves the activation error in the page: no global toast.
+      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1', { quiet: true });
       expect(facade.cohort()?.status).toBe('ACTIVE');
       expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
       expect(component.successMessage()).toContain('quedó activ');

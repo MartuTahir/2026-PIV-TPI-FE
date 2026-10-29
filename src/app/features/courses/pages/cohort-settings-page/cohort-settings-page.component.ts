@@ -907,10 +907,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   /**
    * The activation is not idempotent, so it is never sent twice: after a timeout the cohort is
    * read again, and if it is already active the activation did finish. Otherwise, or when the
-   * read fails too, the original error stands.
+   * read fails too, the original error stands; the page shows it, so the read skips the toast.
    */
   private activatedAfterTimeout(cohortId: string, error: unknown): Observable<CourseCohortDetail> {
-    return this.service.getCohortById(cohortId).pipe(
+    return this.service.getCohortById(cohortId, { quiet: true }).pipe(
       catchError(() => throwError(() => error)),
       switchMap(cohort => (cohort.status === 'ACTIVE' ? of(cohort) : throwError(() => error))),
     );
