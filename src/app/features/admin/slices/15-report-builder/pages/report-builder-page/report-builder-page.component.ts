@@ -198,10 +198,14 @@ export class ReportBuilderPageComponent {
 
   constructor() {
     // The rows only carry the ids of courses and challenges; their names are looked up apart.
+    // A challenge title comes from the T03 preview, which asks `engine-challenge.challenge.read`:
+    // without it every lookup would answer 403, so the cells keep their placeholder instead.
     effect(() => {
       const res = this.result();
       const courseIds = dimensionIds(res, 'COURSE');
-      const challengeIds = dimensionIds(res, 'CHALLENGE');
+      const challengeIds = this.permissions.can('previewChallenges')
+        ? dimensionIds(res, 'CHALLENGE')
+        : new Set<string>();
       untracked(() => {
         if (courseIds.size > 0) {
           this.courses.request(courseIds);

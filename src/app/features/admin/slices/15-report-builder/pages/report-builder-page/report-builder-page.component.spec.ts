@@ -199,7 +199,11 @@ describe('ReportBuilderPageComponent', () => {
   let requestCourses: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
   let requestChallenges: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
 
-  async function render(isAdmin = true, canSaveTemplates = true): Promise<void> {
+  async function render(
+    isAdmin = true,
+    canSaveTemplates = true,
+    canPreviewChallenges = true,
+  ): Promise<void> {
     service = new ReportBuilderServiceStub();
     requestCourses = vi.fn<(ids: Iterable<string>) => void>();
     requestChallenges = vi.fn<(ids: Iterable<string>) => void>();
@@ -218,7 +222,9 @@ describe('ReportBuilderPageComponent', () => {
             can: (capability: Capability): boolean =>
               capability === 'saveReportTemplates'
                 ? canSaveTemplates
-                : isAdmin && capability === 'editGlobalConfig',
+                : capability === 'previewChallenges'
+                  ? canPreviewChallenges
+                  : isAdmin && capability === 'editGlobalConfig',
           },
         },
       ],
@@ -553,6 +559,29 @@ describe('ReportBuilderPageComponent', () => {
     expect(requestChallenges).toHaveBeenCalledTimes(1);
     expect([...requestChallenges.mock.calls[0][0]]).toEqual([first, second]);
     expect(requestCourses).not.toHaveBeenCalled();
+  });
+
+  it('runResult_groupedByChallengeWithoutThePreviewPermission_asksForNoChallengeTitle', async () => {
+    // GIVEN: an account whose pack lacks engine-challenge.challenge.read
+    await render(true, true, false);
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+
+    // WHEN
+    service.run.value.set({
+      ...RESPONSE,
+      groupBy: ['COURSE', 'CHALLENGE'],
+      rows: [
+        {
+          dimensions: { COURSE: courseId, CHALLENGE: '9b2f0d6e-3c1a-4f8e-a2b4-6d7c8e9f0a1b' },
+          values: {},
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    // THEN: the T03 preview is never asked (it would answer 403); the course names still are
+    expect(requestChallenges).not.toHaveBeenCalled();
+    expect([...requestCourses.mock.calls[0][0]]).toEqual([courseId]);
   });
 
   it('runResult_notGroupedByChallenge_asksForNoChallengeTitle', async () => {
