@@ -1493,7 +1493,7 @@
       "title": "¿Salir sin guardar los cambios?",
       "description": "Los cambios que cargaste se perderán.",
       "warning": "Todavía no fueron guardados.",
-      "stay": "Seguir editando",
+      "stay": "Cancelar",
       "confirm": "Salir sin guardar"
     },
     "publishSuccess": "Desafío publicado correctamente.",

@@ -563,9 +563,10 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
+    // Modality, language and frontend: the last one stays visible with its reason when locked.
     expect(
       root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
-    ).toBe(2);
+    ).toBe(3);
     component.type.set('THEORETICAL');
     fixture.detectChanges();
     expect(
@@ -575,7 +576,7 @@ describe('ChallengeCreatePageComponent', () => {
     fixture.detectChanges();
     expect(
       root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
-    ).toBe(2);
+    ).toBe(3);
     fixture.componentRef.setInput('challengeId', mockCreatedChallenge.id);
     fixture.detectChanges();
     expect(
@@ -1006,6 +1007,41 @@ describe('ChallengeCreatePageComponent', () => {
       'authoring',
       mockCreatedChallenge.id,
     ]);
+  });
+
+  it('submits on Enter from a single-line field of the form', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(serviceStub.callCount).toBe(1);
+  });
+
+  it('keeps Enter out of the submit when it comes from a multi-line field', () => {
+    const textarea = document.createElement('textarea');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    textarea.dispatchEvent(enter);
+
+    component.submitOnEnter(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('names the leave confirmation cancel like the other confirmations', async () => {
+    component.pendingNavigation.set({ cancel: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    expect(modal?.textContent).toContain('Cancelar');
+    expect(modal?.textContent).not.toContain('Seguir editando');
   });
 
   it('focuses the first invalid field without submitting', async () => {

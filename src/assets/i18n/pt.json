@@ -1488,7 +1488,7 @@
       "title": "Sair sem salvar as alterações?",
       "description": "As alterações que você enviou serão perdidas.",
       "warning": "Ainda não foram salvos.",
-      "stay": "Continuar editando",
+      "stay": "Cancelar",
       "confirm": "Sair sem salvar"
     },
     "publishSuccess": "Desafio publicado com sucesso.",

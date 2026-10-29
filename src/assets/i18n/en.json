@@ -1493,7 +1493,7 @@
       "title": "Leave without saving the changes?",
       "description": "The changes you entered will be lost.",
       "warning": "They have not been saved yet.",
-      "stay": "Keep editing",
+      "stay": "Cancel",
       "confirm": "Leave without saving"
     },
     "publishSuccess": "Challenge published successfully.",

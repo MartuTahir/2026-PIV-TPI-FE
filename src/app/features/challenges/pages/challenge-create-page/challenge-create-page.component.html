@@ -19,6 +19,7 @@
     [hidden]="isEditing() && !isFormInitialized()"
     [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
+    (keydown.enter)="submitOnEnter($event)"
     novalidate
   >
     @if (errorMessage()) {

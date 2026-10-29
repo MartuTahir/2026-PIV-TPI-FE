@@ -985,6 +985,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /**
    * Submits the creation form to the backend service.
    */
+  /** Enter on a single-line field submits, the way every other form of the app answers it. */
+  submitOnEnter(event: Event): void {
+    const target = event.target;
+    // Text inputs only: the description and every editor keep Enter as a newline.
+    if (!(target instanceof HTMLInputElement) || target.type !== 'text') return;
+    if (this.importExportOpen()) return;
+    event.preventDefault();
+    this.onSubmit();
+  }
+
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     const created = this.createdChallenge();
