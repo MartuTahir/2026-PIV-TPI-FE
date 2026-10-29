@@ -88,9 +88,6 @@ export class NotificationChannelsComponent {
   readonly preferences = computed(() => this.preferencesResource.value());
 
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
-  readonly telegramChatIdMasked = computed(
-    () => this.preferences()?.telegram_chat_id_masked ?? null,
-  );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
   readonly isDiscordDmUnreachable = computed(
     () => this.isDiscordLinked() && this.preferences()?.discord_dm_reachable === false,
