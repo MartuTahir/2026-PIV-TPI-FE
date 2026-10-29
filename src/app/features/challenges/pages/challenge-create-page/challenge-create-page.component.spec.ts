@@ -302,7 +302,6 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
       expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
       expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
@@ -503,6 +502,10 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
+    // The hint reaches the modality field of the definition card (wiring restored).
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El código inicial tiene que traer el bug',
+    );
     component.onSubmit();
 
     expect(ensureFromMotor).toHaveBeenCalledWith(
@@ -1283,42 +1286,6 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
     expect(component.title()).toBe('');
-  });
-
-  it('keeps the retries input as a non-negative integer', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '-2';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onRetriesInput(event);
-
-    expect(inputElement.value).toBe('2');
-    expect(component.retries()).toBe('2');
-  });
-
-  it('clamps the approval threshold input to the score scale', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '150';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('100');
-    expect(component.approvalThreshold()).toBe('100');
-  });
-
-  it('strips non-digit characters from the approval threshold input', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '7a0';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('70');
-    expect(component.approvalThreshold()).toBe('70');
   });
 
   describe('course authoring context', () => {

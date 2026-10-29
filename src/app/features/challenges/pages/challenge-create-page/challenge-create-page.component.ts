@@ -492,13 +492,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
-  readonly pageTitleKey = computed(() =>
-    this.isReadOnly()
-      ? 'challengeForm.viewTitle'
-      : this.isEditing()
-        ? 'challengeForm.editTitle'
-        : 'challengeForm.createTitle',
-  );
   readonly pageHeadingKey = computed(() => {
     const mode = this.isReadOnly() ? 'view' : this.isEditing() ? 'edit' : 'new';
     return `challengeCreate.ui.page.heading.${mode}.${this.type().toLowerCase()}`;
@@ -517,7 +510,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Form field signals */
   readonly title = signal('');
-  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
@@ -547,24 +539,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
-
-  /** Type select options */
-  readonly typeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return ['PRACTICAL', 'THEORETICAL'].map(value => ({
-      value,
-      label: this.i18n.t('teacherCatalog.types.' + value),
-    }));
-  });
-
-  /** Difficulty select options matching backend enum (BASIC, MEDIUM, ADVANCED) */
-  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
-      value,
-      label: this.i18n.t('teacherCatalog.difficulties.' + value),
-    }));
-  });
 
   /** Validation: Title */
   readonly titleError = computed(() => {
@@ -665,42 +639,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
     };
-  }
-
-  /** Keeps retries as a non-negative integer. */
-  onRetriesInput(event: Event): void {
-    const target = event.target as HTMLInputElement | null;
-    if (!target) {
-      return;
-    }
-    const cleanDigits = target.value.replace(/[^0-9]/g, '');
-    if (cleanDigits === '') {
-      target.value = '';
-      this.retries.set('');
-      return;
-    }
-    const strVal = String(parseInt(cleanDigits, 10));
-    target.value = strVal;
-    this.retries.set(strVal);
-  }
-
-  /** Keeps the threshold as an integer inside the default score scale. */
-  onApprovalThresholdInput(event: Event): void {
-    const target = event.target as HTMLInputElement | null;
-    if (!target) {
-      return;
-    }
-    const cleanDigits = target.value.replace(/[^0-9]/g, '');
-    if (cleanDigits === '') {
-      target.value = '';
-      this.approvalThreshold.set('');
-      return;
-    }
-    const maximum = this.maximumThreshold();
-    const num = Math.min(parseInt(cleanDigits, 10), maximum);
-    const strVal = String(num);
-    target.value = strVal;
-    this.approvalThreshold.set(strVal);
   }
 
   /** Whether the basic information panel holds values the engine accepts. */

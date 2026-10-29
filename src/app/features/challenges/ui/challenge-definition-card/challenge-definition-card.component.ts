@@ -58,6 +58,8 @@ export class ChallengeDefinitionCardComponent {
   readonly isTypeLocked = input(false);
   readonly hidePracticalFields = input(false);
   readonly readOnly = input(false);
+  /** Explanation of the chosen modality (what a bug-fixing challenge is), computed by the page. */
+  readonly modalityHint = input('');
   readonly titleError = input('');
   readonly descriptionError = input('');
   readonly typeError = input('');

@@ -97,6 +97,7 @@
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
+          [modalityHint]="practicalTypeHint()"
         />
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
           <p class="create-blocked" role="alert">
