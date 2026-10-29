@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { Section } from '../../data-access/roadmap/roadmap.models';
@@ -44,20 +45,20 @@ describe('GraphStructureTreeComponent', () => {
     ).toBe(3);
     expect(fixture.componentInstance.collapsedIds()).toEqual(['unit', 'zone']);
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[aria-level="3"]').textContent,
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-level="3"]')!.textContent,
     ).toContain('Node');
   });
 
   it('emits toggle only for non-forced expandable items', () => {
-    const toggle = spyOn(fixture.componentInstance.toggle, 'emit');
+    const toggle = vi.spyOn(fixture.componentInstance.toggle, 'emit');
     (fixture.nativeElement as HTMLElement)
-      .querySelector('[role="treeitem"]')
+      .querySelector('[role="treeitem"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(toggle).toHaveBeenCalledWith('unit');
     fixture.componentRef.setInput('selectedId', 'node');
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
-      .querySelector('[role="treeitem"]')
+      .querySelector('[role="treeitem"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(toggle).toHaveBeenCalledTimes(1);
   });
@@ -65,7 +66,7 @@ describe('GraphStructureTreeComponent', () => {
   it('selects with Enter and navigates with End', () => {
     fixture.componentRef.setInput('selectedId', 'node');
     fixture.detectChanges();
-    const select = spyOn(fixture.componentInstance.select, 'emit');
+    const select = vi.spyOn(fixture.componentInstance.select, 'emit');
     const first = (fixture.nativeElement as HTMLElement).querySelector('[role="treeitem"]')!;
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     expect(document.activeElement?.getAttribute('aria-level')).toBe('3');

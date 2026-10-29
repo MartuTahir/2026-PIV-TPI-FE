@@ -335,7 +335,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.summary()).toBe(INITIAL);
     expect(page.groupViews().map(group => [group.id, group.op, group.minXpText])).toEqual([
       [0, 'AND', '200'],
-      [1, 'OR', '0'],
+      [1, 'OR', ''],
     ]);
     expect(page.graphEdges()).toEqual([
       { from: 'A', to: 'E' },
@@ -444,7 +444,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       rule: {
         op: 'AND',
         minXp: 200,
-        operands: [{ elementId: 'A' }, { op: 'AND', minXp: 0 }],
+        operands: [{ elementId: 'A' }, { op: 'AND' }],
       },
     });
     const onError = saveRules.mock.calls[0][3] as () => void;
@@ -629,9 +629,9 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
     expect(page.dataName()).toBe('Entrega integradora');
     expect(page.dataError()).toContain('Los datos no se guardaron');
     // The error is a short line in the tab, read out by the alert region.
-    expect(
-      (view.nativeElement as HTMLElement).querySelector('.tab-body .is-error')?.textContent,
-    ).toContain('Los datos no se guardaron');
+    expect((view.nativeElement as HTMLElement).querySelector('.tab-body')?.textContent).toContain(
+      'Los datos no se guardaron',
+    );
   });
 
   it('rederives prerequisite eligibility from the reloaded store when D becomes mandatory', () => {

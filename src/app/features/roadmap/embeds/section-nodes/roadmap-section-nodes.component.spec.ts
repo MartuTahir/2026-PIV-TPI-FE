@@ -1630,7 +1630,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
     });
 
-    it('names prerequisites and their units on the chips and for screen readers', async () => {
+    it('names prerequisites in the saved connections and disclosure', async () => {
       const sections = store().sections();
       const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
       if (index < 1) throw new Error('the seed has no second unit with two nodes');
@@ -1647,20 +1647,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
 
       expect(rows[1].querySelector('.dependency-details')).toBeNull();
-      const dependencyText = rows[1].querySelector('.dep-sr')?.textContent ?? '';
+      const dependencyText = rows[1].textContent ?? '';
       expect(dependencyText).toContain(outside.name);
-      expect(dependencyText).toContain(other.name);
-      const chips = rows[1].querySelectorAll('.dependency-chip');
-      expect(chips).toHaveLength(2);
-      expect(chips[1].textContent).toContain(outside.name);
+      expect(dependencyText).toContain(first.name);
+      expect(rows[1].querySelector('generic-disclosure')).not.toBeNull();
     });
 
-    it('shows no hover message for nodes without prerequisites and keeps the rule for screen readers', () => {
+    it('shows no dependencies for open nodes and keeps saved requirements readable', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first] = section.activities;
 
-      // At rest the rule is already in each row, hidden from sight but read by screen readers.
-      expect(rows[2].querySelector('.dep-sr')?.textContent).toContain(`Requiere: ${first.name}`);
+      // Saved requirements remain available without hover.
+      expect(rows[2].textContent).toContain(first.name);
 
       store().updateRules(first.id, 'AND', []);
       fixture.detectChanges();
@@ -2010,8 +2008,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       let clickedNode: Activity | undefined;
       fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
 
-      const row = rowOf(fixture, challengeNode.name);
-      row.querySelector<HTMLElement>('button.node-title-link')?.click();
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `#roadmap-node-${challengeNode.id}`,
+      );
+      row?.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
     });

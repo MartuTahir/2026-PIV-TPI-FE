@@ -629,8 +629,8 @@ describe('editor canvas projections', () => {
         n => n.id,
       ),
     ).toEqual([
-      { id: 'u', name: 'Unidad u', icon: 'icon', nodes: ['a'] },
-      { id: 'empty', name: 'Unidad empty', icon: 'icon', nodes: [] },
+      { id: 'u', name: 'Unidad u', parentId: null, depth: 0, icon: 'icon', nodes: ['a'] },
+      { id: 'empty', name: 'Unidad empty', parentId: null, depth: 0, icon: 'icon', nodes: [] },
     ]);
   });
 

@@ -1533,6 +1533,11 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
     fixture.componentRef.setInput('challengePool', pool);
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name')?.textContent,
+    ).toContain('Práctica recién creada');
+    component.chooseAnotherChallenge();
+    fixture.detectChanges();
   }
 
   function selectedOption(): HTMLElement | null {
