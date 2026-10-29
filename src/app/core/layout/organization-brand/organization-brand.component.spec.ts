@@ -24,7 +24,10 @@ describe('OrganizationBrandComponent', () => {
       imports: [OrganizationBrandComponent],
       providers: [
         provideRouter([{ path: 'admin', component: PageStub }]),
-        provideFakeI18n({ 'navbar.home': 'Inicio' }),
+        provideFakeI18n({
+          'navbar.home': 'Ir al inicio',
+          'organization.platform.navigation.brand': 'Plataforma',
+        }),
         { provide: SystemSettingsService, useValue: settings },
       ],
     });
@@ -33,15 +36,15 @@ describe('OrganizationBrandComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the institutional text when the organization has no logo', () => {
+  it('shows the neutral platform brand when no organization name or logo is available', () => {
     expect(logo()).toBeNull();
-    expect(host().textContent).toContain('TUP');
+    expect(host().textContent).toContain('Plataforma');
   });
 
   it('labels the link and points it at the role home', () => {
     const link = host().querySelector('a.brand-link')!;
     expect(link.getAttribute('href')).toBe('/admin');
-    expect(link.getAttribute('aria-label')).toBe('Inicio');
+    expect(link.getAttribute('aria-label')).toBe('Ir al inicio');
   });
 
   it('draws the configured logo instead of the institutional text', () => {
@@ -50,10 +53,10 @@ describe('OrganizationBrandComponent', () => {
     fixture.detectChanges();
 
     expect(logo()?.getAttribute('src')).toBe(src);
-    expect(host().textContent).not.toContain('TUP');
+    expect(host().textContent).not.toContain('Plataforma');
   });
 
-  it('falls back to the institutional text when the logo does not load', () => {
+  it('falls back to the neutral platform brand when the logo does not load', () => {
     settings.settings.set({
       ...settings.settings(),
       organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
@@ -64,7 +67,7 @@ describe('OrganizationBrandComponent', () => {
     fixture.detectChanges();
 
     expect(logo()).toBeNull();
-    expect(host().textContent).toContain('TUP');
+    expect(host().textContent).toContain('Plataforma');
   });
 
   it('tries a newly configured logo after another one failed', () => {
@@ -108,5 +111,14 @@ describe('OrganizationBrandComponent', () => {
 
     expect(logo()).toBeNull();
     expect(host().textContent).toContain('Facultad de Ingeniería');
+  });
+
+  it('uses the neutral platform brand when organization branding has no name', () => {
+    fixture.componentRef.setInput('customBrand', true);
+    fixture.componentRef.setInput('organizationName', '   ');
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Plataforma');
+    expect(host().querySelector('a.brand-link')?.getAttribute('aria-label')).toBe('Plataforma');
   });
 });

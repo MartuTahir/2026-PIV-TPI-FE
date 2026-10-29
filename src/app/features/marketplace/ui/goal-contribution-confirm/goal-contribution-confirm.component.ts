@@ -8,7 +8,7 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -23,7 +23,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
  */
 @Component({
   selector: 'app-goal-contribution-confirm',
-  imports: [GenericConfirmModal, TPipe],
+  imports: [GenericItemIcon, GenericConfirmModal, TPipe],
   template: `
     <generic-confirm-modal
       [(open)]="open"
@@ -38,6 +38,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
     >
       <ul class="terms">
         <li>
+          <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
           {{ 'marketplace.goals.student.contribute.confirm.amount' | t: { amount: amountText() } }}
         </li>
         @if (isForfeit()) {
@@ -45,7 +46,10 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
             {{ 'marketplace.goals.student.contribute.confirm.forfeit' | t: { date: closesAt() } }}
           </li>
         }
-        <li>{{ 'marketplace.goals.student.contribute.confirm.noWithdraw' | t }}</li>
+        <li>
+          <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+          {{ 'marketplace.goals.student.contribute.confirm.noWithdraw' | t }}
+        </li>
       </ul>
     </generic-confirm-modal>
   `,
