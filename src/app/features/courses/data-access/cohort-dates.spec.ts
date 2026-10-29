@@ -1,4 +1,4 @@
-import { addMonthsIso, formatDisplayDate, parseDisplayDate } from './cohort-dates';
+import { addDaysIso, addHoursTime, addMonthsIso, formatDisplayDate } from './cohort-dates';
 
 describe('cohort-dates', () => {
   describe('formatDisplayDate', () => {
@@ -12,22 +12,22 @@ describe('cohort-dates', () => {
     });
   });
 
-  describe('parseDisplayDate', () => {
-    it('parses dd/mm/yyyy and short or dashed variants', () => {
-      expect(parseDisplayDate('05/03/2027')).toBe('2027-03-05');
-      expect(parseDisplayDate('5/3/2027')).toBe('2027-03-05');
-      expect(parseDisplayDate(' 05-03-2027 ')).toBe('2027-03-05');
+  describe('addHoursTime', () => {
+    it('adds hours to a 24-hour time and stops at 23:59', () => {
+      expect(addHoursTime('08:30', 2)).toBe('10:30');
+      expect(addHoursTime('22:15', 2)).toBe('23:59');
+      expect(addHoursTime('', 2)).toBe('');
+    });
+  });
+
+  describe('addDaysIso', () => {
+    it('adds days across months and years', () => {
+      expect(addDaysIso('2027-03-15', 7)).toBe('2027-03-22');
+      expect(addDaysIso('2027-12-28', 7)).toBe('2028-01-04');
     });
 
-    it('returns an empty string for an empty text', () => {
-      expect(parseDisplayDate('   ')).toBe('');
-    });
-
-    it('returns null for incomplete or impossible dates', () => {
-      expect(parseDisplayDate('05/03/27')).toBeNull();
-      expect(parseDisplayDate('31/02/2027')).toBeNull();
-      expect(parseDisplayDate('01/13/2027')).toBeNull();
-      expect(parseDisplayDate('2027-03-05')).toBeNull();
+    it('returns an empty string for an invalid date', () => {
+      expect(addDaysIso('', 7)).toBe('');
     });
   });
 

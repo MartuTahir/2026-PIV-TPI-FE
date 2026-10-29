@@ -1,12 +1,22 @@
 /** Usual length of a cohort, used to prefill the end date from the start date. */
 export const DEFAULT_COHORT_LENGTH_MONTHS = 4;
 
-/** Class hours prefilled when a new cohort is created; the person adjusts them afterwards. */
-export const DEFAULT_CLASS_START_TIME = '08:00';
-export const DEFAULT_CLASS_END_TIME = '14:00';
+/** Usual length of any other date range (an enrollment period), from its start date. */
+export const DEFAULT_RANGE_DAYS = 7;
+
+/** Usual length of a class, used to suggest its end time from the start. */
+export const DEFAULT_CLASS_LENGTH_HOURS = 2;
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DISPLAY_DATE = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/;
+const TIME = /^(\d{2}):(\d{2})$/;
+
+/** Adds hours to a 24-hour `'HH:mm'` time, capped at 23:59. Returns `''` for an invalid time. */
+export function addHoursTime(time: string, hours: number): string {
+  const match = TIME.exec(time.trim());
+  if (!match) return '';
+  const minutes = Math.min(Number(match[1]) * 60 + Number(match[2]) + hours * 60, 23 * 60 + 59);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
 
 function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
@@ -24,20 +34,12 @@ export function formatDisplayDate(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
-/**
- * `'dd/mm/yyyy'` (also `d/m/yyyy` or with `-`) → `'yyyy-mm-dd'`. Returns `''` for an empty text
- * and `null` for an incomplete or impossible date (e.g. `31/02/2027`).
- */
-export function parseDisplayDate(text: string): string | null {
-  const trimmed = text.trim();
-  if (!trimmed) return '';
-  const match = DISPLAY_DATE.exec(trimmed);
-  if (!match) return null;
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
-  return toIso(year, month, day);
+/** Adds days to a `'yyyy-mm-dd'` date. Returns `''` for an invalid date. */
+export function addDaysIso(iso: string, days: number): string {
+  const match = ISO_DATE.exec(iso.trim());
+  if (!match) return '';
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days);
+  return toIso(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
 /**

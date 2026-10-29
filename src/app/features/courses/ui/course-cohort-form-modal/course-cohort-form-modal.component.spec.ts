@@ -4,8 +4,8 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { addMonthsIso } from '../../data-access/cohort-dates';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -76,11 +76,11 @@ describe('CourseCohortFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
+  it('starts a new cohort today, four months long, with empty class hours', () => {
     expect(component.startDate()).toBe(component.todayIso);
     expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
-    expect(component.startTime()).toBe('08:00');
-    expect(component.endTime()).toBe('14:00');
+    expect(component.startTime()).toBe('');
+    expect(component.endTime()).toBe('');
   });
 
   it('hides the new subject action unless the parent allows it', () => {
@@ -153,15 +153,20 @@ describe('CourseCohortFormModalComponent', () => {
     ]);
   });
 
-  it('shows the year of the start date only in the git organization example', () => {
-    component.startDate.set('2028-03-01');
+  it('uses generic placeholders that never go stale, with the git organization as a pattern', () => {
     fixture.detectChanges();
-
-    const placeholders = Array.from(
+    const essentials = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
     ).map(input => input.getAttribute('placeholder'));
-    expect(placeholders).toContain('Ej. PROGRAMACION');
-    expect(placeholders).toContain('Ej. organizacion-2028');
+    expect(essentials).toContain('Ingresá el nombre del curso');
+    expect(essentials).toContain('Buscá una materia');
+
+    component.currentStep.set(1);
+    fixture.detectChanges();
+    const details = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
+    ).map(input => input.getAttribute('placeholder'));
+    expect(details).toContain('organizacion-año');
   });
 
   it('limits the course name to 100 characters and shows how many are used', () => {
@@ -170,7 +175,7 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'input[placeholder="Ej. PROGRAMACION"]',
+      'input[placeholder="Ingresá el nombre del curso"]',
     );
     const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
     expect(nameInput?.maxLength).toBe(100);
@@ -207,25 +212,58 @@ describe('CourseCohortFormModalComponent', () => {
     component.addProfessor(MOCK_PROFESSORS[0]);
     component.addProfessor(MOCK_PROFESSORS[1]);
     expect(component.assignedProfessors().length).toBe(2);
-    expect(component.assignedProfessorsNames()).toBe('Prof. Casamayor, Prof. Martín González');
 
     component.removeProfessor('prof-1');
     expect(component.assignedProfessors().length).toBe(1);
     expect(component.assignedProfessors()[0].id).toBe('prof-2');
   });
 
-  it('navigates stepper forward when step validation passes', () => {
+  it('asks the subject and the dates first and moves on to the optional details', () => {
     expect(component.currentStep()).toBe(0);
+    expect(component.steps().length).toBe(2);
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
-
-    component.nextStep();
-    expect(component.currentStep()).toBe(1);
-
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
     component.nextStep();
-    expect(component.currentStep()).toBe(2);
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('moves on instead of creating when the form is sent from the first step', () => {
+    let created = false;
+    component.submitted.subscribe(() => (created = true));
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.onStartDate('2099-03-01');
+
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(created).toBe(false);
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('asks a clone for its dates on the first step, with the origin and the name', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('BD1-2099');
+    component.onEndDate('');
+
+    component.nextStep();
+    expect(component.currentStep()).toBe(0);
+
+    component.onStartDate('2099-03-01');
+    component.nextStep();
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('keeps every setting checked when the teacher unchecks all the configuration', () => {
+    component.onAllSettingsToggle(false);
+    expect(component.inheritSettings()).toBe(false);
+    expect(component.inheritModality()).toBe(true);
+    expect(component.inheritVisibility()).toBe(true);
+
+    component.setSettingInheritance('color', false);
+    expect(component.inheritColor()).toBe(false);
+    component.onAllSettingsToggle(true);
+    expect(component.inheritColor()).toBe(true);
   });
 
   it('blocks nextStep when required course base is missing in step 0', () => {
@@ -252,19 +290,17 @@ describe('CourseCohortFormModalComponent', () => {
     expect(summary?.textContent).toContain(component.endDateError());
   });
 
-  it('blocks nextStep and direct jump to step 2 when dates are invalid in step 1', () => {
+  it('blocks nextStep and the jump to the details while the dates are invalid', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
-    component.currentStep.set(1);
     component.startDate.set('2020-01-01');
     component.endDate.set('2027-07-31');
 
     component.nextStep();
-    expect(component.currentStep()).toBe(1);
+    expect(component.currentStep()).toBe(0);
     expect(component.startDateError()).toBe('La fecha de inicio no puede ser anterior a hoy.');
 
-    // Attempting direct jump to step 2 via stepper
-    component.onStepClick(2);
-    expect(component.currentStep()).toBe(1);
+    component.onStepClick(1);
+    expect(component.currentStep()).toBe(0);
   });
 
   it('rejects when startDate is after endDate', () => {
@@ -279,58 +315,80 @@ describe('CourseCohortFormModalComponent', () => {
     );
   });
 
-  describe('dates typed as dd/mm/yyyy', () => {
-    it('shows the ISO dates as dd/mm/yyyy', () => {
+  describe('course dates', () => {
+    it('shows the ISO dates as dd/mm/yyyy in the summary', () => {
       component.startDate.set('2027-03-15');
       expect(component.startDateText()).toBe('15/03/2027');
     });
 
     it('fills the end date four months after the start', () => {
-      component.onStartDateText('15/03/2027');
-      expect(component.startDate()).toBe('2027-03-15');
+      component.onStartDate('2027-03-15');
       expect(component.endDate()).toBe('2027-07-15');
-      expect(component.endDateText()).toBe('15/07/2027');
     });
 
     it('moves the suggested end date when the start changes again', () => {
-      component.onStartDateText('15/03/2027');
-      component.onStartDateText('01/04/2027');
+      component.onStartDate('2027-03-15');
+      component.onStartDate('2027-04-01');
       expect(component.endDate()).toBe('2027-08-01');
     });
 
-    it('keeps an end date the teacher typed', () => {
-      component.onStartDateText('15/03/2027');
-      component.onEndDateText('30/11/2027');
-      component.onStartDateText('01/04/2027');
+    it('keeps an end date the teacher chose', () => {
+      component.onStartDate('2027-03-15');
+      component.onEndDate('2027-11-30');
+      component.onStartDate('2027-04-01');
       expect(component.endDate()).toBe('2027-11-30');
     });
 
-    it('keeps partial typing without an error until the date is complete', () => {
-      component.onStartDateText('15/0');
-      expect(component.startDateText()).toBe('15/0');
-      expect(component.startDateError()).toBe('');
-
-      component.onStartDateText('31/02/2027');
-      expect(component.startDateError()).toBe(
-        'Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.',
-      );
-    });
-
-    it('blocks step 1 while a date text is not a valid date', () => {
+    it('blocks the first step while the end date is empty (the field emits it for a wrong date)', () => {
       component.selectCourseBase(MOCK_COURSE_BASES[0]);
-      component.currentStep.set(1);
-      component.onStartDateText('15/03/2027');
-      component.onEndDateText('15/09/20');
+      component.onStartDate('2027-03-15');
+      component.onEndDate('');
 
       component.nextStep();
-      expect(component.currentStep()).toBe(1);
-      expect(component.endDateError()).toBe(
-        'Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.',
-      );
+      expect(component.currentStep()).toBe(0);
+      expect(component.endDateError()).not.toBe('');
     });
   });
 
+  it('fills a one-week enrollment from today once its period is checked', () => {
+    component.onEnrollmentPeriodToggle(true);
+    expect(component.enrollmentStartDate()).toBe(component.todayIso);
+    expect(component.enrollmentDeadline()).not.toBe('');
+  });
+
+  it('suggests the class end two hours after its start, until the teacher picks one', () => {
+    component.onStartTime('18:00');
+    expect(component.endTime()).toBe('20:00');
+    component.onEndTime('21:30');
+    component.onStartTime('17:00');
+    expect(component.endTime()).toBe('21:30');
+  });
+
+  it('suggests a one-week enrollment from its opening, until the teacher picks a close', () => {
+    component.onEnrollmentStart('2027-03-01');
+    expect(component.enrollmentDeadline()).toBe('2027-03-08');
+    component.onEnrollmentStart('2027-03-10');
+    expect(component.enrollmentDeadline()).toBe('2027-03-17');
+    component.onEnrollmentDeadline('2027-03-31');
+    component.onEnrollmentStart('2027-03-12');
+    expect(component.enrollmentDeadline()).toBe('2027-03-31');
+  });
+
+  it('shows the enrollment and capacity fields only once checked, and drops them when unchecked', () => {
+    expect(component.enrollmentPeriodOn()).toBe(false);
+    component.onEnrollmentPeriodToggle(true);
+    component.enrollmentDeadline.set('2027-04-15');
+    component.onEnrollmentPeriodToggle(false);
+    expect(component.enrollmentDeadline()).toBe('');
+
+    component.onCapacityToggle(true);
+    component.maxStudents.set('40');
+    component.onCapacityToggle(false);
+    expect(component.maxStudents()).toBe('');
+  });
+
   it('titles the visibility switch above it and keeps an accessible name on the switch', () => {
+    component.currentStep.set(1);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const group = host.querySelector('[role="group"][aria-labelledby="visible-to-students-label"]');
@@ -364,6 +422,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.maxStudents.set('45');
     component.enrollmentDeadline.set('2027-04-15');
 
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload).toEqual({
@@ -410,6 +469,7 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.suggestedDisplayName()).toBe('Programación IV-2027');
 
     component.displayName.set('PROG4-2027-INTENSIVO');
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload?.settings?.['displayName']).toBe('PROG4-2027-INTENSIVO');
@@ -427,7 +487,7 @@ describe('CourseCohortFormModalComponent', () => {
   it('shows a taken name on the name field and goes back to the first step', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
     component.startDate.set('2027-04-01');
-    component.currentStep.set(2);
+    component.currentStep.set(1);
 
     fixture.componentRef.setInput('nameConflict', true);
     fixture.detectChanges();
@@ -516,6 +576,7 @@ describe('CourseCohortFormModalComponent', () => {
       component.startDate.set('2027-04-01');
       component.endDate.set('2027-07-31');
 
+      component.currentStep.set(1);
       component.submit(new Event('submit') as SubmitEvent);
 
       expect(payload?.settings?.['shortDescription']).toBe('Inglés técnico');
@@ -531,6 +592,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     component.description.set('  Inglés para ingeniería  ');
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload?.settings?.['shortDescription']).toBe('Inglés para ingeniería');
@@ -546,6 +608,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.endDate.set('2027-07-31');
     component.aiEnabled.set(false);
 
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload?.aiEnabled).toBe(false);
@@ -577,11 +640,8 @@ describe('CourseCohortFormModalComponent', () => {
     expect(cancelled).toBe(true);
   });
 
-  it('steps back when onCancelOrBack is called on step 1 or 2', () => {
-    component.currentStep.set(2);
-    component.onCancelOrBack();
-    expect(component.currentStep()).toBe(1);
-
+  it('steps back when onCancelOrBack is called on the details step', () => {
+    component.currentStep.set(1);
     component.onCancelOrBack();
     expect(component.currentStep()).toBe(0);
   });
@@ -617,6 +677,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(clonePayload).toEqual({
@@ -649,6 +710,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload?.organization).toBe('utn-frc-piv-2026');
@@ -666,6 +728,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
+    component.currentStep.set(1);
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(clonePayload?.payload.organization).toBe('utn-frc-piv-2026-cloned');
@@ -697,6 +760,7 @@ describe('CourseCohortFormModalComponent', () => {
     profComp.selectCourseBase(MOCK_COURSE_BASES[0]);
     profComp.startDate.set('2027-04-01');
     profComp.endDate.set('2027-07-31');
+    profComp.currentStep.set(1);
     profComp.submit(new Event('submit') as SubmitEvent);
 
     expect(submittedPayload?.professorId).toBe('prof-user-1');

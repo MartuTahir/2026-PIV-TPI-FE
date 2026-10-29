@@ -46,12 +46,21 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
-      <form class="form" (submit)="submit($event)" novalidate>
+      <form #subjectForm class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.baseForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
+
+        <generic-input
+          [label]="'courses.baseForm.name' | t"
+          [required]="true"
+          [placeholder]="'courses.baseForm.namePlaceholder' | t"
+          [error]="nameError()"
+          [disabled]="submitting()"
+          [(value)]="name"
+        />
 
         <generic-input
           [label]="'courses.baseForm.shortName' | t"
@@ -61,17 +70,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [(value)]="shortName"
         />
 
-        <generic-input
-          [label]="'courses.baseForm.name' | t"
-          [placeholder]="'courses.baseForm.namePlaceholder' | t"
-          [error]="nameError()"
-          [disabled]="submitting()"
-          [(value)]="name"
-        />
-
         <generic-textarea
           [label]="'courses.baseForm.shortDescription' | t"
-          [placeholder]="'courses.baseForm.shortDescriptionPlaceholder' | t"
+          [hint]="'courses.baseForm.shortDescriptionHint' | t"
           [rows]="2"
           [showCount]="true"
           [maxLength]="shortDescriptionMaxLength"
@@ -88,21 +89,25 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [disabled]="submitting()"
           [(value)]="longDescription"
         />
-
-        <div class="actions">
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="submitting()"
-            (click)="cancelled.emit()"
-          >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button type="submit" variant="primary" [disabled]="submitting()">
-            {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
-          </generic-button>
-        </div>
       </form>
+
+      <div footer class="actions">
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="submitting()"
+          (click)="cancelled.emit()"
+        >
+          {{ 'courses.common.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="submitting()"
+          (click)="subjectForm.requestSubmit()"
+        >
+          {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
+        </generic-button>
+      </div>
     </generic-drawer>
   `,
   styles: `
@@ -119,7 +124,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
-      padding-top: 0.5rem;
     }
 
     @media (max-width: 32rem) {

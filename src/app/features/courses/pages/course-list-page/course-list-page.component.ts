@@ -167,7 +167,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
-            @if (canCreateSubject()) {
+            <!-- Whoever can create a course adds a subject from inside its form: one primary here. -->
+            @if (canCreateSubject() && !canCreateCohort()) {
               <generic-button
                 variant="primary"
                 [disabled]="isLoadingInstitution()"
@@ -181,7 +182,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             }
             @if (canCreateCohort()) {
               <generic-button
-                variant="gold"
+                variant="primary"
                 [disabled]="isLoadingCohortData()"
                 (click)="openCreateCohortModal()"
               >
@@ -215,6 +216,16 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 <code>{{ cohort.invitationCode }}</code>
               }
             </p>
+            <p>{{ 'courses.list.firstSteps.title' | t }}</p>
+            <ol class="first-steps">
+              <li>{{ 'courses.list.firstSteps.unit' | t }}</li>
+              <li>{{ 'courses.list.firstSteps.challenge' | t }}</li>
+              <li>{{ 'courses.list.firstSteps.invite' | t }}</li>
+              <li>{{ 'courses.list.firstSteps.publish' | t }}</li>
+            </ol>
+            <generic-button variant="primary" size="sm" (click)="openStudentCourse(cohort.id)">
+              {{ 'courses.list.firstSteps.open' | t }}
+            </generic-button>
           </generic-callout>
         }
 
@@ -375,6 +386,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     .course-page {
       display: grid;
       gap: var(--page-gap);
+    }
+
+    .first-steps {
+      margin: 0.25rem 0 0.75rem;
+      padding-left: 1.25rem;
     }
 
     .pending-survey-banner {

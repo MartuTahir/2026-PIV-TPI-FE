@@ -186,7 +186,7 @@ describe('CohortSettingsFormComponent', () => {
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
     expect(input.maxLength).toBe(100);
-    expect(input.placeholder).toBe('Ej. PROGRAMACION');
+    expect(input.placeholder).toBe('Ingresá el nombre del curso');
     expect(count).toContain('10/100');
     expect(count).toContain('10 de 100 caracteres');
   });

@@ -343,13 +343,13 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" button when user is a gestor', () => {
+    it('leaves "Crear curso" as the only header action of a gestor, who adds subjects from its form', () => {
       expect(component.isGestor()).toBe(true);
 
-      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
-        btn => btn.textContent?.includes('Crear materia'),
+      const labels = Array.from(compiled.querySelectorAll('.page-header generic-button')).map(btn =>
+        btn.textContent?.trim(),
       );
-      expect(createBtn).toBeTruthy();
+      expect(labels).toEqual(['Crear curso']);
     });
 
     it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {
@@ -881,10 +881,14 @@ describe('CourseListPageComponent', () => {
       fixture.detectChanges();
     }
 
-    it('opens the create modal through the template button click', () => {
+    it('opens the subject form when the course form asks for it', () => {
       component.institutionId.set('institution-1');
+      clickButtonByText('Crear curso');
+      fixture.detectChanges();
 
-      clickButtonByText('Crear materia');
+      fixture.debugElement
+        .query(By.css('app-course-cohort-form-modal'))
+        .triggerEventHandler('createCourseBaseRequested');
 
       expect(component.isCreateModalOpen()).toBe(true);
     });
