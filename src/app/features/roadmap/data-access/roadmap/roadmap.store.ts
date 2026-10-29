@@ -736,7 +736,8 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    const options = this.studentReading ? { quiet: true } : undefined;
+    // Quiet for everyone: the screens explain a failed read themselves (empty or error state).
+    const options = { quiet: true };
     this.reloadRequest = this.port
       .getRoadmap(courseCohortId, groupId, options)
       .pipe(takeUntilDestroyed(this.destroyRef))

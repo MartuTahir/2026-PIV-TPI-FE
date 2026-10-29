@@ -32515,6 +32515,15 @@
       "searchPlaceholder": "Buscar nodo o sección",
       "hiddenOn": "Ocultar relaciones ocultas",
       "hiddenOff": "Mostrar relaciones ocultas"
+    },
+    "missing": {
+      "title": "Este curso todavía no tiene mapa de aprendizaje",
+      "body": "Creá el mapa para armar las unidades, los nodos y sus reglas de desbloqueo.",
+      "create": "Crear mapa del curso",
+      "creating": "Creando…",
+      "viewMaps": "Ver Mapas del curso",
+      "failed": "No pudimos crear el mapa. Probá de nuevo en unos minutos.",
+      "defaultName": "Roadmap principal"
     }
   },
   "worldSettings": {

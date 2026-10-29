@@ -26,6 +26,7 @@ import {
   GenericDrawer,
   GenericDisclosure,
   GenericDropdown,
+  GenericEmptyState,
   GenericIconButton,
   GenericInput,
   GenericPageLoading,
@@ -319,6 +320,7 @@ interface PendingConnection {
     GenericDrawer,
     GenericDisclosure,
     GenericDropdown,
+    GenericEmptyState,
     GenericIconButton,
     GenericInput,
     GenericPageLoading,
@@ -408,7 +410,29 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     { initialValue: (this.route.parent ?? this.route).snapshot.paramMap.get('id') ?? '' },
   );
 
-  private readonly roadmaps = inject(CourseRoadmapsService).listResource(this.courseCohortId);
+  private readonly roadmapsApi = inject(CourseRoadmapsService);
+  private readonly roadmaps = this.roadmapsApi.listResource(this.courseCohortId);
+  readonly creatingRoadmap = signal(false);
+  readonly createRoadmapFailed = signal(false);
+
+  /** A course with no map yet: creates its primary roadmap, then reads it; the editor syncs the units. */
+  createCourseRoadmap(): void {
+    const courseId = this.courseCohortId();
+    if (!courseId || this.creatingRoadmap()) return;
+    this.creatingRoadmap.set(true);
+    this.createRoadmapFailed.set(false);
+    this.roadmapsApi.create(courseId, this.i18n.t('graphEditor.missing.defaultName')).subscribe({
+      next: () => {
+        this.creatingRoadmap.set(false);
+        this.roadmaps.reload();
+        this.store.reload();
+      },
+      error: () => {
+        this.creatingRoadmap.set(false);
+        this.createRoadmapFailed.set(true);
+      },
+    });
+  }
   private readonly groupsResource = inject(CohortGroupsService).listGroups(
     () => this.courseCohortId() || undefined,
   );

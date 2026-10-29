@@ -368,3 +368,10 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+.missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

@@ -31689,6 +31689,15 @@
       "searchPlaceholder": "Buscar nó ou seção",
       "hiddenOn": "Ocultar relações ocultas",
       "hiddenOff": "Mostrar relações ocultas"
+    },
+    "missing": {
+      "title": "Este curso ainda não tem mapa de aprendizagem",
+      "body": "Crie o mapa para montar as unidades, os nós e suas regras de desbloqueio.",
+      "create": "Criar mapa do curso",
+      "creating": "Criando…",
+      "viewMaps": "Ver mapas do curso",
+      "failed": "Não foi possível criar o mapa. Tente novamente em alguns minutos.",
+      "defaultName": "Roadmap principal"
     }
   },
   "organization": {

@@ -32515,6 +32515,15 @@
       "searchPlaceholder": "Search node or section",
       "hiddenOn": "Hide hidden relations",
       "hiddenOff": "Show hidden relations"
+    },
+    "missing": {
+      "title": "This course does not have a learning map yet",
+      "body": "Create the map to build units, nodes and their unlock rules.",
+      "create": "Create course map",
+      "creating": "Creating…",
+      "viewMaps": "View course maps",
+      "failed": "We could not create the map. Try again in a few minutes.",
+      "defaultName": "Main roadmap"
     }
   },
   "worldSettings": {

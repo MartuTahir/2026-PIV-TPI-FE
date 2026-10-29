@@ -1,7 +1,33 @@
 <section class="editor" aria-labelledby="graph-editor-title">
   @if (store.roadmapStatus() === 'loading') {
     <generic-page-loading [title]="'graphEditor.loading' | t" [level]="3" />
-  } @else if (store.roadmapStatus() === 'error' || store.roadmapStatus() === 'missing') {
+  } @else if (store.roadmapStatus() === 'missing') {
+    <generic-empty-state
+      role="status"
+      [title]="'graphEditor.missing.title' | t"
+      [description]="'graphEditor.missing.body' | t"
+    >
+      <div action class="missing-actions">
+        <button
+          type="button"
+          genericButton
+          variant="primary"
+          [disabled]="creatingRoadmap()"
+          (click)="createCourseRoadmap()"
+        >
+          {{
+            (creatingRoadmap() ? 'graphEditor.missing.creating' : 'graphEditor.missing.create') | t
+          }}
+        </button>
+        <a genericButton variant="ghost" [routerLink]="['../roadmaps']">
+          {{ 'graphEditor.missing.viewMaps' | t }}
+        </a>
+      </div>
+      @if (createRoadmapFailed()) {
+        <generic-callout tone="danger">{{ 'graphEditor.missing.failed' | t }}</generic-callout>
+      }
+    </generic-empty-state>
+  } @else if (store.roadmapStatus() === 'error') {
     <app-error-state
       [title]="'graphEditor.loadErrorTitle' | t"
       [description]="'graphEditor.loadErrorBody' | t"
