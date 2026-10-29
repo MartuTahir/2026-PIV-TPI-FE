@@ -171,7 +171,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
   /**
    * Types offered for the chosen language: bug fixing and refactoring need Java; the inline ones
-   * (bug hunting, code completion) take any language but SQL.
+   * (bug hunting, code completion) take any language, SQL included.
    */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

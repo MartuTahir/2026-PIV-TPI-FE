@@ -1644,7 +1644,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /**
    * Type options shown in the hand-off selector for the chosen language: bug fixing needs Java;
-   * the inline ones (bug hunting, code completion) take any language but SQL.
+   * the inline ones (bug hunting, code completion) take any language, SQL included.
    */
   readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
 
