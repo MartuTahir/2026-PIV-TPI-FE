@@ -19,6 +19,8 @@ import {
   GenericCheckbox,
   GenericDateTimeField,
   GenericInput,
+  GenericIcon,
+  GenericIconButton,
   GenericDrawer,
   GenericRadioGroup,
   GenericSegmented,
@@ -26,7 +28,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericStepper,
+  GenericOptionCards,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -213,12 +215,14 @@ const NODE_NAME_MIN = 2;
     GenericCheckbox,
     GenericDateTimeField,
     GenericInput,
+    GenericIcon,
+    GenericIconButton,
     GenericDrawer,
     GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
     GenericSpinner,
-    GenericStepper,
+    GenericOptionCards,
     GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
@@ -240,599 +244,628 @@ const NODE_NAME_MIN = 2;
       </generic-drawer>
     } @else {
       <section class="inline-wizard" aria-labelledby="inline-wizard-title">
-        <h3 id="inline-wizard-title" tabindex="-1">{{ 'nodeWizard.title' | t }}</h3>
-        <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
-          {{ 'common.actions.close' | t }}
-        </generic-button>
+        <header class="panel-head">
+          <div>
+            <p class="kicker">{{ 'nodeWizard.subtitle' | t }}</p>
+            <h3 id="inline-wizard-title" tabindex="-1">{{ 'nodeWizard.title' | t }}</h3>
+          </div>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            [attr.aria-label]="'common.actions.close' | t"
+            (click)="cancelled.emit()"
+          >
+            <generic-icon name="close" />
+          </button>
+        </header>
         <ng-container [ngTemplateOutlet]="wizardContent" />
       </section>
     }
     <ng-template #wizardContent>
       <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
       <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
-      <generic-stepper
-        [steps]="steps()"
-        [orientation]="presentation() === 'inline' ? 'vertical' : 'horizontal'"
-        [currentIndex]="activeIndex()"
-        (stepClick)="onStepClick($event.index)"
-      />
-
-      <!-- Step 1: what to create (node or unit) -->
-      @if (activeStepId() === 'kind') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
-          <generic-radio-group
-            name="wizard-kind"
-            [label]="'nodeWizard.kindLabel' | t"
-            [options]="kindOptions()"
-            [(value)]="kindValue"
-          />
-          <div class="actions">
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep(kind() === 'section' ? 'sectionForm' : 'section')"
+      <div class="wizard-layout">
+        <ol class="stepper">
+          @for (step of steps(); track step.id; let index = $index) {
+            <li
+              [class.is-done]="index < activeIndex()"
+              [class.is-current]="index === activeIndex()"
+              [attr.aria-current]="index === activeIndex() ? 'step' : null"
             >
-              {{ 'nodeWizard.next' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 2 (unit): destination unit -->
-      @if (activeStepId() === 'section') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
-          @if (sections().length === 0) {
-            <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
-              {{ 'nodeWizard.noSectionsBody' | t }}
-            </generic-callout>
-          } @else {
-            <generic-select
-              [label]="'nodeWizard.section' | t"
-              [placeholder]="'nodeWizard.sectionPlaceholder' | t"
-              [options]="sectionOptions()"
-              [(value)]="sectionId"
-              [error]="sectionError()"
-            />
-            <!-- Where the node goes: asked with the unit, the student walks it in this order -->
-            @if (sectionId()) {
-              @if (unitNodes().length === 0) {
-                <p class="field-hint">
-                  {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
-                </p>
-              } @else {
-                <generic-select
-                  [label]="'nodeWizard.position' | t: { unit: sectionName() }"
-                  [hint]="'nodeWizard.positionHint' | t"
-                  [options]="positionOptions()"
-                  [(value)]="position"
-                />
-              }
-            }
+              <span>{{ step.label }}</span>
+            </li>
           }
-          <div class="actions">
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('type')"
-              [disabled]="!canLeaveSection()"
-            >
-              {{ 'nodeWizard.nextType' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 2 (unit): unit details -->
-      @if (activeStepId() === 'sectionForm') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
-          <generic-input
-            [label]="'nodeWizard.sectionName' | t"
-            [placeholder]="'nodeWizard.sectionNamePlaceholder' | t"
-            [(value)]="newSectionName"
-            [error]="sectionNameError()"
-          />
-          <generic-textarea
-            [label]="'nodeWizard.sectionDescription' | t"
-            [placeholder]="'nodeWizard.sectionDescriptionPlaceholder' | t"
-            [rows]="2"
-            [(value)]="newSectionDescription"
-          />
-          <generic-select
-            [label]="'nodeWizard.sectionBiome' | t"
-            [options]="biomeOptions()"
-            [(value)]="sectionBiomeValue"
-          />
-          <generic-input
-            [label]="'nodeWizard.sectionXp' | t"
-            type="number"
-            inputmode="numeric"
-            [(value)]="sectionXpValue"
-          />
-          @if (sections().length > 0) {
-            <generic-select
-              [label]="'nodeWizard.sectionPosition' | t"
-              [hint]="'nodeWizard.sectionPositionHint' | t"
-              [options]="sectionPositionOptions()"
-              [(value)]="sectionPositionValue"
-            />
-          }
-          <fieldset class="rules-field">
-            <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
-            <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
-            @for (candidate of sectionRuleCandidates(); track candidate.id) {
-              <generic-checkbox
-                [label]="candidate.name"
-                [disabled]="candidate.blocked"
-                [checked]="ruleSelected(candidate.id)"
-                (checkedChange)="toggleRule(candidate.id, $event)"
-              />
-            }
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
-          </fieldset>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('kind')">
-              {{ 'nodeWizard.back' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="success"
-              (click)="createSection()"
-              [disabled]="!canCreateSection() || saving()"
-            >
-              {{ 'nodeWizard.createSection' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 3: node type -->
-      @if (activeStepId() === 'type') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
-          <generic-radio-group
-            name="node-type"
-            [label]="'nodeWizard.typeLabel' | t"
-            [options]="typeOptions()"
-            [(value)]="nodeTypeValue"
-          />
-          <generic-callout tone="info" [title]="TYPE_LABEL[nodeType()] | t">
-            {{ TYPE_DESCRIPTION[nodeType()] | t }}
-          </generic-callout>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('section')">
-              {{ 'nodeWizard.backSection' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button variant="primary" (click)="goToStep('detail')">
-              {{ 'nodeWizard.nextDetail' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 3: details by node type -->
-      @if (activeStepId() === 'detail') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
-          <!-- Scope of what is created here: the node of this course, not the Motor's challenge. -->
-          <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
-            {{ 'entityEditor.scopeBody' | t }}
-          </generic-callout>
-          <div class="name-help-row">
-            <generic-input
-              [label]="'nodeWizard.name' | t"
-              [placeholder]="'nodeWizard.namePlaceholder' | t"
-              [value]="name()"
-              (valueChange)="onNameInput($event)"
-              [hint]="nameHint()"
-              [error]="nameError()"
-            />
-            <app-help-hint [topic]="help.nodeName" />
-          </div>
-          <generic-textarea
-            [label]="'nodeWizard.descriptionOptional' | t"
-            [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
-            [rows]="2"
-            [(value)]="description"
-          />
-          @if (isTheory()) {
-            @if (requireLinkedCourseSection() && !canUploadDirectly()) {
-              <p class="field-hint">{{ 'graphEditor.wizard.noLinkedSection' | t }}</p>
-            }
-            @if (canUploadDirectly()) {
-              <div class="theory-source-toggle">
-                <generic-segmented
-                  size="sm"
-                  [label]="'courses.resourcesEditor.type' | t"
-                  [options]="theorySourceOptions()"
-                  [value]="theorySource()"
-                  (valueChange)="onTheorySourceChange($event)"
-                />
-              </div>
-            }
-
-            @if (theorySource() === 'upload' && canUploadDirectly()) {
-              <div class="theory-uploader-panel">
-                @if (uploadedContent(); as uploaded) {
-                  <generic-callout
-                    tone="success"
-                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
-                  >
-                    <p>{{ uploaded.fileName || uploaded.title }}</p>
-                  </generic-callout>
-                }
-                <app-section-content-uploader
-                  [publishing]="contentUploading()"
-                  [publishError]="contentUploadError()"
-                  [publishedContent]="uploadedContent()"
-                  (publishRequested)="onContentUploadRequested($event)"
-                />
-              </div>
-            } @else {
-              @switch (materials().status) {
-                @case ('loading') {
-                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-                }
-                @case ('error') {
-                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryMaterials.emit()"
-                    >
-                      {{ 'entityEditor.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @case ('unmatched') {
-                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                    {{ 'entityEditor.unmatchedBody' | t }}
-                  </generic-callout>
-                }
-                @default {
-                  <generic-select
-                    [label]="'entityEditor.material' | t"
-                    [placeholder]="'entityEditor.materialPlaceholder' | t"
-                    [options]="materialOptions()"
-                    [hint]="materialHint()"
-                    [error]="materialError()"
-                    [(value)]="contentId"
-                  />
-                }
-              }
-            }
-            <generic-checkbox
-              [label]="'nodeWizard.mandatoryLabel' | t"
-              [description]="'nodeWizard.mandatoryHint' | t"
-              [(checked)]="isMandatory"
-            />
-          } @else {
-            @if (challengeCreatedNotice()) {
-              <generic-callout
-                class="created-notice"
-                tone="success"
-                [live]="false"
-                [title]="'entityEditor.challengeCreatedTitle' | t"
-              >
-                {{ 'entityEditor.challengeCreatedBody' | t }}
-              </generic-callout>
-            }
-            <generic-segmented
-              [label]="'entityEditor.challengeSource' | t"
-              [options]="challengeTabOptions()"
-              [value]="challengeTab()"
-              (valueChange)="setChallengeTab($event)"
-            />
-            @if (challengeTab() === 'new') {
-              <generic-callout
-                tone="info"
-                [live]="false"
-                [title]="'entityEditor.newChallengeTitle' | t"
-              >
-                {{ 'entityEditor.newChallengeBody' | t }}
-                @if (canCreateChallenge()) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="challengeAuthoring()"
-                    (click)="requestNewChallenge()"
-                  >
-                    {{
-                      (challengeAuthoring()
-                        ? 'entityEditor.challengeOpening'
-                        : 'entityEditor.createChallenge'
-                      ) | t
-                    }}
-                  </generic-button>
-                } @else {
-                  <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
-                }
-              </generic-callout>
-            } @else {
-              @switch (challengePoolChoices().status) {
-                @case ('loading') {
-                  <div aria-live="polite" role="status">
-                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                  </div>
-                }
-                @case ('error') {
-                  <generic-callout
-                    tone="danger"
-                    [live]="false"
-                    [title]="'challengePool.errorTitle' | t"
-                  >
-                    {{ 'challengePool.errorRetry' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @case ('empty') {
-                  <generic-callout
-                    tone="warning"
-                    [live]="false"
-                    [title]="'challengePool.emptyTitle' | t"
-                  >
-                    {{ 'challengePool.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @default {
-                  <generic-select
-                    [label]="'challengePool.label' | t"
-                    [placeholder]="'challengePool.placeholder' | t"
-                    [options]="challengeOptions()"
-                    [value]="challengeId()"
-                    (valueChange)="onChallengeSelect($event)"
-                    [error]="challengeError()"
-                  />
-                }
-              }
-            }
-            <generic-select
-              [label]="'nodeWizard.difficultyLabel' | t"
-              [options]="difficultyOptions()"
-              [(value)]="difficultyValue"
-            />
-            <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
-              {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
-            </generic-callout>
-            <generic-segmented
-              [label]="'entityEditor.livesPolicy' | t"
-              [options]="livesOptions()"
-              [value]="livesPolicyValue"
-              (valueChange)="livesPolicyValue = $event"
-            />
-            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
-            <generic-checkbox
-              [label]="'nodeWizard.challengeMandatoryLabel' | t"
-              [description]="'nodeWizard.challengeMandatoryHint' | t"
-              [(checked)]="isMandatory"
-            />
-          }
-          <generic-switch
-            [label]="'entityEditor.usesAi' | t"
-            [hint]="usesAiHint()"
-            [disabled]="!aiAllowed()"
-            [(checked)]="usesAi"
-          />
-          <div class="availability">
-            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
-            <div class="grid-2">
-              <generic-date-time-field
-                [label]="'entityEditor.availableFrom' | t"
-                [hint]="'entityEditor.windowHint' | t"
-                [dateLabel]="'entityEditor.date' | t"
-                [(value)]="availableFromField"
-              />
-              <generic-date-time-field
-                [label]="'entityEditor.availableUntil' | t"
-                [dateLabel]="'entityEditor.date' | t"
-                [min]="availableFromField()"
-                [error]="windowError()"
-                [(value)]="availableUntilField"
+        </ol>
+        <div class="panel-body">
+          <!-- Step 1: what to create (node or unit) -->
+          @if (activeStepId() === 'kind') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
+              <generic-option-cards
+                density="compact"
+                name="wizard-kind"
+                [label]="'nodeWizard.kindLabel' | t"
+                [options]="kindOptions()"
+                [(value)]="kindValue"
               />
             </div>
-            @if (isChallenge()) {
-              <div class="grid-2">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [label]="'entityEditor.allowedRetries' | t"
-                  [error]="retriesError()"
-                  [(value)]="allowedRetriesField"
-                />
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [label]="'entityEditor.timeLimit' | t"
-                  [error]="timeLimitError()"
-                  [(value)]="timeLimitField"
-                />
-              </div>
-            }
-          </div>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('type')">
-              {{ 'nodeWizard.backType' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('prerequisites')"
-              [disabled]="!canLeaveDetail()"
-            >
-              {{ 'nodeWizard.nextPrerequisites' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
+          }
 
-      <!-- Paso 5: prerrequisitos del nodo nuevo -->
-      @if (activeStepId() === 'prerequisites') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
-          @if (
-            initialSectionRequired() &&
-            contextPrerequisiteKind() === 'section' &&
-            contextPrerequisiteId()
-          ) {
-            <generic-callout
-              tone="info"
-              [title]="'graphEditor.wizard.sectionRequired' | t: { name: initialSectionName() }"
-            >
-              <generic-button
-                action
-                variant="ghost"
-                size="sm"
-                (click)="initialSectionRequired.set(false)"
-              >
-                {{ 'graphEditor.wizard.clearPrerequisite' | t }}
-              </generic-button>
-            </generic-callout>
-          }
-          @if (prerequisiteCanvas(); as canvas) {
-            <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
-          } @else {
-            <generic-callout
-              tone="info"
-              [live]="false"
-              [title]="'requirementsPicker.noneTitle' | t"
-            >
-              {{ 'nodeWizard.prerequisites.noneBody' | t }}
-            </generic-callout>
-          }
-          @if (prerequisitesBlocked()) {
-            <generic-callout
-              tone="danger"
-              [live]="false"
-              [title]="'nodeWizard.prerequisites.blockedTitle' | t"
-            >
-              {{ prerequisitesBlocked() }}
-            </generic-callout>
-          }
-          <p class="tpi-sr-only" aria-live="polite">{{ prerequisitesBlocked() }}</p>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">
-              {{ 'nodeWizard.backDetail' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('review')"
-              [disabled]="!canCreate()"
-            >
-              {{ 'nodeWizard.nextReview' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 4: review and save -->
-      @if (activeStepId() === 'review') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
-          <generic-card padding="md">
-            <dl class="review">
-              <div>
-                <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>
-                <dd>{{ sectionName() }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'nodeWizard.reviewType' | t }}</dt>
-                <dd>{{ TYPE_LABEL[nodeType()] | t }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'nodeWizard.reviewName' | t }}</dt>
-                <dd>{{ name().trim() }}</dd>
-              </div>
-              @if (description().trim()) {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewDescription' | t }}</dt>
-                  <dd>{{ description().trim() }}</dd>
-                </div>
-              }
-              @if (isTheory()) {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMaterial' | t }}</dt>
-                  <dd>{{ materialTitle() }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
-                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
-                </div>
+          <!-- Step 2 (unit): destination unit -->
+          @if (activeStepId() === 'section') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
+              @if (sections().length === 0) {
+                <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
+                  {{ 'nodeWizard.noSectionsBody' | t }}
+                </generic-callout>
               } @else {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewChallenge' | t }}</dt>
-                  <dd>{{ challengeTitle() }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewDifficulty' | t }}</dt>
-                  <dd>
-                    {{
-                      'nodeWizard.reviewDifficultyValue'
-                        | t: { label: DIFFICULTY_LABEL[difficulty()] | t, xp: xpPreview() }
-                    }}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
-                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
-                </div>
+                <generic-select
+                  [label]="'nodeWizard.section' | t"
+                  [placeholder]="'nodeWizard.sectionPlaceholder' | t"
+                  [options]="sectionOptions()"
+                  [(value)]="sectionId"
+                  [error]="sectionError()"
+                />
+                <!-- Where the node goes: asked with the unit, the student walks it in this order -->
+                @if (sectionId()) {
+                  @if (unitNodes().length === 0) {
+                    <p class="field-hint">
+                      {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
+                    </p>
+                  } @else {
+                    <generic-select
+                      [label]="'nodeWizard.position' | t: { unit: sectionName() }"
+                      [hint]="'nodeWizard.positionHint' | t"
+                      [options]="positionOptions()"
+                      [(value)]="position"
+                    />
+                  }
+                }
               }
-              <div>
-                <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
-                <dd>{{ positionLabel() }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'graphEditor.rule.unlocksWith' | t }}</dt>
-                <dd>{{ prerequisiteSummary() || ('requirementsPicker.summaryEmpty' | t) }}</dd>
-              </div>
-            </dl>
-          </generic-card>
-          @if (!canCreate()) {
-            <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
-              {{ prerequisitesBlocked() || ('nodeWizard.missingBody' | t) }}
-            </generic-callout>
+            </div>
           }
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('prerequisites')">
-              {{ 'nodeWizard.backPrerequisites' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="success"
-              (click)="create()"
-              [disabled]="!canCreate() || saving()"
-            >
-              {{ 'nodeWizard.create' | t }}
-            </generic-button>
-          </div>
+
+          <!-- Step 2 (unit): unit details -->
+          @if (activeStepId() === 'sectionForm') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
+              <generic-input
+                [label]="'nodeWizard.sectionName' | t"
+                [placeholder]="'nodeWizard.sectionNamePlaceholder' | t"
+                [(value)]="newSectionName"
+                [error]="sectionNameError()"
+              />
+              <generic-textarea
+                [label]="'nodeWizard.sectionDescription' | t"
+                [placeholder]="'nodeWizard.sectionDescriptionPlaceholder' | t"
+                [rows]="2"
+                [(value)]="newSectionDescription"
+              />
+              <generic-select
+                [label]="'nodeWizard.sectionBiome' | t"
+                [options]="biomeOptions()"
+                [(value)]="sectionBiomeValue"
+              />
+              <generic-input
+                [label]="'nodeWizard.sectionXp' | t"
+                type="number"
+                inputmode="numeric"
+                [(value)]="sectionXpValue"
+              />
+              @if (sections().length > 0) {
+                <generic-select
+                  [label]="'nodeWizard.sectionPosition' | t"
+                  [hint]="'nodeWizard.sectionPositionHint' | t"
+                  [options]="sectionPositionOptions()"
+                  [(value)]="sectionPositionValue"
+                />
+              }
+              <fieldset class="rules-field">
+                <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
+                <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
+                @for (candidate of sectionRuleCandidates(); track candidate.id) {
+                  <generic-checkbox
+                    [label]="candidate.name"
+                    [disabled]="candidate.blocked"
+                    [checked]="ruleSelected(candidate.id)"
+                    (checkedChange)="toggleRule(candidate.id, $event)"
+                  />
+                }
+                @if (ruleModeApplies()) {
+                  <generic-select
+                    [label]="'rulesWizard.modeQuestion' | t"
+                    [options]="ruleModeOptions()"
+                    [(value)]="ruleModeValue"
+                  />
+                }
+              </fieldset>
+            </div>
+          }
+
+          <!-- Step 3: node type -->
+          @if (activeStepId() === 'type') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
+              <generic-radio-group
+                name="node-type"
+                [label]="'nodeWizard.typeLabel' | t"
+                [options]="typeOptions()"
+                [(value)]="nodeTypeValue"
+              />
+              <generic-callout tone="info" [title]="TYPE_LABEL[nodeType()] | t">
+                {{ TYPE_DESCRIPTION[nodeType()] | t }}
+              </generic-callout>
+            </div>
+          }
+
+          <!-- Step 3: details by node type -->
+          @if (activeStepId() === 'detail') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
+              <!-- Scope of what is created here: the node of this course, not the Motor's challenge. -->
+              <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
+                {{ 'entityEditor.scopeBody' | t }}
+              </generic-callout>
+              <generic-input
+                [label]="'nodeWizard.name' | t"
+                [placeholder]="'nodeWizard.namePlaceholder' | t"
+                [(value)]="name"
+                [error]="nameError()"
+              />
+              <generic-textarea
+                [label]="'nodeWizard.descriptionOptional' | t"
+                [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
+                [rows]="2"
+                [(value)]="description"
+              />
+              @if (isTheory()) {
+                @if (requireLinkedCourseSection() && !canUploadDirectly()) {
+                  <p class="field-hint">{{ 'graphEditor.wizard.noLinkedSection' | t }}</p>
+                }
+                @if (canUploadDirectly()) {
+                  <div class="theory-source-toggle">
+                    <generic-segmented
+                      size="sm"
+                      [label]="'courses.resourcesEditor.type' | t"
+                      [options]="theorySourceOptions()"
+                      [value]="theorySource()"
+                      (valueChange)="onTheorySourceChange($event)"
+                    />
+                  </div>
+                }
+
+                @if (theorySource() === 'upload' && canUploadDirectly()) {
+                  <div class="theory-uploader-panel">
+                    @if (uploadedContent(); as uploaded) {
+                      <generic-callout
+                        tone="success"
+                        [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
+                      >
+                        <p>{{ uploaded.fileName || uploaded.title }}</p>
+                      </generic-callout>
+                    }
+                    <app-section-content-uploader
+                      [publishing]="contentUploading()"
+                      [publishError]="contentUploadError()"
+                      [publishedContent]="uploadedContent()"
+                      (publishRequested)="onContentUploadRequested($event)"
+                    />
+                  </div>
+                } @else {
+                  @switch (materials().status) {
+                    @case ('loading') {
+                      <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+                    }
+                    @case ('error') {
+                      <generic-callout
+                        tone="danger"
+                        [title]="'entityEditor.materialsErrorTitle' | t"
+                      >
+                        {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="retryMaterials.emit()"
+                        >
+                          {{ 'entityEditor.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    @case ('unmatched') {
+                      <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                        {{ 'entityEditor.unmatchedBody' | t }}
+                      </generic-callout>
+                    }
+                    @default {
+                      <generic-select
+                        [label]="'entityEditor.material' | t"
+                        [placeholder]="'entityEditor.materialPlaceholder' | t"
+                        [options]="materialOptions()"
+                        [hint]="materialHint()"
+                        [error]="materialError()"
+                        [(value)]="contentId"
+                      />
+                    }
+                  }
+                }
+                <generic-checkbox
+                  [label]="'nodeWizard.mandatoryLabel' | t"
+                  [description]="'nodeWizard.mandatoryHint' | t"
+                  [(checked)]="isMandatory"
+                />
+              } @else {
+                <generic-segmented
+                  [label]="'entityEditor.challengeSource' | t"
+                  [options]="challengeTabOptions()"
+                  [value]="challengeTab()"
+                  (valueChange)="setChallengeTab($event)"
+                />
+                @if (challengeTab() === 'new') {
+                  <generic-callout
+                    tone="info"
+                    [live]="false"
+                    [title]="'entityEditor.newChallengeTitle' | t"
+                  >
+                    {{ 'entityEditor.newChallengeBody' | t }}
+                    @if (canCreateChallenge()) {
+                      <generic-button
+                        action
+                        variant="secondary"
+                        [disabled]="challengeAuthoring()"
+                        (click)="requestNewChallenge()"
+                      >
+                        {{
+                          (challengeAuthoring()
+                            ? 'entityEditor.challengeOpening'
+                            : 'entityEditor.createChallenge'
+                          ) | t
+                        }}
+                      </generic-button>
+                    } @else {
+                      <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
+                    }
+                  </generic-callout>
+                } @else {
+                  @switch (challengePoolChoices().status) {
+                    @case ('loading') {
+                      <div aria-live="polite" role="status">
+                        <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+                      </div>
+                    }
+                    @case ('error') {
+                      <generic-callout
+                        tone="danger"
+                        [live]="false"
+                        [title]="'challengePool.errorTitle' | t"
+                      >
+                        {{ 'challengePool.errorRetry' | t }}
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="retryChallengePool.emit()"
+                        >
+                          {{ 'challengePool.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    @case ('empty') {
+                      <generic-callout
+                        tone="warning"
+                        [live]="false"
+                        [title]="'challengePool.emptyTitle' | t"
+                      >
+                        {{ 'challengePool.emptyBody' | t }}
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="retryChallengePool.emit()"
+                        >
+                          {{ 'challengePool.reload' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    @default {
+                      <generic-select
+                        [label]="'challengePool.label' | t"
+                        [placeholder]="'challengePool.placeholder' | t"
+                        [options]="challengeOptions()"
+                        [(value)]="challengeId"
+                        [error]="challengeError()"
+                      />
+                    }
+                  }
+                }
+                <generic-select
+                  [label]="'nodeWizard.difficultyLabel' | t"
+                  [options]="difficultyOptions()"
+                  [(value)]="difficultyValue"
+                />
+                <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
+                  {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
+                </generic-callout>
+                <generic-segmented
+                  [label]="'entityEditor.livesPolicy' | t"
+                  [options]="livesOptions()"
+                  [value]="livesPolicyValue"
+                  (valueChange)="livesPolicyValue = $event"
+                />
+                <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
+                <generic-checkbox
+                  [label]="'nodeWizard.challengeMandatoryLabel' | t"
+                  [description]="'nodeWizard.challengeMandatoryHint' | t"
+                  [(checked)]="isMandatory"
+                />
+              }
+              <generic-switch
+                [label]="'entityEditor.usesAi' | t"
+                [hint]="usesAiHint()"
+                [disabled]="!aiAllowed()"
+                [(checked)]="usesAi"
+              />
+              <div class="availability">
+                <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
+                <div class="grid-2">
+                  <generic-date-time-field
+                    [label]="'entityEditor.availableFrom' | t"
+                    [hint]="'entityEditor.windowHint' | t"
+                    [dateLabel]="'entityEditor.date' | t"
+                    [(value)]="availableFromField"
+                  />
+                  <generic-date-time-field
+                    [label]="'entityEditor.availableUntil' | t"
+                    [dateLabel]="'entityEditor.date' | t"
+                    [min]="availableFromField()"
+                    [error]="windowError()"
+                    [(value)]="availableUntilField"
+                  />
+                </div>
+                @if (isChallenge()) {
+                  <div class="grid-2">
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [label]="'entityEditor.allowedRetries' | t"
+                      [error]="retriesError()"
+                      [(value)]="allowedRetriesField"
+                    />
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [label]="'entityEditor.timeLimit' | t"
+                      [error]="timeLimitError()"
+                      [(value)]="timeLimitField"
+                    />
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Paso 5: prerrequisitos del nodo nuevo -->
+          @if (activeStepId() === 'prerequisites') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
+              @if (
+                initialSectionRequired() &&
+                contextPrerequisiteKind() === 'section' &&
+                contextPrerequisiteId()
+              ) {
+                <generic-callout
+                  tone="info"
+                  [title]="'graphEditor.wizard.sectionRequired' | t: { name: initialSectionName() }"
+                >
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="initialSectionRequired.set(false)"
+                  >
+                    {{ 'graphEditor.wizard.clearPrerequisite' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+              @if (prerequisiteCanvas(); as canvas) {
+                <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
+              } @else {
+                <generic-callout
+                  tone="info"
+                  [live]="false"
+                  [title]="'requirementsPicker.noneTitle' | t"
+                >
+                  {{ 'nodeWizard.prerequisites.noneBody' | t }}
+                </generic-callout>
+              }
+              @if (prerequisitesBlocked()) {
+                <generic-callout
+                  tone="danger"
+                  [live]="false"
+                  [title]="'nodeWizard.prerequisites.blockedTitle' | t"
+                >
+                  {{ prerequisitesBlocked() }}
+                </generic-callout>
+              }
+              <p class="tpi-sr-only" aria-live="polite">{{ prerequisitesBlocked() }}</p>
+            </div>
+          }
+
+          <!-- Step 4: review and save -->
+          @if (activeStepId() === 'review') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
+              <generic-card padding="md">
+                <dl class="review">
+                  <div>
+                    <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>
+                    <dd>{{ sectionName() }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'nodeWizard.reviewType' | t }}</dt>
+                    <dd>{{ TYPE_LABEL[nodeType()] | t }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'nodeWizard.reviewName' | t }}</dt>
+                    <dd>{{ name().trim() }}</dd>
+                  </div>
+                  @if (description().trim()) {
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewDescription' | t }}</dt>
+                      <dd>{{ description().trim() }}</dd>
+                    </div>
+                  }
+                  @if (isTheory()) {
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewMaterial' | t }}</dt>
+                      <dd>{{ materialTitle() }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
+                      <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
+                    </div>
+                  } @else {
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewChallenge' | t }}</dt>
+                      <dd>{{ challengeTitle() }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewDifficulty' | t }}</dt>
+                      <dd>
+                        {{
+                          'nodeWizard.reviewDifficultyValue'
+                            | t: { label: DIFFICULTY_LABEL[difficulty()] | t, xp: xpPreview() }
+                        }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
+                      <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
+                    </div>
+                  }
+                  <div>
+                    <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
+                    <dd>{{ positionLabel() }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'graphEditor.rule.unlocksWith' | t }}</dt>
+                    <dd>{{ prerequisiteSummary() || ('requirementsPicker.summaryEmpty' | t) }}</dd>
+                  </div>
+                </dl>
+              </generic-card>
+              @if (!canCreate()) {
+                <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
+                  {{ prerequisitesBlocked() || ('nodeWizard.missingBody' | t) }}
+                </generic-callout>
+              }
+            </div>
+          }
         </div>
-      }
+        <footer class="panel-foot">
+          @if (activeStepId() === 'kind') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="cancelled.emit()">
+                {{ 'common.actions.close' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="goToStep(kind() === 'section' ? 'sectionForm' : 'section')"
+              >
+                {{ 'nodeWizard.next' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'section') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('kind')">
+                {{ 'nodeWizard.back' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="goToStep('type')"
+                [disabled]="!canLeaveSection()"
+              >
+                {{ 'nodeWizard.nextType' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'sectionForm') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('kind')">
+                {{ 'nodeWizard.back' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="createSection()"
+                [disabled]="!canCreateSection() || saving()"
+              >
+                {{ 'nodeWizard.createSection' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'type') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('section')">
+                {{ 'nodeWizard.backSection' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button variant="primary" (click)="goToStep('detail')">
+                {{ 'nodeWizard.nextDetail' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'detail') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('type')">
+                {{ 'nodeWizard.backType' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="goToStep('prerequisites')"
+                [disabled]="!canLeaveDetail()"
+              >
+                {{ 'nodeWizard.nextPrerequisites' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'prerequisites') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('detail')">
+                {{ 'nodeWizard.backDetail' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="goToStep('review')"
+                [disabled]="!canCreate()"
+              >
+                {{ 'nodeWizard.nextReview' | t }}
+              </generic-button>
+            </div>
+          }
+          @if (activeStepId() === 'review') {
+            <div class="actions">
+              <generic-button variant="quiet" (click)="goToStep('prerequisites')">
+                {{ 'nodeWizard.backPrerequisites' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button
+                variant="primary"
+                (click)="create()"
+                [disabled]="!canCreate() || saving()"
+              >
+                {{ 'nodeWizard.create' | t }}
+              </generic-button>
+            </div>
+          }
+        </footer>
+      </div>
     </ng-template>
   `,
   styleUrl: './node-creation-wizard.component.css',
@@ -1137,14 +1170,16 @@ export class NodeCreationWizardComponent implements OnInit {
     return [
       {
         value: 'node',
-        label: this.i18n.t('nodeWizard.kind.node'),
+        title: this.i18n.t('nodeWizard.kind.node'),
+        icon: 'book' as const,
         description: this.i18n.t('nodeWizard.kindDesc.node'),
       },
       ...(this.allowSectionCreation()
         ? [
             {
               value: 'section',
-              label: this.i18n.t('nodeWizard.kind.section'),
+              title: this.i18n.t('nodeWizard.kind.section'),
+              icon: 'folder' as const,
               description: this.i18n.t('nodeWizard.kindDesc.section'),
             },
           ]
