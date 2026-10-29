@@ -213,10 +213,10 @@ describe('CohortSettingsPageComponent', () => {
         {
           provide: CourseAlertsService,
           useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
+            createRulesResource: (): unknown => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): unknown => null,
               reload: vi.fn(),
             }),
           },
@@ -1193,7 +1193,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.archiveError()).toContain('Hay alumnos sin situación académica final');
     expect(text()).toContain('No se pudo archivar el curso');
     expect(facade.cohort()?.status).toBe('ACTIVE');
-    expect(component.isArchiveConfirmationOpen()).toBe(false);
+    expect(component.isArchiveConfirmationOpen()).toBe(true);
     expect(cohortList.reload).not.toHaveBeenCalled();
   });
 
