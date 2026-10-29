@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 
 import { GenericCallout, GenericConfirmModal, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -31,6 +31,7 @@ import {
 } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ChestFormComponent } from '../../ui/chest-form/chest-form.component';
+import { ChestEditorComponent } from '../../ui/chest-editor/chest-editor.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 /**
@@ -48,6 +49,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestFormComponent,
+    ChestEditorComponent,
     TPipe,
   ],
   templateUrl: './chest-publish-manage-page.component.html',
@@ -60,14 +62,27 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   private readonly catalogManage = inject(CatalogManageService);
   private readonly contextService = inject(CourseMarketContextService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
 
+  /** Dev flag / query param (?wizard=true) to test the new step editor ahead of #14156. */
+  readonly wizard = input(false);
+  readonly useWizard = computed<boolean>(
+    () =>
+      this.wizard() ||
+      this.route.snapshot.queryParamMap.has('wizard') ||
+      this.route.snapshot.queryParamMap.get('editor') === 'stepper',
+  );
+
   private readonly form = viewChild(ChestFormComponent);
-  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+  private readonly editor = viewChild(ChestEditorComponent);
+  readonly leave = new FormLeave(
+    () => (this.useWizard() ? this.editor()?.isDirty() : this.form()?.isDirty()) ?? false,
+  );
 
   canLeave(targetUrl: string): boolean {
     return this.leave.canLeave(targetUrl);

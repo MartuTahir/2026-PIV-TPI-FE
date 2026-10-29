@@ -134,4 +134,12 @@ describe('ChestPublishManagePageComponent', () => {
     expect(host().querySelector('app-chest-form')).toBeNull();
     expect(host().textContent).not.toContain('No hay ofertas');
   });
+
+  it('renders app-chest-editor when wizard query param is active', () => {
+    fixture.componentRef.setInput('wizard', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+  });
 });

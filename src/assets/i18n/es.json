@@ -7028,6 +7028,71 @@
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio"
+      },
+      "editor": {
+        "titleCreate": "Armar cofre",
+        "titleEdit": "Editar cofre",
+        "subtitleCreate": "Configurá un cofre con premios del catálogo y sus probabilidades.",
+        "subtitleEdit": "Modificá la configuración del cofre.",
+        "cancel": "Cancelar",
+        "next": "Siguiente: {{ step }}",
+        "back": "Volver a {{ step }}",
+        "steps": {
+          "data": "Datos",
+          "prizes": "Premios",
+          "rarities": "Rarezas",
+          "review": "Revisar"
+        },
+        "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
+        "data": {
+          "title": "Datos del cofre",
+          "nameLabel": "Nombre del cofre",
+          "namePlaceholder": "Ej. Cofre del Saber",
+          "descriptionLabel": "Descripción",
+          "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
+          "priceLabel": "Precio en monedas",
+          "pricePlaceholder": "Ej. 150",
+          "showProbabilitiesLabel": "Mostrar probabilidades a los alumnos",
+          "limitSectionTitle": "Límite por alumno",
+          "limitSwitchLabel": "Limitar compras por alumno",
+          "limitUnlimited": "Sin límite de compras",
+          "limitMaxLabel": "Cantidad máxima",
+          "limitMaxPlaceholder": "Ej. 3",
+          "limitPeriodLabel": "Período del límite",
+          "periods": {
+            "DAY": "Por día",
+            "WEEK": "Por semana",
+            "COHORT": "Por cursada"
+          }
+        },
+        "help": {
+          "showProbabilities": {
+            "title": "Mostrar probabilidades",
+            "step1": "Si está activo, los alumnos ven qué porcentaje de chances tienen de sacar cada premio antes de abrir el cofre.",
+            "step2": "Si lo desactivás, los alumnos solo verán la lista de premios posibles sin las probabilidades numéricas."
+          }
+        },
+        "preview": {
+          "title": "Vista previa",
+          "badge": "En vivo",
+          "defaultName": "Cofre sin nombre",
+          "coins": "{{ price }} monedas",
+          "unlimited": "Sin límite por alumno",
+          "limit": "Hasta {{ max }} {{ period }}",
+          "probabilitiesVisible": "Probabilidades visibles",
+          "probabilitiesHidden": "Probabilidades ocultas",
+          "prizesCountOne": "1 premio",
+          "prizesCountMany": "{{ count }} premios",
+          "noPrizes": "Sin premios todavía"
+        },
+        "errors": {
+          "nameRequired": "El nombre es obligatorio.",
+          "nameTooLong": "El nombre no puede superar los 50 caracteres.",
+          "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
+          "priceRequired": "El precio es obligatorio.",
+          "priceRange": "El precio debe ser un número entero entre 1 y 999.999 monedas.",
+          "limitMaxRequired": "Ingresá un número entero mayor que cero."
+        }
       }
     }
   },

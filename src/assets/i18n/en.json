@@ -7028,6 +7028,71 @@
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
         "retryLoadPrize": "Retry loading prize"
+      },
+      "editor": {
+        "titleCreate": "Build chest",
+        "titleEdit": "Edit chest",
+        "subtitleCreate": "Configure a chest with catalog prizes and their probabilities.",
+        "subtitleEdit": "Modify the chest configuration.",
+        "cancel": "Cancel",
+        "next": "Next: {{ step }}",
+        "back": "Back to {{ step }}",
+        "steps": {
+          "data": "Details",
+          "prizes": "Prizes",
+          "rarities": "Rarities",
+          "review": "Review"
+        },
+        "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
+        "data": {
+          "title": "Chest details",
+          "nameLabel": "Chest name",
+          "namePlaceholder": "E.g. Chest of Knowledge",
+          "descriptionLabel": "Description",
+          "descriptionPlaceholder": "Briefly explain what this chest offers...",
+          "priceLabel": "Price in coins",
+          "pricePlaceholder": "E.g. 150",
+          "showProbabilitiesLabel": "Show probabilities to students",
+          "limitSectionTitle": "Limit per student",
+          "limitSwitchLabel": "Limit purchases per student",
+          "limitUnlimited": "No purchase limit",
+          "limitMaxLabel": "Maximum quantity",
+          "limitMaxPlaceholder": "E.g. 3",
+          "limitPeriodLabel": "Limit period",
+          "periods": {
+            "DAY": "Per day",
+            "WEEK": "Per week",
+            "COHORT": "Per course"
+          }
+        },
+        "help": {
+          "showProbabilities": {
+            "title": "Show probabilities",
+            "step1": "When active, students see the exact chance percentage for each prize before opening the chest.",
+            "step2": "When disabled, students will only see the list of possible prizes without numeric chances."
+          }
+        },
+        "preview": {
+          "title": "Live preview",
+          "badge": "Live",
+          "defaultName": "Chest without name",
+          "coins": "{{ price }} coins",
+          "unlimited": "No student limit",
+          "limit": "Up to {{ max }} {{ period }}",
+          "probabilitiesVisible": "Probabilities visible",
+          "probabilitiesHidden": "Probabilities hidden",
+          "prizesCountOne": "1 prize",
+          "prizesCountMany": "{{ count }} prizes",
+          "noPrizes": "No prizes yet"
+        },
+        "errors": {
+          "nameRequired": "Name is required.",
+          "nameTooLong": "Name cannot exceed 50 characters.",
+          "descriptionTooLong": "Description cannot exceed 500 characters.",
+          "priceRequired": "Price is required.",
+          "priceRange": "Price must be an integer between 1 and 999,999 coins.",
+          "limitMaxRequired": "Enter an integer greater than zero."
+        }
       }
     }
   },
