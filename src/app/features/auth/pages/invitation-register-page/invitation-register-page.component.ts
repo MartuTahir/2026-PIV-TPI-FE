@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 import { GenericAvatar, GenericButton, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -107,7 +108,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.flow.token() || !this.peek()) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
     }
   }
 
@@ -134,7 +135,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
     const token = this.flow.token();
     if (!token) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
       return;
     }
 
@@ -169,7 +170,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   submit(): void {
     const token = this.flow.token();
     if (!token) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
       return;
     }
 
@@ -205,7 +206,10 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         next: response => {
           this.loading.set(false);
           void this.router.navigateByUrl(
-            response.status === 'READY_FOR_CODE' ? '/invitation/redeem' : '/invitation/verify',
+            authScopedPath(
+              this.router,
+              response.status === 'READY_FOR_CODE' ? 'invitation/redeem' : 'invitation/verify',
+            ),
           );
         },
         error: (error: unknown) => {

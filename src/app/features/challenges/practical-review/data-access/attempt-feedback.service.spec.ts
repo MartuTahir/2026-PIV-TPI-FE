@@ -165,6 +165,28 @@ describe('AttemptFeedbackService', () => {
     expect(resource.value()?.attemptsLeft).toBe(1);
   });
 
+  it('reads the counted attempt of the reviewed student for a teacher, apart from the own one', async () => {
+    const student = signal<string | undefined>('s 1');
+    TestBed.runInInjectionContext(() =>
+      service.countedAttempt(() => ({
+        courseId: 'k1',
+        nodeId: 'n1',
+        challengeId: 'c1',
+        studentId: student(),
+      })),
+    );
+    TestBed.tick();
+    http
+      .expectOne(
+        '/api/engine-challenge/courses/k1/students/s%201/nodes/n1/challenges/c1/counted-attempt',
+      )
+      .flush({ state: 'COUNTED', attempts_left: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    student.set(undefined);
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 3 });
+  });
+
   it('reuses the counted attempt of the same node within 30 seconds', async () => {
     const node = signal('n1');
     TestBed.runInInjectionContext(() =>

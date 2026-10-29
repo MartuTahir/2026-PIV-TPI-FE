@@ -64,6 +64,7 @@ import { watchChallengeResourceRetries } from '../../data-access/challenge-resou
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeSettings,
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
   changedSettings,
@@ -533,6 +534,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly gitAuthoringError = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   readonly refused = signal<RefusedValues>({});
+  /** Settings fields the engine refused, with the settings they were refused for. */
+  private readonly refusedSettings = signal<{
+    fields: string[];
+    settings: ChallengeSettings;
+  } | null>(null);
+  /** Settings fields the form marks as refused, until the settings change. */
+  readonly refusedSettingsFields = computed(() => {
+    const refused = this.refusedSettings();
+    return refused?.settings === this.settings() ? refused.fields : [];
+  });
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
@@ -794,7 +805,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
       itemsAllowed: values.itemsAllowed,
-      ...(values.itemsAllowed ? {} : { allowedItemEffects: [], maxItemsPerAttempt: null }),
+      // The file carries no effects; the engine refuses items without one, so they all stay on.
+      ...(values.itemsAllowed
+        ? current.allowedItemEffects.length
+          ? {}
+          : { allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias) }
+        : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
       coins: values.coins,
     }));
@@ -984,6 +1000,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.errorMessage.set('');
     this.gitAuthoringError.set(false);
     this.refused.set({});
+    this.refusedSettings.set(null);
 
     if (!this.isFormValid()) {
       this.focusFirstInvalidField();
@@ -1033,6 +1050,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           const gitKey = challengeGitAuthoringErrorKey(err);
           this.gitAuthoringError.set(gitKey === 'challengeForm.errors.gitNotConfigured');
           this.refused.set(refusedValues(refusal, sent));
+          this.refusedSettings.set({
+            fields: refusal?.settingsFields ?? [],
+            settings: this.settings(),
+          });
           this.errorMessage.set(
             gitKey
               ? this.i18n.t(gitKey)
@@ -1266,6 +1287,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         const refusal = challengeRefusal(err);
         const keys = refusalMessageKeys(refusal);
         this.refused.set(refusedValues(refusal, sent));
+        this.refusedSettings.set({
+          fields: refusal?.settingsFields ?? [],
+          settings: this.settings(),
+        });
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
@@ -1383,6 +1408,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.hasSubmitted.set(false);
     this.errorMessage.set('');
     this.refused.set({});
+    this.refusedSettings.set(null);
     this.title.set('');
     this.description.set('');
     this.type.set(this.initialType());
