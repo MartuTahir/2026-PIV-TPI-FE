@@ -186,10 +186,10 @@ export const MAP_METRICS = {
   /** Vertical corridor between regions, in px, where relations between regions travel. */
   regionGapY: 72,
   /**
-   * Narrowest region in px, so the header (icon, name, node count, view buttons) still fits when
-   * the region is collapsed, empty or one column wide.
+   * Narrowest region in px, so the header (toggle, name, node count, «+» and the actions menu)
+   * still gives the name room when the region is collapsed, empty or one column wide.
    */
-  minRegionWidth: 280,
+  minRegionWidth: 340,
   /** Height in px of a region without nodes: its header plus the «+ Agregar primer nodo» action. */
   emptyRegionHeight: 92,
   /** Map margin around everything, in px; {@link LayoutResult.content} excludes it. */

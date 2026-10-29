@@ -109,8 +109,9 @@
   overflow: hidden;
 }
 
+/* Like the reference frame, the header spends its width on the name, not on the biome glyph. */
 .region-icon {
-  display: grid;
+  display: none;
   flex: none;
   place-items: center;
   border-radius: var(--radius-control);
@@ -488,7 +489,7 @@
 }
 
 /* The minimap owns the bottom-right corner: the legend gives way before they overlap. */
-@container (width < 45rem) {
+@container (width < 49rem) {
   .hud-legend {
     display: none;
   }
@@ -506,8 +507,8 @@
   right: var(--space-3);
   bottom: var(--space-3);
   z-index: 5;
-  width: 11rem;
-  height: 7.5rem;
+  width: 10rem;
+  height: 6.25rem;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--tpi-surface) 92%, transparent);
   box-shadow: 0 0 0 1px var(--tpi-border);
@@ -591,8 +592,8 @@
 .region-handle {
   min-width: 24px;
   min-height: 24px;
-  top: 15px;
-  right: -24px;
+  top: 11px;
+  right: -12px;
 }
 
 .region-handle::after {
@@ -789,10 +790,19 @@
   background: var(--tpi-surface);
 }
 
+/* The header is tall enough for two lines: a long name wraps before it is cut. */
 .region:not(.is-zone) .region-name {
+  display: -webkit-box;
+  height: auto;
+  min-height: 0;
   font-family: var(--font-display);
   font-size: var(--fs-lead);
   font-weight: 600;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .region-toggle,
