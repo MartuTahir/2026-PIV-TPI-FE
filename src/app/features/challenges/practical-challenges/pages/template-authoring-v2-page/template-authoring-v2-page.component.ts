@@ -2078,8 +2078,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Whether the shown preview was computed from a draft the editor no longer holds. */
   readonly refactoringPreviewStale = computed(() => {
     const preview = this.refactoringPreview();
+    if (!preview) return false;
     const signature = this.service.refactoringPreviewSignature();
-    return !!preview && signature !== null && signature !== this.refactoringDraftSignature();
+    return signature !== null && signature !== this.refactoringDraftSignature();
   });
   /** Reading the refactoring draft preview failed, so its polling stopped. */
   readonly refactoringPreviewLoadFailed = computed(() => !!this.service.refactoringPreview.error());
@@ -2578,6 +2579,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const preview = this.refactoringPreview();
+      if (!preview || preview.status === 'PENDING') return;
       if (this.refactoringPreviewStale()) return;
       const notice = refactoringPreviewNotice(preview);
       if (!notice || notice.key === this.announcedRefactoringPreview) return;
