@@ -57,7 +57,7 @@
         variant="secondary"
         size="sm"
         type="button"
-        class="btn io-open"
+        class="io-open"
         [disabled]="fieldsDisabled()"
         (click)="importExportOpen.set(true)"
       >
@@ -109,7 +109,7 @@
               <generic-button
                 variant="link"
                 type="button"
-                class="btn btn-link"
+                class="btn-link"
                 (click)="teaching.reload()"
               >
                 {{ 'teachingDestination.retry' | t }}
@@ -181,7 +181,7 @@
       }
       <generic-button
         variant="primary"
-        class="btn btn-primary"
+        class="btn"
         type="button"
         data-testid="submit-challenge"
         [disabled]="submitting()"

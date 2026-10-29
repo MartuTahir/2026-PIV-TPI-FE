@@ -451,7 +451,7 @@ describe('ChallengeCreatePageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('button[genericButton]').length).toBe(0);
     expect(root.querySelectorAll('footer.actions generic-button').length).toBeGreaterThanOrEqual(2);
-    expect(root.querySelector('header.headrow generic-button.btn')).not.toBeNull();
+    expect(root.querySelector('header.headrow generic-button')).not.toBeNull();
   });
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;

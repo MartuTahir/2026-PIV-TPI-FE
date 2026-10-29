@@ -214,8 +214,8 @@
 }
 
 /* The kit's `link` variant underlines; the redesign keeps the plain text link of the mockup. */
-.create-page generic-button.btn-link ::ng-deep button,
-.create-page generic-button.btn-link:hover ::ng-deep button {
+.create-page .btn-link,
+.create-page button.btn-link:hover {
   text-decoration: none;
 }
 
