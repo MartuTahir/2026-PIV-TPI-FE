@@ -2750,7 +2750,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('tells what to change instead of sending a draft without Java sources', () => {
+    it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
       renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
@@ -2759,7 +2759,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador necesita al menos un archivo .java para probarlo.',
+        'El borrador necesita al menos un archivo de código del lenguaje del desafío para probarlo.',
       );
     });
 

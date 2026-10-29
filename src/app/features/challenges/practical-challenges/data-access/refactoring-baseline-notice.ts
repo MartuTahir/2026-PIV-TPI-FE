@@ -4,6 +4,7 @@ import {
   RefactoringPreview,
 } from './challenge-authoring.models';
 import { httpStatus } from './attempt-workspace.state';
+import type { LanguageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { WriteHttpError } from './write-http-error';
 
@@ -218,10 +219,65 @@ export interface RefactoringPreviewIssue {
 /** Normalizes a repository path the way the backend reads it. */
 const normalizePath = (path: string): string => path.replaceAll('\\', '/');
 
-/** The backend treats any `tests` segment and the Maven test tree as test sources. */
-const isBackendTestPath = (path: string): boolean => {
-  const rooted = `/${normalizePath(path).toLowerCase()}`;
-  return rooted.includes('/tests/') || rooted.includes('/src/test/');
+/**
+ * Whether a path is a test source of the challenge language. The backend excludes the same roots:
+ * the `tests` wrapper, the language test tree and the test file names the registry declares.
+ * @param path repository path
+ * @param language language definition of the challenge
+ * @returns whether the preview must leave the path out
+ */
+export function isRefactoringTestPath(path: string, language: LanguageDefinition): boolean {
+  const normalized = normalizePath(path).toLowerCase();
+  const rooted = `/${normalized}`;
+  const publicRoot = language.publicTests
+    ? `/${normalizePath(language.publicTests).toLowerCase()}/`
+    : null;
+  const privateRoot = language.privateTests
+    ? `/${normalizePath(language.privateTests).toLowerCase()}/`
+    : null;
+  return (
+    rooted.includes('/tests/') ||
+    rooted.includes('/src/test/') ||
+    (publicRoot !== null &&
+      (rooted === publicRoot.slice(0, -1) || rooted.startsWith(publicRoot))) ||
+    (privateRoot !== null &&
+      (rooted === privateRoot.slice(0, -1) || rooted.startsWith(privateRoot))) ||
+    (language.testNamePattern?.test(normalized) ?? false)
+  );
+}
+
+/**
+ * Whether a path belongs to the test trees the preview must not send. Unlike
+ * {@link isRefactoringTestPath}, a `tests` folder nested under production sources is left in the
+ * draft so {@link refactoringPreviewProblem} can name it instead of silently dropping the file.
+ * @param path repository path
+ * @param language language definition of the challenge
+ * @returns whether the preview must leave the path out
+ */
+export function isRefactoringTestFile(path: string, language: LanguageDefinition): boolean {
+  const normalized = normalizePath(path).toLowerCase();
+  const rooted = `/${normalized}`;
+  const publicRoot = language.publicTests
+    ? `/${normalizePath(language.publicTests).toLowerCase()}/`
+    : null;
+  const privateRoot = language.privateTests
+    ? `/${normalizePath(language.privateTests).toLowerCase()}/`
+    : null;
+  return (
+    normalized.startsWith('tests/') ||
+    rooted.includes('/src/test/') ||
+    (publicRoot !== null &&
+      (rooted === publicRoot.slice(0, -1) || rooted.startsWith(publicRoot))) ||
+    (privateRoot !== null &&
+      (rooted === privateRoot.slice(0, -1) || rooted.startsWith(privateRoot))) ||
+    (language.testNamePattern?.test(normalized) ?? false)
+  );
+}
+
+/** Whether a path carries a source file of the challenge language. */
+const isLanguageSource = (path: string, language: LanguageDefinition): boolean => {
+  const normalized = normalizePath(path).toLowerCase();
+  return language.extensions.some(extension => normalized.endsWith(`.${extension.toLowerCase()}`));
 };
 
 /** The backend rejects absolute paths, drive prefixes, `..` segments and colons. */
@@ -239,12 +295,15 @@ const isUnsafePreviewPath = (path: string): boolean => {
 /**
  * Checks a draft preview against the limits and path rules the backend enforces, so the
  * professor is told what to change instead of a generic failure: between 1 and 100 files, at
- * most 512 KiB of source, at least one Java file, no test path and no unsafe path.
+ * most 512 KiB of source, at least one source file of the challenge language, no test path and no
+ * unsafe path.
  * @param files the draft files the preview would send
+ * @param language the challenge language definition
  * @returns the problem, or null when the backend accepts the files
  */
 export function refactoringPreviewProblem(
   files: readonly WorkspaceFileDto[],
+  language: LanguageDefinition,
 ): RefactoringPreviewIssue | null {
   if (files.length === 0 || files.length > REFACTORING_PREVIEW_MAX_FILES) {
     return { key: `${KEY}.previewLimits.files`, params: {} };
@@ -258,13 +317,13 @@ export function refactoringPreviewProblem(
   if (unsafe) {
     return { key: `${KEY}.previewUnsafePath`, params: { path: unsafe.path } };
   }
-  const testPath = files.find(file => isBackendTestPath(file.path));
+  const testPath = files.find(file => isRefactoringTestPath(file.path, language));
   if (testPath) {
     return { key: `${KEY}.previewTestPath`, params: { path: testPath.path } };
   }
-  return files.some(file => file.path.endsWith('.java'))
+  return files.some(file => isLanguageSource(file.path, language))
     ? null
-    : { key: `${KEY}.previewLimits.java`, params: {} };
+    : { key: `${KEY}.previewLimits.source`, params: {} };
 }
 
 /** One metric value shown next to its baseline and draft counterparts. */

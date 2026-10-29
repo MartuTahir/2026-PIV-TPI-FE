@@ -481,6 +481,7 @@
       "practical-content-not-ready": "The challenge content is not confirmed yet.",
       "theoretical-content-not-ready": "The challenge content is not confirmed yet.",
       "refactoring-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
+      "refactoring-metrics-unavailable": "The solution could not be analyzed, so it was not scored as zero. Ask the teacher to review the submission.",
       "bug-fix-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
       "terms-pending": "You have to accept the current terms and conditions before continuing.",
       "resource-not-found": "We could not find what you were looking for.",
@@ -23266,7 +23267,7 @@
       "previewLimits": {
         "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
         "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "source": "The draft needs at least one source file of the challenge language to be tested."
       },
       "missingTitle": "Required files are missing",
       "missingBody": "The challenge is not complete yet. Add or fix these files before saving:",

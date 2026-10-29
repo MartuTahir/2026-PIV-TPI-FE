@@ -10,7 +10,6 @@ import { ChallengeAuthoringWriteError } from './challenge-authoring.service';
 import {
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
-  refactoringMetricsComparison,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
   refactoringPreviewRequestProblem,
@@ -19,6 +18,7 @@ import {
   refactoringRunStatus,
   refactoringSaveRequestProblem,
 } from './refactoring-baseline-notice';
+import { languageDefinition } from './language-registry';
 
 const METRICS: RefactoringMetrics = {
   complexityScore: 45,
@@ -320,134 +320,68 @@ describe('refactoringPreviewProblem', () => {
     path,
     content,
   });
+  const java = languageDefinition('JAVA');
+  const javascript = languageDefinition('JAVASCRIPT');
 
   it('accepts Java sources within the backend limits', () => {
-    expect(refactoringPreviewProblem([file('src/A.java'), file('README.md')])).toBeNull();
+    expect(refactoringPreviewProblem([file('src/A.java'), file('README.md')], java)).toBeNull();
+  });
+
+  it('accepts JavaScript sources within the backend limits', () => {
+    expect(
+      refactoringPreviewProblem([file('src/index.js'), file('README.md')], javascript),
+    ).toBeNull();
   });
 
   it('rejects no files or more than 100', () => {
-    expect(refactoringPreviewProblem([])).toMatchObject({
+    expect(refactoringPreviewProblem([], java)).toMatchObject({
       key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.files',
     });
     expect(
       refactoringPreviewProblem(
         Array.from({ length: 101 }, (_, index) => file(`src/A${index}.java`)),
+        java,
       ),
     ).toMatchObject({ key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.files' });
   });
 
   it('rejects more than 512 KiB of UTF-8 source', () => {
     expect(
-      refactoringPreviewProblem([file('src/A.java', 'ñ'.repeat(256 * 1024 + 1))]),
+      refactoringPreviewProblem([file('src/A.java', 'ñ'.repeat(256 * 1024 + 1))], java),
     ).toMatchObject({ key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.size' });
   });
 
-  it('rejects a draft without Java files', () => {
-    expect(refactoringPreviewProblem([file('README.md')])).toMatchObject({
-      key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.java',
+  it('rejects a draft without source files for the challenge language', () => {
+    expect(refactoringPreviewProblem([file('README.md')], java)).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.source',
+    });
+    expect(refactoringPreviewProblem([file('src/A.java')], javascript)).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.source',
     });
   });
 
   it('rejects a production path whose folder is named tests, as the backend does', () => {
     expect(
-      refactoringPreviewProblem([file('src/A.java'), file('src/main/java/app/tests/Helper.java')]),
+      refactoringPreviewProblem(
+        [file('src/A.java'), file('src/main/java/app/tests/Helper.java')],
+        java,
+      ),
     ).toMatchObject({
       key: 'practicalAuthoringV2.refactoringBaseline.previewTestPath',
       params: { path: 'src/main/java/app/tests/Helper.java' },
     });
+    expect(
+      refactoringPreviewProblem([file('src/index.js'), file('src/tests/helper.js')], javascript),
+    ).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewTestPath',
+      params: { path: 'src/tests/helper.js' },
+    });
   });
 
   it('rejects an unsafe path before sending it', () => {
-    expect(refactoringPreviewProblem([file('src/A.java'), file('../A.java')])).toMatchObject({
+    expect(refactoringPreviewProblem([file('src/A.java'), file('../A.java')], java)).toMatchObject({
       key: 'practicalAuthoringV2.refactoringBaseline.previewUnsafePath',
       params: { path: '../A.java' },
     });
-  });
-});
-
-describe('refactoringMetricsComparison', () => {
-  it('reports no metrics until a baseline or a preview exists', () => {
-    const comparison = refactoringMetricsComparison(null, null);
-
-    expect(comparison.hasMetrics).toBe(false);
-    expect(comparison.rows.map(row => row.key)).toEqual([
-      'complexityScore',
-      'styleScore',
-      'cyclomaticComplexity',
-      'maxNestingDepth',
-      'complexityIssueCount',
-      'styleIssueCount',
-    ]);
-    expect(comparison.rows.every(row => row.baseline === null && row.draft === null)).toBe(true);
-    expect(comparison.complexityImprovementPct).toBeNull();
-    expect(comparison.complexityImprovementMet).toBeNull();
-    expect(comparison.styleRegressionMet).toBeNull();
-  });
-
-  it('uses the saved baseline metrics when there is no preview yet', () => {
-    const comparison = refactoringMetricsComparison(baseline('READY'), null);
-
-    expect(comparison.hasMetrics).toBe(true);
-    expect(comparison.hasBaseline).toBe(true);
-    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBe(45);
-    expect(comparison.rows.every(row => row.draft === null)).toBe(true);
-    expect(comparison.complexityImprovementMet).toBeNull();
-  });
-
-  it('does not present an INVALID baseline as a frozen baseline', () => {
-    const comparison = refactoringMetricsComparison(
-      baseline('INVALID'),
-      preview('INVALID', { baselineMetrics: null }),
-    );
-
-    expect(comparison.hasBaseline).toBe(false);
-    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBeNull();
-    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
-  });
-
-  it('lets the preview baseline win and compares the draft against the thresholds', () => {
-    const comparison = refactoringMetricsComparison(
-      baseline('READY', { metrics: { ...METRICS, complexityScore: 20 } }),
-      preview('READY'),
-    );
-
-    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBe(45);
-    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
-    expect(comparison.complexityImprovementPct).toBe(16.67);
-    expect(comparison.minComplexityImprovementPct).toBe(10);
-    expect(comparison.complexityImprovementMet).toBe(true);
-    expect(comparison.styleRegressionPct).toBe(0);
-    expect(comparison.maxStyleRegressionPct).toBe(0);
-    expect(comparison.styleRegressionMet).toBe(true);
-  });
-
-  it('marks a draft that misses the policy thresholds', () => {
-    const comparison = refactoringMetricsComparison(
-      null,
-      preview('READY', {
-        complexityImprovementPct: 4,
-        styleRegressionPct: 3,
-        minComplexityImprovementPct: 10,
-        maxStyleRegressionPct: 2,
-      }),
-    );
-
-    expect(comparison.complexityImprovementMet).toBe(false);
-    expect(comparison.styleRegressionMet).toBe(false);
-  });
-
-  it('cannot evaluate a threshold the backend did not report', () => {
-    const comparison = refactoringMetricsComparison(
-      null,
-      preview('PENDING', {
-        complexityImprovementPct: null,
-        minComplexityImprovementPct: null,
-        styleRegressionPct: null,
-        maxStyleRegressionPct: null,
-      }),
-    );
-
-    expect(comparison.complexityImprovementMet).toBeNull();
-    expect(comparison.styleRegressionMet).toBeNull();
   });
 });

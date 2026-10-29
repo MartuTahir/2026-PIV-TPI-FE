@@ -476,6 +476,7 @@
       "practical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "theoretical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "refactoring-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
+      "refactoring-metrics-unavailable": "A solução não pôde ser analisada, então não foi avaliada como zero. Avise o professor para revisar a entrega.",
       "bug-fix-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
       "terms-pending": "Você deve aceitar os termos e condições atuais antes de continuar.",
       "resource-not-found": "Não encontramos o que você procurava.",
@@ -23337,7 +23338,7 @@
       "previewLimits": {
         "files": "O rascunho deve ter entre 1 e 100 arquivos (sem contar os testes) para testá-lo.",
         "size": "O código do rascunho excede os 512 KB que o teste admite.",
-        "java": "O rascunho precisa de pelo menos um arquivo .java para testá-lo."
+        "source": "O rascunho precisa de pelo menos um arquivo de código do idioma do desafio para testá-lo."
       },
       "missingTitle": "Faltam arquivos obrigatórios",
       "missingBody": "O desafio ainda não está completo. Adicione ou corrija estes arquivos antes de salvar:",

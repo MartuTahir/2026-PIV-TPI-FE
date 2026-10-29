@@ -481,6 +481,7 @@
       "practical-content-not-ready": "El contenido del desafío todavía no está confirmado.",
       "theoretical-content-not-ready": "El contenido del desafío todavía no está confirmado.",
       "refactoring-baseline-not-ready": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
+      "refactoring-metrics-unavailable": "La solución no se pudo analizar, así que no se calificó como cero. Avisá al docente para que revise la entrega.",
       "bug-fix-baseline-not-ready": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "terms-pending": "Tenés que aceptar los términos y condiciones vigentes antes de continuar.",
       "resource-not-found": "No encontramos lo que buscabas.",
@@ -23265,8 +23266,8 @@
       "previewNotFound": "La prueba del borrador venció o no existe. Volvé a probarla.",
       "previewLimits": {
         "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
-        "size": "El código del borrador supera los 512 KB que admite la prueba.",
-        "java": "El borrador necesita al menos un archivo .java para probarlo."
+        "size": "El c�digo del borrador supera los 512 KB que admite la prueba.",
+        "source": "El borrador necesita al menos un archivo de código del lenguaje del desafío para probarlo."
       },
       "missingTitle": "Faltan archivos requeridos",
       "missingBody": "El desafío todavía no está completo. Agregá o corregí estos archivos antes de guardar:",

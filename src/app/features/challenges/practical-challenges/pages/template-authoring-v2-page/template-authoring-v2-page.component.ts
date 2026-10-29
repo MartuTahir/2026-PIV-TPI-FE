@@ -142,6 +142,7 @@ import {
   RefactoringBaselineNotice,
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
+  isRefactoringTestFile,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
   refactoringPreviewRequestProblem,
@@ -150,6 +151,7 @@ import {
   refactoringRunStatus,
   refactoringSaveRequestProblem,
 } from '../../data-access/refactoring-baseline-notice';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -1982,9 +1984,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.hasValue() &&
       this.service.challenge.value()?.type === ChallengeType.Refactoring,
   );
-  readonly canPreviewRefactoring = computed(
-    () => this.isRefactoring() && this.language().code === 'JAVA',
-  );
+  readonly canPreviewRefactoring = computed(() => this.isRefactoring());
   /** The saved run is still being read: its status is unknown, so the preview must wait. */
   readonly refactoringBaselineLoading = computed(() =>
     this.service.refactoringBaseline.isLoading(),
@@ -2055,6 +2055,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly refactoringCanRetryRun = computed(
     () =>
       this.refactoringBaseline()?.status === 'FAILED' ||
+      this.refactoringBaseline()?.status === 'INVALID' ||
       (this.refactoringBaselineSlow() && this.refactoringBaselinePending()),
   );
   readonly refactoringCanRetryRead = computed(
@@ -2101,6 +2102,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly awaitingRefactoringBaseline = signal(false);
   private previousRefactoringBaselineId: string | null = null;
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
+  /** Source hash of the saved template, computed from the same files the backend identities. */
+  private readonly expectedRefactoringSourceHash = signal<string | null>(null);
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -3886,7 +3889,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(files);
-    const problem = refactoringPreviewProblem(files);
+    const problem = refactoringPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -3911,10 +3914,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().filter(file => {
-      const path = file.path.replaceAll('\\', '/').toLowerCase();
-      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
-    });
+    return this.draftFiles().filter(file => !isRefactoringTestFile(file.path, this.language()));
   }
 
   /** Signature of the files the preview would evaluate now, used to detect a stale result. */
@@ -4929,10 +4929,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? (this.service.refactoringBaseline.value()?.baselineId ?? null)
       : null;
     this.expectedRefactoringTemplateCommit.set(templateCommit);
+    this.expectedRefactoringSourceHash.set(null);
     this.refactoringBaselineDelayed.set(false);
     this.refactoringBaselineSlow.set(false);
     this.announcedRefactoringBaseline = null;
     this.awaitingRefactoringBaseline.set(true);
+    void refactoringSourceHash(this.draftFiles(), this.language()).then(hash => {
+      if (!this.awaitingRefactoringBaseline()) return;
+      if (this.expectedRefactoringTemplateCommit() !== templateCommit) return;
+      this.expectedRefactoringSourceHash.set(hash);
+    });
   }
 
   private showRefactoringNotice(notice: RefactoringBaselineNotice): void {
@@ -4964,12 +4970,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private matchesRequestedRefactoringBaseline(): boolean {
     if (!this.awaitingRefactoringBaseline()) return true;
     const baseline = this.service.refactoringBaseline.value();
-    return (
-      !!baseline &&
-      baseline.baselineId !== this.previousRefactoringBaselineId &&
-      (!this.expectedRefactoringTemplateCommit() ||
-        baseline.templateCommitSha === this.expectedRefactoringTemplateCommit())
-    );
+    if (!baseline) return false;
+    const expectedHash = this.expectedRefactoringSourceHash();
+    if (expectedHash && baseline.sourceHash) {
+      const testsCommit = this.templateTestsSha();
+      const headerCaughtUp = !this.expectedRefactoringTemplateCommit();
+      return (
+        baseline.sourceHash === expectedHash &&
+        (!headerCaughtUp ||
+          !testsCommit ||
+          !baseline.testsCommitSha ||
+          baseline.testsCommitSha === testsCommit)
+      );
+    }
+    // Without the identity hash, the run is current only when it is a new run of the saved
+    // template; an old run with the same id can still belong to the previous save.
+    if (baseline.baselineId === this.previousRefactoringBaselineId) return false;
+    const expectedCommit = this.expectedRefactoringTemplateCommit();
+    return !expectedCommit || baseline.templateCommitSha === expectedCommit;
   }
 
   private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {
