@@ -77,6 +77,15 @@
           >
             <generic-icon name="link" [size]="16" />
           </button>
+          @if (menuItems().length > 0) {
+            <generic-dropdown
+              [iconOnly]="true"
+              align="right"
+              [label]="'community.thread.actions.postLabel' | t"
+              [items]="menuItems()"
+              (itemSelect)="onMenuSelect($event)"
+            />
+          }
         </span>
       </div>
 

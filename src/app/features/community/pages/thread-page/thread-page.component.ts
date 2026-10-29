@@ -24,7 +24,6 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
-  GenericInput,
   type GenericMenuItem,
   GenericSkeleton,
   GenericSpinner,
@@ -62,7 +61,6 @@ import {
   PostStatus,
   ThreadAnswer,
   UpdateAnswerRequest,
-  UpdatePostRequest,
   VoteValue,
   getAttachmentDisplayName,
 } from '../../data-access/community.models';
@@ -83,6 +81,7 @@ import {
   canReport,
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -126,7 +125,6 @@ export const AGENT_MAX_CHECKS = 24;
     GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
-    GenericInput,
     GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
@@ -422,84 +420,6 @@ export class ThreadPageComponent implements OnInit {
     return buildAnswerMenuItems(answer, this.post(), this.viewerContext(), key => this.i18n.t(key));
   }
 
-  /** Whether the main post is currently being edited inline. */
-  readonly isEditingPost = signal(false);
-
-  /** Form fields for editing post. */
-  readonly editPostTitle = signal('');
-  readonly editPostTags = signal('');
-  readonly editPostContent = signal('');
-  readonly editPostReason = signal('');
-
-  /** Tracks whether submit was attempted for post edit form. */
-  readonly editPostSubmitted = signal(false);
-
-  /** Whether post update request is in flight. */
-  readonly isUpdatingPost = signal(false);
-
-  /** Whether current editor can edit the post markdown body (author or staff). */
-  readonly canEditPostBody = computed(() => {
-    return this.isAuthor() || this.isStaff();
-  });
-
-  /** Whether reason is required for post edit (mandatory if editing third-party post). */
-  readonly isPostReasonRequired = computed(() => {
-    return !this.isAuthor();
-  });
-
-  /** Validation issues for editing post. */
-  readonly editPostIssues = computed<{
-    title?: string;
-    tags?: string;
-    content?: string;
-    reason?: string;
-  }>(() => {
-    const issues: { title?: string; tags?: string; content?: string; reason?: string } = {};
-    const title = this.editPostTitle().trim();
-    if (!title) {
-      issues.title = 'community.thread.edit.errors.titleRequired';
-    } else if (title.length < 10 || title.length > 255) {
-      issues.title = 'community.thread.edit.errors.titleLength';
-    }
-
-    const tags = this.parseTags(this.editPostTags());
-    if (tags.length === 0 || tags.length > 5) {
-      issues.tags = 'community.thread.edit.errors.tagsCount';
-    }
-
-    if (this.canEditPostBody()) {
-      const content = this.editPostContent().trim();
-      if (!content) {
-        issues.content = 'community.thread.edit.errors.contentRequired';
-      } else if (content.length > 30000) {
-        issues.content = 'community.thread.edit.errors.contentLength';
-      }
-    }
-
-    if (this.isPostReasonRequired()) {
-      const reason = this.editPostReason().trim();
-      if (!reason) {
-        issues.reason = 'community.thread.edit.errors.reasonRequired';
-      } else if (reason.length > 500) {
-        issues.reason = 'community.thread.edit.errors.reasonLength';
-      }
-    }
-
-    return issues;
-  });
-
-  /** Summary items to show in the error banner for post edit form. */
-  readonly editPostSummary = computed<string[]>(() => {
-    if (!this.editPostSubmitted()) return [];
-    const issues = this.editPostIssues();
-    const items: string[] = [];
-    if (issues.title) items.push(this.i18n.t(issues.title));
-    if (issues.tags) items.push(this.i18n.t(issues.tags));
-    if (issues.content) items.push(this.i18n.t(issues.content));
-    if (issues.reason) items.push(this.i18n.t(issues.reason));
-    return items;
-  });
-
   /** ID of answer currently being edited inline, or null. */
   readonly editingAnswerId = signal<string | null>(null);
 
@@ -641,29 +561,7 @@ export class ThreadPageComponent implements OnInit {
     return comments?.filter(comment => !comment.isDeleted).length ?? 0;
   }
 
-  private parseTags(tagsStr: string): string[] {
-    return tagsStr
-      .split(',')
-      .map(t => t.trim().replace(/^#+/, ''))
-      .filter(t => t.length > 0);
-  }
-
-  private postEditTrigger: HTMLElement | null = null;
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
-
-  isPostEditDirty(): boolean {
-    if (!this.isEditingPost()) return false;
-    const p = this.post();
-    if (!p) return false;
-    const originalTags = p.tags?.map(t => t.name).join(', ') ?? '';
-    const originalContent = p.contentMarkdown ?? '';
-    return (
-      this.editPostTitle() !== p.title ||
-      this.editPostTags() !== originalTags ||
-      this.editPostContent() !== originalContent ||
-      this.editPostReason().trim() !== ''
-    );
-  }
 
   isAnswerEditDirty(): boolean {
     const answerId = this.editingAnswerId();
@@ -674,110 +572,27 @@ export class ThreadPageComponent implements OnInit {
     return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
   }
 
-  startEditPost(): void {
-    const p = this.post();
-    if (!p) return;
-    if (this.isEditingPost()) return;
-
-    if (this.isAnswerEditDirty()) {
-      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
-      return;
-    }
-
-    this.postEditTrigger = (this.document.activeElement as HTMLElement) ?? null;
-    this.cancelEditAnswer();
-    this.editPostTitle.set(p.title);
-    this.editPostTags.set(p.tags?.map(t => t.name).join(', ') ?? '');
-    this.editPostContent.set(p.contentMarkdown ?? '');
-    this.editPostReason.set('');
-    this.editPostSubmitted.set(false);
-    this.isEditingPost.set(true);
-
-    afterNextRender(
-      () => {
-        const input =
-          this.document.querySelector<HTMLElement>('#edit-post-title-input input') ??
-          this.document.querySelector<HTMLElement>('#edit-post-title-input') ??
-          this.document.querySelector<HTMLElement>('.post-section .inline-edit-form input');
-        input?.focus();
-      },
-      { injector: this.injector },
-    );
-  }
-
-  cancelEditPost(): void {
-    this.isEditingPost.set(false);
-    this.restorePostFocus();
-  }
-
   private restorePostFocus(): void {
     afterNextRender(
       () => {
         const trigger =
           this.document.querySelector<HTMLElement>('#post-actions-dropdown button') ??
-          this.document.querySelector<HTMLElement>('#post-actions-dropdown') ??
-          this.postEditTrigger;
+          this.document.querySelector<HTMLElement>('#post-actions-dropdown');
         trigger?.focus();
       },
       { injector: this.injector },
     );
   }
 
-  submitEditPost(): void {
-    this.editPostSubmitted.set(true);
-    const issues = this.editPostIssues();
-    if (Object.keys(issues).length > 0) {
-      return;
-    }
-
-    const p = this.post();
-    if (!p) return;
-
-    this.isUpdatingPost.set(true);
-    const tags = this.parseTags(this.editPostTags());
-    const request: UpdatePostRequest = {
-      title: this.editPostTitle().trim(),
-      tags,
-    };
-
-    if (this.canEditPostBody()) {
-      request.contentMarkdown = this.editPostContent().trim();
-    }
-    if (this.isPostReasonRequired()) {
-      request.reason = this.editPostReason().trim();
-    }
-
-    this.communityService
-      .updatePost(p.id, request)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.post.set(updated);
-          this.isEditingPost.set(false);
-          this.isUpdatingPost.set(false);
-          this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
-          this.restorePostFocus();
-        },
-        error: err => {
-          this.isUpdatingPost.set(false);
-          this.showPageToast('error', this.resolveEditError(err));
-        },
-      });
-  }
-
   startEditAnswer(answer: ThreadAnswer): void {
     if (this.editingAnswerId() === answer.id) return;
 
-    if (
-      this.isPostEditDirty() ||
-      (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id)
-    ) {
+    if (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id) {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    this.cancelEditPost();
     this.editingAnswerId.set(answer.id);
     this.editAnswerContent.set(answer.contentMarkdown ?? '');
     this.editAnswerReason.set('');
@@ -905,7 +720,7 @@ export class ThreadPageComponent implements OnInit {
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
-            message: this.resolveDeleteError(err),
+            message: this.i18n.t(postDeleteErrorKey(err)),
           });
         },
       });
@@ -939,7 +754,7 @@ export class ThreadPageComponent implements OnInit {
           },
           error: err => {
             this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
+            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
           },
         });
     } else {
@@ -963,7 +778,7 @@ export class ThreadPageComponent implements OnInit {
           },
           error: err => {
             this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
+            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
           },
         });
     }
@@ -1282,7 +1097,7 @@ export class ThreadPageComponent implements OnInit {
     const p = this.post();
     if (!p) return;
     if (item.id === 'edit') {
-      this.startEditPost();
+      void this.router.navigate(['/courses', this.cohortId(), 'community', 'posts', p.id, 'edit']);
     } else if (item.id === 'delete') {
       this.requestDeletePost(p);
     } else if (item.id === DUPLICATE_ITEM_ID) {
@@ -1878,27 +1693,6 @@ export class ThreadPageComponent implements OnInit {
       }
     }
     return this.i18n.t('community.thread.edit.error');
-  }
-
-  /**
-   * Resolves a user-facing error message for failed delete operations.
-   */
-  private resolveDeleteError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.deleteConfirm.error');
   }
 
   /**
