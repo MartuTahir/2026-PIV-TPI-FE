@@ -101,7 +101,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Under golden-set so the "Calibración" tab stays selected.
+      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],

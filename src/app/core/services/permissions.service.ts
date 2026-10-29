@@ -285,6 +285,18 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewOwnInventory',
 ];
 
+/**
+ * Capabilities the backend gates on the ADMIN role only for accounts that still carry legacy
+ * roles; a role-less human is decided by the permission snapshot alone.
+ */
+const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
+  'viewInstitutionalGoldenSet',
+  'manageInstitutionalGoldenSet',
+];
+
+/** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
+
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
@@ -413,12 +425,17 @@ export class PermissionsService {
     // GoldenSet keeps ADMIN only when legacy roles are present; a role-less human is
     // decided by the permission snapshot (GoldenSetAuthorization in llm-service).
     if (
-      (capability === 'viewInstitutionalGoldenSet' ||
-        capability === 'manageInstitutionalGoldenSet') &&
+      ADMIN_WHEN_LEGACY_ROLES.includes(capability) &&
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
-    )
+    ) {
       return false;
+    }
+    // Writes fail closed: until the snapshot is ready the role table would offer them to a
+    // read-only ADMIN.
+    if (WRITE_NEEDS_SNAPSHOT.includes(capability) && this.capabilities.state() !== 'ready') {
+      return false;
+    }
     if (
       ROLE_BOUND_CAPABILITIES.includes(capability) &&
       !this.tokenStore.hasAnyRole(RULES[capability])

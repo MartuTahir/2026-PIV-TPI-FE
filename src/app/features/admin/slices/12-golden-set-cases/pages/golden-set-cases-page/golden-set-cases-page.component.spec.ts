@@ -1,12 +1,12 @@
-import { signal } from '@angular/core';
-import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   GoldenSetVersion,
   Page,

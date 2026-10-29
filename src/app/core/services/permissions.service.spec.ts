@@ -774,4 +774,18 @@ describe('institutional GoldenSet permissions', () => {
     const permissions = permissionsFor('ADMIN', 'ready', ['llm.golden-set.read']);
     expect(permissions.can('manageInstitutionalGoldenSet')).toBe(false);
   });
+
+  for (const state of ['loading', 'error'] as const) {
+    it(`fails closed on writes while the snapshot is ${state}`, () => {
+      expect(permissionsFor('ADMIN', state).can('manageInstitutionalGoldenSet')).toBe(false);
+    });
+    it(`keeps reads on the ADMIN role while the snapshot is ${state}`, () => {
+      expect(permissionsFor('ADMIN', state).can('viewInstitutionalGoldenSet')).toBe(true);
+    });
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      it(`denies ${role} reads while the snapshot is ${state}`, () => {
+        expect(permissionsFor(role, state).can('viewInstitutionalGoldenSet')).toBe(false);
+      });
+    }
+  }
 });

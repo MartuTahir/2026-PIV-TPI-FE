@@ -214,7 +214,7 @@ export class GoldenSetCasesPageComponent {
   }
 
   onAction(version: GoldenSetVersion, item: GenericMenuItem): void {
-    if (!this.canManage() || this.busy()) return;
+    if (!this.canManage()) return;
     if (item.id === EDIT) {
       void this.router.navigateByUrl(this.hrefOf(version));
     } else if (item.id === NEXT_VERSION) {

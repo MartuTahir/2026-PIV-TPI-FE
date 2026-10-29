@@ -2,9 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
   GoldenSetCaseInput,
   GoldenSetCaseSummary,
