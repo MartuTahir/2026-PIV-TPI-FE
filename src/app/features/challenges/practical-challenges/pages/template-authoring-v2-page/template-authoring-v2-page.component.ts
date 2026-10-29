@@ -359,7 +359,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="rerunningBaseline() || bugFixPreviewPending()"
+                      [disabled]="
+                        !canPreviewBugFix() || rerunningBaseline() || bugFixPreviewPending()
+                      "
                       (click)="retryStoredBugFixBaseline()"
                     >
                       {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
@@ -448,7 +450,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="refactoringBaselineLoading() || refactoringPreviewPending()"
+                      [disabled]="
+                        !permissions.can('readRefactoringBaseline') ||
+                        refactoringBaselineLoading() ||
+                        refactoringPreviewPending()
+                      "
                       (click)="retryRefactoringBaselineRead()"
                       data-testid="refactoring-retry-read"
                     >
@@ -459,7 +465,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
+                      [disabled]="
+                        !canPreviewRefactoring() ||
+                        rerunningRefactoringBaseline() ||
+                        refactoringPreviewPending()
+                      "
                       (click)="retryStoredRefactoringBaseline()"
                       data-testid="refactoring-retry-run"
                     >
@@ -1866,7 +1876,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.hasValue() &&
       this.service.challenge.value()?.type === ChallengeType.BugFixing,
   );
-  readonly canPreviewBugFix = computed(() => this.isBugFixing() && this.language().code === 'JAVA');
+  readonly canPreviewBugFix = computed(
+    () =>
+      this.isBugFixing() &&
+      this.language().code === 'JAVA' &&
+      this.permissions.can('readBugFixBaseline') &&
+      this.permissions.can('runBugFixBaseline'),
+  );
   /** Last run against the original code, read only when the resource holds one. */
   readonly bugFixBaseline = computed(() =>
     !this.baselineTimedOut() &&
@@ -1983,7 +1999,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.value()?.type === ChallengeType.Refactoring,
   );
   readonly canPreviewRefactoring = computed(
-    () => this.isRefactoring() && this.language().code === 'JAVA',
+    () =>
+      this.isRefactoring() &&
+      this.language().code === 'JAVA' &&
+      this.permissions.can('readRefactoringBaseline') &&
+      this.permissions.can('runRefactoringBaseline'),
   );
   /** The saved run is still being read: its status is unknown, so the preview must wait. */
   readonly refactoringBaselineLoading = computed(() =>
@@ -3792,6 +3812,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the new run so the panel follows it until it ends.
    */
   retryStoredBugFixBaseline(): void {
+    if (!this.canPreviewBugFix()) return;
     if (
       this.rerunningBaseline() ||
       (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
@@ -3818,6 +3839,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * soon as the editor differs from them.
    */
   rerunBugFixBaseline(): void {
+    if (!this.canPreviewBugFix()) return;
     if (this.rerunningBaseline()) return;
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const problem = bugFixPreviewProblem(files);
@@ -3843,6 +3865,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * transient read failure; a new run would add load to the sandbox for nothing.
    */
   retryRefactoringBaselineRead(): void {
+    if (!this.permissions.can('readRefactoringBaseline')) return;
     if (!this.refactoringCanRetryRead()) return;
     this.announcedRefactoringBaseline = null;
     this.service.refactoringBaseline.reload();
@@ -3853,6 +3876,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * reads the new run so the panel follows it until it ends. This is the way out of a FAILED run.
    */
   retryStoredRefactoringBaseline(): void {
+    if (!this.canPreviewRefactoring()) return;
     if (
       this.rerunningRefactoringBaseline() ||
       (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineSlow())
@@ -3883,6 +3907,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * saved or not. It never changes the saved baseline, so it does not open the attempts.
    */
   rerunRefactoringBaseline(): void {
+    if (!this.canPreviewRefactoring()) return;
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(files);
