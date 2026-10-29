@@ -28997,10 +28997,11 @@
     "steps": {
       "challenge": "Desafio",
       "rules": "Regras",
-      "course": "No curso",
+      "course": "Curso",
       "review": "Revisão",
       "label": "Etapas",
-      "goTo": "Ir para a etapa {{ number }}: {{ name }}"
+      "goTo": "Ir para a etapa {{ number }}: {{ name }}",
+      "content": "Conteúdo"
     },
     "source": {
       "label": "Origem do desafio",
@@ -29075,7 +29076,7 @@
       "visibleOnPublish": "Visível ao publicar",
       "hidden": "Oculto",
       "change": "Alterar",
-      "nextNew": "Ao salvar, o desafio fica como rascunho e seu nó oculto. Depois você monta o conteúdo e volta ao curso.",
+      "nextNew": "Ao salvar, o desafio fica em rascunho e seu nó oculto até você publicá-lo.",
       "nextExisting": "Ao salvar, o desafio é adicionado à seção e você volta ao curso.",
       "xp": "XP concedido",
       "badgeTitle": "Assim fica no mapa",
@@ -29110,20 +29111,30 @@
       "livesConsumeOne": "Consome {{ count }} vida",
       "livesConsumeMany": "Consome {{ count }} vidas",
       "livesRecoverOne": "Recupera {{ count }} vida",
-      "livesRecoverMany": "Recupera {{ count }} vidas"
+      "livesRecoverMany": "Recupera {{ count }} vidas",
+      "contentLabel": "Conteúdo",
+      "editContent": "Editar conteúdo",
+      "content": {
+        "configured": "Configurado · {{ count }} perguntas · {{ total }} pts",
+        "invalid": "Sem terminar: revise os pontos das perguntas",
+        "empty": "Sem configurar: ainda não tem perguntas",
+        "practicalEditor": "Montado no editor prático ao salvar",
+        "later": "Sem configurar: montado mais tarde"
+      }
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
-      "createTheoretical": "Salvar e montar as perguntas",
       "createPractical": "Salvar e montar o enunciado",
-      "back": "Voltar"
+      "back": "Voltar",
+      "save": "Salvar"
     },
     "errors": {
       "saveTitle": "Não foi possível salvar",
       "unitMissingTitle": "Seção não encontrada",
       "unitMissing": "Esta seção ainda não está no percurso do curso. Volte ao conteúdo do curso e tente de novo.",
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
-      "hideFailed": "O desafio e seu nó foram salvos, mas não conseguimos ocultar o nó. Toque em «Tentar de novo»: nada é criado de novo."
+      "hideFailed": "O desafio e seu nó foram salvos, mas não conseguimos ocultar o nó. Toque em «Tentar de novo»: nada é criado de novo.",
+      "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo."
     },
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
@@ -29136,7 +29147,20 @@
     "items": {
       "on": "Ativos",
       "off": "Inativos",
-      "offHint": "Neste desafio os alunos não podem usar itens da loja."
+      "offHint": "Neste desafio os alunos não podem usar itens da loja.",
+      "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
+    },
+    "content": {
+      "timingLabel": "Quando o conteúdo é montado",
+      "now": "Montar agora",
+      "later": "Mais tarde",
+      "quizHint": "Adicione perguntas do banco ou crie novas; os pontos têm que chegar ao total.",
+      "practicalHint": "O enunciado prático é montado no seu editor, que abre ao salvar.",
+      "laterHint": "O desafio fica em rascunho e seu nó oculto até montar o conteúdo.",
+      "practicalTitle": "O enunciado é montado no editor prático",
+      "practicalDescription": "Ao salvar, o desafio é criado e seu editor abre para montar o enunciado e os testes.",
+      "laterTitle": "O conteúdo fica para mais tarde",
+      "laterDescription": "Monte depois pelo conteúdo do curso, editando o desafio deste nó."
     }
   }
 }

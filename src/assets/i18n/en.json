@@ -29546,10 +29546,11 @@
     "steps": {
       "challenge": "Challenge",
       "rules": "Rules",
-      "course": "In the course",
+      "course": "Course",
       "review": "Review",
       "label": "Steps",
-      "goTo": "Go to step {{ number }}: {{ name }}"
+      "goTo": "Go to step {{ number }}: {{ name }}",
+      "content": "Content"
     },
     "source": {
       "label": "Challenge source",
@@ -29624,7 +29625,7 @@
       "visibleOnPublish": "Visible once published",
       "hidden": "Hidden",
       "change": "Change",
-      "nextNew": "Saving keeps the challenge as a draft and its node hidden. Then you write its content and come back to the course.",
+      "nextNew": "Saving keeps the challenge a draft and its node hidden until you publish it.",
       "nextExisting": "Saving adds the challenge to the section and takes you back to the course.",
       "xp": "XP awarded",
       "badgeTitle": "How it looks on the map",
@@ -29659,20 +29660,30 @@
       "livesConsumeOne": "Takes {{ count }} life",
       "livesConsumeMany": "Takes {{ count }} lives",
       "livesRecoverOne": "Gives back {{ count }} life",
-      "livesRecoverMany": "Gives back {{ count }} lives"
+      "livesRecoverMany": "Gives back {{ count }} lives",
+      "contentLabel": "Content",
+      "editContent": "Edit content",
+      "content": {
+        "configured": "Configured · {{ count }} questions · {{ total }} pts",
+        "invalid": "Unfinished: check the points of the questions",
+        "empty": "Not configured: it has no questions yet",
+        "practicalEditor": "Written in the practical editor once saved",
+        "later": "Not configured: written later"
+      }
     },
     "actions": {
       "addToCourse": "Add to the course",
-      "createTheoretical": "Save and write the questions",
       "createPractical": "Save and write the statement",
-      "back": "Back"
+      "back": "Back",
+      "save": "Save"
     },
     "errors": {
       "saveTitle": "It could not be saved",
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
-      "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again."
+      "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again.",
+      "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again."
     },
     "toast": {
       "added": "«{{ name }}» was added to the section."
@@ -29685,7 +29696,20 @@
     "items": {
       "on": "On",
       "off": "Off",
-      "offHint": "Students cannot use store items in this challenge."
+      "offHint": "Students cannot use store items in this challenge.",
+      "effectsRequired": "Choose at least one item, or turn item use off."
+    },
+    "content": {
+      "timingLabel": "When the content is written",
+      "now": "Write now",
+      "later": "Later",
+      "quizHint": "Add questions from the bank or write new ones; the points must add up to the total.",
+      "practicalHint": "The practical statement is written in its editor, which opens once saved.",
+      "laterHint": "The challenge stays a draft and its node hidden until its content is written.",
+      "practicalTitle": "The statement is written in the practical editor",
+      "practicalDescription": "Saving creates the challenge and opens its editor to write the statement and the tests.",
+      "laterTitle": "The content is left for later",
+      "laterDescription": "Write it later from the course content, editing the challenge of this node."
     }
   }
 }

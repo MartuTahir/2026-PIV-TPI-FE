@@ -56,7 +56,13 @@
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
-      <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
+      <div
+        #wizard
+        class="cn-wizard"
+        [class.is-fit]="fitsWindow()"
+        [style.min-height.px]="wizardHeight()"
+        [style.--cn-fit-height]="(wizardHeight() ?? 0) + 'px'"
+      >
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ message }}</p>
@@ -237,6 +243,11 @@
                       [selected]="itemEffects()"
                       (selectedChange)="setItemEffects($event)"
                     />
+                    @if (itemsMissing()) {
+                      <generic-callout tone="danger" density="compact" [live]="false">
+                        <p>{{ 'challengeNodeCreate.items.effectsRequired' | t }}</p>
+                      </generic-callout>
+                    }
                   </div>
                 </generic-section-card>
                 <div class="create-page cn-cards">
@@ -428,6 +439,49 @@
               </div>
             }
 
+            @case ('content') {
+              <!-- Now or later; a theoretical quiz is written right below (the composer after the
+                   steps), a practical one in its editor once saved. -->
+              <div class="cn-content-head">
+                <div class="create-page cn-cards cn-source">
+                  <generic-segmented
+                    class="type-seg"
+                    [label]="'challengeNodeCreate.content.timingLabel' | t"
+                    [options]="contentTimingOptions()"
+                    [value]="contentTiming()"
+                    (valueChange)="setContentTiming($event)"
+                  />
+                </div>
+                <p class="cn-content-hint">
+                  {{
+                    (contentTiming() === 'later'
+                      ? 'challengeNodeCreate.content.laterHint'
+                      : composesQuiz()
+                        ? 'challengeNodeCreate.content.quizHint'
+                        : 'challengeNodeCreate.content.practicalHint'
+                    ) | t
+                  }}
+                </p>
+              </div>
+              @if (contentTiming() === 'later' || !composesQuiz()) {
+                <generic-section-card
+                  [title]="
+                    (contentTiming() === 'later'
+                      ? 'challengeNodeCreate.content.laterTitle'
+                      : 'challengeNodeCreate.content.practicalTitle'
+                    ) | t
+                  "
+                  [description]="
+                    (contentTiming() === 'later'
+                      ? 'challengeNodeCreate.content.laterDescription'
+                      : 'challengeNodeCreate.content.practicalDescription'
+                    ) | t
+                  "
+                  [headingLevel]="3"
+                />
+              }
+            }
+
             @case ('review') {
               <div class="cn-grid cn-grid-review">
                 <!-- The badge: the node as students will meet it on the map. -->
@@ -464,6 +518,27 @@
                         ) | t
                       }}
                     </generic-badge>
+                    <!-- Where the content stands: a check once configured, and the way back to it. -->
+                    @if (source() === 'new') {
+                      <div class="cn-hero-content">
+                        <span class="cn-field-label">
+                          {{ 'challengeNodeCreate.review.contentLabel' | t }}
+                        </span>
+                        <span
+                          class="cn-content-state"
+                          [class.is-done]="contentState() === 'configured'"
+                        >
+                          <generic-icon
+                            [name]="contentState() === 'configured' ? 'check' : 'clock'"
+                            [size]="16"
+                          />
+                          {{ reviewContent() }}
+                        </span>
+                        <generic-button variant="ghost" size="sm" (click)="goTo(3)">
+                          {{ 'challengeNodeCreate.review.editContent' | t }}
+                        </generic-button>
+                      </div>
+                    }
                     <p class="cn-next">
                       {{
                         (source() === 'existing'
@@ -503,12 +578,12 @@
                         </span>
                         <generic-coin-counter
                           [count]="reviewCoins()"
-                          size="lg"
+                          size="md"
                           [coinsLabel]="'challengeNodeCreate.review.coins' | t"
                           [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
                         />
                       </div>
-                      <generic-data-list [items]="reviewChallenge()" [columns]="3">
+                      <generic-data-list [items]="reviewChallenge()" [columns]="2">
                         <ng-template genericDataValue="items">
                           @if (reviewItems().length) {
                             <span class="cn-review-chips">
@@ -564,7 +639,7 @@
                   stack
                 >
                   <div class="cn-review-body">
-                    <generic-data-list [items]="reviewNode()" [columns]="3">
+                    <generic-data-list [items]="reviewNode()" [columns]="2">
                       <ng-template genericDataValue="mandatory" let-item>
                         <generic-badge
                           [tone]="isMandatory() ? 'gold' : 'neutral'"
@@ -598,6 +673,22 @@
                 </generic-section-card>
               </div>
             }
+          }
+
+          <!-- The quiz of a new theoretical challenge: on the page from the first step, shown only
+               in «Contenido», so its questions survive going back and forth. Saved last. -->
+          @if (composesQuiz()) {
+            <div
+              class="cn-quiz"
+              [class.is-hidden]="step() !== 'content' || contentTiming() === 'later'"
+            >
+              <app-compose-quiz-page
+                [embedded]="true"
+                [courseCohortId]="cohortId()"
+                (saved)="onContentSaved()"
+                (saveFailed)="onContentFailed()"
+              />
+            </div>
           }
         </section>
 

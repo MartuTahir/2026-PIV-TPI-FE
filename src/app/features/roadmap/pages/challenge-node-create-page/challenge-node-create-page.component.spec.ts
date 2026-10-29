@@ -15,6 +15,8 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { provideFakeLanguageCatalog } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
+import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
+import { CREATED_CHALLENGE_STATE_KEY } from '../../../challenges/utils/challenge-authoring-context.util';
 import type {
   Challenge,
   CreateChallengeRequest,
@@ -208,9 +210,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   /** Walks every step forward up to the review. */
   function reachReview(): void {
-    page.next();
-    if (page.step() === 'rules') page.next();
-    page.next();
+    for (let step = 0; step < 4 && page.step() !== 'review'; step++) page.next();
     expect(page.step()).toBe('review');
   }
 
@@ -239,7 +239,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
   });
 
-  it('creates the challenge, then its node hidden and linked, then opens the content editor', async () => {
+  it('creates the challenge, then its node hidden and linked, then goes back to the course', async () => {
     fillTheoretical();
     reachReview();
 
@@ -276,14 +276,18 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect.any(Function),
       expect.any(Function),
     );
-    const [commands, extras] = navigate.mock.calls[0] ?? [];
-    expect(commands).toEqual(['/challenges', 'theoretical', 'authoring', CREATED.id]);
-    expect(extras?.queryParams).toMatchObject({
-      origin: 'course',
-      nodeUnitId: UNIT_ID,
-      nodeId: 'node-1',
-      publishVisible: true,
-      returnUrl: RETURN_URL,
+    // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
+    // gets it back as the content editors hand it, to report it and keep its node hidden.
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+      state: {
+        [CREATED_CHALLENGE_STATE_KEY]: {
+          nodeUnitId: UNIT_ID,
+          challengeId: CREATED.id,
+          nodeId: 'node-1',
+          publishVisible: true,
+        },
+      },
     });
   });
 
@@ -295,7 +299,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.submit();
     await settle();
     expect(page.errorMessage()).not.toBe('');
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
 
     store.failNode = false;
     page.submit();
@@ -303,7 +307,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(createChallenge).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
   it('saves the chosen prerequisites as the unlock rule of the new node', async () => {
@@ -349,7 +353,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.submit();
     await settle();
     expect(page.errorMessage()).not.toBe('');
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
 
     store.failHide = false;
     page.submit();
@@ -358,7 +362,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
     expect(store.updateAvailability).toHaveBeenCalledTimes(2);
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
   it('shows the engine refusal and creates no node when the challenge is refused', async () => {
@@ -393,6 +397,21 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.setItemsAllowed('on');
     expect(page.form.settings().itemsAllowed).toBe(true);
     expect(page.itemEffects()).toEqual(['ABSORB_FAILURE']);
+  });
+
+  it('never allows items without any: none chosen blocks the rules, switching on again allows all', () => {
+    page.setItemEffects([]);
+    expect(page.itemsMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
+
+    page.setItemsAllowed('off');
+    expect(page.itemsMissing()).toBe(false);
+
+    page.setItemsAllowed('on');
+    expect(page.itemsMissing()).toBe(false);
+    expect(page.form.settings().allowedItemEffects).toEqual(
+      CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+    );
   });
 
   it('keeps «all» or «any» in place, usable only with two prerequisites or more', () => {
@@ -547,6 +566,102 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('opens the description as rich text', () => {
     expect(page.form.descriptionMode()).toBe('rich');
+  });
+
+  /**
+   * A stand-in for the quiz composer of «Contenido» (the template is not rendered here): one
+   * question, with the given problem, and a save that reports as told.
+   */
+  function fakeComposer(
+    problem: { text: string; position: number | null } | null,
+    onSave: () => void = () => undefined,
+  ): { save: ReturnType<typeof vi.fn> } {
+    const composer = {
+      selected: signal([{}]),
+      contentProblem: signal(problem),
+      totalLabel: signal('100'),
+      save: vi.fn(onSave),
+    };
+    Object.defineProperty(page, 'composer', { value: signal(composer) });
+    return composer;
+  }
+
+  it('goes through five steps, and an existing challenge skips its rules and its content', () => {
+    fillTheoretical();
+    expect(page.steps().map(step => step.id)).toEqual([
+      'challenge',
+      'rules',
+      'course',
+      'content',
+      'review',
+    ]);
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.goTo(0);
+    page.next();
+    expect(page.step()).toBe('course');
+    page.next();
+    expect(page.step()).toBe('review');
+    page.back();
+    expect(page.step()).toBe('course');
+  });
+
+  it('leaves the content for later: no quiz is saved and the course gets the challenge', async () => {
+    fillTheoretical();
+    page.setContentTiming('later');
+    reachReview();
+    expect(page.contentState()).toBe('later');
+
+    page.submit();
+    await settle();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+  });
+
+  it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
+    fillTheoretical();
+    let fails = true;
+    const composer = fakeComposer(null, () =>
+      fails ? page.onContentFailed() : page.onContentSaved(),
+    );
+    reachReview();
+    expect(page.contentState()).toBe('configured');
+
+    page.submit();
+    await settle();
+    expect(composer.save).toHaveBeenCalledWith(CREATED.id);
+    expect(page.errorMessage()).not.toBe('');
+    expect(page.step()).toBe('content');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    fails = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(composer.save).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not go on from «Contenido» with a quiz whose points do not add up', () => {
+    fillTheoretical();
+    fakeComposer({ text: 'faltan puntos', position: 1 });
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentState()).toBe('invalid');
   });
 
   it('asks before leaving once something was typed', () => {

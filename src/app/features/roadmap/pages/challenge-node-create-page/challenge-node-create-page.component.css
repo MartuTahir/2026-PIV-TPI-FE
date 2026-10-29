@@ -152,6 +152,32 @@ app-challenge-node-create-page .cn-step {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * The quiz and the review do not grow past the window: the wizard keeps its height and what is
+ * long scrolls inside (the list of questions, the body of a review card), so the bar stays put.
+ * On narrow screens the page scrolls as on every other step.
+ */
+@media (width > 64rem) {
+  app-challenge-node-create-page .cn-wizard.is-fit {
+    height: var(--cn-fit-height);
+  }
+
+  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review {
+    flex: 1;
+    min-height: 0;
+  }
+
+  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-section-card,
+  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-card {
+    min-height: 0;
+  }
+
+  app-challenge-node-create-page .cn-wizard.is-fit .cn-review-body {
+    overflow-y: auto;
+  }
 }
 
 /* Steps beside the title: a numbered button per step, its name as caption, a line between them
@@ -413,12 +439,72 @@ app-challenge-node-create-page .cn-existing-note {
   font-size: var(--fs-small);
 }
 
+/* «Contenido»: now or later on the left, what that means beside it, on one line. */
+app-challenge-node-create-page .cn-content-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+app-challenge-node-create-page .cn-content-head .cn-source {
+  flex: none;
+  width: 16rem;
+}
+
+app-challenge-node-create-page .cn-content-hint {
+  flex: 1;
+  min-width: 12rem;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* The quiz composer takes the step's free height; its own list scrolls inside it. */
+app-challenge-node-create-page .cn-quiz {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+app-challenge-node-create-page .cn-quiz.is-hidden {
+  display: none;
+}
+
+/* The content in the review: a check once the quiz is configured, a clock while it waits. */
+app-challenge-node-create-page .cn-content-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tpi-text-secondary);
+}
+
+app-challenge-node-create-page .cn-content-state.is-done {
+  color: var(--tpi-success);
+  font-weight: 600;
+}
+
+/* The content in the badge card: its label, its state and the way back to «Contenido». */
+app-challenge-node-create-page .cn-hero-content {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--tpi-border);
+  width: 100%;
+}
+
 app-challenge-node-create-page .cn-review-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
+}
+
+/* Two values per row even in a narrow card: the review keeps the height of the other steps. */
+app-challenge-node-create-page .cn-review-body .data-list {
+  --data-list-min: 9rem;
 }
 
 app-challenge-node-create-page .cn-stats {

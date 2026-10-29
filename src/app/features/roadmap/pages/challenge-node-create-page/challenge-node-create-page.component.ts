@@ -27,6 +27,7 @@ import {
   GenericDataList,
   type GenericDataItem,
   GenericDateTimeField,
+  GenericIcon,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
@@ -87,7 +88,11 @@ import {
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
-import type { ChallengeAuthoringContext } from '../../../challenges/utils/challenge-authoring-context.util';
+import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
+import {
+  type ChallengeAuthoringContext,
+  nodeHandBackState,
+} from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
 import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
@@ -132,9 +137,23 @@ import {
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
 
-/** Steps of the page, in order: the challenge, its rules, its place in the course, a review. */
-export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'review';
-const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'review'];
+/**
+ * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
+ * a review. An existing challenge skips its rules and its content: both are already set.
+ */
+export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
+const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
+/** Steps a challenge the teacher already has does not go through. */
+const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['rules', 'content'];
+
+/** When the content of a new challenge is written: in the «Contenido» step, or later. */
+type ContentTiming = 'now' | 'later';
+
+/**
+ * Where the content stands, for the review: written and valid, started but with something to fix,
+ * left empty, written in the practical editor after saving, or left for later.
+ */
+type ContentState = 'configured' | 'invalid' | 'empty' | 'practicalEditor' | 'later';
 
 /** Where the challenge comes from: written here, or one the teacher already has. */
 type ChallengeSource = 'new' | 'existing';
@@ -187,6 +206,8 @@ interface Progress {
   readonly nodeId: string | null;
   /** The node waits hidden: the roadmap creates nodes available, so it is hidden after the create. */
   readonly nodeHidden: boolean;
+  /** The quiz written in the «Contenido» step is saved for the challenge. */
+  readonly contentSaved: boolean;
 }
 
 const NOTHING_SAVED: Progress = {
@@ -194,6 +215,7 @@ const NOTHING_SAVED: Progress = {
   practicalReady: false,
   nodeId: null,
   nodeHidden: false,
+  contentSaved: false,
 };
 
 /**
@@ -210,6 +232,7 @@ const NOTHING_SAVED: Progress = {
     AllowedItemsPickerComponent,
     ChallengeDefinitionCardComponent,
     ChallengeRulesCardComponent,
+    ComposeQuizPageComponent,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -217,6 +240,7 @@ const NOTHING_SAVED: Progress = {
     GenericConfirmModal,
     GenericDataList,
     GenericDateTimeField,
+    GenericIcon,
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericPageLoading,
@@ -310,7 +334,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     return STEPS.map((id, index) => ({
       id,
       label: this.i18n.t('challengeNodeCreate.steps.' + id),
-      locked: index > this.reached() || (id === 'rules' && this.source() === 'existing'),
+      locked: index > this.reached() || this.skipped(id),
     }));
   });
   /** The step the page asks for a value it still lacks; null when every step is valid. */
@@ -318,6 +342,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     if (!this.challengeStepValid()) return 'challenge';
     if (this.source() === 'new' && !this.rulesStepValid()) return 'rules';
     if (!this.courseStepValid()) return 'course';
+    if (!this.contentStepValid()) return 'content';
     return null;
   });
 
@@ -334,6 +359,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
   private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
   readonly wizardHeight = elementFitHeight(() => this.wizard());
+  /**
+   * Steps held to the window's height instead of growing: the quiz (its list scrolls inside) and
+   * the review (a long card scrolls inside), so the bar never moves down.
+   */
+  readonly fitsWindow = computed(
+    () =>
+      this.step() === 'review' ||
+      (this.step() === 'content' && this.composesQuiz() && this.contentTiming() === 'now'),
+  );
   readonly poolItems = computed<ChallengePoolItem[]>(() => {
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
@@ -443,8 +477,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
-    () => this.form.rulesValid() && !this.rulesCard()?.hasErrors(),
+    () => this.form.rulesValid() && !this.rulesCard()?.hasErrors() && !this.itemsMissing(),
   );
+  /** The Motor refuses items allowed without any effect: at least one has to be chosen. */
+  readonly itemsMissing = computed(() => {
+    const settings = this.form.settings();
+    return settings.itemsAllowed && settings.allowedItemEffects.length === 0;
+  });
   private readonly market = inject(CatalogManageService);
   private readonly marketOffers = this.market.catalogResource(() => this.cohortId());
   readonly itemOffers = computed<CourseCatalogManageOffer[]>(() => {
@@ -628,7 +667,52 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   });
   readonly courseStepValid = computed(() => !this.windowError() && !this.fromError());
 
-  // ---- 4. Review: the node as students will meet it, then what the challenge and the node keep.
+  // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
+  readonly contentTiming = signal<ContentTiming>('now');
+  readonly contentTimingOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'now', label: this.i18n.t('challengeNodeCreate.content.now') },
+      { value: 'later', label: this.i18n.t('challengeNodeCreate.content.later') },
+    ];
+  });
+  /**
+   * The quiz composer of a new theoretical challenge. It stays on the page from the first step on
+   * (hidden outside «Contenido»), so its questions survive going back and forth.
+   */
+  readonly composesQuiz = computed(
+    () => this.source() === 'new' && this.form.type() !== 'PRACTICAL',
+  );
+  private readonly composer = viewChild(ComposeQuizPageComponent);
+  /** Questions of the quiz, and its points out of the full score, for the review. */
+  readonly quizQuestionCount = computed(() => this.composer()?.selected().length ?? 0);
+  readonly contentState = computed<ContentState>(() => {
+    if (this.contentTiming() === 'later') return 'later';
+    if (!this.composesQuiz()) return 'practicalEditor';
+    const composer = this.composer();
+    if (!composer || composer.selected().length === 0) return 'empty';
+    return composer.contentProblem() ? 'invalid' : 'configured';
+  });
+  /** A quiz started has to add up before going on; an empty one simply waits for later. */
+  readonly contentStepValid = computed(
+    () => this.source() === 'existing' || this.contentState() !== 'invalid',
+  );
+  /** What the review says about the content, with the figures of a configured quiz. */
+  readonly reviewContent = computed(() => {
+    this.i18n.lang();
+    const state = this.contentState();
+    const composer = this.composer();
+    return this.i18n.t('challengeNodeCreate.review.content.' + state, {
+      count: this.quizQuestionCount(),
+      total: composer?.totalLabel() ?? '',
+    });
+  });
+  /** Whether saving writes the quiz too: a theoretical challenge with questions that add up. */
+  private readonly savesQuiz = computed(() => this.contentState() === 'configured');
+  /** Waiting for the composer to report the save of the quiz it was asked for. */
+  private awaitingContent = false;
+
+  // ---- 5. Review: the node as students will meet it, then what the challenge and the node keep.
   readonly reviewTypeLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('teacherCatalog.types.' + (this.existing()?.type ?? this.form.type()));
@@ -812,9 +896,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     if (this.saving()) return 'common.actions.saving';
     if (this.progress().challenge || this.progress().nodeId) return 'common.actions.retry';
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
-    return this.form.type() === 'PRACTICAL'
+    return this.contentState() === 'practicalEditor'
       ? 'challengeNodeCreate.actions.createPractical'
-      : 'challengeNodeCreate.actions.createTheoretical';
+      : 'challengeNodeCreate.actions.save';
   });
 
   /** Cohort the practical challenge is prepared in: this course, resolved from the teaching list. */
@@ -866,12 +950,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Turning items off clears them, as the rules card does; turning them on gives them back. */
+  /**
+   * Turning items off clears them, as the rules card does; turning them on gives them back, or
+   * every item when none was chosen (the Motor refuses items without an effect).
+   */
   setItemsAllowed(value: string): void {
     const allowed = value === 'on';
     this.form.settings.update(settings => {
       if (allowed) {
-        return { ...settings, itemsAllowed: true, allowedItemEffects: [...this.lastItemEffects] };
+        const effects = this.lastItemEffects.length
+          ? [...this.lastItemEffects]
+          : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
+        return { ...settings, itemsAllowed: true, allowedItemEffects: effects };
       }
       this.lastItemEffects = settings.allowedItemEffects;
       return { ...settings, itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null };
@@ -927,8 +1017,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
   back(): void {
     let index = this.stepIndex() - 1;
-    if (STEPS[index] === 'rules' && this.source() === 'existing') index -= 1;
+    while (index > 0 && this.skipped(STEPS[index])) index -= 1;
     if (index >= 0) this.show(STEPS[index]);
+  }
+
+  /** A step this challenge does not go through: an existing one skips its rules and content. */
+  private skipped(step: ChallengeNodeStep): boolean {
+    return this.source() === 'existing' && EXISTING_SKIPS.includes(step);
+  }
+
+  setContentTiming(value: string): void {
+    this.contentTiming.set(value === 'later' ? 'later' : 'now');
   }
 
   setPrerequisiteMode(value: string): void {
@@ -957,7 +1056,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     let index = this.stepIndex() + 1;
-    if (STEPS[index] === 'rules' && this.source() === 'existing') index += 1;
+    while (index < STEPS.length - 1 && this.skipped(STEPS[index])) index += 1;
     this.reached.update(reached => Math.max(reached, index));
     this.show(STEPS[index]);
   }
@@ -1114,7 +1213,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   private hideNode(): void {
     const nodeId = this.progress().nodeId;
     if (!nodeId || this.progress().nodeHidden || this.nodeDto().available !== false) {
-      this.finish();
+      this.saveContent();
       return;
     }
     this.store.updateAvailability(
@@ -1122,10 +1221,40 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       false,
       () => {
         this.progress.update(progress => ({ ...progress, nodeHidden: true }));
-        this.finish();
+        this.saveContent();
       },
       () => this.fail(this.i18n.t('challengeNodeCreate.errors.hideFailed')),
     );
+  }
+
+  /**
+   * The quiz written in «Contenido», for the challenge just created: the composer writes its
+   * questions and composes the content, then reports back (`onContentSaved` / `onContentFailed`).
+   */
+  private saveContent(): void {
+    const challenge = this.progress().challenge;
+    const composer = this.composer();
+    if (!challenge || !composer || !this.savesQuiz() || this.progress().contentSaved) {
+      this.finish();
+      return;
+    }
+    this.awaitingContent = true;
+    composer.save(challenge.id);
+  }
+
+  onContentSaved(): void {
+    if (!this.awaitingContent) return;
+    this.awaitingContent = false;
+    this.progress.update(progress => ({ ...progress, contentSaved: true }));
+    this.finish();
+  }
+
+  /** The quiz did not save: its reason is in the composer, so «Contenido» opens to show it. */
+  onContentFailed(): void {
+    if (!this.awaitingContent) return;
+    this.awaitingContent = false;
+    this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+    this.show('content');
   }
 
   /** The node of the course: hidden until the challenge is ready, inheriting the Motor's rules. */
@@ -1156,7 +1285,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     };
   }
 
-  /** Everything is saved: the content editor of a new challenge, or the course for an existing one. */
+  /**
+   * Everything is saved. An existing challenge, or a new one whose content was written here or is
+   * left for later, goes back to the course; a practical one written now opens its editor.
+   */
   private finish(): void {
     const challenge = this.progress().challenge;
     const nodeId = this.progress().nodeId;
@@ -1176,6 +1308,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       publishVisible: this.publishVisible(),
       usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
     };
+    if (this.contentState() !== 'practicalEditor') {
+      // Back to the course with the challenge, as the content editors hand it back: the course
+      // reports it and keeps its node hidden while it is a draft.
+      void this.router
+        .navigateByUrl(this.exitUrl(), { state: nodeHandBackState(context, challenge.id) })
+        .then(navigated => {
+          if (!navigated) this.fail(this.i18n.t('challengeForm.openFailed'));
+        })
+        .catch(() => this.fail(this.i18n.t('challengeForm.openFailed')))
+        .finally(() => this.saving.set(false));
+      return;
+    }
     const { commands, queryParams } = challengeAuthoringDestination({
       challenge,
       context,
@@ -1204,6 +1348,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     if (step === 'challenge') return this.challengeStepValid();
     if (step === 'rules') return this.rulesStepValid();
     if (step === 'course') return this.courseStepValid();
+    if (step === 'content') return this.contentStepValid();
     return true;
   }
 

@@ -29546,10 +29546,11 @@
     "steps": {
       "challenge": "Desafío",
       "rules": "Reglas",
-      "course": "En el curso",
+      "course": "Curso",
       "review": "Revisión",
       "label": "Pasos",
-      "goTo": "Ir al paso {{ number }}: {{ name }}"
+      "goTo": "Ir al paso {{ number }}: {{ name }}",
+      "content": "Contenido"
     },
     "source": {
       "label": "Origen del desafío",
@@ -29624,7 +29625,7 @@
       "visibleOnPublish": "Visible al publicarlo",
       "hidden": "Oculto",
       "change": "Cambiar",
-      "nextNew": "Al guardar, el desafío queda en borrador y su nodo oculto. Después armás el contenido y volvés al curso.",
+      "nextNew": "Al guardar, el desafío queda en borrador y su nodo oculto hasta que lo publiques.",
       "nextExisting": "Al guardar, el desafío se agrega a la sección y volvés al curso.",
       "xp": "XP a otorgar",
       "badgeTitle": "Así queda en el mapa",
@@ -29659,20 +29660,30 @@
       "livesConsumeOne": "Consume {{ count }} vida",
       "livesConsumeMany": "Consume {{ count }} vidas",
       "livesRecoverOne": "Recupera {{ count }} vida",
-      "livesRecoverMany": "Recupera {{ count }} vidas"
+      "livesRecoverMany": "Recupera {{ count }} vidas",
+      "contentLabel": "Contenido",
+      "editContent": "Editar contenido",
+      "content": {
+        "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
+        "invalid": "Sin terminar: revisá los puntos de las preguntas",
+        "empty": "Sin configurar: no tiene preguntas todavía",
+        "practicalEditor": "Se arma en el editor práctico al guardar",
+        "later": "Sin configurar: lo armás más tarde"
+      }
     },
     "actions": {
       "addToCourse": "Agregar al curso",
-      "createTheoretical": "Guardar y armar las preguntas",
       "createPractical": "Guardar y armar el enunciado",
-      "back": "Atrás"
+      "back": "Atrás",
+      "save": "Guardar"
     },
     "errors": {
       "saveTitle": "No se pudo guardar",
       "unitMissingTitle": "No encontramos la sección",
       "unitMissing": "Esta sección todavía no está en el recorrido del curso. Volvé al contenido del curso y probá de nuevo.",
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
-      "hideFailed": "El desafío y su nodo se guardaron, pero no pudimos ocultar el nodo. Tocá «Reintentar»: no se crea nada de nuevo."
+      "hideFailed": "El desafío y su nodo se guardaron, pero no pudimos ocultar el nodo. Tocá «Reintentar»: no se crea nada de nuevo.",
+      "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar."
     },
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
@@ -29685,7 +29696,20 @@
     "items": {
       "on": "Activos",
       "off": "Inactivos",
-      "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda."
+      "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda.",
+      "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
+    },
+    "content": {
+      "timingLabel": "Cuándo se arma el contenido",
+      "now": "Armar ahora",
+      "later": "Más tarde",
+      "quizHint": "Sumá preguntas del banco o creá nuevas; los puntos tienen que llegar al total.",
+      "practicalHint": "El enunciado práctico se arma en su editor, que se abre al guardar.",
+      "laterHint": "El desafío queda en borrador y su nodo oculto hasta que armes el contenido.",
+      "practicalTitle": "El enunciado se arma en el editor práctico",
+      "practicalDescription": "Al guardar se crea el desafío y se abre su editor para armar el enunciado y las pruebas.",
+      "laterTitle": "El contenido queda para más tarde",
+      "laterDescription": "Lo armás después desde el contenido del curso, editando el desafío de este nodo."
     }
   }
 }
