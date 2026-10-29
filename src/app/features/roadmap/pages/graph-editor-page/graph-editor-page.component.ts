@@ -373,9 +373,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       !this.roadmaps.error() &&
       this.visibleRoadmaps().length === 0,
   );
-  readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
-    this.visibleRoadmaps().map(roadmap => ({ value: roadmap.roadmapId, label: roadmap.name })),
-  );
+  readonly roadmapOptions = computed<GenericSelectOption[]>(() => {
+    const options = this.visibleRoadmaps().map(roadmap => ({
+      value: roadmap.roadmapId,
+      label: roadmap.name,
+    }));
+    const activeId = this.activeRoadmapId();
+    if (activeId && !options.some(option => option.value === activeId)) {
+      const name = this.activeRoadmapName();
+      if (name) options.push({ value: activeId, label: name });
+    }
+    return options;
+  });
   readonly primaryRoadmapId = computed(() => {
     const roads = this.roadmaps.value() ?? [];
     return roads.find(roadmap => roadmap.isPrimary)?.roadmapId ?? roads[0]?.roadmapId ?? '';
@@ -620,7 +629,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         ? 'graphEditor.panels.treeClosedStatus'
         : 'graphEditor.panels.treeOpenStatus',
     );
-    this.focusAfterRender('.tree-toggle');
+    this.focusAfterRender(this.treeCollapsed() ? '.tree-toggle' : '.tree-close');
   }
 
   onPanelKeydown(event: KeyboardEvent): void {
@@ -643,7 +652,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /**
    * Recomputes `workspaceHeight` on window resize (host listener) and after renders that may move
-   * the workspace. Never below 420 px, and 12 px short of the window's bottom edge.
+   * the workspace, accounting for the shell padding and a small bottom gap.
    */
   measureWorkspace(): void {
     const mobile = !!window.matchMedia?.('(max-width: 767px)').matches;
@@ -658,8 +667,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.workspaceHeight.set(null);
       return;
     }
-    const top = element.getBoundingClientRect().top + window.scrollY;
-    this.workspaceHeight.set(Math.max(420, Math.floor(window.innerHeight - top - 12)));
+    const top = element.getBoundingClientRect().top;
+    const main = element.closest('main');
+    const bottomPadding = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+    this.workspaceHeight.set(
+      Math.max(0, Math.floor(window.innerHeight - top - bottomPadding - 12)),
+    );
   }
 
   /**

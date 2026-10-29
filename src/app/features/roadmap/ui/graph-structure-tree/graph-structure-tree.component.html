@@ -1,4 +1,5 @@
 <div class="tree-actions">
+  <ng-content />
   <generic-button variant="quiet" size="sm" (click)="expandAll.emit()">
     {{ 'graphEditor.tree.expandAll' | t }}
   </generic-button>
@@ -16,7 +17,7 @@
       [attr.aria-expanded]="item.hasChildren ? isExpanded(item) : null"
       [attr.aria-selected]="selectedId() === item.id"
       [attr.tabindex]="tabStopId() === item.id ? 0 : -1"
-      [style.padding-inline-start.rem]="item.level - 1"
+      [style.padding-inline-start.rem]="item.level - 0.5"
       (keydown)="onKeydown($event, item)"
       (click)="select.emit({ id: item.id, kind: item.kind }); onToggle(item)"
     >

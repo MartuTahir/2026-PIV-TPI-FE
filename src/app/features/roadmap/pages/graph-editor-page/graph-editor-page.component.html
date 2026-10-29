@@ -13,26 +13,24 @@
   } @else {
     <ng-template #editorTools>
       <div class="map-context">
-        @if (commissionOptions().length > 1) {
-          <generic-select
-            class="context-select"
-            variant="native"
-            [label]="'graphEditor.context.commission' | t"
-            [options]="commissionOptions()"
-            [value]="selectedGroupId()"
-            (valueChange)="onCommissionChange($event)"
-          />
-        }
-        @if (roadmapOptions().length > 1) {
-          <generic-select
-            class="context-select roadmap-select"
-            variant="native"
-            [label]="'graphEditor.context.roadmap' | t"
-            [options]="roadmapOptions()"
-            [value]="activeRoadmapId()"
-            (valueChange)="onRoadmapChange($event)"
-          />
-        }
+        <generic-select
+          class="context-select"
+          variant="native"
+          [label]="'graphEditor.context.commission' | t"
+          [disabled]="commissionOptions().length === 0"
+          [options]="commissionOptions()"
+          [value]="selectedGroupId()"
+          (valueChange)="onCommissionChange($event)"
+        />
+        <generic-select
+          class="context-select roadmap-select"
+          variant="native"
+          [label]="'graphEditor.context.roadmap' | t"
+          [disabled]="roadmapOptions().length === 0"
+          [options]="roadmapOptions()"
+          [value]="activeRoadmapId()"
+          (valueChange)="onRoadmapChange($event)"
+        />
         <p aria-live="polite" aria-atomic="true">
           {{ 'graphEditor.context.roadmap' | t }}: {{ activeRoadmapName() }} ·
           {{ 'graphEditor.context.commission' | t }}: {{ commissionLabel() }}
@@ -140,20 +138,22 @@
       [class.tree-collapsed]="!treeVisible()"
       [style.height.px]="workspaceHeight()"
     >
-      <button
-        type="button"
-        genericIconButton
-        size="sm"
-        class="tree-toggle"
-        aria-controls="graph-structure"
-        [attr.aria-expanded]="treeVisible()"
-        [attr.aria-label]="
-          (!treeVisible() ? 'graphEditor.panels.treeOpen' : 'graphEditor.panels.treeClosed') | t
-        "
-        (click)="toggleTreePanel()"
-      >
-        {{ !treeVisible() ? '›' : '‹' }}
-      </button>
+      @if (!treeVisible()) {
+        <button
+          type="button"
+          genericIconButton
+          size="sm"
+          class="tree-toggle"
+          aria-controls="graph-structure"
+          [attr.aria-expanded]="treeVisible()"
+          [attr.aria-label]="
+            (!treeVisible() ? 'graphEditor.panels.treeOpen' : 'graphEditor.panels.treeClosed') | t
+          "
+          (click)="toggleTreePanel()"
+        >
+          {{ !treeVisible() ? '›' : '‹' }}
+        </button>
+      }
       <ng-template #treeContent>
         <app-graph-structure-tree
           [sections]="store.sections()"
@@ -163,7 +163,22 @@
           (toggle)="toggleTree($event)"
           (expandAll)="collapsedTreeIds.set([])"
           (collapseAll)="collapseAllTree()"
-        />
+        >
+          @if (!isMobile()) {
+            <button
+              type="button"
+              genericIconButton
+              size="sm"
+              class="tree-close"
+              aria-controls="graph-structure"
+              [attr.aria-expanded]="treeVisible()"
+              [attr.aria-label]="'graphEditor.panels.treeClosed' | t"
+              (click)="toggleTreePanel()"
+            >
+              ‹
+            </button>
+          }
+        </app-graph-structure-tree>
       </ng-template>
       @if (isMobile()) {
         <generic-drawer
