@@ -3546,7 +3546,42 @@
       "SECTION_IN_ONE_DAY": "Se gana al completar una sección entera en un mismo día.",
       "FIRST_ON_NODE": "Se gana al ser el primero del curso en superar un nodo.",
       "MAX_STREAK": "Se gana al mantener una racha de {{ value }} días seguidos.",
+      "perNodeAuto": "Insignia por nodo — se otorga al completar el nodo elegido.",
       "perNode": "Se gana al completar el nodo «{{ node }}»."
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "Primeros pasos",
+        "description": "Completaste tu primer nodo obligatorio."
+      },
+      "badge_explorer": {
+        "name": "Explorador",
+        "description": "Completaste un nodo opcional."
+      },
+      "badge_marathon": {
+        "name": "Maratón",
+        "description": "Completaste una sección entera en un solo día."
+      },
+      "badge_pioneer": {
+        "name": "Pionero",
+        "description": "Fuiste el primero del curso en completar un nodo."
+      },
+      "badge_perfect_section": {
+        "name": "Sección perfecta",
+        "description": "Completaste una sección entera sin perder vidas."
+      },
+      "badge_first_try": {
+        "name": "A la primera",
+        "description": "Superaste un nodo sin usar reintentos."
+      },
+      "badge_second_chance": {
+        "name": "Segunda oportunidad",
+        "description": "Recuperaste una vida perdida."
+      },
+      "badge_elite_zone": {
+        "name": "Zona de élite",
+        "description": "Entraste en el 10 % superior del ranking del curso."
+      }
     },
     "suggested": {
       "title": "Tu curso no tiene insignias de XP, nivel ni racha",

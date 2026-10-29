@@ -84,6 +84,7 @@ import {
   BadgeCategory,
   badgeCategory,
 } from '../../data-access/badges/badges.models';
+import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
@@ -426,10 +427,17 @@ export class BadgesCatalogPageComponent {
           (!origin || b.origin === origin) &&
           (!wanted ||
             normalizeSearch(
-              [b.name, b.description, this.categoryText(b), this.originText(b)].join(' '),
+              [
+                badgeName(this.i18n, b),
+                badgeDescription(this.i18n, b),
+                this.categoryText(b),
+                this.originText(b),
+              ].join(' '),
             ).includes(wanted)),
       )
-      .sort((x, y) => direction * x.name.localeCompare(y.name, lang));
+      .sort(
+        (x, y) => direction * badgeName(this.i18n, x).localeCompare(badgeName(this.i18n, y), lang),
+      );
   });
 
   /** The catalog also lists the system badges the teacher turned off in the course. */
@@ -494,8 +502,10 @@ export class BadgesCatalogPageComponent {
     this.i18n.lang();
     return this.visibleBadges().map(b => ({
       badgeId: b.badgeId,
-      name: b.hidden ? `${b.name} · ${this.i18n.t('badges.catalog.hiddenTag')}` : b.name,
-      description: b.description ?? '',
+      name: b.hidden
+        ? `${badgeName(this.i18n, b)} · ${this.i18n.t('badges.catalog.hiddenTag')}`
+        : badgeName(this.i18n, b),
+      description: badgeDescription(this.i18n, b),
       category: this.categoryText(b),
       origin: this.originText(b),
       actions: '',

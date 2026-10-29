@@ -3546,7 +3546,42 @@
       "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}»."
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "First steps",
+        "description": "You completed your first mandatory node."
+      },
+      "badge_explorer": {
+        "name": "Explorer",
+        "description": "You completed an optional node."
+      },
+      "badge_marathon": {
+        "name": "Marathon",
+        "description": "You completed a whole section in a single day."
+      },
+      "badge_pioneer": {
+        "name": "Pioneer",
+        "description": "You were the first in the course to complete a node."
+      },
+      "badge_perfect_section": {
+        "name": "Perfect section",
+        "description": "You completed a whole section without losing lives."
+      },
+      "badge_first_try": {
+        "name": "First try",
+        "description": "You passed a node without using retries."
+      },
+      "badge_second_chance": {
+        "name": "Second chance",
+        "description": "You recovered a lost life."
+      },
+      "badge_elite_zone": {
+        "name": "Elite zone",
+        "description": "You entered the top 10 % of the course ranking."
+      }
     },
     "suggested": {
       "title": "Your course has no XP, level or streak badges",

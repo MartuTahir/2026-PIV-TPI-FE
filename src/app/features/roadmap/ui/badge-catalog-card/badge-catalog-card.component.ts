@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
@@ -8,10 +8,11 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
+import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
 import {
   type BadgeCatalog,
   badgeCategory,
@@ -58,6 +59,18 @@ export class BadgeCatalogCardComponent {
   readonly remove = output<BadgeCatalog>();
   /** The teacher asks to turn the system badge off in the course, or back on. */
   readonly toggleHidden = output<BadgeCatalog>();
+
+  private readonly i18n = inject(I18nPort);
+
+  /** Name and description in the active language (the fixed badges are stored in Spanish). */
+  protected readonly name = computed(() => {
+    this.i18n.lang();
+    return badgeName(this.i18n, this.badge());
+  });
+  protected readonly description = computed(() => {
+    this.i18n.lang();
+    return badgeDescription(this.i18n, this.badge());
+  });
 
   protected readonly isSystem = computed(() => this.badge().origin === 'SYSTEM');
   protected readonly editable = computed(() => isBadgeEditable(this.badge()));

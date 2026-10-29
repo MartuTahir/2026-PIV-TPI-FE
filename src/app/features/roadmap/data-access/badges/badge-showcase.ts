@@ -2,6 +2,7 @@ import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
 
 import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
+import { badgeDescription, badgeName } from './badge-text';
 import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
 
 /** Longest free description a showcase card shows; a longer one would overflow the card. */
@@ -30,7 +31,7 @@ export function clampReason(text: string): string {
  */
 export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
   const key = `badges.criteria.${badge.criterion}`;
-  if (!badge.criterion || !i18n.has(key)) return clampReason(badge.description || '');
+  if (!badge.criterion || !i18n.has(key)) return clampReason(badgeDescription(i18n, badge));
   const label = i18n.t(key);
   return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
     ? `${label}: ${badge.valueCriterion}`
@@ -76,7 +77,7 @@ export function badgeShowcaseItem(
   const description = [reason, when].filter(Boolean).join(' · ');
   return {
     id: badge.badgeId,
-    label: badge.name,
+    label: badgeName(i18n, badge),
     imageUrl,
     imageAlt: '',
     art: insigniaArtOf(badge.code),

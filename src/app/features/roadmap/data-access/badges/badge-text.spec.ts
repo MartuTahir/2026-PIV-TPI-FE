@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import type { I18nPort } from '../../../../core/i18n';
+import { badgeDescription, badgeName, type BadgeTextSource } from './badge-text';
+import { describeBadge } from './badges.models';
+
+/** A port that answers every key with «T(key)», to see which key a badge text asks for. */
+const i18n = {
+  lang: () => 'en',
+  has: () => true,
+  t: (key: string, params?: Record<string, unknown>) =>
+    params ? `T(${key}|${JSON.stringify(params)})` : `T(${key})`,
+} as unknown as I18nPort;
+
+const SYSTEM: BadgeTextSource = {
+  code: 'badge_first_steps',
+  name: 'Primeros pasos',
+  description: 'Completaste tu primer nodo obligatorio.',
+  type: 'CROSS_CUTTING',
+  criterion: 'SPECIFIC_MANDATORY_NODE',
+};
+
+describe('badge text', () => {
+  describe('a fixed badge of the platform', () => {
+    it('is translated by its icon code, when it has the name it was seeded with', () => {
+      expect(badgeName(i18n, SYSTEM)).toBe('T(badges.system.badge_first_steps.name)');
+      expect(badgeDescription(i18n, SYSTEM)).toBe('T(badges.system.badge_first_steps.description)');
+    });
+
+    it('is not taken for a badge of the teacher who picked the same icon with another name', () => {
+      const teacher = { ...SYSTEM, name: 'Mi hito', description: 'Lo que escribí yo.' };
+
+      expect(badgeName(i18n, teacher)).toBe('Mi hito');
+      expect(badgeDescription(i18n, teacher)).toBe('Lo que escribí yo.');
+    });
+  });
+
+  describe('the description of a badge of the teacher', () => {
+    const base: BadgeTextSource = {
+      code: 'generic_star',
+      name: 'Constante',
+      type: 'CROSS_CUTTING',
+      criterion: 'MAX_STREAK',
+      valueCriterion: 30,
+    };
+
+    it('says the rule in the active language when it is the one the system built', () => {
+      const built = { ...base, description: describeBadge(base) };
+
+      expect(badgeDescription(i18n, built)).toBe(
+        'T(badges.rule.MAX_STREAK|{"value":30,"node":""})',
+      );
+    });
+
+    it('says the rule of a badge of a node the same way', () => {
+      const node: BadgeTextSource = { ...base, type: 'PER_NODE', criterion: undefined };
+
+      expect(badgeDescription(i18n, { ...node, description: describeBadge(node) })).toBe(
+        'T(badges.rule.perNodeAuto)',
+      );
+    });
+
+    it('shows what the teacher wrote, as written', () => {
+      expect(badgeDescription(i18n, { ...base, description: 'Para los constantes.' })).toBe(
+        'Para los constantes.',
+      );
+    });
+
+    it('is empty when there is none', () => {
+      expect(badgeDescription(i18n, { ...base, description: '' })).toBe('');
+    });
+  });
+});

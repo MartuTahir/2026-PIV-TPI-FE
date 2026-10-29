@@ -7,15 +7,15 @@
         <app-pixel-icon [grid]="pixelIcon().grid" [colors]="pixelIcon().colors" [size]="56" />
       }
       <div class="title catalog-card-title">
-        <generic-title [attr.id]="titleId()" [level]="3">{{ badge().name }}</generic-title>
+        <generic-title [attr.id]="titleId()" [level]="3">{{ name() }}</generic-title>
         @if (ownedByTeacher() && editable() && editableHelp(); as topic) {
           <app-help-hint [topic]="topic" />
         }
       </div>
     </div>
 
-    <generic-text class="description" [muted]="true" [attr.title]="badge().description">
-      {{ badge().description }}
+    <generic-text class="description" [muted]="true" [attr.title]="description()">
+      {{ description() }}
     </generic-text>
 
     <div class="footer catalog-tags">

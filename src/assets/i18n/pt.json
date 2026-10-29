@@ -3546,7 +3546,42 @@
       "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
+      "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}»."
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "Primeiros passos",
+        "description": "Você concluiu seu primeiro nó obrigatório."
+      },
+      "badge_explorer": {
+        "name": "Explorador",
+        "description": "Você concluiu um nó opcional."
+      },
+      "badge_marathon": {
+        "name": "Maratona",
+        "description": "Você concluiu uma seção inteira em um único dia."
+      },
+      "badge_pioneer": {
+        "name": "Pioneiro",
+        "description": "Você foi o primeiro do curso a concluir um nó."
+      },
+      "badge_perfect_section": {
+        "name": "Seção perfeita",
+        "description": "Você concluiu uma seção inteira sem perder vidas."
+      },
+      "badge_first_try": {
+        "name": "De primeira",
+        "description": "Você passou um nó sem usar novas tentativas."
+      },
+      "badge_second_chance": {
+        "name": "Segunda chance",
+        "description": "Você recuperou uma vida perdida."
+      },
+      "badge_elite_zone": {
+        "name": "Zona de elite",
+        "description": "Você entrou nos 10 % melhores do ranking do curso."
+      }
     },
     "suggested": {
       "title": "Seu curso não tem insígnias de XP, nível nem sequência",
