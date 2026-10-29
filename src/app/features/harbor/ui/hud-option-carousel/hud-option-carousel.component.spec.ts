@@ -20,7 +20,6 @@ describe('HudOptionCarouselComponent', () => {
       { value: 'Mage', key: 'Mage' },
     ]);
     fixture.componentRef.setInput('selectedValue', 'Mage');
-    fixture.componentRef.setInput('iconOf', (value: string) => (value === 'Knight' ? 'K' : 'M'));
   });
 
   it('renders one card per option with pressed state', () => {
@@ -32,6 +31,7 @@ describe('HudOptionCarouselComponent', () => {
     expect(cards.length).toBe(2);
     expect(cards[0].getAttribute('aria-pressed')).toBe('false');
     expect(cards[1].getAttribute('aria-pressed')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.hud-item-icon')).toBeNull();
   });
 
   it('emits optionSelected on card click', () => {

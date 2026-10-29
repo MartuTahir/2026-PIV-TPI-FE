@@ -1348,7 +1348,8 @@
         "atLeast": "To pass: {{ value }} or more"
       },
       "gateFlag": "{{ name }} below the minimum",
-      "barTotal": "Total {{ value }} of 100"
+      "barTotal": "Total {{ value }} of 100",
+      "xpBoostMarketLink": "Get more in the marketplace"
     }
   },
   "challengeForm": {
@@ -16521,6 +16522,7 @@
       "hud": {
         "title": "Customize",
         "liveView": "3D Harbor · Live view",
+        "customColor": "Choose a custom color",
         "ready": "Done",
         "readyAria": "Save changes and return to the harbor",
         "closeAria": "Close the editor and return to the harbor",
@@ -19832,7 +19834,7 @@
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
-    "settings": "⚙️ Settings",
+    "settings": "Options",
     "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
@@ -19866,7 +19868,6 @@
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
-    "readSummary": "You read {{ read }} of {{ available }}. Tap one to go to it on the map.",
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
@@ -23675,6 +23676,7 @@
     "retry": "Retry",
     "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
+    "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."
   },
   "codeLines": {
@@ -29567,6 +29569,87 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    }
+  },
+  "worldSettings": {
+    "title": "Options",
+    "subtitle": "Make the experience yours",
+    "sections": "Settings sections",
+    "sound": "Sound",
+    "camera": "Cameras",
+    "effects": "Effects",
+    "soundHint": "Adjust the world volume to your liking.",
+    "music": "Music",
+    "musicHint": "The soundtrack of each world",
+    "soundEffects": "Sound effects",
+    "soundEffectsHint": "Footsteps, buttons, rewards and game sounds",
+    "cameraHint": "Choose how you explore the world.",
+    "effectsHint": "Customize the visual effects of the world.",
+    "visualEffects": "Visual effects",
+    "visualEffectsHint": "Particles, lighting and ambient animations. Does not change sound.",
+    "instant": "Changes apply immediately",
+    "overviewCameraHint": "The archipelago camera is fixed. This preference applies inside stages.",
+    "overviewEffectsHint": "This visual effects preference applies inside stages."
+  },
+  "nodeMenu": {
+    "toggle": "Nodes · {{ count }}",
+    "go": "Go to node",
+    "goNamed": "Go to {{ name }}",
+    "details": "More details",
+    "detailsNamed": "More details about {{ name }}",
+    "goPrerequisite": "Go to prerequisite"
+  },
+  "worldMenu": {
+    "sections": "Menu sections",
+    "title": "Menu",
+    "wellbeing": "Wellbeing",
+    "ranking": "Ranking",
+    "profile": "Profile",
+    "inventory": "Inventory",
+    "equipment": "Equipment",
+    "loading": "Loading…",
+    "noCourse": "No course selected.",
+    "loadError": "We could not load this section.",
+    "retry": "Retry",
+    "noWellbeing": "There is not enough wellbeing data yet.",
+    "noRanking": "No ranking positions are available yet.",
+    "you": "You",
+    "points": "points",
+    "xp": "XP",
+    "coins": "Coins",
+    "lives": "Lives",
+    "balanceUnavailable": "Coins and lives are unavailable.",
+    "character": "Character",
+    "cape": "Cape",
+    "helmet": "Helmet",
+    "saveAvatar": "Save",
+    "avatarApplied": "Avatar updated.",
+    "avatarLocalOnly": "The avatar is saved on this device. We will retry syncing it.",
+    "characters": {
+      "Knight": "Knight",
+      "Barbarian": "Barbarian",
+      "Mage": "Mage",
+      "Ranger": "Ranger",
+      "Rogue": "Rogue",
+      "Skeleton_Warrior": "Skeleton warrior",
+      "Skeleton_Mage": "Skeleton mage",
+      "Skeleton_Rogue": "Skeleton rogue",
+      "Skeleton_Minion": "Skeleton",
+      "Mannequin": "Mannequin"
+    },
+    "experience": "Experience",
+    "level": "Level {{ level }}",
+    "levelProgressAria": "Level {{ level }} progress",
+    "noPet": "No pet equipped.",
+    "petPreview": "3D preview of your equipped pet",
+    "wellbeingTabs": {
+      "score": "Overall score",
+      "evolution": "Trend",
+      "pillars": "Pillars",
+      "improvement": "Improvement",
+      "previous": "Previous recommendation",
+      "next": "Next recommendation",
+      "page": "Recommendation {{page}}"
     }
   }
 }

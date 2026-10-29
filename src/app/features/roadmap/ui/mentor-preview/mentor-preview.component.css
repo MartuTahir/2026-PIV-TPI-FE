@@ -30,3 +30,25 @@
 .preview.companion {
   aspect-ratio: 1;
 }
+
+/* A player preview fills its explicit grid cell, instead of deriving a tall canvas from its width. */
+.preview.player-preview {
+  height: 100%;
+  aspect-ratio: auto;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.preview.player-preview:active {
+  cursor: grabbing;
+}
+
+.preview.player-preview:focus-visible {
+  outline: 2px solid var(--tpi-focus-ring, var(--tpi-warning));
+  outline-offset: 2px;
+}
+
+.preview-rotate-hint {
+  display: none;
+}
