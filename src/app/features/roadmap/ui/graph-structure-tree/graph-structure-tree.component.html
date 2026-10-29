@@ -105,6 +105,15 @@
           <span class="tree-count">{{ item.count }}</span>
         }
       </button>
+      @if (item.kind === 'node' && nodeMenus().get(item.id); as menu) {
+        <generic-dropdown
+          iconOnly
+          align="right"
+          [label]="'graphEditor.nodeActions.menu' | t: { name: item.name }"
+          [items]="menu"
+          (itemSelect)="nodeAction.emit({ id: item.id, action: $event.id })"
+        />
+      }
       @if (item.kind === 'section' && sectionMenus().get(item.id); as menu) {
         <generic-dropdown
           iconOnly

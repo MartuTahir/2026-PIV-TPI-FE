@@ -284,6 +284,16 @@
                       {{ cardDescription(node) }}
                     </span>
                   </button>
+                  @if (nodeMenus().get(node.id); as menu) {
+                    <generic-dropdown
+                      class="node-menu"
+                      iconOnly
+                      align="right"
+                      [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
+                      [items]="menu"
+                      (itemSelect)="nodeAction.emit({ id: node.id, action: $event.id })"
+                    />
+                  }
                   <button
                     type="button"
                     genericButton

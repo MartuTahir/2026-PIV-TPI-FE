@@ -273,6 +273,8 @@ export class LearningMapCanvasComponent {
   readonly units = input.required<readonly LearningMapUnit[]>();
   readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly sectionAction = output<{ id: string; action: string }>();
+  readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly nodeAction = output<{ id: string; action: string }>();
   readonly nodeShape = input<NodeShape>('card');
   /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);

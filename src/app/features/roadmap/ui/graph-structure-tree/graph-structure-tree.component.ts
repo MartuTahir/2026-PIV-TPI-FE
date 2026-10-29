@@ -36,6 +36,8 @@ export class GraphStructureTreeComponent {
   readonly sections = input.required<readonly Section[]>();
   readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly sectionAction = output<{ id: string; action: string }>();
+  readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly nodeAction = output<{ id: string; action: string }>();
   readonly selectedId = input<string | null>(null);
   readonly collapsedIds = input<readonly string[]>([]);
   // The editor contract names this domain event select.

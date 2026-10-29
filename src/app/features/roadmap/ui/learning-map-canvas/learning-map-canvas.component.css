@@ -827,3 +827,10 @@
     opacity: 1;
   }
 }
+
+.node-menu {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  z-index: 3;
+}

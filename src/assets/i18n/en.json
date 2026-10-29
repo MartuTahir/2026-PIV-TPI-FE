@@ -31975,6 +31975,19 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "nodeActions": {
+      "menu": "Actions for {{ name }}",
+      "edit": "Edit node",
+      "move": "Move to section",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Remove node",
+      "confirmDelete": "Remove this node from the map? Published material will not be deleted.",
+      "saveFailed": "The entire node could not be saved. Some changes may have been saved; review before retrying.",
+      "deleteFailed": "The node could not be removed.",
+      "saved": "Node changes saved.",
+      "deleted": "Node removed from the map."
+    },
     "sectionActions": {
       "biome": "Theme / biome",
       "rule": "Section rule",

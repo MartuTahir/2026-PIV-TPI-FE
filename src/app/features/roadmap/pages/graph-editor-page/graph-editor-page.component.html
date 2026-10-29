@@ -158,6 +158,8 @@
         <app-graph-structure-tree
           [sections]="store.sections()"
           [sectionMenus]="sectionMenus()"
+          [nodeMenus]="nodeMenus()"
+          (nodeAction)="nodeAction($event)"
           (sectionAction)="sectionAction($event)"
           [selectedId]="selectedUnitId() ?? selectedId()"
           [collapsedIds]="collapsedTreeIds()"
@@ -237,6 +239,8 @@
           [nodeShape]="nodeShape()"
           [units]="canvasUnits()"
           [sectionMenus]="sectionMenus()"
+          [nodeMenus]="nodeMenus()"
+          (nodeAction)="nodeAction($event)"
           (sectionAction)="sectionAction($event)"
           [relations]="canvasRelations()"
           [regionLinks]="regionLinks()"
@@ -368,6 +372,53 @@
             (completed)="saveCreatedNode($event)"
             (sectionCompleted)="saveCreatedSection($event)"
             (subsectionCompleted)="saveCreatedSubsection($event)"
+          />
+        } @else if (editingNode(); as node) {
+          @if (editingNodeError()) {
+            <generic-callout tone="danger" [title]="editingNodeError()" />
+          }
+          <app-entity-editor-dialog
+            presentation="inline"
+            kind="node"
+            [heading]="'courseBuilder.editNodeHeading' | t"
+            [saving]="editingNodeSaving()"
+            [initialTitle]="node.name"
+            [initialDescription]="node.description ?? ''"
+            [initialNodeType]="node.type"
+            [initialUrl]="node.resourceUrl ?? ''"
+            [initialChallengeId]="node.challengeId ?? ''"
+            [initialIsMandatory]="node.isMandatory"
+            [initialLivesPolicy]="node.livesPolicy ?? 'STANDARD'"
+            [initialAvailable]="node.available ?? true"
+            [challengeUnavailable]="node.challengeUnavailable ?? false"
+            [initialIconKey]="node.iconKey"
+            [initialContentId]="node.contentId"
+            [initialDifficulty]="node.difficulty"
+            [initialAvailableFrom]="node.availableFrom"
+            [initialAvailableUntil]="node.availableUntil"
+            [initialAllowedRetries]="node.allowedRetries"
+            [initialTimeLimitMinutes]="node.timeLimitMinutes ?? undefined"
+            [initialItemEffects]="node.allowedItemEffects"
+            [initialUsesAi]="node.usesAi ?? false"
+            [itemOffers]="itemOffers()"
+            [materials]="store.materialChoicesOf(owner()?.unitId ?? '')"
+            [courseCohortId]="courseCohortId()"
+            [courseSectionId]="store.sectionById(owner()?.unitId ?? '')?.courseSectionId"
+            [challengePool]="challengePoolStore.catalog()"
+            [hideNodeType]="
+              node.type === 'theoretical-challenge' || node.type === 'practical-challenge'
+            "
+            [ruleCandidates]="editingNodeCandidates()"
+            [ruleOptions]="editingNodeOptions()"
+            [initialRule]="editingNodeRule()"
+            [rulesCombined]="!!editingNodeRule()"
+            [initialRuleMode]="editingNodeRule()?.op ?? 'AND'"
+            [initialRuleIds]="editingNodeRuleIds()"
+            (cancelled)="cancelNodeEdit()"
+            (saveResult)="saveNodeEdit($event)"
+            (retryMaterials)="store.loadMaterials()"
+            (retryChallengePool)="challengePoolStore.reload()"
+            (resourceUploaded)="store.loadMaterials()"
           />
         } @else if (pendingEnds(); as ends) {
           <app-pending-relation-inspector
@@ -605,6 +656,20 @@
             </button>
           </div>
         } @else if (owner(); as current) {
+          <div class="section-actions">
+            @for (action of nodeMenus().get(current.id) ?? []; track action.id) {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                [disabled]="editingNodeSaving() || moveSectionBusy()"
+                (click)="nodeAction({ id: current.id, action: action.id })"
+              >
+                {{ action.label }}
+              </button>
+            }
+          </div>
           <app-node-inspector
             [name]="current.name"
             [prerequisites]="inspectorPrerequisites()"
@@ -818,3 +883,14 @@
     (cancelled)="managedDeleting.set(null)"
   />
 }
+
+<generic-confirm-modal
+  [open]="!!deletingNodeId()"
+  [destructive]="true"
+  [title]="'graphEditor.nodeActions.delete' | t"
+  [message]="nodeDeleteError() || ('graphEditor.nodeActions.confirmDelete' | t)"
+  [confirmLabel]="'graphEditor.nodeActions.delete' | t"
+  [cancelLabel]="'graphEditor.inspector.cancel' | t"
+  (confirmed)="deleteNode()"
+  (cancelled)="!editingNodeSaving() && deletingNodeId.set(null)"
+/>

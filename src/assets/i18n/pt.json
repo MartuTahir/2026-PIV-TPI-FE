@@ -31149,6 +31149,19 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "nodeActions": {
+      "menu": "Ações de {{ name }}",
+      "edit": "Editar nó",
+      "move": "Mover para seção",
+      "up": "Subir",
+      "down": "Descer",
+      "delete": "Remover nó",
+      "confirmDelete": "Remover este nó do mapa? O material publicado não será excluído.",
+      "saveFailed": "Não foi possível salvar todo o nó. Algumas alterações podem ter sido salvas; revise antes de tentar novamente.",
+      "deleteFailed": "Não foi possível remover o nó.",
+      "saved": "Alterações do nó salvas.",
+      "deleted": "Nó removido do mapa."
+    },
     "sectionActions": {
       "biome": "Tema / bioma",
       "rule": "Regra da seção",

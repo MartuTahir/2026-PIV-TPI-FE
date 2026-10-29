@@ -31975,6 +31975,19 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "nodeActions": {
+      "menu": "Acciones de {{ name }}",
+      "edit": "Editar nodo",
+      "move": "Mover a sección",
+      "up": "Subir",
+      "down": "Bajar",
+      "delete": "Quitar nodo",
+      "confirmDelete": "¿Quitar este nodo del mapa? El material publicado no se elimina.",
+      "saveFailed": "No se pudo guardar todo el nodo. Algunos cambios pueden haberse guardado; revisá antes de reintentar.",
+      "deleteFailed": "No se pudo quitar el nodo.",
+      "saved": "Cambios del nodo guardados.",
+      "deleted": "Nodo quitado del mapa."
+    },
     "sectionActions": {
       "biome": "Tema / bioma",
       "rule": "Regla de sección",
