@@ -100,16 +100,20 @@ export class ChatPanelListComponent {
 
   readonly showsDirectory = computed(() => this.tab() !== TAB_GROUP && this.directory() !== null);
 
-  /** People of the directory who are online now; each person counts once, whatever their courses. */
+  /**
+   * People listed who are online now; each person counts once, whatever their courses or rooms.
+   * With a directory those are its people; without one (the panel passes `null`) they are the
+   * counterparts of the direct conversations, which are the people the container polls presence
+   * for. Group rows have no counterpart and never count.
+   */
   readonly onlineCount = computed(() => {
     const presence = this.presence();
-    const online = new Set<string>();
-    for (const person of this.directory() ?? []) {
-      if (statusFor(presence, person.userId) === 'ONLINE') {
-        online.add(person.userId);
-      }
-    }
-    return online.size;
+    const directory = this.directory();
+    const listed =
+      directory === null
+        ? this.individualRows().flatMap(row => (!row.isGroup && row.peerId ? [row.peerId] : []))
+        : directory.map(person => person.userId);
+    return new Set(listed.filter(userId => statusFor(presence, userId) === 'ONLINE')).size;
   });
 
   readonly emptyTitle = computed(() =>

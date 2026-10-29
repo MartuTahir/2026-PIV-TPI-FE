@@ -87,6 +87,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let shellAvatars: (string | null)[];
   let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
+  let uploadAvatar: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
     get: ReturnType<typeof vi.fn>;
@@ -97,6 +98,7 @@ describe('ProfilePageComponent logout confirmation', () => {
     logoutCalls = 0;
     shellAvatars = [];
     profileMe = vi.fn(() => of(me));
+    uploadAvatar = vi.fn(() => of({ ...me, avatarUrl: 'https://files.example/ana.png' }));
     uploadBanner = vi.fn(() => of({ ...me, bannerUrl: 'https://files.example/banner.jpg' }));
     deleteBanner = vi.fn(() => of(undefined));
     notificationPreferences = {
@@ -115,8 +117,7 @@ describe('ProfilePageComponent logout confirmation', () => {
           provide: ProfileService,
           useValue: {
             me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
-            uploadAvatar: (): Observable<MeResponse> =>
-              of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
+            uploadAvatar: (file: File): Observable<MeResponse> => uploadAvatar(file),
             deleteAvatar: (): Observable<void> => of(undefined),
             uploadBanner: (file: File): Observable<MeResponse> => uploadBanner(file),
             deleteBanner: (): Observable<void> => deleteBanner(),
@@ -236,16 +237,83 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
   }
 
-  it('tells the shell about the photo it uploads and removes', () => {
+  it('opens the crop dialog instead of uploading right away when a photo is picked', () => {
     const page = fixture.componentInstance as unknown as {
       changePhoto(file: File): void;
+      photoDraft(): File | null;
+    };
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+
+    page.changePhoto(file);
+
+    expect(page.photoDraft()).toBe(file);
+    expect(shellAvatars).toEqual([]);
+  });
+
+  it('tells the shell about the photo it uploads and removes', () => {
+    const page = fixture.componentInstance as unknown as {
+      applyPhoto(file: File): void;
       removePhoto(): void;
     };
 
-    page.changePhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
+
+  it('keeps the photo editor open when the upload fails and closes it after a retry', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      photoDraft(): File | null;
+      photoUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    const cropped = new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' });
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+
+    page.changePhoto(source);
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBe(source);
+    expect(page.photoUploadError()).not.toBeNull();
+    expect(shellAvatars).toEqual([]);
+
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+    expect(shellAvatars).toEqual(['https://files.example/ana.png']);
+  });
+
+  it('drops the photo draft and its upload error when the editor is cancelled', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      cancelPhotoAdjust(): void;
+      photoDraft(): File | null;
+      photoUploadError(): string | null;
+    };
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' }));
+
+    page.cancelPhotoAdjust();
+
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+  });
+
+  it('discards a pending photo draft when the photo is removed', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      removePhoto(): void;
+      photoDraft(): File | null;
+    };
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+
+    page.removePhoto();
+
+    expect(page.photoDraft()).toBeNull();
   });
 
   it('follows the tab of the URL when a link changes it while the profile is already open', async () => {
@@ -381,6 +449,19 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
+  });
+
+  it('returns to the login of the organization after logging out', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/uba/profile');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    openSecurityTab();
+    clickButton('Cerrar sesión');
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+
+    expect(navigate).toHaveBeenCalledWith('/o/uba/login');
   });
 
   describe('dyslexia switch', () => {
@@ -580,6 +661,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             // PermissionsService reads these; no session claims in this spec.
             hasAnyRole: (): boolean => false,
             isAdmin: (): boolean => false,
+            organizationId: (): string | null => 'org-1',
+            organizationSlug: (): string | null => 'tup',
           },
         },
         {

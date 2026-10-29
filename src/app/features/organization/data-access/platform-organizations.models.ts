@@ -1,0 +1,60 @@
+/** Lifecycle state exposed by the platform organization API. */
+export type PlatformOrganizationStatus = 'ACTIVE' | 'SUSPENDED';
+
+/** Invitation details returned when an organization is created or recovered. */
+export interface InitialAdminInvitation {
+  readonly id: string;
+  readonly email: string;
+  readonly role: string;
+  readonly state: string;
+  readonly expiresAt: string;
+}
+
+/** Organization fields returned by the platform API. Tokens are intentionally absent. */
+export interface PlatformOrganization {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly status: PlatformOrganizationStatus;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly initialAdminInvitationId: string | null;
+  readonly initialAdminInvitation: InitialAdminInvitation | null;
+  readonly allowedEmailDomains: readonly string[];
+  /** Branding fields are optional until Users ships them; consumers fall back to `name`. */
+  readonly displayName?: string | null;
+  readonly logoUrl?: string | null;
+  readonly primaryColor?: string | null;
+}
+
+/** Request body for creating an organization and inviting its first administrator. */
+export interface CreatePlatformOrganizationRequest {
+  readonly slug: string;
+  readonly name: string;
+  readonly initialAdminEmail: string;
+  readonly allowedEmailDomains?: readonly string[];
+  readonly displayName?: string;
+  readonly logoUrl?: string;
+}
+
+/** Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field. */
+export interface UpdatePlatformOrganizationBrandingRequest {
+  readonly displayName: string | null;
+  readonly logoUrl: string | null;
+  readonly primaryColor: string | null;
+}
+
+/** Direct paginated response from Users: GET /platform/organizations?page=&size=. */
+export interface PlatformOrganizationPage {
+  readonly items: readonly PlatformOrganization[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
+
+/** Query controls for server-side platform organization pagination. */
+export interface PlatformOrganizationsQuery {
+  readonly page: number;
+  readonly size: number;
+}

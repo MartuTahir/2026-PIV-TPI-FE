@@ -28,12 +28,28 @@
     </app-profile-identity>
 
     @if (bannerDraft(); as draft) {
-      <app-banner-crop-dialog
+      <app-image-crop-dialog
         [source]="draft"
         [uploading]="bannerBusy()"
         [uploadError]="bannerUploadError()"
         (applied)="applyBanner($event)"
         (cancelled)="cancelBannerAdjust()"
+      />
+    }
+
+    @if (photoDraft(); as draft) {
+      <app-image-crop-dialog
+        [source]="draft"
+        [aspectRatio]="1"
+        [outputWidth]="512"
+        [maxFrameWidth]="360"
+        [round]="true"
+        fileName="avatar.jpg"
+        keyPrefix="profile.photo"
+        [uploading]="photoBusy()"
+        [uploadError]="photoUploadError()"
+        (applied)="applyPhoto($event)"
+        (cancelled)="cancelPhotoAdjust()"
       />
     }
 
@@ -64,7 +80,7 @@
               [enrollments]="enrollments()"
               [loading]="enrollmentsLoading()"
               (enter)="openCourse($event)"
-              (retry)="loadEnrollments()"
+              (retry)="retryEnrollments()"
             />
           }
 

@@ -13,7 +13,7 @@
 
 .review-panel:not([hidden]) {
   display: grid;
-  gap: var(--page-gap);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -27,10 +27,9 @@
   font-size: var(--fs-h2);
 }
 
-.tab-intro p {
-  margin: var(--space-2) 0 0;
-  max-width: 70ch;
-  color: var(--tpi-text-secondary);
+.tab-intro .title-row h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tab-actions {
@@ -178,7 +177,7 @@ generic-tabs,
 /* The breakdown box: the rows first, then the rubric and the AI-use evaluation, each set apart by a rule. */
 .card-body {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
   min-width: 0;
 }
 
