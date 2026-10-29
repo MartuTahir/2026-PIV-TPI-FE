@@ -1068,9 +1068,9 @@ export class RoadmapStore {
           }
           // The AI flag has its own endpoint; a backend that does not offer it yet must not undo
           // the node that was just created.
-          if (dto.usesAi) {
+          if (dto.usesAi !== undefined) {
             rules.push(
-              this.port.updateAiUsage(courseCohortId, created.id, true).pipe(
+              this.port.updateAiUsage(courseCohortId, created.id, dto.usesAi).pipe(
                 map((): unknown => undefined),
                 catchError((err: unknown) => {
                   this.feedback.error(
@@ -1658,7 +1658,7 @@ export class RoadmapStore {
    */
   updateAiUsage(
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {

@@ -32,6 +32,16 @@ export type NodeBoundary = 'start' | 'end';
 // absent on purpose: they are consumables used outside the attempt.
 export type ItemEffect = 'ABSORB_FAILURE' | 'XP_MULTIPLIER' | 'COIN_MULTIPLIER';
 
+/**
+ * Assistant an AI-enabled node may ask for (backend `ai_roles`): the tutor that guides the
+ * student during the attempt, the corrector that grades the submission, or both. A node that
+ * sets none inherits the challenge's own.
+ */
+export type AiRole = 'TUTOR' | 'CORRECTOR';
+
+/** Every assistant a node can ask for, in display order. */
+export const AI_ROLES: readonly AiRole[] = ['TUTOR', 'CORRECTOR'];
+
 /** Runtime values of {@link ItemEffect}, for validating untrusted data. */
 export const ITEM_EFFECTS = [
   'ABSORB_FAILURE',
@@ -180,9 +190,12 @@ export interface Activity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
   timeLimitMinutes?: number | null;
-  // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
-  // use the AI until the teacher turns it on, and the course can forbid it.
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent means the node sets no
+  // override: the challenge's own setting decides, and the course can still forbid it.
   usesAi?: boolean;
+  // Assistants of the node (backend `ai_roles`). Absent means no override (the challenge's own);
+  // an empty list means none.
+  aiRoles?: AiRole[];
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
@@ -338,6 +351,8 @@ export interface CourseOverview extends CourseSummary {
 export interface NewActivity {
   /** Item effects are persisted after creation through their dedicated endpoint. */
   allowedItemEffects?: ItemEffect[];
+  /** Assistants of the node; null gives the challenge's own back, [] allows none. */
+  aiRoles?: AiRole[] | null;
   name: string;
   type: NodeType;
   isMandatory: boolean;
@@ -374,8 +389,11 @@ export interface NewActivity {
    * exactly what clearing it means. The dialog sets it when the teacher changed or emptied them.
    */
   replaceBoundaries?: boolean;
-  // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
-  usesAi?: boolean;
+  /**
+   * Whether the node uses the platform AI (backend `uses_ai`). It travels on its own endpoint, not
+   * in the node body: `null` gives the decision back to the challenge, absent leaves it as it is.
+   */
+  usesAi?: boolean | null;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }

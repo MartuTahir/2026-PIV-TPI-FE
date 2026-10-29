@@ -65,6 +65,7 @@ import {
 import {
   ITEM_EFFECTS,
   type Activity,
+  type AiRole,
   type Difficulty,
   type EditableActivity,
   type IconKey,
@@ -164,8 +165,10 @@ interface Editing extends Pick<
   availableUntil?: string;
   allowedRetries?: number;
   timeLimitMinutes?: number;
-  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
-  usesAi?: boolean;
+  /** Whether the node uses the platform AI; null means it inherits the challenge's own. */
+  usesAi?: boolean | null;
+  /** Assistants of the node; absent means no override (the challenge's own). */
+  aiRoles?: AiRole[] | null;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }
@@ -1399,6 +1402,7 @@ export class RoadmapSectionNodesComponent {
         available: r.available,
         iconKey: r.iconKey,
         usesAi: r.usesAi,
+        aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
         allowedRetries: r.allowedRetries,
@@ -1550,6 +1554,7 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
         usesAi: r.usesAi,
+        aiRoles: r.aiRoles,
       },
     });
     this.cancelEditing();
@@ -1935,8 +1940,9 @@ export class RoadmapSectionNodesComponent {
         r.available !== undefined && r.available !== (current.available ?? true);
       // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
       const saveAi = (): void => {
-        const usesAi = r.usesAi ?? false;
-        if (usesAi === (current.usesAi ?? false)) {
+        // `null` is a value of its own here: the node gives the decision back to the challenge.
+        const usesAi = r.usesAi === undefined ? (current.usesAi ?? null) : r.usesAi;
+        if (usesAi === (current.usesAi ?? null)) {
           close();
           return;
         }

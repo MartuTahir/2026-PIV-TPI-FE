@@ -20667,7 +20667,7 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "O Motor ainda não guarda quais assistentes cada nó usa: a escolha é enviada quando estiver disponível."
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os aplica no Motor."
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",

@@ -103,9 +103,17 @@ describe('newNodeFromEditor', () => {
     );
   });
 
-  it('carries whether the new node uses the AI, off when the dialog does not say', () => {
+  it('carries whether the new node uses the AI, inheriting when the dialog does not say', () => {
     expect(newNodeFromEditor(result({ usesAi: true })).usesAi).toBe(true);
-    expect(newNodeFromEditor(result({})).usesAi).toBe(false);
+    expect(newNodeFromEditor(result({ usesAi: false })).usesAi).toBe(false);
+    // No override: the challenge and the cohort decide, which is not the same as «off».
+    expect(newNodeFromEditor(result({})).usesAi).toBeNull();
+  });
+
+  it('carries the AI assistants of the new node, and no override when absent', () => {
+    expect(newNodeFromEditor(result({ aiRoles: ['TUTOR'] })).aiRoles).toEqual(['TUTOR']);
+    expect(newNodeFromEditor(result({ aiRoles: [] })).aiRoles).toEqual([]);
+    expect('aiRoles' in newNodeFromEditor(result({}))).toBe(false);
   });
 });
 

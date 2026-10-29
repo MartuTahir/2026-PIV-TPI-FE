@@ -223,7 +223,9 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     ...windowOf(r),
     ...limitsOf(nodeType, r),
     // The AI flag is not part of the node body: the store saves it on its own endpoint.
-    usesAi: r.usesAi ?? false,
+    usesAi: r.usesAi ?? null,
+    // The assistants do travel in the body: null gives the challenge's own back, [] allows none.
+    ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
     ...(supportsChallengeConfig(nodeType) && r.allowedItemEffects !== undefined
       ? { allowedItemEffects: [...r.allowedItemEffects] }
       : {}),
@@ -271,6 +273,8 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     iconKey,
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    // `null` gives the challenge's own assistants back; absent leaves the node as it is.
+    ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
     ...windowOf(r),
     ...limitsOf(nodeType, r, true),
     replaceBoundaries: nodeEditNeedsFullReplace(r, current),

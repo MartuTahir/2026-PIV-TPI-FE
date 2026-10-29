@@ -20680,7 +20680,7 @@
           "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
         }
       },
-      "rolesPending": "El Motor todavía no guarda qué asistentes usa cada nodo: la elección se envía cuando esté disponible."
+      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los aplica en el Motor."
     },
     "prerequisites": {
       "heading": "Prerrequisitos para desbloquear",

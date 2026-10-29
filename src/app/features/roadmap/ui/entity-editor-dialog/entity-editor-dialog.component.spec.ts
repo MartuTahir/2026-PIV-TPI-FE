@@ -1940,9 +1940,37 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   it('saves the AI of the node when the course allows it', async () => {
     await openChallenge({ aiEnabled: true });
 
+    component.setAiOrigin('own');
     component.usesAi.set(true);
 
     expect(saved().usesAi).toBe(true);
+  });
+
+  it('gives the AI decision back to the challenge when the node stops setting it', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.setAiOrigin('inherit');
+
+    // `null` is «no override», not «off»: the challenge and the cohort decide again.
+    expect(saved().usesAi).toBeNull();
+    expect(saved().aiRoles).toBeNull();
+  });
+
+  it('saves the assistants the node asks for', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.toggleAiRole('TUTOR');
+    component.toggleAiRole('CORRECTOR');
+
+    expect(saved().aiRoles).toEqual(['TUTOR', 'CORRECTOR']);
+
+    component.toggleAiRole('TUTOR');
+
+    expect(saved().aiRoles).toEqual(['CORRECTOR']);
   });
 
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {

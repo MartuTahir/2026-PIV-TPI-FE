@@ -84,7 +84,9 @@ import {
   type Difficulty,
   type IconKey,
   type ItemEffect,
+  AI_ROLES,
   ITEM_EFFECTS,
+  type AiRole,
   type LivesPolicy,
   type MaterialChoices,
   type NodeType,
@@ -193,15 +195,6 @@ export type NodeEditorTab = 'identity' | 'availability' | 'rules';
 export type SettingOrigin = 'inherit' | 'own';
 
 /**
- * Which assistant an AI-enabled node uses. A node may ask for the tutor, the corrector or both;
- * the pair is kept sorted so the value compares and saves the same way whatever the click order.
- */
-export type AiRole = 'TUTOR' | 'CORRECTOR';
-
-/** Every AI role the node may turn on, in display order. */
-export const AI_ROLES: readonly AiRole[] = ['TUTOR', 'CORRECTOR'];
-
-/**
  * Groups of configuration the node may override, in the order the panel shows them. `lives` is
  * there too although it never inherits: the backend keeps it as a node-only policy with no
  * challenge or course default behind it, so it is always the node's own.
@@ -266,9 +259,15 @@ export interface EditorResult {
   timeLimitMinutes?: number | null;
   /**
    * Whether the node uses the platform AI. Saved by its own endpoint, not by the node body, so the
-   * host writes it once the rest of the node is stored.
+   * host writes it once the rest of the node is stored. `null` gives the decision back to the
+   * challenge and the cohort; absent leaves the node as it is.
    */
-  usesAi?: boolean;
+  usesAi?: boolean | null;
+  /**
+   * Assistants of the node, saved with the node body. `null` gives the challenge's own back and an
+   * empty list allows none; absent leaves the node as it is.
+   */
+  aiRoles?: AiRole[] | null;
 }
 
 /** Edit the challenge of the node at the Motor: the form to give back, and which challenge. */
@@ -2045,10 +2044,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
     this.aiOrigin.set(origin);
-    if (origin === 'inherit') {
-      this.usesAi.set(false);
-      this.aiRoles.set([]);
-    }
+    if (origin === 'inherit') this.aiRoles.set([]);
   }
 
   /** Turns one assistant on or off for an AI-enabled node. */
@@ -2772,7 +2768,13 @@ export class EntityEditorDialogComponent implements OnInit {
           : [...this.itemEffects()]
         : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : false,
+      // `null` gives the challenge's own assistants back; absent leaves the node as it is.
+      aiRoles: this.supportsChallengeConfig()
+        ? this.aiOrigin() === 'own'
+          ? [...this.aiRoles()]
+          : null
+        : undefined,
     };
   }
 

@@ -865,7 +865,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override updateAiUsage(
     courseCohortId: string,
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
   ): Observable<Activity> {
     void courseCohortId;
     const body: BackendAiUsageRequest = { usesAi };

@@ -20680,7 +20680,7 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The Motor does not store which assistants each node uses yet: the choice is sent once it does."
+      "rolesPending": "The assistants are saved with the node: the challenge applies them in the Motor."
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
