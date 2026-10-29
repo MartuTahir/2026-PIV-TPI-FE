@@ -2,40 +2,13 @@
   <h2>{{ 'graphEditor.tree.label' | t }}</h2>
   <div class="tree-actions">
     <button
-      genericIconButton
+      genericButton
+      variant="quiet"
       size="sm"
       type="button"
-      [attr.aria-label]="'graphEditor.tree.expandAll' | t"
-      [attr.title]="'graphEditor.tree.expandAll' | t"
-      (click)="expandAll.emit()"
+      (click)="allExpanded() ? collapseAll.emit() : expandAll.emit()"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <path d="m6 8 6 6 6-6M6 13l6 6 6-6" />
-      </svg>
-    </button>
-    <button
-      genericIconButton
-      size="sm"
-      type="button"
-      [attr.aria-label]="'graphEditor.tree.collapseAll' | t"
-      [attr.title]="'graphEditor.tree.collapseAll' | t"
-      (click)="collapseAll.emit()"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <path d="m6 16 6-6 6 6M6 11l6-6 6 6" />
-      </svg>
+      {{ (allExpanded() ? 'graphEditor.tree.collapseAll' : 'graphEditor.tree.expandAll') | t }}
     </button>
     <ng-content />
   </div>

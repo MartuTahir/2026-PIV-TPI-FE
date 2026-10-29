@@ -16,7 +16,13 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericDropdown, type GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericDropdown,
+  GenericSegmented,
+  type GenericMenuItem,
+  type GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
@@ -249,7 +255,7 @@ const LABELS_ALL_FROM = 0.95;
   selector: 'app-learning-map-canvas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericDropdown, GenericButtonStyle, TPipe],
+  imports: [GenericDropdown, GenericButtonStyle, GenericSegmented, TPipe],
   templateUrl: './learning-map-canvas.component.html',
   styleUrl: './learning-map-canvas.component.css',
 })
@@ -276,6 +282,19 @@ export class LearningMapCanvasComponent {
   readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly nodeAction = output<{ id: string; action: string }>();
   readonly nodeShape = input<NodeShape>('card');
+  readonly nodeShapeChange = output<NodeShape>();
+  /** «Tarjetas | Círculos» of the bottom bar. */
+  protected readonly shapeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'card', label: this.i18n.t('graphEditor.nodeShape.card') },
+      { value: 'circle', label: this.i18n.t('graphEditor.nodeShape.circle') },
+    ];
+  });
+
+  protected setShape(value: string): void {
+    if (value === 'card' || value === 'circle') this.nodeShapeChange.emit(value);
+  }
   /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);
   /** Unit prerequisites from the section rules: they only order the regions, never drawn here. */

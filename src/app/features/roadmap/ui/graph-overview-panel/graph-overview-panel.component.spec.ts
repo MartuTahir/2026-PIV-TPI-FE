@@ -7,28 +7,28 @@ describe('GraphOverviewPanelComponent', () => {
   function render(): ComponentFixture<GraphOverviewPanelComponent> {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const fixture = TestBed.createComponent(GraphOverviewPanelComponent);
-    fixture.componentRef.setInput('counts', {
-      units: 2,
-      subsections: 3,
-      nodesByType: [{ label: 'Contenido', count: 4 }],
-      rules: 5,
-    });
+    fixture.componentRef.setInput('kicker', 'Roadmap principal · Todas las comisiones');
+    fixture.componentRef.setInput('heading', 'Base de Datos');
+    fixture.componentRef.setInput('counts', { nodes: 8, relations: 4, sections: 6 });
     fixture.componentRef.setInput('reviewItems', [
-      { id: 's1', kind: 'section', name: 'Unidad vacía' },
-      { id: 'n1', kind: 'node', name: 'Nodo inicial' },
+      { id: 's1', kind: 'section', name: 'Unidad vacía', reason: 'empty' },
+      { id: 'n1', kind: 'node', name: 'Nodo inicial', reason: 'unconnected' },
     ]);
     fixture.detectChanges();
     return fixture;
   }
 
-  it('renders counts, review items and keyboard shortcuts', () => {
+  const buttons = (fixture: ComponentFixture<unknown>): HTMLButtonElement[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+
+  it('renders the context, counts, review items and keyboard shortcuts', () => {
     const text = (render().nativeElement as HTMLElement).textContent ?? '';
     for (const value of [
-      '2',
-      '3',
-      'Contenido',
+      'Roadmap principal · Todas las comisiones',
+      'Base de Datos',
+      '8',
       '4',
-      '5',
+      '6',
       'Unidad vacía',
       'Nodo inicial',
       'Esc',
@@ -38,23 +38,25 @@ describe('GraphOverviewPanelComponent', () => {
     }
   });
 
-  it('emits the identity and kind of the selected review item', () => {
+  it('offers «Agregar» on an empty section and «Ver» on an unconnected node', () => {
     const fixture = render();
+    const added: string[] = [];
     const selected: unknown[] = [];
+    fixture.componentInstance.reviewItemAdd.subscribe(id => added.push(id));
     fixture.componentInstance.reviewItemSelected.subscribe(item => selected.push(item));
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-      'generic-button button',
-    );
-    buttons[1].click();
+    const [add, view] = buttons(fixture);
+    expect(add.textContent).toContain('Agregar');
+    expect(view.textContent).toContain('Ver');
+    add.click();
+    view.click();
+    expect(added).toEqual(['s1']);
     expect(selected).toEqual([{ id: 'n1', kind: 'node' }]);
   });
 
-  it('shows the empty review state', () => {
+  it('hides the review list when there is nothing to review', () => {
     const fixture = render();
     fixture.componentRef.setInput('reviewItems', []);
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'No hay elementos para revisar',
-    );
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Para revisar');
   });
 });

@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericButtonStyle,
-  GenericDropdown,
-  GenericIconButton,
-  type GenericMenuItem,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericDropdown, type GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { Section } from '../../data-access/roadmap/roadmap.models';
@@ -27,7 +22,7 @@ interface TreeItem extends GraphTreeSelection {
 
 @Component({
   selector: 'app-graph-structure-tree',
-  imports: [GenericDropdown, GenericButtonStyle, GenericIconButton, TPipe],
+  imports: [GenericDropdown, GenericButtonStyle, TPipe],
   templateUrl: './graph-structure-tree.component.html',
   styleUrl: './graph-structure-tree.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +41,7 @@ export class GraphStructureTreeComponent {
   // The editor contract names this domain event toggle.
   // eslint-disable-next-line @angular-eslint/no-output-native
   readonly toggle = output<string>();
+  readonly allExpanded = computed(() => this.collapsedIds().length === 0);
   readonly expandAll = output<void>();
   readonly collapseAll = output<void>();
 

@@ -3,14 +3,13 @@
 }
 
 /*
- * Only the page's own blocks: toolbar, workspace, quick type picker, inspector column, unit and
+ * Only the page's own blocks: top bar, workspace, quick type picker, inspector column, unit and
  * empty views. Each inspector view (`ui/*-inspector`, `ui/node-connections`,
  * `ui/requirement-popover`) carries its own styles.
  */
 
 /* Shared: flex row, centred. */
-.toolbar,
-.toolbar-view,
+.topbar,
 .view-head {
   display: flex;
   align-items: center;
@@ -26,7 +25,6 @@
 
 /* Shared: secondary micro text. */
 .hint,
-.legend,
 .kicker,
 .panel-meta,
 .popover-note {
@@ -35,7 +33,6 @@
 }
 
 /* Shared: unstyled list. */
-.legend,
 .popover-options {
   margin: 0;
   padding: 0;
@@ -55,50 +52,89 @@
 .editor {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   min-height: 0;
 }
 
-/* ---- Toolbar: one compact row, mode and legend left, view filters right ---- */
+/* ---- Top bar: back, title and save state, then the map's context, search and «+ Nuevo» ---- */
 
-.toolbar {
+.topbar {
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-3);
   padding: 0;
 }
 
-.toolbar-view {
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin-inline-start: auto;
-  font-size: var(--fs-small);
-}
-
-.legend {
+.title-block {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+  flex-direction: column;
+  min-width: 0;
+  margin-inline-end: auto;
 }
 
-.legend-item {
+.title,
+.subtitle {
+  margin: 0;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.subtitle {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.save {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  color: var(--tpi-success);
+  font-weight: 600;
 }
 
-.legend-item::before {
+.save::before {
   content: '';
-  width: 1.5rem;
-  border-top: 2px solid var(--tpi-text-secondary);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
 }
 
-.legend-item[data-style='dashed']::before {
-  border-top-style: dashed;
+.save.is-busy {
+  color: var(--tpi-warning);
 }
 
-.legend-item[data-style='dotted']::before {
-  border-top-style: dotted;
+.topbar-search {
+  flex: 0 1 10rem;
+  min-width: 8rem;
+}
+
+.topbar-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 14rem;
+}
+
+/* One row on desktop, like the mock; the title yields first. */
+@media (width >= 75rem) {
+  .topbar {
+    flex-wrap: nowrap;
+  }
+
+  .title-block {
+    flex: 1 0 11rem;
+  }
+
+  .title,
+  .subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* ---- Workspace: the map fills the height; the inspector folds away ---- */
@@ -106,30 +142,11 @@
 .workspace {
   display: grid;
   position: relative;
-  grid-template-columns: clamp(12rem, 18%, 16rem) minmax(0, 1fr) clamp(20rem, 24%, 23rem);
-  gap: var(--space-3);
+  grid-template-columns: 14.75rem minmax(0, 1fr) 21.25rem;
+  gap: var(--space-2);
   min-width: 0;
   min-height: 26rem;
   grid-template-rows: minmax(0, 1fr);
-}
-
-.workspace.is-collapsed {
-  grid-template-columns: clamp(12rem, 18%, 16rem) minmax(0, 1fr);
-}
-
-.workspace.tree-collapsed {
-  grid-template-columns: minmax(0, 1fr) clamp(20rem, 24%, 23rem);
-}
-
-.workspace.tree-collapsed.is-collapsed {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.tree-toggle {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  z-index: 7;
 }
 
 .structure-pane[hidden] {
@@ -152,14 +169,9 @@
   height: 100%;
   min-height: 32rem;
   min-width: 0;
-}
-
-/* Floating, so opening the inspector never shifts the map. */
-.inspector-open {
-  position: absolute;
-  top: 3.5rem;
-  right: var(--space-3);
-  z-index: 6;
+  overflow: hidden;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
 }
 
 /* ---- Inspector: a compact work panel. Head and footer fixed, the body scrolls ---- */
@@ -173,6 +185,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
   font-size: var(--fs-small);
@@ -185,13 +198,6 @@
 /* No button grows to a second line: short labels, never wrapped. */
 .panel [genericButton] {
   white-space: nowrap;
-}
-
-.inspector-close {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  z-index: 1;
 }
 
 /* Unit and empty views; the other views bring their own body. */
@@ -290,10 +296,7 @@
 
 /* On narrow screens the canvas fills the workspace; panels use kit drawers. */
 @media (width < 48rem) {
-  .workspace,
-  .workspace.is-collapsed,
-  .workspace.tree-collapsed,
-  .workspace.tree-collapsed.is-collapsed {
+  .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -311,18 +314,6 @@
   }
 }
 
-.map-context {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.map-context p {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .mobile-panel {
   container: inspector / inline-size;
   display: flex;
@@ -333,18 +324,14 @@
 }
 
 @media (width < 48rem) {
-  .map-context,
-  .toolbar,
-  .toolbar-view {
+  .topbar {
     align-items: stretch;
     flex-direction: column;
-    margin-inline-start: 0;
     min-width: 0;
   }
 
-  .toolbar-search,
-  .context-select,
-  .toolbar-filter {
+  .topbar-search,
+  .topbar-select {
     max-width: 100%;
     min-width: 0;
   }
@@ -354,13 +341,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-@media (width < 48rem) {
-  .tree-toggle,
-  .inspector-open {
-    display: none;
-  }
 }
 
 .section-actions {

@@ -1,84 +1,91 @@
-<div class="overview">
-  <section aria-labelledby="overview-title">
-    <h2 id="overview-title">{{ 'graphEditor.overview.title' | t }}</h2>
-    <dl class="counts">
-      <div>
-        <dt>{{ 'graphEditor.overview.units' | t }}</dt>
-        <dd>{{ counts().units }}</dd>
-      </div>
-      <div>
-        <dt>{{ 'graphEditor.overview.subsections' | t }}</dt>
-        <dd>{{ counts().subsections }}</dd>
-      </div>
-      @for (nodeType of counts().nodesByType; track $index) {
-        <div>
-          <dt>{{ nodeType.label }}</dt>
-          <dd>{{ nodeType.count }}</dd>
-        </div>
-      }
-      <div>
-        <dt>{{ 'graphEditor.overview.rules' | t }}</dt>
-        <dd>{{ counts().rules }}</dd>
-      </div>
-    </dl>
-  </section>
-  <section aria-labelledby="review-title">
-    <h2 id="review-title">{{ 'graphEditor.overview.review' | t }}</h2>
-    @if (reviewItems().length) {
-      <ul class="review-list">
+<header class="head">
+  @if (kicker()) {
+    <p class="kicker">{{ kicker() }}</p>
+  }
+  <h2 id="graph-panel-title" class="title" tabindex="-1">
+    {{ heading() || ('graphEditor.overview.title' | t) }}
+  </h2>
+</header>
+<div class="body">
+  <dl class="stats">
+    <div>
+      <dt>{{ 'graphEditor.overview.nodes' | t }}</dt>
+      <dd>{{ counts().nodes }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'graphEditor.overview.relations' | t }}</dt>
+      <dd>{{ counts().relations }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'graphEditor.overview.sections' | t }}</dt>
+      <dd>{{ counts().sections }}</dd>
+    </div>
+  </dl>
+
+  @if (reviewItems().length) {
+    <section aria-labelledby="review-title">
+      <h3 id="review-title">{{ 'graphEditor.overview.review' | t }}</h3>
+      <ul class="todo">
         @for (item of reviewItems(); track item.kind + ':' + item.id) {
           <li>
             <span>
               {{
-                (item.kind === 'section'
+                (item.reason === 'empty'
                   ? 'graphEditor.overview.emptySection'
-                  : 'graphEditor.overview.nodeWithoutRules'
-                ) | t
+                  : 'graphEditor.overview.unconnected'
+                ) | t: { name: item.name }
               }}
             </span>
-            <generic-button
-              variant="link"
-              size="sm"
-              (click)="reviewItemSelected.emit({ id: item.id, kind: item.kind })"
-            >
-              {{ item.name }}
-            </generic-button>
+            @if (item.reason === 'empty') {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                (click)="reviewItemAdd.emit(item.id)"
+              >
+                {{ 'graphEditor.overview.add' | t }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                (click)="reviewItemSelected.emit({ id: item.id, kind: item.kind })"
+              >
+                {{ 'graphEditor.overview.view' | t }}
+              </button>
+            }
           </li>
         }
       </ul>
-    } @else {
-      <generic-empty-state
-        appearance="plain"
-        [description]="'graphEditor.overview.nothingToReview' | t"
-      />
-    }
+    </section>
+  }
+
+  <section aria-labelledby="howto-title">
+    <h3 id="howto-title">{{ 'graphEditor.overview.howto.title' | t }}</h3>
+    <ul class="howto">
+      @for (item of howto; track item.key) {
+        <li>
+          <generic-icon [name]="item.icon" [size]="18" />
+          <span>{{ item.key | t }}</span>
+        </li>
+      }
+    </ul>
   </section>
+
   <section aria-labelledby="shortcuts-title">
-    <h2 id="shortcuts-title">{{ 'graphEditor.overview.shortcuts' | t }}</h2>
+    <h3 id="shortcuts-title">{{ 'graphEditor.overview.shortcuts' | t }}</h3>
     <dl class="shortcuts">
-      <div>
-        <dt><kbd>C</kbd></dt>
-        <dd>{{ 'graphEditor.overview.connect' | t }}</dd>
-      </div>
-      <div>
-        <dt><kbd>N</kbd></dt>
-        <dd>{{ 'graphEditor.overview.newNode' | t }}</dd>
-      </div>
-      <div>
-        <dt>
-          <kbd>[</kbd>
-          <kbd>]</kbd>
-        </dt>
-        <dd>{{ 'graphEditor.overview.panels' | t }}</dd>
-      </div>
-      <div>
-        <dt><kbd>Esc</kbd></dt>
-        <dd>{{ 'graphEditor.overview.cancel' | t }}</dd>
-      </div>
-      <div>
-        <dt><kbd>Enter</kbd></dt>
-        <dd>{{ 'graphEditor.overview.confirm' | t }}</dd>
-      </div>
+      <dt><kbd>C</kbd></dt>
+      <dd>{{ 'graphEditor.overview.connect' | t }}</dd>
+      <dt><kbd>N</kbd></dt>
+      <dd>{{ 'graphEditor.overview.newNode' | t }}</dd>
+      <dt><kbd>Esc</kbd></dt>
+      <dd>{{ 'graphEditor.overview.cancel' | t }}</dd>
+      <dt><kbd>Enter</kbd></dt>
+      <dd>{{ 'graphEditor.overview.confirm' | t }}</dd>
     </dl>
   </section>
 </div>

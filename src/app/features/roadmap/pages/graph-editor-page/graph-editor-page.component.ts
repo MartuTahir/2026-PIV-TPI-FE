@@ -25,10 +25,11 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericDisclosure,
+  GenericDropdown,
   GenericIconButton,
   GenericInput,
   GenericPageLoading,
-  GenericSegmented,
+  GenericSearchField,
   GenericSelect,
   type GenericMenuItem,
   type GenericRadioOption,
@@ -40,6 +41,7 @@ import {
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { injectCourseName } from '../../data-access/course-name';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import type { SectionResponse } from '../../../courses/data-access/section.models';
@@ -54,6 +56,7 @@ import type {
   SectionContentPublishRequest,
 } from '../../../courses/data-access/course-content.models';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
@@ -177,6 +180,10 @@ import {
   type NodeInspectorTab,
   type UnlockChoice,
 } from '../../ui/node-inspector/node-inspector.component';
+import {
+  CreateTypeChooserComponent,
+  type CreateChoice,
+} from '../../ui/create-type-chooser/create-type-chooser.component';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -311,14 +318,16 @@ interface PendingConnection {
     GenericConfirmModal,
     GenericDrawer,
     GenericDisclosure,
+    GenericDropdown,
     GenericIconButton,
     GenericInput,
     GenericPageLoading,
-    GenericSegmented,
+    GenericSearchField,
     GenericSelect,
     LearningMapCanvasComponent,
     NodeConnectionsComponent,
     NodeInspectorComponent,
+    CreateTypeChooserComponent,
     NodeCreationWizardComponent,
     NgTemplateOutlet,
     GraphStructureTreeComponent,
@@ -371,6 +380,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   readonly challengeAuthoring = signal(false);
   readonly wizardDraft = signal<NodeWizardDraft | null>(null);
+  private readonly toast = inject(ToastService);
+  /** Kind picked in the type chooser; empty while the chooser is still open. */
+  readonly creationKind = signal('');
+  readonly creatingSection = computed(
+    () => this.creationKind() === 'section' || this.creationKind() === 'subsection',
+  );
+  /** Course name for the top bar subtitle. */
+  readonly courseName = injectCourseName(() => this.courseCohortId());
+  readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
+  /** Any save in flight: the top bar reads «Guardando…» until it settles. */
+  readonly saving = computed(
+    () =>
+      !!this.savingOwner() ||
+      this.creationSaving() ||
+      this.editingNodeSaving() ||
+      this.dataSaving(),
+  );
   readonly materialsOf = (id: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
     this.store.materialChoicesOf(id);
   /** Gives the course id (on the parent route) and the `?node=` entry point. */
@@ -501,6 +527,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
+    this.creationKind.set('');
     this.wizardDraft.set(null);
     this.pickOwner.set(null);
     this.batchActive.set(false);
@@ -598,18 +625,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches,
   );
   readonly mobilePanel = signal<'tree' | 'inspector' | null>(null);
-  readonly treeVisible = computed(() =>
-    this.isMobile() ? this.mobilePanel() === 'tree' : !this.treeCollapsed(),
-  );
+  /** The structure and the inspector are always on screen on desktop; only mobile opens them as drawers. */
+  readonly treeVisible = computed(() => !this.isMobile() || this.mobilePanel() === 'tree');
   readonly treeCollapsed = signal(false);
   readonly sidePanelCollapsed = signal(false);
   private readonly contextualPanelOpen = signal(false);
   private initialRequestedNodeOpened = false;
-  readonly inspectorOpen = computed(() =>
-    this.isMobile()
-      ? this.mobilePanel() === 'inspector'
-      : !this.sidePanelCollapsed() || this.contextualPanelOpen(),
-  );
+  readonly inspectorOpen = computed(() => !this.isMobile() || this.mobilePanel() === 'inspector');
 
   private openContextualPanel(): void {
     this.contextualPanelOpen.set(true);
@@ -745,12 +767,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly relationFilter = signal<EditorRelationFilter>('all');
   /** «Mostrar relaciones ocultas»: relations saved as not visible are drawn too, marked hidden. */
   readonly showHidden = signal(true);
-
-  /** Options of the «Seleccionar / Relacionar» segmented control. */
-  readonly modeOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'select', label: this.i18n.t('graphEditor.mode.select') },
-    { value: 'connect', label: this.i18n.t('graphEditor.mode.connect') },
-  ]);
 
   /** Options of the «Ver» select. */
   readonly filterOptions = computed<GenericSelectOption[]>(() => [
@@ -1020,13 +1036,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(request.id);
     this.creationContext.set(null);
     this.editingNodeId.set(null);
-    this.openContextualPanel();
+    if (request.action !== 'edit') this.openContextualPanel();
     if (request.action === 'edit') {
       this.editingNodeError.set('');
       this.editingNodeId.set(node.id);
       this.store.loadMaterials();
       this.challengePoolStore.reload();
-      this.focusAfterRender('app-entity-editor-dialog input');
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
@@ -1053,6 +1068,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.editingNodeSaving.set(false);
       this.editingNodeError.set(this.i18n.t('graphEditor.nodeActions.saveFailed'));
       this.liveAlert.set(this.editingNodeError());
+      this.toast.show('error', this.editingNodeError());
     };
     const finish = (): void =>
       this.store.reloadConfirmed(() => {
@@ -1560,6 +1576,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
+    this.creationKind.set(this.wizardDraft()?.nodeType ?? '');
     if (context.sectionId) {
       const section = this.nameOf(context.sectionId, 'section');
       if (context.prerequisiteId)
@@ -1575,16 +1592,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else this.announce('graphEditor.connect.createRequested');
     this.uploadedContent.set(null);
     this.contentUploadError.set(null);
-    this.openContextualPanel();
     this.store.loadMaterials();
-    this.focusAfterRender(
-      '.inline-wizard input, .inline-wizard [role=radio], #inline-wizard-title',
+  }
+
+  /** The chooser's pick: the shared editor drawer (or the section form) opens for it. */
+  onCreateChosen(choice: CreateChoice): void {
+    const context = this.creationContext();
+    if (!context) return;
+    this.creationContext.set(
+      choice.sectionId ? { ...context, sectionId: choice.sectionId } : context,
     );
+    this.creationKind.set(choice.kind);
   }
 
   closeCreation(): void {
     const context = this.creationContext();
     this.creationContext.set(null);
+    this.creationKind.set('');
     this.contextualPanelOpen.set(false);
     this.wizardDraft.set(null);
     if (
@@ -1991,49 +2015,70 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly collapsedTreeIds = signal<readonly string[]>([]);
   readonly allSections = computed(() => withSubsections(this.store.sections()));
-  readonly overviewCounts = computed<GraphOverviewCounts>(() => {
-    const sections = this.allSections();
-    const typeCounts = new Map<string, number>();
-    for (const node of this.nodes()) {
-      const label = this.typeLabel(node);
-      typeCounts.set(label, (typeCounts.get(label) ?? 0) + 1);
-    }
-    const rules =
-      this.nodes().filter(node => {
-        const activity = this.activities().get(node.id);
-        if (!activity) return false;
-        const rule = savedNodeRuleOf(activity, this.store.connections());
-        return rule.operands.length > 0 || !!rule.minXp;
-      }).length +
-      sections.filter(
-        section =>
-          (section.prerequisiteSectionIds?.length ?? 0) > 0 ||
-          (section.rule?.operands.length ?? 0) > 0 ||
-          !!section.rule?.minXp,
-      ).length;
-    return {
-      units: this.store.sections().length,
-      subsections: sections.length - this.store.sections().length,
-      nodesByType: [...typeCounts].map(([label, count]) => ({ label, count })),
-      rules,
-    };
-  });
+  readonly overviewCounts = computed<GraphOverviewCounts>(() => ({
+    nodes: this.nodes().length,
+    relations: this.relations().length,
+    sections: this.allSections().length,
+  }));
+  readonly overviewKicker = computed(
+    () => `${this.activeRoadmapName()} · ${this.commissionLabel()}`,
+  );
   readonly overviewReview = computed<GraphOverviewReviewItem[]>(() => {
     const empty = this.allSections()
       .filter(
         section => !section.activities.some(isEditableActivity) && !section.subsections?.length,
       )
-      .map(section => ({ id: section.id, name: section.name, kind: 'section' as const }));
-    const missing = this.nodes()
-      .filter(node => {
-        const activity = this.activities().get(node.id);
-        if (!activity) return false;
-        const rule = savedNodeRuleOf(activity, this.store.connections());
-        return !rule.operands.length && !rule.minXp;
-      })
-      .map(node => ({ id: node.id, name: node.name, kind: 'node' as const }));
-    return [...empty, ...missing];
+      .map(section => ({
+        id: section.id,
+        name: section.name,
+        kind: 'section' as const,
+        reason: 'empty' as const,
+      }));
+    const linked = new Set(
+      this.relations().flatMap(relation => [relation.sourceId, relation.targetId]),
+    );
+    const unconnected = this.nodes()
+      .filter(node => !linked.has(node.id))
+      .map(node => ({
+        id: node.id,
+        name: node.name,
+        kind: 'node' as const,
+        reason: 'unconnected' as const,
+      }));
+    return [...empty, ...unconnected].slice(0, 4);
   });
+
+  /** «⋯» menu: what the old toolbar offered besides the map itself. */
+  readonly viewMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const mark = (active: boolean, label: string): string => (active ? `✓ ${label}` : label);
+    return [
+      {
+        id: 'batch',
+        label: this.i18n.t('graphEditor.batch.start'),
+        disabled: this.batchActive() || !!this.savingOwner(),
+      },
+      ...(['all', 'requires', 'info'] as const).map(value => ({
+        id: `filter:${value}`,
+        label: mark(
+          this.relationFilter() === value,
+          `${this.i18n.t('graphEditor.filter.label')}: ${this.i18n.t(`graphEditor.filter.${value}`)}`,
+        ),
+      })),
+      {
+        id: 'hidden',
+        label: this.i18n.t(
+          this.showHidden() ? 'graphEditor.topbar.hiddenOn' : 'graphEditor.topbar.hiddenOff',
+        ),
+      },
+    ];
+  });
+
+  onViewMenu(id: string): void {
+    if (id === 'batch') this.startBatch();
+    else if (id === 'hidden') this.showHidden.update(value => !value);
+    else if (id.startsWith('filter:')) this.setFilter(id.slice('filter:'.length));
+  }
 
   readonly searchQuery = signal('');
   readonly searchResults = computed<GraphTreeSelection[]>(() => {
