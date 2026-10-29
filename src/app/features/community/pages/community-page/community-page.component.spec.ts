@@ -52,6 +52,7 @@ describe('CommunityPageComponent', () => {
     popularTags: ReturnType<typeof vi.fn>;
     stats: ReturnType<typeof vi.fn>;
     postsPreview: ReturnType<typeof vi.fn>;
+    reportPage: ReturnType<typeof vi.fn>;
   };
 
   /** Stands in for an `HttpResourceRef` that already answered. */
@@ -107,6 +108,9 @@ describe('CommunityPageComponent', () => {
     },
   };
 
+  /** Total of pending reports the badge reads; a test raises it before building the page. */
+  let pendingReportsTotal = 0;
+
   const mockForums: Forum[] = [
     {
       id: 'f-1',
@@ -144,6 +148,7 @@ describe('CommunityPageComponent', () => {
   ];
 
   beforeEach(async () => {
+    pendingReportsTotal = 0;
     communityService = {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
@@ -170,6 +175,9 @@ describe('CommunityPageComponent', () => {
         }),
       ),
       postsPreview: vi.fn(() => answered({ items: [], page: 0, size: 3, total: 0 })),
+      reportPage: vi.fn(() =>
+        answered({ items: [], page: 0, size: 1, total: pendingReportsTotal }),
+      ),
     };
 
     await TestBed.configureTestingModule({
@@ -536,28 +544,21 @@ describe('CommunityPageComponent', () => {
       expect(icon?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
+    it('links the single moderation screen with canManageReports', () => {
       grant({ canManageReports: true, canAssignModerators: true });
 
       expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
         ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
-        ['community.management.moderators', `/courses/${mockCohortId}/community/moderators`],
       ]);
     });
 
-    it('shows only the links the person may open', () => {
-      grant({ canManageReports: true });
-      expect(links().map(link => link.getAttribute('href'))).toEqual([
-        `/courses/${mockCohortId}/community/moderation`,
-      ]);
+    it('is not there with only the moderators permission: that panel lives inside moderation', () => {
+      grant({ canManageReports: false, canAssignModerators: true, canViewAudit: true });
 
-      grant({ canManageReports: false, canAssignModerators: true });
-      expect(links().map(link => link.getAttribute('href'))).toEqual([
-        `/courses/${mockCohortId}/community/moderators`,
-      ]);
+      expect(root().querySelector('.management-nav')).toBeNull();
     });
 
-    it('gives a student moderator the moderation tray but not the moderators panel', () => {
+    it('gives a student moderator the same single link', () => {
       store.setMe({
         ...mockMe,
         cohortRole: 'STUDENT',
@@ -569,6 +570,49 @@ describe('CommunityPageComponent', () => {
       expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
         ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
       ]);
+    });
+  });
+
+  describe('pending reports badge', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const badge = (): HTMLElement | null =>
+      root().querySelector('nav.management-nav generic-badge');
+    const grant = (permissions: Partial<CohortMe['permissions']>): void => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, ...permissions } });
+      fixture.detectChanges();
+    };
+    /** Builds the page again so its pending-reports resource reads the new total. */
+    const rerender = async (): Promise<void> => {
+      fixture = TestBed.createComponent(CommunityPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('shows no badge while no report waits', () => {
+      grant({ canManageReports: true });
+
+      expect(badge()).toBeNull();
+    });
+
+    it('counts the pending reports in a red badge named for screen readers', async () => {
+      grant({ canManageReports: true });
+      pendingReportsTotal = 7;
+      await rerender();
+
+      expect(badge()).not.toBeNull();
+      expect(badge()?.textContent?.trim()).toBe('7');
+      expect(badge()?.getAttribute('tone')).toBe('danger');
+      expect(badge()?.getAttribute('aria-label')).toBe('community.management.pendingAria');
+    });
+
+    it('reads the reports only when the person may moderate', () => {
+      const query = communityService.reportPage.mock.calls[0][0] as () => unknown;
+      expect(query()).toBeUndefined();
+
+      grant({ canManageReports: true });
+      expect(query()).toEqual({ cohortId: mockCohortId, status: 'PENDING', page: 0, size: 1 });
     });
   });
 

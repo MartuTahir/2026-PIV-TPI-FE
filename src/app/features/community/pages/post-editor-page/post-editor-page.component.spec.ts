@@ -1,6 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,10 +11,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import {
-  MyAttemptsPage,
-  MyAttemptsQuery,
-} from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import {
@@ -37,10 +33,9 @@ describe('PostEditorPageComponent', () => {
     createPost: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
   };
-  let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
+  let myAttemptsServiceMock: { listAll: ReturnType<typeof vi.fn> };
   let cohortChallengesMock: { list: ReturnType<typeof vi.fn> };
   let permissionsMock: { can: ReturnType<typeof vi.fn> };
-  let lastAttemptsQuery: MyAttemptsQuery | null | undefined = null;
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -241,18 +236,7 @@ describe('PostEditorPageComponent', () => {
       ),
     };
 
-    myAttemptsServiceMock = {
-      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery | undefined) => {
-        lastAttemptsQuery = queryFn();
-        return {
-          value: signal(mockAttemptsData),
-          hasValue: (): boolean => true,
-          isLoading: signal(false),
-          error: signal(undefined),
-          reload: vi.fn(),
-        };
-      }),
-    };
+    myAttemptsServiceMock = { listAll: vi.fn().mockReturnValue(of(mockAttemptsData.data)) };
 
     cohortChallengesMock = { list: vi.fn().mockReturnValue(of(mockCohortChallenges)) };
 
@@ -649,6 +633,7 @@ describe('PostEditorPageComponent', () => {
     };
 
     const settled = async (): Promise<PostEditorPageComponent> => {
+      myAttemptsServiceMock.listAll.mockClear();
       const created = TestBed.createComponent(PostEditorPageComponent);
       created.detectChanges();
       await created.whenStable();
@@ -664,8 +649,8 @@ describe('PostEditorPageComponent', () => {
     it('lets a student pick only the challenges he completed, with their titles', async () => {
       const page = await settled();
 
-      expect(lastAttemptsQuery?.status).toBe('COMPLETED');
-      expect(lastAttemptsQuery?.size).toBe(48);
+      expect(myAttemptsServiceMock.listAll).toHaveBeenCalledOnce();
+      expect(myAttemptsServiceMock.listAll.mock.calls[0][0]).toMatchObject({ status: 'COMPLETED' });
       // chal-3 is published but never completed, chal-open is STARTED, the UUID one has no attempt.
       expect(page.challengesList()).toEqual([
         { id: 'chal-1', title: 'Desafío 1' },
@@ -720,13 +705,8 @@ describe('PostEditorPageComponent', () => {
     });
 
     it('offers nothing to a student who completed none of the challenges', async () => {
-      myAttemptsServiceMock.resource.mockImplementation(() => ({
-        value: signal({ ...mockAttemptsData, data: [] }),
-        hasValue: (): boolean => true,
-        isLoading: signal(false),
-        error: signal(undefined),
-        reload: vi.fn(),
-      }));
+      myAttemptsServiceMock.listAll.mockReturnValue(of([]));
+
       const page = await settled();
 
       expect(page.challengesList()).toEqual([]);
@@ -751,19 +731,17 @@ describe('PostEditorPageComponent', () => {
     });
 
     it('also reports a failure of the attempts of a student and retries them', async () => {
-      const reload = vi.fn();
-      myAttemptsServiceMock.resource.mockImplementation(() => ({
-        value: signal(undefined),
-        hasValue: (): boolean => false,
-        isLoading: signal(false),
-        error: signal(new Error('down')),
-        reload,
-      }));
+      myAttemptsServiceMock.listAll.mockReturnValue(throwError(() => new Error('down')));
       const page = await settled();
 
       expect(page.challengesFailed()).toBe(true);
+      expect(page.challengesList()).toEqual([]);
+
+      myAttemptsServiceMock.listAll.mockReturnValue(of(mockAttemptsData.data));
       page.retryChallenges();
-      expect(reload).toHaveBeenCalledOnce();
+      await fixture.whenStable();
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesList().length).toBe(2);
     });
 
     it('preselects the challenge of the route with the title of the list', async () => {
@@ -782,7 +760,6 @@ describe('PostEditorPageComponent', () => {
     it('does not preselect nor list a route challenge the person may not resolve', async () => {
       activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
         if (key === 'desafio') return 'chal-999';
-        if (key === 'desafioTitulo') return 'Mi Desafío Favorito';
         return null;
       });
       const page = await settled();
@@ -794,12 +771,13 @@ describe('PostEditorPageComponent', () => {
   });
 
   it('does not read own attempts for a role without them, such as a professor', () => {
+    myAttemptsServiceMock.listAll.mockClear();
     permissionsMock.can.mockImplementation(
       (capability: string) => capability !== 'viewOwnAttempts',
     );
     TestBed.createComponent(PostEditorPageComponent);
     expect(permissionsMock.can).toHaveBeenCalledWith('viewOwnAttempts');
-    expect(lastAttemptsQuery).toBeUndefined();
+    expect(myAttemptsServiceMock.listAll).not.toHaveBeenCalled();
   });
 
   it('does not create a second post while the first publication is pending', () => {

@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { firstValueFrom } from 'rxjs';
+
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MyAttemptsQuery } from './my-attempts.models';
@@ -106,5 +108,66 @@ describe('MyAttemptsService', () => {
           req.url.includes('status=STARTED'),
       )
       .flush({ content: [], page: 1, size: 12, total_elements: 0, total_pages: 0 });
+  });
+
+  describe('listAll', () => {
+    const query = { size: 2, search: '', status: 'COMPLETED', type: '' } as const;
+    const attempt = (challengeId: string): Record<string, unknown> => ({
+      challenge_id: challengeId,
+      course_id: 'course-1',
+      title: null,
+      type: null,
+      detail: { status: 'COMPLETED' },
+    });
+    const isPage =
+      (page: number) =>
+      (req: { url: string }): boolean =>
+        req.url.startsWith('/api/engine-challenge/attempts/me?') &&
+        new URL(req.url, 'https://test.invalid').searchParams.get('page') === String(page);
+
+    it('walks every page of the engine, which caps each one, and joins the attempts', async () => {
+      const result = firstValueFrom(TestBed.inject(MyAttemptsService).listAll(query));
+
+      http.expectOne(isPage(0)).flush({
+        content: [attempt('a'), attempt('b')],
+        page: 0,
+        size: 2,
+        total_elements: 3,
+        total_pages: 2,
+      });
+      http
+        .expectOne(isPage(1))
+        .flush({ content: [attempt('c')], page: 1, size: 2, total_elements: 3, total_pages: 2 });
+
+      expect((await result).map(item => item.challengeId)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('asks once when everything fits in the first page, without the error toast when told so', async () => {
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+      const result = firstValueFrom(TestBed.inject(MyAttemptsService).listAll(query, context));
+
+      const first = http.expectOne(isPage(0));
+      expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(first.request.url).toContain('status=COMPLETED');
+      first.flush({ content: [attempt('a')], page: 0, size: 2, total_elements: 1, total_pages: 1 });
+
+      expect((await result).map(item => item.challengeId)).toEqual(['a']);
+      http.expectNone(isPage(1));
+    });
+
+    it('fails as a whole when a later page fails, instead of returning a partial list', async () => {
+      const result = firstValueFrom(TestBed.inject(MyAttemptsService).listAll(query));
+      const settled = result.then(
+        () => 'ok',
+        () => 'error',
+      );
+
+      http
+        .expectOne(isPage(0))
+        .flush({ content: [attempt('a')], page: 0, size: 2, total_elements: 3, total_pages: 2 });
+      http.expectOne(isPage(1)).flush({}, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(await settled).toBe('error');
+    });
   });
 });

@@ -12,7 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -65,6 +65,9 @@ import {
   getAttachmentDisplayName,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
+import { feedContextParams } from '../../data-access/feed-filters';
+import { moderationQuery, readModerationReturn } from '../../data-access/moderation-return';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import {
   DUPLICATE_ITEM_ID,
   MODERATION_ITEM_PREFIX,
@@ -140,6 +143,7 @@ export const AGENT_MAX_CHECKS = 24;
     ReportButtonComponent,
     VoteButtonsComponent,
     AgentNoteComponent,
+    PageComponent,
   ],
   templateUrl: './thread-page.component.html',
   styleUrl: './thread-page.component.css',
@@ -163,8 +167,33 @@ export class ThreadPageComponent implements OnInit {
   /** Active thread detail. */
   readonly post = signal<PostDetail | null>(null);
 
+  /**
+   * Published challenges of the cohort of a resolution post. Keyed by cohort, so moving between
+   * threads of one cohort reuses the list and a stale response can never replace a newer one.
+   */
+  private readonly resolutionCohortId = computed(() => {
+    const post = this.post();
+    return post?.postType === 'CHALLENGE_RESOLUTION' && post.challengeId
+      ? (post.cohortId ?? undefined)
+      : undefined;
+  });
+
+  private readonly cohortChallengeList = rxResource({
+    params: () => this.resolutionCohortId(),
+    stream: ({ params }) => this.cohortChallenges.list(params),
+  });
+
   /** Title of the challenge a resolution answers; `null` while unknown or when the lookup fails. */
-  readonly resolutionChallengeTitle = signal<string | null>(null);
+  readonly resolutionChallengeTitle = computed<string | null>(() => {
+    const challengeId = this.post()?.challengeId;
+    if (!challengeId || this.cohortChallengeList.error() || !this.cohortChallengeList.hasValue()) {
+      return null;
+    }
+    return (
+      this.cohortChallengeList.value()?.find(challenge => challenge.challengeId === challengeId)
+        ?.title ?? null
+    );
+  });
 
   /** Only staff may open the read-only preview of a challenge. */
   readonly canOpenChallenge = computed(() => this.permissions.can('previewChallenges'));
@@ -281,6 +310,38 @@ export class ThreadPageComponent implements OnInit {
 
   /** Current post UUID from route params. */
   readonly postId = signal<string>('');
+
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** The question is the page title; a neutral one while it loads or fails. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.post()?.title ?? this.i18n.t('community.thread.pageTitle');
+  });
+
+  /**
+   * Where the back link goes: the exact place of moderation the thread was opened from, or the
+   * community feed with the forum, filters and page its card kept on the link.
+   */
+  readonly back = computed(() => {
+    this.i18n.lang();
+    const community = ['/courses', this.cohortId(), 'community'];
+    const place = readModerationReturn(this.queryParamMap());
+    if (place) {
+      return {
+        link: [...community, 'moderation'],
+        label: this.i18n.t('community.moderation.title'),
+        query: moderationQuery(place),
+      };
+    }
+    return {
+      link: community,
+      label: this.i18n.t('community.title'),
+      query: feedContextParams(this.queryParamMap()),
+    };
+  });
 
   /** Authenticated user ID. */
   readonly currentUserId = computed(() => this.store.me()?.userId ?? '');
@@ -846,9 +907,13 @@ export class ThreadPageComponent implements OnInit {
 
   /** Moves the focus to the title of the question, where the result of the action shows. */
   private focusPostHeading(): void {
-    afterNextRender(() => this.document.querySelector<HTMLElement>('#thread-title')?.focus(), {
-      injector: this.injector,
-    });
+    // The page header renders the title focusable (tabindex -1).
+    afterNextRender(
+      () => this.document.querySelector<HTMLElement>('app-page generic-title')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
   }
 
   /** Re-reads the post and keeps only the fields a moderation action can change. */
@@ -1250,8 +1315,6 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private threadLoadSub?: Subscription;
-  private challengeTitleSub?: Subscription;
-  private loadedChallengeId?: string | null;
 
   /**
    * Loads the thread data and its answers from the backend, cancelling any in-flight request
@@ -1279,7 +1342,6 @@ export class ThreadPageComponent implements OnInit {
           this.post.set(data);
           this.answers.set(data.answers ?? []);
           this.isLoading.set(false);
-          this.loadResolutionChallengeTitle(data);
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
           }
@@ -1289,41 +1351,6 @@ export class ThreadPageComponent implements OnInit {
           this.loadFailureCause.set(cause === 'notFound' || cause === 'forbidden' ? cause : null);
           this.hasError.set(true);
           this.isLoading.set(false);
-        },
-      });
-  }
-
-  /**
-   * Resolves the title of the challenge of a resolution post from the cohort list. A failing
-   * lookup (403, 503) leaves the title unknown: the thread never depends on it.
-   */
-  private loadResolutionChallengeTitle(post: PostDetail): void {
-    this.challengeTitleSub?.unsubscribe();
-
-    if (post.postType !== 'CHALLENGE_RESOLUTION' || !post.challengeId || !post.cohortId) {
-      this.loadedChallengeId = null;
-      this.resolutionChallengeTitle.set(null);
-      return;
-    }
-
-    if (this.loadedChallengeId !== post.challengeId) {
-      this.loadedChallengeId = post.challengeId;
-      this.resolutionChallengeTitle.set(null);
-    }
-
-    this.challengeTitleSub = this.cohortChallenges
-      .list(post.cohortId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: challenges => {
-          if (this.post()?.id !== post.id) return;
-          this.resolutionChallengeTitle.set(
-            challenges.find(challenge => challenge.challengeId === post.challengeId)?.title ?? null,
-          );
-        },
-        error: () => {
-          if (this.post()?.id !== post.id) return;
-          this.resolutionChallengeTitle.set(null);
         },
       });
   }

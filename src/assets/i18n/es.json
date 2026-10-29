@@ -25347,6 +25347,7 @@
         "actions": "Acciones",
         "actionsFor": "Acciones para {{ name }}",
         "revoke": "Revocar",
+        "reassign": "Reasignar",
         "unknownStudent": "Estudiante sin nombre disponible",
         "noExpiry": "Sin vencimiento",
         "revocationReasonLabel": "Motivo de la revocación:",
@@ -25358,6 +25359,7 @@
       },
       "assign": {
         "title": "Asignar moderador",
+        "reassignTitle": "Reasignar moderador",
         "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
         "closeLabel": "Cerrar el panel de asignar moderador",
         "requiredText": "Completá los campos marcados como obligatorios.",
@@ -25394,28 +25396,27 @@
         }
       },
       "page": {
-        "title": "Moderadores",
         "subtitle": "Asigná estudiantes como moderadores de la cohorte y revisá el historial de designaciones.",
         "assignButton": "Asignar moderador",
-        "loading": "Cargando los moderadores de la cohorte",
         "loadError": {
           "title": "No pudimos cargar los moderadores",
           "description": "No pudimos cargar los moderadores. Probá de nuevo en unos instantes."
         },
         "retry": "Reintentar",
-        "denied": {
-          "title": "No tenés permisos para gestionar moderadores",
-          "description": "Solo el equipo docente de la cohorte puede asignar y revocar moderadores."
-        },
-        "permissionsError": {
-          "title": "No pudimos cargar tus permisos en esta cohorte",
-          "description": "Sin tus permisos no podemos saber si podés gestionar moderadores. Reintentá en unos segundos."
-        },
         "toast": {
           "assigned": "Moderador asignado.",
           "revoked": "Designación revocada."
-        },
-        "entryLink": "Gestionar moderadores"
+        }
+      },
+      "filters": {
+        "searchLabel": "Buscar moderadores",
+        "searchPlaceholder": "Alumno, quién asignó, motivo o fecha…",
+        "statusLabel": "Estado",
+        "all": "Todos",
+        "results": "Moderadores encontrados: {{ count }}.",
+        "noResultsTitle": "Ningún moderador coincide con los filtros",
+        "noResultsDescription": "Probá con otra búsqueda o cambiá el estado.",
+        "reset": "Limpiar filtros"
       }
     },
     "markdown": {
@@ -25617,6 +25618,18 @@
         "title": "Cómo responder",
         "step1": "Escribí tu respuesta de forma clara y respetuosa.",
         "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
+      },
+      "reports": {
+        "title": "Reportes",
+        "step1": "Cada reporte señala una pregunta, respuesta o comentario que alguien de la cohorte considera inapropiado, con su motivo.",
+        "step2": "La flecha a la izquierda de cada fila despliega el detalle: el contenido completo, la descripción del reporte, el estado, el autor y, si ya se decidió, quién lo revisó, cuándo y por qué.",
+        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría."
+      },
+      "audit": {
+        "title": "Auditoría",
+        "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
+        "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
+        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no."
       }
     },
     "moderation": {
@@ -25626,10 +25639,15 @@
       "loading": "Cargando los reportes de la cohorte",
       "readOnlyDescription": "La comunidad está archivada: vas a poder leer los reportes, pero no resolverlos.",
       "tabs": {
+        "reports": "Reportes",
+        "audit": "Auditoría",
+        "moderators": "Moderadores"
+      },
+      "statusFilter": {
+        "label": "Estado",
         "pending": "Pendientes",
         "resolved": "Resueltos",
-        "dismissed": "Rechazados",
-        "audit": "Auditoría"
+        "dismissed": "Rechazados"
       },
       "audit": {
         "title": "Auditoría de moderación",
@@ -25642,7 +25660,12 @@
         "filterModeratorAll": "Todos los moderadores",
         "filterReset": "Limpiar filtros",
         "filteredEmptyTitle": "Sin resultados para los filtros seleccionados",
-        "filteredEmptyDescription": "Probá cambiando los filtros de acción o moderador.",
+        "filteredEmptyDescription": "Probá con otra búsqueda o cambiá los filtros de acción o moderador.",
+        "search": {
+          "label": "Buscar en la auditoría",
+          "placeholder": "Moderador, acción, contenido o motivo…",
+          "results": "Registros encontrados: {{ count }}."
+        },
         "table": {
           "caption": "Historial de auditoría de moderación",
           "date": "Fecha",
@@ -25724,7 +25747,7 @@
         "menu": "Acciones del reporte",
         "viewThread": "Ver hilo",
         "hide": "Ocultar",
-        "dismiss": "Desestimar",
+        "dismiss": "Rechazar",
         "restore": "Restaurar"
       },
       "table": {
@@ -25754,7 +25777,7 @@
         },
         "dismissed": {
           "title": "No hay reportes rechazados",
-          "description": "Los reportes que desestimes van a quedar listados acá."
+          "description": "Los reportes que rechaces van a quedar listados acá."
         }
       },
       "pagination": {
@@ -25782,7 +25805,7 @@
         "results": "Reportes encontrados: {{ count }}.",
         "clear": "Limpiar búsqueda",
         "noResultsTitle": "La búsqueda no encontró reportes",
-        "noResultsDescription": "Ningún reporte de esta pestaña coincide con «{{ term }}». Probá con otra palabra o limpiá la búsqueda."
+        "noResultsDescription": "Ningún reporte con este estado coincide con «{{ term }}». Probá con otra palabra o limpiá la búsqueda."
       },
       "permissionsError": {
         "title": "No pudimos cargar tus permisos en esta cohorte",
@@ -25798,6 +25821,10 @@
         "visible": "Visible",
         "restored": "Restaurado",
         "gone": "Ya no existe"
+      },
+      "intro": {
+        "reports": "Revisá lo que la comunidad reportó y decidí qué hacer con cada contenido.",
+        "audit": "Historial de las acciones de moderación de la cohorte: quién hizo qué y por qué."
       }
     },
     "postModeration": {
@@ -25844,7 +25871,8 @@
         "notFound": "Esa pregunta ya no existe.",
         "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
         "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
-      }
+      },
+      "reasonOptionalHint": "Opcional. Si no escribís uno, en la auditoría queda «Sin motivo»."
     },
     "duplicate": {
       "title": "Marcar como duplicada",
@@ -25900,30 +25928,31 @@
       "title": {
         "hide": "Ocultar contenido",
         "restore": "Restaurar contenido",
-        "dismiss": "Desestimar reporte"
+        "dismiss": "Rechazar reporte"
       },
       "subtitle": "De {{ author }} · reportado por {{ reporter }}",
       "subtitleAuthorOnly": "De {{ author }}",
       "subtitleReporterOnly": "Reportado por {{ reporter }}",
       "body": {
         "hide": "El contenido se oculta para la cohorte y todos los reportes pendientes sobre él se resuelven con esta razón.",
-        "restore": "El contenido vuelve a ser visible para toda la cohorte. Los reportes pendientes sobre él se desestiman con esta razón.",
-        "dismiss": "El contenido queda visible y se desestiman todos los reportes pendientes sobre él."
+        "restore": "El contenido vuelve a ser visible para toda la cohorte. Los reportes pendientes sobre él se rechazan con este motivo.",
+        "dismiss": "El contenido queda visible y se rechazan todos los reportes pendientes sobre él."
       },
       "reasonLabel": "Razón de la decisión",
       "reasonHint": "Queda registrada en el historial y la ve el autor.",
       "reasonPlaceholder": {
         "hide": "Explicá por qué ocultás este contenido…",
         "restore": "Explicá por qué restaurás este contenido…",
-        "dismiss": "Explicá por qué desestimás este reporte…"
+        "dismiss": "Explicá por qué rechazás este reporte…"
       },
       "reasonRequired": "La razón es obligatoria",
       "confirm": {
         "hide": "Ocultar contenido",
         "restore": "Restaurar contenido",
-        "dismiss": "Desestimar reporte"
+        "dismiss": "Rechazar reporte"
       },
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "reasonOptionalHint": "Opcional. Si no escribís uno, en la auditoría queda «Sin motivo»."
     },
     "hidden": {
       "badge": "Oculto",
@@ -25936,7 +25965,7 @@
     },
     "toast": {
       "hidden": "Contenido oculto. El autor puede ver la razón.",
-      "dismissed": "Reporte desestimado.",
+      "dismissed": "Reporte rechazado.",
       "restored": "Contenido restaurado."
     },
     "errors": {
@@ -25970,18 +25999,18 @@
         "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       },
       "dismiss": {
-        "offline": "No pudimos desestimar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
-        "session": "Tu sesión terminó antes de desestimar el reporte. Iniciá sesión otra vez para seguir moderando.",
+        "offline": "No pudimos rechazar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de rechazar el reporte. Iniciá sesión otra vez para seguir moderando.",
         "forbidden": "Ya no tenés permiso para resolver reportes de esta cohorte; puede que tu designación como moderador haya vencido.",
         "notFound": "Ese reporte ya no existe. Actualizá la bandeja.",
         "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
         "readOnly": "La comunidad está archivada: no se pueden resolver reportes.",
-        "invalid": "No pudimos desestimar el reporte con esos datos. Revisá el motivo y probá de nuevo.",
-        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a desestimar.",
+        "invalid": "No pudimos rechazar el reporte con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a rechazarlo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento y el reporte sigue pendiente. Probá en unos minutos.",
         "server": "El servidor tuvo un problema y el reporte sigue pendiente. Probá de nuevo en un rato.",
         "contract": "Esta versión de la app no puede resolver reportes en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
-        "unexpected": "Algo inesperado impidió desestimar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+        "unexpected": "Algo inesperado impidió rechazar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       },
       "restore": {
         "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
@@ -26350,7 +26379,8 @@
         }
       },
       "filterByTag": "Ver preguntas con la etiqueta {{ tag }}",
-      "forumArchivedNotice": "Este foro está archivado: es de solo lectura. No se puede responder, comentar, votar ni editar."
+      "forumArchivedNotice": "Este foro está archivado: es de solo lectura. No se puede responder, comentar, votar ni editar.",
+      "pageTitle": "Pregunta"
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -26569,7 +26599,7 @@
     "management": {
       "title": "Gestión",
       "moderation": "Moderación",
-      "moderators": "Moderadores"
+      "pendingAria": "{{ count }} reportes pendientes"
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
