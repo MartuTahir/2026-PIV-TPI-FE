@@ -542,6 +542,15 @@ describe('WorldMenu profile', () => {
     fixture.componentInstance.save();
     expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ characterClass: 'Mage' }));
   });
+  it('shows the cached avatar editor while the persisted avatar request is still pending', async () => {
+    const pending = new Promise<void>(() => undefined);
+    const { fixture } = await create(pending);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
+    expect(root.querySelector('app-mentor-preview')).not.toBeNull();
+    expect(root.querySelector('generic-spinner')).toBeNull();
+  });
   it('shows course level progress above a Fall Guys style editor with preview beside options', async () => {
     const { fixture } = await create();
     fixture.componentRef.setInput('xpTotal', 828);

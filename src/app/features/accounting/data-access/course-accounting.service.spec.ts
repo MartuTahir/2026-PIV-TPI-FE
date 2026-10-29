@@ -142,6 +142,59 @@ describe('CourseAccountingService', () => {
   });
 
   describe('courseAccounting', () => {
+    it('reports the enrollment lookup as loading while it resolves the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      const loadingDuringEnrollmentLookup = course.isLoading();
+      const errorDuringEnrollmentLookup = course.error();
+      http.expectOne(ENROLLMENTS_URL).flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const loadingDuringAccountingReads = course.isLoading();
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+      expect(loadingDuringEnrollmentLookup).toBe(true);
+      expect(errorDuringEnrollmentLookup).toBeUndefined();
+      expect(loadingDuringAccountingReads).toBe(true);
+      expect(course.isLoading()).toBe(false);
+    });
+
+    it('exposes and retries a failed enrollment lookup for the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      const surfacedError = course.error() instanceof HttpErrorResponse;
+      const stoppedLoading = !course.isLoading();
+
+      course.reload();
+      await settle();
+      const retry = http.match(ENROLLMENTS_URL);
+      const retriedEnrollmentLookup = retry.length === 1;
+      if (retriedEnrollmentLookup) {
+        retry[0].flush([enrollment('c-1', 'MSI')]);
+        await settle();
+        const account = http.match(ACCOUNT_URL);
+        const items = http.match(ITEMS_URL);
+        const xp = http.match(XP_URL);
+        account.forEach(request => request.flush(ACCOUNT));
+        items.forEach(request => request.flush(INVENTORY));
+        xp.forEach(request => request.flush(XP));
+        await settle();
+      }
+      expect(surfacedError).toBe(true);
+      expect(stoppedLoading).toBe(true);
+      expect(retriedEnrollmentLookup).toBe(true);
+      expect(course.value()?.courseName).toBe('MSI');
+    });
+
     it('builds the course from Accounting and Roadmap', async () => {
       await enrolled([enrollment('c-1', 'MSI')]);
       const course = openCourse('c-1');

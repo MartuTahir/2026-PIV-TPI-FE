@@ -21,14 +21,14 @@ function valueOf<T>(resource: HttpResourceRef<T | undefined>): T | undefined {
 
 /**
  * Accounting of the course the page shows, read with `httpResource`. `value` is set only
- * once Accounting answered both the account and the inventory; nothing is ever assumed in
- * their place. A failed Roadmap call does not block it: the course is marked
- * `xpUnavailable` instead.
+ * once Course resolved the enrollment and Accounting answered both the account and inventory;
+ * nothing is ever assumed in their place. A failed Roadmap call does not block it: the course is
+ * marked `xpUnavailable` instead.
  */
 export interface CourseAccountingRef {
   readonly value: Signal<CourseAccounting | undefined>;
   readonly isLoading: Signal<boolean>;
-  /** Error of the account or inventory request, the ones the course cannot do without. */
+  /** Error of enrollment, account or inventory requests, the sources needed to show the course. */
   readonly error: Signal<unknown>;
   reload(): void;
   /**
@@ -128,9 +128,21 @@ export class CourseAccountingService {
     });
     return {
       value,
-      isLoading: computed(() => account.isLoading() || items.isLoading() || xp.isLoading()),
-      error: computed(() => account.error() ?? items.error()),
+      // Include the enrollment lookup: until it resolves, the course-scoped requests are idle.
+      isLoading: computed(
+        () =>
+          this.enrollments.isLoading() ||
+          account.isLoading() ||
+          items.isLoading() ||
+          xp.isLoading(),
+      ),
+      error: computed(() => this.enrollments.error() ?? account.error() ?? items.error()),
       reload: (): void => {
+        // If Course failed, retry it first; the account resources start from its resolved course.
+        if (!this.enrollments.hasValue()) {
+          this.enrollments.reload();
+          return;
+        }
         account.reload();
         items.reload();
         xp.reload();

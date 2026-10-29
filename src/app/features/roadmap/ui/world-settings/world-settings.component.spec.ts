@@ -43,16 +43,16 @@ try {
 
 describe('WorldSettingsComponent', () => {
   const role = signal('student');
-  const inventory = signal(true);
   beforeEach(() => {
     role.set('student');
-    inventory.set(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { roles: role } },
         {
           provide: PermissionsService,
-          useValue: { can: (cap: string): boolean => cap === 'viewOwnInventory' && inventory() },
+          useValue: {
+            can: (cap: string): boolean => cap === 'viewOwnInventory' && role() === 'student',
+          },
         },
       ],
     });
@@ -61,7 +61,6 @@ describe('WorldSettingsComponent', () => {
     'does not offer or instantiate student-only panels for %s',
     value => {
       role.set(value);
-      inventory.set(false);
       TestBed.configureTestingModule({
         providers: [{ provide: I18nPort, useClass: FakeI18nPort }],
       });
@@ -80,7 +79,7 @@ describe('WorldSettingsComponent', () => {
       expect(root.querySelector('app-menu-equipment')).toBeNull();
     },
   );
-  it('removes a retained equipment panel if its capability is revoked', () => {
+  it('removes a retained equipment panel when the session is no longer a student', () => {
     TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
     TestBed.overrideComponent(WorldSettingsComponent, {
       remove: { imports: [MenuEquipmentComponent] },
@@ -95,10 +94,11 @@ describe('WorldSettingsComponent', () => {
       .click();
     fixture.detectChanges();
     expect(root.querySelector('app-menu-equipment')).not.toBeNull();
-    inventory.set(false);
+    role.set('teacher');
     fixture.detectChanges();
     expect(root.querySelector('app-menu-equipment')).toBeNull();
-    expect(root.querySelector('nav')?.textContent).toContain('worldMenu.wellbeing');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
     expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
   });
 
@@ -148,6 +148,26 @@ describe('WorldSettingsComponent', () => {
     slider.focus();
     slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(root.querySelector('[role=dialog]')).toBeNull();
+  });
+  it('returns to the course map when the footer close button is clicked', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
+    TestBed.overrideComponent(WorldSettingsComponent, {
+      set: { styleUrl: undefined, styleUrls: [], styles: [] },
+    });
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(WorldSettingsComponent);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const close = [...root.querySelectorAll<HTMLButtonElement>('.world-settings-footer button')].at(
+      -1,
+    );
+    close?.click();
+    fixture.detectChanges();
+
     expect(fixture.componentInstance.open()).toBe(false);
     expect(root.querySelector('[role=dialog]')).toBeNull();
   });
