@@ -1,0 +1,70 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { GenericBadge, GenericButton, GenericCard, GenericItemIcon } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { ChestStudentView } from '../../data-access/chest.models';
+import { bestPrizeRarity, chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
+
+/**
+ * Presentational card showing a published chest in the student chest selector grid:
+ * includes rarity glow derived from its best prize, name, price, remaining purchases, and selection button.
+ */
+@Component({
+  selector: 'app-chest-card',
+  imports: [GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
+  template: `
+    <generic-card padding="md" [class]="'chest-card ' + rarityClass()">
+      <div class="tile-body">
+        <generic-badge size="md" appearance="soft" [tone]="tone()">
+          {{ 'marketplace.chests.rarity.' + bestRarity() | t }}
+        </generic-badge>
+
+        <generic-item-icon class="chest-art" kind="chest" [size]="96" />
+
+        <span class="chest-name" [title]="chest().name">{{ chest().name }}</span>
+
+        <span class="price">
+          <generic-item-icon kind="coin" [size]="18" />
+          <span class="tpi-num">{{ chest().coinPrice }}</span>
+        </span>
+
+        @if (chest().purchaseLimit; as limit) {
+          <span class="limit-badge" [class.exhausted]="limit.remainingInPeriod <= 0">
+            {{
+              'marketplace.chests.student.remainingInPeriod'
+                | t: { remaining: limit.remainingInPeriod, max: limit.maxPerStudent }
+            }}
+          </span>
+        } @else {
+          <span class="unlimited-badge">
+            {{ 'marketplace.chests.student.unlimited' | t }}
+          </span>
+        }
+
+        <generic-button
+          variant="primary"
+          [disabled]="disabled() || isLimitExhausted()"
+          [ariaLabel]="'marketplace.chests.student.pickAria' | t: { name: chest().name }"
+          (click)="selected.emit(chest())"
+        >
+          {{ 'marketplace.chests.student.pick' | t }}
+        </generic-button>
+      </div>
+    </generic-card>
+  `,
+  styleUrl: './chest-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChestCardComponent {
+  readonly chest = input.required<ChestStudentView>();
+  readonly disabled = input(false);
+  readonly selected = output<ChestStudentView>();
+
+  protected readonly bestRarity = computed(() => bestPrizeRarity(this.chest().prizes));
+  protected readonly tone = computed(() => chestRarityTone(this.bestRarity()));
+  protected readonly rarityClass = computed(() => chestRarityClass(this.bestRarity()));
+  protected readonly isLimitExhausted = computed(() => {
+    const limit = this.chest().purchaseLimit;
+    return limit != null && limit.remainingInPeriod <= 0;
+  });
+}

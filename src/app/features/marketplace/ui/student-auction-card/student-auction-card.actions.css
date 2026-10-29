@@ -36,21 +36,19 @@
   box-sizing: border-box;
 }
 
-/* ==========================================================================
-   2.5 Detail Modal Presentation
-   ========================================================================== */
+/* 2.5 Detail Modal Presentation */
 .auction-detail-modal {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   color: var(--text-primary);
 }
 
 .detail-header {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   border: var(--border-width) solid var(--border-subtle);
@@ -58,41 +56,18 @@
 
 .detail-titles {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
-}
-
-.detail-titles h3.detail-title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.detail-section h4 {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  min-width: 0;
 }
 
 .detail-desc {
   margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--border-subtle);
-  font-size: var(--fs-body);
-  line-height: 1.4;
-  color: var(--text-primary);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-secondary);
 }
 
 .detail-grid {
@@ -106,7 +81,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   background: var(--bg-surface-alt);
   border-radius: var(--radius-control);
   border: var(--border-width) solid var(--border-subtle);
@@ -127,24 +102,49 @@
   line-height: 1.2;
 }
 
+.detail-val {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.detail-mine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state, var(--text-secondary)) 12%, var(--bg-surface-alt));
+  border-left: 3px solid var(--state, var(--text-secondary));
+  font-size: var(--fs-small);
+  line-height: 1.25;
+}
+
+.detail-mine .state-label {
+  color: var(--state, var(--text-secondary));
+}
+
+.detail-mine b {
+  color: var(--accent-gold);
+}
+
+.detail-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
 .detail-rule {
   margin: 0;
   font-size: var(--fs-small);
   line-height: 1.35;
   color: var(--text-secondary);
-}
-
-.detail-mine {
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  border-left: 3px solid var(--state);
-}
-
-.detail-mine p {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.3;
 }
 
 .detail-footer {
@@ -153,9 +153,7 @@
   gap: var(--space-2);
 }
 
-/* ==========================================================================
-   3. List View Row Presentation (.is-row)
-   ========================================================================== */
+/* 3. List View Row Presentation (.is-row) */
 .auction.is-row {
   display: grid;
   grid-template-columns:
@@ -178,6 +176,10 @@
   padding: 0;
   border-bottom: 0;
   background: transparent;
+}
+
+.auction.is-row .effect {
+  min-height: 0;
 }
 
 .auction.is-row .body {
@@ -272,7 +274,7 @@
 
 .auction.is-row .btn-group {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: var(--space-2);
   width: 100%;
 }
@@ -281,7 +283,7 @@
   grid-template-columns: 1fr;
 }
 
-.auction.is-row generic-button,
+.auction.is-row .action generic-button,
 .auction.is-row .btn-group generic-button {
   width: 100%;
   min-width: 0;
@@ -342,5 +344,31 @@
   .auction.is-row .art {
     padding-bottom: var(--space-1);
     border-bottom: var(--border-width) solid var(--border-subtle);
+  }
+
+  .auction.is-row .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+
+  .auction.is-row .state {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    min-height: 2rem;
+  }
+
+  .auction.is-row .mode-block {
+    display: flex;
+    height: auto;
+    min-height: 0;
+  }
+
+  .auction.is-row .figure-box,
+  .auction.is-row .action,
+  .auction.is-row .locked-box {
+    height: auto;
+    min-height: 0;
   }
 }

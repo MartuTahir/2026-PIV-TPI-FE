@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
-import { Observable, catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -20,6 +20,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import {
   archiveErrorMessage,
   endsAfter,
@@ -35,7 +36,12 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import {
+  CloneCourseCohortRequest,
+  CourseCohortItem,
+  CourseCohortResponse,
+} from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
@@ -51,7 +57,6 @@ import {
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
@@ -112,6 +117,12 @@ function activationErrorKey(status: number): string {
   if (status === 409) return 'courses.settings.activationErrors.conflict';
   return 'courses.settings.activationErrors.generic';
 }
+
+/**
+ * Statuses after which an activation may still have finished: the Gateway gave up waiting (503,
+ * 504) or the answer never arrived (0). The cohort is read again to know.
+ */
+const UNCERTAIN_ACTIVATION_STATUSES: ReadonlySet<number> = new Set([0, 503, 504]);
 
 /**
  * Message for a failed configuration update. The backend `code` decides, through the shared
@@ -175,7 +186,6 @@ function deleteCohortErrorKey(status: number): string {
   imports: [
     CohortArchiveCardComponent,
     CohortGitIntegrationComponent,
-    CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     OverlayFocusDirective,
     RouterLink,
@@ -361,11 +371,6 @@ function deleteCohortErrorKey(status: number): string {
             (linkedChange)="gitConnected.set($event)"
             (linkRequested)="startGitLink(current.id)"
           />
-          <app-course-alert-rules
-            settingsIntegrations
-            [courseId]="current.id"
-            [canConfigure]="readOnlyReason() === ''"
-          />
 
           <div settingsAi class="slot-stack">
             <div class="links">
@@ -487,7 +492,7 @@ function deleteCohortErrorKey(status: number): string {
               : 'courses.settings.activateQuestion'
             ) | t
           }}
-          <strong>{{ cohort()?.courseBaseName }}</strong>
+          <strong>{{ cohortName() }}</strong>
           ?
         </p>
 
@@ -877,24 +882,48 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     this.service
       // Preserve the saved AI request when activating without an active calibration.
       .activateCourseCohort(currentCohort.id, this.aiRequested() ? undefined : this.aiEnabled())
-      .pipe(finalize(() => this.isActivating.set(false)))
+      .pipe(
+        catchError((error: unknown) =>
+          UNCERTAIN_ACTIVATION_STATUSES.has(httpStatusOf(error) ?? -1)
+            ? this.activatedAfterTimeout(currentCohort.id, error)
+            : throwError(() => error),
+        ),
+        finalize(() => this.isActivating.set(false)),
+      )
       .subscribe({
-        next: activatedCohort => {
-          this.isConfirmationOpen.set(false);
-          this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
-          this.facade.setCohort({
-            ...currentCohort,
-            ...activatedCohort,
-            courseBaseName: activatedCohort.courseBaseName ?? currentCohort.courseBaseName,
-            professorRole: currentCohort.professorRole,
-          });
-          this.cohortList.reload();
-        },
+        next: activatedCohort => this.showActivated(currentCohort, activatedCohort),
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
       });
+  }
+
+  /**
+   * The activation is not idempotent, so it is never sent twice: after a timeout the cohort is
+   * read again, and if it is already active the activation did finish. Otherwise, or when the
+   * read fails too, the original error stands.
+   */
+  private activatedAfterTimeout(cohortId: string, error: unknown): Observable<CourseCohortDetail> {
+    return this.service.getCohortById(cohortId).pipe(
+      catchError(() => throwError(() => error)),
+      switchMap(cohort => (cohort.status === 'ACTIVE' ? of(cohort) : throwError(() => error))),
+    );
+  }
+
+  private showActivated(
+    currentCohort: CourseCohortDetail,
+    activatedCohort: CourseCohortResponse | CourseCohortDetail,
+  ): void {
+    this.isConfirmationOpen.set(false);
+    this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
+    this.facade.setCohort({
+      ...currentCohort,
+      ...activatedCohort,
+      courseBaseName: activatedCohort.courseBaseName ?? currentCohort.courseBaseName,
+      professorRole: currentCohort.professorRole,
+    });
+    this.cohortList.reload();
   }
 
   archiveCohort(): void {

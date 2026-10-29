@@ -158,7 +158,10 @@ export class TeacherPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly backofficeStatus = inject(BackofficeStatusService);
-  private readonly kpiDashboard = inject(KpiDashboardService);
+  /** The platform KPIs answer 403 to anyone but an ADMIN, so only an ADMIN even asks for them. */
+  private readonly kpiDashboard = this.permissions.can('viewPlatformKpis')
+    ? inject(KpiDashboardService)
+    : undefined;
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -178,7 +181,7 @@ export class TeacherPanelPageComponent {
         ids.add(alert.courseId);
       }
     }
-    for (const kpi of this.kpiDashboard.courseKpis()) {
+    for (const kpi of this.kpiDashboard?.courseKpis() ?? []) {
       if (kpi.courseId && kpi.courseId !== 'ALL') {
         ids.add(kpi.courseId);
       }

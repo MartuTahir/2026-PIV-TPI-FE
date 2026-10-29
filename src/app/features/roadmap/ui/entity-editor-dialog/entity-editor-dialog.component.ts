@@ -70,6 +70,7 @@ import {
   emptyChallengePoolCatalog,
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
+  type ChallengePoolItem,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
@@ -713,10 +714,30 @@ export class EntityEditorDialogComponent implements OnInit {
     if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
       return { status: 'loading', challenges: [] };
     }
-    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const pooled = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const linked = this.linkedOutOfPool();
+    const challenges =
+      linked && !pooled.some(c => c.challengeId === linked.challengeId)
+        ? [linked, ...pooled]
+        : pooled;
     if (challenges.length) return { status: 'ready', challenges };
     const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
     return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /**
+   * The challenge the node arrives linked to when the pool cannot list it: the pool only holds
+   * published challenges, so one just authored from this node (still a draft) is listed from what
+   * the node knows, and shows selected instead of an empty catalog. Null without a known title,
+   * type and difficulty, or when the challenge is archived (its own notice covers it).
+   */
+  private readonly linkedOutOfPool = computed<ChallengePoolItem | null>(() => {
+    const challengeId = this.initialChallengeId();
+    const title = this.initialChallengeTitle().trim();
+    const type = challengePoolTypeOf(this.initialNodeType());
+    const difficulty = this.initialDifficulty();
+    if (!challengeId || !title || !type || !difficulty || this.challengeUnavailable()) return null;
+    return { challengeId, type, title, difficulty, authorId: '' };
   });
 
   /**

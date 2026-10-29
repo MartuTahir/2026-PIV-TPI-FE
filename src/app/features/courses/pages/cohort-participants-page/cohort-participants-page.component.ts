@@ -1,6 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
@@ -57,6 +65,7 @@ import { CohortParticipantsService } from '../../data-access/cohort-participants
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { userErrorMessage } from '../../data-access/http-error.utils';
+import { RosterUploadFacade } from '../../data-access/roster-upload.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
 import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
@@ -149,11 +158,13 @@ function safeResourceContent<T>(
   ],
   templateUrl: './cohort-participants-page.component.html',
   styleUrl: './cohort-participants-page.component.css',
+  providers: [RosterUploadFacade],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
@@ -163,6 +174,8 @@ export class CohortParticipantsPageComponent {
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly i18n = inject(I18nPort);
+  /** State and mutations of the shared manual/CSV upload modal. */
+  readonly upload = inject(RosterUploadFacade);
 
   private readonly selfParamMap = toSignal(this.route.paramMap);
   private readonly parentParamMap = toSignal(
@@ -1265,10 +1278,34 @@ export class CohortParticipantsPageComponent {
   }
 
   openImportModal(): void {
+    // A previous attempt must not colour a fresh one.
+    this.upload.reset();
     this.isImportModalOpen.set(true);
   }
 
+  /** Enrolls one student through the manual channel of the upload modal. */
+  submitManual(email: string): void {
+    this.upload
+      .enrollManually(this.effectiveCohortId(), email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
+  }
+
+  /** Imports a roster file through the CSV channel of the upload modal. */
+  submitCsv(file: File): void {
+    this.upload
+      .importCsv(this.effectiveCohortId(), file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
+  }
+
+  /** Closes the import modal, resetting the upload state first. */
   closeImportModal(): void {
+    this.upload.reset();
     this.isImportModalOpen.set(false);
   }
 

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
 import { BackendBadgeResponse } from '../../data-access/badges-http/backend-badges.dto';
@@ -63,6 +64,8 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         provideSpanishI18n(),
         HttpBadgesAdapter,
         { provide: BadgesDataPort, useExisting: HttpBadgesAdapter },
+        // A teacher with `roadmap.badge.read`: without it the page sends no catalog request.
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: RoadmapRoleService,
           useValue: { role: signal<'TEACHER' | 'STUDENT'>('TEACHER') },

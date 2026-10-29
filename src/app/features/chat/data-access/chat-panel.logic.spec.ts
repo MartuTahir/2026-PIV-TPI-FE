@@ -483,6 +483,14 @@ describe('chat panel people search', () => {
     expect(results[0].existingConversationId).toBe('conv-1');
   });
 
+  it('does not take a friend group shared with the person for their 1:1', () => {
+    const conversations = [direct('fg-amigos', null, ['me', 'ana', 'luis'], 'FRIEND_GROUP')];
+
+    const results = searchPeople(searchArgs({ conversations, query: 'ana' }));
+
+    expect(results[0].existingConversationId).toBeNull();
+  });
+
   it('marks an admin room that has no course as the existing one', () => {
     const conversations = [direct('conv-staff', null, ['me', 'luis'])];
 

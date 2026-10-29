@@ -14,9 +14,21 @@ import { filter, map } from 'rxjs';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
+import {
+  isPlatformRoute,
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { NAVIGATION_BY_ROLE, isNavItemActive, navigationFor } from '../navigation/navigation';
+import {
+  NAVIGATION_BY_ROLE,
+  isNavItemActive,
+  navigationFor,
+  navigationForRole,
+  platformNavigation,
+  primaryRole,
+} from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
@@ -74,17 +86,28 @@ export class BreadcrumbService {
     const trail: PageCrumb[] = [];
 
     // The same menu the rail shows, so a section the rail hides is not in the trail either.
-    const menu = navigationFor(this.tokenStore.roles(), capability =>
-      this.permissions.can(capability),
-    );
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const role = primaryRole(this.tokenStore.roles());
+    const menu = isPlatformRoute(url)
+      ? platformNavigation(can)
+      : role === 'ADMIN' || role === 'GESTOR'
+        ? navigationFor(this.tokenStore.roles(), can)
+        : navigationForRole(role, can);
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
     const sectionLabel = section ? this.i18n.t(section.labelKey) : null;
     const sectionAdded =
-      section && !HOME_PATHS.has(section.path) && !sources.some(s => s.replacesSection);
+      section &&
+      section.path !== '/platform' &&
+      !HOME_PATHS.has(section.path) &&
+      !sources.some(s => s.replacesSection);
     if (sectionAdded && section && sectionLabel) {
-      trail.push({ label: sectionLabel, path: section.path });
+      trail.push({
+        label: sectionLabel,
+        path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
+      });
     }
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));

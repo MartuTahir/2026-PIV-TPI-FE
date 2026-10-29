@@ -38,6 +38,8 @@
     (valueChange)="onRoleChange($event)"
   />
 
+  <generic-callout tone="info">{{ 'admin.userRole.capabilitiesNotice' | t }}</generic-callout>
+
   @if (errorMessage()) {
     <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
   }
