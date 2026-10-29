@@ -374,82 +374,43 @@
               [(value)]="nodeTypeValue"
             />
           }
-        </fieldset>
-
-        @if (kind() === 'node' && supportsChallengeConfig()) {
-          <!-- The icon of the node: the chosen one over the type's own, as a closed radio group. -->
-          <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.icon' | t }}</legend>
-            <div class="icon-row">
-              <app-icon-3d [iconKey]="effectiveIconKey()" [size]="28" />
-              <span class="icon-name">{{ iconKeyLabel[effectiveIconKey()] | t }}</span>
-              <button
-                type="button"
-                genericButton
-                variant="ghost"
-                size="sm"
-                [attr.aria-expanded]="iconsOpen()"
-                aria-controls="node-icon-catalogue"
-                (click)="iconsOpen.set(!iconsOpen())"
-              >
-                {{ 'entityEditor.changeIcon' | t }}
-              </button>
-            </div>
-            @if (iconsOpen()) {
-              <div id="node-icon-catalogue" class="icon-catalogue">
-                <generic-icon-picker
-                  [label]="'entityEditor.icon' | t"
-                  [options]="iconOptions()"
-                  [value]="effectiveIconKey()"
-                  (valueChange)="setIconKey($event)"
+          @if (kind() === 'node' && supportsChallengeConfig()) {
+            <div class="icon-field">
+              <span class="icon-label">{{ 'entityEditor.icon' | t }}</span>
+              <div class="icon-row">
+                <span class="icon-emoji" aria-hidden="true">
+                  {{ iconEmoji(effectiveIconKey()) }}
+                </span>
+                <span class="icon-name">{{ iconKeyLabel[effectiveIconKey()] | t }}</span>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  [attr.aria-expanded]="iconsOpen()"
+                  aria-controls="node-icon-catalogue"
+                  (click)="iconsOpen.set(!iconsOpen())"
                 >
-                  <ng-template genericIconPickerPreview let-option>
-                    <app-icon-3d [iconKey]="option.value" [size]="40" />
-                  </ng-template>
-                </generic-icon-picker>
+                  {{ 'entityEditor.changeIcon' | t }}
+                </button>
               </div>
-            }
-          </fieldset>
-        }
-
-        @if (kind() === 'section') {
-          <div class="form-grid">
-            <label class="field">
-              {{ 'entityEditor.color' | t }}
-              <div class="color-row">
-                <!-- ui-kit#163: the kit has no color field yet. -->
-                <input
-                  type="color"
-                  [value]="color()"
-                  (input)="color.set(inputValue($event))"
-                  class="color-input"
-                />
-                <span class="color-value">{{ color() }}</span>
-              </div>
-            </label>
-
-            <generic-select
-              [label]="'entityEditor.biome' | t"
-              [options]="biomeOptions()"
-              [(value)]="biomeValue"
-            />
-          </div>
-        }
-
-        @if (kind() === 'attachment') {
-          <div class="form-grid">
-            <generic-select
-              [label]="'entityEditor.type' | t"
-              [options]="typeOptions()"
-              [(value)]="typeValue"
-            />
-            <generic-input
-              [label]="'entityEditor.resourceUrl' | t"
-              placeholder="https://…"
-              [(value)]="url"
-            />
-          </div>
-        }
+              @if (iconsOpen()) {
+                <div id="node-icon-catalogue" class="icon-catalogue">
+                  <generic-icon-picker
+                    [label]="'entityEditor.icon' | t"
+                    [options]="iconOptions()"
+                    [value]="effectiveIconKey()"
+                    (valueChange)="setIconKey($event)"
+                  >
+                    <ng-template genericIconPickerPreview let-option>
+                      <span class="icon-emoji icon-emoji-lg">{{ iconEmoji(option.value) }}</span>
+                    </ng-template>
+                  </generic-icon-picker>
+                </div>
+              }
+            </div>
+          }
+        </fieldset>
 
         @if (kind() === 'node' && nodeType() === 'theory') {
           <fieldset class="editor-section">

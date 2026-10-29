@@ -208,6 +208,18 @@ export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | '
  */
 const TAB_PREFIX = 'node-editor';
 
+/** One glyph per icon of the catalogue, for the compact picker of the editor. */
+const ICON_EMOJI: Readonly<Record<string, string>> = {
+  generic_star: '⭐',
+  generic_gem: '💎',
+  generic_sword: '🗡️',
+  generic_book: '📖',
+  generic_lightning: '⚡',
+  generic_medal: '🏅',
+  generic_key: '🔑',
+  generic_skull: '💀',
+};
+
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 /** One group of the prerequisites tree the panel can filter to. */
@@ -1806,6 +1818,14 @@ export class EntityEditorDialogComponent implements OnInit {
       label: this.i18n.t(this.iconKeyLabel[code]),
     }));
   });
+
+  /**
+   * Glyph the icon catalogue shows for a key. The tiles are a small, dense grid, so a plain emoji
+   * reads better there than the 3D render the map uses.
+   */
+  iconEmoji(key: string | undefined): string {
+    return ICON_EMOJI[key ?? ''] ?? ICON_EMOJI['generic_star'];
+  }
 
   /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
   setIconKey(value: string): void {

@@ -1030,20 +1030,48 @@
 
 /* ---------------------------------------------------------------- icon row */
 
-/* Compact icon: the current one, its name and the way to the catalogue. */
+/*
+ * One line inside «Información general»: the glyph, its name and the way to the catalogue. The
+ * catalogue only takes space while it is open, and it draws emoji tiles instead of 3D renders.
+ */
+.icon-field {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.icon-label {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
 .icon-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding-top: var(--space-1);
+  min-width: 0;
 }
 
 .icon-name {
-  font-size: var(--fs-body);
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text);
 }
 
+.icon-emoji {
+  flex: 0 0 auto;
+  font-size: var(--fs-lead);
+  line-height: 1;
+}
+
+.icon-emoji-lg {
+  font-size: var(--fs-h3);
+}
+
+/* The catalogue is a compact grid: it stays narrow so the section does not grow sideways. */
 .icon-catalogue {
-  margin-top: var(--space-3);
+  max-width: 22rem;
+  margin-top: var(--space-2);
 }
