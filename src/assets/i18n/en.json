@@ -29610,6 +29610,7 @@
     "equipment": "Equipment",
     "loading": "Loading…",
     "noCourse": "No course selected.",
+    "notEnrolled": "You are not enrolled in this course.",
     "loadError": "We could not load this section.",
     "retry": "Retry",
     "noWellbeing": "There is not enough wellbeing data yet.",

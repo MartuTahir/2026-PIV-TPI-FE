@@ -11,7 +11,7 @@ import {
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import { GenericButton, GenericSpinner, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -32,7 +32,6 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
     NgTemplateOutlet,
     TPipe,
     GenericButton,
-    GenericSpinner,
     GenericIcon,
     GenericProgress,
     MentorPreviewComponent,
@@ -49,7 +48,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         } @else if (applied()) {
           <span>{{ 'worldMenu.avatarApplied' | t }}</span>
         }
-        @if (account.isLoading()) {
+        @if (!loaded() || account.isLoading()) {
           <span>{{ 'worldMenu.loading' | t }}</span>
         } @else if (!account.hasValue()) {
           <span>{{ 'worldMenu.balanceUnavailable' | t }}</span>
@@ -121,43 +120,35 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         }
       </div>
     </div>
-    @if (!loaded()) {
-      <generic-spinner [label]="'worldMenu.loading' | t" />
-    } @else {
-      <app-harbor-avatar-hud
-        class="world-menu-avatar-editor"
-        [embedded]="true"
-        [config]="draft()"
-        (configChange)="updateDraft($event)"
-      >
-        @if (active()) {
-          <app-mentor-preview
-            avatarPreview
-            class="world-menu-avatar-preview"
-            [look]="previewLook"
-            [avatarConfig]="draft()"
-            [name]="name()"
-            [transparent]="true"
-          />
-        }
-        <ng-template #profileActions>
-          <div class="world-menu-profile-actions">
-            <ng-container [ngTemplateOutlet]="status() ?? null" />
-            <generic-button
-              size="sm"
-              [disabled]="!dirty()"
-              data-world-sound="save"
-              (click)="save()"
-            >
-              {{ 'worldMenu.saveAvatar' | t }}
-            </generic-button>
-          </div>
-        </ng-template>
-        @if (!externalActions()) {
-          <div avatarActions><ng-container [ngTemplateOutlet]="actions() ?? null" /></div>
-        }
-      </app-harbor-avatar-hud>
-    }
+    <!-- Render the local avatar immediately; the remote load only updates its baseline later. -->
+    <app-harbor-avatar-hud
+      class="world-menu-avatar-editor"
+      [embedded]="true"
+      [config]="draft()"
+      (configChange)="updateDraft($event)"
+    >
+      @if (active()) {
+        <app-mentor-preview
+          avatarPreview
+          class="world-menu-avatar-preview"
+          [look]="previewLook"
+          [avatarConfig]="draft()"
+          [name]="name()"
+          [transparent]="true"
+        />
+      }
+      <ng-template #profileActions>
+        <div class="world-menu-profile-actions">
+          <ng-container [ngTemplateOutlet]="status() ?? null" />
+          <generic-button size="sm" [disabled]="!dirty()" data-world-sound="save" (click)="save()">
+            {{ 'worldMenu.saveAvatar' | t }}
+          </generic-button>
+        </div>
+      </ng-template>
+      @if (!externalActions()) {
+        <div avatarActions><ng-container [ngTemplateOutlet]="actions() ?? null" /></div>
+      }
+    </app-harbor-avatar-hud>
   `,
 })
 /** The compact profile edits appearance only; identity and economic counters remain read-only. */
