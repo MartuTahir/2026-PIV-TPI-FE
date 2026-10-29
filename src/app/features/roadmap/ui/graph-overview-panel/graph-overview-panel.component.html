@@ -1,90 +1,84 @@
 <div class="overview">
-  <generic-card padding="md">
-    <section aria-labelledby="overview-title">
-      <h2 id="overview-title">{{ 'graphEditor.overview.title' | t }}</h2>
-      <dl class="counts">
+  <section aria-labelledby="overview-title">
+    <h2 id="overview-title">{{ 'graphEditor.overview.title' | t }}</h2>
+    <dl class="counts">
+      <div>
+        <dt>{{ 'graphEditor.overview.units' | t }}</dt>
+        <dd>{{ counts().units }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'graphEditor.overview.subsections' | t }}</dt>
+        <dd>{{ counts().subsections }}</dd>
+      </div>
+      @for (nodeType of counts().nodesByType; track $index) {
         <div>
-          <dt>{{ 'graphEditor.overview.units' | t }}</dt>
-          <dd>{{ counts().units }}</dd>
+          <dt>{{ nodeType.label }}</dt>
+          <dd>{{ nodeType.count }}</dd>
         </div>
-        <div>
-          <dt>{{ 'graphEditor.overview.subsections' | t }}</dt>
-          <dd>{{ counts().subsections }}</dd>
-        </div>
-        @for (nodeType of counts().nodesByType; track $index) {
-          <div>
-            <dt>{{ nodeType.label }}</dt>
-            <dd>{{ nodeType.count }}</dd>
-          </div>
-        }
-        <div>
-          <dt>{{ 'graphEditor.overview.rules' | t }}</dt>
-          <dd>{{ counts().rules }}</dd>
-        </div>
-      </dl>
-    </section>
-  </generic-card>
-  <generic-card padding="md">
-    <section aria-labelledby="review-title">
-      <h2 id="review-title">{{ 'graphEditor.overview.review' | t }}</h2>
-      @if (reviewItems().length) {
-        <ul class="review-list">
-          @for (item of reviewItems(); track item.kind + ':' + item.id) {
-            <li>
-              <span>
-                {{
-                  (item.kind === 'section'
-                    ? 'graphEditor.overview.emptySection'
-                    : 'graphEditor.overview.nodeWithoutRules'
-                  ) | t
-                }}
-              </span>
-              <generic-button
-                variant="link"
-                size="sm"
-                (click)="reviewItemSelected.emit({ id: item.id, kind: item.kind })"
-              >
-                {{ item.name }}
-              </generic-button>
-            </li>
-          }
-        </ul>
-      } @else {
-        <generic-empty-state
-          appearance="plain"
-          [description]="'graphEditor.overview.nothingToReview' | t"
-        />
       }
-    </section>
-  </generic-card>
-  <generic-card padding="md">
-    <section aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title">{{ 'graphEditor.overview.shortcuts' | t }}</h2>
-      <dl class="shortcuts">
-        <div>
-          <dt><kbd>C</kbd></dt>
-          <dd>{{ 'graphEditor.overview.connect' | t }}</dd>
-        </div>
-        <div>
-          <dt><kbd>N</kbd></dt>
-          <dd>{{ 'graphEditor.overview.newNode' | t }}</dd>
-        </div>
-        <div>
-          <dt>
-            <kbd>[</kbd>
-            <kbd>]</kbd>
-          </dt>
-          <dd>{{ 'graphEditor.overview.panels' | t }}</dd>
-        </div>
-        <div>
-          <dt><kbd>Esc</kbd></dt>
-          <dd>{{ 'graphEditor.overview.cancel' | t }}</dd>
-        </div>
-        <div>
-          <dt><kbd>Enter</kbd></dt>
-          <dd>{{ 'graphEditor.overview.confirm' | t }}</dd>
-        </div>
-      </dl>
-    </section>
-  </generic-card>
+      <div>
+        <dt>{{ 'graphEditor.overview.rules' | t }}</dt>
+        <dd>{{ counts().rules }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section aria-labelledby="review-title">
+    <h2 id="review-title">{{ 'graphEditor.overview.review' | t }}</h2>
+    @if (reviewItems().length) {
+      <ul class="review-list">
+        @for (item of reviewItems(); track item.kind + ':' + item.id) {
+          <li>
+            <span>
+              {{
+                (item.kind === 'section'
+                  ? 'graphEditor.overview.emptySection'
+                  : 'graphEditor.overview.nodeWithoutRules'
+                ) | t
+              }}
+            </span>
+            <generic-button
+              variant="link"
+              size="sm"
+              (click)="reviewItemSelected.emit({ id: item.id, kind: item.kind })"
+            >
+              {{ item.name }}
+            </generic-button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <generic-empty-state
+        appearance="plain"
+        [description]="'graphEditor.overview.nothingToReview' | t"
+      />
+    }
+  </section>
+  <section aria-labelledby="shortcuts-title">
+    <h2 id="shortcuts-title">{{ 'graphEditor.overview.shortcuts' | t }}</h2>
+    <dl class="shortcuts">
+      <div>
+        <dt><kbd>C</kbd></dt>
+        <dd>{{ 'graphEditor.overview.connect' | t }}</dd>
+      </div>
+      <div>
+        <dt><kbd>N</kbd></dt>
+        <dd>{{ 'graphEditor.overview.newNode' | t }}</dd>
+      </div>
+      <div>
+        <dt>
+          <kbd>[</kbd>
+          <kbd>]</kbd>
+        </dt>
+        <dd>{{ 'graphEditor.overview.panels' | t }}</dd>
+      </div>
+      <div>
+        <dt><kbd>Esc</kbd></dt>
+        <dd>{{ 'graphEditor.overview.cancel' | t }}</dd>
+      </div>
+      <div>
+        <dt><kbd>Enter</kbd></dt>
+        <dd>{{ 'graphEditor.overview.confirm' | t }}</dd>
+      </div>
+    </dl>
+  </section>
 </div>

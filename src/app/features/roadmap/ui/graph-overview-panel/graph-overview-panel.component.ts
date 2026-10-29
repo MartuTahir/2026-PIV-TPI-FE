@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -25,7 +25,7 @@ export interface GraphOverviewReviewItem {
 
 @Component({
   selector: 'app-graph-overview-panel',
-  imports: [GenericButton, GenericCard, GenericEmptyState, TPipe],
+  imports: [GenericButton, GenericEmptyState, TPipe],
   templateUrl: './graph-overview-panel.component.html',
   styleUrl: './graph-overview-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
