@@ -25658,22 +25658,26 @@
           "no": "No"
         },
         "actions": {
+          "EDIT_TAGS": "Editar etiquetas",
+          "EDIT_TITLE": "Editar título",
+          "EDIT_BODY": "Editar contenido",
           "HIDE_CONTENT": "Ocultar contenido",
           "RESTORE_CONTENT": "Restaurar contenido",
-          "CLOSE_QUESTION": "Cerrar pregunta",
-          "REOPEN": "Reabrir pregunta",
-          "LOCK": "Bloquear",
-          "UNLOCK": "Desbloquear",
-          "DUPLICATE": "Marcar duplicado",
-          "FEATURE": "Destacar",
-          "DISMISS_REPORT": "Desestimar reporte"
+          "MARK_DUPLICATE": "Marcar duplicado",
+          "FEATURE_POST": "Destacar publicación",
+          "CLOSE_POST": "Cerrar publicación",
+          "REOPEN_POST": "Reabrir publicación",
+          "LOCK_POST": "Bloquear publicación",
+          "UNLOCK_POST": "Desbloquear publicación",
+          "unknown": "Acción desconocida"
         },
         "roles": {
           "STUDENT": "Alumno",
           "PROFESSOR": "Docente",
           "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
           "GESTOR": "Gestor",
-          "ADMIN": "Administrador"
+          "ADMIN": "Administrador",
+          "unknown": "Desconocido"
         },
         "target": {
           "viewPost": "Ver pregunta",
