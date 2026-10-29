@@ -241,6 +241,33 @@ function relationOf(
 
 const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
 
+describe('GraphEditorPageComponent on a narrow viewport', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens only one drawer and opens the inspector for a selected node', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    const { page, view } = mount({});
+    expect(page.isMobile()).toBe(true);
+    expect(page.mobilePanel()).toBeNull();
+    page.toggleTreePanel();
+    view.detectChanges();
+    expect(page.treeVisible()).toBe(true);
+    expect(page.inspectorOpen()).toBe(false);
+    page.selectTreeItem({ id: 'A', kind: 'node' });
+    view.detectChanges();
+    expect(page.treeVisible()).toBe(false);
+    expect(page.inspectorOpen()).toBe(true);
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('generic-drawer#graph-panel'),
+    ).toBeTruthy();
+    page.closeMobilePanel('inspector');
+    expect(page.mobilePanel()).toBeNull();
+  });
+});
+
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
 

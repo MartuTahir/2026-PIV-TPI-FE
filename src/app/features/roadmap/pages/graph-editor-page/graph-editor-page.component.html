@@ -98,7 +98,7 @@
       #workspace
       class="workspace"
       [class.is-collapsed]="!inspectorOpen()"
-      [class.tree-collapsed]="treeCollapsed()"
+      [class.tree-collapsed]="!treeVisible()"
       [style.height.px]="workspaceHeight()"
     >
       <button
@@ -107,15 +107,15 @@
         size="sm"
         class="tree-toggle"
         aria-controls="graph-structure"
-        [attr.aria-expanded]="!treeCollapsed()"
+        [attr.aria-expanded]="treeVisible()"
         [attr.aria-label]="
-          (treeCollapsed() ? 'graphEditor.panels.treeOpen' : 'graphEditor.panels.treeClosed') | t
+          (!treeVisible() ? 'graphEditor.panels.treeOpen' : 'graphEditor.panels.treeClosed') | t
         "
         (click)="toggleTreePanel()"
       >
-        {{ treeCollapsed() ? '›' : '‹' }}
+        {{ !treeVisible() ? '›' : '‹' }}
       </button>
-      <aside id="graph-structure" class="structure-pane" [hidden]="treeCollapsed()">
+      <ng-template #treeContent>
         <app-graph-structure-tree
           [sections]="store.sections()"
           [selectedId]="selectedUnitId() ?? selectedId()"
@@ -125,7 +125,23 @@
           (expandAll)="collapsedTreeIds.set([])"
           (collapseAll)="collapseAllTree()"
         />
-      </aside>
+      </ng-template>
+      @if (isMobile()) {
+        <generic-drawer
+          id="graph-structure"
+          side="left"
+          [title]="'graphEditor.panels.treeOpen' | t"
+          [closeLabel]="'graphEditor.inspector.close' | t"
+          [open]="treeVisible()"
+          (openChange)="!$event && closeMobilePanel('tree')"
+        >
+          <ng-container *ngTemplateOutlet="treeContent" />
+        </generic-drawer>
+      } @else {
+        <aside id="graph-structure" class="structure-pane" [hidden]="!treeVisible()">
+          <ng-container *ngTemplateOutlet="treeContent" />
+        </aside>
+      }
       <div class="graph-pane">
         @if (removalError()) {
           <generic-callout tone="danger">{{ removalError() }}</generic-callout>
@@ -264,25 +280,7 @@
         }
       </div>
 
-      <aside
-        id="graph-panel"
-        class="panel"
-        aria-labelledby="graph-panel-title"
-        [hidden]="!inspectorOpen()"
-      >
-        <button
-          type="button"
-          genericIconButton
-          size="sm"
-          class="inspector-close"
-          aria-controls="graph-panel"
-          [attr.aria-expanded]="true"
-          [attr.aria-label]="'graphEditor.inspector.close' | t"
-          [attr.title]="'graphEditor.inspector.close' | t"
-          (click)="toggleInspector()"
-        >
-          ›
-        </button>
+      <ng-template #panelContent>
         @if (creationContext(); as context) {
           <app-node-creation-wizard
             presentation="inline"
@@ -590,7 +588,41 @@
             (reviewItemSelected)="selectTreeItem($event)"
           />
         }
-      </aside>
+      </ng-template>
+      @if (isMobile()) {
+        <generic-drawer
+          id="graph-panel"
+          side="right"
+          [title]="'graphEditor.inspector.open' | t"
+          [closeLabel]="'graphEditor.inspector.close' | t"
+          [open]="inspectorOpen()"
+          (openChange)="!$event && closeMobilePanel('inspector')"
+        >
+          <div class="mobile-panel"><ng-container *ngTemplateOutlet="panelContent" /></div>
+        </generic-drawer>
+      } @else {
+        <aside
+          id="graph-panel"
+          class="panel"
+          aria-labelledby="graph-panel-title"
+          [hidden]="!inspectorOpen()"
+        >
+          <button
+            type="button"
+            genericIconButton
+            size="sm"
+            class="inspector-close"
+            aria-controls="graph-panel"
+            [attr.aria-expanded]="true"
+            [attr.aria-label]="'graphEditor.inspector.close' | t"
+            [attr.title]="'graphEditor.inspector.close' | t"
+            (click)="toggleInspector()"
+          >
+            ›
+          </button>
+          <ng-container *ngTemplateOutlet="panelContent" />
+        </aside>
+      }
     </div>
 
     <!-- Announcements only: the workspace takes all the visible height. -->

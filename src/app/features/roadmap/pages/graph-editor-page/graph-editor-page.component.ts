@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
+  GenericDrawer,
   GenericIconButton,
   GenericInput,
   GenericPageLoading,
@@ -277,6 +278,7 @@ interface PendingConnection {
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
+    GenericDrawer,
     GenericIconButton,
     GenericInput,
     GenericPageLoading,
@@ -286,6 +288,7 @@ interface PendingConnection {
     NodeConnectionsComponent,
     NodeInspectorComponent,
     NodeCreationWizardComponent,
+    NgTemplateOutlet,
     GraphStructureTreeComponent,
     GraphOverviewPanelComponent,
     PendingRelationInspectorComponent,
@@ -499,7 +502,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         nodes.some(node => node.id === requested)
       ) {
         this.initialRequestedNodeOpened = true;
-        untracked(() => this.contextualPanelOpen.set(true));
+        untracked(() => this.openContextualPanel());
       }
     });
     // After each render where something above the workspace may have changed its height.
@@ -540,11 +543,33 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
+  readonly isMobile = signal(
+    typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches,
+  );
+  readonly mobilePanel = signal<'tree' | 'inspector' | null>(null);
+  readonly treeVisible = computed(() =>
+    this.isMobile() ? this.mobilePanel() === 'tree' : !this.treeCollapsed(),
+  );
   readonly treeCollapsed = signal(false);
   readonly sidePanelCollapsed = signal(false);
   private readonly contextualPanelOpen = signal(false);
   private initialRequestedNodeOpened = false;
-  readonly inspectorOpen = computed(() => !this.sidePanelCollapsed() || this.contextualPanelOpen());
+  readonly inspectorOpen = computed(() =>
+    this.isMobile()
+      ? this.mobilePanel() === 'inspector'
+      : !this.sidePanelCollapsed() || this.contextualPanelOpen(),
+  );
+
+  private openContextualPanel(): void {
+    this.contextualPanelOpen.set(true);
+    if (this.isMobile()) this.mobilePanel.set('inspector');
+  }
+
+  closeMobilePanel(panel: 'tree' | 'inspector'): void {
+    if (this.mobilePanel() !== panel) return;
+    this.mobilePanel.set(null);
+    if (panel === 'inspector') this.contextualPanelOpen.set(false);
+  }
 
   private restorePanelPreferences(userId: string): void {
     this.treeCollapsed.set(false);
@@ -582,6 +607,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   toggleTreePanel(): void {
+    if (this.isMobile()) {
+      this.mobilePanel.set(this.mobilePanel() === 'tree' ? null : 'tree');
+      return;
+    }
     this.treeCollapsed.update(value => !value);
     this.savePanelPreferences();
     this.announce(
@@ -615,6 +644,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * the workspace. Never below 420 px, and 12 px short of the window's bottom edge.
    */
   measureWorkspace(): void {
+    const mobile = !!window.matchMedia?.('(max-width: 767px)').matches;
+    if (mobile !== this.isMobile()) {
+      this.isMobile.set(mobile);
+      this.mobilePanel.set(null);
+    }
     const element = this.workspace()?.nativeElement;
     if (!element) return;
     // Narrow screens stack the inspector under the map: the page scrolls normally there.
@@ -632,6 +666,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * element.
    */
   toggleInspector(): void {
+    if (this.isMobile()) {
+      this.mobilePanel.set(this.mobilePanel() === 'inspector' ? null : 'inspector');
+      return;
+    }
     const close = this.inspectorOpen();
     this.sidePanelCollapsed.set(close);
     this.contextualPanelOpen.set(false);
@@ -851,7 +889,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
-    this.contextualPanelOpen.set(!!this.selectedUnitId());
+    if (this.selectedUnitId()) this.openContextualPanel();
+    else this.contextualPanelOpen.set(false);
   }
 
   readonly zoneFormOpen = signal(false);
@@ -922,7 +961,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!relation) return;
     this.selectedUnitId.set(null);
     if (!this.isSelectedRelation(relation)) this.selectRelation(relation);
-    else this.contextualPanelOpen.set(true);
+    else this.openContextualPanel();
   }
 
   /** Opens the assistant without navigating away from the graph. */
@@ -950,7 +989,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else this.announce('graphEditor.connect.createRequested');
     this.uploadedContent.set(null);
     this.contentUploadError.set(null);
-    this.contextualPanelOpen.set(true);
+    this.openContextualPanel();
     this.store.loadMaterials();
     this.focusAfterRender(
       '.inline-wizard input, .inline-wizard [role=radio], #inline-wizard-title',
@@ -1363,14 +1402,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     this.mode.set('select');
     this.creationContext.set(null);
-    this.contextualPanelOpen.set(true);
+    this.openContextualPanel();
     if (item.kind === 'section') {
       this.selectedId.set(null);
       this.closeEdgeEditor(false);
       this.selectedUnitId.set(item.id);
-      this.contextualPanelOpen.set(true);
+      this.openContextualPanel();
     } else this.onSelectNode({ id: item.id });
-    afterNextRender(() => this.graphCanvas()?.focusElement(item), { injector: this.injector });
+    if (!this.isMobile())
+      afterNextRender(() => this.graphCanvas()?.focusElement(item), { injector: this.injector });
   }
 
   /** The node of the node view; `null` shows the empty inspector. */
@@ -1506,6 +1546,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!node) return;
     this.setMode('connect');
     this.graphCanvas()?.beginConnection({ id: node.id, kind: 'node' });
+    if (this.isMobile()) this.mobilePanel.set(null);
   }
 
   reorderNode(request: { nodeId: string; targetIndex: number }): void {
@@ -1834,6 +1875,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!owner || this.savingOwner()) return;
     this.mode.set('select');
     this.pickOwner.set(owner);
+    if (this.isMobile()) this.mobilePanel.set(null);
     this.announce('graphEditor.inspector.pickInstructions');
   }
 
@@ -1893,7 +1935,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       else {
         this.selectedId.set(null);
         this.selectedUnitId.set(connection.ownerId);
-        this.contextualPanelOpen.set(true);
+        this.openContextualPanel();
       }
       this.announce('graphEditor.save.saved');
       afterNextRender(
@@ -2395,7 +2437,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
-    this.contextualPanelOpen.set(true);
+    this.openContextualPanel();
     this.closePicker();
     const owner = this.nodesById().get(node.id);
     if (owner) {
@@ -2941,7 +2983,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   openPendingInInspector(): void {
     this.pendingInInspector.set(true);
-    this.contextualPanelOpen.set(true);
+    this.openContextualPanel();
     this.focusAfterRender('#graph-panel-title');
   }
 
@@ -3159,7 +3201,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       return;
     }
     this.selectedRelationKey.set(relation.key);
-    this.contextualPanelOpen.set(true);
+    this.openContextualPanel();
     this.edgeSaving.set(false);
     this.confirmRemoveRelation.set(false);
     this.announce('graphEditor.edge.opened', { text: this.relationText(relation) });
