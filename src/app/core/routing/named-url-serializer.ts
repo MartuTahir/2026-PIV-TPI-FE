@@ -22,14 +22,18 @@ export class RouteNames {
 
   replace(namespace: string, names: readonly RouteName[]): void {
     const identities = new Map<string, string>();
+    const conflicts = new Set<string>();
     for (const entry of names) {
       const identity = entry.key ?? entry.name;
       if (identities.has(identity) && identities.get(identity) !== entry.id) {
-        throw new Error('Readable route names must identify exactly one resource.');
+        conflicts.add(identity);
       }
       identities.set(identity, entry.id);
     }
-    this.namespaces.set(namespace, names);
+    this.namespaces.set(
+      namespace,
+      names.filter(entry => !conflicts.has(entry.key ?? entry.name)),
+    );
   }
 
   clear(namespace: string): void {
@@ -53,7 +57,11 @@ export class RouteNames {
 
 /**
  * Keeps route parameters as resource IDs while serializing registered names in browser URLs and
- * router links. Only the resource segment is rewritten; query values and nested IDs are untouched.
+ * router links. This also affects router.url, state.url and urlAfterRedirects globally.
+ * Read current resource IDs through ActivatedRoute or Router.parseUrl, never string regexes.
+ * Links for recipients outside the authorized directory (such as invitations) must use UUID
+ * path strings rather than serializing a named UrlTree.
+ * Only the resource segment is rewritten; query values and nested IDs are untouched.
  */
 @Injectable()
 export class NamedUrlSerializer extends DefaultUrlSerializer {

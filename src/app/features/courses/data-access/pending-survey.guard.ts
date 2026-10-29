@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, PRIMARY_OUTLET, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -24,7 +24,11 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
   }
 
   // Allow navigation to the survey response pages themselves
-  if (state.url.includes('/survey')) {
+  const [feature, resource, page] =
+    router
+      .parseUrl(state.url)
+      .root.children[PRIMARY_OUTLET]?.segments.map(segment => segment.path) ?? [];
+  if (feature === 'courses' && (resource === 'surveys' || page === 'survey')) {
     return true;
   }
 

@@ -69,6 +69,19 @@ describe('pendingSurveyGuard', () => {
       });
     }));
 
+  it('checks surveys for courses whose readable name starts with survey', () => {
+    mockTokenStore.roles.mockReturnValue(['STUDENT']);
+    mockSurveysService.refreshPendingSurveys.mockReturnValue(of([{ cohortId: 'cohort-101' }]));
+    const result = TestBed.runInInjectionContext(() =>
+      pendingSurveyGuard(dummyRoute, createState('/courses/survey-design-abc/general')),
+    ) as Observable<boolean | UrlTree>;
+    result.subscribe(value => {
+      expect(value instanceof UrlTree).toBe(true);
+      expect(value.toString()).toBe('/courses/cohort-101/survey');
+    });
+    expect(mockSurveysService.refreshPendingSurveys).toHaveBeenCalledOnce();
+  });
+
   it('allows student to proceed if target URL is already a survey route', () => {
     mockTokenStore.roles.mockReturnValue(['STUDENT']);
 

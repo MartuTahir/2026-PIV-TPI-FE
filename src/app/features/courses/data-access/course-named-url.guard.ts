@@ -3,6 +3,7 @@ import { CanMatchFn, DefaultUrlSerializer, RedirectCommand, Router } from '@angu
 
 import { map } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { RouteNames } from '../../../core/routing/named-url-serializer';
 
 import { COURSE_FIXED_PATHS } from './course-route-names';
@@ -16,6 +17,7 @@ import { CourseUrlDirectory } from './course-url-directory.service';
 export const courseNamedUrlGuard: CanMatchFn = (_route, segments) => {
   const segment = segments[0]?.path;
   if (!segment || COURSE_FIXED_PATHS.has(segment)) return false;
+  if (!inject(AuthService).currentUser()) return false;
   const directory = inject(CourseUrlDirectory);
   const names = inject(RouteNames);
   const router = inject(Router);
@@ -23,14 +25,17 @@ export const courseNamedUrlGuard: CanMatchFn = (_route, segments) => {
   const original = navigation
     ? new DefaultUrlSerializer().serialize(navigation.extractedUrl)
     : `/courses/${segment}`;
+  // UUID routes do not depend on the optional naming directory.
+  if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(segment)) {
+    directory.load(segment).subscribe();
+    return false;
+  }
   return directory.load(segment).pipe(
     map(loaded => {
       const id = names.id('courses', segment);
       if (loaded && id && id !== segment) {
         return new RedirectCommand(router.parseUrl(original), { replaceUrl: true });
       }
-      // Old UUID links keep working even when the optional naming directory is unavailable.
-      if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(segment)) return false;
       if (loaded && names.name('courses', segment)) return false;
       return new RedirectCommand(router.parseUrl(loaded ? '/courses/access-denied' : '/courses'), {
         replaceUrl: true,

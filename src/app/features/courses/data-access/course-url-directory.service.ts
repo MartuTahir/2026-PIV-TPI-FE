@@ -13,6 +13,7 @@ import {
   of,
   reduce,
   shareReplay,
+  timeout,
 } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -35,6 +36,8 @@ export class CourseUrlDirectory {
   private readonly location = inject(Location);
   private subjectId: string | null = null;
   private loaded = false;
+  private readonly misses = new Set<string>();
+  private retryAfter = 0;
   private courses: MyCohortSummary[] = [];
   private pending: Observable<boolean> | null = null;
 
@@ -69,6 +72,8 @@ export class CourseUrlDirectory {
     if (this.loaded && (this.names.id('courses', segment) || this.names.name('courses', segment))) {
       return of(true);
     }
+    if (this.loaded && this.misses.has(segment)) return of(true);
+    if (Date.now() < this.retryAfter) return of(false);
     if (this.pending) return this.pending;
     const subjectId = this.subjectId;
     const page = (index: number): Observable<CourseCohortPageResponse> =>
@@ -80,15 +85,23 @@ export class CourseUrlDirectory {
         response.page + 1 < response.totalPages ? page(response.page + 1) : EMPTY,
       ),
       reduce((courses, response) => [...courses, ...response.content], [] as MyCohortSummary[]),
+      timeout(10_000),
       map(courses => {
         // A lookup started in the previous session must never repopulate this directory.
         if (this.auth.currentUser()?.id !== subjectId) return false;
         this.courses = courses;
         this.names.replace('courses', courseRouteNames(courses));
         this.loaded = true;
+        this.misses.add(segment);
+        if (!this.router.currentNavigation()) {
+          this.location.replaceState(this.router.url, '', this.location.getState());
+        }
         return true;
       }),
-      catchError(() => of(false)),
+      catchError(() => {
+        if (this.auth.currentUser()?.id === subjectId) this.retryAfter = Date.now() + 30_000;
+        return of(false);
+      }),
       finalize(() => {
         if (this.pending === pending) this.pending = null;
       }),
@@ -102,6 +115,8 @@ export class CourseUrlDirectory {
     if (subjectId === this.subjectId) return;
     this.subjectId = subjectId;
     this.loaded = false;
+    this.misses.clear();
+    this.retryAfter = 0;
     this.courses = [];
     this.pending = null;
     this.names.clear('courses');

@@ -63,12 +63,15 @@ describe('NamedUrlSerializer', () => {
     expect(serializer.serialize(tree)).toBe('/courses/programacion-iii-nueva-abc123/general');
   });
 
-  it('refuses conflicting suffixes instead of opening the wrong cohort', () => {
-    expect(() =>
-      names.replace('courses', [
-        { id: 'first', name: 'first-abc', key: 'abc' },
-        { id: 'second', name: 'second-abc', key: 'abc' },
-      ]),
-    ).toThrow();
+  it('omits conflicting suffixes while retaining UUID routes', () => {
+    names.replace('courses', [
+      { id: 'first', name: 'first-abc', key: 'abc' },
+      { id: 'second', name: 'second-abc', key: 'abc' },
+    ]);
+    expect(names.id('courses', 'first-abc')).toBeUndefined();
+    expect(names.name('courses', 'first')).toBeUndefined();
+    expect(serializer.serialize(serializer.parse('/courses/first/general'))).toBe(
+      '/courses/first/general',
+    );
   });
 });

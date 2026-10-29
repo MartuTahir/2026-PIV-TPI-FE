@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Params, Router, RouterLink } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { Params, Router, RouterLink, isActive } from '@angular/router';
 
 import {
   GenericNavTabItem,
@@ -49,14 +47,6 @@ import {
 export class RouteTabsComponent {
   private readonly router = inject(Router);
 
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(() => this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
-
   /** Tab destinations; renders nothing with fewer than two tabs. */
   readonly items = input<GenericNavTabItem[]>([]);
   /** Accessible name for this navigation landmark. */
@@ -71,18 +61,17 @@ export class RouteTabsComponent {
   protected readonly effectiveActiveId = computed(() => {
     const explicit = this.activeId();
     if (explicit !== undefined) return explicit;
-    this.url();
     // Longest matching href wins, so a parent tab does not shadow its child tabs.
     const item = this.items()
       .filter(
         i =>
           i.href !== undefined &&
-          this.router.isActive(i.href, {
+          isActive(i.href, this.router, {
             paths: 'subset',
             queryParams: 'ignored',
             matrixParams: 'ignored',
             fragment: 'ignored',
-          }),
+          })(),
       )
       .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
     return item?.id ?? '';

@@ -429,7 +429,8 @@ export class ChatDeskComponent {
       void this.router.navigate(['/chat/courses', course.id]);
       return;
     }
-    if (/\/courses\/[0-9a-f-]{36}\/chat/i.test(url)) {
+    const segments = this.router.parseUrl(url).root.children['primary']?.segments;
+    if (segments?.[0]?.path === 'courses' && segments[2]?.path === 'chat') {
       void this.router.navigate(['/courses', course.id, 'chat']);
     }
   }

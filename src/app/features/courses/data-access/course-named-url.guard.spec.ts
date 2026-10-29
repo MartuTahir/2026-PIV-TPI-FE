@@ -103,6 +103,32 @@ describe('readable course routing', () => {
     ).toBe('/courses/programacion-iii-11wn0a0/participants');
   });
 
+  it('keeps a named link unchanged without a session', async () => {
+    user.set(null);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/programacion-iii-11wn0a0/general');
+    expect(TestBed.inject(Router).url).toBe('/courses/programacion-iii-11wn0a0/general');
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('does not wait for the directory on UUID navigation and refreshes the address later', async () => {
+    const response = new Subject<CourseCohortPageResponse>();
+    get.mockReturnValue(response);
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(`/courses/${id}/general`, CourseRouteProbe);
+    expect(component.cohortId()).toBe(id);
+    response.next(page);
+    response.complete();
+    expect(TestBed.inject(Location).path()).toBe('/courses/programacion-iii-11wn0a0/general');
+  });
+
+  it('remembers missing names across repeated navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/unknown-subject/general');
+    await harness.navigateByUrl('/courses/unknown-subject/general');
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('opens a shared named deep link from a fresh directory and preserves its child route', async () => {
     const harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
@@ -166,6 +192,22 @@ describe('readable course routing', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/courses/surveys', CourseRouteProbe);
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('waits thirty seconds before retrying a failed directory request', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    try {
+      get.mockReturnValue(throwError(() => new Error('offline')));
+      const directory = TestBed.inject(CourseUrlDirectory);
+      directory.load('unknown').subscribe();
+      directory.load('another').subscribe();
+      expect(get).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(31_001);
+      directory.load('another').subscribe();
+      expect(get).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('retains old UUID deep links when the naming request fails', async () => {
