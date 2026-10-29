@@ -907,6 +907,11 @@ describe('PostEditorPageComponent', () => {
       me: Partial<CohortMe> = {},
       settle = true,
     ): Promise<PostEditorPageComponent> => {
+      permissionsMock.can.mockImplementation((c: string) =>
+        c === 'previewChallenges'
+          ? role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR'
+          : c !== 'previewChallenges',
+      );
       store.applyCohortData({
         me: { ...mockMe, cohortRole: role, ...me },
         community: store.community()!,
