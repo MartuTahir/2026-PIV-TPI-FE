@@ -99,24 +99,43 @@ export function promptsMarkdown(
   t: PromptTranslate,
   weightOf?: (index: number) => number | null,
 ): string {
+  const { rules, rest } = promptsMarkdownParts(prompts, t, weightOf);
+  return rules ? [rules, rest].join(BLANK_LINE) : '';
+}
+
+/**
+ * The same text as {@link promptsMarkdown}, split where the teacher's part ends: the platform rules
+ * (which the teacher may rewrite) and everything the system completes (criteria, guidance, data and
+ * the shape of the answer), which the teacher cannot. With `hideContract` the data and the shape of
+ * the answer are left out of the text.
+ */
+export function promptsMarkdownParts(
+  prompts: readonly PromptText[],
+  t: PromptTranslate,
+  weightOf?: (index: number) => number | null,
+  options: { readonly hideContract?: boolean } = {},
+): { readonly rules: string; readonly rest: string } {
   const key = (name: string, params?: Record<string, string | number>): string =>
     t(BASE_KEY + name, params);
-  if (prompts.length === 0) return '';
+  if (prompts.length === 0) return { rules: '', rest: '' };
   // Prompts of one plan share their rules; if they ever differ, every distinct text is read.
   const rules = new Map<string, string>();
   for (const prompt of prompts) {
     const text = readablePolicy(prompt, t) ?? prompt.systemInstructions.trim();
     rules.set(collapse(prompt.systemInstructions), text);
   }
-  const parts = ['# ' + key('document.rules'), ...rules.values()];
+  const rulesPart = ['# ' + key('document.rules'), ...rules.values()].join(BLANK_LINE);
+  const parts: string[] = [];
   const views = prompts.map(prompt => promptInputView(prompt.inputJson));
   const readable = views.flatMap((view, index) => (view ? [{ view, index }] : []));
   if (readable.length !== views.length) {
-    return [
-      ...parts,
-      '# ' + key('document.criteria'),
-      prompts.map(prompt => prettyJson(prompt.inputJson)).join(BLANK_LINE),
-    ].join(BLANK_LINE);
+    return {
+      rules: rulesPart,
+      rest: [
+        '# ' + key('document.criteria'),
+        prompts.map(prompt => prettyJson(prompt.inputJson)).join(BLANK_LINE),
+      ].join(BLANK_LINE),
+    };
   }
   const criteria = readable.flatMap(({ view, index }) =>
     view.criteria.map(criterion => ({ criterion, weight: weightOf?.(index) ?? criterion.weight })),
@@ -142,6 +161,9 @@ export function promptsMarkdown(
   if (sections.size > 0) {
     parts.push('# ' + key('document.guidance'), ...sections.values());
   }
+  // How the data is sent and how the answer comes back is the contract with the model: the teacher
+  // does not read it here, and it travels with every prompt all the same.
+  if (options.hideContract) return { rules: rulesPart, rest: parts.join(BLANK_LINE) };
   const placeholders = [...new Set(readable.flatMap(({ view }) => view.placeholders))];
   if (placeholders.length > 0) {
     parts.push(
@@ -155,5 +177,5 @@ export function promptsMarkdown(
     '# ' + key('document.format'),
     key('document.formatBody') + (withComments ? ' ' + key('document.formatComments') : ''),
   );
-  return parts.join(BLANK_LINE);
+  return { rules: rulesPart, rest: parts.join(BLANK_LINE) };
 }

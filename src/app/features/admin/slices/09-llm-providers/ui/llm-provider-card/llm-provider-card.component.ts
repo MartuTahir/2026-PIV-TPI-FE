@@ -74,6 +74,8 @@ export class LlmProviderCardComponent {
   readonly detailOpen = input(false);
   /** Whether whoever looks can load the balance of the key (a course teacher only sees it). */
   readonly fundsEditable = input(true);
+  /** Whether whoever looks may edit, rotate, test or remove the provider; else only the detail. */
+  readonly editable = input(true);
 
   readonly action = output<ProviderCardAction>();
 
@@ -115,6 +117,15 @@ export class LlmProviderCardComponent {
     const items: GenericMenuItem[] = [
       { id: 'detail', label: this.i18n.t('admin.llm.providers.card.detail') },
     ];
+    if (!this.editable()) {
+      if (this.balance() && this.fundsEditable()) {
+        items.push(
+          { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
+          { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },
+        );
+      }
+      return items;
+    }
     if (!this.builtin()) {
       items.push({ id: 'edit', label: this.i18n.t('admin.llm.providers.card.edit') });
     }
@@ -126,7 +137,7 @@ export class LlmProviderCardComponent {
       });
     }
     items.push({ id: 'test', label: this.i18n.t('admin.llm.providers.card.test') });
-    if (this.balance()) {
+    if (this.balance() && this.fundsEditable()) {
       items.push(
         { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
         { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },

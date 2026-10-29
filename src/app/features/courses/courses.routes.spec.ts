@@ -60,11 +60,24 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
+      if (subroute === 'attendance' || subroute === 'parameters') {
+        // The second guard is the cohortCapabilityGuard of the tab, built per route.
+        expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(2);
+        continue;
+      }
       expect(child?.canActivate).toEqual(
         subroute === 'ai-consumption'
           ? [cohortProfessorGuard, cohortAiEnabledGuard]
           : [cohortProfessorGuard],
       );
+    }
+  });
+
+  it('guards the content tabs with the content permission instead of the membership alone', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const subroute of ['general', 'sections/:sectionId']) {
+      expect(children.find(c => c.path === subroute)?.canActivate?.length).toBe(1);
     }
   });
 

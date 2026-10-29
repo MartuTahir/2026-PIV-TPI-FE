@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,15 +6,12 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { vi } from 'vitest';
-
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -226,6 +224,7 @@ describe('CourseListPageComponent', () => {
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
   let router: Router;
+  let permissions: { can: ReturnType<typeof vi.fn> };
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -236,6 +235,7 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    permissions = { can: vi.fn(() => false) };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -243,6 +243,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
@@ -351,17 +352,19 @@ describe('CourseListPageComponent', () => {
       expect(createBtn).toBeTruthy();
     });
 
-    it('links a platform GESTOR to the subjects screen', () => {
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+    it('links whoever may write subjects to the subjects screen', () => {
+      // The permission is read once when the page is built: grant it before building a new one.
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture = TestBed.createComponent(CourseListPageComponent);
       fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
 
       const link = compiled.querySelector<HTMLAnchorElement>('.page-header a[genericButton]');
       expect(link?.textContent?.trim()).toBe('Materias');
       expect(link?.getAttribute('href')).toBe('/subjects');
     });
 
-    it('keeps the subjects link away from a manager whose platform role is not GESTOR', () => {
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    it('keeps the subjects link away from a cohort manager without the subjects permission', () => {
       fixture.detectChanges();
 
       expect(component.isGestor()).toBe(true);
@@ -403,6 +406,24 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+      authService.currentUser.set({
+        id: 'user-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Org',
+        lastName: 'Admin',
+        role: 'admin' as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture.detectChanges();
+
+      expect(component.canCreateSubject()).toBe(true);
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeTruthy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {

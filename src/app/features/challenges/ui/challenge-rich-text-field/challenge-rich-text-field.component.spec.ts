@@ -322,15 +322,27 @@ describe('ChallengeRichTextFieldComponent', () => {
     });
 
     it('closes with Escape, hands the focus back to the eye and stays open through mode changes', async () => {
-      await openPreview();
-      component().setMode('manual');
-      expect(component().previewOpen()).toBe(true);
-      previewPanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      fixture.detectChanges();
-      await fixture.whenStable();
-      expect(component().previewOpen()).toBe(false);
-      expect(previewPanel()).toBeNull();
-      expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+      document.body.appendChild(host);
+      try {
+        const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+        eye.focus();
+        await openPreview();
+        component().setMode('manual');
+        expect(component().previewOpen()).toBe(true);
+        component().setMode('rich');
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        previewPanel()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+        expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+      } finally {
+        host.remove();
+      }
     });
 
     it('closes from its own close button', async () => {

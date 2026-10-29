@@ -1,19 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { CanMatchFn, provideRouter, Router, UrlTree } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Role } from '../../../core/models/auth.model';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
-import { meWithRole } from '../../../testing/me-with-role.testing';
 import { subjectsManagerGuard } from './subjects-manager.guard';
 
 describe('subjectsManagerGuard', () => {
-  let tokenStore: TokenStoreService;
   let router: Router;
+  const permissions = { can: vi.fn<(capability: string) => boolean>() };
+  const tokenStore = { isAuthenticated: vi.fn(() => true) };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    tokenStore = TestBed.inject(TokenStoreService);
+    permissions.can.mockReset();
+    tokenStore.isAuthenticated.mockReturnValue(true);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PermissionsService, useValue: permissions },
+        { provide: TokenStoreService, useValue: tokenStore },
+      ],
+    });
     router = TestBed.inject(Router);
   });
 
@@ -22,18 +29,14 @@ describe('subjectsManagerGuard', () => {
     return TestBed.runInInjectionContext(() => subjectsManagerGuard({}, [], snapshot));
   }
 
-  function signIn(role: Role): void {
-    tokenStore.setFromMe(meWithRole(role));
-  }
-
-  it('lets a platform GESTOR in', () => {
-    signIn('GESTOR');
+  it('lets in whoever may write subjects', () => {
+    permissions.can.mockImplementation(capability => capability === 'createSubject');
 
     expect(run()).toBe(true);
   });
 
-  it.each<Role>(['PROFESSOR', 'STUDENT', 'ADMIN'])('sends a %s back to the course list', role => {
-    signIn(role);
+  it('sends anyone else back to the course list, not to the dashboard', () => {
+    permissions.can.mockReturnValue(false);
 
     const result = run();
 
@@ -42,6 +45,9 @@ describe('subjectsManagerGuard', () => {
   });
 
   it('leaves an anonymous visitor to the auth guard, which keeps the deep link', () => {
+    tokenStore.isAuthenticated.mockReturnValue(false);
+
     expect(run()).toBe(true);
+    expect(permissions.can).not.toHaveBeenCalled();
   });
 });

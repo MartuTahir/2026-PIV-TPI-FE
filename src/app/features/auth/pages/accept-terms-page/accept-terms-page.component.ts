@@ -18,6 +18,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -122,7 +126,7 @@ export class AcceptTermsPageComponent {
           termsReacceptanceRequired: false,
           newerTermsAvailable: false,
         });
-        void this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
       },
       error: () => {
         this.busy.set(false);
@@ -136,6 +140,7 @@ export class AcceptTermsPageComponent {
     if (this.busy()) return;
     this.terms()?.close();
     this.busy.set(true);
+    const loginUrl = authScopedPath(this.router, 'login');
     // The trace is best effort: a failure to leave it never keeps the person from leaving.
     this.termsService
       .rejectTerms()
@@ -144,8 +149,8 @@ export class AcceptTermsPageComponent {
         switchMap(() => this.authService.logout()),
       )
       .subscribe({
-        next: () => void this.router.navigateByUrl('/login'),
-        error: () => void this.router.navigateByUrl('/login'),
+        next: () => void this.router.navigateByUrl(loginUrl),
+        error: () => void this.router.navigateByUrl(loginUrl),
       });
   }
 }

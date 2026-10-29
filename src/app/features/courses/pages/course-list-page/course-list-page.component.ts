@@ -19,8 +19,8 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -531,10 +531,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 })
 export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
-  private readonly tokenStore = inject(TokenStoreService);
   readonly currentUser = this.auth.currentUser;
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
@@ -694,9 +694,12 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
-  /** The subjects screen: only a platform GESTOR, the role the backend lets edit and deactivate them. */
-  readonly canManageSubjects = computed(() => this.tokenStore.hasAnyRole(['GESTOR']));
+  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
+  readonly canCreateSubject = computed(
+    () => this.permissions.can('createSubject') || this.facade.isGestor(),
+  );
+  /** The subjects screen needs the same permission the backend asks to edit and deactivate them. */
+  readonly canManageSubjects = computed(() => this.permissions.can('createSubject'));
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
