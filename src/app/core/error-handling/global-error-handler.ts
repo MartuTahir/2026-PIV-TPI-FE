@@ -26,9 +26,15 @@ function isBenignError(error: unknown): boolean {
 const MAX_CAUSE_DEPTH = 5;
 
 /**
- * Whether the error is an `ApiError`, or wraps one in its `cause`. The auth interceptor and the
- * screen already told the person about it: reading `value()` of a failed `httpResource` throws a
- * `ResourceValueError` whose `cause` is that `ApiError`, and a toast here would be a third message.
+ * Whether the error is an `ApiError`, or wraps one in its `cause`: reading `value()` of a failed
+ * `httpResource` throws a `ResourceValueError` whose `cause` is that `ApiError`. The failure was
+ * already routed: the auth interceptor toasts it, or the request carried `skipErrorToast()` because
+ * its screen claims to explain it. A toast here would usually be a second or third message.
+ *
+ * Not always: a template that reads `value()` before its error branch claims the failure and then
+ * shows nothing, and this handler only logs it. That case is caught where it starts, by
+ * `safeResource()` / `valueOr()` in the screen and by `fakeHttpResource()` in its spec, which
+ * throws like the real resource.
  * @param error The unhandled error
  */
 function isSurfacedApiError(error: unknown): boolean {
@@ -45,10 +51,10 @@ function isSurfacedApiError(error: unknown): boolean {
 /**
  * Global application error handler.
  *
- * HTTP failures already surface through `authInterceptor` (inline or toast), also when
- * a resource rethrows them wrapped, so this handler only reports errors nothing else
- * claimed: it always logs and, at most once per cooldown, tells the user the app itself
- * failed. Benign cancellations are logged without a toast.
+ * HTTP failures are routed by `authInterceptor` (toast, or the screen that claimed them),
+ * also when a resource rethrows them wrapped, so this handler only reports errors nothing
+ * else claimed: it always logs and, at most once per cooldown, tells the user the app
+ * itself failed. Benign cancellations are logged without a toast.
  *
  * Its text is `errors.unhandled`, not the `errors.unexpected` that closes the
  * lookup of a backend error: what broke here is the app, and the person can act
