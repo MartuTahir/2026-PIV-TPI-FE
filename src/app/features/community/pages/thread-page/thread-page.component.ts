@@ -1435,6 +1435,8 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private threadLoadSub?: Subscription;
+  private challengeTitleSub?: Subscription;
+  private loadedChallengeId?: string | null;
 
   /**
    * Loads the thread data and its answers from the backend, cancelling any in-flight request
@@ -1481,17 +1483,33 @@ export class ThreadPageComponent implements OnInit {
    * lookup (403, 503) leaves the title unknown: the thread never depends on it.
    */
   private loadResolutionChallengeTitle(post: PostDetail): void {
-    this.resolutionChallengeTitle.set(null);
-    if (post.postType !== 'CHALLENGE_RESOLUTION' || !post.challengeId || !post.cohortId) return;
-    this.cohortChallenges
+    this.challengeTitleSub?.unsubscribe();
+
+    if (post.postType !== 'CHALLENGE_RESOLUTION' || !post.challengeId || !post.cohortId) {
+      this.loadedChallengeId = null;
+      this.resolutionChallengeTitle.set(null);
+      return;
+    }
+
+    if (this.loadedChallengeId !== post.challengeId) {
+      this.loadedChallengeId = post.challengeId;
+      this.resolutionChallengeTitle.set(null);
+    }
+
+    this.challengeTitleSub = this.cohortChallenges
       .list(post.cohortId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: challenges =>
+        next: challenges => {
+          if (this.post()?.id !== post.id) return;
           this.resolutionChallengeTitle.set(
             challenges.find(challenge => challenge.challengeId === post.challengeId)?.title ?? null,
-          ),
-        error: () => this.resolutionChallengeTitle.set(null),
+          );
+        },
+        error: () => {
+          if (this.post()?.id !== post.id) return;
+          this.resolutionChallengeTitle.set(null);
+        },
       });
   }
 

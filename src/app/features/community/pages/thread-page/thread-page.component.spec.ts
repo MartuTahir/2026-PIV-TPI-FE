@@ -3661,5 +3661,40 @@ describe('ThreadPageComponent', () => {
       expect(host.querySelector('app-challenge-resolution-link')).toBeNull();
       expect(cohortChallenges.list).not.toHaveBeenCalled();
     });
+
+    it('does not overwrite the title when a previous thread response arrives late', async () => {
+      const pendingOld = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pendingOld);
+
+      await open({ ...resolution, id: 'post-1', challengeId: 'ch-1' });
+
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-2', title: 'Árboles: AVL' }]));
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+
+      pendingOld.next([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]);
+      pendingOld.complete();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+    });
+
+    it('does not reset the title to null when reloading for the same challengeId', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      await open();
+      expect(block()?.title()).toBe('Grafos: BFS');
+
+      const pending = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pending);
+      component.loadThread();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Grafos: BFS');
+    });
   });
 });
