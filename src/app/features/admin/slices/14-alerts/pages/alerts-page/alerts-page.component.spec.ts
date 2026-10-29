@@ -218,8 +218,8 @@ describe('AlertsPageComponent', () => {
       const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
       const original = stub.thresholdsResource;
       vi.spyOn(stub, 'thresholdsResource').mockImplementation(
-        (_course?: unknown, enabled?: boolean) => {
-          thresholdsEnabled = enabled;
+        (_course?: unknown, enabled?: boolean | (() => boolean)) => {
+          thresholdsEnabled = typeof enabled === 'function' ? enabled() : enabled;
           return original();
         },
       );
