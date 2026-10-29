@@ -17,8 +17,9 @@
       [rows]="tableRows()"
       rowKey="id"
       [searchable]="false"
-      [pageSize]="pageSize"
+      [pageSize]="pageSize()"
       [emptyCell]="'—'"
+      (sortChange)="sortChange.emit($event)"
     >
       <ng-template genericTableCell="student" let-row>
         <!-- ui-review: template variable declaration, not literal text -->
@@ -31,12 +32,11 @@
         <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
         @if (item) {
-          <!-- ui-review: template variable declaration, not literal text -->
-          @let assignedBy = personName(item.assignedByUserId);
-          @if (assignedBy) {
-            <span>{{ assignedBy }}</span>
+          <!-- Plain text like the other tabs; the directory only when the backend sent no name. -->
+          @if (item.assignedByName) {
+            {{ item.assignedByName }}
           } @else {
-            <span class="tpi-empty-cell">—</span>
+            <app-resolved-person-name [userId]="item.assignedByUserId" />
           }
         }
       </ng-template>
@@ -71,74 +71,75 @@
         <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
         @if (item) {
-          @if (hasReasonContent(item)) {
-            <div class="reason">
-              @if (item.reason?.trim()) {
-                <span>{{ item.reason }}</span>
-              }
-              @if (item.status === 'revoked') {
-                <span class="revocation">
-                  @if (item.revocationReason?.trim()) {
-                    <span>
-                      {{ 'community.moderators.table.revocationReasonLabel' | t }}
-                      {{ item.revocationReason }}
-                    </span>
-                  }
-                  @if (item.revokedByUserId) {
-                    <span>
-                      {{ 'community.moderators.table.revokedByLabel' | t }}
-                      {{ personName(item.revokedByUserId) ?? '—' }}
-                      @if (item.revokedAt) {
-                        · {{ item.revokedAt | appDateTime }}
-                      }
-                    </span>
-                  }
-                </span>
-              }
-            </div>
-          } @else {
-            <span class="tpi-empty-cell">—</span>
-          }
+          <div class="reason">
+            @if (item.reason) {
+              <span>{{ item.reason }}</span>
+            }
+            @if (item.status === 'revoked') {
+              <span class="revocation">
+                @if (item.revocationReason) {
+                  <span>
+                    {{ 'community.moderators.table.revocationReasonLabel' | t }}
+                    {{ item.revocationReason }}
+                  </span>
+                }
+                @if (item.revokedByUserId) {
+                  <span>
+                    {{ 'community.moderators.table.revokedByLabel' | t }}
+                    @if (item.revokedByName) {
+                      {{ item.revokedByName }}
+                    } @else {
+                      <app-resolved-person-name [userId]="item.revokedByUserId" />
+                    }
+                    @if (item.revokedAt) {
+                      · {{ item.revokedAt | appDateTime }}
+                    }
+                  </span>
+                }
+              </span>
+            }
+          </div>
         }
       </ng-template>
-      @if (canRevoke()) {
-        <!-- ui-review: revoke applies only to active rows; the table's [actions] are identical on every row -->
+      @if (canManage()) {
+        <!-- ui-review: the actions depend on the status of each row, so they are not the table's [actions] -->
         <ng-template genericTableCell="actions" let-row>
           <!-- ui-review: template variable declaration, not literal text -->
           @let item = itemOf(row);
-          @if (item && item.status === 'active') {
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              destructive
-              type="button"
-              [attr.aria-label]="actionsLabel(item)"
-              (click)="revokeRequested.emit(item)"
-            >
-              {{ 'community.moderators.table.revoke' | t }}
-            </button>
+          @if (item) {
+            @let actions = menuFor(item);
+            @if (actions.length > 0) {
+              <generic-dropdown
+                iconOnly
+                align="right"
+                [label]="actionsLabel(item)"
+                [items]="actions"
+                (itemSelect)="onAction(item, $event)"
+              />
+            }
           }
         </ng-template>
       }
     </generic-table>
   </div>
-  @if (rows().length > pageSize) {
-    <div class="pagination">
-      <generic-pagination
-        [(page)]="page"
-        [pageSize]="pageSize"
-        [pageSizeOptions]="[]"
-        [total]="rows().length"
-        [noun]="'community.moderators.table.noun' | t"
-        [showingLabel]="'common.pagination.showing' | t"
-        [ofLabel]="'common.pagination.of' | t"
-        [pageSizeLabel]="'common.pagination.pageSize' | t"
-        [navLabel]="'common.pagination.nav' | t"
-        [previousLabel]="'common.pagination.previous' | t"
-        [nextLabel]="'common.pagination.next' | t"
-        [pageLabel]="'common.pagination.page' | t"
-      />
-    </div>
+  <!-- Always under the table, even with one page, so the total of moderators is in sight;
+       full width like the pager of the other tabs. -->
+  @if (total() > 0) {
+    <generic-pagination
+      class="pagination"
+      [page]="page()"
+      (pageChange)="pageChange.emit($event)"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[]"
+      [total]="total()"
+      [noun]="'community.moderators.table.noun' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'common.pagination.pageSize' | t"
+      [navLabel]="'common.pagination.nav' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+    />
   }
 }

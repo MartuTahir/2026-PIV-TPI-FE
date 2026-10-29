@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NEVER, Observable, of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../core/format';
@@ -31,6 +31,7 @@ describe('ModeratorsHistoryTableComponent', () => {
   let fixture: ComponentFixture<ModeratorsHistoryTableComponent>;
   let host: HTMLElement;
   let requested: ModeratorRow[];
+  let reassigned: ModeratorRow[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -40,7 +41,7 @@ describe('ModeratorsHistoryTableComponent', () => {
         {
           provide: MiniProfileService,
           useValue: {
-            get: (id: string): Observable<{ id: string; firstNames: string; lastNames: string }> =>
+            get: (id: string) =>
               id === 't-1'
                 ? of({ id, firstNames: 'Laura', lastNames: 'Gomez' })
                 : id === 't-2'
@@ -58,19 +59,21 @@ describe('ModeratorsHistoryTableComponent', () => {
     fixture = TestBed.createComponent(ModeratorsHistoryTableComponent);
     host = fixture.nativeElement as HTMLElement;
     requested = [];
+    reassigned = [];
     fixture.componentInstance.revokeRequested.subscribe((r: ModeratorRow) => requested.push(r));
+    fixture.componentInstance.reassignRequested.subscribe((r: ModeratorRow) => reassigned.push(r));
   });
 
-  function render(rows: ModeratorRow[], canRevoke = true, loading = false): void {
+  function render(rows: ModeratorRow[], canManage = true, loading = false): void {
     fixture.componentRef.setInput('rows', rows);
-    fixture.componentRef.setInput('canRevoke', canRevoke);
+    fixture.componentRef.setInput('canManage', canManage);
     fixture.componentRef.setInput('loading', loading);
     fixture.detectChanges();
   }
 
   const text = (): string => host.textContent ?? '';
-  const revokeButtons = (): NodeListOf<HTMLButtonElement> =>
-    host.querySelectorAll<HTMLButtonElement>('td button[genericButton]');
+  const trigger = (): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>('generic-dropdown button');
 
   it('renders a labelled table with a header per column', () => {
     render([row()]);
@@ -86,14 +89,6 @@ describe('ModeratorsHistoryTableComponent', () => {
 
     expect(text()).toContain('community.moderators.table.unknownStudent');
     expect(text()).not.toContain(UUID);
-  });
-
-  it('shows — instead of a bold placeholder when assignedBy cannot be resolved or reason is empty', () => {
-    render([row({ assignedByUserId: UUID, reason: null })]);
-
-    const emptyCells = host.querySelectorAll('.tpi-empty-cell');
-    expect(emptyCells.length).toBeGreaterThanOrEqual(2);
-    expect(text()).not.toContain('chat.panel.unknownPerson');
   });
 
   it('shows the no-expiry text and the formatted date', () => {
@@ -144,16 +139,70 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(text()).toContain('Mario Diaz');
   });
 
-  it('offers a direct revoke button only on active rows and emits the row', () => {
-    const active = row({ id: 'a' });
-    render([active, row({ id: 'b', status: 'revoked', active: false })]);
+  it('names who assigned and who revoked with the names the backend sends', () => {
+    render([
+      row({
+        assignedByUserId: 't-9',
+        assignedByName: 'Prof. Rodriguez',
+        status: 'revoked',
+        active: false,
+        revokedAt: '2026-10-05T10:00:00Z',
+        revokedByUserId: 't-8',
+        revokedByName: 'Gestor UTN',
+      }),
+    ]);
 
-    expect(host.querySelectorAll('generic-dropdown').length).toBe(0);
-    expect(revokeButtons().length).toBe(1);
-    expect(revokeButtons()[0]?.getAttribute('aria-label')).toContain('Ana Perez');
+    expect(text()).toContain('Prof. Rodriguez');
+    expect(text()).toContain('Gestor UTN');
+  });
 
-    revokeButtons()[0]?.click();
+  /** Opens the ⋮ of the only row with actions and picks the option with that label key. */
+  function pick(key: string): void {
+    trigger()!.click();
     fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(el => el.textContent?.includes(key))!
+      .click();
+  }
+
+  it('offers reassign on a revoked or expired row and emits the row', () => {
+    const revoked = row({ id: 'b', status: 'revoked', active: false });
+    render([revoked]);
+
+    pick('community.moderators.table.reassign');
+
+    expect(reassigned).toEqual([revoked]);
+    expect(requested).toEqual([]);
+
+    render([row({ id: 'c', status: 'expired', active: false })]);
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
+  });
+
+  it('does not offer reassign while the same student has an active assignment', () => {
+    render([row({ id: 'a' }), row({ id: 'b', status: 'revoked', active: false })]);
+
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
+    trigger()!.click();
+    fixture.detectChanges();
+    const labels = Array.from(document.querySelectorAll('[role="menuitem"]')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(labels).toEqual(['community.moderators.table.revoke']);
+  });
+
+  it('offers revoke only on active rows and emits the row', () => {
+    const active = row({ id: 'a' });
+    render([active, row({ id: 'b', studentUserId: 's-2', status: 'revoked', active: false })]);
+
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(2);
+    expect(trigger()?.getAttribute('aria-label')).toContain('Ana Perez');
+
+    trigger()!.click();
+    fixture.detectChanges();
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      el => el.textContent?.includes('community.moderators.table.revoke'),
+    )!;
+    option.click();
 
     expect(requested).toEqual([active]);
   });
@@ -161,7 +210,51 @@ describe('ModeratorsHistoryTableComponent', () => {
   it('hides the actions when the user cannot revoke', () => {
     render([row()], false);
 
-    expect(revokeButtons().length).toBe(0);
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+  });
+
+  it('names the columns in the order the three tabs share: date and person first', () => {
+    render([row()]);
+
+    const headers = Array.from(host.querySelectorAll('table.tpi-data thead th')).map(th =>
+      th.textContent?.trim(),
+    );
+    expect(headers.slice(0, 3)).toEqual([
+      'community.moderators.table.assignedAt',
+      'community.moderators.table.student',
+      'community.moderators.table.assignedBy',
+    ]);
+  });
+
+  it('passes the sorted column on to the host, which asks the backend for it', () => {
+    const sorts: unknown[] = [];
+    fixture.componentInstance.sortChange.subscribe(sort => sorts.push(sort));
+    render([row()]);
+
+    const header = Array.from(host.querySelectorAll<HTMLElement>('table.tpi-data thead th')).find(
+      th => th.textContent?.includes('community.moderators.table.student'),
+    );
+    header?.querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(sorts).toEqual([{ key: 'student', direction: 'asc' }]);
+  });
+
+  it('keeps the pager under the table even when every row fits on one page', () => {
+    fixture.componentRef.setInput('total', 1);
+    render([row()]);
+
+    expect(host.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('counts every page in the pager and passes the picked page on', () => {
+    const pages: number[] = [];
+    fixture.componentInstance.pageChange.subscribe(page => pages.push(page));
+    fixture.componentRef.setInput('total', 23);
+    render([row()]);
+
+    expect(host.querySelector('generic-pagination')?.textContent).toContain('23');
+    host.querySelector<HTMLButtonElement>('generic-pagination button[aria-label*="2"]')?.click();
+    expect(pages).toEqual([1]);
   });
 
   it('shows a busy skeleton while loading and no table', () => {
