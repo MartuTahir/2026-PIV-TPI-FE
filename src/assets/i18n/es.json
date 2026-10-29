@@ -13023,7 +13023,7 @@
       "regular": "Regular",
       "noZones": "Sin zonas todavía",
       "earned": "Obtenida",
-      "locked": "Los criterios los completa el sistema con lo que escribiste en cada uno. Cómo se le mandan los datos a la IA y cómo responde lo agrega el sistema solo y no se muestra.",
+      "locked": "Bloqueada",
       "badge": "Insignia",
       "open": "Ver detalle de {{ name }}",
       "coins": "Monedas",

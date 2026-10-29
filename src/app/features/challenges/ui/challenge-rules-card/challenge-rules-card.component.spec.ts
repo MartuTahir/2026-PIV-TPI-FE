@@ -53,6 +53,18 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
+  it('shows a server refusal beside the item switch and clears it when the input clears', () => {
+    const message = 'El servidor rechazó los efectos permitidos.';
+    fixture.componentRef.setInput('validationErrors', { itemsAllowed: message });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#itemsSwitch')?.textContent).toContain(message);
+
+    fixture.componentRef.setInput('validationErrors', {});
+    fixture.detectChanges();
+    expect(root.querySelector('#itemsSwitch')?.textContent).not.toContain(message);
+  });
+
   it('preserves hidden settings while editing a visible field', () => {
     fixture.componentRef.setInput(
       'settings',
