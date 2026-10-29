@@ -3662,17 +3662,23 @@ describe('ThreadPageComponent', () => {
       expect(cohortChallenges.list).not.toHaveBeenCalled();
     });
 
-    it('does not overwrite the title when a previous thread response arrives late', async () => {
+    it('does not overwrite the title when a previous cohort response arrives late', () => {
       const pendingOld = new Subject<{ challengeId: string; title: string | null }[]>();
       cohortChallenges.list.mockReturnValue(pendingOld);
 
-      await open({ ...resolution, id: 'post-1', challengeId: 'ch-1' });
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-1', cohortId: 'c-100', challengeId: 'ch-1' }),
+      );
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
 
       cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-2', title: 'Árboles: AVL' }]));
       communityService.getPostThread.mockReturnValue(
-        of({ ...resolution, id: 'post-2', challengeId: 'ch-2' }),
+        of({ ...resolution, id: 'post-2', cohortId: 'c-200', challengeId: 'ch-2' }),
       );
       component.loadThread('post-2');
+      fixture.detectChanges();
       fixture.detectChanges();
 
       expect(block()?.title()).toBe('Árboles: AVL');
@@ -3680,8 +3686,31 @@ describe('ThreadPageComponent', () => {
       pendingOld.next([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]);
       pendingOld.complete();
       fixture.detectChanges();
+      fixture.detectChanges();
 
       expect(block()?.title()).toBe('Árboles: AVL');
+    });
+
+    it('does not list the challenges again when moving between threads of one cohort', async () => {
+      cohortChallenges.list.mockReturnValue(
+        of([
+          { challengeId: 'ch-1', title: 'Grafos: BFS' },
+          { challengeId: 'ch-2', title: 'Árboles: AVL' },
+        ]),
+      );
+      await open({ ...resolution, id: 'post-1', challengeId: 'ch-1' });
+      expect(block()?.title()).toBe('Grafos: BFS');
+      const listedOnOpen = cohortChallenges.list.mock.calls.length;
+
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+      expect(cohortChallenges.list).toHaveBeenCalledTimes(listedOnOpen);
     });
 
     it('does not reset the title to null when reloading for the same challengeId', async () => {
