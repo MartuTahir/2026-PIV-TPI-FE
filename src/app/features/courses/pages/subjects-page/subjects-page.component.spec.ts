@@ -485,10 +485,8 @@ describe('SubjectsPageComponent', () => {
       });
     });
 
-    it('explains that open courses block it and keeps the subject active', () => {
-      courseBases.deactivate.mockReturnValue(
-        throwError(() => conflict('COURSE_BASE_HAS_OPEN_COHORTS')),
-      );
+    it('explains that any course, even archived, blocks it and keeps the subject active', () => {
+      courseBases.deactivate.mockReturnValue(throwError(() => conflict('COURSE_BASE_HAS_COHORTS')));
 
       component.confirmDeactivate();
       fixture.detectChanges();
@@ -499,9 +497,15 @@ describe('SubjectsPageComponent', () => {
         tone: 'danger',
         title: 'No se pudo dar de baja la materia',
         message:
-          'Todavía hay cursos en borrador o activos de esta materia. Archivalos o dalos de baja antes de dar de baja la materia.',
+          'Esta materia tiene cursos, incluso archivados, y no se puede dar de baja. Solo se puede dar de baja una materia sin cursos.',
       });
-      expect(page().querySelector('generic-callout')?.textContent).toContain('Archivalos');
+      expect(page().querySelector('generic-callout')?.textContent).toContain('incluso archivados');
+    });
+
+    it('warns before confirming that archived courses also block it', () => {
+      expect(document.body.textContent).toContain(
+        'Solo se puede dar de baja una materia que no tenga cursos, ni siquiera archivados.',
+      );
     });
 
     it('keeps the confirmation while the request is in flight and can be cancelled afterwards', () => {

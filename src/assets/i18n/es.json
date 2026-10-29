@@ -425,7 +425,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este archivo del repositorio privado no está disponible. Pedile a tu docente que actualice el repositorio.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguna de las carpetas o archivos elegidos no es una ruta válida del repositorio. Volvé a leer el repositorio y elegí de nuevo.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "Lo que elegiste no deja ningún archivo para publicar. Elegí al menos uno.",
-      "COURSE_BASE_HAS_OPEN_COHORTS": "Todavía hay cursos en borrador o activos de esta materia. Archivalos o dalos de baja antes de dar de baja la materia."
+      "COURSE_BASE_HAS_COHORTS": "Esta materia tiene cursos, incluso archivados, y no se puede dar de baja. Solo se puede dar de baja una materia sin cursos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -18477,7 +18477,7 @@
       },
       "deactivate": {
         "title": "¿Dar de baja esta materia?",
-        "message": "«{{ name }}» dejará de ofrecerse al crear un curso. Los cursos archivados de esta materia se siguen pudiendo consultar, y la podés reactivar cuando quieras.",
+        "message": "«{{ name }}» dejará de ofrecerse al crear un curso. Solo se puede dar de baja una materia que no tenga cursos, ni siquiera archivados. La podés reactivar cuando quieras.",
         "confirm": "Dar de baja",
         "confirming": "Dando de baja...",
         "cancel": "Cancelar"

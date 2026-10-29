@@ -45,7 +45,7 @@ export class CourseBasesService {
 
   /**
    * Deactivates a subject — PATCH /course-base/{id}/deactivate. The backend refuses it (409
-   * `COURSE_BASE_HAS_OPEN_COHORTS`) while a draft or active course still uses it.
+   * `COURSE_BASE_HAS_COHORTS`) while it has any course, archived ones included.
    * @param id subject to deactivate
    */
   deactivate(id: string): Observable<void> {

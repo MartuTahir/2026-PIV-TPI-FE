@@ -425,7 +425,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
-      "COURSE_BASE_HAS_OPEN_COHORTS": "This subject still has draft or active courses. Archive or remove them before deactivating the subject."
+      "COURSE_BASE_HAS_COHORTS": "This subject has courses, archived ones included, so it cannot be deactivated. Only a subject without courses can be deactivated."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -18477,7 +18477,7 @@
       },
       "deactivate": {
         "title": "Deactivate this subject?",
-        "message": "“{{ name }}” will no longer be offered when creating a course. Its archived courses can still be read, and you can reactivate it at any time.",
+        "message": "“{{ name }}” will no longer be offered when creating a course. Only a subject without any course, archived ones included, can be deactivated. You can reactivate it at any time.",
         "confirm": "Deactivate",
         "confirming": "Deactivating...",
         "cancel": "Cancel"
