@@ -870,7 +870,27 @@ describe('CommunityService', () => {
       expect(request?.params.get('tab')).toBe('featured');
       expect(request?.params.get('size')).toBe('3');
       expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.params.has('author_scope')).toBe(false);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only posts written by students when the preview asks for that author scope', () => {
+      const query = signal<
+        | {
+            cohortId: string;
+            tab: 'unanswered';
+            size: number;
+            authorScope?: 'students';
+          }
+        | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      query.set({ cohortId: mockCohortId, tab: 'unanswered', size: 3, authorScope: 'students' });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('unanswered');
+      expect(request?.params.get('author_scope')).toBe('students');
     });
   });
 
