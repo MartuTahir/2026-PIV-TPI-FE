@@ -254,32 +254,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         );
       }
 
-      .shell:has([data-editor-viewport]) {
-        height: 100dvh;
-        min-height: 0;
-        overflow: hidden;
-      }
-
-      .shell:has([data-editor-viewport]) .shell-col {
-        height: 100%;
-        min-height: 0;
-        overflow: hidden;
-      }
-
-      @media (width <= 70rem), (height <= 44rem) {
-        .shell:has([data-editor-viewport]) {
-          height: auto;
-          min-height: 100dvh;
-          overflow: visible;
-        }
-
-        .shell:has([data-editor-viewport]) .shell-col {
-          height: auto;
-          min-height: 100dvh;
-          overflow: visible;
-        }
-      }
-
       .content:focus {
         outline: none;
       }

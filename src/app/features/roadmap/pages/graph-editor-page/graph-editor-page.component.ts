@@ -534,8 +534,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly graphCanvas = viewChild(LearningMapCanvasComponent);
 
   /**
-   * Height from the workspace's top to the bottom of the window, so the page never scrolls.
-   * `null` on narrow screens, where the inspector stacks under the map and the page scrolls.
+   * Height below the tools with room to use the map; the page may scroll on shorter screens.
+   * `null` on narrow screens, where the panels use overlays.
    */
   readonly workspaceHeight = signal<number | null>(null);
 
@@ -652,7 +652,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /**
    * Recomputes `workspaceHeight` on window resize (host listener) and after renders that may move
-   * the workspace, accounting for the shell padding and a small bottom gap.
+   * the workspace, accounting for the shell padding and retaining a usable minimum height.
    */
   measureWorkspace(): void {
     const mobile = !!window.matchMedia?.('(max-width: 767px)').matches;
@@ -667,11 +667,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.workspaceHeight.set(null);
       return;
     }
-    const top = element.getBoundingClientRect().top;
+    const top = element.getBoundingClientRect().top + window.scrollY;
     const main = element.closest('main');
     const bottomPadding = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
     this.workspaceHeight.set(
-      Math.max(0, Math.floor(window.innerHeight - top - bottomPadding - 12)),
+      Math.max(560, Math.floor(window.innerHeight - top - bottomPadding - 12)),
     );
   }
 
