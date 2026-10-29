@@ -476,6 +476,7 @@
       "practical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "theoretical-content-not-ready": "O conteúdo do desafio ainda não está confirmado.",
       "refactoring-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
+      "refactoring-metrics-unavailable": "A solução não pôde ser analisada, então não foi avaliada como zero. Avise o professor para revisar a entrega.",
       "bug-fix-baseline-not-ready": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
       "terms-pending": "Você deve aceitar os termos e condições atuais antes de continuar.",
       "resource-not-found": "Não encontramos o que você procurava.",
@@ -1343,7 +1344,8 @@
         "atLeast": "Para aprovar: {{ value }} ou mais"
       },
       "gateFlag": "{{ name }} abaixo do mínimo",
-      "barTotal": "Total {{ value }} de 100"
+      "barTotal": "Total {{ value }} de 100",
+      "reward": "Recompensa"
     }
   },
   "challengeForm": {
@@ -16475,6 +16477,7 @@
       "hud": {
         "title": "Personalização",
         "liveView": "Cais 3D · Visão ao vivo",
+        "customColor": "Escolher uma cor personalizada",
         "ready": "Pronto",
         "readyAria": "Salvar alterações e voltar ao cais",
         "closeAria": "Fechar o editor e voltar ao cais",
@@ -19786,7 +19789,7 @@
     "myClasses": "← Meus cursos",
     "backToWorlds": "◀ Mundos",
     "progressTitle": "Nós visitados: {{ visited }} de {{ total }} · Leituras obrigatórias: {{ reading }}",
-    "settings": "⚙️ Configurações",
+    "settings": "Opções",
     "settingsAvatar": "Personagem: {{ name }}",
     "controlsHelp": "Controles do mundo",
     "worlds": "Mundos",
@@ -19820,7 +19823,6 @@
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "readSummary": "Você leu {{ read }} de {{ available }}. Toque em um para ir até ele no mapa.",
     "noNodes": "Esta unidade ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",
@@ -23281,6 +23283,7 @@
       "status": {
         "NOT_RUN": "Não executado",
         "UNAVAILABLE": "Estado não disponível",
+        "FORBIDDEN": "Sem permissão",
         "PENDING": "Em execução",
         "PENDING_DELAYED": "Em execução (atrasado)",
         "STALE": "Desatualizado",
@@ -23337,7 +23340,7 @@
       "previewLimits": {
         "files": "O rascunho deve ter entre 1 e 100 arquivos (sem contar os testes) para testá-lo.",
         "size": "O código do rascunho excede os 512 KB que o teste admite.",
-        "java": "O rascunho precisa de pelo menos um arquivo .java para testá-lo."
+        "source": "O rascunho precisa de pelo menos um arquivo de código da linguagem do desafio para testá-lo."
       },
       "missingTitle": "Faltam arquivos obrigatórios",
       "missingBody": "O desafio ainda não está completo. Adicione ou corrija estes arquivos antes de salvar:",
@@ -23743,6 +23746,7 @@
     "retry": "Tentar novamente",
     "errorForbidden": "Só o professor responsável pelo curso pode alterar o personagem-guia.",
     "previewAria": "Pré-visualização de {{ name }}",
+    "rotateHint": "Arraste para girar o personagem. Você também pode usar as setas esquerda e direita.",
     "noPreview": "Seu navegador não pode exibir a visualização 3D."
   },
   "codeLines": {
@@ -26308,6 +26312,8 @@
       "selectLabel": "Fórum"
     },
     "thread": {
+      "resolutionOfLabel": "Resolução de:",
+      "resolutionUntitled": "Desafio sem título",
       "answersCount": "Respostas ({{ count }})",
       "viewsCount": "{{ count }} visualizações",
       "answersTitle": "Respostas",
@@ -26505,9 +26511,6 @@
       "typeLabel": "Tipo de postagem",
       "typeQuestion": "Pergunta",
       "typeResolution": "Resolução do desafio",
-      "challengeLabel": "Desafio",
-      "challengePlaceholder": "Insira o ID do desafio (por exemplo, 123e4567-e89b-12d3-a456-426614174000)",
-      "challengeHint": "Identificador único do desafio a ser resolvido.",
       "forumLabel": "Fórum de destino",
       "forumPlaceholder": "Selecione um fórum",
       "titleInputLabel": "Título",
@@ -26521,8 +26524,6 @@
       "previewEmpty": "Não há conteúdo para visualizar.",
       "challengeSelectLabel": "Selecionar desafio",
       "challengeSelectPlaceholder": "Escolha o desafio correspondente",
-      "challengeManualToggle": "Inserir ID manualmente",
-      "challengeListToggle": "Escolher entre meus desafios",
       "tagsLabel": "Etiquetas",
       "tagsPlaceholder": "java, spring, algoritmos",
       "tagsHint": "Entre 1 e 5, separados por vírgula.",
@@ -26536,8 +26537,11 @@
       "successToastTitle": "Postagem criada",
       "successQuestionBody": "Sua pergunta foi publicada com sucesso.",
       "successResolutionBody": "Sua resolução foi publicada com sucesso.",
-      "challengesLoading": "Carregando desafios concluídos…",
-      "challengesFailure": "Não foi possível carregar os desafios. Você pode tentar novamente ou inserir o ID do desafio.",
+      "challengesLoading": "Carregando desafios…",
+      "challengesFailure": "Não foi possível carregar os desafios. Tente novamente em instantes.",
+      "challengeUntitled": "Desafio sem título",
+      "challengesEmptyTitle": "Ainda não há desafios para escolher",
+      "challengesEmptyDescription": "Para publicar uma resolução, um estudante precisa ter concluído antes o desafio desta coorte.",
       "titleCount": "{{ count }} / {{ max }} caracteres",
       "removeTag": "Remover etiqueta {{ tag }}",
       "maxTagsReached": "Limite de 5 tags atingido",
@@ -29010,6 +29014,87 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    }
+  },
+  "worldSettings": {
+    "title": "Opções",
+    "subtitle": "Personalize sua experiência",
+    "sections": "Seções de configurações",
+    "sound": "Som",
+    "camera": "Câmeras",
+    "effects": "Efeitos",
+    "soundHint": "Ajuste o volume do mundo ao seu gosto.",
+    "music": "Música",
+    "musicHint": "A trilha sonora de cada cenário",
+    "soundEffects": "Efeitos sonoros",
+    "soundEffectsHint": "Passos, botões, recompensas e sons do jogo",
+    "cameraHint": "Escolha como explorar o mundo.",
+    "effectsHint": "Personalize os efeitos visuais do cenário.",
+    "visualEffects": "Efeitos visuais",
+    "visualEffectsHint": "Partículas, luzes e animações ambientais. Não altera o som.",
+    "instant": "As alterações são aplicadas imediatamente",
+    "overviewCameraHint": "A câmera do arquipélago é fixa. Esta preferência se aplica dentro das etapas.",
+    "overviewEffectsHint": "Esta preferência de efeitos visuais se aplica dentro das etapas."
+  },
+  "nodeMenu": {
+    "toggle": "Nós · {{ count }}",
+    "go": "Ir ao nó",
+    "goNamed": "Ir para {{ name }}",
+    "details": "Mais detalhes",
+    "detailsNamed": "Mais detalhes de {{ name }}",
+    "goPrerequisite": "Ir ao pré-requisito"
+  },
+  "worldMenu": {
+    "sections": "Seções do menu",
+    "title": "Menu",
+    "wellbeing": "Bem-estar",
+    "ranking": "Ranking",
+    "profile": "Perfil",
+    "inventory": "Inventário",
+    "equipment": "Equipamento",
+    "loading": "Carregando…",
+    "noCourse": "Nenhum curso selecionado.",
+    "loadError": "Não foi possível carregar esta seção.",
+    "retry": "Tentar novamente",
+    "noWellbeing": "Ainda não há dados suficientes de bem-estar.",
+    "noRanking": "Ainda não há posições disponíveis.",
+    "you": "Você",
+    "points": "pontos",
+    "xp": "XP",
+    "coins": "Moedas",
+    "lives": "Vidas",
+    "balanceUnavailable": "Moedas e vidas indisponíveis.",
+    "character": "Personagem",
+    "cape": "Capa",
+    "helmet": "Capacete",
+    "saveAvatar": "Salvar",
+    "avatarApplied": "Avatar atualizado.",
+    "avatarLocalOnly": "O avatar está salvo neste dispositivo. Tentaremos sincronizá-lo novamente.",
+    "characters": {
+      "Knight": "Cavaleiro",
+      "Barbarian": "Bárbaro",
+      "Mage": "Mago",
+      "Ranger": "Explorador",
+      "Rogue": "Ladino",
+      "Skeleton_Warrior": "Guerreiro esqueleto",
+      "Skeleton_Mage": "Mago esqueleto",
+      "Skeleton_Rogue": "Ladino esqueleto",
+      "Skeleton_Minion": "Esqueleto",
+      "Mannequin": "Manequim"
+    },
+    "experience": "Experiência",
+    "level": "Nível {{ level }}",
+    "levelProgressAria": "Progresso do nível {{ level }}",
+    "noPet": "Nenhum mascote equipado.",
+    "petPreview": "Prévia 3D do seu mascote equipado",
+    "wellbeingTabs": {
+      "score": "Pontuação geral",
+      "evolution": "Evolução",
+      "pillars": "Pilares",
+      "improvement": "Melhoria",
+      "previous": "Recomendação anterior",
+      "next": "Próxima recomendação",
+      "page": "Recomendação {{page}}"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { LANGUAGE_REGISTRY } from './language-registry';
+import { LANGUAGE_REGISTRY, type LanguageDescriptor } from './language-registry';
 /**
  * Domain models for the practical-challenge attempt workspace (G05).
  *
@@ -307,14 +307,35 @@ const JAVA_ONLY_TYPES: readonly ChallengeType[] = [
   ChallengeType.ArchitectureAndMicroservicesModeling,
 ];
 
+/** Every challenge type the domain knows, used to validate the catalog capability. */
+const ALL_CHALLENGE_TYPES = Object.values(ChallengeType) as readonly string[];
+
+/** Challenge types the server reports for a language, or undefined on an older catalog. */
+const catalogTypes = (descriptor?: LanguageDescriptor): readonly ChallengeType[] | undefined =>
+  descriptor?.challengeTypes === undefined
+    ? undefined
+    : descriptor.challengeTypes.filter((type): type is ChallengeType =>
+        ALL_CHALLENGE_TYPES.includes(type),
+      );
+
 /**
  * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
  * SQL alone); bug fixing, refactoring and architecture modeling are Java only; the other languages
- * author algorithms.
+ * author algorithms. A server-driven catalog wins over the static rules.
  * @param language language code chosen in the form
+ * @param descriptor language capability from the catalog, when it was read
  * @returns the types the form offers for it
  */
-export const creatableTypesFor = (language: string): readonly ChallengeType[] => {
+export const creatableTypesFor = (
+  language: string,
+  descriptor?: LanguageDescriptor,
+): readonly ChallengeType[] => {
+  const fromCatalog = catalogTypes(descriptor);
+  if (fromCatalog !== undefined) {
+    return fromCatalog.filter(
+      type => type === ChallengeType.SqlQuery || CREATABLE_WORKSPACE_TYPES.includes(type),
+    );
+  }
   if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
   return CREATABLE_WORKSPACE_TYPES.filter(
     type => language === String(ProgrammingLanguage.Java) || !JAVA_ONLY_TYPES.includes(type),
@@ -351,14 +372,19 @@ export const isSupportedModality = (value: string | null | undefined): value is 
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
 
 /**
- * Practical types a professor can create in a language: the ones of {@link creatableTypesFor},
- * then bug hunting and code completion, which are solved in the browser, never run, and so offered
- * in every language, SQL included.
+ * Practical types a professor can create in a language: the ones of {@link creatableTypesFor}
+ * (the server-driven catalog when it was read, the static rules otherwise), then bug hunting and
+ * code completion, which are solved in the browser, never run, and so offered in every language,
+ * SQL included.
  * @param language programming language picked for the challenge
+ * @param descriptor language capability from the catalog, when it was read
  * @returns the creatable types, algorithms (or the SQL query) first
  */
-export const creatablePracticalTypes = (language: string): readonly ChallengeType[] => [
-  ...creatableTypesFor(language),
+export const creatablePracticalTypes = (
+  language: string,
+  descriptor?: LanguageDescriptor,
+): readonly ChallengeType[] => [
+  ...creatableTypesFor(language, descriptor),
   ChallengeType.BugHunting,
   ChallengeType.CodeCompletion,
 ];
@@ -367,14 +393,16 @@ export const creatablePracticalTypes = (language: string): readonly ChallengeTyp
  * Indicates whether a practical type can be created in a language.
  * @param type practical type picked for the challenge
  * @param language programming language picked for the challenge
+ * @param descriptor language capability from the catalog, when it was read
  * @returns whether the pair can be created
  */
 export const isCreatablePracticalType = (
   type: string | null | undefined,
   language: string,
+  descriptor?: LanguageDescriptor,
 ): type is ChallengeType =>
   typeof type === 'string' &&
-  (creatablePracticalTypes(language) as readonly string[]).includes(type);
+  (creatablePracticalTypes(language, descriptor) as readonly string[]).includes(type);
 
 /**
  * End-user labels for every supported programming language.

@@ -88,6 +88,23 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(elementOf(fixture).querySelector('#frontendKind')).not.toBeNull();
   });
 
+  it('forces the single-project frontend for refactoring', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.programmingLanguage.set('JAVA');
+    component.frontendKind.set('angular');
+    fixture.detectChanges();
+
+    component.onPracticalTypeChange('REFACTORING');
+    fixture.detectChanges();
+
+    expect(component.frontendKinds()).toEqual(['none']);
+    expect(component.offersFrontendChoices()).toBe(false);
+    expect(component.frontendKind()).toBe('none');
+  });
+
   it('clears an unavailable frontend when the language changes', () => {
     const catalog = TestBed.inject(LanguageCatalogService);
     (

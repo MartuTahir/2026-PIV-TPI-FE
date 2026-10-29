@@ -529,6 +529,7 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.Refactoring,
       DESTINATION_COHORT_ID,
+      'JAVA',
     );
   });
 
@@ -1744,6 +1745,45 @@ describe('ChallengeCreatePageComponent', () => {
       courseCohortId: DESTINATION_COHORT_ID,
       language: 'JAVASCRIPT',
     });
+  });
+
+  it('offers JavaScript refactoring when the catalog reports it', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'JAVASCRIPT',
+        name: 'JavaScript',
+        extensions: ['js'],
+        defaultFile: 'src/index.js',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+        challengeTypes: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING'],
+      },
+    ]);
+    component.programmingLanguage.set('JAVASCRIPT');
+    component.frontendKind.set('angular');
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    fixture.detectChanges();
+    fillRequired();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toContain(
+      PracticalChallengeType.Refactoring,
+    );
+    expect(component.frontendKind()).toBe('none');
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      PracticalChallengeType.Refactoring,
+      DESTINATION_COHORT_ID,
+      'JAVASCRIPT',
+    ]);
   });
 
   it('sends the selected Java frontend to practical repository provisioning', () => {

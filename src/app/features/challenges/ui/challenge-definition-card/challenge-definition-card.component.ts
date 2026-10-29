@@ -20,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import { ChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -62,11 +63,17 @@ export class ChallengeDefinitionCardComponent {
   readonly typeError = input('');
   readonly difficultyError = input('');
 
-  readonly frontendKinds = computed(
-    () =>
-      this.languageCatalog.descriptor(this.programmingLanguage())?.availableFrontendKinds ?? [
-        'none',
-      ],
+  /** Refactoring is a single-project challenge: the frontend selector does not apply. */
+  readonly isRefactoring = computed(
+    () => this.practicalType() === String(ChallengeType.Refactoring),
+  );
+
+  readonly frontendKinds = computed(() =>
+    this.isRefactoring()
+      ? ['none']
+      : (this.languageCatalog.descriptor(this.programmingLanguage())?.availableFrontendKinds ?? [
+          'none',
+        ]),
   );
 
   readonly offersFrontendChoices = computed(() =>
@@ -167,5 +174,12 @@ export class ChallengeDefinitionCardComponent {
     if (this.disabled() || this.readOnly()) return;
     this.programmingLanguage.set(language);
     if (!this.frontendKinds().includes(this.frontendKind())) this.frontendKind.set('none');
+  }
+
+  /** The parent controls the type through the model; keep the frontend reset here too. */
+  onPracticalTypeChange(practicalType: string): void {
+    if (this.disabled() || this.readOnly()) return;
+    this.practicalType.set(practicalType);
+    if (this.isRefactoring()) this.frontendKind.set('none');
   }
 }

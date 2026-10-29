@@ -15,6 +15,7 @@ import {
   ProgrammingLanguage,
   isSupportedModality,
 } from './practical-challenges.models';
+import { JAVA_LANGUAGE } from './language-registry';
 
 describe('Practical challenge models', () => {
   it('offers bug fixing, refactoring and architecture modeling only for Java in every creation flow', () => {
@@ -26,6 +27,28 @@ describe('Practical challenge models', () => {
     expect(creatableTypesFor('JAVA')).toContain(ChallengeType.Refactoring);
     expect(creatableTypesFor('PYTHON')).not.toContain(ChallengeType.Refactoring);
   });
+  it('offers the types the server reports for a language over the static rules', () => {
+    const descriptor = {
+      ...JAVA_LANGUAGE,
+      code: 'JAVASCRIPT',
+      name: 'JavaScript',
+      challengeTypes: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING'],
+    };
+    expect(creatableTypesFor('JAVASCRIPT', descriptor)).toEqual([
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      ChallengeType.Refactoring,
+    ]);
+    expect(creatablePracticalTypes('JAVASCRIPT', descriptor)).toEqual([
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      ChallengeType.Refactoring,
+      ChallengeType.BugHunting,
+      ChallengeType.CodeCompletion,
+    ]);
+    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVASCRIPT', descriptor)).toBe(
+      true,
+    );
+  });
+
   it('offers the SQL query to SQL alone, and nothing else to SQL', () => {
     expect(creatableTypesFor('SQL')).toEqual([ChallengeType.SqlQuery]);
     for (const language of ['JAVA', 'JAVASCRIPT']) {
