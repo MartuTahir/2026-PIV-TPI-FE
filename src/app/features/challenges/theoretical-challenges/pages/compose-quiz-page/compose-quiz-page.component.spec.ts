@@ -706,6 +706,19 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.problem()?.position).toBe(1);
     });
 
+    it('lets the quiz be saved when the points pass the total by less than the tolerance', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '50,01');
+      page.setSelectionPoints('bank-20', '50,00');
+      fixture.detectChanges();
+
+      expect(page.totalLabel()).toBe('100,01');
+      expect(page.problem()).toBeNull();
+      expect(page.canSave()).toBe(true);
+    });
+
     it('tells the footer why the quiz cannot be saved and where to look', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -1105,12 +1118,16 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('marks a question with a long statement as classic only and a short one as not (D-D, 6.3)', async () => {
+    it('marks only a question with a code block as classic only, not a long one (D-D, 6.3)', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem({ ...secondQuestion, statement: 'x'.repeat(400) });
+      page.addItem({
+        ...thirdQuestion,
+        statement: '¿Qué imprime?\n```java\nx();\n```',
+      });
 
-      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, true]);
+      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, false, true]);
     });
 
     it('creates no version when a bank question is opened but not changed', async () => {

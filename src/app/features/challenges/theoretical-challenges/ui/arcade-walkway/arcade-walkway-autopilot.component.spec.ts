@@ -4,7 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { StudentQuestion } from '../../data-access/student-attempt.models';
-import { ArcadeWalkwayComponent, START_X, TALK_RANGE } from './arcade-walkway.component';
+import { ArcadeWalkwayComponent, SPEED, START_X, TALK_RANGE } from './arcade-walkway.component';
 import { SceneArt, sceneArt } from './arcade-scenes';
 import { isChosen } from './walkway-stations';
 import { levelAt } from './walkway-terrain';
@@ -19,8 +19,7 @@ const FLAT_SCENE: SceneArt = {
   sign: { ...sceneArt('MEADOW').sign, art: undefined },
 };
 
-/** The longest the first walk and the others last, in seconds, as the component limits them. */
-const FIRST_LEG_SECONDS = 1.5;
+/** The longest a walk lasts, in seconds, as the component limits it: the first one is no different. */
 const LEG_SECONDS = 4;
 const FRAME_MS = 50;
 
@@ -99,14 +98,18 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     vi.unstubAllGlobals();
   });
 
-  it('walks to the first character by itself and opens its dialog, in no more than the first-walk limit', () => {
+  it('walks to the first character at the pace of the other walks, not faster', () => {
     render();
+    const distance = walkway.npcX(0) - TALK_RANGE / 2 - START_X;
 
     const seconds = runUntil(() => walkway.openIndex() === 0);
 
     expect(walkway.openIndex()).toBe(0);
-    expect(seconds).toBeLessThanOrEqual(FIRST_LEG_SECONDS + 0.2);
     expect(walkway.playerX()).toBe(walkway.npcX(0) - TALK_RANGE / 2);
+    expect(seconds).toBeLessThanOrEqual(LEG_SECONDS + 0.2);
+    // The first walk used to be squeezed into 1,5 s: a far character made the player race.
+    const pace = Math.max(SPEED, distance / LEG_SECONDS);
+    expect(distance / seconds).toBeLessThanOrEqual(pace * 1.1);
   });
 
   it('goes on to the next character, within the walk limit, when the dialog is closed', () => {
@@ -177,6 +180,63 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
 
       runUntil(() => walkway.openIndex() === 1);
       expect(walkway.openIndex()).toBe(1);
+    });
+
+    it('keeps the chest closed while the option changes in the dialog and opens it when the player arrives', () => {
+      render();
+      runUntil(() => walkway.openIndex() === 0);
+      const answered = { value: true };
+      const chest = (walkway.stations()[0]?.spots ?? []).findIndex(
+        spot => spot.kind === 'door' && isChosen(spot, answered),
+      );
+      const door = walkway.stations()[0]?.spots[chest];
+      const open = (): boolean => door?.kind === 'door' && walkway.chestOpen(0, chest, door);
+
+      (walkway as unknown as { answerFromDialog(i: number, r: unknown): void }).answerFromDialog(
+        0,
+        answered,
+      );
+      fixture.componentRef.setInput('answers', { 1: answered });
+      fixture.detectChanges();
+      expect(chest).toBeGreaterThanOrEqual(0);
+      expect(open()).toBe(false);
+
+      walkway.closeDialog();
+      expect(open()).toBe(false);
+      runUntil(() => walkway.playerX() === walkway.spotX(0, chest));
+
+      expect(open()).toBe(true);
+    });
+
+    it('walks to the farthest chest at the pace of the other walks, not squeezed into a short time', () => {
+      const four: StudentQuestion[] = [
+        {
+          itemVersionId: 1,
+          statement: 'Pregunta 1',
+          type: 'MULTIPLE_CHOICE',
+          points: 0,
+          payload: { options: ['a', 'b', 'c', 'd'] },
+        },
+      ];
+      render('FREE', {}, four);
+      const doors = (walkway.stations()[0]?.spots ?? []).flatMap((spot, k) =>
+        spot.kind === 'door' ? [{ spot, k }] : [],
+      );
+      const last = doors[doors.length - 1];
+      const chestX = walkway.spotX(0, last.k);
+      runUntil(() => walkway.openIndex() === 0);
+      // The student picked the D in the dialog.
+      fixture.componentRef.setInput('answers', { 1: last.spot.response });
+      fixture.detectChanges();
+      const distance = Math.abs(chestX - walkway.playerX());
+
+      walkway.closeDialog();
+      const seconds = runUntil(() => walkway.playerX() === chestX);
+
+      expect(doors.length).toBe(4);
+      // The walk to the chest used to be squeezed into 1,2 s: a far chest made the player race.
+      expect(distance).toBeGreaterThan(SPEED * 1.2);
+      expect(distance / seconds).toBeLessThanOrEqual(Math.max(SPEED, distance / LEG_SECONDS) * 1.1);
     });
 
     it('goes straight on when the question has no answer to show', () => {

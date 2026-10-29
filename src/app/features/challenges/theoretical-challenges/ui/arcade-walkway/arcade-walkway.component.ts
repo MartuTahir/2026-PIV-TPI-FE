@@ -189,21 +189,27 @@ export const SPEED = 420;
 export const SPEED_STEPS = [1, 1.25, 1.5, 1.75, 2] as const;
 
 /**
- * Longest an automatic walk takes, in seconds, whatever the distance: the first one after
- * entering is quick, and the rest are trimmed so a long walkway never makes the student wait.
- * A walk keeps the speed of `SPEED` when it is already shorter than this.
+ * Longest an automatic walk takes, in seconds, whatever the distance, so a long walkway never makes
+ * the student wait. A walk keeps the speed of `SPEED` when it is already shorter than this. The
+ * walk after entering has no limit of its own: a quicker first leg made the player race to the
+ * first character and then slow down, so every leg follows the same rule.
  */
-const AUTO_FIRST_LEG_SECONDS = 1.5;
 const AUTO_LEG_SECONDS = 4;
 
 /** How many frames without moving the automatic walk waits before it places the player at its end. */
 const AUTO_STALL_FRAMES = 20;
 
 /**
- * The walk to the door the student chose, or across the bridge they filled: short, because it only
- * shows the answer, and a short stop on each one so the choice can be seen.
+ * The walk through the exit door when the attempt is delivered: short, because the player already
+ * stands at the door.
  */
-const ANSWER_LEG_SECONDS = 1.2;
+const EXIT_LEG_SECONDS = 1.2;
+
+/**
+ * The stop on each chest or bridge the student answered, so the choice can be seen. The walk to it
+ * has no limit of its own: it keeps the speed the student picked, like every other walk, and a
+ * far chest (the D) takes longer instead of being run to.
+ */
 const ANSWER_PAUSE_MS = 500;
 
 /**
@@ -1386,6 +1392,79 @@ export class ArcadeWalkwayComponent {
     return isChosen(door, response);
   }
 
+  /**
+   * The chests (`<question>:<spot>`) whose answer was set in the question dialog and that the player
+   * has not opened yet: they stay closed until the character walks to them, so changing the option
+   * in the dialog does not open anything by itself.
+   */
+  private readonly unopenedChests = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Whether a chest shows open in the scene: it is the one the saved answer went through, and the
+   * character already opened it (or the attempt is over). An answer given by walking to the chest
+   * opens it at once, because the player is standing there.
+   * @param index the question, from 0
+   * @param spotIndex the chest's spot in its station
+   * @param door the chest
+   * @returns true when the chest is open
+   */
+  chestOpen(index: number, spotIndex: number, door: DoorSpot): boolean {
+    return (
+      isChosen(door, this.answers()[this.questions()[index].itemVersionId]) &&
+      (this.submitted() || !this.unopenedChests().has(`${index}:${spotIndex}`))
+    );
+  }
+
+  /**
+   * Saves the answer given in the question dialog and leaves the chests of that question closed:
+   * the character opens them when the dialog closes.
+   * @param index the question, from 0
+   * @param response the answer of the dialog
+   */
+  protected answerFromDialog(index: number, response: unknown): void {
+    this.setChestsUnopened(index, true);
+    this.emitAnswer(index, response);
+  }
+
+  /**
+   * Marks every chest of a question as waiting to be opened, or as opened.
+   * @param index the question, from 0
+   * @param unopened true to leave them closed, false to let them show their answer
+   */
+  private setChestsUnopened(index: number, unopened: boolean): void {
+    const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
+      spot.kind === 'door' ? [`${index}:${k}`] : [],
+    );
+    if (keys.length === 0) {
+      return;
+    }
+    this.unopenedChests.update(current => {
+      const next = new Set(current);
+      keys.forEach(key => (unopened ? next.add(key) : next.delete(key)));
+      return next;
+    });
+  }
+
+  /**
+   * Lets the chests of a question that stand at a point show their answer: the character just
+   * arrived there.
+   * @param index the question, from 0
+   * @param x where the player stopped, in world pixels
+   */
+  private openChestsAt(index: number, x: number): void {
+    const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
+      spot.kind === 'door' && this.spotX(index, k) === x ? [`${index}:${k}`] : [],
+    );
+    if (keys.length === 0) {
+      return;
+    }
+    this.unopenedChests.update(current => {
+      const next = new Set(current);
+      keys.forEach(key => next.delete(key));
+      return next;
+    });
+  }
+
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
   readonly blankOf = blankOf;
 
@@ -2255,7 +2334,7 @@ export class ArcadeWalkwayComponent {
           this.entering.set(true);
           this.enactTimer = setTimeout(() => this.closing.set(false), DOOR_FADE_MS);
         },
-        ANSWER_LEG_SECONDS,
+        EXIT_LEG_SECONDS,
       );
       return;
     }
@@ -2844,9 +2923,6 @@ export class ArcadeWalkwayComponent {
 
   private enactTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Whether the walk now running is the first one after entering, which is the quick one. */
-  private firstLeg = true;
-
   /**
    * Walks to the next character still to talk to, or to the door. The start, the dialogs and the
    * exit confirmation call it to keep the player going by itself.
@@ -2884,10 +2960,7 @@ export class ArcadeWalkwayComponent {
    */
   private autoWalkTo(x: number, arrive: () => void, seconds?: number): void {
     this.stopAutoWalk();
-    const limit = seconds ?? (this.firstLeg ? AUTO_FIRST_LEG_SECONDS : AUTO_LEG_SECONDS);
-    if (seconds === undefined) {
-      this.firstLeg = false;
-    }
+    const limit = seconds ?? AUTO_LEG_SECONDS;
     const distance = Math.abs(x - this.playerX());
     if (
       distance < 1 ||
@@ -3010,16 +3083,14 @@ export class ArcadeWalkwayComponent {
     const stops = this.answerStops(index);
     const visit = (k: number): void => {
       if (k >= stops.length) {
+        this.setChestsUnopened(index, false);
         then();
         return;
       }
-      this.autoWalkTo(
-        stops[k],
-        () => {
-          this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
-        },
-        ANSWER_LEG_SECONDS,
-      );
+      this.autoWalkTo(stops[k], () => {
+        this.openChestsAt(index, stops[k]);
+        this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
+      });
     };
     visit(0);
   }

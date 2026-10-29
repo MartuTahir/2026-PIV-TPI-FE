@@ -719,8 +719,12 @@ export class ComposeQuizPageComponent {
     const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
       // What is fixed already passing the full score is the cause; the automatic rows at zero
-      // are only its effect, so the overshoot is said first.
-      if (kind === 'notPositive' && this.totalCents() > this.fullScore()) {
+      // are only its effect, so the overshoot is said first, unless it stays inside the tolerance the backend accepts (6 x 16,67).
+      if (
+        kind === 'notPositive' &&
+        this.totalCents() > this.fullScore() &&
+        !this.sumWithinTolerance()
+      ) {
         return this.pointsOverProblem(firstFixed);
       }
       const positions = list.flatMap((selection, index) =>

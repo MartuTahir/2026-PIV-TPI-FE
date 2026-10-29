@@ -4702,7 +4702,7 @@
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
       "classicOnly": "Classic only",
-      "classicOnlyHint": "It has long text or code: it does not fit the arcade, so the student answers it in the Classic view.",
+      "classicOnlyHint": "It has code: the arcade does not show it, so the student answers it in the Classic view.",
       "lockPoints": "Fix the score of question {{ position }}",
       "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
@@ -22425,7 +22425,7 @@
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
-    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
+    "arcadeBlocked": "This quiz has questions with code: it can only be answered in Classic mode."
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",

@@ -152,7 +152,7 @@
             class="door choice-door"
             [class.drawn]="art().door === null && !skinned()"
             [class.skinned]="skinned()"
-            [class.chosen]="isChosen(spot, answers()[question.itemVersionId])"
+            [class.chosen]="chestOpen(i, k, spot)"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [letter]="spot.letter"
@@ -161,9 +161,7 @@
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
             [style.background-image]="
               skinned()
-                ? prop(
-                    isChosen(spot, answers()[question.itemVersionId]) ? 'chestOpen' : 'chestClosed'
-                  )
+                ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
                 : art().door
                   ? 'url(' + art().door + ')'
                   : null
@@ -461,9 +459,7 @@
             [points]="dialog.question.points"
             [disabled]="disabled()"
             [response]="answers()[dialog.question.itemVersionId]"
-            (responseChange)="
-              answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
-            "
+            (responseChange)="answerFromDialog(dialog.index, $event)"
           />
         </div>
         <button type="button" class="pixel-button" (click)="closeDialog()">

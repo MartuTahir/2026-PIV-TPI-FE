@@ -4702,7 +4702,7 @@
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
       "classicOnly": "Solo Clásico",
-      "classicOnlyHint": "Tiene texto largo o código: en el arcade no entra entero, así que el alumno la responde en la vista Clásico.",
+      "classicOnlyHint": "Tiene código: en el arcade no se muestra, así que el alumno la responde en la vista Clásico.",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
       "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
@@ -22425,7 +22425,7 @@
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
     "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?",
-    "arcadeBlocked": "Este cuestionario tiene preguntas largas o con código: solo se puede resolver en modo Clásico."
+    "arcadeBlocked": "Este cuestionario tiene preguntas con código: solo se puede resolver en modo Clásico."
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",

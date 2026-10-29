@@ -4702,7 +4702,7 @@
       "keepChanges": "Salvar alterações",
       "pendingBankWrite": "Será salvo no banco",
       "classicOnly": "Somente Clássico",
-      "classicOnlyHint": "Tem texto longo ou código: não cabe no arcade, então o aluno responde na vista Clássica.",
+      "classicOnlyHint": "Tem código: o arcade não mostra, então o aluno responde na vista Clássica.",
       "lockPoints": "Definir a pontuação da pergunta {{ position }}",
       "unlockPoints": "Liberar a pontuação da pergunta {{ position }}: volta à distribuição automática",
       "fixed": "Fixo",
@@ -22425,7 +22425,7 @@
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
     "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?",
-    "arcadeBlocked": "Este questionário tem perguntas longas ou com código: só pode ser respondido no modo Clássico."
+    "arcadeBlocked": "Este questionário tem perguntas com código: só pode ser respondido no modo Clássico."
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",
