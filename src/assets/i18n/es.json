@@ -3636,9 +3636,19 @@
         "description": "Entraste en el 10 % superior del ranking del curso."
       }
     },
+    "iconPicker": {
+      "recommendedHint": "Estos son los que mejor van con lo que premia.",
+      "searchLabel": "Buscar ícono",
+      "searchPlaceholder": "Buscar ícono…",
+      "clearSearch": "Borrar búsqueda",
+      "pickRewardHint": "Elegí qué premia la insignia y te mostramos primero los íconos que mejor van.",
+      "noResults": "No hay íconos con ese nombre.",
+      "showAll": "Ver todos los íconos ({{ n }})",
+      "showRecommended": "Ver solo los recomendados"
+    },
     "suggested": {
       "title": "Tu curso no tiene insignias de XP, nivel ni racha",
-      "description": "La plataforma ya no las trae hechas: cada curso crea las suyas. Podés empezar con las sugeridas y después cambiarlas o quitarlas.",
+      "description": "Empezá creando las insignias sugeridas. Después podés cambiarlas o quitarlas.",
       "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",

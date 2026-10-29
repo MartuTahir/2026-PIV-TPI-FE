@@ -68,29 +68,12 @@
                   <span class="field-label field-label-block ui-font">
                     {{ 'badges.catalog.icon' | t }}
                   </span>
-                  <div class="icon-options">
-                    @for (code of genericIcons; track code) {
-                      <button
-                        type="button"
-                        genericButton
-                        class="icon-option"
-                        [variant]="iconSel() === code ? 'secondary' : 'ghost'"
-                        [attr.aria-pressed]="iconSel() === code"
-                        [attr.aria-label]="iconName(code)"
-                        (click)="iconSel.set(code)"
-                      >
-                        @if (insigniaImage(code); as imageUrl) {
-                          <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
-                        } @else {
-                          <app-pixel-icon
-                            [grid]="genericIcon(code).grid"
-                            [colors]="genericIcon(code).colors"
-                            [size]="32"
-                          />
-                        }
-                      </button>
-                    }
-                  </div>
+                  <app-badge-icon-picker
+                    [options]="iconOptions()"
+                    [selected]="iconSel()"
+                    [recommended]="recommendedIconCodes()"
+                    (picked)="iconSel.set($event)"
+                  />
                 </div>
               </section>
 

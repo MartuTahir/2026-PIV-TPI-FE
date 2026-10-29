@@ -3636,9 +3636,19 @@
         "description": "You entered the top 10 % of the course ranking."
       }
     },
+    "iconPicker": {
+      "recommendedHint": "These fit best with what the badge rewards.",
+      "searchLabel": "Search icon",
+      "searchPlaceholder": "Search icon…",
+      "clearSearch": "Clear search",
+      "pickRewardHint": "Pick what the badge rewards and the icons that fit best show first.",
+      "noResults": "No icon has that name.",
+      "showAll": "See all icons ({{ n }})",
+      "showRecommended": "See only the recommended"
+    },
     "suggested": {
       "title": "Your course has no XP, level or streak badges",
-      "description": "The platform no longer brings them ready-made: each course creates its own. You can start with the suggested ones and change or remove them later.",
+      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
       "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",

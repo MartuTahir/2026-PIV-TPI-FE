@@ -1440,6 +1440,9 @@ describe('BadgesCatalogPageComponent', () => {
       harness.detectChanges();
       comp.name.set('Experto en funciones');
       comp.description.set('Superá el desafío de Funciones.');
+      // With the rule chosen the picker shows the recommended icons; the teacher opens the full list.
+      harness.routeNativeElement!.querySelector<HTMLElement>('.picker-toggle')!.click();
+      harness.detectChanges();
       iconOption('generic_gem')!.click();
       harness.detectChanges();
 

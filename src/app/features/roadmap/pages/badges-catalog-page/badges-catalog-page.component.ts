@@ -93,6 +93,11 @@ import { ThemeService as RoadmapThemeService } from '../../data-access/theme/the
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
+import { recommendedIcons } from '../../ui/badge-icons/badge-icon-groups';
+import {
+  BadgeIconPickerComponent,
+  type BadgeIconOption,
+} from '../../ui/badge-icon-picker/badge-icon-picker.component';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
@@ -241,6 +246,7 @@ function createErrorKey(err: unknown, editing = false): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BadgeCatalogCardComponent,
+    BadgeIconPickerComponent,
     BadgeStatsComponent,
     GenericBadge,
     GenericSegmented,
@@ -581,6 +587,20 @@ export class BadgesCatalogPageComponent {
 
   protected readonly genericIcons = [...Object.keys(GENERIC_ICONS), ...ART_ICONS];
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
+
+  /** Every icon of the picker with its name and art; re-read when the language or the theme change. */
+  protected readonly iconOptions = computed<BadgeIconOption[]>(() => {
+    this.i18n.lang();
+    return this.genericIcons.map(code => ({
+      code,
+      label: this.iconName(code),
+      imageUrl: this.insigniaImage(code),
+      pixel: this.genericIcon(code),
+    }));
+  });
+
+  /** Icons that fit what the badge rewards; none until the teacher has chosen it. */
+  protected readonly recommendedIconCodes = computed(() => recommendedIcons(this.rewardKind()));
 
   /** What the badge rewards, in the teacher's words: XP, level, streak or finishing a node. */
   protected readonly rewardOptions = computed<GenericSegmentedOption[]>(() => {

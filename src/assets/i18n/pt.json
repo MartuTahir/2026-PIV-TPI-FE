@@ -3629,9 +3629,19 @@
         "description": "Você entrou nos 10 % melhores do ranking do curso."
       }
     },
+    "iconPicker": {
+      "recommendedHint": "Estes combinam melhor com o que a insígnia premia.",
+      "searchLabel": "Buscar ícone",
+      "searchPlaceholder": "Buscar ícone…",
+      "clearSearch": "Limpar busca",
+      "pickRewardHint": "Escolha o que a insígnia premia e os ícones que combinam melhor aparecem primeiro.",
+      "noResults": "Nenhum ícone com esse nome.",
+      "showAll": "Ver todos os ícones ({{ n }})",
+      "showRecommended": "Ver só os recomendados"
+    },
     "suggested": {
       "title": "Seu curso não tem insígnias de XP, nível nem sequência",
-      "description": "A plataforma não as traz mais prontas: cada curso cria as suas. Você pode começar com as sugeridas e depois alterá-las ou removê-las.",
+      "description": "Comece criando as insígnias sugeridas. Depois você pode alterá-las ou removê-las.",
       "create": "Criar insígnias sugeridas",
       "creating": "Criando…",
       "panelTitle": "Insígnias sugeridas",

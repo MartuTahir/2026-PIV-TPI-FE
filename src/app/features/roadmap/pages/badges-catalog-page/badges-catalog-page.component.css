@@ -163,24 +163,6 @@
   gap: var(--space-3);
 }
 
-.icon-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.icon-option {
-  position: relative;
-  box-sizing: border-box;
-  display: grid;
-  flex: 0 0 3.5rem;
-  place-items: center;
-  width: 3.5rem;
-  min-width: 3.5rem;
-  height: 3.5rem;
-  padding: 0;
-}
-
 .catalog-insignia-option {
   display: block;
   width: 2.75rem;
