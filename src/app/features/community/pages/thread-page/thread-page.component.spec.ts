@@ -876,6 +876,75 @@ describe('ThreadPageComponent', () => {
     );
   });
 
+  it('continues uploading files that were selected while an upload was in-flight', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file1 = new File(['code 1'], 'File1.java');
+    const file2 = new File(['code 2'], 'File2.java');
+
+    const file1Subject = new Subject<{
+      id: string;
+      postId: string;
+      filename: string;
+      fileSize: number;
+      contentType: string;
+      uploadedByUserId: string;
+    }>();
+
+    communityService.uploadAttachment
+      .mockReturnValueOnce(file1Subject.asObservable())
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-2',
+          postId: 'post-1',
+          filename: 'File2.java',
+          fileSize: 6,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      );
+
+    component.onAttachmentFilesSelected([file1]);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
+    expect(component.isUploadingAttachments()).toBe(true);
+
+    // Select second file while first upload is still in-flight
+    component.onAttachmentFilesSelected([file2]);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
+    expect(
+      component
+        .attachmentUploads()
+        .some(item => item.file.name === 'File2.java' && item.status === 'queued'),
+    ).toBe(true);
+
+    // Complete the first upload
+    file1Subject.next({
+      id: 'attachment-1',
+      postId: 'post-1',
+      filename: 'File1.java',
+      fileSize: 6,
+      contentType: 'text/x-java',
+      uploadedByUserId: 'user-author',
+    });
+    file1Subject.complete();
+
+    // The second file should have been picked up and uploaded automatically
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(communityService.uploadAttachment).toHaveBeenLastCalledWith(
+      'post-1',
+      file2,
+      { filename: 'File2.java', contentType: 'text/x-java', size: 6 },
+      expect.any(Function),
+    );
+    expect(component.isUploadingAttachments()).toBe(false);
+    expect(component.attachmentUploads()).toHaveLength(0);
+    expect(component.post()?.attachments.some(a => a.id === 'attachment-1')).toBe(true);
+    expect(component.post()?.attachments.some(a => a.id === 'attachment-2')).toBe(true);
+  });
+
   it('handles multi-file upload where one file fails, adding the succeeded file and leaving the failed one in queue', async () => {
     const fileSuccess = new File(['class A {}'], 'A.java');
     const fileFail = new File(['class B {}'], 'B.java');

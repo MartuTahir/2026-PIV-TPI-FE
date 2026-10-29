@@ -218,6 +218,18 @@ export class ThreadAttachmentsCoordinator {
   ): void {
     if (index === 0) this.isUploadingAttachments.set(true);
     if (index >= pending.length) {
+      const remainingQueued = this.attachmentUploads().filter(item => item.status === 'queued');
+      if (remainingQueued.length > 0) {
+        this.uploadNextAttachment(
+          postId,
+          remainingQueued,
+          0,
+          completedCount,
+          onAttachmentUploaded,
+          onPreviewLoaded,
+        );
+        return;
+      }
       this.isUploadingAttachments.set(false);
       if (completedCount > 0) {
         this.showToast('success', this.i18n.t('community.attachments.success'));
