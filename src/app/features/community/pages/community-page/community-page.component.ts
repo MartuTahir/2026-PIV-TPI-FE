@@ -339,20 +339,36 @@ export class CommunityPageComponent {
   });
 
   /**
-   * «Gestión» links, each with the permission its page checks: the moderation tray needs
-   * `canManageReports`, the moderators panel `canAssignModerators`. Only the permissions
-   * decide, not the role: a student moderator gets the tray but never the moderators panel.
+   * The single «Gestión» entry: the moderation screen holds reports, audit and moderators in
+   * tabs, each behind its own permission, so one link reaches all of them. It shows with
+   * `canManageReports` (the screen needs it); only the permissions decide, not the role.
    */
   readonly managementLinks = computed(() => {
     const permissions = this.store.me()?.permissions;
-    const base = ['/courses', this.cohortId(), 'community'];
+    if (permissions?.canManageReports !== true) return [];
     return [
-      { key: 'moderation', icon: 'alert' as const, allowed: permissions?.canManageReports },
-      { key: 'moderators', icon: 'users' as const, allowed: permissions?.canAssignModerators },
-    ]
-      .filter(item => item.allowed === true)
-      .map(item => ({ key: item.key, icon: item.icon, link: [...base, item.key] }));
+      {
+        key: 'moderation',
+        icon: 'alert' as const,
+        link: ['/courses', this.cohortId(), 'community', 'moderation'],
+      },
+    ];
   });
+
+  /**
+   * Pending reports of the cohort, read only by who may moderate: one report per page is
+   * enough, the total is the number the «Gestión» entry shows.
+   */
+  private readonly pendingReports = this.communityService.reportPage(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.store.me()?.permissions.canManageReports !== true) return undefined;
+    return { cohortId, status: 'PENDING', page: 0, size: 1 };
+  });
+
+  /** How many reports wait for a decision; `0` while unknown or when the count failed. */
+  readonly pendingReportsCount = computed(() =>
+    this.pendingReports.hasValue() ? (this.pendingReports.value()?.total ?? 0) : 0,
+  );
 
   /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
   readonly canFeature = computed(

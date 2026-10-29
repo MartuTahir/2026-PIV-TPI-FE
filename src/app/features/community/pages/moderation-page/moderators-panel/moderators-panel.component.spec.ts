@@ -5,22 +5,21 @@ import { provideRouter } from '@angular/router';
 import { NEVER } from 'rxjs';
 import { vi } from 'vitest';
 
-import { RegionalFormatService } from '../../../../core/format';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { MiniProfileService } from '../../../../core/services/mini-profile.service';
-import { ToastService } from '../../../../core/services/toast.service';
+import { RegionalFormatService } from '../../../../../core/format';
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
+import { ToastService } from '../../../../../core/services/toast.service';
 import {
   CohortModeratorsStore,
   type ModeratorFieldErrors,
   type ModeratorRow,
-} from '../../data-access/cohort-moderators.store';
-import type { CohortMe, CohortPermissions } from '../../data-access/community.models';
-import { CommunityStore } from '../../data-access/community.store';
-import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
-import { ModeratorRevokeConfirmComponent } from '../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
-import { ModeratorsHistoryTableComponent } from '../../ui/moderators-history-table/moderators-history-table.component';
-import { ModeratorsPageComponent } from './moderators-page.component';
+} from '../../../data-access/cohort-moderators.store';
+import type { CohortMe, CohortPermissions } from '../../../data-access/community.models';
+import { CommunityStore } from '../../../data-access/community.store';
+import { ModeratorAssignDrawerComponent } from '../../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
+import { ModeratorRevokeConfirmComponent } from '../../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
+import { ModeratorsHistoryTableComponent } from '../../../ui/moderators-history-table/moderators-history-table.component';
+import { ModeratorsPanelComponent } from './moderators-panel.component';
 
 const me = (canAssignModerators = true): CohortMe => ({
   userId: 'u-1',
@@ -33,8 +32,8 @@ const me = (canAssignModerators = true): CohortMe => ({
 
 const ROW = { id: 'm-1', studentUserId: 's-1', studentName: 'Ana Perez' } as ModeratorRow;
 
-describe('ModeratorsPageComponent', () => {
-  let fixture: ComponentFixture<ModeratorsPageComponent>;
+describe('ModeratorsPanelComponent', () => {
+  let fixture: ComponentFixture<ModeratorsPanelComponent>;
   let host: HTMLElement;
   let communityStore: CommunityStore;
   let canAssign: ReturnType<typeof signal<boolean>>;
@@ -58,6 +57,16 @@ describe('ModeratorsPageComponent', () => {
     assign: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
     clearFieldErrors: ReturnType<typeof vi.fn>;
+    total: ReturnType<typeof signal<number>>;
+    page: ReturnType<typeof signal<number>>;
+    pageSize: ReturnType<typeof signal<number>>;
+    search: ReturnType<typeof signal<string>>;
+    status: ReturnType<typeof signal<string | null>>;
+    activeStudentIds: ReturnType<typeof signal<ReadonlySet<string>>>;
+    setSearch: ReturnType<typeof vi.fn>;
+    setStatus: ReturnType<typeof vi.fn>;
+    setSort: ReturnType<typeof vi.fn>;
+    selectPage: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
 
@@ -83,18 +92,26 @@ describe('ModeratorsPageComponent', () => {
       assign: vi.fn(() => Promise.resolve(true)),
       revoke: vi.fn(() => Promise.resolve(true)),
       clearFieldErrors: vi.fn(),
+      total: signal(0),
+      page: signal(0),
+      pageSize: signal(10),
+      search: signal(''),
+      status: signal<string | null>(null),
+      activeStudentIds: signal<ReadonlySet<string>>(new Set()),
+      setSearch: vi.fn(),
+      setStatus: vi.fn(),
+      setSort: vi.fn(),
+      selectPage: vi.fn(),
     };
     let toastCount = 0;
     toast = { success: vi.fn(() => `toast-${++toastCount}`), dismiss: vi.fn() };
 
     TestBed.configureTestingModule({
-      imports: [ModeratorsPageComponent],
+      imports: [ModeratorsPanelComponent],
       providers: [
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
-          'community.title': 'Comunidad',
-          'community.moderators.page.title': 'Moderadores',
         }),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
@@ -102,7 +119,7 @@ describe('ModeratorsPageComponent', () => {
         { provide: RegionalFormatService, useValue: { dateTime: (v: string): string => v } },
       ],
     });
-    TestBed.overrideComponent(ModeratorsPageComponent, {
+    TestBed.overrideComponent(ModeratorsPanelComponent, {
       set: { providers: [{ provide: CohortModeratorsStore, useValue: store }] },
     });
     await TestBed.compileComponents();
@@ -112,7 +129,7 @@ describe('ModeratorsPageComponent', () => {
     communityStore.setMe(me());
     communityStore.setLoading(false);
 
-    fixture = TestBed.createComponent(ModeratorsPageComponent);
+    fixture = TestBed.createComponent(ModeratorsPanelComponent);
     host = fixture.nativeElement as HTMLElement;
   });
 
@@ -141,79 +158,36 @@ describe('ModeratorsPageComponent', () => {
     return button;
   }
 
-  it('ends the breadcrumb with Comunidad then Moderadores, with no back link', () => {
-    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
-    TestBed.createComponent(ModeratorsPageComponent);
-    render();
-
-    const [crumbs, placement] = bind.mock.calls[0];
-    expect(placement).toBeUndefined();
-    expect(crumbs()).toEqual([
-      { label: 'Comunidad', path: '/courses/cohort-1/community' },
-      { label: 'Moderadores' },
-    ]);
-    expect(host.querySelector('app-back-link')).toBeNull();
-  });
-
-  it('explains moderators from a help button beside the title, not inside the heading', () => {
+  it('explains moderators from a help button beside the intro of the tab', () => {
     render();
 
     const trigger = host.querySelector<HTMLButtonElement>(
-      '.title-row app-help-hint button[aria-haspopup]',
+      'app-community-moderation-intro app-help-hint button[aria-haspopup]',
     );
     expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Moderadores');
-    expect(host.querySelector('.title-row generic-title')).not.toBeNull();
-    expect(host.querySelector('generic-title app-help-hint')).toBeNull();
   });
 
-  it('keeps the help next to the title when the caller is denied', () => {
+  it('has no heading of its own: the tab of the moderation screen names it', () => {
+    render();
+
+    expect(host.querySelector('generic-title')).toBeNull();
+    expect(host.querySelectorAll('[role="heading"][aria-level="1"]').length).toBe(0);
+  });
+
+  it('never touches the endpoints nor offers to assign without the permission', () => {
     canAssign.set(false);
     communityStore.setMe(me(false));
     render();
 
-    expect(host.querySelector('.title-row app-help-hint')).not.toBeNull();
-  });
-
-  it('waits for the permissions with a busy skeleton and does not load yet', () => {
-    communityStore.setLoading(true);
-    render();
-
-    expect(host.querySelector('generic-skeleton')).not.toBeNull();
-    expect(host.querySelector('app-community-moderators-history-table')).toBeNull();
-    expect(store.load).not.toHaveBeenCalled();
-  });
-
-  it('shows the denied callout and never touches the endpoints without the permission', () => {
-    canAssign.set(false);
-    communityStore.setMe(me(false));
-    render();
-
-    expect(host.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
-      'community.moderators.page.denied.title',
-    );
-    expect(host.querySelector('app-community-moderators-history-table')).toBeNull();
     expect(host.querySelector('button[genericButton][data-assign]')).toBeNull();
     expect(store.load).not.toHaveBeenCalled();
   });
 
-  it('tells a failed permission load apart from a denial', () => {
-    canAssign.set(false);
-    communityStore.setMe(null as unknown as CohortMe);
-    communityStore.setError('community.errorState');
-    render();
-
-    const text = host.querySelector('generic-callout[tone="danger"]')?.textContent ?? '';
-    expect(text).toContain('community.moderators.page.permissionsError.title');
-    expect(text).not.toContain('community.moderators.page.denied.title');
-    expect(store.load).not.toHaveBeenCalled();
-  });
-
-  it('loads once on init with the permission and renders one h1 with its subtitle', () => {
+  it('loads once on init with the permission and offers to assign', () => {
     render();
 
     expect(store.load).toHaveBeenCalledTimes(1);
-    expect(host.querySelectorAll('[role="heading"][aria-level="1"]').length).toBe(1);
-    expect(host.querySelector('generic-subtitle')?.textContent).toContain(
+    expect(host.querySelector('app-community-moderation-intro')?.textContent).toContain(
       'community.moderators.page.subtitle',
     );
     expect(assignButton().textContent).toContain('community.moderators.page.assignButton');
@@ -255,7 +229,7 @@ describe('ModeratorsPageComponent', () => {
 
   it('lets the table revoke only when the caller can assign', () => {
     render();
-    expect(table().canRevoke()).toBe(true);
+    expect(table().canManage()).toBe(true);
   });
 
   describe('assign', () => {
@@ -337,6 +311,99 @@ describe('ModeratorsPageComponent', () => {
     });
   });
 
+  describe('filters', () => {
+    function statusSelect(): HTMLSelectElement {
+      return host.querySelector<HTMLSelectElement>('generic-select.moderators-status select')!;
+    }
+
+    it('offers the search field first and the status select after it, like the other tabs', () => {
+      render();
+
+      const bar = host.querySelector('app-community-moderation-filters .filters');
+      expect(bar?.firstElementChild?.tagName).toBe('GENERIC-SEARCH-FIELD');
+      expect([...statusSelect().options].map(option => option.value)).toEqual([
+        '',
+        'ACTIVE',
+        'REVOKED',
+        'EXPIRED',
+      ]);
+    });
+
+    it('asks the backend for the status picked in the select, and for every one when cleared', () => {
+      render();
+
+      statusSelect().value = 'REVOKED';
+      statusSelect().dispatchEvent(new Event('change'));
+      statusSelect().value = '';
+      statusSelect().dispatchEvent(new Event('change'));
+
+      expect(store.setStatus.mock.calls).toEqual([['REVOKED'], [null]]);
+    });
+
+    it('asks the backend for the sorted column and for the page picked in the pager', () => {
+      store.rows.set([{ ...ROW, status: 'active' }]);
+      store.total.set(23);
+      render();
+
+      table().sortChange.emit({ key: 'student', direction: 'asc' });
+      table().pageChange.emit(2);
+
+      expect(store.setSort).toHaveBeenCalledWith('STUDENT', 'ASC');
+      expect(store.selectPage).toHaveBeenCalledWith(2);
+      expect(table().total()).toBe(23);
+    });
+
+    it('passes the active students of the whole cohort to the table', () => {
+      store.rows.set([{ ...ROW, status: 'revoked' }]);
+      store.activeStudentIds.set(new Set(['s-1']));
+      render();
+
+      expect([...(table().activeStudentIds() ?? [])]).toEqual(['s-1']);
+    });
+
+    it('shows an empty state that clears the filters when nothing matches them', () => {
+      store.status.set('EXPIRED');
+      render();
+
+      expect(host.querySelector('app-community-moderators-history-table')).toBeNull();
+      host.querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
+
+      expect(store.setStatus).toHaveBeenCalledWith(null);
+    });
+  });
+
+  describe('reassign', () => {
+    it('opens the drawer with the student and the reason of the past assignment', () => {
+      render();
+      table().reassignRequested.emit({
+        ...ROW,
+        status: 'revoked',
+        reason: 'Moderador del parcial',
+      });
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(true);
+      expect(drawer().prefill()).toEqual({
+        student: { value: 's-1', label: 'Ana Perez' },
+        reason: 'Moderador del parcial',
+      });
+    });
+
+    it('opens a new assignment without the data of the last reassignment', () => {
+      render();
+      table().reassignRequested.emit({ ...ROW, status: 'revoked' });
+      fixture.detectChanges();
+      drawer().open.set(false);
+      fixture.detectChanges();
+
+      assignButton().click();
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(true);
+      expect(drawer().prefill()).toBeNull();
+    });
+  });
+
   describe('revoke', () => {
     function request(): void {
       table().revokeRequested.emit(ROW);
@@ -409,7 +476,7 @@ describe('ModeratorsPageComponent', () => {
     });
   });
 
-  it('dismisses the toasts it opened when the page is left', async () => {
+  it('dismisses the toasts it opened when the tab is left', async () => {
     render();
     assignButton().click();
     fixture.detectChanges();

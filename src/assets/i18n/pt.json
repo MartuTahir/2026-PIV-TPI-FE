@@ -25449,7 +25449,8 @@
         "loading": "Carregando histórico do moderador",
         "emptyTitle": "Ainda não há moderadores",
         "emptyDescription": "Quando você designar um aluno como moderador, ele aparecerá aqui com seu histórico.",
-        "noun": "atribuições"
+        "noun": "atribuições",
+        "reassign": "Redesignar"
       },
       "assign": {
         "title": "Atribuir moderador",
@@ -25471,7 +25472,8 @@
           "studentRequired": "Escolha um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "reassignTitle": "Redesignar moderador"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -25489,28 +25491,27 @@
         }
       },
       "page": {
-        "title": "Moderadores",
         "subtitle": "Designe alunos como moderadores da coorte e revise o histórico de designações.",
         "assignButton": "Atribuir moderador",
-        "loading": "Carregando moderadores de coorte",
         "loadError": {
           "title": "Não foi possível carregar os moderadores",
           "description": "Não foi possível carregar os moderadores. Tente novamente em alguns instantes."
         },
         "retry": "Tentar novamente",
-        "denied": {
-          "title": "Você não tem permissão para gerenciar moderadores",
-          "description": "Somente a equipe docente da coorte pode atribuir e revogar moderadores."
-        },
-        "permissionsError": {
-          "title": "Não conseguimos carregar suas permissões nesta coorte",
-          "description": "Sem as suas permissões não podemos saber se você pode gerenciar moderadores. Tente de novo em alguns segundos."
-        },
         "toast": {
           "assigned": "Moderador designado.",
           "revoked": "Designação revogada."
-        },
-        "entryLink": "Gerenciar moderadores"
+        }
+      },
+      "filters": {
+        "all": "Todos",
+        "noResultsDescription": "Tente outra busca ou mude o estado.",
+        "noResultsTitle": "Nenhum moderador corresponde aos filtros",
+        "reset": "Limpar filtros",
+        "results": "Moderadores encontrados: {{ count }}.",
+        "searchLabel": "Buscar moderadores",
+        "searchPlaceholder": "Aluno, quem designou, motivo ou data…",
+        "statusLabel": "Estado"
       }
     },
     "markdown": {
@@ -25712,6 +25713,18 @@
         "title": "Como responder",
         "step1": "Escreva sua resposta de forma clara e respeitosa.",
         "step2": "Você pode incluir explicações detalhadas e trechos de código para ajudar seus colegas."
+      },
+      "audit": {
+        "step1": "Cada ação de moderação sobre o conteúdo (ocultar, restaurar, fechar, bloquear, destacar ou editar) fica registrada e não pode ser apagada.",
+        "step2": "Mostra quem a fez, com qual papel, se agiu como aluno moderador e o motivo que escreveu.",
+        "step3": "Docentes, gestores e administradores a veem; os alunos moderadores não.",
+        "title": "Auditoria"
+      },
+      "reports": {
+        "step1": "Cada denúncia aponta uma pergunta, resposta ou comentário que alguém da turma considera inapropriado, com o motivo.",
+        "step2": "A seta à esquerda de cada linha abre o detalhe: o conteúdo completo, a descrição da denúncia, o estado, o autor e, se já foi decidida, quem a revisou, quando e por quê.",
+        "step3": "No menu ⋮ você pode ver o tópico, ocultar o conteúdo, restaurá-lo ou rejeitar a denúncia; ocultar e restaurar ficam registrados na Auditoria.",
+        "title": "Denúncias"
       }
     },
     "moderation": {
@@ -25721,10 +25734,9 @@
       "loading": "Carregando as denúncias da coorte",
       "readOnlyDescription": "A comunidade está arquivada: você poderá ler as denúncias, mas não resolvê-las.",
       "tabs": {
-        "pending": "Pendentes",
-        "resolved": "Resolvido",
-        "dismissed": "Rejeitado",
-        "audit": "Auditoria"
+        "audit": "Auditoria",
+        "moderators": "Moderadores",
+        "reports": "Denúncias"
       },
       "audit": {
         "title": "Auditoria de Moderação",
@@ -25789,6 +25801,11 @@
           "previous": "Página anterior",
           "next": "Próxima página",
           "page": "Página"
+        },
+        "search": {
+          "label": "Buscar na auditoria",
+          "placeholder": "Moderador, ação, conteúdo ou motivo…",
+          "results": "Registros encontrados: {{ count }}."
         }
       },
       "column": {
@@ -25893,6 +25910,16 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "intro": {
+        "audit": "Histórico das ações de moderação da turma: quem fez o quê e por quê.",
+        "reports": "Revise o que a comunidade denunciou e decida o que fazer com cada conteúdo."
+      },
+      "statusFilter": {
+        "dismissed": "Rejeitadas",
+        "label": "Estado",
+        "pending": "Pendentes",
+        "resolved": "Resolvidas"
       }
     },
     "postModeration": {
@@ -25939,7 +25966,8 @@
         "notFound": "Essa questão não existe mais.",
         "invalid": "Não foi possível aplicar a ação com esses dados. Verifique o motivo e tente novamente.",
         "generic": "Não foi possível aplicar a ação. Tente novamente daqui a pouco."
-      }
+      },
+      "reasonOptionalHint": "Opcional. Se você deixar vazio, a auditoria registra «Sin motivo» (sem motivo)."
     },
     "duplicate": {
       "title": "Marcar como duplicado",
@@ -26018,7 +26046,8 @@
         "restore": "Restaurar conteúdo",
         "dismiss": "Dispensar relatório"
       },
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "reasonOptionalHint": "Opcional. Se você deixar vazio, a auditoria registra «Sin motivo» (sem motivo)."
     },
     "hidden": {
       "badge": "Oculto",
@@ -26452,7 +26481,8 @@
         }
       },
       "filterByTag": "Ver perguntas com a etiqueta {{ tag }}",
-      "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar."
+      "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar.",
+      "pageTitle": "Pergunta"
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -26657,7 +26687,7 @@
     "management": {
       "title": "Gestão",
       "moderation": "Moderação",
-      "moderators": "Moderadores"
+      "pendingAria": "{{ count }} denúncias pendentes"
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ({{ count }})",

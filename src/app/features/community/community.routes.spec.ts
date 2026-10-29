@@ -20,3 +20,12 @@ describe('Community editor routes', () => {
     expect(await legacy?.loadComponent?.()).toBe(await canonical?.loadComponent?.());
   });
 });
+
+describe('Community moderation routes', () => {
+  it('sends the old moderators route to the Moderadores tab of the moderation screen', () => {
+    const moderators = COMMUNITY_ROUTES.find(route => route.path === 'moderators');
+
+    expect(moderators?.redirectTo).toBe('moderation?tab=moderadores');
+    expect(moderators?.loadComponent).toBeUndefined();
+  });
+});
