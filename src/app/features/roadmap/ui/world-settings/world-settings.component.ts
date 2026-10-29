@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +34,7 @@ import { MenuProfileComponent } from './menu-profile.component';
 @Component({
   selector: 'app-world-settings',
   imports: [
+    NgTemplateOutlet,
     GenericButton,
     GenericIcon,
     GenericInsigniaIcon,
@@ -184,6 +186,9 @@ import { MenuProfileComponent } from './menu-profile.component';
       </div>
       <div footer class="world-settings-footer">
         @if (active() === 'profile') {
+          <div class="world-settings-profile-feedback">
+            <ng-container [ngTemplateOutlet]="profile()?.status() ?? null" />
+          </div>
           <generic-button
             size="sm"
             [disabled]="!profile()?.dirty()"

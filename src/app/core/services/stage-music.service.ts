@@ -103,6 +103,8 @@ export class StageMusicService implements OnDestroy {
             name:
               error instanceof Error || error instanceof DOMException ? error.name : 'UnknownError',
           });
+          // A later explicit selection may retry this scene after a transient failure.
+          this.stage = null;
           return;
         }
         this.clearRetry();

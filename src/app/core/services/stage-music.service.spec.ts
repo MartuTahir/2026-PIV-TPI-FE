@@ -79,6 +79,27 @@ describe('StageMusicService', () => {
     log.mockRestore();
   });
 
+  it('allows selecting the same stage again after a transient playback failure', async () => {
+    const log = vi
+      .spyOn(TestBed.inject(LoggerService), 'error')
+      .mockImplementation(() => undefined);
+    vi.mocked(player.play).mockRejectedValueOnce(
+      new DOMException('Temporary network failure', 'NotSupportedError'),
+    );
+    try {
+      service.select('meadow');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(player.play).toHaveBeenCalledTimes(1);
+      service.select('meadow');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(player.play).toHaveBeenCalledTimes(2);
+      expect(player.volume).toBeCloseTo(0.3);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('updates a playing track when the volume changes and restores mute', async () => {
     service.select('meadow');
     await vi.advanceTimersByTimeAsync(600);

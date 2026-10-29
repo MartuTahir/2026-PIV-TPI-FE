@@ -489,8 +489,9 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   justify-content: flex-end;
 }
 
-.world-settings-footer .world-menu-profile-actions {
+.world-settings-profile-feedback {
   flex: 1;
+  min-width: 0;
 }
 
 .world-menu-ranking-panel,

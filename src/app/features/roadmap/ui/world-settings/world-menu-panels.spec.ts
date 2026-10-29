@@ -25,6 +25,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 import type { RankingView } from '../../../ranking/data-access/ranking.models';
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.component';
+import { WorldSettingsComponent } from './world-settings.component';
 import { MenuProfileComponent } from './menu-profile.component';
 import { MenuWellbeingComponent } from './menu-wellbeing.component';
 import { MenuRankingComponent } from './menu-ranking.component';
@@ -448,6 +449,45 @@ describe('WorldMenu ranking', () => {
 });
 
 describe('WorldMenu profile', () => {
+  it('renders profile feedback and balance retry in the real menu footer with external actions', async () => {
+    const { avatars, account } = await create();
+    const menu = TestBed.createComponent(WorldSettingsComponent);
+    menu.componentRef.setInput('courseId', 'course-a');
+    menu.componentInstance.open.set(true);
+    menu.detectChanges();
+    const root = menu.nativeElement as HTMLElement;
+    [...root.querySelectorAll<HTMLButtonElement>('nav button')]
+      .find(button => button.textContent?.includes('worldMenu.profile'))!
+      .click();
+    menu.detectChanges();
+    await menu.whenStable();
+    menu.detectChanges();
+    const profile = menu.debugElement.query(By.directive(MenuProfileComponent))
+      .componentInstance as MenuProfileComponent;
+    const editor = menu.debugElement.query(By.directive(HarborAvatarHudComponent))
+      .componentInstance as HarborAvatarHudComponent;
+    editor.configChange.emit(applyArchetype(editor.config(), 'Mage'));
+    menu.detectChanges();
+    root
+      .querySelector<HTMLButtonElement>('.world-settings-footer [data-world-sound=save] button')!
+      .click();
+    menu.detectChanges();
+    const footer = root.querySelector<HTMLElement>('.world-settings-footer')!;
+    expect(footer.querySelector('[role=status]')?.textContent).toContain('worldMenu.avatarApplied');
+    expect(footer.querySelectorAll('[data-world-sound=save]')).toHaveLength(1);
+    avatars.saveFailed.set(true);
+    menu.detectChanges();
+    expect(footer.textContent).toContain('worldMenu.avatarLocalOnly');
+    account.value.set(undefined);
+    account.error.set(new Error('offline'));
+    menu.detectChanges();
+    expect(footer.textContent).toContain('worldMenu.balanceUnavailable');
+    [...footer.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent?.includes('worldMenu.retry'))!
+      .click();
+    expect(account.reload).toHaveBeenCalledOnce();
+    expect(profile.dirty()).toBe(false);
+  });
   it('keeps local choices when the persisted avatar finishes loading late', async () => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => {

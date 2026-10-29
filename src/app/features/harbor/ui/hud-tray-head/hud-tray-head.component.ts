@@ -22,6 +22,8 @@ export interface HudPalette {
   readonly prop: string;
   readonly current: string;
   readonly swatches: readonly HudSwatch[];
+  /** False for texture variants whose model cannot accept arbitrary RGB colors. */
+  readonly customColor?: boolean;
 }
 
 /** Subtab chips and color swatches of the avatar editor tray. Only presentation. */
@@ -50,11 +52,11 @@ export interface HudPalette {
 
       @if (palette(); as pal) {
         <div class="hud-swatches">
-          @if (pal.current.startsWith('#')) {
+          @if (pal.customColor !== false) {
             <div class="hud-custom-color">
               <generic-input
                 type="color"
-                [value]="pal.current"
+                [value]="customColorValue(pal)"
                 [ariaLabel]="'courses.harbor.hud.customColor' | t"
                 (valueChange)="pickCustomColor(pal.prop, $event)"
               />
@@ -81,6 +83,14 @@ export interface HudPalette {
   styleUrl: './hud-tray-head.component.css',
 })
 export class HudTrayHeadComponent {
+  /** Named presets still need a valid hex value to open the first custom-color picker. */
+  protected customColorValue(palette: HudPalette): string {
+    if (/^#[0-9a-f]{6}$/i.test(palette.current)) return palette.current;
+    const preset = palette.swatches.find(
+      swatch => swatch.val.toLowerCase() === palette.current.toLowerCase(),
+    );
+    return preset?.hex ?? palette.swatches[0]?.hex ?? '#ffffff';
+  }
   /** Native picker emits arbitrary hex colors through the same shared appearance pipeline. */
   protected pickCustomColor(prop: string, val: string): void {
     if (/^#[0-9a-f]{6}$/i.test(val)) this.colorPicked.emit({ prop, val });

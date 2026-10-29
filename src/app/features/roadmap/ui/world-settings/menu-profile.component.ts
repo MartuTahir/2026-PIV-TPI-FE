@@ -41,6 +41,26 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './menu-profile.component.css',
   template: `
+    <!-- Keep feedback separate from Save so the menu can project it into its own footer. -->
+    <ng-template #profileStatus>
+      <div class="world-menu-profile-feedback" role="status">
+        @if (avatars.saveFailed()) {
+          <span>{{ 'worldMenu.avatarLocalOnly' | t }}</span>
+        } @else if (applied()) {
+          <span>{{ 'worldMenu.avatarApplied' | t }}</span>
+        }
+        @if (account.isLoading()) {
+          <span>{{ 'worldMenu.loading' | t }}</span>
+        } @else if (!account.hasValue()) {
+          <span>{{ 'worldMenu.balanceUnavailable' | t }}</span>
+          @if (account.error()) {
+            <generic-button size="sm" variant="quiet" (click)="account.reload()">
+              {{ 'worldMenu.retry' | t }}
+            </generic-button>
+          }
+        }
+      </div>
+    </ng-template>
     <div class="world-menu-profile-summary">
       <strong class="world-menu-profile-name">{{ name() }}</strong>
       <div class="world-menu-profile-balances">
@@ -122,22 +142,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         }
         <ng-template #profileActions>
           <div class="world-menu-profile-actions">
-            <span role="status">
-              @if (avatars.saveFailed()) {
-                {{ 'worldMenu.avatarLocalOnly' | t }}
-              } @else if (applied()) {
-                {{ 'worldMenu.avatarApplied' | t }}
-              } @else if (account.isLoading()) {
-                {{ 'worldMenu.loading' | t }}
-              } @else if (!account.hasValue()) {
-                {{ 'worldMenu.balanceUnavailable' | t }}
-                @if (account.error()) {
-                  <generic-button size="sm" variant="quiet" (click)="account.reload()">
-                    {{ 'worldMenu.retry' | t }}
-                  </generic-button>
-                }
-              }
-            </span>
+            <ng-container [ngTemplateOutlet]="status() ?? null" />
             <generic-button
               size="sm"
               [disabled]="!dirty()"
@@ -159,6 +164,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
 export class MenuProfileComponent {
   readonly externalActions = input(false);
   readonly actions = viewChild<TemplateRef<unknown>>('profileActions');
+  readonly status = viewChild<TemplateRef<unknown>>('profileStatus');
   readonly courseId = input('');
   /** Reuse the map's course progress; unknown XP stays unknown instead of displaying a fake zero. */
   readonly xpTotal = input<number | null>(null);

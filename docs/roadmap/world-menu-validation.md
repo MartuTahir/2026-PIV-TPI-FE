@@ -97,3 +97,9 @@ Final result: 405 tests passed across 12 files. The UI-kit audit reported no new
 New tests first reproduced HUD-focus movement loss (W and ArrowUp), missing controller lock inheritance, late avatar-load draft replacement, compact prerequisite navigation, teacher tie renumbering and ambiguous anonymous own-row replacement. Error-state tests assert the shared alert region and working retries; audio tests assert that unsupported playback is logged without registering an autoplay retry. Coverage also includes editable-field input ownership and the complete-page ranking regression suite.
 
 Authenticated visual/gateway verification remains a manual follow-up; these checks exercise components and engine logic with controlled browser/media doubles. No ng build is used.
+
+## Third review regression validation
+
+All three regressions were reproduced before implementation: missing external profile feedback, inaccessible first custom color from a named preset, and same-stage selections ignored after playback failure. Final focused result: 58 passing tests across five files (stage music, HUD tray, shared harbor editor, menu panels and world settings). The profile integration test uses the real WorldSettingsComponent and MenuProfileComponent with externalActions=true: it saves from the actual host footer, observes applied/local-only feedback, checks there is one Save action and exercises the balance Retry even while save feedback is visible. Color tests cover both named presets and explicit texture-only palettes. Audio tests cover a failed play followed by selecting the same stage and completing its fade-in.
+
+Manual authenticated layout/Safari verification remains pending; the result above is automated component/service evidence.

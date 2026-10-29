@@ -88,3 +88,9 @@ HUD buttons may keep keyboard focus without disabling WASD or arrows. Editable f
 The full ranking and menu use consecutiveCourseRows for stable course positions and source indices before limiting the menu to ten entries. Original row indices preserve metrics across backend ties. A missing own identity can only match one anonymous original position; ambiguous ties keep all anonymous entries and add the own row separately with no inferred percentile or promotion state. The menu intentionally ranks the whole course, so the unused group input and bindings were removed. The obsolete reading summary computed was removed with its already deleted dictionary key.
 
 Ranking, wellbeing and equipment load failures use the shared ErrorStateComponent with alert semantics and resource-specific retry actions.
+
+## Profile feedback and custom-color entry points
+
+MenuProfileComponent exposes a dedicated profileStatus TemplateRef. WorldSettingsComponent renders that live region in its footer while the profile is active, next to the existing Save/Close actions; the standalone profile reuses the same feedback with its own Save action. Avatar persistence feedback and balance loading/error feedback are independent, so a save confirmation cannot hide the balance retry. The host does not render a second Save button.
+
+Editable color palettes always expose the rainbow picker, including configurations starting with a named preset. The native input receives the matching swatch hex or the first available swatch as its initial value; selecting an arbitrary hex follows the existing shared harbor/menu output pipeline. Palette capability is explicit: guitar A/B are baked model texture variants and set customColor=false, since the renderer and sanitizer do not accept arbitrary RGB for that field. Visibility no longer depends on the current value starting with a hash.
