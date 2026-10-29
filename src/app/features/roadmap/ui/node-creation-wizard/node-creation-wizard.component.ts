@@ -347,6 +347,7 @@ const NODE_NAME_MIN = 2;
           <generic-input
             [label]="'nodeWizard.sectionXp' | t"
             type="number"
+            inputmode="numeric"
             [(value)]="sectionXpValue"
           />
           @if (sections().length > 0) {

@@ -305,6 +305,11 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Datos de la unidad');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('input[type=number]')
+        ?.getAttribute('inputmode'),
+    ).toBe('numeric');
     component.createSection();
 
     expect(emitted?.section.name).toBe('Unidad nueva');

@@ -44,7 +44,7 @@
 .grid-2 {
   display: grid;
   gap: var(--space-2);
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
 }
 
 /* Kit fields must shrink within their grid column, including long translated labels. */
@@ -57,6 +57,7 @@
 .actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
@@ -110,6 +111,7 @@
 }
 
 .inline-wizard {
+  min-width: 0;
   height: 100%;
   padding: var(--space-3);
   overflow-y: auto;
@@ -118,4 +120,14 @@
 .inline-wizard h3:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
+}
+
+@media (width < 48rem) {
+  .review div {
+    flex-wrap: wrap;
+  }
+
+  .rules-field {
+    min-width: 0;
+  }
 }
