@@ -189,9 +189,35 @@
       } @else if (hasError() && paginatedParticipants().length === 0) {
         <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
       } @else {
+        @if (canWrite() && selectedParticipantIds().length > 0) {
+          <div
+            class="bulk-actions-bar"
+            role="toolbar"
+            [attr.aria-label]="'courses.participants.bulkAria' | t"
+          >
+            <div class="bulk-actions-info">
+              <generic-badge tone="neutral">
+                {{
+                  'courses.participants.bulkSelected'
+                    | t: { count: selectedParticipantIds().length }
+                }}
+              </generic-badge>
+            </div>
+            <div class="bulk-actions-controls">
+              <generic-button variant="secondary" size="sm" (click)="openBulkGroupModal()">
+                {{ 'courses.participants.bulkChangeGroup' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="clearSelection()">
+                {{ 'courses.participants.bulkClear' | t }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
         <app-cohort-participants-table
           [participants]="paginatedParticipants()"
           [availableGroups]="availableGroups()"
+          [selectedIds]="selectedParticipantIds()"
           [currentUserId]="currentUserId()"
           [currentUserRole]="currentUserRole()"
           [page]="page()"
@@ -212,6 +238,7 @@
               ? 'courses.participants.noMatchesDescription'
               : 'courses.participants.emptyDescription'
           "
+          (selectionChange)="onSelectionChange($event)"
           (sortChange)="onSortChange($event)"
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
@@ -383,5 +410,66 @@
       (cancelled)="closeCodeModal()"
       (submitted)="saveInvitationCode($event)"
     />
+  }
+
+  @if (bulkGroupModalOpen()) {
+    <generic-modal
+      [closeLabel]="'courses.participants.bulkGroupModal.cancel' | t"
+      [open]="true"
+      [title]="'courses.participants.bulkGroupModal.title' | t"
+      size="md"
+      [dismissable]="!isMutatingBulk()"
+      (closed)="closeBulkGroupModal()"
+    >
+      <div class="modal-body bulk-modal-body">
+        <p class="bulk-modal-subtitle">
+          {{
+            'courses.participants.bulkGroupModal.subtitle'
+              | t: { count: selectedParticipantIds().length }
+          }}
+        </p>
+
+        @if (bulkGroupError()) {
+          <generic-callout tone="danger">
+            {{ bulkGroupError() }}
+          </generic-callout>
+        }
+
+        <div class="bulk-group-field">
+          <generic-select
+            [label]="'courses.participants.bulkGroupModal.selectGroup' | t"
+            [options]="bulkGroupSelectOptions()"
+            [value]="selectedTargetGroupId()"
+            (valueChange)="selectedTargetGroupId.set($event)"
+          />
+        </div>
+      </div>
+
+      <div class="modal-actions" footer>
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="isMutatingBulk()"
+          (click)="closeBulkGroupModal()"
+        >
+          {{ 'courses.participants.bulkGroupModal.cancel' | t }}
+        </generic-button>
+        <generic-button
+          type="button"
+          variant="primary"
+          [disabled]="isMutatingBulk()"
+          (click)="applyBulkGroupAssignment()"
+        >
+          @if (isMutatingBulk()) {
+            <generic-spinner
+              size="sm"
+              [label]="'courses.participants.bulkGroupModal.applying' | t"
+            />
+          } @else {
+            {{ 'courses.participants.bulkGroupModal.confirm' | t }}
+          }
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 </div>

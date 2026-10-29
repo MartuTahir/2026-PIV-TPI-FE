@@ -15399,7 +15399,23 @@
       "filtersTitle": "Filtros de participantes",
       "filtersDone": "Pronto",
       "activeAndPendingFilter": "Ativo e pendente",
-      "pendingFilter": "Pendentes"
+      "pendingFilter": "Pendentes",
+      "bulkSelected": "{{ count }} selecionados",
+      "bulkChangeGroup": "Mudar grupo",
+      "bulkClear": "Desmarcar todos",
+      "bulkAria": "Ações em lote de participantes",
+      "bulkGroupSuccess": "O grupo de {{ count }} participantes foi atribuído.",
+      "bulkGroupRemovedSuccess": "O grupo de {{ count }} participantes foi removido.",
+      "bulkGroupError": "Não foi possível atualizar o grupo de alguns participantes.",
+      "bulkGroupModal": {
+        "title": "Mudar grupo de participantes",
+        "subtitle": "Selecione o grupo para o qual deseja mover os {{ count }} participantes selecionados.",
+        "selectGroup": "Grupo",
+        "noGroupOption": "Sem grupo (remover dos grupos)",
+        "confirm": "Atribuir grupo",
+        "cancel": "Cancelar",
+        "applying": "Atribuindo..."
+      }
     },
     "participantsTable": {
       "paginationNoun": "participantes",
@@ -15432,7 +15448,9 @@
       },
       "reactivate": "Reativar participante",
       "reactivateAria": "Reativar {{ name }}",
-      "rowActionsAria": "Ações de {{ name }}"
+      "rowActionsAria": "Ações de {{ name }}",
+      "selectAllAria": "Selecionar todos os participantes da página",
+      "selectRowAria": "Selecionar {{ name }}"
     },
     "roster": {
       "title": "Lista do curso",

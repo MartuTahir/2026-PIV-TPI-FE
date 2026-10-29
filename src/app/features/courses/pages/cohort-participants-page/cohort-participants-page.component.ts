@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -20,6 +20,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSpinner,
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -133,6 +134,7 @@ function safeResourceContent<T>(
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+    GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
@@ -380,6 +382,30 @@ export class CohortParticipantsPageComponent {
       { value: '', label: this.i18n.t('courses.participants.allGroups') },
       { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
       ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
+    ];
+  });
+
+  /** Selected participant IDs for bulk actions. */
+  readonly selectedParticipantIds = signal<string[]>([]);
+
+  /** Whether the bulk group change modal is open. */
+  readonly bulkGroupModalOpen = signal(false);
+
+  /** Selected target group id in the bulk group modal ('' means remove from groups). */
+  readonly selectedTargetGroupId = signal<string>('');
+
+  /** Whether a bulk operation is currently in progress. */
+  readonly isMutatingBulk = signal(false);
+
+  /** Error message displayed inside the bulk modal. */
+  readonly bulkGroupError = signal('');
+
+  /** Options for selecting a group in the bulk assignment modal. */
+  readonly bulkGroupSelectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.bulkGroupModal.noGroupOption') },
+      ...this.availableGroups().map(group => ({ value: group.id, label: group.name })),
     ];
   });
 
@@ -1266,5 +1292,109 @@ export class CohortParticipantsPageComponent {
         );
       }
     }
+  }
+
+  onSelectionChange(ids: string[]): void {
+    this.selectedParticipantIds.set(ids);
+  }
+
+  clearSelection(): void {
+    this.selectedParticipantIds.set([]);
+  }
+
+  openBulkGroupModal(): void {
+    this.bulkGroupError.set('');
+    this.selectedTargetGroupId.set('');
+    this.bulkGroupModalOpen.set(true);
+  }
+
+  closeBulkGroupModal(): void {
+    if (this.isMutatingBulk()) return;
+    this.bulkGroupModalOpen.set(false);
+    this.bulkGroupError.set('');
+  }
+
+  applyBulkGroupAssignment(): void {
+    const cohortId = this.effectiveCohortId();
+    if (!cohortId) return;
+
+    const selectedSet = new Set(this.selectedParticipantIds());
+    const eligibleStudents = this.combinedParticipants().filter(
+      p => selectedSet.has(p.id) && p.role === 'STUDENT' && !isParticipantInactive(p.status),
+    );
+
+    if (eligibleStudents.length === 0) {
+      this.closeBulkGroupModal();
+      return;
+    }
+
+    const targetGroupId = this.selectedTargetGroupId();
+    const requests: Observable<boolean>[] = [];
+
+    if (targetGroupId) {
+      for (const student of eligibleStudents) {
+        const studentGroups = student.groups ?? [];
+        if (studentGroups.some(g => g.id === targetGroupId)) {
+          continue;
+        }
+        const req$ =
+          studentGroups.length > 0
+            ? this.cohortGroupsService.moveStudentToGroup(cohortId, student.id, targetGroupId)
+            : this.cohortGroupsService.addStudentToGroup(cohortId, student.id, targetGroupId);
+        requests.push(
+          req$.pipe(
+            map(() => true),
+            catchError(() => of(false)),
+          ),
+        );
+      }
+    } else {
+      for (const student of eligibleStudents) {
+        const studentGroups = student.groups ?? [];
+        for (const g of studentGroups) {
+          requests.push(
+            this.cohortGroupsService.removeStudentFromGroup(cohortId, student.id, g.id).pipe(
+              map(() => true),
+              catchError(() => of(false)),
+            ),
+          );
+        }
+      }
+    }
+
+    if (requests.length === 0) {
+      this.closeBulkGroupModal();
+      this.selectedParticipantIds.set([]);
+      return;
+    }
+
+    this.isMutatingBulk.set(true);
+    this.bulkGroupError.set('');
+
+    forkJoin(requests)
+      .pipe(finalize(() => this.isMutatingBulk.set(false)))
+      .subscribe(results => {
+        const successCount = results.filter(Boolean).length;
+        const failureCount = results.filter(r => !r).length;
+
+        if (successCount > 0) {
+          this.participantsResource.reload();
+          this.selectedParticipantIds.set([]);
+          this.closeBulkGroupModal();
+          const message = targetGroupId
+            ? this.i18n.t('courses.participants.bulkGroupSuccess', {
+                count: eligibleStudents.length,
+              })
+            : this.i18n.t('courses.participants.bulkGroupRemovedSuccess', {
+                count: eligibleStudents.length,
+              });
+          this.toast.show(message, { tone: 'green' });
+        }
+
+        if (failureCount > 0) {
+          this.bulkGroupError.set(this.i18n.t('courses.participants.bulkGroupError'));
+          this.toast.show(this.i18n.t('courses.participants.bulkGroupError'), { tone: 'red' });
+        }
+      });
   }
 }

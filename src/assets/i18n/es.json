@@ -15399,7 +15399,23 @@
       "filtersTitle": "Filtros de participantes",
       "filtersDone": "Listo",
       "activeAndPendingFilter": "Activos y pendientes",
-      "pendingFilter": "Pendientes"
+      "pendingFilter": "Pendientes",
+      "bulkSelected": "{{ count }} seleccionados",
+      "bulkChangeGroup": "Cambiar grupo",
+      "bulkClear": "Desmarcar todos",
+      "bulkAria": "Acciones por lote de participantes",
+      "bulkGroupSuccess": "Se asignó el grupo a {{ count }} participantes.",
+      "bulkGroupRemovedSuccess": "Se quitó el grupo a {{ count }} participantes.",
+      "bulkGroupError": "No se pudo actualizar el grupo de algunos participantes.",
+      "bulkGroupModal": {
+        "title": "Cambiar grupo de participantes",
+        "subtitle": "Seleccioná el grupo al que querés mover los {{ count }} participantes seleccionados.",
+        "selectGroup": "Grupo",
+        "noGroupOption": "Sin grupo (quitar de grupos)",
+        "confirm": "Asignar grupo",
+        "cancel": "Cancelar",
+        "applying": "Asignando..."
+      }
     },
     "participantsTable": {
       "paginationNoun": "participantes",
@@ -15432,7 +15448,9 @@
       },
       "reactivate": "Volver a activar participante",
       "reactivateAria": "Volver a activar a {{ name }}",
-      "rowActionsAria": "Acciones de {{ name }}"
+      "rowActionsAria": "Acciones de {{ name }}",
+      "selectAllAria": "Seleccionar todos los participantes de la página",
+      "selectRowAria": "Seleccionar a {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",

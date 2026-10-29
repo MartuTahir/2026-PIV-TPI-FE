@@ -83,8 +83,7 @@
     "input": 3
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.html": {
-    "table": 1,
-    "button": 3
+    "table": 1
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
     "button": 14,
