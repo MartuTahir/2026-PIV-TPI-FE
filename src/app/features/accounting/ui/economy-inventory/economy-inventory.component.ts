@@ -70,8 +70,10 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
+import { ITEM_LEDGER_PREVIEW } from '../../data-access/item-ledger';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
+import { ItemLedgerComponent } from '../item-ledger/item-ledger.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
 import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
@@ -167,6 +169,7 @@ interface FilterMenu {
     GenericSectionCard,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
+    ItemLedgerComponent,
     ItemViewer3dComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
@@ -187,6 +190,8 @@ export class EconomyInventoryComponent {
 
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
+  // TODO(accounting): the page passes the real ledger once the backend merges it.
+  protected readonly itemLedger = ITEM_LEDGER_PREVIEW;
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);

@@ -2,13 +2,13 @@
   display: block;
 }
 
-/* Backpack and available items side by side; they stack on smaller screens. The picked item
-   opens in a popup beside its tile. */
+/* Backpack, available items and the item ledger side by side; the ledger drops under them and
+   then everything stacks on smaller screens. The picked item opens in a popup beside its tile. */
 .inventory {
   position: relative;
   display: grid;
-  grid-template-areas: 'bag items';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+  grid-template-areas: 'bag items ledger';
+  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 22rem);
   gap: var(--space-4);
   align-items: start;
 }
@@ -29,6 +29,10 @@
 
 .catalog {
   grid-area: items;
+}
+
+.ledger {
+  grid-area: ledger;
 }
 
 /* Laid over the card header, right after its title (HelpHintBesideTitleDirective places it). */
@@ -515,7 +519,16 @@
 /* Narrower screens give the list a bit more room. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) minmax(0, 20rem);
+  }
+}
+
+@media (width < 1200px) {
+  .inventory {
+    grid-template:
+      'bag items'
+      'ledger ledger'
+      / minmax(0, 22rem) minmax(0, 1fr);
   }
 }
 
@@ -524,6 +537,7 @@
     grid-template:
       'bag'
       'items'
+      'ledger'
       / minmax(0, 1fr);
   }
 

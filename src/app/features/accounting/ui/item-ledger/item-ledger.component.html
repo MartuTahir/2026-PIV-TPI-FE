@@ -1,0 +1,26 @@
+<generic-section-card
+  class="ledger"
+  icon="scroll"
+  [headingLevel]="2"
+  [title]="'accounting.itemLedger.title' | t"
+>
+  @if (entries().length === 0) {
+    <p class="empty">{{ 'accounting.itemLedger.empty' | t }}</p>
+  } @else {
+    <!-- Scrolls inside the card, so it is focusable to scroll with the keyboard. -->
+    <ul class="list" tabindex="0" [attr.aria-label]="'accounting.itemLedger.title' | t">
+      @for (entry of entries(); track entry.id) {
+        <li class="row">
+          <span class="ico" [class]="entry.type" aria-hidden="true">
+            <generic-item-icon [kind]="entry.art.kind" [tier]="entry.art.tier" [size]="22" />
+          </span>
+          <div class="main">
+            <p class="name">{{ entry.itemName }}</p>
+            <p class="meta">{{ meta(entry) }}</p>
+          </div>
+          <generic-coin-delta class="amount" [amount]="entry.quantity" [unit]="unit(entry)" />
+        </li>
+      }
+    </ul>
+  }
+</generic-section-card>

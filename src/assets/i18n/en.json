@@ -10075,6 +10075,18 @@
       "seeMoreMovements": "See all movements",
       "seeMoreAuctions": "See all auctions"
     },
+    "itemLedger": {
+      "title": "Item movements",
+      "empty": "You have not bought or used items in this course yet.",
+      "types": {
+        "purchase": "Purchase",
+        "use": "Use"
+      },
+      "units": {
+        "one": "unit",
+        "other": "units"
+      }
+    },
     "errors": {
       "session-expired": {
         "title": "Your session expired",

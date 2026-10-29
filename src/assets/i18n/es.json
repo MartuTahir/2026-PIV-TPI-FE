@@ -10075,6 +10075,18 @@
       "seeMoreMovements": "Ver todos los movimientos",
       "seeMoreAuctions": "Ver todas las subastas"
     },
+    "itemLedger": {
+      "title": "Movimientos de ítems",
+      "empty": "Todavía no compraste ni usaste ítems en este curso.",
+      "types": {
+        "purchase": "Compra",
+        "use": "Uso"
+      },
+      "units": {
+        "one": "unidad",
+        "other": "unidades"
+      }
+    },
     "errors": {
       "session-expired": {
         "title": "Tu sesión venció",

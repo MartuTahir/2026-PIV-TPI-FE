@@ -1,0 +1,107 @@
+:host {
+  display: block;
+}
+
+.list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Same row as the latest movements of the wallet (accounting-page .recent-row). */
+.row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+
+.row + .row {
+  border-top: var(--border-width) solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+}
+
+.ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: color-mix(in srgb, var(--cf) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+/* Bought in the market (gold, as the coins it cost) or spent on a challenge. */
+.ico.purchase {
+  --cf: var(--accent-gold-fill);
+}
+
+.ico.use {
+  --cf: var(--accent-primary-fill);
+}
+
+.main {
+  min-width: 0;
+}
+
+.name,
+.meta {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  color: var(--text-primary);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.empty {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* Beside the equipment the card is as tall as the suitcase and the list scrolls inside it,
+   so a long ledger never stretches the row. */
+@media (width >= 1200px) {
+  :host,
+  .ledger {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
+     ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
+  .ledger ::ng-deep generic-card,
+  .ledger ::ng-deep .tpi-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .list {
+    flex: 1 1 0;
+    min-height: 10rem;
+    overflow-y: auto;
+  }
+}
