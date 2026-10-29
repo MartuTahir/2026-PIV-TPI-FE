@@ -75,11 +75,11 @@ export class AdminDashboardsService {
           .pipe(
             map(summary => {
               const byStatus = summary.cohorts?.byStatus ?? {};
-              const summaryActive = byStatus.ACTIVE ?? byStatus.ACTIVO ?? active;
+              const summaryActive = byStatus['ACTIVE'] ?? byStatus['ACTIVO'] ?? active;
               const summaryDraft =
-                byStatus.DRAFT ?? byStatus.BORRADOR ?? byStatus.PLANIFICADO ?? planned;
+                byStatus['DRAFT'] ?? byStatus['BORRADOR'] ?? byStatus['PLANIFICADO'] ?? planned;
               const summaryArchived =
-                byStatus.ARCHIVED ?? byStatus.ARCHIVADO ?? byStatus.FINALIZADO ?? finished;
+                byStatus['ARCHIVED'] ?? byStatus['ARCHIVADO'] ?? byStatus['FINALIZADO'] ?? finished;
               const distribution = Object.entries(byStatus).map(([label, value]) => ({
                 label,
                 value,
