@@ -58,10 +58,12 @@
         [label]="'challengeCreate.rules.approvalThresholdLabel' | t"
         [labelHidden]="true"
         [required]="true"
+        [ariaDescribedBy]="'thresholdSemLabel'"
         [disabled]="disabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
+      <p class="threshold-hint" id="thresholdSemLabel">{{ thresholdHint() }}</p>
     </div>
 
     <div class="field">

@@ -28001,6 +28001,8 @@
         "NONE": "No rounding"
       },
       "approvalThresholdLabel": "Passing score",
+      "thresholdOver": "Approves with more than {{ value }}.",
+      "thresholdAtLeast": "Approves with {{ value }} or more.",
       "scoreOutOf": "out of {{max}}",
       "coinsLabel": "Coins for passing",
       "coinsSuffix": "coins",

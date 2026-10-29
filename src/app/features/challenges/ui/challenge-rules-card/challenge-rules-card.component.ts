@@ -147,6 +147,13 @@ export class ChallengeRulesCardComponent {
       { baseXp, min, max },
     );
   });
+  /** How the threshold approves, worded like the grades breakdown (sheet row71). */
+  readonly thresholdHint = computed(() => {
+    const value = this.approvalThreshold();
+    return this.settings().thresholdInclusive
+      ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
+      : this.i18n.t('challengeCreate.rules.thresholdOver', { value });
+  });
   readonly options = computed(() => {
     this.i18n.lang();
     return {
