@@ -505,28 +505,49 @@ export const MODERATION_AUDIT_PAGE_SIZE = 10;
 
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 
+/**
+ * Action codes the backend records in the immutable audit log
+ * (`ModerationAuditLogEntity.ACTION_*` in tpi-community); the action filter sends them as-is.
+ */
+export const MODERATION_AUDIT_ACTIONS = [
+  'EDIT_TAGS',
+  'EDIT_TITLE',
+  'EDIT_BODY',
+  'HIDE_CONTENT',
+  'RESTORE_CONTENT',
+  'MARK_DUPLICATE',
+  'FEATURE_POST',
+  'CLOSE_POST',
+  'REOPEN_POST',
+  'LOCK_POST',
+  'UNLOCK_POST',
+] as const;
+
 /** Moderation actions recorded in the immutable audit log. */
-export type ModerationAuditAction =
-  | 'HIDE_CONTENT'
-  | 'RESTORE_CONTENT'
-  | 'CLOSE_QUESTION'
-  | 'REOPEN'
-  | 'LOCK'
-  | 'UNLOCK'
-  | 'DUPLICATE'
-  | 'FEATURE'
-  | 'DISMISS_REPORT';
+export type ModerationAuditAction = (typeof MODERATION_AUDIT_ACTIONS)[number];
+
+/** Platform roles the backend stores as `moderator_system_role` of an audit entry. */
+export const MODERATION_AUDIT_ROLES = [
+  'ADMIN',
+  'GESTOR',
+  'PROFESSOR',
+  'PROFESSOR_READ_ONLY',
+  'STUDENT',
+] as const;
 
 /** One entry in the cohort moderation audit log. */
 export interface ModerationAuditItem {
   readonly id: string;
-  readonly cohortId: string;
+  readonly cohortId?: string;
   readonly createdAt: string;
   readonly moderatorUserId: string;
   readonly moderatorDisplayName?: string | null;
-  readonly moderatorRole: CohortRole;
+  /** Platform role of the moderator when acting (`moderator_system_role`), not a cohort role. */
+  readonly moderatorRole: string | null;
+  /** Whether the moderator acted as a student moderator (`is_cohort_moderator_delegation`). */
   readonly isDelegated: boolean;
-  readonly action: ModerationAuditAction;
+  /** One of {@link MODERATION_AUDIT_ACTIONS}; kept as a string so unknown codes still render. */
+  readonly action: string;
   readonly targetType: ReportTargetType;
   readonly targetId: string;
   readonly targetPostId?: string | null;
