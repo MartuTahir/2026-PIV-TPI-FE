@@ -248,10 +248,10 @@ describe('LearningMapCanvasComponent', () => {
     expect(fundamentos.getAttribute('data-view')).toBe('expanded');
     expect(text(fundamentos.querySelector('.region-icon'))).toBe('🌲');
     expect(text(fundamentos.querySelector('.region-name'))).toBe('Fundamentos');
-    expect(text(fundamentos.querySelectorAll('.region-count')[1])).toBe('2 nodos');
+    expect(text(fundamentos.querySelector('.region-count'))).toBe('2 nodos');
     expect(fundamentos.querySelector('.region-toggle')).not.toBeNull();
     expect(empty.classList.contains('is-empty')).toBe(true);
-    expect(text(empty.querySelectorAll('.region-count')[1])).toBe('0 nodos');
+    expect(text(empty.querySelector('.region-count'))).toBe('0 nodos');
     expect(empty.querySelector('.region-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(empty.querySelector('ul.cards')).toBeNull();
   });
@@ -650,7 +650,7 @@ describe('LearningMapCanvasComponent region views', () => {
     expect(region('lab').getAttribute('data-view')).toBe('summary');
     expect(cards()).toHaveLength(4);
     expect(text(moreButton())).toBe('+6 más');
-    expect(text(region('lab').querySelectorAll('.region-count')[1])).toBe('10 nodos');
+    expect(text(region('lab').querySelector('.region-count'))).toBe('10 nodos');
   });
 
   // Rule: the summary keeps entry points (no prerequisite) and landmarks first, then fills the
