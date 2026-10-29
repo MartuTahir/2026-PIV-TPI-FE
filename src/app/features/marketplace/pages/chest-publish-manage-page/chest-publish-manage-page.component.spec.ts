@@ -32,20 +32,27 @@ describe('ChestPublishManagePageComponent', () => {
   let fixture: ComponentFixture<ChestPublishManagePageComponent>;
   let chestService: { create: ReturnType<typeof vi.fn> };
   let router: Router;
+  let offersError: ReturnType<typeof signal<unknown>>;
+  let reloadOffers: ReturnType<typeof vi.fn>;
+  let offersLoading: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
     chestService = {
       create: vi.fn(() => of(MOCK_CREATED)),
     };
 
+    offersError = signal<unknown>(null);
+    reloadOffers = vi.fn();
+    offersLoading = signal(false);
     const catalogManage = {
       catalogResource: vi.fn(() => ({
         value: signal([
           { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD' },
           { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE' },
         ]),
-        isLoading: signal(false),
-        error: signal(null),
+        isLoading: offersLoading,
+        error: offersError,
+        reload: reloadOffers,
       })),
     };
 
@@ -102,5 +109,29 @@ describe('ChestPublishManagePageComponent', () => {
     fixture.componentInstance.onSubmit(payload);
 
     expect(chestService.create).toHaveBeenCalledWith('C1', payload);
+  });
+
+  it('shows a load error with a retry instead of an empty prize picker when the offers fail', () => {
+    offersError.set(new Error('502'));
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-form')).toBeNull();
+    const errorState = host().querySelector('app-error-state')!;
+    expect(errorState.textContent).toContain('No se pudieron cargar las ofertas del curso');
+
+    const retry = Array.from(errorState.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Reintentar'),
+    )!;
+    retry.click();
+    expect(reloadOffers).toHaveBeenCalled();
+  });
+
+  it('waits with a skeleton while the offers load, without an empty prize picker', () => {
+    offersLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-skeleton')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+    expect(host().textContent).not.toContain('No hay ofertas');
   });
 });
