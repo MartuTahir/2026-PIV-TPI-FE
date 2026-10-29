@@ -337,14 +337,15 @@ describe('WorldMenu ranking', () => {
 
   async function create(
     failure = false,
+    rankingView: RankingView = view,
   ): Promise<{ fixture: ComponentFixture<MenuRankingComponent>; port: RankingPortStub }> {
     const port: RankingPortStub = {
       getRanking: vi.fn((_course: string, _group: string | null): Observable<RankingView> =>
-        of(view),
+        of(rankingView),
       ),
       getRoadmapRanking: vi.fn(
         (_roadmap: string, _group: string | null): Observable<RankingView> =>
-          failure ? throwError(() => new Error('offline')) : of(view),
+          failure ? throwError(() => new Error('offline')) : of(rankingView),
       ),
     };
     TestBed.configureTestingModule({
@@ -405,6 +406,38 @@ describe('WorldMenu ranking', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[aria-current=true]')?.textContent,
     ).toContain('Ana');
+  });
+
+  it('keeps each tied top-three row metrics attached to its anonymous student', async () => {
+    const tiedView = {
+      role: 'STUDENT',
+      totalEnrolled: 20,
+      top3: [
+        { position: 1, pseudonym: 'Primero', xpTotal: 100, badges: 3 },
+        { position: 2, pseudonym: 'Empate A', xpTotal: 50, badges: 5 },
+        { position: 2, pseudonym: 'Empate B', xpTotal: 50, badges: 7 },
+      ],
+      me: {
+        studentId: 'me',
+        position: 2,
+        name: 'Ana',
+        lastName: 'Pérez',
+        xpTotal: 50,
+        badges: 9,
+      },
+    } as unknown as RankingView;
+    const { fixture } = await create(false, tiedView);
+    const state = fixture.componentInstance as unknown as {
+      tableRows(): { position: string; label: string; badges: number; own: boolean }[];
+    };
+    const rows = state.tableRows();
+
+    expect(rows.slice(0, 3).map(row => [row.position, row.badges, row.own])).toEqual([
+      ['1', 3, false],
+      ['2', 5, false],
+      ['3', 7, false],
+    ]);
+    expect(rows[3]).toMatchObject({ position: '2', label: 'Ana Pérez', badges: 9, own: true });
   });
 
   it('retries a failed read and falls back to the course source when there is no roadmap', async () => {

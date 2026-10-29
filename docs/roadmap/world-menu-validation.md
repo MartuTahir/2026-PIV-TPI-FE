@@ -20,6 +20,8 @@ La entrega comprende las doce pistas por escenario, volúmenes/fades/efectos, el
 | Editor compartido | Categorías y opciones completas sin decoración, paletas y color arbitrario mediante GenericInput.                                      |
 | Equipamiento      | Contexto del curso, maleta/ranuras compartidas, catálogo disponible sin tarjeta, selección y guardado.                                 |
 
+La vista compacta de ranking conserva cada fila del podio aunque el servicio entregue empates y no envíe la lista completa. Solo identifica como propio un registro anónimo cuando hay una única fila con la posición del estudiante; si la coincidencia es ambigua, mantiene el podio anónimo y agrega la fila propia por separado.
+
 Las pruebas de componentes usan servicios simulados y fixtures declaradas exclusivamente en los specs. Los componentes de producción consultan sus servicios reales; no contienen alumnos, puntuaciones ni balances de demostración.
 
 ## Comandos reproducibles
@@ -103,6 +105,10 @@ Authenticated visual/gateway verification remains a manual follow-up; these chec
 All three regressions were reproduced before implementation: missing external profile feedback, inaccessible first custom color from a named preset, and same-stage selections ignored after playback failure. Final focused result: 58 passing tests across five files (stage music, HUD tray, shared harbor editor, menu panels and world settings). The profile integration test uses the real WorldSettingsComponent and MenuProfileComponent with externalActions=true: it saves from the actual host footer, observes applied/local-only feedback, checks there is one Save action and exercises the balance Retry even while save feedback is visible. Color tests cover both named presets and explicit texture-only palettes. Audio tests cover a failed play followed by selecting the same stage and completing its fade-in.
 
 Manual authenticated layout/Safari verification remains pending; the result above is automated component/service evidence.
+
+## Ranking tie fallback regression
+
+When the ranking response omits `list`, tied `top3` rows remain separate and receive the same consecutive places used by the full ranking page. The menu only associates the current student with a podium row when exactly one source row matches their backend position; otherwise the anonymous rows stay anonymous and the student's row is detached. The component regression also checks that each tied row keeps its own badges and the student's detached row keeps the student's metrics.
 
 ## Develop conflict resolution (2026-10-29)
 

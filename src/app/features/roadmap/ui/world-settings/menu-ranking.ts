@@ -9,6 +9,8 @@ export interface MenuStanding {
   points: number | null;
   own: boolean;
   sourceIndex?: number;
+  /** Source row in the anonymous podium when backend positions are tied. */
+  top3Index?: number;
   /** The source cannot identify which tied anonymous row belongs to the student. */
   detachedOwn?: boolean;
 }
@@ -69,46 +71,33 @@ export function menuRankingRows(
       });
     return rows;
   }
-  // Merge the complete role-filtered list with the podium without inventing missing positions.
-  const aliases = new Map(
-    (view.list ?? []).map((row, index) => [
-      row.position,
-      courseId ? anonymousAlias(courseId, index + 1, lang) : null,
-    ]),
-  );
-  const anonymous = new Map(view.top3.map(row => [row.position, row]));
-  const standings = new Map<number, MenuStanding>();
-  for (const row of view.list ?? []) {
-    if (row.position <= 10)
-      standings.set(row.position, {
-        position: row.position,
-        label:
-          aliases.get(row.position) ?? anonymous.get(row.position)?.pseudonym ?? '#' + row.position,
-        points: points(row),
-        own: false,
-      });
-  }
-  for (const row of view.top3)
-    standings.set(row.position, {
-      position: row.position,
-      label:
-        aliases.get(row.position) ??
-        (courseId ? anonymousAlias(courseId, row.position, lang) : null) ??
-        (row.pseudonym || '#' + row.position),
-      points: points(row),
-      own: false,
-    });
-  const rows: MenuStanding[] = [...standings.values()].sort((a, b) => a.position - b.position);
-  if (view.me) {
-    const own = {
+  // Keep every podium entry: a Map keyed by backend position loses tied students.
+  const orderedTop3 = consecutiveCourseRows(view.top3, view.totalEnrolled);
+  const matchingOwnRows = view.me
+    ? orderedTop3.filter(({ row }) => row.position === view.me?.position)
+    : [];
+  // The student's identity can only be inferred when exactly one anonymous row matches.
+  const ownTop3Index = matchingOwnRows.length === 1 ? matchingOwnRows[0].sourceIndex : -1;
+  const hasTiedPositions = new Set(view.top3.map(row => row.position)).size !== view.top3.length;
+  const rows: MenuStanding[] = orderedTop3.map(({ row, place, sourceIndex }) => ({
+    position: place,
+    label:
+      ownTop3Index === sourceIndex && view.me
+        ? `${view.me.name} ${view.me.lastName}`.trim()
+        : ((courseId ? anonymousAlias(courseId, place, lang) : null) ??
+          (row.pseudonym || '#' + place)),
+    points: ownTop3Index === sourceIndex && view.me ? points(view.me) : points(row),
+    own: sourceIndex === ownTop3Index,
+    ...(hasTiedPositions ? { top3Index: sourceIndex } : {}),
+  }));
+  // Preserve the student's row without assigning their identity to one of several tied peers.
+  if (view.me && ownTop3Index < 0)
+    rows.push({
       position: view.me.position,
       label: `${view.me.name} ${view.me.lastName}`.trim(),
       points: points(view.me),
       own: true,
-    };
-    const index = rows.findIndex(row => row.position === own.position);
-    if (index >= 0) rows[index] = own;
-    else rows.push(own);
-  }
+      ...(matchingOwnRows.length > 1 ? { detachedOwn: true } : {}),
+    });
   return rows;
 }

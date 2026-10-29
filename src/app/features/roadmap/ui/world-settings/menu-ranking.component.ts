@@ -177,9 +177,11 @@ export class MenuRankingComponent {
       const raw =
         row.detachedOwn && view.role === 'STUDENT'
           ? view.me
-          : row.sourceIndex !== undefined
-            ? (view.role === 'TEACHER' ? view.rows : view.list)[row.sourceIndex]
-            : source.find(candidate => candidate.position === row.position);
+          : row.top3Index !== undefined && view.role === 'STUDENT'
+            ? view.top3[row.top3Index]
+            : row.sourceIndex !== undefined
+              ? (view.role === 'TEACHER' ? view.rows : view.list)[row.sourceIndex]
+              : source.find(candidate => candidate.position === row.position);
       const total = view.totalEnrolled;
       const { zone, percentile } = coursePlacement(row.position, total);
       const normalized = raw ? { ...raw, zone } : null;

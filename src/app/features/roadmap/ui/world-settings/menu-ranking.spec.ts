@@ -70,6 +70,28 @@ describe('compact menu ranking', () => {
     ]);
   });
 
+  it('keeps tied top-three rows distinct and does not guess which one is the student', () => {
+    const view = {
+      role: 'STUDENT',
+      top3: [
+        { position: 1, pseudonym: 'Top one', xpTotal: 100 },
+        { position: 2, pseudonym: 'Tie one', xpTotal: 50 },
+        { position: 2, pseudonym: 'Tie two', xpTotal: 50 },
+      ],
+      me: { studentId: 'me', position: 2, name: 'Ana', lastName: '', xpTotal: 50 },
+    } as unknown as RankingView;
+
+    const rows = menuRankingRows(view, 'course');
+    const anonymous = rows.filter(row => !row.own);
+
+    expect(anonymous).toHaveLength(3);
+    expect(new Set(anonymous.map(row => row.label)).size).toBe(3);
+    expect(anonymous.map(row => row.own)).toEqual([false, false, false]);
+    expect(rows.filter(row => row.own)).toEqual([
+      expect.objectContaining({ label: 'Ana', detachedOwn: true }),
+    ]);
+  });
+
   it('does not repeat the current student when already on the podium and respects score order', () => {
     const view = {
       role: 'STUDENT',
