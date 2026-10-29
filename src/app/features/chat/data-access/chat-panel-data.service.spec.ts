@@ -742,6 +742,9 @@ describe('ChatPanelDataService', () => {
 
     expect(httpStub.calls).toContain('/users/admin-contacts');
     expect(directory.roleOf('ada')).toBe('ADMIN');
+    // A refused list only leaves the administrators out: no global toast.
+    const adminContacts = httpStub.calls.indexOf('/users/admin-contacts');
+    expect(httpStub.options[adminContacts]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('never calls the admin users service during a student search', () => {

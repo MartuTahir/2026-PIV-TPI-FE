@@ -524,7 +524,7 @@ export class ChatPanelDataService {
   /**
    * Admins and professors from the staff directory (`users.directory.read`). A professor's
    * directory never lists ADMIN accounts, so the administrators come from `/users/admin-contacts`
-   * (DEC-57) instead. A forbidden call stays empty.
+   * (DEC-57) instead. A forbidden call stays empty, without the global toast.
    */
   private loadStaff(): void {
     const role = this.actorRole();
@@ -535,7 +535,7 @@ export class ChatPanelDataService {
     const adminContacts$ =
       role === 'PROFESSOR'
         ? this.http
-            .get<readonly DirectoryUser[]>('/users/admin-contacts')
+            .get<readonly DirectoryUser[]>('/users/admin-contacts', { context: skipErrorToast() })
             .pipe(catchError(() => of<readonly DirectoryUser[]>([])))
         : of<readonly DirectoryUser[]>([]);
     forkJoin([directory$, adminContacts$])
