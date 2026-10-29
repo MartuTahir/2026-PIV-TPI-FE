@@ -106,7 +106,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
               <generic-input
                 [label]="'courses.rosterUpload.email' | t"
                 type="email"
-                placeholder="nombre.apellido@academia.utn.edu.ar"
+                [placeholder]="'courses.rosterUpload.emailPlaceholder' | t"
                 [value]="email()"
                 [error]="emailError()"
                 [disabled]="manualSubmitting()"

@@ -76,10 +76,12 @@ class ChatServiceStub {
   private readonly conversationRows = signal<readonly Conversation[]>([]);
   private readonly conversationError = signal<Error | undefined>(undefined);
   private readonly conversationLoading = signal(false);
+  private readonly conversationHasValue = signal(true);
   readonly conversations = {
     value: this.conversationRows.asReadonly(),
     error: this.conversationError.asReadonly(),
     isLoading: this.conversationLoading.asReadonly(),
+    hasValue: this.conversationHasValue.asReadonly(),
     reload: (): void => {
       this.reloadCalls += 1;
     },
@@ -107,6 +109,10 @@ class ChatServiceStub {
 
   setConversationsLoading(loading: boolean): void {
     this.conversationLoading.set(loading);
+  }
+
+  setConversationsHasValue(hasValue: boolean): void {
+    this.conversationHasValue.set(hasValue);
   }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
@@ -242,6 +248,17 @@ describe('ChatPanelDataService', () => {
     expect(service.groupChannels().get('c-1')?.id).toBe('g-c-1');
     expect(service.unread().get('conv-1')).toBe(2);
     expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 7 }]);
+  });
+
+  it('names each course by its cohort so two cohorts of one subject can be told apart', () => {
+    service.load();
+    coursesStub.cohorts$.next([
+      { ...cohort('c-1', 'Matemática'), settings: { displayName: 'Comisión 1' } },
+      { ...cohort('c-2', 'Matemática'), settings: { displayName: 'Comisión 2' } },
+    ]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.courses().map(course => course.name)).toEqual(['Comisión 1', 'Comisión 2']);
   });
 
   it('marks a direct conversation read by its id and then refreshes the unread counts', () => {
@@ -525,6 +542,14 @@ describe('ChatPanelDataService', () => {
     expect(service.conversationsFailed()).toBe(true);
   });
 
+  it('does not read the value of a failed conversations resource', () => {
+    chatStub.setConversationsHasValue(false);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
   it('keeps conversationsFailed false after a successful conversations resource', () => {
     chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
     chatStub.setConversationsError(undefined);
@@ -658,6 +683,34 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('ready');
     expect(httpStub.calls).toContain('/users');
     expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
+  });
+
+  it('adds the organization administrators to the staff of a professor', () => {
+    tokenStub.roles.set(['PROFESSOR']);
+    httpStub.handler = (endpoint: string): Observable<unknown> => {
+      if (endpoint === '/users') {
+        return of([
+          {
+            id: 'luis',
+            firstNames: 'Luis',
+            lastNames: 'Gómez',
+            email: 'luis@utn.edu.ar',
+            role: 'PROFESSOR',
+          },
+        ]);
+      }
+      if (endpoint === '/users/admin-contacts') {
+        return of([{ id: 'ada', firstNames: 'Ada', lastNames: 'Lovelace' }]);
+      }
+      return of({ content: [] });
+    };
+
+    service.load();
+    coursesStub.cohorts$.next([]);
+    coursesStub.cohorts$.complete();
+
+    expect(httpStub.calls).toContain('/users/admin-contacts');
+    expect(directory.roleOf('ada')).toBe('ADMIN');
   });
 
   it('never calls the admin users service during a student search', () => {

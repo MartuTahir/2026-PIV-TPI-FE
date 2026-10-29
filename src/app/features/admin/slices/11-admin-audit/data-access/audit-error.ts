@@ -37,6 +37,11 @@ export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorVi
         message: t('forbidden'),
         retryable: false,
       };
+    case 404:
+      return {
+        message: 'La auditoría no está disponible en este contexto.',
+        retryable: false,
+      };
     case 0:
       return {
         message: t('network'),

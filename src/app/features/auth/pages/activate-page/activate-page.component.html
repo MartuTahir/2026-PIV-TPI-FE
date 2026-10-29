@@ -14,7 +14,7 @@
         <div class="notice-icon">⚠️</div>
         <p role="alert" class="notice-error">{{ errorKey() | t }}</p>
       </div>
-      <a genericButton variant="ghost" size="lg" class="submit" routerLink="/resend-activation">
+      <a genericButton variant="ghost" size="lg" class="submit" [routerLink]="resendActivationUrl">
         {{ 'auth.activate.requestLink' | t }}
       </a>
     }

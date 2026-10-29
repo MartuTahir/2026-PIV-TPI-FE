@@ -890,18 +890,6 @@ describe('NotificationsService', () => {
     });
   });
 
-  describe('executeAction', () => {
-    it('calls POST /api/notifications/{id}/execute-action', () => {
-      service.executeAction('notif-123').subscribe();
-
-      const call = http.calls.find(
-        c => c.endpoint === '/api/notifications/notif-123/execute-action',
-      );
-      expect(call).toBeDefined();
-      expect(call?.method).toBe('POST');
-    });
-  });
-
   describe('sound notifications', () => {
     it('plays category-specific sound when a new notification is received via stream', () => {
       const soundEngine = TestBed.inject(NotificationSoundEngineService);

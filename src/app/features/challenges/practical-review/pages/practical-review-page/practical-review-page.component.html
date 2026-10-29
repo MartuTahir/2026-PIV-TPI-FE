@@ -512,42 +512,49 @@
               </generic-button>
             </generic-callout>
           }
-          <section
-            aria-labelledby="ai-evaluation-title"
-            class="block subsection"
-            [attr.aria-busy]="aiEvaluation.isLoading()"
-          >
-            <div class="title-row">
-              <generic-title id="ai-evaluation-title" [level]="2">
-                {{ 'practicalReview.aiEvaluation.title' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.aiEvaluation" />
-            </div>
-            @if (detailsOpen()) {
-              @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
-                <generic-skeleton variant="text" [lines]="3" />
-              } @else if (aiEvaluationFailure() === 'unavailable') {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
-              } @else if (aiEvaluationFailure()) {
-                <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
-                  {{ 'practicalReview.aiEvaluation.failedBody' | t }}
-                  <generic-button
-                    action
-                    variant="secondary"
-                    size="sm"
-                    (click)="aiEvaluation.reload()"
+          @if (!isTeacher) {
+            <section
+              aria-labelledby="ai-evaluation-title"
+              class="block subsection"
+              [attr.aria-busy]="aiEvaluation.isLoading()"
+            >
+              <div class="title-row">
+                <generic-title id="ai-evaluation-title" [level]="2">
+                  {{ 'practicalReview.aiEvaluation.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.aiEvaluation" />
+              </div>
+              @if (detailsOpen()) {
+                @if (aiEvaluation.isLoading()) {
+                  <p role="status" class="muted">
+                    {{ 'practicalReview.aiEvaluation.loading' | t }}
+                  </p>
+                  <generic-skeleton variant="text" [lines]="3" />
+                } @else if (aiEvaluationFailure() === 'unavailable') {
+                  <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+                } @else if (aiEvaluationFailure()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'practicalReview.aiEvaluation.failed' | t"
                   >
-                    {{ 'practicalReview.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              } @else if (aiEvaluationData(); as evaluation) {
-                <app-ai-evaluation [evaluation]="evaluation" />
-              } @else {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+                    {{ 'practicalReview.aiEvaluation.failedBody' | t }}
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      (click)="aiEvaluation.reload()"
+                    >
+                      {{ 'practicalReview.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                } @else if (aiEvaluationData(); as evaluation) {
+                  <app-ai-evaluation [evaluation]="evaluation" />
+                } @else {
+                  <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+                }
               }
-            }
-          </section>
+            </section>
+          }
         </div>
       </generic-section-card>
       <app-review-metrics

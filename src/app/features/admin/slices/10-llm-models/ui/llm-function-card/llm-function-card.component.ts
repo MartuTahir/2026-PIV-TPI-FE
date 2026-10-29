@@ -125,6 +125,8 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
+  readonly editable = input(true);
   /**
    * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
    * course AI this way, since only an ADMIN changes the models of a course.
