@@ -196,7 +196,7 @@
             [required]="true"
             [disabled]="isFormDisabled()"
           />
-          @if (!isResolution()) {
+          @if (!isResolution() && agentAvailable()) {
             <div class="agent-mention">
               <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
               <button

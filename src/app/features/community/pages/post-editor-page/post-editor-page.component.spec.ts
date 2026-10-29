@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
@@ -20,6 +20,7 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from './post-editor-page.component';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 
 describe('PostEditorPageComponent', () => {
   let fixture: ComponentFixture<PostEditorPageComponent>;
@@ -266,6 +267,10 @@ describe('PostEditorPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        {
+          provide: AgentAvailabilityService,
+          useValue: { availability: (): Signal<boolean> => signal(true) },
+        },
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },

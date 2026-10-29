@@ -41,6 +41,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   classifyAttachmentUploadError,
@@ -216,7 +217,7 @@ export class ThreadPageComponent implements OnInit {
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
   readonly canMentionAgent = computed(() => {
     const p = this.post();
-    return !!p && p.postType !== 'CHALLENGE_RESOLUTION';
+    return !!p && p.postType !== 'CHALLENGE_RESOLUTION' && this.agentAvailable();
   });
 
   /**
@@ -267,6 +268,11 @@ export class ThreadPageComponent implements OnInit {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the thread offers it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */

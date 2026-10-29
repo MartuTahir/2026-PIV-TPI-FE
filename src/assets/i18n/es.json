@@ -16748,7 +16748,7 @@
         "title": "Agente del curso",
         "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
         "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",

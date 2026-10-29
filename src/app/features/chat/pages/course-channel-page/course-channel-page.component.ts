@@ -25,6 +25,7 @@ import {
   AGENT_MENTION_NAME,
   AGENT_ROLE,
 } from '../../../../shared/agent/agent.models';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { ChatAudioPlaybackService } from '../../data-access/chat-audio-playback.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
@@ -185,6 +186,11 @@ export class CourseChannelPageComponent {
   });
 
   readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
+
+  /** Whether the teacher left the course @agente on, so the mentions offer it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(() =>
+    this.courseId(),
+  );
   readonly historyResource = this.chat.history(
     () => this.channelId(),
     () => this.aroundMessageId(),
@@ -286,6 +292,9 @@ export class CourseChannelPageComponent {
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
+    if (!this.agentAvailable()) {
+      return people;
+    }
     // The course @agente answers in the channel when someone writes "@agente".
     return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
