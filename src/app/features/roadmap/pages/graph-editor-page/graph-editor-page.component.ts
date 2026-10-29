@@ -117,7 +117,7 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
-import { isRuleGroup, validateRule } from '../../domain/rule-tree';
+import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
 import { hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
@@ -138,6 +138,7 @@ import {
 import {
   NodeInspectorComponent,
   type FooterStatus,
+  type InspectorConnection,
   type NodeInspectorTab,
   type UnlockChoice,
 } from '../../ui/node-inspector/node-inspector.component';
@@ -289,7 +290,7 @@ interface PendingConnection {
   providers: [GraphEditorSession, ChallengePoolStore],
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
-  host: { '(window:resize)': 'measureWorkspace()' },
+  host: { '(window:resize)': 'measureWorkspace()', '(keydown.escape)': 'cancelPickMode()' },
 })
 export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Translates every label, option, sentence and announcement of the page. */
@@ -609,6 +610,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * relation view closes without moving focus.
    */
   onSelectUnit(unitId: string): void {
+    if (this.pickOwner()) {
+      this.pickCandidate({ id: unitId, kind: 'section' });
+      return;
+    }
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
   }
@@ -1045,6 +1050,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   selectTreeItem(item: GraphTreeSelection): void {
+    if (this.pickOwner()) {
+      this.pickCandidate(item);
+      return;
+    }
     this.mode.set('select');
     this.creationContext.set(null);
     this.inspectorManuallyClosed.set(false);
@@ -1295,6 +1304,179 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           operands: (section.prerequisiteSectionIds ?? []).map(elementId => ({ elementId })),
         })
       : null;
+  }
+
+  readonly pickOwner = signal<LearningMapEndpoint | null>(null);
+  readonly pendingSectionRemoval = signal<InspectorConnection | null>(null);
+  readonly removalError = signal('');
+  readonly activeEndpoint = computed<LearningMapEndpoint | null>(() => {
+    const section = this.selectedUnitId();
+    if (section) return { id: section, kind: 'section' };
+    const node = this.selectedId();
+    return node ? { id: node, kind: 'node' } : null;
+  });
+  readonly inspectorConnections = computed<readonly InspectorConnection[]>(() => {
+    const active = this.activeEndpoint();
+    if (!active) return [];
+    const owners: LearningMapEndpoint[] = [
+      ...this.nodes().map(node => ({ id: node.id, kind: 'node' as const })),
+      ...this.allSections().map(section => ({ id: section.id, kind: 'section' as const })),
+    ];
+    return owners.flatMap(owner => {
+      const rule = this.connectionRule(owner);
+      if (!rule) return [];
+      return ruleLeavesTyped(rule, owner.kind)
+        .filter(
+          leaf =>
+            (owner.id === active.id && owner.kind === active.kind) ||
+            (leaf.id === active.id && leaf.kind === active.kind),
+        )
+        .map(leaf => ({
+          ownerId: owner.id,
+          ownerKind: owner.kind,
+          leafId: leaf.id,
+          leafKind: leaf.kind,
+          name:
+            owner.id === active.id && owner.kind === active.kind
+              ? this.nameOf(leaf.id, leaf.kind)
+              : this.nameOf(owner.id, owner.kind),
+        }));
+    });
+  });
+  readonly inspectorPrerequisites = computed(() => {
+    const active = this.activeEndpoint();
+    return this.inspectorConnections().filter(
+      item => item.ownerId === active?.id && item.ownerKind === active.kind,
+    );
+  });
+  readonly inspectorDependents = computed(() => {
+    const active = this.activeEndpoint();
+    return this.inspectorConnections().filter(
+      item => item.leafId === active?.id && item.leafKind === active.kind,
+    );
+  });
+
+  startPickMode(): void {
+    const owner = this.activeEndpoint();
+    if (!owner || this.savingOwner()) return;
+    this.mode.set('select');
+    this.pickOwner.set(owner);
+    this.announce('graphEditor.inspector.pickInstructions');
+  }
+
+  cancelPickMode(): void {
+    if (!this.pickOwner()) return;
+    this.pickOwner.set(null);
+    this.announce('graphEditor.announce.connectOff');
+  }
+
+  pickCandidate(source: LearningMapEndpoint): void {
+    const target = this.pickOwner();
+    if (!target) return;
+    const verdict = this.validateCanvasConnection(source, target);
+    if (!verdict.allowed) {
+      this.liveAlert.set(verdict.reason);
+      return;
+    }
+    this.pickOwner.set(null);
+    this.onConnectionRequested({
+      sourceId: source.id,
+      sourceKind: source.kind,
+      targetId: target.id,
+      targetKind: target.kind,
+    });
+  }
+
+  confirmSectionRemoval(): void {
+    const connection = this.pendingSectionRemoval();
+    this.pendingSectionRemoval.set(null);
+    if (connection) this.removeSavedConnection(connection);
+  }
+
+  removeSavedConnection(connection: Omit<InspectorConnection, 'name'>): void {
+    const owner: LearningMapEndpoint = { id: connection.ownerId, kind: connection.ownerKind };
+    if (this.savingOwner() || (owner.kind === 'node' && this.drafts().has(owner.id))) {
+      const reason = this.i18n.t(
+        this.savingOwner() ? 'graphEditor.save.busy' : 'graphEditor.save.unsaved',
+      );
+      this.removalError.set(reason);
+      this.liveAlert.set(reason);
+      return;
+    }
+    const original = this.connectionRule(owner);
+    if (
+      !original ||
+      !ruleLeavesTyped(original, owner.kind).some(
+        leaf => leaf.id === connection.leafId && leaf.kind === connection.leafKind,
+      )
+    )
+      return;
+    const remove = (group: RuleGroup): RuleGroup => ({
+      ...group,
+      operands: group.operands.flatMap<RuleNode>(item => {
+        if (isRuleGroup(item)) {
+          const next = remove(item);
+          return next.operands.length || next.minXp !== undefined ? [next] : [];
+        }
+        const kind = item.elementType
+          ? item.elementType === 'NODE'
+            ? 'node'
+            : 'section'
+          : owner.kind;
+        return item.elementId === connection.leafId && kind === connection.leafKind ? [] : [item];
+      }),
+    });
+    const next = remove(original);
+    this.removalError.set('');
+    this.announce('graphEditor.save.saving');
+    this.session.saveConnectionRule(
+      owner.id,
+      owner.kind,
+      next,
+      () => {
+        this.announce('graphEditor.save.saved');
+        this.focusAfterRender('app-node-inspector .requirement-list button, #graph-panel-title');
+      },
+      error => {
+        const code =
+          error instanceof ApiError || error instanceof RoadmapApiError ? (error.code ?? '') : '';
+        const normalizedCode = code.toLowerCase();
+        const key = normalizedCode.includes('cycle')
+          ? 'cycle'
+          : normalizedCode.includes('archived')
+            ? 'archived'
+            : normalizedCode.includes('containment')
+              ? 'containment'
+              : normalizedCode.includes('duplicate')
+                ? 'duplicate'
+                : normalizedCode.includes('invalid') ||
+                    normalizedCode.includes('out-of-scope') ||
+                    normalizedCode.includes('out_of_scope')
+                  ? 'invalid'
+                  : normalizedCode.includes('malformed') ||
+                      normalizedCode.includes('too-deep') ||
+                      normalizedCode.includes('too_deep') ||
+                      normalizedCode.includes('empty-group')
+                    ? 'malformed'
+                    : 'failed';
+        const status =
+          error instanceof ApiError
+            ? error.problem.status
+            : error instanceof RoadmapApiError
+              ? error.status
+              : null;
+        this.removalError.set(
+          this.i18n.t(
+            error === 'refresh-failed'
+              ? 'graphEditor.save.refreshFailed'
+              : status === 403
+                ? 'graphEditor.save.forbidden'
+                : `graphEditor.save.${key}`,
+          ),
+        );
+        this.liveAlert.set(this.removalError());
+      },
+    );
   }
 
   readonly validateCanvasConnection = (
@@ -1683,6 +1865,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * and announces the node with its rule. The previous node's draft stays.
    */
   onSelectNode(node: { readonly id: string }): void {
+    if (this.pickOwner()) {
+      this.pickCandidate({ id: node.id, kind: 'node' });
+      return;
+    }
     if (this.mode() === 'connect') return;
     this.selectedUnitId.set(null);
     this.selectedId.set(node.id);

@@ -60,6 +60,9 @@
         />
       </aside>
       <div class="graph-pane">
+        @if (removalError()) {
+          <generic-callout tone="danger">{{ removalError() }}</generic-callout>
+        }
         @if (creationRuleError()) {
           <generic-callout tone="danger">
             {{ creationPartialMessage() }}
@@ -294,6 +297,73 @@
               {{ 'graphEditor.unit.orderShort' | t: { n: unit.order } }} ·
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodeCount } }}
             </p>
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="!!pickOwner()"
+              (click)="startPickMode()"
+            >
+              {{ 'graphEditor.inspector.pick' | t }}
+            </button>
+            @if (pickOwner()) {
+              <p class="hint" role="status">{{ 'graphEditor.inspector.pickInstructions' | t }}</p>
+            }
+            @for (
+              list of [inspectorPrerequisites(), inspectorDependents()];
+              track $index;
+              let index = $index
+            ) {
+              <section>
+                <h4>
+                  {{
+                    (index === 0
+                      ? 'graphEditor.inspector.prerequisites'
+                      : 'graphEditor.inspector.dependents'
+                    ) | t
+                  }}
+                </h4>
+                @if (!list.length) {
+                  <p class="hint">{{ 'graphEditor.inspector.empty' | t }}</p>
+                } @else {
+                  <ul>
+                    @for (
+                      connection of list;
+                      track connection.ownerKind +
+                        ':' +
+                        connection.ownerId +
+                        ':' +
+                        connection.leafKind +
+                        ':' +
+                        connection.leafId
+                    ) {
+                      <li>
+                        {{ connection.name }} ·
+                        {{
+                          ((index === 0 ? connection.leafKind : connection.ownerKind) === 'node'
+                            ? 'graphEditor.inspector.node'
+                            : 'graphEditor.inspector.section'
+                          ) | t
+                        }}
+                        <button
+                          type="button"
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          [attr.aria-label]="
+                            'graphEditor.inspector.removeAria' | t: { name: connection.name }
+                          "
+                          (click)="pendingSectionRemoval.set(connection)"
+                        >
+                          {{ 'graphEditor.inspector.remove' | t }}
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
             @if (!isOwnRoadmap()) {
               <a
                 genericButton
@@ -357,6 +427,11 @@
         } @else if (owner(); as current) {
           <app-node-inspector
             [name]="current.name"
+            [prerequisites]="inspectorPrerequisites()"
+            [dependents]="inspectorDependents()"
+            [pickMode]="!!pickOwner()"
+            (pickModeRequested)="startPickMode()"
+            (removeConnectionLeaf)="removeSavedConnection($event)"
             [typeLabel]="typeLabel(current)"
             [unitName]="current.unitName"
             [unlockState]="unlockState()"
@@ -463,4 +538,15 @@
   [cancelLabel]="'graphEditor.leave.stay' | t"
   (confirmed)="resolveLeave(true)"
   (cancelled)="resolveLeave(false)"
+/>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="!!pendingSectionRemoval()"
+  [title]="'graphEditor.inspector.remove' | t"
+  [message]="'graphEditor.inspector.confirm' | t: { name: pendingSectionRemoval()?.name ?? '' }"
+  [confirmLabel]="'graphEditor.inspector.remove' | t"
+  [cancelLabel]="'graphEditor.inspector.cancel' | t"
+  (confirmed)="confirmSectionRemoval()"
+  (cancelled)="pendingSectionRemoval.set(null)"
 />

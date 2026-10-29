@@ -66,7 +66,7 @@ function fixture(): {
             minXp: 200,
             operands: [
               { elementId: 'A' },
-              { op: 'OR', minXp: 0, operands: [{ elementId: 'B' }, { elementId: 'C' }] },
+              { op: 'OR', operands: [{ elementId: 'B' }, { elementId: 'C' }] },
             ],
           },
         }),
@@ -669,6 +669,82 @@ describe('GraphEditorPageComponent leaving with drafts', () => {
 
 describe('graph connection requests', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('lists the selected node requirements with typed identities and names', () => {
+    const { page } = mount();
+    expect(page.inspectorPrerequisites()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ownerId: 'E',
+          ownerKind: 'node',
+          leafId: 'A',
+          leafKind: 'node',
+          name: 'Introducción',
+        }),
+      ]),
+    );
+  });
+
+  it('removes a saved leaf without flattening the rest of the rule', () => {
+    const { page, saveRules } = mount();
+    page.removeSavedConnection({ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalledWith(
+      'E',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          minXp: 200,
+          operands: [{ op: 'OR', operands: [{ elementId: 'B' }, { elementId: 'C' }] }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('removes only the requested typed identity when node and section ids coincide', () => {
+    const { page, saveRules, sectionsSignal } = mount();
+    sectionsSignal.update(sections =>
+      sections.map(section => ({
+        ...section,
+        activities: section.activities.map(activity =>
+          activity.id === 'E'
+            ? {
+                ...activity,
+                rule: {
+                  op: 'AND' as const,
+                  operands: [
+                    { elementId: 'u1', elementType: 'NODE' as const },
+                    { elementId: 'u1', elementType: 'SECTION' as const },
+                  ],
+                },
+              }
+            : activity,
+        ),
+      })),
+    );
+    page.removeSavedConnection({ ownerId: 'E', ownerKind: 'node', leafId: 'u1', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalledWith(
+      'E',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [{ elementId: 'u1', elementType: 'SECTION' }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('uses the same connection command when picking a section prerequisite', () => {
+    const { page, saveUnitRules } = mount();
+    page.selectedUnitId.set('u2');
+    page.startPickMode();
+    page.pickCandidate({ id: 'A', kind: 'node' });
+    expect(saveUnitRules).toHaveBeenCalled();
+    expect(page.pickOwner()).toBeNull();
+  });
 
   it('adds an external node as a typed leaf to a section rule', () => {
     const { page, saveUnitRules } = mount();

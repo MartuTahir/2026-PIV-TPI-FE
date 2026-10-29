@@ -157,7 +157,7 @@ export interface PrerequisiteReference {
   readonly kind: PrerequisiteOptionKind;
 }
 
-/** Offered identities. The legacy overload preserves callers still using untyped draft ids. */
+/** Offered identities; the legacy overload remains for the Courses section editor. */
 export function optionIdsOf(options: PrerequisiteOptions): Set<string>;
 export function optionIdsOf(options: PrerequisiteOptions, typed: true): PrerequisiteReference[];
 export function optionIdsOf(
@@ -169,17 +169,12 @@ export function optionIdsOf(
     : new Set(options.elements.map(element => element.id));
 }
 
-/** Whether the rule names a section. Typed identities do not confuse a node with the same id. */
+/** Whether the rule names a section, without confusing equal node and section ids. */
 export function ruleNamesSection(
-  options: PrerequisiteOptions,
-  elements: readonly (string | PrerequisiteReference)[],
+  _options: PrerequisiteOptions,
+  elements: readonly PrerequisiteReference[],
 ): boolean {
-  const sections = new Set(
-    options.elements.filter(element => element.kind === 'section').map(element => element.id),
-  );
-  return elements.some(element =>
-    typeof element === 'string' ? sections.has(element) : element.kind === 'section',
-  );
+  return elements.some(element => element.kind === 'section');
 }
 
 /** A prerequisite saved on the node: the rule tree when it has one, its edges otherwise. */

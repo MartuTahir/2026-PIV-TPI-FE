@@ -111,7 +111,9 @@ describe('prerequisiteOptionsOf', () => {
   });
 
   it('leaves out the node of the rule, the optional nodes and the boundaries', () => {
-    const ids = optionIdsOf(prerequisiteOptionsOf(SECTIONS, [], 'd'));
+    const ids = new Set(
+      optionIdsOf(prerequisiteOptionsOf(SECTIONS, [], 'd'), true).map(ref => ref.id),
+    );
 
     expect(ids.has('d')).toBe(false);
     expect(ids.has('o')).toBe(false);
@@ -195,8 +197,18 @@ describe('prerequisiteOptionsOf', () => {
   it('tells whether a rule names a section, which only the tree form can say', () => {
     const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
 
-    expect(ruleNamesSection(options, ['a', 'e'])).toBe(false);
-    expect(ruleNamesSection(options, ['a', 'u2'])).toBe(true);
+    expect(
+      ruleNamesSection(options, [
+        { id: 'a', kind: 'node' },
+        { id: 'e', kind: 'node' },
+      ]),
+    ).toBe(false);
+    expect(
+      ruleNamesSection(options, [
+        { id: 'a', kind: 'node' },
+        { id: 'u2', kind: 'section' },
+      ]),
+    ).toBe(true);
   });
 });
 

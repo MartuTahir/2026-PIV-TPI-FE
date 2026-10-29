@@ -108,7 +108,7 @@ import {
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../domain/requirement-picker';
-import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeavesTyped } from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -1961,7 +1961,9 @@ export class EntityEditorDialogComponent implements OnInit {
       ),
   );
 
-  private readonly ruleKnownIds = computed(() => optionIdsOf(this.rulePickerOptions()));
+  private readonly ruleKnownIds = computed(
+    () => new Set(optionIdsOf(this.rulePickerOptions(), true).map(ref => ref.id)),
+  );
 
   private readonly savedRuleDraft = computed<RequirementDraft>(() => {
     const tree = this.initialRule();
@@ -2126,7 +2128,7 @@ export class EntityEditorDialogComponent implements OnInit {
       id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
     );
     const typed = this.withSectionTypes(tree);
-    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeaves(typed));
+    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeavesTyped(typed, 'node'));
     return needsRuleTree(typed) || namesSection ? typed : undefined;
   }
 
