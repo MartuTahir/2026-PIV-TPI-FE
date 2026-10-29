@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.organization-git-organization {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.organization-git-organization generic-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.organization-git-action {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.group generic-callout {
+  max-width: 40rem;
+}

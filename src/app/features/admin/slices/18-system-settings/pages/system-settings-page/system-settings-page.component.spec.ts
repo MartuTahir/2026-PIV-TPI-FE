@@ -1,7 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Params, Router, provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,10 +31,6 @@ import {
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
-import {
-  GlobalGitIntegration,
-  GlobalGitIntegrationService,
-} from '../../data-access/global-git-integration.service';
 import {
   GitLinkSettings,
   GitLinkSettingsService,
@@ -66,6 +63,8 @@ describe('SystemSettingsPageComponent', () => {
   };
   let element: HTMLElement;
 
+  /** The Users switch only loads for a platform session with the capability. */
+  let gitLinkEnabled: ReturnType<typeof signal<boolean>>;
   /** The stored repository linking setting; `undefined` stands for a failed load. */
   let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
   let gitLinkReload: ReturnType<typeof vi.fn>;
@@ -76,32 +75,23 @@ describe('SystemSettingsPageComponent', () => {
   let trustedReload: ReturnType<typeof vi.fn>;
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
-  const canonicalGit: GlobalGitIntegration = {
-    provider: 'GITHUB',
-    organization: 'canonical-global-org',
-    apiBaseUrl: '',
-    installationId: 123,
-    enabled: true,
-    status: 'ACTIVE',
-    updatedAt: '',
-  };
-  let globalGitStored: ReturnType<typeof signal<GlobalGitIntegration | undefined>>;
-  let globalGitError: ReturnType<typeof signal<unknown>>;
-  let globalGitLoading: ReturnType<typeof signal<boolean>>;
-  let globalGitStart: ReturnType<typeof vi.fn>;
-  let globalGitReload: ReturnType<typeof vi.fn>;
-
   beforeEach(() => {
-    globalGitStored = signal<GlobalGitIntegration | undefined>(undefined);
-    globalGitError = signal<unknown>(new HttpErrorResponse({ status: 404 }));
-    globalGitLoading = signal(false);
-    globalGitStart = vi.fn().mockReturnValue(
+    gitLinkEnabled = signal(false);
+    gitLinkStored = signal<GitLinkSettings | undefined>({
+      gitLinkRequired: true,
+      updatedAt: '2026-10-19T10:00:00Z',
+      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updatedByName: 'Ada Lovelace',
+    });
+    gitLinkReload = vi.fn();
+    gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
       of({
-        authorizationUrl: 'https://github.com/apps/example/installations/new',
-        expiresAt: '',
+        gitLinkRequired,
+        updatedAt: '2026-10-19T12:00:00Z',
+        updatedBy: '5d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f4a',
+        updatedByName: 'Grace Hopper',
       }),
     );
-    globalGitReload = vi.fn();
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
@@ -118,54 +108,36 @@ describe('SystemSettingsPageComponent', () => {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
       capabilitiesResource: vi.fn().mockReturnValue(capabilitiesStub),
     };
-    gitLinkStored = signal<GitLinkSettings | undefined>({
-      gitLinkRequired: true,
-      updatedAt: '2026-10-19T10:00:00Z',
-      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
-      updatedByName: 'Ada Lovelace',
-    });
-    gitLinkReload = vi.fn();
-    gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
-      of({
-        gitLinkRequired,
-        updatedAt: '2026-10-19T12:00:00Z',
-        updatedBy: '5d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f4a',
-        updatedByName: 'Grace Hopper',
-      }),
-    );
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
         provideRouter([]),
-        {
-          provide: GlobalGitIntegrationService,
-          useValue: {
-            integrationResource: (): unknown => ({
-              hasValue: (): boolean => !globalGitError() && !!globalGitStored(),
-              value: globalGitStored,
-              error: globalGitError,
-              isLoading: globalGitLoading,
-              reload: globalGitReload,
-            }),
-            startInstallation: globalGitStart,
-          },
-        },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
         { provide: ParametersService, useValue: parametersService },
-        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability !== 'managePlatformGitLinkSettings' || gitLinkEnabled(),
+          },
+        },
         {
           provide: GitLinkSettingsService,
           useValue: {
             // Like a real httpResource: value() throws once the load failed.
-            settingsResource: (): unknown => ({
+            settingsResource: (enabled: () => boolean): unknown => ({
               value: (): GitLinkSettings => {
                 const stored = gitLinkStored();
-                if (stored === undefined) throw new Error('Resource is in an error state');
+                if (!enabled() || stored === undefined) {
+                  throw new Error('Resource is in an error state');
+                }
                 return stored;
               },
-              hasValue: (): boolean => gitLinkStored() !== undefined,
+              hasValue: (): boolean => enabled() && gitLinkStored() !== undefined,
               isLoading: (): boolean => false,
               set: (value: GitLinkSettings): void => gitLinkStored.set(value),
               reload: gitLinkReload,
@@ -205,170 +177,6 @@ describe('SystemSettingsPageComponent', () => {
       ),
     ).toEqual(['Plataforma', 'Plataforma']);
   });
-
-  function globalGitRegion(): HTMLElement {
-    return element.querySelector<HTMLElement>('[aria-labelledby="h-settings-global-git"]')!;
-  }
-
-  it('previews the GitHub connection below institutional domains from canonical state', () => {
-    const rows = (): HTMLElement[] => Array.from(element.querySelectorAll('.preview-row'));
-    expect(rows()[1].querySelector('dt')?.textContent).toContain('Conexión con GitHub');
-    expect(rows()[1].querySelector('dd')?.textContent).toContain('Sin vincular');
-    globalGitStored.set({ ...canonicalGit, enabled: false });
-    globalGitError.set(null);
-    fixture.detectChanges();
-    expect(rows()[1].querySelector('dd')?.textContent).toContain('Vinculado');
-    globalGitError.set(new HttpErrorResponse({ status: 503 }));
-    fixture.detectChanges();
-    expect(rows()[1].querySelector('dd')?.textContent?.trim()).toBe('—');
-  });
-
-  function globalGitButton(): HTMLButtonElement {
-    return globalGitRegion().querySelector<HTMLButtonElement>('.global-git-action button')!;
-  }
-
-  it('places the global GitHub fieldset directly after Organization and allows a 404 empty state', () => {
-    const groups = Array.from(element.querySelectorAll('.groups > fieldset'));
-    expect(groups[0].getAttribute('aria-labelledby')).toBe('h-settings-organization');
-    expect(groups[1]).toBe(globalGitRegion());
-    expect(globalGitRegion().textContent).not.toContain('Todavía no vinculaste');
-    const helpButton = globalGitRegion().querySelector('app-help-hint button');
-    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Vincular GitHub');
-    expect(helpButton?.closest('[role="heading"], legend, label')).toBeNull();
-    expect(globalGitButton().disabled).toBe(false);
-  });
-
-  it('shows the canonical organization read-only and offers relinking, including a disabled integration', () => {
-    globalGitStored.set({ ...canonicalGit, enabled: false });
-    globalGitError.set(null);
-    fixture.detectChanges();
-    const input = globalGitRegion().querySelector<HTMLInputElement>('input')!;
-    expect(input.value).toBe('canonical-global-org');
-    expect(input.disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Deshabilitada');
-    expect(globalGitButton().textContent).toContain('Volver a vincular');
-    expect(globalGitButton().disabled).toBe(false);
-  });
-
-  it('blocks installation while loading or on any failure other than 404 and offers retry', () => {
-    globalGitLoading.set(true);
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    globalGitLoading.set(false);
-    globalGitError.set(new HttpErrorResponse({ status: 409 }));
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('No pudimos leer');
-    globalGitRegion().querySelector<HTMLButtonElement>('generic-callout button')!.click();
-    expect(globalGitReload).toHaveBeenCalled();
-    expect(globalGitStart).not.toHaveBeenCalled();
-  });
-
-  it('starts the global installation in the same tab and prevents duplicate clicks', () => {
-    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
-    globalGitStart.mockReturnValue(pending);
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    fixture.detectChanges();
-    globalGitButton().click();
-    expect(globalGitStart).toHaveBeenCalledTimes(1);
-    expect(globalGitStart).toHaveBeenCalledWith();
-    pending.next({
-      authorizationUrl: 'https://github.com/apps/example/installations/new',
-      expiresAt: '',
-    });
-    expect(redirect).toHaveBeenCalledWith('https://github.com/apps/example/installations/new');
-  });
-
-  it('preserves settings edited while installation starts and explains why navigation is blocked', () => {
-    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
-    globalGitStart.mockReturnValue(pending);
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    const select = selects()[0];
-    select.value = 'en';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    pending.next({
-      authorizationUrl: 'https://github.com/apps/example/installations/new',
-      expiresAt: '',
-    });
-    fixture.detectChanges();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
-    expect(select.value).toBe('en');
-  });
-
-  it('blocks installation for an unadded domain draft', () => {
-    const input = element.querySelector<HTMLInputElement>('.add-domain-input input')!;
-    input.value = 'example.edu';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
-  });
-
-  it('keeps backend errors private and allows retry after a failed POST', () => {
-    globalGitStart.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 503, error: { detail: 'secret detail' } })),
-    );
-    globalGitButton().click();
-    fixture.detectChanges();
-    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
-    expect(globalGitRegion().textContent).not.toContain('secret detail');
-    expect(globalGitButton().disabled).toBe(false);
-  });
-
-  it.each([
-    'javascript:alert(1)',
-    'http://github.com/apps/example/installations/new',
-    'https://example.com/install',
-    'https://github.com.example.com/install',
-    'https://user:password@github.com/install',
-  ])('rejects unsafe authorization URL %s without navigating', authorizationUrl => {
-    globalGitStart.mockReturnValue(of({ authorizationUrl, expiresAt: '' }));
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    fixture.detectChanges();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
-  });
-
-  it.each([
-    ['installation_completed', 'GitHub confirmó'],
-    ['installation_cancelled', 'Cancelaste la instalación'],
-    ['invalid_or_expired_state', 'venció o ya se usó'],
-    ['installation_failed', 'No pudimos completar'],
-    ['<script>unknown</script>', 'No pudimos completar'],
-  ])(
-    'handles the Backoffice callback %s without trusting it as canonical state',
-    (result, message) => {
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      (TestBed.inject(ActivatedRoute).queryParams as Subject<Params>).next({
-        result,
-        unrelated: 'keep',
-      });
-      fixture.detectChanges();
-      expect(globalGitRegion().textContent).toContain(message);
-      expect(globalGitRegion().querySelector('input')).toBeNull();
-      expect(globalGitReload).toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: { result: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        }),
-      );
-    },
-  );
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
   /** Text and number controls; the logo picker's hidden file input is not one of them. */
@@ -934,13 +742,28 @@ describe('SystemSettingsPageComponent', () => {
     );
   });
 
-  describe('repository linking', () => {
+  it('keeps the Users git-link switch out of an organization session and calls no endpoint', () => {
+    const http = TestBed.inject(HttpTestingController);
+
+    expect(element.querySelector('input[role="switch"]')).toBeNull();
+    expect(element.textContent).not.toContain('Vinculación de repositorios');
+    http.expectNone('/api/users/admin/settings/git-link');
+    http.expectNone('/api/backoffice/git-integrations/global-repository');
+  });
+
+  describe('Users platform git-link switch', () => {
+    const show = (): void => {
+      gitLinkEnabled.set(true);
+      fixture.detectChanges();
+    };
     const group = (): HTMLElement =>
       element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows the stored value, who changed it last and how it reads in the preview', () => {
+      show();
+
       expect(group().textContent).toContain('Vinculación de repositorios');
       expect(gitLinkSwitch().checked).toBe(true);
       expect(group().textContent).toContain('Ada Lovelace');
@@ -955,7 +778,7 @@ describe('SystemSettingsPageComponent', () => {
         updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
         updatedByName: null,
       });
-      fixture.detectChanges();
+      show();
 
       expect(group().textContent).toContain('un administrador');
       expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
@@ -963,6 +786,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('waits for the save button like every other setting', async () => {
       const update = vi.spyOn(settings, 'update');
+      show();
       toggleGitLink();
 
       expect(gitLinkUpdate).not.toHaveBeenCalled();
@@ -981,6 +805,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('saves it together with the other changed settings', async () => {
       const update = vi.spyOn(settings, 'update');
+      show();
       toggleGitLink();
       choose(selects()[3], 'en-US');
 
@@ -995,6 +820,7 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('goes back to the stored value when the changes are discarded', () => {
+      show();
       toggleGitLink();
       button('Descartar cambios').click();
       fixture.detectChanges();
@@ -1004,6 +830,7 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('holds a navigation back while the switch is unsaved', () => {
+      show();
       toggleGitLink();
 
       expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
@@ -1013,6 +840,7 @@ describe('SystemSettingsPageComponent', () => {
       gitLinkUpdate.mockReturnValue(
         throwError(() => new ApiError({ status: 409 } as ProblemDetails, 'conflict')),
       );
+      show();
       toggleGitLink();
 
       await submit();
@@ -1026,6 +854,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('keeps the rejected value next to its error when the save fails', async () => {
       gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      show();
       toggleGitLink();
 
       await submit();
@@ -1036,7 +865,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
       gitLinkStored.set(undefined);
-      fixture.detectChanges();
+      show();
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
@@ -1045,6 +874,18 @@ describe('SystemSettingsPageComponent', () => {
 
       button('Reintentar').click();
       expect(gitLinkReload).toHaveBeenCalled();
+    });
+
+    it('never writes a stale switch after the capability disappears', async () => {
+      show();
+      toggleGitLink();
+      gitLinkEnabled.set(false);
+      fixture.detectChanges();
+
+      await submit();
+
+      expect(gitLinkUpdate).not.toHaveBeenCalled();
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
     });
   });
 
@@ -1306,8 +1147,6 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Configuración del sistema',
         'Ayuda: Parámetros globales',
         'Ayuda: Organización',
-        'Ayuda: Vincular GitHub',
-        'Ayuda: Vinculación de repositorios',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -1326,8 +1165,6 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
-        'h-settings-global-git',
-        'h-settings-git-link',
         'h-settings-trusted-devices',
         'h-settings-region',
         'h-settings-formats',

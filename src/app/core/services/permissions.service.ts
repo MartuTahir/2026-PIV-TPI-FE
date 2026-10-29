@@ -77,6 +77,18 @@ const RULES = {
   /** System settings: only the write has a code (reads are open to any signed-in account). */
   manageSystemSettings: ['ADMIN'],
   /**
+   * The GitHub installation of the person's own organization (`backoffice.git.write`, scoped to
+   * the organization). It has no role fallback: only the granted code opens it, so a platform
+   * account or an ADMIN without the grant gets nothing.
+   */
+  manageOrganizationGit: [],
+  /**
+   * The Users platform-wide git-link onboarding switch (`PlatformSettingsController`,
+   * `users.platform-settings.write`, held only by the platform pack). Platform-only: an
+   * organization session never gets it, and there is no role fallback.
+   */
+  managePlatformGitLinkSettings: [],
+  /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
@@ -257,6 +269,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformPacks',
   'manageBasePacks',
   'managePlatformOrganizationDomains',
+  'managePlatformGitLinkSettings',
   'viewPlatformUserStats',
 ];
 
@@ -346,6 +359,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readParameters: ['backoffice.parameter.read', 'backoffice.parameters.write'],
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
+  manageOrganizationGit: ['backoffice.git.write'],
+  managePlatformGitLinkSettings: ['users.platform-settings.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],

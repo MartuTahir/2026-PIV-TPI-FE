@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
-import { ResolveFn, Route } from '@angular/router';
+import { CanMatchFn, ResolveFn, Route, Router, UrlSegment } from '@angular/router';
+
+import { Observable, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
@@ -7,6 +9,8 @@ import { permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
+import { PermissionsService } from '../services/permissions.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 
 /**
@@ -17,6 +21,40 @@ const sectionTitle =
   (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
+
+/** Whether the requested URL is the focal organization Git screen, and nothing else under /admin. */
+function isOrganizationGitIntegration(router: Router, segments: UrlSegment[]): boolean {
+  const attempted = router.currentNavigation()?.finalUrl;
+  const fromNavigation = attempted
+    ? (
+        router.parseUrl(router.serializeUrl(attempted)).root.children['primary']?.segments ?? []
+      ).map(segment => segment.path)
+    : [];
+  const paths = fromNavigation.length > 0 ? fromNavigation : segments.map(segment => segment.path);
+  const scoped = paths[0] === 'o' ? paths.slice(2) : paths;
+  return scoped.length === 2 && scoped[0] === 'admin' && scoped[1] === 'git-integration';
+}
+
+/**
+ * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the organization Git
+ * screen is the only exception, because its own permission (`backoffice.git.write`) does not come
+ * with the users write code. Any other `/admin` path keeps the original gate.
+ */
+export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
+  const tokenStore = inject(TokenStoreService);
+  if (!tokenStore.isAuthenticated()) return true;
+
+  const permissions = inject(PermissionsService);
+  const gitPath = isOrganizationGitIntegration(inject(Router), segments);
+  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const gitOnly = (): boolean => permissions.can('manageOrganizationGit') && gitPath;
+
+  if (result === true) return true;
+  if (result instanceof Observable) {
+    return result.pipe(map(allowed => (allowed === true || gitOnly() ? true : allowed)));
+  }
+  return gitOnly() ? true : result;
+};
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
@@ -120,7 +158,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin',
-          canMatch: [permissionGuard('openBackoffice')],
+          canMatch: [backofficeEntryGuard],
           loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
         },
         {

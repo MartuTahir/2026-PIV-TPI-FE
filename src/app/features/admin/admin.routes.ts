@@ -65,6 +65,16 @@ export const ADMIN_ROUTES: Routes = [
             m => m.SystemSettingsPageComponent,
           ),
       },
+      // Organization GitHub integration: its own backoffice.git.write, no settings permission.
+      {
+        path: 'git-integration',
+        title: () => inject(I18nPort).t('admin.organizationGit.title'),
+        canMatch: [permissionGuard('manageOrganizationGit')],
+        loadComponent: () =>
+          import('./slices/18-system-settings/pages/organization-git-integration-page/organization-git-integration-page.component').then(
+            m => m.OrganizationGitIntegrationPageComponent,
+          ),
+      },
       // Global administrative audit is platform-only, as GET /backoffice/audit.
       {
         path: 'dashboards',

@@ -15,13 +15,19 @@ export interface GitLinkSettings {
   updatedByName: string | null;
 }
 
-/** Admin data access for the "git link required" onboarding switch. */
+/**
+ * Admin data access for the "git link required" onboarding switch. It is a Users platform policy,
+ * so the resource is only created while the caller has validated the platform capability: an
+ * organization session must not reach the endpoint, not even to absorb a 403.
+ */
 @Injectable({ providedIn: 'root' })
 export class GitLinkSettingsService {
   private readonly http = inject(HttpGenericService);
 
-  settingsResource(): HttpResourceRef<GitLinkSettings | undefined> {
-    return this.http.resource<GitLinkSettings>(() => API.adminGitLinkSettings);
+  settingsResource(enabled: () => boolean): HttpResourceRef<GitLinkSettings | undefined> {
+    return this.http.resource<GitLinkSettings>(() =>
+      enabled() ? API.adminGitLinkSettings : undefined,
+    );
   }
 
   /** 409 when two admins write at the same time. */

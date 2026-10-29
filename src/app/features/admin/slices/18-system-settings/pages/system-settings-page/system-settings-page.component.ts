@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import {
@@ -41,10 +41,6 @@ import {
   ParameterRejection,
 } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
-import {
-  GlobalGitField,
-  GlobalGitIntegrationService,
-} from '../../data-access/global-git-integration.service';
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
 import {
   DATE_TIME_FORMATS,
@@ -172,8 +168,6 @@ function gitLinkErrorKey(error: unknown): string {
 export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly settingsService = inject(SystemSettingsService);
-  private readonly globalGitService = inject(GlobalGitIntegrationService);
-  private readonly route = inject(ActivatedRoute);
   private readonly gitLinkService = inject(GitLinkSettingsService);
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
@@ -185,6 +179,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly form = viewChild(SystemSettingsFormComponent);
   private readonly permissions = inject(PermissionsService);
   private readonly parametersService = inject(ParametersService);
+
+  /**
+   * The Users git-link switch is a platform policy: only a platform session whose validated
+   * snapshot holds `users.platform-settings.write` may read or write it.
+   */
+  protected readonly canManagePlatformGitLink = computed(() =>
+    this.permissions.can('managePlatformGitLinkSettings'),
+  );
 
   /** Parameter creation drawer controls */
   protected readonly isReadOnly = computed(() => !this.permissions.can('manageSystemSettings'));
@@ -287,14 +289,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   /** One placeholder per group of the form while the settings load. */
-  protected readonly skeletonGroups = [
+  protected readonly skeletonGroups = computed(() => [
     'organization',
-    'gitLink',
+    ...(this.canManagePlatformGitLink() ? ['gitLink'] : []),
     'trustedDevices',
     'region',
     'formats',
     'reports',
-  ] as const;
+  ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
   protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
@@ -315,9 +317,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /**
    * Repository linking lives in users-service, apart from the system settings, but is drafted and
-   * saved with them. value() throws once its load failed, so every read goes through hasValue().
+   * saved with them. The resource only exists while the platform capability is validated, so an
+   * organization session never calls the endpoint. value() throws once its load failed, so every
+   * read goes through hasValue().
    */
-  private readonly gitLinkSettings = this.gitLinkService.settingsResource();
+  private readonly gitLinkSettings = this.gitLinkService.settingsResource(
+    this.canManagePlatformGitLink,
+  );
 
   /** What the switch shows; null until the stored value arrives. A reload resets it. */
   private readonly gitLinkDraft = linkedSignal(() =>
@@ -326,6 +332,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly gitLinkDirty = computed(
     () =>
+      this.canManagePlatformGitLink() &&
       this.gitLinkSettings.hasValue() &&
       this.gitLinkDraft() !== this.gitLinkSettings.value().gitLinkRequired,
   );
@@ -462,85 +469,6 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
   );
 
-  private readonly globalGitResource = this.globalGitService.integrationResource();
-  private readonly globalGitLinking = signal(false);
-  private readonly globalGitError = signal('');
-  private readonly globalGitResult = signal('');
-
-  protected readonly globalGit = computed<GlobalGitField>(() => {
-    const resource = this.globalGitResource;
-    const config = resource.hasValue() ? resource.value() : undefined;
-    const failed = !!resource.error() && httpStatusOf(resource.error()) !== 404;
-    const state =
-      config?.status === 'ACTIVE' ? (config.enabled ? 'linked' : 'disabled') : 'attention';
-    return {
-      loading: resource.isLoading(),
-      failed,
-      organization: config?.organization?.trim() ?? '',
-      state,
-      linking: this.globalGitLinking(),
-      disabled:
-        this.isReadOnly() ||
-        this.dirty() ||
-        !!this.form()?.newDomain().trim() ||
-        this.saving() ||
-        this.globalGitLinking() ||
-        resource.isLoading() ||
-        failed,
-      message: this.globalGitError(),
-      // A callback query is feedback only; the GET remains the source of linked state.
-      result: this.globalGitResult(),
-    };
-  });
-
-  protected retryGlobalGit(): void {
-    this.globalGitResource.reload();
-  }
-
-  protected linkGlobalGit(): void {
-    if (this.globalGit().disabled) return;
-    this.globalGitLinking.set(true);
-    this.globalGitError.set('');
-    this.globalGitResult.set('');
-    this.globalGitService
-      .startInstallation()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: response => {
-          this.globalGitLinking.set(false);
-          // Settings can change while the POST is in flight; never navigate away from those edits.
-          if (this.dirty() || this.form()?.newDomain().trim() || this.saving() || this.isReadOnly())
-            return;
-          try {
-            const url = new URL(response.authorizationUrl);
-            if (
-              url.protocol !== 'https:' ||
-              !['github.com', 'www.github.com'].includes(url.hostname) ||
-              url.username ||
-              url.password
-            )
-              throw new Error('Invalid authorization URL');
-            this.redirectToGithub(url.href);
-          } catch {
-            this.globalGitError.set('admin.settings.globalGit.startError');
-          }
-        },
-        error: (error: unknown) => {
-          this.globalGitLinking.set(false);
-          this.globalGitError.set(
-            httpStatusOf(error) === 403
-              ? 'admin.settings.globalGit.forbidden'
-              : 'admin.settings.globalGit.startError',
-          );
-        },
-      });
-  }
-
-  /** Same-tab installation; Backoffice owns the callback and its configured return URL. */
-  redirectToGithub(url: string): void {
-    window.location.assign(url);
-  }
-
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
@@ -594,7 +522,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           : null,
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
-      gitLinkRequired: this.gitLinkDraft(),
+      gitLinkRequired: this.canManagePlatformGitLink() ? this.gitLinkDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
@@ -653,25 +581,6 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const result = params.get('result');
-      if (!result) return;
-      const key =
-        new Map([
-          ['installation_completed', 'completed'],
-          ['installation_cancelled', 'cancelled'],
-          ['invalid_or_expired_state', 'expired'],
-          ['installation_failed', 'failed'],
-        ]).get(result) ?? 'failed';
-      this.globalGitResult.set(`admin.settings.globalGit.results.${key}`);
-      this.globalGitResource.reload();
-      void this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: { result: null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    });
     // Warns before the tab is closed or reloaded with unsaved changes. In-app navigation is
     // covered by the leave guard; the browser shows its own text for this event.
     effect(onCleanup => {
@@ -695,6 +604,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onGitLinkChange(required: boolean): void {
+    if (!this.canManagePlatformGitLink()) return;
     this.gitLinkDraft.set(required);
     this.gitLinkError.set(null);
   }
@@ -862,7 +772,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       ),
     );
     const gitLinkRequired = this.gitLinkDraft();
-    if (this.gitLinkDirty() && gitLinkRequired !== null) {
+    if (this.canManagePlatformGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
       requests.push(
         this.gitLinkService.update(gitLinkRequired).pipe(
           // The answer carries who changed it and when, so it replaces the stored value as is.

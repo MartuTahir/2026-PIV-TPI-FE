@@ -26,7 +26,6 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
-  GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -58,7 +57,6 @@ import {
   validateOrganizationFaviconFile,
   validateOrganizationLogoFile,
 } from '../../data-access/system-settings-form';
-import { GlobalGitField } from '../../data-access/global-git-integration.service';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
 /** A change to one of the select-backed, text-backed or file-backed settings. */
@@ -143,7 +141,6 @@ export interface ReportLimitChange {
     GenericSelect,
     GenericSkeleton,
     GenericSwitch,
-    GenericSpinner,
     GenericTitle,
     HelpHintComponent,
     TPipe,
@@ -178,20 +175,9 @@ export class SystemSettingsFormComponent {
   readonly pendingSummary = input('');
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
-  readonly globalGit = input<GlobalGitField>({
-    loading: true,
-    failed: false,
-    organization: '',
-    state: 'attention',
-    linking: false,
-    disabled: true,
-    message: '',
-    result: '',
-  });
-  readonly readOnly = input(false);
-  readonly globalGitLink = output<void>();
-  readonly globalGitRetry = output<void>();
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
+  /** The Users switch is a platform policy: the page only offers it with its capability. */
+  readonly showGitLink = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */

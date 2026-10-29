@@ -189,152 +189,67 @@
       </div>
     </fieldset>
 
-    <fieldset
-      class="group"
-      role="group"
-      aria-labelledby="h-settings-global-git"
-      [attr.aria-busy]="globalGit().loading"
-    >
-      <div class="title-row">
-        <generic-title id="h-settings-global-git" [level]="2">
-          {{ 'admin.settings.globalGit.title' | t }}
-        </generic-title>
-        <app-help-hint [topic]="help().globalGit" />
-      </div>
-      <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-      @let git = globalGit();
-      @if (git.loading) {
-        <generic-spinner size="sm" [label]="'admin.settings.globalGit.loading' | t" />
-      } @else if (git.failed) {
-        <generic-callout tone="danger" [live]="true">
-          <p>{{ 'admin.settings.globalGit.loadError' | t }}</p>
-          <generic-button
-            action
-            type="button"
-            variant="secondary"
-            size="sm"
-            (click)="globalGitRetry.emit()"
-          >
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (git.organization) {
-        <div class="global-git-organization">
-          <generic-input
-            [label]="'admin.settings.globalGit.organization' | t"
-            [value]="git.organization"
-            [disabled]="true"
-          />
-          <generic-badge [tone]="git.state === 'linked' ? 'success' : 'neutral'" size="sm">
-            {{ 'admin.settings.globalGit.states.' + git.state | t }}
-          </generic-badge>
-        </div>
-        @if (git.state !== 'linked') {
-          <generic-callout tone="warning">
-            {{ 'admin.settings.globalGit.inactiveHint' | t }}
-          </generic-callout>
-        }
-      }
-      <div class="global-git-action">
-        <generic-button
-          type="button"
-          [variant]="git.organization ? 'secondary' : 'primary'"
-          [disabled]="git.disabled"
-          (click)="globalGitLink.emit()"
-        >
-          {{
-            (git.linking
-              ? 'admin.settings.globalGit.linking'
-              : git.organization
-                ? 'admin.settings.globalGit.relink'
-                : 'admin.settings.globalGit.link'
-            ) | t
-          }}
-        </generic-button>
-        @if (dirty() || newDomain().trim()) {
-          <p class="organization-hint">{{ 'admin.settings.globalGit.unsaved' | t }}</p>
-        }
-        @if (readOnly()) {
-          <p class="organization-hint">{{ 'admin.settings.globalGit.forbidden' | t }}</p>
-        }
-      </div>
-      @if (git.message) {
-        <generic-callout tone="danger" [live]="true">{{ git.message | t }}</generic-callout>
-      }
-      @if (git.result) {
-        <generic-callout
-          [tone]="
-            git.result.endsWith('.completed')
-              ? 'success'
-              : git.result.endsWith('.cancelled')
-                ? 'info'
-                : 'danger'
-          "
-          [live]="true"
-        >
-          {{ git.result | t }}
-        </generic-callout>
-      }
-    </fieldset>
-
     <!-- Saved with the rest through the actions beside the form, though it lives in users-service:
-         one way to save on the whole screen. It loads and fails on its own, without the others. -->
-    <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
-      <div class="title-row">
-        <generic-title id="h-settings-git-link" [level]="2">
-          {{ 'admin.settings.groups.gitLink' | t }}
-        </generic-title>
-        <app-help-hint [topic]="help().gitLink" />
-      </div>
-
-      @let gitLinkField = gitLink();
-      @if (gitLinkField.status === 'ready') {
-        <div class="switch-field">
-          <generic-switch
-            [label]="'admin.settings.fields.gitLinkRequired.label' | t"
-            [checked]="gitLinkField.required"
-            [disabled]="saving()"
-            (checkedChange)="gitLinkChange.emit($event)"
-          />
-          <p class="switch-hint">{{ 'admin.settings.fields.gitLinkRequired.hint' | t }}</p>
-          @if (gitLinkField.updatedAt) {
-            <p class="switch-hint">
-              {{
-                'admin.settings.gitLink.lastChange'
-                  | t
-                    : {
-                        by:
-                          gitLinkField.updatedByName ??
-                          ('admin.settings.gitLink.unknownAuthor' | t),
-                        date: (gitLinkField.updatedAt | appDateTime) ?? '',
-                      }
-              }}
-            </p>
-          }
+         one way to save on the whole screen. It loads and fails on its own, without the others.
+         Platform-only: the page hides it without the validated platform capability. -->
+    @if (showGitLink()) {
+      <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
+        <div class="title-row">
+          <generic-title id="h-settings-git-link" [level]="2">
+            {{ 'admin.settings.groups.gitLink' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help().gitLink" />
         </div>
-        @if (gitLinkField.error) {
-          <!-- Focusable: the switch has no invalid state, so focus comes here after a failed save. -->
-          <generic-callout #gitLinkError tone="danger" [live]="true" tabindex="-1">
-            {{ gitLinkField.error | t }}
+
+        @let gitLinkField = gitLink();
+        @if (gitLinkField.status === 'ready') {
+          <div class="switch-field">
+            <generic-switch
+              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [checked]="gitLinkField.required"
+              [disabled]="saving()"
+              (checkedChange)="gitLinkChange.emit($event)"
+            />
+            <p class="switch-hint">{{ 'admin.settings.fields.gitLinkRequired.hint' | t }}</p>
+            @if (gitLinkField.updatedAt) {
+              <p class="switch-hint">
+                {{
+                  'admin.settings.gitLink.lastChange'
+                    | t
+                      : {
+                          by:
+                            gitLinkField.updatedByName ??
+                            ('admin.settings.gitLink.unknownAuthor' | t),
+                          date: (gitLinkField.updatedAt | appDateTime) ?? '',
+                        }
+                }}
+              </p>
+            }
+          </div>
+          @if (gitLinkField.error) {
+            <!-- Focusable: the switch has no invalid state, so focus comes here after a failed save. -->
+            <generic-callout #gitLinkError tone="danger" [live]="true" tabindex="-1">
+              {{ gitLinkField.error | t }}
+            </generic-callout>
+          }
+        } @else if (gitLinkField.status === 'failed') {
+          <generic-callout tone="danger" density="compact">
+            {{ 'admin.settings.gitLink.loadError' | t }}
+            <generic-button
+              action
+              type="button"
+              variant="ghost"
+              size="sm"
+              (click)="gitLinkRetry.emit()"
+            >
+              {{ 'admin.settings.load.retry' | t }}
+            </generic-button>
           </generic-callout>
+        } @else {
+          <generic-skeleton variant="text" [lines]="2" />
         }
-      } @else if (gitLinkField.status === 'failed') {
-        <generic-callout tone="danger" density="compact">
-          {{ 'admin.settings.gitLink.loadError' | t }}
-          <generic-button
-            action
-            type="button"
-            variant="ghost"
-            size="sm"
-            (click)="gitLinkRetry.emit()"
-          >
-            {{ 'admin.settings.load.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <generic-skeleton variant="text" [lines]="2" />
-      }
-    </fieldset>
+      </fieldset>
+    }
 
     <!-- Saved with the rest like the repository linking, though it lives in the parameters registry
          (PAR-27, read by users-service): it loads and fails on its own, without the others. -->
@@ -551,37 +466,24 @@
               }
             </dd>
           </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.globalGit' | t }}</dt>
-            <dd>
-              @if (globalGit().loading || globalGit().failed) {
-                —
-              } @else {
-                {{
-                  (globalGit().organization
-                    ? 'admin.settings.preview.globalGitLinked'
-                    : 'admin.settings.preview.globalGitUnlinked'
-                  ) | t
-                }}
-              }
-            </dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
-            <dd>
-              @switch (preview().gitLinkRequired) {
-                @case (true) {
-                  {{ 'admin.settings.preview.gitLinkRequired' | t }}
+          @if (showGitLink()) {
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
+              <dd>
+                @switch (preview().gitLinkRequired) {
+                  @case (true) {
+                    {{ 'admin.settings.preview.gitLinkRequired' | t }}
+                  }
+                  @case (false) {
+                    {{ 'admin.settings.preview.gitLinkOptional' | t }}
+                  }
+                  @default {
+                    —
+                  }
                 }
-                @case (false) {
-                  {{ 'admin.settings.preview.gitLinkOptional' | t }}
-                }
-                @default {
-                  —
-                }
-              }
-            </dd>
-          </div>
+              </dd>
+            </div>
+          }
           <div class="preview-row">
             <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
             <dd>

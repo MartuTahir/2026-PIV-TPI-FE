@@ -1,0 +1,20 @@
+<section class="organization-git-page" aria-labelledby="h-organization-git-page">
+  <header class="page-head">
+    <generic-title id="h-organization-git-page" [level]="1">
+      {{ 'admin.organizationGit.title' | t }}
+    </generic-title>
+  </header>
+
+  <app-organization-git-integration-panel
+    [loading]="field().loading"
+    [failed]="field().failed"
+    [organization]="field().organization"
+    [state]="field().state"
+    [linking]="field().linking"
+    [disabled]="field().disabled"
+    [message]="field().message"
+    [result]="field().result"
+    (link)="link()"
+    (retry)="retry()"
+  />
+</section>

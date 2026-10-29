@@ -80,6 +80,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'manageSystemSettings',
       },
       {
+        id: 'git-integration',
+        labelKey: `${NAV}.gitIntegration`,
+        route: '/admin/git-integration',
+        capability: 'manageOrganizationGit',
+      },
+      {
         id: 'legal-terms',
         labelKey: `${NAV}.legalTerms`,
         route: '/admin/legal/terms',

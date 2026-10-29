@@ -32,10 +32,7 @@
       [savedNote]="savedNote()"
       [help]="help"
       [gitLink]="gitLink()"
-      [globalGit]="globalGit()"
-      [readOnly]="isReadOnly()"
-      (globalGitLink)="linkGlobalGit()"
-      (globalGitRetry)="retryGlobalGit()"
+      [showGitLink]="canManagePlatformGitLink()"
       [trustedDevices]="trustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
@@ -91,7 +88,7 @@
   } @else {
     <div class="loading" aria-busy="true">
       <p class="tpi-sr-only" role="status">{{ 'admin.settings.load.loading' | t }}</p>
-      @for (group of skeletonGroups; track group) {
+      @for (group of skeletonGroups(); track group) {
         <div class="loading-group" aria-hidden="true">
           <generic-skeleton variant="title" />
           <generic-skeleton variant="text" [lines]="3" />

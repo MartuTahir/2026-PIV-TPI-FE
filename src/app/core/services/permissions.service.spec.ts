@@ -194,6 +194,65 @@ describe('PermissionsService · capability table', () => {
   });
 });
 
+describe('PermissionsService · organization Git integration', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows backoffice.git.write inside an organization, whatever the role', () => {
+    for (const role of ['ADMIN', 'GESTOR'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['backoffice.git.write']).can('manageOrganizationGit'),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('stays closed without the code even for an ADMIN', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGit')).toBe(false);
+  });
+
+  it('stays closed without an organization context or before the snapshot is ready', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('manageOrganizationGit'),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['backoffice.git.write']).can('manageOrganizationGit'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · Users platform git-link setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.platform-settings.write for a platform account', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
+  });
+
+  it('stays closed without the code or before the snapshot is ready', () => {
+    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('PermissionsService · resource-level rules', () => {
   afterEach(() => TestBed.resetTestingModule());
 

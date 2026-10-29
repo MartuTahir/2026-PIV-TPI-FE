@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import { API } from './api.config';
 
+describe('Organization Git integration API path', () => {
+  it('points at the organization repository scope of Backoffice', () => {
+    expect(API.adminOrganizationGitIntegration).toBe(
+      '/api/backoffice/git-integrations/organization-repository',
+    );
+  });
+
+  it('keeps the Users platform git-link switch apart from the organization contract', () => {
+    expect(API.adminGitLinkSettings).toBe('/api/users/admin/settings/git-link');
+  });
+
+  it('keeps the legacy global repository path deleted', () => {
+    expect(Object.values(API)).not.toContain('/api/backoffice/git-integrations/global-repository');
+  });
+});
+
 describe('Git link API paths', () => {
   it.each(['GITHUB', 'BITBUCKET', 'GITLAB', 'github'])(
     'preserves the provider identifier %s',
