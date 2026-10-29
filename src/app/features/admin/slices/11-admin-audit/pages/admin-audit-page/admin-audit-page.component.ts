@@ -151,6 +151,13 @@ export class AdminAuditPageComponent {
   readonly platformScope = computed(() => this.tokenStore.organizationId() === null);
 
   /**
+   * Changes whenever the session becomes another account or organization. The Backoffice reads the
+   * history of the session's organization, so the rows and the page of the previous one must not
+   * stay on screen: the query and the page start over.
+   */
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
+
+  /**
    * Whether the users and access history is offered. It needs `users.audit.read`, apart from the
    * Backoffice code the route asks: without it users-service would answer 403.
    */
@@ -199,11 +206,13 @@ export class AdminAuditPageComponent {
    * carries the period it shows: the page asks nothing before, so it never queries twice on start.
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
-  readonly offset = signal(0);
+  readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
   readonly pageSize = AUDIT_PAGE_SIZE;
 
   /** What the page asks for; nothing in a platform session or before the filters are known. */
   private readonly query = computed<AuditQuery | undefined>(() => {
+    // Another session asks again even with the same filters: the history is of its organization.
+    this.scope();
     const filters = this.appliedFilters();
     return filters && !this.platformScope() ? { filters, offset: this.offset() } : undefined;
   });

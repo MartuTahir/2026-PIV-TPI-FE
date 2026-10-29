@@ -9,6 +9,8 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { ExportService } from '../../../../../../core/services/export.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { By } from '@angular/platform-browser';
 import { GenericCombobox } from '@2026-p4-fe/ui';
@@ -111,6 +113,26 @@ describe('UsersAuditPanelComponent', () => {
     expect(params.has('to')).toBe(false);
     expect(days).toBeGreaterThan(7);
     expect(days).toBeLessThan(8);
+  });
+
+  it('sessionMovesToAnotherOrganization_dropsTheRowsAndAsksAgain', async () => {
+    // GIVEN the history of one organization on screen (the panel asked once before the session)
+    await answer({ items: [], total: 0 });
+    const tokenStore = TestBed.inject(TokenStoreService);
+    tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup' });
+    await answer();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Beto Gómez');
+
+    // WHEN the session turns into one of another organization, with the tab still open
+    tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup-2w2' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN the rows of the first organization are gone at once
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Beto Gómez');
+    // AND the history is asked again, now answered for the new organization
+    await answer({ items: [], total: 0 });
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Beto Gómez');
   });
 
   it('firstLoad_asksTheActorsByNameAndShowsTheRecord', async () => {

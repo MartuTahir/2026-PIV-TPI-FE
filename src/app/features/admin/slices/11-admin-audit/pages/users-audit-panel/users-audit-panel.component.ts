@@ -34,6 +34,7 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
@@ -116,6 +117,14 @@ export class UsersAuditPanelComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /**
+   * Changes whenever the session becomes another account or organization. users-service reads the
+   * history of the session's organization, so the rows, the page and the people chosen of the
+   * previous one must not stay on screen: everything keyed on it starts over.
+   */
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
 
   /** The users history has no Backoffice PDF report: JSON and CSV, made in the browser. */
   readonly exportFormats: AuditExportFormat[] = ['json', 'csv'];
@@ -131,11 +140,11 @@ export class UsersAuditPanelComponent {
   /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
   readonly customFrom = signal('');
   readonly customTo = signal('');
-  readonly page = signal(0);
+  readonly page = linkedSignal({ source: this.scope, computation: () => 0 });
   /** Account id of the responsible person chosen, or '' for anyone. */
-  readonly actorId = signal('');
+  readonly actorId = linkedSignal({ source: this.scope, computation: () => '' });
   /** Account id whose own changes are chosen, or '' for any. */
-  readonly accountId = signal('');
+  readonly accountId = linkedSignal({ source: this.scope, computation: () => '' });
 
   // users-service has no text search over its audit: the ADMIN finds an active account by name,
   // email or file number in the directory, and the history is filtered by its id on the server.
@@ -145,8 +154,14 @@ export class UsersAuditPanelComponent {
   private readonly actorSearch = this.peopleSearch(() => this.actorPicker());
   private readonly accountSearch = this.peopleSearch(() => this.accountPicker());
   /** The people chosen, kept so their names stay on screen after a new search. */
-  private readonly actorPerson = signal<AuditPerson | null>(null);
-  private readonly accountPerson = signal<AuditPerson | null>(null);
+  private readonly actorPerson = linkedSignal<number, AuditPerson | null>({
+    source: this.scope,
+    computation: () => null,
+  });
+  private readonly accountPerson = linkedSignal<number, AuditPerson | null>({
+    source: this.scope,
+    computation: () => null,
+  });
 
   readonly actorOptions = computed(() =>
     this.personOptions(this.actorSearch.value() ?? [], this.actorPerson()),
@@ -183,6 +198,8 @@ export class UsersAuditPanelComponent {
     if (this.rangeError() !== '') {
       return undefined;
     }
+    // Another session asks again even with the same filters: the history is of its organization.
+    this.scope();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     return {
       kinds: this.kinds(),

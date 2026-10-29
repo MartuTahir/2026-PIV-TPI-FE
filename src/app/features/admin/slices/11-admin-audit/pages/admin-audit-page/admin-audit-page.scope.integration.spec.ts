@@ -235,6 +235,27 @@ describe('AdminAuditPageComponent scope and real failures', () => {
     });
   });
 
+  describe('another organization', () => {
+    it('sessionMovesToAnotherOrganization_dropsTheRowsOfTheFirstAndAsksAgain', async () => {
+      // GIVEN the history of one organization on screen
+      open('org-tup');
+      await answerAudit();
+
+      // WHEN the session turns into one of another organization, with the page still open
+      tokenStore.setFromMe(sessionOf('org-tup-2w2'));
+      render();
+
+      // THEN the rows of the first organization are gone at once
+      expect(root().textContent).not.toContain('Vidas del alumno');
+      // AND the history is asked again, now answered for the new organization
+      httpTesting
+        .expectOne(candidate => candidate.url === AUDIT_REQUEST_URL)
+        .flush({ items: [], total: 0, next_offset: null });
+      await settle();
+      expect(root().textContent).not.toContain('Vidas del alumno');
+    });
+  });
+
   describe('parameters tab failures (real HTTP responses)', () => {
     it('firstLoadFails_showsAnErrorStateWhoseRetryAsksAgain', async () => {
       // GIVEN the first read answers 503
