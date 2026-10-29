@@ -49,7 +49,7 @@
               {{ 'community.feed.card.featured' | t }}
             </generic-badge>
           }
-          @if (card().isHidden) {
+          @if (card().isHidden && card().status !== 'hidden') {
             <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
           }
         </div>

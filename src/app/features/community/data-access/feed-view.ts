@@ -30,7 +30,8 @@ export interface FeedQuery {
 }
 
 /** The single status a card shows (Resuelta / Respondida / Sin respuesta). */
-export type FeedCardStatus = 'resolved' | 'answered' | 'unanswered';
+export type FeedCardStatus =
+  'resolved' | 'answered' | 'unanswered' | 'duplicate' | 'locked' | 'closed' | 'hidden';
 
 /** Moderation lifecycle state shown alongside the resolution status when applicable. */
 export type FeedCardLifecycleStatus = 'DUPLICATE' | 'LOCKED' | 'CLOSED';
@@ -232,8 +233,23 @@ function isFeedTab(value: string | null): value is FeedTab {
 }
 
 function statusOf(post: FeedPost): FeedCardStatus {
-  if (post.hasAcceptedAnswer) return 'resolved';
-  return post.answersCount > 0 ? 'answered' : 'unanswered';
+  switch (post.status) {
+    case 'DUPLICATE':
+      return 'duplicate';
+    case 'LOCKED':
+      return 'locked';
+    case 'CLOSED':
+      return 'closed';
+    case 'HIDDEN':
+      return 'hidden';
+    case 'SOLVED':
+      return 'resolved';
+    case 'ANSWERED':
+      return 'answered';
+    default:
+      if (post.hasAcceptedAnswer) return 'resolved';
+      return post.answersCount > 0 ? 'answered' : 'unanswered';
+  }
 }
 
 function lifecycleStatusOf(post: FeedPost): FeedCardLifecycleStatus | null {

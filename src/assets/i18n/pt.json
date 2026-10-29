@@ -25863,7 +25863,11 @@
       "status": {
         "resolved": "Resolvido",
         "answered": "Respondido",
-        "unanswered": "Sem resposta"
+        "unanswered": "Sem resposta",
+        "closed": "Fechado",
+        "duplicate": "Duplicada",
+        "hidden": "Oculto",
+        "locked": "Bloqueado"
       },
       "card": {
         "featured": "Destacada",

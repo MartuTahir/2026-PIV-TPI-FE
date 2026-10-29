@@ -25732,7 +25732,11 @@
       "status": {
         "resolved": "Solved",
         "answered": "Answered",
-        "unanswered": "Unanswered"
+        "unanswered": "Unanswered",
+        "closed": "Closed",
+        "duplicate": "Duplicate",
+        "hidden": "Hidden",
+        "locked": "Locked"
       },
       "card": {
         "featured": "Featured",

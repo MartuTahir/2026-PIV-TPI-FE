@@ -30,10 +30,14 @@ import { CommunityAuthorComponent } from '../community-author/community-author.c
 import { VoteButtonsComponent } from '../vote-buttons/vote-buttons.component';
 
 /** Kit tone of each status badge: text always says the status, the tone only supports it. */
-const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
+const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral' | 'danger'> = {
   resolved: 'success',
   answered: 'primary',
   unanswered: 'neutral',
+  duplicate: 'danger',
+  locked: 'danger',
+  closed: 'neutral',
+  hidden: 'danger',
 };
 
 /**

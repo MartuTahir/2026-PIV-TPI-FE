@@ -108,6 +108,10 @@ describe('toFeedCard', () => {
     ['resolved', { hasAcceptedAnswer: true, answersCount: 2 }],
     ['answered', { answersCount: 2 }],
     ['unanswered', { answersCount: 0 }],
+    ['duplicate', { status: 'DUPLICATE', answersCount: 1 }],
+    ['locked', { status: 'LOCKED', hasAcceptedAnswer: true }],
+    ['closed', { status: 'CLOSED', answersCount: 0 }],
+    ['hidden', { status: 'HIDDEN' }],
   ] as const)('gives a single status: %s', (status, overrides) => {
     expect(toFeedCard(post(overrides), now, 'es-AR').status).toBe(status);
   });

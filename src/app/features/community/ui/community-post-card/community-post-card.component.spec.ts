@@ -91,14 +91,20 @@ describe('CommunityPostCardComponent', () => {
   });
 
   it.each([
-    ['resolved', 'community.feed.status.resolved'],
-    ['answered', 'community.feed.status.answered'],
-    ['unanswered', 'community.feed.status.unanswered'],
-  ] as const)('shows one status badge: %s', (status, key) => {
+    ['resolved', 'community.feed.status.resolved', 'success'],
+    ['answered', 'community.feed.status.answered', 'primary'],
+    ['unanswered', 'community.feed.status.unanswered', 'neutral'],
+    ['duplicate', 'community.feed.status.duplicate', 'danger'],
+    ['locked', 'community.feed.status.locked', 'danger'],
+    ['closed', 'community.feed.status.closed', 'neutral'],
+    ['hidden', 'community.feed.status.hidden', 'danger'],
+  ] as const)('shows one status badge: %s with tone %s', (status, key, tone) => {
     const host = render(card({ status }));
 
     expect(host.querySelectorAll('generic-badge')).toHaveLength(1);
     expect(text(host, 'generic-badge')).toBe(key);
+    const badge = fixture.debugElement.query(By.css('.detail generic-badge'));
+    expect((badge.componentInstance as GenericBadge).tone()).toBe(tone);
   });
 
   it.each([
