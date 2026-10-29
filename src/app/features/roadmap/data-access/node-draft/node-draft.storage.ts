@@ -56,7 +56,7 @@ export interface NodeWizardDraft {
   readonly challengeTitle?: string;
   readonly difficulty: Difficulty;
   readonly isMandatory: boolean;
-  readonly livesPolicy: 'STANDARD' | 'RECOVERY';
+  readonly livesPolicy: LivesPolicy;
   readonly usesAi: boolean;
   readonly available: boolean;
   readonly availableFromField: string;
