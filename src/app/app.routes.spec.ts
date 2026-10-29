@@ -6,6 +6,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
 import { provideSpanishI18n } from './core/i18n/i18n-testing';
+import { Role } from './core/models/auth.model';
 import { TokenStoreService } from './core/services/token-store.service';
 
 /**
@@ -32,7 +33,7 @@ async function navigateAs(
           isAuthenticated: (): boolean => authenticated,
           roles: (): string[] => ['STUDENT'],
           isAdmin: (): boolean => false,
-          hasAnyRole: (): boolean => false,
+          hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes('STUDENT'),
           // An organization session from a token without the slug claim, so the root URLs apply.
           organizationId: (): string | null | undefined => (authenticated ? 'org-tup' : undefined),
           organizationSlug: (): string | null => null,

@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   ElementRef,
   inject,
@@ -13,6 +13,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -39,7 +41,11 @@ import {
 import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
 import { formatTimeLeft, isCorrectionExpired } from '../../data-access/correction-deadline';
 import { pollEvery } from '../../../../../core/utils/poll-every';
-import { isAlreadySettled, reasonError } from '../../data-access/correction-grading';
+import {
+  correctionFailure,
+  isAlreadySettled,
+  reasonError,
+} from '../../data-access/correction-grading';
 import { gradeError, typedCents } from '../../data-access/grade-input';
 import {
   GradedAnswer,
@@ -72,14 +78,11 @@ import {
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { errorStatus } from '../../../../../core/http/user-error-message';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU121: the longest feedback the service keeps. */
 export const MAX_FEEDBACK_LENGTH = 2000;
-
-/** Statuses after which the answer is no longer this professor's to grade. */
-const STALE_STATUSES = new Set([403, 404, 409]);
 
 /** HU96: how often the page moves its clock, so the deadlines and the handoff do not go stale. */
 const CLOCK_TICK_MS = 60_000;
@@ -148,6 +151,19 @@ interface GroupDeadline {
       }
 
       <!-- The settled grade shows as a ✓ in its row; screen readers hear it here. -->
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="pending.isLoading()"
+        (click)="service.reload()"
+      >
+        {{
+          (pending.isLoading()
+            ? 'manualCorrection.refreshingState'
+            : 'manualCorrection.refreshState'
+          ) | t
+        }}
+      </generic-button>
       <p class="visually-hidden" role="status">{{ notice() }}</p>
       @if (expired()) {
         <div class="expired-notice" tabindex="-1" #expiredNotice>
@@ -155,11 +171,6 @@ interface GroupDeadline {
             <p>{{ 'manualCorrection.expiredBody' | t }}</p>
           </generic-callout>
         </div>
-      }
-      @if (stale(); as message) {
-        <generic-callout tone="warning" [title]="'manualCorrection.staleTitle' | t">
-          <p>{{ message }}</p>
-        </generic-callout>
       }
 
       @if (pending.isLoading() && !pending.value()) {
@@ -625,9 +636,12 @@ interface GroupDeadline {
           @if (historyLoading()) {
             <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
           } @else if (historyError()) {
-            <generic-callout tone="danger" [title]="'manualCorrection.errorTitle' | t">
+            <generic-callout tone="danger" [title]="'manualCorrection.historyErrorTitle' | t">
               <p>{{ 'manualCorrection.historyLoadError' | t }}</p>
             </generic-callout>
+            <generic-button variant="secondary" (click)="openHistory(selectedItem)">
+              {{ 'manualCorrection.retry' | t }}
+            </generic-button>
           } @else if (historyEntries().length === 0) {
             <generic-empty-state
               [title]="'manualCorrection.historyEmptyTitle' | t"
@@ -1119,6 +1133,9 @@ interface GroupDeadline {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualCorrectionPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private historyRequest: Subscription | null = null;
+  private historyRequestId = 0;
   private readonly i18n = inject(I18nPort);
 
   /**
@@ -1552,7 +1569,6 @@ export class ManualCorrectionPageComponent {
    * (already graded, deleted or not this professor's): its card disappears on
    * reload, so the message is shown on the page.
    */
-  protected readonly stale = signal<string | null>(null);
 
   /** The item currently selected to inspect its history, or null if modal is closed. */
   protected readonly selectedHistoryItem = signal<PendingCorrection | null>(null);
@@ -1779,7 +1795,6 @@ export class ManualCorrectionPageComponent {
   private startSaving(item: PendingCorrection): void {
     this.submitting.set(item.correctionId);
     this.notice.set(null);
-    this.stale.set(null);
     this.expired.set(false);
   }
 
@@ -1824,12 +1839,6 @@ export class ManualCorrectionPageComponent {
    */
   private saveFailed(item: PendingCorrection, error: unknown): void {
     this.submitting.set(null);
-    const response = error as HttpErrorResponse;
-    // UUID-014: the raw backend message only classifies the failure; it is never shown.
-    // Each branch renders its own localized copy instead.
-    const rawMessage = (
-      (response.error as { message?: string } | null)?.message ?? ''
-    ).toLowerCase();
     if (isCorrectionExpired(error)) {
       this.expired.set(true);
       this.service.reload();
@@ -1838,23 +1847,12 @@ export class ManualCorrectionPageComponent {
       });
       return;
     }
-    // `errorStatus`, not `response.status`: a problem answer arrives as an `ApiError`.
-    if (STALE_STATUSES.has(errorStatus(error))) {
-      this.stale.set(this.i18n.t('manualCorrection.staleBody'));
-      this.service.reload();
-      return;
-    }
-    if (
-      response.status === 400 &&
-      (rawMessage.includes('motivo') || rawMessage.includes('reason'))
-    ) {
-      this.setReasonError(
-        item.correctionId,
-        this.i18n.t('manualCorrection.validation.reasonRejected'),
-      );
-      return;
-    }
-    this.setError(item.correctionId, this.i18n.t('manualCorrection.settleFailed'));
+    // Reconcile refused or unconfirmed writes with the current queue; keep typed drafts.
+    const status = httpStatusOf(error);
+    if (status !== null && [0, 403, 404, 409].includes(status)) this.service.reload();
+    const failure = correctionFailure(this.i18n, error);
+    if (failure.reason) this.setReasonError(item.correctionId, failure.reason);
+    this.setError(item.correctionId, failure.points ?? (failure.reason ? null : failure.message));
   }
 
   /**
@@ -1862,25 +1860,42 @@ export class ManualCorrectionPageComponent {
    * @param item the correction item
    */
   protected openHistory(item: PendingCorrection): void {
+    const requestId = ++this.historyRequestId;
+    this.historyRequest?.unsubscribe();
     this.selectedHistoryItem.set(item);
     this.historyEntries.set([]);
     this.historyLoading.set(true);
     this.historyError.set(null);
 
-    this.service.history(item.correctionId).subscribe({
-      next: entries => {
-        this.historyLoading.set(false);
-        this.historyEntries.set(entries);
-      },
-      error: () => {
-        this.historyLoading.set(false);
-        this.historyError.set(this.i18n.t('manualCorrection.historyLoadError'));
-      },
-    });
+    this.historyRequest = this.service
+      .history(item.correctionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: entries => {
+          if (
+            requestId !== this.historyRequestId ||
+            this.selectedHistoryItem()?.correctionId !== item.correctionId
+          )
+            return;
+          this.historyLoading.set(false);
+          this.historyEntries.set(entries);
+        },
+        error: () => {
+          if (
+            requestId !== this.historyRequestId ||
+            this.selectedHistoryItem()?.correctionId !== item.correctionId
+          )
+            return;
+          this.historyLoading.set(false);
+          this.historyError.set(this.i18n.t('manualCorrection.historyLoadError'));
+        },
+      });
   }
 
   /** Closes the history modal (HU34). */
   protected closeHistory(): void {
+    this.historyRequestId++;
+    this.historyRequest?.unsubscribe();
     this.selectedHistoryItem.set(null);
     this.historyEntries.set([]);
     this.historyError.set(null);

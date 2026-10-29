@@ -1332,7 +1332,7 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
   }
 
   function selectedOption(): HTMLElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-option.selected');
+    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name');
   }
 
   beforeEach(() => {
@@ -1350,6 +1350,12 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
 
     expect(component.challengeCatalog().status).toBe('ready');
     expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+    component.chooseAnotherChallenge();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent,
+    ).toContain('Práctica recién creada');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       es.challengePool.emptyTitle,
     );
