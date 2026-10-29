@@ -83,6 +83,8 @@ export interface GoalSummary {
   title: string;
   status: GoalStatus;
   benefitType: GoalBenefitType;
+  rewardItem?: GoalRewardItem | null;
+  externalBenefit?: GoalExternalBenefit | null;
   contributionMode: GoalContributionMode;
   targetAmount: number;
   confirmedAmount: number;

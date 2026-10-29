@@ -15,11 +15,17 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
  * The overview reads them again every minute, so a failed reload is routine: the last data that
  * loaded fine stays on screen (and in the counters) until a later read succeeds.
  *
- * The signals come from ADMIN-only endpoints; for any other role no request is created.
+ * The alerts counter reads every alert of the organization, which Backoffice answers only to the
+ * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
+ * there is no counter. Source freshness is available only without organization context. Requests
+ * that the current context cannot use are not created.
  */
 @Injectable()
 export class BackofficeStatusService {
-  private readonly canReadHealth = inject(PermissionsService).can('editGlobalConfig');
+  private readonly permissions = inject(PermissionsService);
+  private readonly canReadHealth =
+    this.permissions.can('viewAlerts') && this.permissions.can('editGlobalConfig');
+  private readonly canReadFreshness = this.permissions.can('followSourcesFreshness');
 
   /** Alerts that are still open (`GET /backoffice/alerts?status=ACTIVE`). */
   readonly activeAlerts: HttpResourceRef<Alert[] | undefined> | undefined = this.canReadHealth
@@ -28,7 +34,7 @@ export class BackofficeStatusService {
 
   /** Per-source ingestion counters and freshness. */
   readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> | undefined = this
-    .canReadHealth
+    .canReadFreshness
     ? inject(IngestionMonitorService).freshnessResource()
     : undefined;
 
@@ -78,12 +84,17 @@ export class BackofficeStatusService {
   readonly refreshFailed = computed(
     () =>
       (this.hasAlerts() && Boolean(this.activeAlerts?.error())) ||
-      (this.hasSources() && Boolean(this.freshness?.error())),
+      (this.canReadFreshness && this.hasSources() && Boolean(this.freshness?.error())),
   );
+
+  /** Reloads only the alerts used by the attention queue. */
+  reloadAlerts(): void {
+    this.activeAlerts?.reload();
+  }
 
   /** Reloads every signal; a request still in flight ignores it, so reads never pile up. */
   reload(): void {
-    this.activeAlerts?.reload();
+    this.reloadAlerts();
     this.freshness?.reload();
   }
 }

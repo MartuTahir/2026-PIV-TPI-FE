@@ -5,12 +5,6 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
-import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
-import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
-import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
-import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseChestsStudentPageComponent } from './pages/course-chests-student-page/course-chests-student-page.component';
-import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
   DEFAULT_HEADING,
@@ -27,9 +21,6 @@ import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
-import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
-import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
-import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
@@ -189,30 +180,25 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: STUDENT_SUBTITLE,
     },
   },
-  { path: 'course/:courseId', component: MarketDashboardPageComponent },
-  { path: 'course/:courseId/catalog', component: CatalogPageComponent },
+  // The student's course market lives in the course shell now; old links and bookmarks
+  // (`course/:courseId/**`) land on its equivalent. Orders and the inventory have no
+  // page of their own any more, so they land on the market dashboard.
   {
-    path: 'course/:courseId/offers/:offerId',
-    title: () => inject(I18nPort).t('breadcrumb.offer'),
-    component: OfferDetailPageComponent,
-  },
-  { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
-  { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
-  {
-    path: 'course/:courseId/auctions',
-    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
-    component: CourseAuctionsStudentPageComponent,
-  },
-  { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
-  {
-    path: 'course/:courseId/goals/:goalId',
-    title: () => inject(I18nPort).t('breadcrumb.goal'),
-    component: GoalDetailStudentPageComponent,
-  },
-  {
-    path: 'course/:courseId/chests',
-    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
-    component: CourseChestsStudentPageComponent,
+    path: 'course',
+    children: [
+      {
+        matcher: manageCourseRedirectMatcher,
+        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
+          const courseId = url[0]?.path;
+          const rest = url.slice(1).map(s => s.path);
+          const target = rest[0] === 'orders' || rest[0] === 'inventory' ? [] : rest;
+          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...target], {
+            queryParams,
+            fragment: fragment ?? undefined,
+          });
+        },
+      },
+    ],
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.
