@@ -161,7 +161,7 @@
 
     <p class="foot">
       {{ 'auth.staffInvitation.existingAccount' | t }}
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
     </p>
@@ -205,14 +205,14 @@
     </form>
     @if (verificationUncertain()) {
       <p class="foot">
-        <a genericButton variant="secondary" size="sm" routerLink="/login">
+        <a genericButton variant="secondary" size="sm" [routerLink]="loginUrl()">
           {{ 'auth.staffInvitation.signIn' | t }}
         </a>
       </p>
     }
   } @else if (state() === 'signIn') {
     <div class="actions">
-      <a genericButton variant="primary" size="md" routerLink="/login">
+      <a genericButton variant="primary" size="md" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.existing.action' | t }}
       </a>
     </div>
@@ -224,7 +224,7 @@
     </div>
   } @else {
     <p class="foot">
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
     </p>

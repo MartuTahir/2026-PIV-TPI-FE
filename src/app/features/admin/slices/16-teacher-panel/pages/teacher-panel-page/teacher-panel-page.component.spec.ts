@@ -1582,10 +1582,33 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     });
 
-    it('knownCourseIds_catalogUnavailable_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
-      // GIVEN
+    it('knownCourseIds_catalogUnavailableForAnAdmin_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
+      // GIVEN: only an ADMIN reads the platform KPIs
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
+      fixture.detectChanges();
+
+      // WHEN
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      // With no course, an ADMIN reads the panel of the whole platform.
+      http
+        .match('/api/backoffice/reports/platform/teacher')
+        .forEach(request => request.flush(panel({ courseId: null })));
+      fixture.detectChanges();
+
+      // THEN
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+    });
+
+    it('knownCourseIds_catalogUnavailableForAProfessor_ignoresTheKpisItCannotRead', () => {
+      // GIVEN: the platform KPIs answer 403 to a PROFESSOR, so their courses are never offered
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI')]);
       fixture.detectChanges();
 
       // WHEN
@@ -1597,7 +1620,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
         .componentInstance as CoursePickerComponent;
-      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT']);
     });
 
     it('knownCourseIds_catalogAnswered_keepsTheListOfTheCatalog', () => {
@@ -2087,9 +2110,13 @@ describe('TeacherPanelPageComponent', () => {
 
   describe('freshness of the sources behind the panel', () => {
     // The light read of the sources is ADMIN only on the backend, so only an ADMIN asks for it.
-    beforeEach(() => {
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
-    });
+    function openAsPlatformAdmin(): void {
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: null,
+      });
+      openCourse();
+    }
 
     const source = (
       team: string,
@@ -2152,10 +2179,30 @@ describe('TeacherPanelPageComponent', () => {
       expect(badge()).toContain('hace 20 min');
     });
 
+    it('should not ask for platform freshness for an organization ADMIN', async () => {
+      // GIVEN: an ADMIN with an organization scope, whose freshness endpoint is out of scope
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: 'org-tup',
+      });
+      freshness = [stats('T03', 1)];
+      openCourse();
+
+      // WHEN the panel carries its own freshness and the freshness interval passes
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 11);
+      fixture.detectChanges();
+
+      // THEN the panel continues to use its own freshness without a platform-only request
+      http.expectNone(FRESHNESS_URL);
+      expect(freshnessReads.length).toBe(0);
+      expect(badge()).toContain('hace 20 min');
+    });
+
     it('should read the freshness of the sources on its own once the panel carries one', async () => {
       // GIVEN: the panel says T03 is late, and the light read says it caught up
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
 
       // WHEN
       await answer(withFreshness(source('T03', 'STALE', 20)));
@@ -2167,7 +2214,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should not read the freshness on its own when the panel carries none', async () => {
       // GIVEN: a panel without freshness
-      openCourse();
+      openAsPlatformAdmin();
       await answer(panel({ freshness: null }));
 
       // WHEN: a long time passes
@@ -2181,7 +2228,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should read the freshness again every five seconds, and not before', async () => {
       // GIVEN: a panel with freshness, read once
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       expect(freshnessReads.length).toBe(1);
 
@@ -2199,7 +2246,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not read the whole panel every five seconds, only the freshness', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: eleven times five seconds pass, a moment short of the minute of the panel
@@ -2215,7 +2262,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should show in the badge the minutes the last read of the sources says', async () => {
       // GIVEN: the sources are 21 minutes late
       freshness = [stats('T03', 21, true)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'STALE', 20)));
       expect(badge()).toContain('hace 21 min');
 
@@ -2230,7 +2277,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should judge only the sources the panel reads from, and keep the ones that never published', async () => {
       // GIVEN: the light read lists every source of the platform, T02 is very late
       freshness = [stats('T03', 1), stats('T02', 90, true)];
-      openCourse();
+      openAsPlatformAdmin();
 
       // WHEN: the panel reads T03, and T05 never published
       await answer(withFreshness(source('T03', 'FRESH', 1), source('T05', 'NO_EVENTS', null)));
@@ -2244,7 +2291,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should skip the reads of a hidden tab and read the freshness once it is visible again', async () => {
       // GIVEN: a panel with freshness and the tab in the background
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       setTabVisibility('hidden');
 
@@ -2265,7 +2312,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not read the freshness just because the tab became visible', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: the tab is hidden and shown again before any read is missed
@@ -2279,7 +2326,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should keep the freshness of the panel, quietly, when the read of the sources fails', async () => {
       // GIVEN: the light read is denied (it is ADMIN only on the backend)
       freshness = 403;
-      openCourse();
+      openAsPlatformAdmin();
 
       // WHEN
       await answer(withFreshness(source('T03', 'STALE', 20)));
@@ -2294,7 +2341,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should try again only once a minute after a failed read of the freshness', async () => {
       // GIVEN: a failed read
       freshness = 403;
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'STALE', 20)));
 
       // WHEN: eleven times five seconds pass
@@ -2317,7 +2364,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should not stack a read of the freshness on one that is still open', async () => {
       // GIVEN: the panel arrived and its freshness read has not been answered
-      openCourse();
+      openAsPlatformAdmin();
       http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'FRESH', 1)));
       let open: TestRequest[] = [];
       for (let attempt = 0; attempt < 20 && open.length === 0; attempt++) {
@@ -2339,7 +2386,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should stop reading the freshness once the page is gone', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: the page is destroyed and time passes
@@ -2353,7 +2400,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not announce a freshness read to a screen reader', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openCourse();
+      openAsPlatformAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       const announced = liveStatus();
 
@@ -2935,18 +2982,25 @@ describe('TeacherPanelPageComponent', () => {
       comp.confirmRemindNotice('Por favor completar la entrega');
 
       // THEN
-      const req = http.expectOne('/api/backoffice/reports/notices');
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(req.request.method).toBe('POST');
       expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
       expect(req.request.body).toEqual({
         courseId: 'CURS-1',
-        studentId: 'stu-1',
-        reason: 'Por favor completar la entrega',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1'],
       });
 
       req.flush({
-        noticeId: 'not-1',
-        eventId: 'evt-1',
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-16T20:00:00Z',
         replayed: false,
       });
@@ -2970,7 +3024,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - first try fails
       comp.confirmRemindNotice('Error test');
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
 
       // THEN
@@ -2981,13 +3035,18 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - retry within the same modal session
       comp.confirmRemindNotice('Error test');
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
 
       // THEN
       expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
       req2.flush({
-        noticeId: 'not-1',
-        eventId: 'evt-1',
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-16T20:00:00Z',
         replayed: false,
       });
@@ -3213,7 +3272,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - First attempt fails
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key1 = req1.request.headers.get('Idempotency-Key');
       expect(key1).toBeTruthy();
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
@@ -3228,14 +3287,19 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - Retry with the same call
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key2 = req2.request.headers.get('Idempotency-Key');
 
       // THEN - Reuses exact same idempotency key
       expect(key2).toBe(key1);
       req2.flush({
-        noticeId: 'notice-retry-123',
-        eventId: 'evt-retry-123',
+        id: 'notice-retry-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
@@ -3252,7 +3316,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - First attempt fails with reason A
       comp.onInlineSendNotice({ student: testStudent, reason: 'First reason' });
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key1 = req1.request.headers.get('Idempotency-Key');
       expect(key1).toBeTruthy();
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
@@ -3261,15 +3325,20 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - Retry with changed reason B (different payload)
       comp.onInlineSendNotice({ student: testStudent, reason: 'Modified reason' });
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key2 = req2.request.headers.get('Idempotency-Key');
 
       // THEN - Generates a new idempotency key
       expect(key2).toBeTruthy();
       expect(key2).not.toBe(key1);
       req2.flush({
-        noticeId: 'notice-diff-123',
-        eventId: 'evt-diff-123',
+        id: 'notice-diff-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
@@ -3287,16 +3356,23 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice reason' });
-      const req = http.expectOne('/api/backoffice/reports/notices');
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
         courseId: 'CURS-1',
-        studentId: testStudent.studentId,
-        reason: 'Inline notice reason',
+        title: 'Aviso del docente',
+        message: 'Inline notice reason',
+        recipients: 'SELECTED',
+        studentIds: [testStudent.studentId],
       });
       req.flush({
-        noticeId: 'notice-123',
-        eventId: 'evt-123',
+        id: 'notice-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
@@ -3474,15 +3550,22 @@ describe('TeacherPanelPageComponent', () => {
       page.confirmRemindNotice('Por favor completar la entrega');
 
       // THEN
-      const request = http.expectOne('/api/backoffice/reports/notices');
+      const request = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(request.request.body).toEqual({
         courseId: 'CURS-2',
-        studentId: 'red-0001',
-        reason: 'Por favor completar la entrega',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        studentIds: ['red-0001'],
       });
       request.flush({
-        noticeId: 'n-1',
-        eventId: 'e-1',
+        id: 'not-1',
+        courseId: 'CURS-2',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'admin-1',
         createdAt: '2026-10-27T12:00:00Z',
         replayed: false,
       });

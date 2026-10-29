@@ -333,15 +333,10 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
-  it('flags a course without roadmap (404) and builds it from the template', () => {
+  it('flags a course without roadmap (404)', () => {
     store.open(OTHER_COURSE);
     expect(store.roadmap()).toBeNull();
     expect(store.roadmapMissing()).toBe(true);
-
-    store.initFromTemplate();
-
-    expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
-    expect(store.roadmapMissing()).toBe(false);
   });
 
   it('does not offer the template when the roadmap fails for another reason', () => {
@@ -548,6 +543,9 @@ describe('RoadmapStore', () => {
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
 
       flat.mockClear();
+      // The previous save left its own edge. Compare the whole set so an existing connection of
+      // another node is not mistaken for a rule saved for this empty one.
+      const connectionsBeforeEmpty = store.connections().map(connection => ({ ...connection }));
       store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
         op: 'AND',
         operands: [],
@@ -555,7 +553,7 @@ describe('RoadmapStore', () => {
       const empty = store.sectionById(first.id)?.activities.at(-1);
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, empty?.id, 'AND', expect.anything());
       expect(tree).not.toHaveBeenCalled();
-      expect(store.connections().some(c => c.nodeDestinationId === empty?.id)).toBe(false);
+      expect(store.connections()).toEqual(connectionsBeforeEmpty);
     });
   });
 
@@ -1177,6 +1175,13 @@ describe('RoadmapStore', () => {
       maxLevel: false,
     };
     const spy = vi.spyOn(port, 'getMyLevel').mockReturnValue(of(level));
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'student-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     expect(store.level()).toBeUndefined(); // nothing is fetched before a screen opens a course
     store.open(OTHER_COURSE);
@@ -1186,8 +1191,36 @@ describe('RoadmapStore', () => {
     expect(store.level()).toEqual(level);
   });
 
+  it('does not ask a teacher for the student-only level and progress', () => {
+    const getMyLevel = vi.spyOn(port, 'getMyLevel');
+    const getProgress = vi.spyOn(port, 'getProgress');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'prof-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'teacher',
+    });
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(getMyLevel).not.toHaveBeenCalled();
+    expect(getProgress).not.toHaveBeenCalled();
+    expect(store.level()).toBeUndefined();
+    expect(store.progress()).toBeUndefined();
+  });
+
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     store.open(OTHER_COURSE);
     TestBed.tick();
@@ -1198,6 +1231,14 @@ describe('RoadmapStore', () => {
 
   it('exposes a failed level read and retries it without reopening the course', () => {
     const read = vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 503 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
     expect(store.levelFailed()).toBe(true);

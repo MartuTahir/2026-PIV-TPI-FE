@@ -1,0 +1,408 @@
+<app-page
+  [title]="accountName()"
+  [subtitle]="accountEmail()"
+  [backLink]="accountListLink()"
+  [backLabel]="accountListLabel()"
+>
+  <generic-badge actions tone="neutral">{{ accountRole() }}</generic-badge>
+  <generic-disclosure
+    actions
+    class="account-identifier"
+    [title]="'organization.permissions.accountId' | t"
+    [summary]="accountId() ?? ''"
+  >
+    <code>{{ accountId() }}</code>
+  </generic-disclosure>
+
+  @if (!canRead()) {
+    <generic-empty-state
+      [title]="'organization.permissions.deniedTitle' | t"
+      [description]="'organization.permissions.deniedDescription' | t"
+    />
+  } @else if (access.error() || effective.error()) {
+    <generic-empty-state
+      [title]="'organization.permissions.loadErrorTitle' | t"
+      [description]="'organization.permissions.loadErrorDescription' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (!access.hasValue() || !effective.hasValue()) {
+    <div class="loading" aria-busy="true">
+      <span class="visually-hidden">{{ 'organization.permissions.loading' | t }}</span>
+      <generic-skeleton variant="text" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else {
+    @if (catalogue.error() || packs.error()) {
+      <generic-callout tone="warning" [title]="'organization.permissions.partialAccessTitle' | t">
+        {{ 'organization.permissions.partialAccessDescription' | t }}
+      </generic-callout>
+    }
+    @if (mutationSuccess(); as successKey) {
+      <generic-callout tone="success" [title]="'organization.permissions.actionComplete' | t">
+        {{ successKey | t }}
+      </generic-callout>
+    }
+    @if (mutationError(); as errorKey) {
+      <generic-callout tone="danger" [title]="'organization.permissions.actionFailed' | t">
+        {{ errorKey | t }}
+      </generic-callout>
+    }
+
+    <generic-tabs
+      #accessSections
+      idPrefix="account-access"
+      [tabs]="tabs()"
+      [activeId]="activeTabId()"
+      (tabChange)="activeTab.set($event.id)"
+    />
+    <div
+      class="tab-panel"
+      role="tabpanel"
+      [id]="accessSections.panelId(activeTabId())"
+      [attr.aria-labelledby]="accessSections.tabId(activeTabId())"
+    >
+      @switch (activeTabId()) {
+        @case ('packs') {
+          <section aria-labelledby="assigned-packs-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="assigned-packs-title">
+                  {{ 'organization.permissions.assignedPacksTitle' | t }}
+                </h2>
+                <p>{{ 'organization.permissions.assignedPacksDescription' | t }}</p>
+              </div>
+              <div class="pack-toolbar">
+                <generic-view-toggle
+                  [mode]="packViewMode()"
+                  (modeChange)="changePackView($event)"
+                  [groupLabel]="'organization.permissions.packView.label' | t"
+                  [cardsLabel]="'organization.permissions.packView.cards' | t"
+                  [cardsTitle]="'organization.permissions.packView.cards' | t"
+                  [listLabel]="'organization.permissions.packView.list' | t"
+                  [listTitle]="'organization.permissions.packView.list' | t"
+                />
+                @if (canManage()) {
+                  <div class="pack-assignment">
+                    <generic-select
+                      [label]="'organization.permissions.packLabel' | t"
+                      [placeholder]="'organization.permissions.packPlaceholder' | t"
+                      [options]="packOptions()"
+                      [value]="selectedPackId()"
+                      (valueChange)="selectedPackId.set($event)"
+                      [disabled]="mutating()"
+                    />
+                    <generic-button
+                      variant="secondary"
+                      [disabled]="mutating() || !selectedPackId()"
+                      (click)="assignPack()"
+                    >
+                      {{ 'organization.permissions.assignPack' | t }}
+                    </generic-button>
+                  </div>
+                }
+              </div>
+            </div>
+            @if (selectedPackTechnicalCode(); as packCode) {
+              <generic-disclosure
+                [title]="'organization.permissions.packTechnicalDetails' | t"
+                [summary]="'organization.permissions.copyableTechnicalCode' | t"
+              >
+                <code>{{ packCode }}</code>
+              </generic-disclosure>
+            }
+            @if (assignedPacks().length > 0) {
+              @if (packViewMode() === 'cards') {
+                <ul class="pack-list">
+                  @for (pack of visibleAssignedPacks(); track pack.id) {
+                    <li>
+                      <generic-card>
+                        <div class="pack-card">
+                          <div class="pack-details">
+                            <h3>{{ packName(pack) }}</h3>
+                            @if (packDescription(pack)) {
+                              <p>{{ packDescription(pack) }}</p>
+                            }
+                            <generic-badge tone="neutral">
+                              {{ packPermissionCountLabel(pack) }}
+                            </generic-badge>
+                            <generic-disclosure
+                              [title]="'organization.permissions.packTechnicalDetails' | t"
+                              [summary]="'organization.permissions.copyableTechnicalCode' | t"
+                            >
+                              <code>{{ pack.key }}</code>
+                            </generic-disclosure>
+                          </div>
+                          @if (canManage()) {
+                            <generic-button
+                              variant="danger"
+                              size="sm"
+                              [disabled]="mutating()"
+                              (click)="removePack(pack)"
+                            >
+                              {{ 'organization.permissions.removePack' | t }}
+                            </generic-button>
+                          }
+                        </div>
+                      </generic-card>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <generic-table
+                  [columns]="assignedPackColumns()"
+                  [rows]="assignedPackRows()"
+                  [pageSize]="packPageSize()"
+                  [rowKey]="'packId'"
+                  [caption]="'organization.permissions.assignedPackTableCaption' | t"
+                  [actions]="assignedPackActions()"
+                  [actionsMode]="'menu'"
+                  [actionsHeader]="'organization.permissions.table.action' | t"
+                  actionsLabelKey="name"
+                  [expandLabel]="'organization.permissions.table.expand' | t"
+                  [collapseLabel]="'organization.permissions.table.collapse' | t"
+                  [expandHeader]="'organization.permissions.table.details' | t"
+                  (actionClick)="onAssignedPackAction($event.action.id, $event.row)"
+                >
+                  <ng-template genericTableCell="permissionCount" let-row>
+                    @if (assignedPackFromRow(row); as pack) {
+                      {{ packPermissionCountLabel(pack) }}
+                    }
+                  </ng-template>
+                  <ng-template genericTableRowDetail let-row>
+                    @if (assignedPackFromRow(row); as pack) {
+                      <generic-disclosure
+                        [title]="'organization.permissions.packTechnicalDetails' | t"
+                        [summary]="'organization.permissions.copyableTechnicalCode' | t"
+                      >
+                        <code>{{ pack.key }}</code>
+                      </generic-disclosure>
+                    }
+                  </ng-template>
+                </generic-table>
+              }
+              @if (assignedPacks().length > packPageSize()) {
+                <div class="pagination">
+                  <generic-pagination
+                    [(page)]="packPage"
+                    [(pageSize)]="packPageSize"
+                    [pageSizeOptions]="assignedPackPageSizeOptions()"
+                    [total]="assignedPacks().length"
+                    [noun]="'organization.permissions.packNoun' | t"
+                    [showingLabel]="'common.pagination.showing' | t"
+                    [ofLabel]="'common.pagination.of' | t"
+                    [pageSizeLabel]="'common.pagination.pageSize' | t"
+                    [navLabel]="'common.pagination.nav' | t"
+                    [previousLabel]="'common.pagination.previous' | t"
+                    [nextLabel]="'common.pagination.next' | t"
+                    [pageLabel]="'common.pagination.page' | t"
+                  />
+                </div>
+              }
+            } @else {
+              <generic-empty-state
+                [title]="'organization.permissions.noAssignedPacksTitle' | t"
+                [description]="'organization.permissions.noAssignedPacks' | t"
+              />
+            }
+          </section>
+        }
+        @default {
+          <section class="access-content" aria-labelledby="effective-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="effective-title">{{ 'organization.permissions.effectiveTitle' | t }}</h2>
+                <p>{{ 'organization.permissions.effectiveDescription' | t }}</p>
+              </div>
+              <generic-badge tone="neutral">
+                {{ permissionCountLabel(permissionRows().length) }}
+              </generic-badge>
+            </div>
+
+            <generic-card class="permission-controls">
+              <section class="exception-controls" aria-labelledby="exceptions-title">
+                <div class="exception-title-row">
+                  @if (canManage()) {
+                    <h3 id="exceptions-title">
+                      {{ 'organization.permissions.exceptionsTitle' | t }}
+                    </h3>
+                    <app-help-hint [topic]="help.accessExceptions" />
+                  } @else {
+                    <h3 id="exceptions-title">
+                      {{ 'organization.permissions.searchPermissionsTitle' | t }}
+                    </h3>
+                  }
+                </div>
+                <generic-search-field
+                  [value]="permissionSearch()"
+                  (valueChange)="changePermissionSearch($event)"
+                  [label]="'organization.permissions.searchPermissionsLabel' | t"
+                  [placeholder]="'organization.permissions.searchPermissionsPlaceholder' | t"
+                  [clearLabel]="'organization.permissions.clearPermissionSearch' | t"
+                  [showLabel]="true"
+                />
+                @if (canManage()) {
+                  <div class="exception-form">
+                    <div class="permission-picker">
+                      <generic-select
+                        [label]="'organization.permissions.permissionLabel' | t"
+                        [placeholder]="'organization.permissions.permissionPlaceholder' | t"
+                        [options]="permissionOptions()"
+                        [value]="selectedPermissionCode()"
+                        (valueChange)="selectedPermissionCode.set($event)"
+                        [disabled]="mutating()"
+                      />
+                      @if (selectedPermissionTechnicalCode(); as permissionCode) {
+                        <generic-disclosure
+                          [title]="'organization.permissions.packTechnicalDetails' | t"
+                          [summary]="'organization.permissions.copyableTechnicalCode' | t"
+                          [flush]="true"
+                        >
+                          <code>{{ permissionCode }}</code>
+                        </generic-disclosure>
+                      }
+                    </div>
+                    <generic-tooltip
+                      class="effect-tooltip"
+                      [text]="'organization.permissions.effectTooltip' | t"
+                      position="top"
+                    >
+                      <generic-select
+                        [label]="'organization.permissions.effectLabel' | t"
+                        [options]="effectOptions()"
+                        [value]="selectedEffect()"
+                        (valueChange)="changeEffect($event)"
+                        [disabled]="mutating()"
+                      />
+                    </generic-tooltip>
+                    <generic-button
+                      variant="primary"
+                      [disabled]="mutating() || !selectedPermissionCode()"
+                      (click)="setDirectPermission()"
+                    >
+                      {{ 'organization.permissions.saveDirectPermission' | t }}
+                    </generic-button>
+                  </div>
+                }
+              </section>
+            </generic-card>
+
+            @if (permissionRows().length > 0) {
+              @if (permissionGroups().length > 0) {
+                <div class="permission-groups">
+                  @for (group of permissionGroups(); track group.key; let index = $index) {
+                    <section class="permission-group" [attr.aria-label]="group.label">
+                      <generic-disclosure
+                        [title]="group.label"
+                        [summary]="
+                          'organization.permissions.permissionGroupSummary'
+                            | t: { allowed: group.allowedCount, denied: group.deniedCount }
+                        "
+                        [count]="group.rows.length"
+                        [open]="permissionGroupIsOpen(group, index)"
+                        (openChange)="setPermissionGroupOpen(group.key, $event)"
+                      >
+                        <div class="permission-status-counts">
+                          <generic-badge tone="success" size="sm">
+                            {{ permissionStatusCountLabel(group.allowedCount, true) }}
+                          </generic-badge>
+                          <generic-badge tone="danger" size="sm">
+                            {{ permissionStatusCountLabel(group.deniedCount, false) }}
+                          </generic-badge>
+                        </div>
+                        <generic-table
+                          [columns]="permissionColumns()"
+                          [rows]="visibleRowsForGroup(group)"
+                          [pageSize]="permissionGroupPageSize"
+                          [searchable]="false"
+                          [rowKey]="'code'"
+                          [caption]="'organization.permissions.table.caption' | t"
+                          [expandLabel]="'organization.permissions.table.expand' | t"
+                          [collapseLabel]="'organization.permissions.table.collapse' | t"
+                          [expandHeader]="'organization.permissions.table.details' | t"
+                        >
+                          <ng-template genericTableCell="status" let-row>
+                            <generic-badge
+                              [tone]="permissionIsEffective(row) ? 'success' : 'danger'"
+                            >
+                              {{
+                                (permissionIsEffective(row)
+                                  ? 'organization.permissions.effectiveAllowed'
+                                  : 'organization.permissions.effectiveDenied'
+                                ) | t
+                              }}
+                            </generic-badge>
+                          </ng-template>
+                          <ng-template genericTableCell="access" let-row>
+                            <div class="row-actions">
+                              <generic-checkbox
+                                [label]="permissionToggleLabel(row)"
+                                [checked]="permissionIsEffective(row)"
+                                [disabled]="mutating() || !canManage()"
+                                (checkedChange)="setExplicitEffect(row, $event)"
+                              />
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                [disabled]="mutating() || !canManage() || !hasDirectSource(row)"
+                                (click)="clearDirectPermission(row)"
+                              >
+                                {{ 'organization.permissions.resetDirectPermission' | t }}
+                              </generic-button>
+                            </div>
+                          </ng-template>
+                          <ng-template genericTableRowDetail let-row>
+                            <div class="permission-detail">
+                              <p>
+                                <span>{{ 'organization.permissions.technicalCode' | t }}</span>
+                                <code>{{ permissionCode(row) }}</code>
+                              </p>
+                              @if (permissionDescription(permissionCode(row)); as description) {
+                                <p>{{ description }}</p>
+                              }
+                            </div>
+                          </ng-template>
+                        </generic-table>
+                        @if (group.rows.length > permissionGroupPageSize) {
+                          <div class="pagination">
+                            <generic-pagination
+                              [page]="permissionGroupPages()[group.key] ?? 0"
+                              (pageChange)="changePermissionGroupPage(group.key, $event)"
+                              [pageSize]="permissionGroupPageSize"
+                              [pageSizeOptions]="[]"
+                              [total]="group.rows.length"
+                              [noun]="'organization.permissions.permissionNoun' | t"
+                              [showingLabel]="'common.pagination.showing' | t"
+                              [ofLabel]="'common.pagination.of' | t"
+                              [pageSizeLabel]="'common.pagination.pageSize' | t"
+                              [navLabel]="'common.pagination.nav' | t"
+                              [previousLabel]="'common.pagination.previous' | t"
+                              [nextLabel]="'common.pagination.next' | t"
+                              [pageLabel]="'common.pagination.page' | t"
+                            />
+                          </div>
+                        }
+                      </generic-disclosure>
+                    </section>
+                  }
+                </div>
+              } @else {
+                <generic-empty-state
+                  [title]="'organization.permissions.noPermissionSearchResultsTitle' | t"
+                  [description]="'organization.permissions.noPermissionSearchResults' | t"
+                />
+              }
+            } @else {
+              <generic-empty-state
+                [title]="'organization.permissions.noEffectiveTitle' | t"
+                [description]="'organization.permissions.noEffectiveDescription' | t"
+              />
+            }
+          </section>
+        }
+      }
+    </div>
+  }
+</app-page>

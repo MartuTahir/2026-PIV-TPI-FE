@@ -42,9 +42,14 @@
       <tbody>
         @for (item of views(); track item.id) {
           <tr
+            #criterionRow
             class="row"
             [class.is-open]="isOpen(item.id)"
+            [class.is-linked]="activeRowId() === item.id"
+            [attr.data-row-id]="item.id"
             [attr.data-tone]="item.tone"
+            (mouseenter)="rowHovered.emit(item.id)"
+            (mouseleave)="rowHovered.emit(null)"
             (click)="onRowClick($event, item.id)"
           >
             <td class="cell-name">

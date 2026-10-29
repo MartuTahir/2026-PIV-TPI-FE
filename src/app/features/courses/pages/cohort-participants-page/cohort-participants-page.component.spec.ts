@@ -695,6 +695,35 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toolbar?.textContent).toContain('Exportar');
   });
 
+  it('clears the CSV feedback when the import modal reports a new file', () => {
+    component.isImportModalOpen.set(true);
+    component.upload.csvSuccess.set('Se procesaron 10 filas.');
+    component.upload.csvError.set('El servicio no está respondiendo bien.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('fileChanged', undefined);
+
+    expect(component.upload.csvSuccess()).toBe('');
+    expect(component.upload.csvError()).toBe('');
+    expect(component.upload.csvSummary()).toBeNull();
+  });
+
+  it('resets the upload state when the import modal is cancelled', () => {
+    component.isImportModalOpen.set(true);
+    component.upload.manualSuccess.set('alumno@academia.utn.edu.ar se agregó al padrón.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('cancelled', undefined);
+    fixture.detectChanges();
+
+    expect(component.isImportModalOpen()).toBe(false);
+    expect(component.upload.manualSuccess()).toBe('');
+  });
+
   it('offers sort, role, group and status selects with translated options', () => {
     // The selects live in the filters panel, rendered in an overlay only while it is open.
     expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(0);

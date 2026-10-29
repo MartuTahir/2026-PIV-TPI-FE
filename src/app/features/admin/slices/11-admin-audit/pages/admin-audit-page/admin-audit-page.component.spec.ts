@@ -549,6 +549,16 @@ describe('AdminAuditPageComponent', () => {
     expect(element().textContent).toContain(
       'No tenés permisos para ver la auditoría administrativa.',
     );
+    expect(element().querySelector('app-error-state')).not.toBeNull();
+    expect(button('Reintentar')).toBeUndefined();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('notFound_404_showsContextErrorWithoutRetry', async () => {
+    await createFixture({ error: backendError(404, 'Resource not found') });
+
+    expect(element().textContent).toContain('La auditoría no está disponible en este contexto.');
+    expect(element().querySelector('app-error-state')).not.toBeNull();
     expect(button('Reintentar')).toBeUndefined();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
