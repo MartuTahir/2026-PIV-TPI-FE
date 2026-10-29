@@ -9,6 +9,10 @@ import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
 import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
 import { WorldSettingsComponent } from './world-settings.component';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { beforeEach } from 'vitest';
+import { MenuEquipmentComponent } from './menu-equipment.component';
 import { MenuProfileComponent } from './menu-profile.component';
 
 @Component({ selector: 'app-menu-profile', template: '<span>{{ draft() }}</span>' })
@@ -26,6 +30,11 @@ class RetainedProfileStub {
   readonly draft = signal('initial');
 }
 
+@Component({ selector: 'app-menu-equipment', template: '<p>Equipment</p>' })
+class EquipmentPanelStub {
+  readonly courseId = input('');
+}
+
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 } catch {
@@ -33,6 +42,66 @@ try {
 }
 
 describe('WorldSettingsComponent', () => {
+  const role = signal('student');
+  beforeEach(() => {
+    role.set('student');
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { roles: role } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (cap: string): boolean => cap === 'viewOwnInventory' && role() === 'student',
+          },
+        },
+      ],
+    });
+  });
+  it.each(['teacher', 'gestor', 'admin'])(
+    'does not offer or instantiate student-only panels for %s',
+    value => {
+      role.set(value);
+      TestBed.configureTestingModule({
+        providers: [{ provide: I18nPort, useClass: FakeI18nPort }],
+      });
+      const fixture = TestBed.createComponent(WorldSettingsComponent);
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('nav button')).toHaveLength(3);
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
+      expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+      const state = fixture.componentInstance as unknown as { selectSection(id: string): void };
+      state.selectSection('wellbeing');
+      state.selectSection('inventory');
+      fixture.detectChanges();
+      expect(root.querySelector('app-menu-wellbeing')).toBeNull();
+      expect(root.querySelector('app-menu-equipment')).toBeNull();
+    },
+  );
+  it('removes a retained equipment panel when the session is no longer a student', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
+    TestBed.overrideComponent(WorldSettingsComponent, {
+      remove: { imports: [MenuEquipmentComponent] },
+      add: { imports: [EquipmentPanelStub] },
+    });
+    const fixture = TestBed.createComponent(WorldSettingsComponent);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    [...root.querySelectorAll<HTMLButtonElement>('nav button')]
+      .find(button => button.textContent?.includes('worldMenu.equipment'))!
+      .click();
+    fixture.detectChanges();
+    expect(root.querySelector('app-menu-equipment')).not.toBeNull();
+    role.set('teacher');
+    fixture.detectChanges();
+    expect(root.querySelector('app-menu-equipment')).toBeNull();
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.wellbeing');
+    expect(root.querySelector('nav')?.textContent).not.toContain('worldMenu.equipment');
+    expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
+  });
+
   it('loads a section on first visit and keeps its edits and dialog instance when switching sections', async () => {
     TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
     TestBed.overrideComponent(WorldSettingsComponent, {

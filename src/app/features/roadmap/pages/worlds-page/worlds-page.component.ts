@@ -334,7 +334,6 @@ function supportsWebgl(): boolean {
         [roadmapId]="activeRoadmapId()"
         [xpTotal]="xpTotal()"
         [level]="level()"
-        [groupId]="store.selectedGroupId()"
         [overview]="true"
         [camera]="optionsTheme.cameraView()"
         [effects]="optionsTheme.effects()"

@@ -18,6 +18,56 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it('preserves Space activation when a HUD button keeps focus', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.bindInput();
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.focus();
+    try {
+      const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      step(c, 10);
+      expect(c.char.position.length()).toBe(0);
+    } finally {
+      button.remove();
+      c.dispose();
+    }
+  });
+  it.each(['w', 'ArrowUp'])('moves with %s after clicking a HUD button', key => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.bindInput();
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.click();
+    button.focus();
+    try {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      step(c, 10);
+      expect(c.char.position.length()).toBeGreaterThan(0);
+    } finally {
+      button.remove();
+      c.dispose();
+    }
+  });
+  it.each(['input', 'textarea', 'select'])('keeps movement disabled while editing %s', tag => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.bindInput();
+    const field = document.createElement(tag);
+    document.body.append(field);
+    try {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+      step(c, 10);
+      expect(c.char.position.length()).toBe(0);
+    } finally {
+      field.remove();
+      c.dispose();
+    }
+  });
   it('plays footsteps more frequently when running than walking', () => {
     const footstep = vi.fn();
     const c = new CharacterController({} as never, 2, 1.73, footstep);

@@ -127,6 +127,7 @@ interface SwatchDef {
 }
 
 interface PaletteDef {
+  customColor?: boolean;
   prop: keyof AvatarModularConfig;
   current: string;
   swatches: SwatchDef[];
@@ -503,6 +504,8 @@ export class HarborAvatarHudComponent {
     }
     if (sub === 'backItem' && cfg.backItem === 'guitar') {
       return {
+        // Guitar A/B choose baked model textures, not a recolorable material.
+        customColor: false,
         prop: 'guitarColor',
         current: cfg.guitarColor || 'A',
         swatches: [

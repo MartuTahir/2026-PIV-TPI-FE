@@ -49,3 +49,11 @@ Los valores iniciales son música 30 % y efectos 50 %. El silencio no crea nueva
 - scripts/tests/roadmap-stage-music-assets.test.mjs: presencia de las doce pistas y cabeceras Ogg/Opus válidas.
 
 La evidencia de ejecución y el recorrido manual requerido figuran en [validación](./world-menu-validation.md).
+
+## Deployment and codec compatibility
+
+Track URLs are relative to the document base (assets/music/stages), so deployments below a path such as /campus/ retain their configured base href. A regression test covers this deployment shape.
+
+The twelve assets are Ogg containers carrying Opus. WebKit added this combination in Safari 18.4 on macOS Sequoia 15.4, iOS/iPadOS 18.4 and visionOS 2.4; see https://webkit.org/blog/16574/webkit-features-in-safari-18-4/. Safari version alone is not a sufficient compatibility guarantee. Unsupported decoder and network failures are recorded through LoggerService with only the stage and error name, without blocking navigation; this is a documented limitation, not cross-browser audio support. Supporting older Apple systems requires alternate AAC/MP3 assets and capability-based source selection. No fallback files are included in this change.
+
+A non-autoplay play failure clears the selected-stage guard after logging. A subsequent explicit select of the same scene can retry, while a successful same-stage selection remains continuous. No timer or interaction retry is installed for unsupported codecs or network/decode failures; NotAllowedError retains its existing first-interaction retry and generation cancellation.

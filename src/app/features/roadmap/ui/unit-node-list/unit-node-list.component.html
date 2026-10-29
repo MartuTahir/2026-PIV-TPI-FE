@@ -24,21 +24,23 @@
             <span class="visually-hidden">{{ 'unitNodeList.next' | t }}</span>
           </generic-tooltip>
         }
-        <generic-tooltip [text]="'nodeMenu.go' | t">
-          <a
-            genericIconButton
-            class="node-go"
-            size="sm"
-            [routerLink]="worldLink()"
-            [queryParams]="{ node: row.id }"
-            queryParamsHandling="merge"
-            [attr.aria-label]="'nodeMenu.goNamed' | t: { name: row.title }"
-            [attr.aria-current]="row.selected ? 'location' : null"
-            (click)="picked.emit(row.id)"
-          >
-            <generic-icon name="arrow-right" [size]="16" />
-          </a>
-        </generic-tooltip>
+        @if (row.action; as action) {
+          <generic-tooltip [text]="'nodeMenu.go' | t">
+            <a
+              genericIconButton
+              class="node-go"
+              size="sm"
+              [routerLink]="worldLink()"
+              [queryParams]="{ node: action.targetId }"
+              queryParamsHandling="merge"
+              [attr.aria-label]="'nodeMenu.goNamed' | t: { name: row.title }"
+              [attr.aria-current]="row.selected ? 'location' : null"
+              (click)="picked.emit(action.targetId)"
+            >
+              <generic-icon name="arrow-right" [size]="16" />
+            </a>
+          </generic-tooltip>
+        }
         <generic-tooltip [text]="'nodeMenu.details' | t">
           <button
             genericIconButton

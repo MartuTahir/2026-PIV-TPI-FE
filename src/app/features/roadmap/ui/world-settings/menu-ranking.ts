@@ -1,3 +1,4 @@
+import { consecutiveCourseRows } from '../../../ranking/domain/ranking.rules';
 import { anonymousAlias } from '../../../ranking/domain/anonymous-alias';
 import type { LangCode } from '../../../../core/i18n/i18n.models';
 import type { RankingView } from '../../../ranking/data-access/ranking.models';
@@ -8,9 +9,13 @@ export interface MenuStanding {
   points: number | null;
   own: boolean;
   sourceIndex?: number;
+  /** Source row in the anonymous podium when backend positions are tied. */
+  top3Index?: number;
+  /** The source cannot identify which tied anonymous row belongs to the student. */
+  detachedOwn?: boolean;
 }
 
-/** Keep the server's positions and anonymity; only the signed-in student's own row is identified. */
+/** Use the full page's course order and anonymity; identify only the signed-in student's row. */
 export function menuRankingRows(
   view: RankingView,
   courseId = '',
@@ -19,91 +24,80 @@ export function menuRankingRows(
   const points = (row: { xpTotal: number; avgScore?: number | null }): number | null =>
     view.rankingOrder === 'SCORE' ? (row.avgScore ?? null) : row.xpTotal;
   if (view.role === 'TEACHER') {
-    return view.rows
-      .filter(row => row.position <= 10)
+    return consecutiveCourseRows(view.rows, view.totalEnrolled)
       .slice(0, 10)
-      .map(row => ({
-        position: row.position,
-        label: `${row.name} ${row.lastName}`.trim(),
+      .map(({ row, place, sourceIndex }) => ({
+        position: place,
+        sourceIndex,
+        label: (row.name + ' ' + row.lastName).trim(),
         points: points(row),
         own: false,
       }));
   }
-  // The full page numbers tied backend positions consecutively in list order.
   if (view.list?.length) {
-    const ownIndex = view.list.findIndex(
-      row => 'studentId' in row && !!row.studentId && row.studentId === view.me?.studentId,
-    );
-    const realRows = view.list.slice(0, 10).map((row, index): MenuStanding => ({
-      position: index + 1,
-      sourceIndex: index,
-      points: points(row),
-      own: index === ownIndex,
-      label:
-        index === ownIndex && view.me
-          ? (view.me.name + ' ' + view.me.lastName).trim()
-          : ((courseId ? anonymousAlias(courseId, index + 1, lang) : null) ??
-            ('pseudonym' in row ? row.pseudonym : '#' + (index + 1))),
-    }));
-    if (view.me && ownIndex >= 10)
-      realRows.push({
-        position: ownIndex + 1,
-        sourceIndex: ownIndex,
-        points: points(view.me),
-        own: true,
-        label: (view.me.name + ' ' + view.me.lastName).trim(),
-      });
-    if (view.me && ownIndex < 0) {
-      const index = realRows.findIndex(row => row.position === view.me?.position);
-      if (index >= 0)
-        realRows[index] = {
-          ...realRows[index],
-          own: true,
-          label: (view.me.name + ' ' + view.me.lastName).trim(),
-        };
+    const ordered = consecutiveCourseRows(view.list, view.totalEnrolled);
+    let ownIndex = view.me?.studentId
+      ? view.list.findIndex(row => 'studentId' in row && row.studentId === view.me?.studentId)
+      : -1;
+    // A position is a safe fallback only when exactly one anonymous row has it.
+    if (ownIndex < 0 && view.me) {
+      const matches = view.list
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => row.position === view.me?.position);
+      if (matches.length === 1 && !('studentId' in matches[0].row && matches[0].row.studentId))
+        ownIndex = matches[0].index;
     }
-    return realRows;
-  }
-  // Merge the complete role-filtered list with the podium without inventing missing positions.
-  const aliases = new Map(
-    (view.list ?? []).map((row, index) => [
-      row.position,
-      courseId ? anonymousAlias(courseId, index + 1, lang) : null,
-    ]),
-  );
-  const anonymous = new Map(view.top3.map(row => [row.position, row]));
-  const standings = new Map<number, MenuStanding>();
-  for (const row of view.list ?? []) {
-    if (row.position <= 10)
-      standings.set(row.position, {
-        position: row.position,
-        label:
-          aliases.get(row.position) ?? anonymous.get(row.position)?.pseudonym ?? '#' + row.position,
-        points: points(row),
-        own: false,
-      });
-  }
-  for (const row of view.top3)
-    standings.set(row.position, {
-      position: row.position,
-      label:
-        aliases.get(row.position) ??
-        (courseId ? anonymousAlias(courseId, row.position, lang) : null) ??
-        (row.pseudonym || '#' + row.position),
+    const selected = ordered.slice(0, 10);
+    const ownEntry = ordered.find(entry => entry.sourceIndex === ownIndex);
+    if (ownEntry && ownEntry.place > 10) selected.push(ownEntry);
+    const rows: MenuStanding[] = selected.map(({ row, place, sourceIndex }) => ({
+      position: place,
+      sourceIndex,
       points: points(row),
-      own: false,
-    });
-  const rows: MenuStanding[] = [...standings.values()].sort((a, b) => a.position - b.position);
-  if (view.me) {
-    const own = {
+      own: sourceIndex === ownIndex,
+      label:
+        sourceIndex === ownIndex && view.me
+          ? (view.me.name + ' ' + view.me.lastName).trim()
+          : ((courseId ? anonymousAlias(courseId, sourceIndex + 1, lang) : null) ??
+            ('pseudonym' in row ? row.pseudonym : '#' + place)),
+    }));
+    if (view.me && ownIndex < 0)
+      rows.push({
+        position: view.me.position,
+        points: points(view.me),
+        label: (view.me.name + ' ' + view.me.lastName).trim(),
+        own: true,
+        detachedOwn: true,
+      });
+    return rows;
+  }
+  // Keep every podium entry: a Map keyed by backend position loses tied students.
+  const orderedTop3 = consecutiveCourseRows(view.top3, view.totalEnrolled);
+  const matchingOwnRows = view.me
+    ? orderedTop3.filter(({ row }) => row.position === view.me?.position)
+    : [];
+  // The student's identity can only be inferred when exactly one anonymous row matches.
+  const ownTop3Index = matchingOwnRows.length === 1 ? matchingOwnRows[0].sourceIndex : -1;
+  const hasTiedPositions = new Set(view.top3.map(row => row.position)).size !== view.top3.length;
+  const rows: MenuStanding[] = orderedTop3.map(({ row, place, sourceIndex }) => ({
+    position: place,
+    label:
+      ownTop3Index === sourceIndex && view.me
+        ? `${view.me.name} ${view.me.lastName}`.trim()
+        : ((courseId ? anonymousAlias(courseId, place, lang) : null) ??
+          (row.pseudonym || '#' + place)),
+    points: ownTop3Index === sourceIndex && view.me ? points(view.me) : points(row),
+    own: sourceIndex === ownTop3Index,
+    ...(hasTiedPositions ? { top3Index: sourceIndex } : {}),
+  }));
+  // Preserve the student's row without assigning their identity to one of several tied peers.
+  if (view.me && ownTop3Index < 0)
+    rows.push({
       position: view.me.position,
       label: `${view.me.name} ${view.me.lastName}`.trim(),
       points: points(view.me),
       own: true,
-    };
-    const index = rows.findIndex(row => row.position === own.position);
-    if (index >= 0) rows[index] = own;
-    else rows.push(own);
-  }
+      ...(matchingOwnRows.length > 1 ? { detachedOwn: true } : {}),
+    });
   return rows;
 }

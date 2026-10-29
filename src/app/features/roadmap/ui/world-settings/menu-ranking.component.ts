@@ -1,10 +1,8 @@
-import type { Zone } from '../../../ranking/data-access/ranking.models';
 import { RankingOwnCharacterComponent } from '../../../ranking/ui/ranking-own-character/ranking-own-character.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   GenericBadge,
-  GenericButton,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -12,20 +10,21 @@ import {
   type GenericTableColumn,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port';
 import { RANKING_PROVIDERS } from '../../../ranking/ranking.providers';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { rankingRoadmapSelection } from '../../data-access/course-roadmaps/roadmap-selection';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { isCandidatePromotion, inRiskRegularity } from '../../../ranking/domain/ranking.rules';
+import { coursePlacement, standingOf, activeCutoffs } from '../../../ranking/domain/ranking.rules';
 import { menuRankingRows } from './menu-ranking';
 
 @Component({
   selector: 'app-menu-ranking',
   imports: [
+    ErrorStateComponent,
     TPipe,
     GenericBadge,
-    GenericButton,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -40,10 +39,12 @@ import { menuRankingRows } from './menu-ranking';
     } @else if (roadmaps.isLoading() || ranking.isLoading()) {
       <generic-spinner [label]="'worldMenu.loading' | t" />
     } @else if (roadmaps.error() || ranking.error()) {
-      <p role="status">{{ 'worldMenu.loadError' | t }}</p>
-      <generic-button variant="secondary" size="sm" (click)="roadmaps.reload(); ranking.reload()">
-        {{ 'worldMenu.retry' | t }}
-      </generic-button>
+      <app-error-state
+        [title]="'worldMenu.ranking' | t"
+        [description]="'worldMenu.loadError' | t"
+        [retryLabel]="'worldMenu.retry' | t"
+        (retry)="roadmaps.reload(); ranking.reload()"
+      />
     } @else {
       <div class="world-menu-ranking-columns">
         <ol
@@ -93,7 +94,7 @@ import { menuRankingRows } from './menu-ranking';
           [pageSize]="11"
           stickyHeader
           maxHeight="100cqh"
-          rowKey="position"
+          rowKey="key"
           [selectedRowKey]="ownKey()"
           [caption]="'worldMenu.ranking' | t"
         >
@@ -119,7 +120,6 @@ import { menuRankingRows } from './menu-ranking';
 export class MenuRankingComponent {
   readonly courseId = input('');
   readonly roadmapId = input('');
-  readonly groupId = input<string | null>(null);
   private readonly data = inject(RankingDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
@@ -162,12 +162,10 @@ export class MenuRankingComponent {
     { key: 'percentile', header: this.i18n.t('ranking.page.col.percentile'), width: '14%' },
     { key: 'state', header: this.i18n.t('ranking.page.col.state'), width: '16%' },
   ]);
-  protected readonly ownKey = computed(
-    () =>
-      this.rows()
-        .find(row => row.own)
-        ?.position.toString() ?? null,
-  );
+  protected readonly ownKey = computed(() => {
+    const own = this.rows().find(row => row.own);
+    return own ? own.position + ':own' : null;
+  });
   protected readonly tableRows = computed(() => {
     if (!this.ranking.hasValue()) return [];
     const view = this.ranking.value();
@@ -177,29 +175,20 @@ export class MenuRankingComponent {
         : [...(view.list ?? []), ...view.top3, ...(view.me ? [view.me] : [])];
     return this.rows().map(row => {
       const raw =
-        view.role === 'STUDENT' && row.sourceIndex !== undefined
-          ? view.list[row.sourceIndex]
-          : source.find(candidate => candidate.position === row.position);
+        row.detachedOwn && view.role === 'STUDENT'
+          ? view.me
+          : row.top3Index !== undefined && view.role === 'STUDENT'
+            ? view.top3[row.top3Index]
+            : row.sourceIndex !== undefined
+              ? (view.role === 'TEACHER' ? view.rows : view.list)[row.sourceIndex]
+              : source.find(candidate => candidate.position === row.position);
       const total = view.totalEnrolled;
-      const decile = Math.max(1, Math.floor(total / 10));
-      const zone: Zone =
-        total < 10
-          ? 'none'
-          : row.position <= decile
-            ? 'p90'
-            : row.position >= total - decile + 1
-              ? 'p10'
-              : 'none';
+      const { zone, percentile } = coursePlacement(row.position, total);
       const normalized = raw ? { ...raw, zone } : null;
       const state =
-        normalized && total >= 10
-          ? isCandidatePromotion(normalized)
-            ? 'promo'
-            : inRiskRegularity(normalized)
-              ? 'risk'
-              : 'regular'
-          : null;
+        normalized && !row.detachedOwn && activeCutoffs(total) ? standingOf(normalized) : null;
       return {
+        key: row.position + (row.own ? ':own' : ':anonymous'),
         position: row.position.toString(),
         // Keep identity searchable while rendering metadata as separate compact tags.
         label: row.label,
@@ -209,12 +198,14 @@ export class MenuRankingComponent {
         xp: raw?.xpTotal ?? '—',
         score: raw?.avgScore ?? '—',
         badges: raw?.badges ?? '—',
-        percentile: total > 0 ? Math.round(((total - row.position + 1) * 100) / total) : '—',
+        percentile: total > 0 && !row.detachedOwn ? percentile : '—',
         state: state ? this.i18n.t('ranking.page.state.' + state) : '—',
       };
     });
   });
-  protected readonly podium = computed(() => this.rows().filter(row => row.position <= 3));
+  protected readonly podium = computed(() =>
+    this.rows().filter(row => row.position <= 3 && !row.detachedOwn),
+  );
   protected readonly scoreOrder = computed(
     () => this.ranking.hasValue() && this.ranking.value().rankingOrder === 'SCORE',
   );

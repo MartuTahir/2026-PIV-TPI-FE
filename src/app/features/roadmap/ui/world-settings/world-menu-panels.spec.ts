@@ -25,6 +25,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 import type { RankingView } from '../../../ranking/data-access/ranking.models';
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.component';
+import { WorldSettingsComponent } from './world-settings.component';
 import { MenuProfileComponent } from './menu-profile.component';
 import { MenuWellbeingComponent } from './menu-wellbeing.component';
 import { MenuRankingComponent } from './menu-ranking.component';
@@ -256,12 +257,67 @@ describe('WorldMenu wellbeing', () => {
     data.error.set(new Error('offline'));
     fixture.detectChanges();
     expect(text(fixture)).toContain('worldMenu.loadError');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-error-state [role=alert]'),
+    ).not.toBeNull();
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.click();
     expect(data.reload).toHaveBeenCalledOnce();
   });
 });
 
 describe('WorldMenu ranking', () => {
+  it('matches full-page consecutive places, zones and source metrics for teacher ties', async () => {
+    const { fixture, port } = await create();
+    port.getRoadmapRanking.mockReturnValue(
+      of({
+        role: 'TEACHER',
+        totalEnrolled: 20,
+        rows: [
+          {
+            position: 1,
+            name: 'A',
+            lastName: '',
+            xpTotal: 30,
+            badges: 9,
+            mandatoryPassedPct: 100,
+            lostLives: 0,
+          },
+          {
+            position: 2,
+            name: 'B',
+            lastName: '',
+            xpTotal: 20,
+            badges: 8,
+            mandatoryPassedPct: 100,
+            lostLives: 0,
+          },
+          {
+            position: 2,
+            name: 'C',
+            lastName: '',
+            xpTotal: 20,
+            badges: 7,
+            mandatoryPassedPct: 100,
+            lostLives: 0,
+          },
+        ],
+      } as unknown as RankingView),
+    );
+    fixture.componentRef.setInput('roadmapId', 'another-roadmap');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const state = fixture.componentInstance as unknown as {
+      tableRows(): { position: string; percentile: number; state: string; badges: number }[];
+    };
+    expect(
+      state.tableRows().map(row => [row.position, row.percentile, row.state, row.badges]),
+    ).toEqual([
+      ['1', 100, 'ranking.page.state.promo', 9],
+      ['2', 95, 'ranking.page.state.promo', 8],
+      ['3', 90, 'ranking.page.state.regular', 7],
+    ]);
+  });
   const view = {
     role: 'STUDENT',
     top3: [
@@ -281,14 +337,15 @@ describe('WorldMenu ranking', () => {
 
   async function create(
     failure = false,
+    rankingView: RankingView = view,
   ): Promise<{ fixture: ComponentFixture<MenuRankingComponent>; port: RankingPortStub }> {
     const port: RankingPortStub = {
       getRanking: vi.fn((_course: string, _group: string | null): Observable<RankingView> =>
-        of(view),
+        of(rankingView),
       ),
       getRoadmapRanking: vi.fn(
         (_roadmap: string, _group: string | null): Observable<RankingView> =>
-          failure ? throwError(() => new Error('offline')) : of(view),
+          failure ? throwError(() => new Error('offline')) : of(rankingView),
       ),
     };
     TestBed.configureTestingModule({
@@ -313,7 +370,6 @@ describe('WorldMenu ranking', () => {
     const fixture = TestBed.createComponent(MenuRankingComponent);
     fixture.componentRef.setInput('courseId', 'course-a');
     fixture.componentRef.setInput('roadmapId', 'roadmap-b');
-    fixture.componentRef.setInput('groupId', 'group-c');
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -350,6 +406,38 @@ describe('WorldMenu ranking', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[aria-current=true]')?.textContent,
     ).toContain('Ana');
+  });
+
+  it('keeps each tied top-three row metrics attached to its anonymous student', async () => {
+    const tiedView = {
+      role: 'STUDENT',
+      totalEnrolled: 20,
+      top3: [
+        { position: 1, pseudonym: 'Primero', xpTotal: 100, badges: 3 },
+        { position: 2, pseudonym: 'Empate A', xpTotal: 50, badges: 5 },
+        { position: 2, pseudonym: 'Empate B', xpTotal: 50, badges: 7 },
+      ],
+      me: {
+        studentId: 'me',
+        position: 2,
+        name: 'Ana',
+        lastName: 'Pérez',
+        xpTotal: 50,
+        badges: 9,
+      },
+    } as unknown as RankingView;
+    const { fixture } = await create(false, tiedView);
+    const state = fixture.componentInstance as unknown as {
+      tableRows(): { position: string; label: string; badges: number; own: boolean }[];
+    };
+    const rows = state.tableRows();
+
+    expect(rows.slice(0, 3).map(row => [row.position, row.badges, row.own])).toEqual([
+      ['1', 3, false],
+      ['2', 5, false],
+      ['3', 7, false],
+    ]);
+    expect(rows[3]).toMatchObject({ position: '2', label: 'Ana Pérez', badges: 9, own: true });
   });
 
   it('retries a failed read and falls back to the course source when there is no roadmap', async () => {
@@ -394,6 +482,103 @@ describe('WorldMenu ranking', () => {
 });
 
 describe('WorldMenu profile', () => {
+  it('renders profile feedback and balance retry in the real menu footer with external actions', async () => {
+    const { avatars, account } = await create();
+    const menu = TestBed.createComponent(WorldSettingsComponent);
+    menu.componentRef.setInput('courseId', 'course-a');
+    menu.componentInstance.open.set(true);
+    menu.detectChanges();
+    const root = menu.nativeElement as HTMLElement;
+    [...root.querySelectorAll<HTMLButtonElement>('nav button')]
+      .find(button => button.textContent?.includes('worldMenu.profile'))!
+      .click();
+    menu.detectChanges();
+    await menu.whenStable();
+    menu.detectChanges();
+    const profile = menu.debugElement.query(By.directive(MenuProfileComponent))
+      .componentInstance as MenuProfileComponent;
+    const editor = menu.debugElement.query(By.directive(HarborAvatarHudComponent))
+      .componentInstance as HarborAvatarHudComponent;
+    editor.configChange.emit(applyArchetype(editor.config(), 'Mage'));
+    menu.detectChanges();
+    root
+      .querySelector<HTMLButtonElement>('.world-settings-footer [data-world-sound=save] button')!
+      .click();
+    menu.detectChanges();
+    const footer = root.querySelector<HTMLElement>('.world-settings-footer')!;
+    expect(footer.querySelector('[role=status]')?.textContent).toContain('worldMenu.avatarApplied');
+    expect(footer.querySelectorAll('[data-world-sound=save]')).toHaveLength(1);
+    avatars.saveFailed.set(true);
+    menu.detectChanges();
+    expect(footer.textContent).toContain('worldMenu.avatarLocalOnly');
+    account.value.set(undefined);
+    account.error.set(new Error('offline'));
+    menu.detectChanges();
+    expect(footer.textContent).toContain('worldMenu.balanceUnavailable');
+    [...footer.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent?.includes('worldMenu.retry'))!
+      .click();
+    expect(account.reload).toHaveBeenCalledOnce();
+    expect(profile.dirty()).toBe(false);
+  });
+  it('keeps local choices when the persisted avatar finishes loading late', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    const { fixture, avatars } = await create(pending);
+    const profile = fixture.componentInstance as unknown as {
+      updateDraft(config: AvatarModularConfig): void;
+      draft(): AvatarModularConfig;
+    };
+    const chosen = applyArchetype(avatars.read(), 'Mage');
+    profile.updateDraft(chosen);
+    expect(profile.draft().characterClass).toBe('Mage');
+    expect(fixture.componentInstance.dirty()).toBe(true);
+    finish();
+    await pending;
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(profile.draft().characterClass).toBe('Mage');
+    expect(fixture.componentInstance.dirty()).toBe(true);
+    fixture.componentInstance.save();
+    expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ characterClass: 'Mage' }));
+  });
+  it('keeps the saved choice when load resolves after Save', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    const { fixture, avatars } = await create(pending);
+    const profile = fixture.componentInstance as unknown as {
+      updateDraft(config: AvatarModularConfig): void;
+      draft(): AvatarModularConfig;
+    };
+    const chosen = applyArchetype(avatars.read(), 'Mage');
+    profile.updateDraft(chosen);
+    fixture.componentInstance.save();
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+    finish();
+    await pending;
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(profile.draft().characterClass).toBe('Mage');
+    expect(fixture.componentInstance.dirty()).toBe(false);
+    expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ characterClass: 'Mage' }));
+  });
+  it('shows the cached avatar editor while the persisted avatar request is still pending', async () => {
+    const pending = new Promise<void>(() => undefined);
+    const { fixture } = await create(pending);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
+    expect(root.querySelector('app-mentor-preview')).not.toBeNull();
+    expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('app-harbor-avatar-hud')?.getAttribute('aria-busy')).toBeNull();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('worldMenu.loading');
+  });
   it('shows course level progress above a Fall Guys style editor with preview beside options', async () => {
     const { fixture } = await create();
     fixture.componentRef.setInput('xpTotal', 828);
@@ -430,7 +615,7 @@ describe('WorldMenu profile', () => {
       'worldMenu.saveAvatar',
     );
   });
-  async function create(): Promise<{
+  async function create(pendingLoad?: Promise<void>): Promise<{
     fixture: ComponentFixture<MenuProfileComponent>;
     avatars: ProfileAvatarsStub;
     account: ResourceStub<MenuBalance>;
@@ -438,7 +623,7 @@ describe('WorldMenu profile', () => {
     let stored = sanitizeModularConfig(null);
     const avatars: ProfileAvatarsStub = {
       read: (): AvatarModularConfig => stored,
-      load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      load: vi.fn<() => Promise<void>>().mockImplementation(() => pendingLoad ?? Promise.resolve()),
       save: vi.fn((config: AvatarModularConfig): AvatarModularConfig => {
         stored = config;
         return config;

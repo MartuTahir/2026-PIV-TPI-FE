@@ -10,6 +10,7 @@ try {
 }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LoggerService } from '../logger/logger.service';
 import { StageMusicService, type MusicStage } from './stage-music.service';
 
 describe('StageMusicService', () => {
@@ -43,6 +44,60 @@ describe('StageMusicService', () => {
     TestBed.resetTestingModule();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('resolves assets under the application base path', () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.test/campus/';
+    document.head.prepend(base);
+    try {
+      service.select('harbor');
+      expect(new URL(player.src, document.baseURI).pathname).toBe(
+        '/campus/assets/music/stages/harbor.opus',
+      );
+    } finally {
+      base.remove();
+    }
+  });
+
+  it('records unsupported playback without scheduling an autoplay retry', async () => {
+    const log = vi
+      .spyOn(TestBed.inject(LoggerService), 'error')
+      .mockImplementation(() => undefined);
+    vi.mocked(player.play).mockRejectedValueOnce(
+      new DOMException('Unsupported codec', 'NotSupportedError'),
+    );
+    service.select('harbor');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(log).toHaveBeenCalledWith('Stage music playback failed', {
+      stage: 'harbor',
+      name: 'NotSupportedError',
+    });
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(player.play).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  it('allows selecting the same stage again after a transient playback failure', async () => {
+    const log = vi
+      .spyOn(TestBed.inject(LoggerService), 'error')
+      .mockImplementation(() => undefined);
+    vi.mocked(player.play).mockRejectedValueOnce(
+      new DOMException('Temporary network failure', 'NotSupportedError'),
+    );
+    try {
+      service.select('meadow');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(player.play).toHaveBeenCalledTimes(1);
+      service.select('meadow');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(player.play).toHaveBeenCalledTimes(2);
+      expect(player.volume).toBeCloseTo(0.3);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('updates a playing track when the volume changes and restores mute', async () => {
@@ -104,7 +159,7 @@ describe('StageMusicService', () => {
     'zombie',
   ])('selects the asset for %s', stage => {
     service.select(stage);
-    expect(player.src).toBe(`/assets/music/stages/${stage}.opus`);
+    expect(player.src).toBe(`assets/music/stages/${stage}.opus`);
   });
 
   it('ignores autoplay rejection after the page has stopped', async () => {
@@ -125,7 +180,7 @@ describe('StageMusicService', () => {
   it('loops the selected track at 30 percent without restarting the same stage', async () => {
     service.select('meadow');
     service.select('meadow');
-    expect(player.src).toBe('/assets/music/stages/meadow.opus');
+    expect(player.src).toBe('assets/music/stages/meadow.opus');
     expect(player.loop).toBe(true);
     await vi.advanceTimersByTimeAsync(600);
     expect(player.volume).toBe(0.3);

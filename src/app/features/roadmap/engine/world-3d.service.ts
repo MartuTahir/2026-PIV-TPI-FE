@@ -605,8 +605,21 @@ export class World3dService {
     }
   }
 
+  // Persist overlay state across async initialization and unit reloads.
+  private controlsBlocked = false;
+
   setControlsBlocked(blocked: boolean): void {
+    this.controlsBlocked = blocked;
     this.charController?.setInputBlocked(blocked);
+  }
+
+  /** Every new controller inherits the current overlay lock before input is bound. */
+  private createCharacterController(): CharacterController {
+    const controller = new CharacterController(this.assets, this.sx, this.sz, running =>
+      this.worldAudio.playFootstep(running),
+    );
+    controller.setInputBlocked(this.controlsBlocked);
+    return controller;
   }
 
   private readonly textures = new WorldTextures();
@@ -2208,9 +2221,7 @@ export class World3dService {
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
-    this.charController = new CharacterController(this.assets, this.sx, this.sz, running =>
-      this.worldAudio.playFootstep(running),
-    );
+    this.charController = this.createCharacterController();
     this.charController.bindInput();
 
     // Click-to-move: right click or tap (dragging does not move)

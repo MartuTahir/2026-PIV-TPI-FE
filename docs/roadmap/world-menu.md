@@ -51,13 +51,13 @@ HarborAvatarHudComponent se comparte entre el menú y el muelle. Permite las mis
 
 El personaje ocupa la columna izquierda y los selectores la derecha. La pose es Idle_A. Se rota arrastrando o con las flechas izquierda y derecha; la orientación se conserva al cambiar cosméticos. El encuadre usa exclusivamente AvatarBuild.body: una mascota voladora no altera el tamaño ni el centro del personaje. Se conservan cabeza y pies dentro del canvas.
 
-La edición usa un borrador. **Guardar**, en el pie junto a Cerrar, se habilita con cambios y utiliza AvatarModularService.save/flush. avatarChanged actualiza el personaje del mundo conservando posición y cámara; las construcciones terminadas después de abandonar la etapa se descartan. El servicio distingue un fallo de persistencia remota de la configuración aplicada localmente.
+La edición usa un borrador. El avatar local se muestra inmediatamente mientras se carga el valor remoto; los cambios hechos durante esa carga se conservan. `save()` actualiza de inmediato el modelo que entrega `read()` e invalida la respuesta de una carga anterior, por lo que la carga tardía no reemplaza una elección recién guardada. Las pruebas cubren tanto editar como guardar antes de resolver la carga. El estado de carga se anuncia en la región `role="status"` del pie, sin marcar como ocupado el editor interactivo. **Guardar**, en el pie junto a Cerrar, se habilita con cambios y utiliza AvatarModularService.save/flush. avatarChanged actualiza el personaje del mundo conservando posición y cámara; las construcciones terminadas después de abandonar la etapa se descartan. El servicio distingue un fallo de persistencia remota de la configuración aplicada localmente.
 
 Las secciones se instancian al visitarlas y se conservan mientras permanece su contenedor, para no perder borradores al alternar. El preview 3D del perfil solo se monta cuando Perfil está activo.
 
 ## Equipamiento
 
-MenuEquipmentComponent consulta CourseAccountingService para el curso activo y reutiliza EconomyInventoryComponent con menuLayout. No utiliza el antiguo inventario visual del roadmap para reconstruir la maleta.
+MenuEquipmentComponent consulta CourseAccountingService para el curso activo y reutiliza EconomyInventoryComponent con menuLayout. La carga de inscripciones se representa como carga/error del panel, con reintento si falla, en vez de dejar un área vacía mientras Accounting aún no puede consultar el curso. Si las inscripciones cargan correctamente pero no incluyen el curso activo, muestra el mensaje traducido `worldMenu.notEnrolled`. Los errores de inscripción se exponen separados de los errores de cuenta/inventario para que Accounting registre cada fallo una sola vez. El recurso de inscripciones es compartido por CourseAccountingService: recargarlo o esperar su resolución afecta a todas las referencias de curso. No utiliza el antiguo inventario visual del roadmap para reconstruir la maleta.
 
 La maleta 3D, contador y metadatos se muestran a la izquierda; las ranuras de **Prácticos**, **Teóricos** y **Solo ejercicios**, a la derecha. InventorySuitcaseComponent recibe horizontal y consulta el ancho de su contenedor para apilarse en paneles estrechos. La tarjeta exterior se elimina en el menú; la página completa conserva su diseño.
 
@@ -76,3 +76,27 @@ El [índice flotante de nodos](./floating-node-menu.md) forma parte de la misma 
 La matriz y los comandos reproducibles están en [validación de la entrega](./world-menu-validation.md). No ejecutar ng build localmente; usar las pruebas unitarias y npm run verify.
 
 La comprobación del bundle servido no equivale a una auditoría visual autenticada. Durante una recompilación Angular puede devolver el bundle anterior con HTTP 200. En el entorno Docker de desarrollo se observó CSS obsoleto pese al bind mount actualizado; cuando ocurra, ejecutar ng cache clean dentro del frontend, reiniciarlo y esperar a que termine. Verificar los estilos efectivos del bundle antes de pedir una recarga.
+
+## Mantenimiento de las revisiones
+
+Las dos vistas del ranking usan coursePlacement y standingOf del dominio de ranking para calcular zonas de percentil y estados según puestos consecutivos. La vista compacta mantiene ausentes las métricas que la fuente no informa. Los métodos de World3dService se llaman directamente; los dobles de prueba implementan los mismos métodos requeridos. Se quitó de los tres idiomas la clave sin uso `hexWorld.readSummary`.
+
+## Regresiones cubiertas en las revisiones
+
+Los botones del HUD pueden conservar el foco sin desactivar WASD ni las flechas. Los campos editables y los diálogos siguen reservándose sus teclas, y World3dService conserva el bloqueo del overlay antes de cada creación asíncrona del controlador, también al recargar una unidad. El perfil conserva los cambios locales si la configuración persistida llega tarde. La navegación compacta de nodos usa el mismo destino RowAction que el modal de detalle y omite la navegación si no hay acción.
+
+La página completa y el menú usan consecutiveCourseRows para obtener puestos consecutivos e índices de origen antes de limitar el menú a diez filas. Los índices originales conservan las métricas ante empates del backend. Si falta la identidad propia, solo se puede asociar a una posición original anónima cuando la coincidencia es única; ante un empate ambiguo se mantienen las filas anónimas y se agrega la propia aparte, sin inferir percentil ni estado de promoción. El menú consulta intencionalmente el ranking de todo el curso, por eso se quitaron el input de grupo y sus bindings sin uso. También se eliminó el cálculo obsoleto del resumen de lectura junto con su clave de idioma.
+
+Los errores de carga del ranking, bienestar y equipamiento usan ErrorStateComponent, con semántica de alerta y acciones de reintento para cada recurso.
+
+## Avisos del perfil y acceso a colores personalizados
+
+MenuProfileComponent expone la plantilla profileStatus. WorldSettingsComponent muestra esa región dinámica en el pie mientras Perfil está activo, junto a las acciones Guardar/Cerrar; el perfil independiente reutiliza los mismos avisos con su propia acción Guardar. Los avisos de persistencia del avatar y de carga/error del saldo son independientes, así que una confirmación de guardado no oculta el reintento del saldo. El contenedor no duplica el botón Guardar.
+
+Las paletas editables siempre muestran el selector arcoíris, incluso si la configuración empieza con un color predefinido con nombre. El selector recibe como valor inicial el color hexadecimal de la muestra actual o el primero disponible; al elegir otro color usa el flujo compartido de actualización entre el muelle y el menú. La capacidad de cada paleta es explícita: las guitarras A/B son variantes de textura del modelo y usan customColor=false, porque el renderizador y el sanitizador no aceptan RGB arbitrario en ese campo. La visibilidad del selector ya no depende de que el valor actual empiece con `#`.
+
+## Secciones para estudiantes y activación del HUD con teclado
+
+La lista de secciones reacciona al rol: las sesiones del equipo docente ven Opciones, Ranking y Perfil. Bienestar usa el mismo criterio de sesión estudiante que HexWorldPageComponent, de acuerdo con el guard de la página completa. Equipamiento usa PermissionsService.can('viewOwnInventory'), limitado al rol STUDENT porque el contrato actual de Accounting para `/me/items` autoriza por ese rol. La sección no debe ocultarse si una sesión estudiante válida no incluye `accounting.inventory.read` en la instantánea de capacidades; el equipo docente permanece bloqueado aunque esa clave figure allí. La misma capacidad controla el acceso al inventario propio en el marketplace del curso, por lo que este comportamiento por rol también se aplica allí intencionalmente. Si el backend publica más adelante el permiso de inventario de forma consistente en las capacidades, habrá que revisar esta compatibilidad según el contrato actualizado. El menú no permite seleccionar ni crear secciones no disponibles. Si cambia el rol y deja de permitir una sección ya visitada, se quita y el menú vuelve a Opciones. No se agregan capacidades, endpoints ni guards de ruta.
+
+CharacterController deja que la barra espaciadora active botones, enlaces y resúmenes enfocados. WASD y las flechas siguen funcionando después de pulsar el HUD; los campos editables y los diálogos abiertos conservan sus teclas.

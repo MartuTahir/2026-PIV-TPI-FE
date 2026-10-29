@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
@@ -21,6 +23,8 @@ import {
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
 import type { View } from '../../engine/camera-controller';
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
@@ -33,6 +37,7 @@ import { MenuProfileComponent } from './menu-profile.component';
 @Component({
   selector: 'app-world-settings',
   imports: [
+    NgTemplateOutlet,
     GenericButton,
     GenericIcon,
     GenericInsigniaIcon,
@@ -60,7 +65,7 @@ import { MenuProfileComponent } from './menu-profile.component';
     >
       <div class="world-settings-layout">
         <nav class="world-settings-nav" [attr.aria-label]="'worldMenu.sections' | t">
-          @for (section of sections; track section.id) {
+          @for (section of sections(); track section.id) {
             <generic-button
               size="sm"
               [variant]="active() === section.id ? 'primary' : 'quiet'"
@@ -160,11 +165,7 @@ import { MenuProfileComponent } from './menu-profile.component';
           }
           @if (visited().has('ranking')) {
             <div class="world-menu-ranking-panel" [hidden]="active() !== 'ranking'">
-              <app-menu-ranking
-                [courseId]="courseId()"
-                [roadmapId]="roadmapId()"
-                [groupId]="groupId()"
-              />
+              <app-menu-ranking [courseId]="courseId()" [roadmapId]="roadmapId()" />
             </div>
           }
           @if (visited().has('profile')) {
@@ -188,6 +189,9 @@ import { MenuProfileComponent } from './menu-profile.component';
       </div>
       <div footer class="world-settings-footer">
         @if (active() === 'profile') {
+          <div class="world-settings-profile-feedback">
+            <ng-container [ngTemplateOutlet]="profile()?.status() ?? null" />
+          </div>
           <generic-button
             size="sm"
             [disabled]="!profile()?.dirty()"
@@ -212,7 +216,6 @@ export class WorldSettingsComponent {
   readonly xpTotal = input<number | null>(null);
   readonly level = input<StudentLevel | null | undefined>(null);
   readonly roadmapId = input('');
-  readonly groupId = input<string | null>(null);
   readonly camera = input<View>('free');
   readonly effects = input(true);
   readonly cameraChange = output<View>();
@@ -223,16 +226,29 @@ export class WorldSettingsComponent {
   protected readonly active = signal('options');
   // Instantiate remote sections on first visit, then retain their local edits until the menu closes.
   protected readonly visited = signal(new Set<string>());
-  protected readonly sections = [
-    { id: 'options', label: 'worldSettings.title', icon: 'sliders' },
-    { id: 'wellbeing', label: 'worldMenu.wellbeing', icon: 'heart' },
-    { id: 'ranking', label: 'worldMenu.ranking', icon: 'trophy' },
-    { id: 'profile', label: 'worldMenu.profile', icon: 'user' },
-    { id: 'inventory', label: 'worldMenu.equipment', icon: 'bag' },
-  ] as const;
+  private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
+  // Wellbeing follows the full page student guard; equipment uses the student-bound inventory rule.
+  protected readonly sections = computed(() =>
+    (
+      [
+        { id: 'options', label: 'worldSettings.title', icon: 'sliders' },
+        { id: 'wellbeing', label: 'worldMenu.wellbeing', icon: 'heart' },
+        { id: 'ranking', label: 'worldMenu.ranking', icon: 'trophy' },
+        { id: 'profile', label: 'worldMenu.profile', icon: 'user' },
+        { id: 'inventory', label: 'worldMenu.equipment', icon: 'bag' },
+      ] as const
+    ).filter(section =>
+      section.id === 'wellbeing'
+        ? this.auth.roles() === 'student'
+        : section.id === 'inventory'
+          ? this.permissions.can('viewOwnInventory')
+          : true,
+    ),
+  );
   protected readonly heading = computed(
     () =>
-      this.sections.find(section => section.id === this.active())?.label ?? 'worldSettings.title',
+      this.sections().find(section => section.id === this.active())?.label ?? 'worldSettings.title',
   );
   protected readonly cameraOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -243,7 +259,21 @@ export class WorldSettingsComponent {
     ];
   });
 
+  constructor() {
+    effect(() => {
+      const allowed = new Set<string>(this.sections().map(section => section.id));
+      if (!allowed.has(this.active())) this.active.set('options');
+      // Destroy any retained student panel if its session/capability stops allowing it.
+      this.visited.update(previous =>
+        [...previous].every(id => allowed.has(id))
+          ? previous
+          : new Set([...previous].filter(id => allowed.has(id))),
+      );
+    });
+  }
+
   protected selectSection(id: string): void {
+    if (!this.sections().some(section => section.id === id)) return;
     this.active.set(id);
     this.visited.update(previous => new Set([...previous, id]));
   }
