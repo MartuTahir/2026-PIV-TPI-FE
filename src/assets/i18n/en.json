@@ -32363,7 +32363,6 @@
       "save": "Save"
     },
     "wizard": {
-      "contextChallengeUnavailable": "To keep this requirement, link an existing challenge. You can create a new one before returning to the map.",
       "contextFreePrerequisite": "New node requiring {{ prerequisite }}; choose its section.",
       "sectionRequired": "Requires the {{ name }} section",
       "clearPrerequisite": "Remove requirement",

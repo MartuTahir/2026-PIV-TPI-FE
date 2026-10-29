@@ -31537,7 +31537,6 @@
       "save": "Salvar"
     },
     "wizard": {
-      "contextChallengeUnavailable": "Para manter este requisito, vincule um desafio existente. Você pode criar um novo antes de voltar ao mapa.",
       "contextFreePrerequisite": "Novo nó com {{ prerequisite }} como requisito; escolha sua seção.",
       "sectionRequired": "Exige a seção {{ name }}",
       "clearPrerequisite": "Remover requisito",

@@ -149,6 +149,52 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.challengeId()).toBe(POOL.THEORETICAL.challenges[0].challengeId);
   });
 
+  it('preserves and restores a contextual node prerequisite through challenge authoring', async () => {
+    const setup = await create();
+    setup.destroy();
+    const fixture = TestBed.createComponent(NodeCreationWizardComponent);
+    fixture.componentRef.setInput('sections', UNITS);
+    fixture.componentRef.setInput('initialSectionId', 'u2');
+    fixture.componentRef.setInput('initialPrerequisiteId', 'node-a');
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.detectChanges();
+    fixture.componentInstance.nodeType.set('practical-challenge');
+    let draft: NodeWizardDraft | undefined;
+    fixture.componentInstance.createChallenge.subscribe(value => (draft = value));
+    fixture.componentInstance.requestNewChallenge();
+    expect(draft).toMatchObject({ prerequisiteId: 'node-a', prerequisiteKind: 'node' });
+    fixture.destroy();
+    const restored = TestBed.createComponent(NodeCreationWizardComponent);
+    restored.componentRef.setInput('sections', UNITS);
+    restored.componentRef.setInput('initialDraft', draft);
+    restored.detectChanges();
+    expect(restored.componentInstance.prerequisiteRule().operands).toContainEqual({
+      elementId: 'node-a',
+    });
+  });
+
+  it('preserves and restores a contextual section prerequisite through authoring', async () => {
+    const fixture = await create(UNITS, 'u2');
+    fixture.componentRef.setInput('initialPrerequisiteId', 'u1');
+    fixture.componentRef.setInput('initialPrerequisiteKind', 'section');
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentInstance.nodeType.set('practical-challenge');
+    fixture.detectChanges();
+    let draft: NodeWizardDraft | undefined;
+    fixture.componentInstance.createChallenge.subscribe(value => (draft = value));
+    fixture.componentInstance.requestNewChallenge();
+    expect(draft).toMatchObject({ prerequisiteId: 'u1', prerequisiteKind: 'section' });
+    fixture.destroy();
+    const restored = TestBed.createComponent(NodeCreationWizardComponent);
+    restored.componentRef.setInput('sections', UNITS);
+    restored.componentRef.setInput('initialDraft', draft);
+    restored.detectChanges();
+    expect(restored.componentInstance.prerequisiteRule().operands).toContainEqual({
+      elementId: 'u1',
+      elementType: 'SECTION',
+    });
+  });
+
   it('hands off the complete assistant draft without requiring a name or valid limit first', async () => {
     const fixture = await create(UNITS, 'u1');
     const component = fixture.componentInstance;

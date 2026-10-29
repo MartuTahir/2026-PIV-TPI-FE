@@ -32363,7 +32363,6 @@
       "save": "Guardar"
     },
     "wizard": {
-      "contextChallengeUnavailable": "Para conservar este requisito, vinculá un desafío existente. Podés crear uno nuevo antes de volver al mapa.",
       "contextFreePrerequisite": "Nuevo nodo con {{ prerequisite }} como requisito; elegí su sección.",
       "sectionRequired": "Requiere la sección {{ name }}",
       "clearPrerequisite": "Quitar requisito",

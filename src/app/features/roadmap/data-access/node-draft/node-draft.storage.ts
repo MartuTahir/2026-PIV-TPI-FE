@@ -61,6 +61,8 @@ export interface NodeWizardDraft {
   readonly availableUntilField: string;
   readonly allowedRetriesField: string;
   readonly timeLimitField: string;
+  readonly prerequisiteId?: string;
+  readonly prerequisiteKind?: 'node' | 'section';
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
   readonly challengeCreatedNotice?: boolean;
@@ -258,6 +260,10 @@ function isWizardDraft(value: unknown): value is NodeWizardDraft {
       'allowedRetriesField',
       'timeLimitField',
     ].every(key => typeof draft[key] === 'string') &&
+    optionalString(draft['prerequisiteId']) &&
+    (draft['prerequisiteKind'] === undefined ||
+      draft['prerequisiteKind'] === 'node' ||
+      draft['prerequisiteKind'] === 'section') &&
     isNodeType(draft['nodeType']) &&
     isDifficulty(draft['difficulty']) &&
     (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&

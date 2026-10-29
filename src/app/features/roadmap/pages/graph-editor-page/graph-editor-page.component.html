@@ -227,15 +227,10 @@
           ›
         </button>
         @if (creationContext(); as context) {
-          @if (context.prerequisiteId) {
-            <generic-callout tone="info">
-              {{ 'graphEditor.wizard.contextChallengeUnavailable' | t }}
-            </generic-callout>
-          }
           <app-node-creation-wizard
             presentation="inline"
             [initialDraft]="wizardDraft()"
-            [canCreateChallenge]="canAuthorChallenges() && !context.prerequisiteId"
+            [canCreateChallenge]="canAuthorChallenges()"
             [challengeAuthoring]="challengeAuthoring()"
             [challengePool]="challengePoolStore.catalog()"
             [materialsOf]="materialsOf"

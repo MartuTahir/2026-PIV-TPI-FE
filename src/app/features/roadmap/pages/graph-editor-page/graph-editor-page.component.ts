@@ -893,7 +893,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : findDraft(this.store.sections());
     if (!wizard) return;
     this.wizardDraft.set(wizard);
-    this.openCreation({ sectionId: wizard.sectionId });
+    this.openCreation({
+      sectionId: wizard.sectionId,
+      ...(wizard.prerequisiteId
+        ? {
+            prerequisiteId: wizard.prerequisiteId,
+            prerequisiteKind: wizard.prerequisiteKind ?? 'node',
+          }
+        : {}),
+    });
     if (!created) return;
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
     this.location.replaceState(this.location.path(true), '', rest);

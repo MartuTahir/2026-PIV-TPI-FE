@@ -70,6 +70,7 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   canvasVerdictOf,
   draftToRule,
+  draftLeafIds,
   emptyRequirementDraft,
   invalidDraftLeafIds,
   invalidMinXpGroupIds,
@@ -694,8 +695,8 @@ const NODE_NAME_MIN = 2;
           <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
           @if (
             initialSectionRequired() &&
-            initialPrerequisiteKind() === 'section' &&
-            initialPrerequisiteId()
+            contextPrerequisiteKind() === 'section' &&
+            contextPrerequisiteId()
           ) {
             <generic-callout
               tone="info"
@@ -858,11 +859,21 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly initialSectionId = input<string>('');
   readonly initialPrerequisiteId = input<string>('');
   readonly initialPrerequisiteKind = input<'node' | 'section'>('node');
+  readonly contextPrerequisiteId = computed(() =>
+    this.initialDraft()
+      ? (this.initialDraft()?.prerequisiteId ?? '')
+      : this.initialPrerequisiteId(),
+  );
+  readonly contextPrerequisiteKind = computed(() =>
+    this.initialDraft()
+      ? (this.initialDraft()?.prerequisiteKind ?? 'node')
+      : this.initialPrerequisiteKind(),
+  );
   readonly initialSectionRequired = signal(true);
   readonly initialSectionName = computed(
     () =>
-      withSubsections(this.sections()).find(section => section.id === this.initialPrerequisiteId())
-        ?.name ?? this.initialPrerequisiteId(),
+      withSubsections(this.sections()).find(section => section.id === this.contextPrerequisiteId())
+        ?.name ?? this.contextPrerequisiteId(),
   );
   readonly allowSectionCreation = input(true);
   readonly initialDraft = input<NodeWizardDraft | null>(null);
@@ -938,7 +949,15 @@ export class NodeCreationWizardComponent implements OnInit {
       !this.sectionId()
     )
       return;
+    const prerequisiteId = this.contextPrerequisiteId();
+    const prerequisiteKind = this.contextPrerequisiteKind();
+    const kept =
+      prerequisiteId &&
+      (prerequisiteKind === 'section'
+        ? this.initialSectionRequired()
+        : draftLeafIds(this.prerequisiteDraft()).includes(prerequisiteId));
     this.createChallenge.emit({
+      ...(kept ? { prerequisiteId, prerequisiteKind } : {}),
       sectionId: this.sectionId(),
       nodeType: this.nodeType(),
       position: this.position(),
@@ -982,6 +1001,12 @@ export class NodeCreationWizardComponent implements OnInit {
     this.timeLimitField.set(draft.timeLimitField);
     this.ruleIds.set([...draft.ruleIds]);
     this.ruleMode.set(draft.ruleMode);
+    if (draft.prerequisiteId && (draft.prerequisiteKind ?? 'node') === 'node') {
+      this.editedPrerequisites.set({
+        ...emptyRequirementDraft(),
+        operands: [requirementLeaf(draft.prerequisiteId)],
+      });
+    }
     this.challengeTab.set('existing');
     this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
@@ -1668,11 +1693,11 @@ export class NodeCreationWizardComponent implements OnInit {
   }
 
   private readonly initialSectionVerdict = computed(() => {
-    const prerequisite = this.initialPrerequisiteId();
+    const prerequisite = this.contextPrerequisiteId();
     const sectionId = this.sectionId();
     if (
       !this.initialSectionRequired() ||
-      this.initialPrerequisiteKind() !== 'section' ||
+      this.contextPrerequisiteKind() !== 'section' ||
       !prerequisite ||
       !sectionId
     )
@@ -1723,9 +1748,9 @@ export class NodeCreationWizardComponent implements OnInit {
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
     );
     const rule = draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
-    const prerequisite = this.initialPrerequisiteId();
+    const prerequisite = this.contextPrerequisiteId();
     return this.initialSectionRequired() &&
-      this.initialPrerequisiteKind() === 'section' &&
+      this.contextPrerequisiteKind() === 'section' &&
       prerequisite
       ? {
           ...rule,
@@ -1746,12 +1771,12 @@ export class NodeCreationWizardComponent implements OnInit {
       or: this.i18n.t('rulesWizard.group.or'),
       xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
     });
-    if (this.initialPrerequisiteKind() !== 'section' || !this.initialPrerequisiteId())
+    if (this.contextPrerequisiteKind() !== 'section' || !this.contextPrerequisiteId())
       return summary;
     const section = withSubsections(this.sections()).find(
-      item => item.id === this.initialPrerequisiteId(),
+      item => item.id === this.contextPrerequisiteId(),
     );
-    return [summary, section?.name ?? this.initialPrerequisiteId()]
+    return [summary, section?.name ?? this.contextPrerequisiteId()]
       .filter(Boolean)
       .join(` ${this.i18n.t('rulesWizard.group.and')} `);
   });
@@ -1767,8 +1792,8 @@ export class NodeCreationWizardComponent implements OnInit {
   ngOnInit(): void {
     if (!this.initialDraft() && this.initialSectionId())
       this.sectionId.set(this.initialSectionId());
-    const prerequisite = this.initialPrerequisiteId();
-    if (prerequisite && this.initialPrerequisiteKind() === 'node' && !this.initialDraft()) {
+    const prerequisite = this.contextPrerequisiteId();
+    if (prerequisite && this.contextPrerequisiteKind() === 'node' && !this.initialDraft()) {
       this.editedPrerequisites.set({
         ...emptyRequirementDraft(),
         operands: [requirementLeaf(prerequisite)],
