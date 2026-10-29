@@ -1,0 +1,101 @@
+.question {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+}
+
+.question.highlighted {
+  border-color: var(--tpi-warning);
+  border-width: 2px;
+}
+
+/*
+       * The status also has its label and the buttons; the strip only helps to scan the list. An
+       * inset shadow, not a wider border, so the content does not shift when the status changes.
+       */
+.question[data-status='APPROVED'] {
+  box-shadow: inset 4px 0 0 var(--tpi-success);
+}
+
+.question[data-status='DISCARDED'] {
+  box-shadow: inset 4px 0 0 var(--tpi-danger);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.select {
+  margin-inline-start: auto;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text);
+}
+
+.meta,
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.flag {
+  font-weight: 600;
+  color: var(--tpi-warning);
+}
+
+.statement,
+.guide {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--tpi-text);
+}
+
+.options {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.options .correct {
+  font-weight: 600;
+}
+
+.source-block {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* The fragment reads as a quiet quote, smaller than the question it backs. */
+.source {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--tpi-border);
+  white-space: pre-wrap;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.edit {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.errors {
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

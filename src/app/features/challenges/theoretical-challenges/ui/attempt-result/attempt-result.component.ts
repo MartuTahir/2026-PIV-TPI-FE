@@ -172,71 +172,7 @@ export const toResultRows = (
       </generic-card>
     }
   `,
-  styles: [
-    `
-      h3 {
-        margin: 0 0 0.5rem;
-      }
-
-      .grade {
-        margin: 0 0 0.25rem;
-        font-size: 1.25rem;
-      }
-
-      .summary {
-        margin: 0 0 0.75rem;
-      }
-
-      .result-list {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .result-row {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .outcome-icon {
-        font-size: 1.25rem;
-        font-weight: 700;
-      }
-
-      .outcome-correct .outcome-icon {
-        color: var(--tpi-success);
-      }
-
-      .outcome-partial .outcome-icon {
-        color: var(--tpi-warning);
-      }
-
-      .outcome-incorrect .outcome-icon,
-      .outcome-penalized .outcome-icon {
-        color: var(--tpi-danger);
-      }
-
-      .statement,
-      .outcome-label {
-        margin: 0;
-      }
-
-      .outcome-label {
-        font-size: 0.875rem;
-      }
-
-      .points {
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-result.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptResultComponent {

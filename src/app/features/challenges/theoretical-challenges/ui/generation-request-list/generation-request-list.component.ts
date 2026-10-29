@@ -88,54 +88,7 @@ export const GENERATION_STATUS_TONES: Record<
       }
     </ul>
   `,
-  styles: [
-    `
-      .requests {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .request {
-        display: grid;
-        gap: 0.5rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
-      }
-
-      .request.followed {
-        border-color: var(--tpi-primary);
-      }
-
-      .summary {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .title {
-        font-weight: 600;
-        color: var(--tpi-text);
-      }
-
-      .date,
-      .failure {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 0.5rem;
-      }
-    `,
-  ],
+  styleUrls: ['./generation-request-list.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationRequestListComponent {

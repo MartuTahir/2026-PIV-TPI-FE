@@ -142,47 +142,7 @@ import { sumPoints } from '../../data-access/draft-review.rules';
       }
     }
   `,
-  styles: [
-    `
-      :host {
-        display: grid;
-        gap: var(--space-2);
-      }
-
-      p {
-        margin: 0;
-      }
-
-      .text span {
-        white-space: pre-wrap;
-      }
-
-      .label {
-        font-weight: 600;
-      }
-
-      .list,
-      .options {
-        display: grid;
-        gap: var(--space-1);
-        margin: 0;
-        padding-inline-start: 1.5rem;
-      }
-
-      /* Each gap says its number in its label, so the list does not number them again. */
-      .gaps {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .options .correct {
-        font-weight: 600;
-      }
-    `,
-  ],
+  styleUrls: ['./draft-answer-view.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftAnswerViewComponent {
