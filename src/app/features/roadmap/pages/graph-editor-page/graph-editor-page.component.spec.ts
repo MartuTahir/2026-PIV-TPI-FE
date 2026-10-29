@@ -255,7 +255,9 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     const host = view.nativeElement as HTMLElement;
     expect(host.querySelector('generic-disclosure')).toBeTruthy();
     expect(host.querySelector('.toolbar-search')).toBeTruthy();
-    page.toggleTreePanel();
+    const actions = host.querySelectorAll('.mobile-actions button');
+    expect(actions.length).toBe(3);
+    (actions[0] as HTMLButtonElement).click();
     view.detectChanges();
     expect(page.treeVisible()).toBe(true);
     expect(page.inspectorOpen()).toBe(false);

@@ -102,6 +102,36 @@
       <p role="status">{{ 'graphEditor.search.noResults' | t }}</p>
     }
 
+    @if (isMobile() && !hasNoVisibleRoadmaps()) {
+      <div class="mobile-actions" role="group" [attr.aria-label]="'graphEditor.toolbar' | t">
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="sm"
+          aria-controls="graph-structure"
+          [attr.aria-expanded]="treeVisible()"
+          (click)="toggleTreePanel()"
+        >
+          {{ 'graphEditor.panels.treeOpen' | t }}
+        </button>
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="sm"
+          aria-controls="graph-panel"
+          [attr.aria-expanded]="inspectorOpen()"
+          (click)="toggleInspector()"
+        >
+          {{ 'graphEditor.inspector.open' | t }}
+        </button>
+        <button type="button" genericButton variant="primary" size="sm" (click)="onAddNode()">
+          {{ 'graphEditor.mobile.new' | t }}
+        </button>
+      </div>
+    }
+
     <div
       [hidden]="hasNoVisibleRoadmaps()"
       #workspace

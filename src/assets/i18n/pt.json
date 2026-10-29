@@ -31149,6 +31149,7 @@
   },
   "graphEditor": {
     "mobile": {
+      "new": "Novo",
       "menu": "Opções do mapa",
       "connect": "Conectar",
       "moveUp": "Subir",
