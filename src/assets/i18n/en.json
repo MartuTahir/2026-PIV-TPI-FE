@@ -31974,6 +31974,12 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "nodeShape": {
+      "label": "Node shape",
+      "card": "Card",
+      "circle": "Circle",
+      "changed": "Node shape: {{ shape }}."
+    },
     "search": {
       "label": "Search nodes and sections",
       "noResults": "No results found.",

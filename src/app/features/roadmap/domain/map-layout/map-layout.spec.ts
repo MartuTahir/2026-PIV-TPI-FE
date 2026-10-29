@@ -786,3 +786,17 @@ describe('nested region layout', () => {
     expect(nested.depth).toBe(2);
   });
 });
+
+describe('node shape dimensions', () => {
+  it('uses the circle diameter for both axes and leaves nodes apart', () => {
+    const input = region(['a', 'b'], [requires('a', 'b')]);
+    const engine = new DagreLayoutEngine();
+    const card = engine.calculate(input);
+    const circle = engine.calculate({ ...input, nodeShape: 'circle' });
+    expect(card.nodes.get('a')?.width).toBe(M.cardWidth);
+    expect(card.nodes.get('a')?.height).toBe(M.cardHeight);
+    expect(circle.nodes.get('a')?.width).toBe(M.circleDiameter);
+    expect(circle.nodes.get('a')?.height).toBe(M.circleDiameter);
+    expect(overlaps(circle.nodes.get('a')!, circle.nodes.get('b')!)).toBe(false);
+  });
+});

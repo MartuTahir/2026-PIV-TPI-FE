@@ -451,6 +451,39 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
   });
 });
 
+describe('GraphEditorPageComponent node shape', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('restores per-teacher preferences and falls back to cards when storage fails', () => {
+    const { page } = mount();
+    const restore = (
+      page as unknown as { restorePanelPreferences(id: string): void }
+    ).restorePanelPreferences.bind(page);
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockReturnValue('{"nodeShape":"circle"}');
+    restore('teacher-1');
+    expect(getItem).toHaveBeenCalledWith('roadmap.panels.teacher-1');
+    expect(page.nodeShape()).toBe('circle');
+    getItem.mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    restore('teacher-1');
+    expect(page.nodeShape()).toBe('card');
+    getItem.mockRestore();
+  });
+
+  it('defaults to cards and announces changing to circles', () => {
+    const { page } = mount();
+    expect(page.nodeShape()).toBe('card');
+    page.setNodeShape('circle');
+    expect(page.nodeShape()).toBe('circle');
+    expect(page.liveStatus()).toContain('Círculo');
+    page.setNodeShape('invalid');
+    expect(page.nodeShape()).toBe('circle');
+  });
+});
+
 describe('GraphEditorPageComponent search', () => {
   afterEach(() => TestBed.resetTestingModule());
 

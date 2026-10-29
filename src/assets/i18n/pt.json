@@ -31148,6 +31148,12 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "nodeShape": {
+      "label": "Forma do nó",
+      "card": "Cartão",
+      "circle": "Círculo",
+      "changed": "Forma do nó: {{ shape }}."
+    },
     "search": {
       "label": "Buscar nós e seções",
       "noResults": "Nenhum resultado encontrado.",

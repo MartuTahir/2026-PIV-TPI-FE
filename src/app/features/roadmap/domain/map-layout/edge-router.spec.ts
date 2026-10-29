@@ -1385,6 +1385,33 @@ describe('routeBoundedEdges', () => {
     expect(route.points.at(-1)?.x).toBe(target.x - ARROW_GAP);
   });
 
+  it('routes from circular ports without crossing another circular node', () => {
+    const circleSource = { x: 20, y: 80, width: 100, height: 100 };
+    const circleTarget = { x: 380, y: 80, width: 100, height: 100 };
+    const circleObstacle = { x: 200, y: 80, width: 100, height: 100 };
+    const [route] = routeBoundedEdges([
+      {
+        id: 'circle',
+        source: circleSource,
+        target: circleTarget,
+        frame,
+        obstacles: [circleObstacle],
+      },
+    ]);
+    expect(route).toBeDefined();
+    expect(route.points[0]).toEqual({ x: 120, y: 130 });
+    expect(route.points.at(-1)).toEqual({ x: 380 - ARROW_GAP, y: 130 });
+    for (let i = 1; i < route.points.length; i++) {
+      const a = route.points[i - 1];
+      const b = route.points[i];
+      const intersects =
+        a.y === b.y
+          ? a.y > 80 && a.y < 180 && Math.min(a.x, b.x) < 300 && Math.max(a.x, b.x) > 200
+          : a.x > 200 && a.x < 300 && Math.min(a.y, b.y) < 180 && Math.max(a.y, b.y) > 80;
+      expect(intersects).toBe(false);
+    }
+  });
+
   it('separates parallel routes where the frame has room', () => {
     const routes = routeBoundedEdges([
       { id: 'a', source, target, frame, obstacles: [obstacle] },

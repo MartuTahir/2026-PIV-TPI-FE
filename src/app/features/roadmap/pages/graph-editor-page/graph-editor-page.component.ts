@@ -73,6 +73,7 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { NodeShape } from '../../domain/map-layout/map-layout';
 import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import {
   editorGraphEdgesOf,
@@ -398,6 +399,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly workspaceHeight = signal<number | null>(null);
 
+  readonly nodeShape = signal<NodeShape>('card');
+  readonly nodeShapeOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'card', label: this.i18n.t('graphEditor.nodeShape.card') },
+    { value: 'circle', label: this.i18n.t('graphEditor.nodeShape.circle') },
+  ]);
+
+  setNodeShape(value: string): void {
+    if (value !== 'card' && value !== 'circle') return;
+    this.nodeShape.set(value);
+    this.savePanelPreferences();
+    this.announce('graphEditor.nodeShape.changed', {
+      shape: this.i18n.t(`graphEditor.nodeShape.${value}`),
+    });
+  }
+
   readonly treeCollapsed = signal(false);
   readonly sidePanelCollapsed = signal(false);
   private readonly contextualPanelOpen = signal(false);
@@ -407,6 +423,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private restorePanelPreferences(userId: string): void {
     this.treeCollapsed.set(false);
     this.sidePanelCollapsed.set(false);
+    this.nodeShape.set('card');
     try {
       const value = localStorage.getItem(`roadmap.panels.${userId}`);
       if (!value) return;
@@ -415,6 +432,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       const state = parsed as Record<string, unknown>;
       if (typeof state['tree'] === 'boolean') this.treeCollapsed.set(state['tree']);
       if (typeof state['side'] === 'boolean') this.sidePanelCollapsed.set(state['side']);
+      if (state['nodeShape'] === 'circle') this.nodeShape.set('circle');
     } catch {
       /* Storage can be unavailable. */
     }
@@ -426,7 +444,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     try {
       localStorage.setItem(
         `roadmap.panels.${userId}`,
-        JSON.stringify({ tree: this.treeCollapsed(), side: this.sidePanelCollapsed() }),
+        JSON.stringify({
+          tree: this.treeCollapsed(),
+          side: this.sidePanelCollapsed(),
+          nodeShape: this.nodeShape(),
+        }),
       );
     } catch {
       /* The current session keeps its preference without storage. */

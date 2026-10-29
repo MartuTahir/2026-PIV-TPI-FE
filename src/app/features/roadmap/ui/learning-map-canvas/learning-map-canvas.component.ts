@@ -26,6 +26,7 @@ import {
   MAP_METRICS,
   type LayoutResult,
   type MapRect,
+  type NodeShape,
 } from '../../domain/map-layout/map-layout';
 import {
   centreOn,
@@ -270,6 +271,7 @@ export class LearningMapCanvasComponent {
    * them from the store with their theme and each card's rule in words (`canvasUnits`).
    */
   readonly units = input.required<readonly LearningMapUnit[]>();
+  readonly nodeShape = input<NodeShape>('card');
   /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);
   /** Unit prerequisites from the section rules: they only order the regions, never drawn here. */
@@ -490,6 +492,7 @@ export class LearningMapCanvasComponent {
   protected readonly layout = computed<LayoutResult>(() => {
     const visible = this.visibleNodes();
     return this.engine.calculate({
+      nodeShape: this.nodeShape(),
       regions: this.visibleUnits().map(unit => ({
         id: unit.id,
         parentId: unit.parentId,

@@ -212,6 +212,7 @@
                     genericButton
                     variant="secondary"
                     class="card"
+                    [class.is-circle]="nodeShape() === 'circle'"
                     [attr.data-node]="node.id"
                     [attr.data-emphasis]="nodeEmphasis(node.id)"
                     [attr.data-drop]="dropState(node.id)"

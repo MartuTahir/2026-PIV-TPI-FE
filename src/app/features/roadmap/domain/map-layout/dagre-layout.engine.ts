@@ -28,9 +28,6 @@ interface InnerLayout {
   readonly nodes: ReadonlyMap<string, Omit<NodeLayout, 'regionId'>>;
 }
 
-/** Vertical pitch between two rows of one column, in px: a card plus the row gap. */
-const STEP_Y = M.cardHeight + M.rowGap;
-
 /**
  * Layout pipeline of the learning map, in this order:
  *
@@ -74,7 +71,16 @@ export class DagreLayoutEngine implements MapLayoutEngine {
     );
     // One gap for the whole map, sized by the widest label anywhere, so every region reads alike.
     const inner = new Map(
-      input.regions.map(region => [region.id, innerLayout(region, input.edges, columnGap)]),
+      input.regions.map(region => [
+        region.id,
+        innerLayout(
+          region,
+          input.edges,
+          columnGap,
+          input.nodeShape === 'circle' ? M.circleDiameter : M.cardWidth,
+          input.nodeShape === 'circle' ? M.circleDiameter : M.cardHeight,
+        ),
+      ]),
     );
 
     // Unit rules weigh more than single relations when pulling regions together.
@@ -232,9 +238,12 @@ function innerLayout(
   region: LayoutRegionInput,
   edges: readonly LayoutEdgeInput[],
   columnGap: number,
+  nodeWidth: number,
+  nodeHeight: number,
 ): InnerLayout {
+  const STEP_Y = nodeHeight + M.rowGap;
   // Horizontal pitch between columns: a card plus the label-sized gap.
-  const STEP_X = M.cardWidth + columnGap;
+  const STEP_X = nodeWidth + columnGap;
   const topLaneY = M.regionHeader + M.topLane / 2;
   if (region.nodeIds.length === 0) {
     return {
@@ -262,7 +271,7 @@ function innerLayout(
   const graph = new Graph();
   graph.setGraph({ rankdir: 'LR', nodesep: M.rowGap, ranksep: columnGap });
   graph.setDefaultEdgeLabel(() => ({}));
-  for (const id of region.nodeIds) graph.setNode(id, { width: M.cardWidth, height: M.cardHeight });
+  for (const id of region.nodeIds) graph.setNode(id, { width: nodeWidth, height: nodeHeight });
   for (const edge of edges) {
     if (!members.has(edge.source) || !members.has(edge.target) || edge.source === edge.target)
       continue;
@@ -315,7 +324,7 @@ function innerLayout(
     laneY.push(top + cardsHeight + M.bandLane / 2);
     top += cardsHeight + M.bandLane;
   }
-  const contentWidth = columnsPerBand * M.cardWidth + (columnsPerBand - 1) * columnGap;
+  const contentWidth = columnsPerBand * nodeWidth + (columnsPerBand - 1) * columnGap;
   const width = Math.max(M.minRegionWidth, contentWidth + 2 * M.regionPadding);
   // The last band lane already clears the cards, so half the padding closes the region.
   const height = top + M.regionPadding / 2;
@@ -329,8 +338,8 @@ function innerLayout(
       nodes.set(id, {
         x: columnX[column],
         y: bandTop[band] + row * STEP_Y,
-        width: M.cardWidth,
-        height: M.cardHeight,
+        width: nodeWidth,
+        height: nodeHeight,
         band,
         column,
         row,

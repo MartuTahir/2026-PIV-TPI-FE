@@ -50,7 +50,10 @@ export interface LayoutEdgeInput {
  * Everything a {@link MapLayoutEngine} needs to place the map: the regions with their current
  * views, the relations between nodes and hints about the viewport and the labels.
  */
+export type NodeShape = 'card' | 'circle';
+
 export interface LayoutInput {
+  readonly nodeShape?: NodeShape;
   /** Regions in display order, which breaks ties in the packing's flow order. */
   readonly regions: readonly LayoutRegionInput[];
   /**
@@ -145,6 +148,8 @@ export const MAP_METRICS = {
   cardWidth: 208,
   /** Card height in px: room for the name line and the meta line (type, «opcional», «borrador»). */
   cardHeight: 56,
+  /** Diameter of a circular node in world px. */
+  circleDiameter: 152,
   /**
    * Region header band in px; relations never route through it. A collapsed region is only this
    * tall.

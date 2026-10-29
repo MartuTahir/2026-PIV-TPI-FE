@@ -189,6 +189,13 @@
   white-space: normal;
 }
 
+.card.is-circle {
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 50%;
+  text-align: center;
+}
+
 .card-glyph {
   flex: none;
   font-size: var(--fs-ui);
@@ -222,6 +229,15 @@
   flex: none;
   align-self: start;
   font-size: var(--fs-micro);
+}
+
+.card.is-circle .card-text {
+  flex: none;
+  max-width: 100%;
+}
+
+.card.is-circle .card-lock {
+  align-self: center;
 }
 
 .card.is-optional {

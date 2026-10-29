@@ -34,6 +34,14 @@
       </ul>
       <div class="toolbar-view">
         <generic-select
+          variant="native"
+          [inline]="true"
+          [label]="'graphEditor.nodeShape.label' | t"
+          [options]="nodeShapeOptions()"
+          [value]="nodeShape()"
+          (valueChange)="setNodeShape($event)"
+        />
+        <generic-select
           class="toolbar-filter"
           variant="native"
           [inline]="true"
@@ -122,6 +130,7 @@
         }
 
         <app-learning-map-canvas
+          [nodeShape]="nodeShape()"
           [units]="canvasUnits()"
           [relations]="canvasRelations()"
           [regionLinks]="regionLinks()"

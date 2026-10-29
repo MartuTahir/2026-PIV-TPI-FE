@@ -31974,6 +31974,12 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "nodeShape": {
+      "label": "Forma del nodo",
+      "card": "Tarjeta",
+      "circle": "Círculo",
+      "changed": "Forma del nodo: {{ shape }}."
+    },
     "search": {
       "label": "Buscar nodos y secciones",
       "noResults": "No se encontraron resultados.",

@@ -82,7 +82,7 @@ const TRUNK_INSET = 14;
 /** Spread of entry points on a card that receives several separate relations, in px. */
 const ENTRY_STEP = 8;
 /** Farthest an entry point sits from its card's middle, in px: 8 px inside its top and bottom. */
-const ENTRY_HALF = M.cardHeight / 2 - 8;
+
 /** Distance in px from a region's side where a relation between regions turns, off the border. */
 const SIDE_OFFSET = 14;
 /** Room in px a track keeps from the cards, headers, borders and arrow tips around its channel. */
@@ -227,7 +227,7 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
   }
   /**
    * Vertical offset of an arrival on its target card: arrivals spread {@link ENTRY_STEP} apart
-   * around the card's middle, closer when that would take them past {@link ENTRY_HALF}, so no two
+   * around the card's middle, closer when that would take them past the node edge, so no two
    * of them ever share a height; a lone one gets 0.
    */
   const entryOffset = (target: string, key: string): number => {
@@ -235,7 +235,10 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
     const index = list.indexOf(key);
     const steps = list.length - 1;
     if (steps <= 0 || index < 0) return 0;
-    const span = Math.min(ENTRY_STEP * steps, 2 * ENTRY_HALF);
+    const node = layout.nodes.get(target);
+    if (node && node.width === node.height) return 0;
+    const entryHalf = (node?.height ?? M.cardHeight) / 2 - 8;
+    const span = Math.min(ENTRY_STEP * steps, 2 * entryHalf);
     return ((2 * index - steps) * span) / (2 * steps);
   };
 
@@ -519,8 +522,8 @@ function sideTrack(lanes: LaneAllocator, region: RegionLayout, side: Side, owner
  * half a row gap under it.
  */
 function rowChannelY(node: NodeLayout, row: number): number {
-  const bandTop = node.y - node.row * (M.cardHeight + M.rowGap);
-  return bandTop + row * (M.cardHeight + M.rowGap) - M.rowGap / 2;
+  const bandTop = node.y - node.row * (node.height + M.rowGap);
+  return bandTop + row * (node.height + M.rowGap) - M.rowGap / 2;
 }
 
 /**
