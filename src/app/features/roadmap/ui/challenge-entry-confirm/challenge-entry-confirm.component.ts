@@ -52,32 +52,7 @@ interface EntryItemGroup {
       }
     </generic-confirm-modal>
   `,
-  styles: `
-    .items {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin: 0 0 var(--space-3);
-      padding: 0;
-      list-style: none;
-      color: var(--tpi-text);
-    }
-
-    .item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .count {
-      color: var(--tpi-text-secondary);
-    }
-
-    .note {
-      margin: 0 0 var(--space-3);
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './challenge-entry-confirm.component.css',
 })
 export class ChallengeEntryConfirmComponent {
   /** True while the student has to answer. */
