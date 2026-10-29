@@ -399,10 +399,7 @@ describe('ADMIN_ROUTES', () => {
 
     for (const path of ['legal/terms']) {
       it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
-        signInWithPermissions(
-          ['GESTOR'],
-          ['users.legal-terms.read', 'users.legal-terms.write'],
-        );
+        signInWithPermissions(['GESTOR'], ['users.legal-terms.read', 'users.legal-terms.write']);
 
         const [result] = runCanMatch(path);
 
