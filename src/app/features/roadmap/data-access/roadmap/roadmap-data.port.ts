@@ -109,6 +109,7 @@ export abstract class RoadmapDataPort {
     dto: NewActivity,
     /** 1-based position inside the unit; the backend shifts the following nodes. Absent appends. */
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity>;
   abstract updateActivity(
     courseCohortId: string,

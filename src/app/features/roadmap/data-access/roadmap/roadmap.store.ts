@@ -17,6 +17,7 @@ import {
   Activity,
   activitiesOf,
   CONTENT_LINK_FAILED,
+  type CreatedActivity,
   type CatalogRelationType,
   CourseOverview,
   CourseSummary,
@@ -979,29 +980,56 @@ export class RoadmapStore {
     sectionId: string,
     dto: NewActivity,
     onOk: () => void = noop,
-    callbacks: { onCreated?: (id: string) => void; onError?: (error: unknown) => void } = {},
+    callbacks: {
+      onCreated?: (id: string) => void;
+      onCreatedDetails?: (created: CreatedActivity) => void;
+      onPartialCreated?: (created: CreatedActivity, error: unknown) => void;
+      onError?: (error: unknown) => void;
+      rule?: RuleGroup;
+      sortOrder?: number;
+    } = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.addActivity(courseCohortId, sectionId, dto).subscribe({
-      next: created => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-        onOk();
-        callbacks.onCreated?.(created.id);
-      },
-      error: err => {
-        if (isContentLinkFailure(err)) {
-          // The node exists: show it and close the form, so saving again does not duplicate it.
+    this.port
+      .addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, callbacks.rule)
+      .subscribe({
+        next: created => {
           this.reload();
-          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+          this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
           onOk();
-          return;
-        }
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
-        callbacks.onError?.(err);
-      },
-    });
+          callbacks.onCreated?.(created.id);
+          callbacks.onCreatedDetails?.({
+            id: created.id,
+            sectionId: created.sectionId ?? sectionId,
+            sortOrder: created.sortOrder,
+            activity: created,
+          });
+        },
+        error: (err: unknown) => {
+          if (isContentLinkFailure(err)) {
+            // The node exists: show it and close the form, so saving again does not duplicate it.
+            this.reload();
+            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+            onOk();
+            if (typeof err === 'object' && err !== null && 'createdActivity' in err) {
+              const created = err.createdActivity as Activity;
+              callbacks.onPartialCreated?.(
+                {
+                  id: created.id,
+                  sectionId: created.sectionId ?? sectionId,
+                  sortOrder: created.sortOrder,
+                  activity: created,
+                },
+                err,
+              );
+            } else callbacks.onError?.(err);
+            return;
+          }
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+          callbacks.onError?.(err);
+        },
+      });
   }
 
   /**

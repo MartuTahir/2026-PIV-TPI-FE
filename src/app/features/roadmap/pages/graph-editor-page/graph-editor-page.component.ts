@@ -83,7 +83,11 @@ import type {
   RuleNode,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  sortOrderOf,
+  withSubsections,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type { NodeShape } from '../../domain/map-layout/map-layout';
@@ -1542,7 +1546,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   openCreation(context: LearningMapCreateRequest): void {
-    if (this.createdRuleRetry()) return;
+    if (this.createdRuleRetry() || this.pendingCreated()) return;
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
@@ -1691,102 +1695,181 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
+  private creationSnapshot(): {
+    context: LearningMapCreateRequest | null;
+    nodeId: string | null;
+    sectionId: string | null;
+    relation: string | null;
+    course: string | null;
+    roadmap: string | null;
+  } {
+    return {
+      context: this.creationContext(),
+      nodeId: this.selectedId(),
+      sectionId: this.selectedUnitId(),
+      relation: this.selectedRelationKey(),
+      course: this.store.courseCohortId(),
+      roadmap: this.store.roadmapId(),
+    };
+  }
+
+  private createdEntity(
+    id: string,
+    kind: 'node' | 'section',
+    origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>,
+  ): void {
+    this.pendingCreated.set({ id, kind, origin });
+    this.reconcileCreatedEntity();
+  }
+
+  private reconcileCreatedEntity(): void {
+    const pending = this.pendingCreated();
+    if (!pending) return;
+    this.creationSaving.set(true);
+    if (
+      this.store.courseCohortId() !== pending.origin.course ||
+      this.store.roadmapId() !== pending.origin.roadmap
+    ) {
+      this.creationSaving.set(false);
+      this.pendingCreated.set(null);
+      return;
+    }
+    this.store.reloadConfirmed(
+      () => {
+        this.creationSaving.set(false);
+        const exists =
+          pending.kind === 'section'
+            ? !!this.store.sectionById(pending.id)
+            : this.allSections().some(section =>
+                section.activities.some(node => node.id === pending.id),
+              );
+        if (!exists) {
+          this.createdReadFailed();
+          return;
+        }
+        this.pendingCreated.set(null);
+        this.creationRuleError.set(false);
+        const origin = pending.origin;
+        if (
+          this.creationContext() !== origin.context ||
+          this.selectedId() !== origin.nodeId ||
+          this.selectedUnitId() !== origin.sectionId ||
+          this.selectedRelationKey() !== origin.relation
+        )
+          return;
+        this.closeCreation();
+        this.selectedRelationKey.set(null);
+        this.selectedUnitId.set(pending.kind === 'section' ? pending.id : null);
+        this.selectedId.set(pending.kind === 'node' ? pending.id : null);
+        this.openContextualPanel();
+        this.announce('graphEditor.save.saved');
+        afterNextRender(
+          () => this.graphCanvas()?.focusElement({ id: pending.id, kind: pending.kind }),
+          { injector: this.injector },
+        );
+      },
+      () => this.createdReadFailed(),
+    );
+  }
+
+  private createdReadFailed(): void {
+    this.creationSaving.set(false);
+    this.creationRuleError.set(true);
+    this.creationPartialMessage.set(this.i18n.t('graphEditor.save.refreshFailed'));
+    this.liveAlert.set(this.creationPartialMessage());
+  }
+
   saveCreatedSubsection(result: { parentId: string; name: string }): void {
-    if (this.creationSaving()) return;
+    if (this.creationSaving() || this.pendingCreated()) return;
+    const origin = this.creationSnapshot();
     this.creationSaving.set(true);
     this.store.addZone(
       result.parentId,
       result.name,
-      () => {
-        this.creationSaving.set(false);
-        this.closeCreation();
-      },
+      section => this.createdEntity(section.id, 'section', origin),
       { onError: () => this.creationSaving.set(false) },
     );
   }
 
   saveCreatedSection(result: SectionWizardResult): void {
-    if (!this.isOwnRoadmap() || this.creationSaving()) return;
+    if (!this.isOwnRoadmap() || this.creationSaving() || this.pendingCreated()) return;
+    const origin = this.creationSnapshot();
     this.creationSaving.set(true);
     this.store.addSection(
       result.section,
       result.position,
       section => {
+        this.pendingCreated.set({ id: section.id, kind: 'section', origin });
         if (!result.ruleIds.length) {
-          this.creationSaving.set(false);
-          this.closeCreation();
+          this.reconcileCreatedEntity();
           return;
         }
-        this.store.updateSectionRules(
-          section.id,
-          result.ruleMode,
-          result.ruleIds,
-          () => {
-            this.creationSaving.set(false);
-            this.closeCreation();
-          },
-          () => {
-            this.creationSaving.set(false);
-            this.closeCreation();
-          },
-        );
+        this.createdRuleRetry.set({
+          id: section.id,
+          kind: 'section',
+          rule: { op: result.ruleMode, operands: result.ruleIds.map(elementId => ({ elementId })) },
+        });
+        this.retryCreatedRule();
       },
       () => this.creationSaving.set(false),
     );
   }
 
   saveCreatedNode(result: NodeWizardResult): void {
-    if (this.creationSaving() || this.savingOwner()) return;
-    this.creationSaving.set(true);
-    this.store.addActivity(
-      result.sectionId,
-      result.node,
-      () => {
-        this.creationSaving.set(false);
-        this.closeCreation();
-      },
-      {
-        onCreated: id => {
-          const rule = result.rule;
-          if (!rule || (!rule.operands.length && !rule.minXp)) {
-            this.creationSaving.set(false);
-            this.announce('graphEditor.save.saved');
-            return;
-          }
-          this.createdRuleRetry.set({ id, rule });
-          this.retryCreatedRule();
-        },
-        onError: () => this.creationSaving.set(false),
-      },
+    if (this.creationSaving() || this.savingOwner() || this.pendingCreated()) return;
+    const origin = this.creationSnapshot();
+    const activities = (this.store.sectionById(result.sectionId)?.activities ?? []).filter(
+      isEditableActivity,
     );
+    const position = result.position;
+    const after = activities.findIndex(item => item.id === position);
+    const sortOrder =
+      position === '__start'
+        ? activities.length
+          ? sortOrderOf(activities[0], 0)
+          : 1
+        : position === '__end' || after < 0
+          ? activities.length
+            ? sortOrderOf(activities[activities.length - 1], activities.length - 1) + 1
+            : 1
+          : sortOrderOf(activities[after], after) + 1;
+    this.creationSaving.set(true);
+    this.store.addActivity(result.sectionId, result.node, () => undefined, {
+      rule:
+        result.rule && (result.rule.operands.length > 0 || result.rule.minXp)
+          ? result.rule
+          : undefined,
+      sortOrder,
+      onCreatedDetails: node => this.createdEntity(node.id, 'node', origin),
+      onPartialCreated: node => {
+        this.liveAlert.set(this.i18n.t('roadmapStore.linkFailedOnCreate'));
+        this.createdEntity(node.id, 'node', origin);
+      },
+      onError: () => this.creationSaving.set(false),
+    });
   }
 
   retryCreatedRule(): void {
     const retry = this.createdRuleRetry();
-    if (!retry || this.savingOwner()) return;
+    if (!retry) {
+      this.reconcileCreatedEntity();
+      return;
+    }
+    if (this.savingOwner()) return;
     this.creationSaving.set(true);
     if (this.createdRuleRefreshPending()) {
-      this.store.reloadConfirmed(
-        () => {
-          this.creationSaving.set(false);
-          this.createdRuleRefreshPending.set(false);
-          this.createdRuleRetry.set(null);
-          this.creationRuleError.set(false);
-          this.announce('graphEditor.save.saved');
-        },
-        () => this.creationSaving.set(false),
-      );
+      this.createdRuleRetry.set(null);
+      this.createdRuleRefreshPending.set(false);
+      this.reconcileCreatedEntity();
       return;
     }
     this.session.saveConnectionRule(
       retry.id,
-      'node',
+      retry.kind,
       retry.rule,
       () => {
-        this.creationSaving.set(false);
         this.createdRuleRetry.set(null);
-        this.creationRuleError.set(false);
-        this.announce('graphEditor.save.saved');
+        this.reconcileCreatedEntity();
       },
       error => {
         this.creationSaving.set(false);
@@ -1797,7 +1880,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           refreshFailed ? 'graphEditor.save.refreshFailed' : 'graphEditor.save.failed',
         );
         this.creationPartialMessage.set(
-          refreshFailed ? reason : this.i18n.t('graphEditor.save.nodePartial', { reason }),
+          refreshFailed
+            ? reason
+            : this.i18n.t(
+                retry.kind === 'section'
+                  ? 'graphEditor.save.sectionPartial'
+                  : 'graphEditor.save.nodePartial',
+                { reason },
+              ),
         );
         this.liveAlert.set(this.creationPartialMessage());
       },
@@ -2395,7 +2485,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly creationRuleError = signal(false);
   readonly creationPartialMessage = signal('');
   private readonly createdRuleRefreshPending = signal(false);
-  readonly createdRuleRetry = signal<{ id: string; rule: RuleGroup } | null>(null);
+  readonly createdRuleRetry = signal<{
+    id: string;
+    kind: 'node' | 'section';
+    rule: RuleGroup;
+  } | null>(null);
+  readonly pendingCreated = signal<{
+    id: string;
+    kind: 'node' | 'section';
+    origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>;
+  } | null>(null);
   private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);
   readonly connectionRetry = signal<LearningMapConnectionRequest | null>(null);

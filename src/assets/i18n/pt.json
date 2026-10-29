@@ -31213,6 +31213,7 @@
     },
     "save": {
       "sectionTooDeep": "A seção atingiu a profundidade máxima de cinco níveis. Escolha uma seção menos profunda.",
+      "sectionPartial": "A seção foi criada, mas o requisito não foi salvo: {{ reason }}",
       "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",
       "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
       "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",

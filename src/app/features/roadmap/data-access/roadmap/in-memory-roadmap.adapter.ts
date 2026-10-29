@@ -262,6 +262,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     dto: NewActivity,
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
@@ -276,12 +277,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       ...this.normalize(dto),
       ...positionDefault(at),
       sortOrder: order,
+      ...(rule ? { rule, prerequisiteMode: rule.op } : {}),
     };
     section.activities.splice(at, 0, activity);
     // Keep the mock's order contiguous, like a renumbered backend.
     section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
-    return of(structuredClone(activity));
+    return of({ ...structuredClone(activity), sectionId });
   }
 
   updateActivity(

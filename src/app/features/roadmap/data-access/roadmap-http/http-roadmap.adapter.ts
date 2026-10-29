@@ -594,6 +594,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     dto: NewActivity,
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
@@ -608,15 +609,30 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.http.post<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
-          toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+          {
+            ...toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+            ...(rule ? toBackendRuleTreeBody(rule) : {}),
+          },
         );
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
-      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      map((response: ApiResponse<BackendNodeResponse>) => ({
+        ...backendNodeToActivity(response.data),
+        sectionId: response.data.sectionId ?? sectionId,
+      })),
       // The material travels on its own endpoint (HU-04), once the node exists.
       switchMap((created: Activity) =>
         created.type === 'theory' && dto.contentId
-          ? this.linkContent(created.id, dto.contentId)
+          ? this.linkContent(created.id, dto.contentId).pipe(
+              map(linked => ({ ...linked, sectionId: created.sectionId })),
+              catchError((error: unknown) =>
+                throwError(() =>
+                  Object.assign(error instanceof Error ? error : new Error('Content link failed'), {
+                    createdActivity: created,
+                  }),
+                ),
+              ),
+            )
           : of(created),
       ),
       this.fail('addActivity'),

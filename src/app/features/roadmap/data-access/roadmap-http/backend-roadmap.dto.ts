@@ -56,6 +56,7 @@ export type BackendResourceType = 'pdf' | 'video' | 'ppt';
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
   id: string;
+  sectionId?: string;
   type: BackendNodeType;
   name: string;
   sortOrder: number;
@@ -172,6 +173,7 @@ export interface BackendSectionRequest {
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
 export interface BackendNodeRequest {
+  rule?: BackendRuleNode;
   type: BackendNodeType;
   name: string;
   sortOrder: number;
