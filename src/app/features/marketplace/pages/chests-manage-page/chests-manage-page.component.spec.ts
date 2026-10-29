@@ -551,6 +551,24 @@ describe('ChestsManagePageComponent search (Taiga #14158)', () => {
     expect(input().value).toBe('');
   });
 
+  it('moves focus to the search field when Limpiar filtros leaves with the empty state', () => {
+    type('Inexistente');
+    wait(300);
+    resource.value.set(EMPTY_PAGE);
+    fixture.detectChanges();
+    const clear = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+      b => b.textContent?.trim() === 'Limpiar filtros',
+    );
+    clear?.focus();
+    clear?.click();
+    resource.value.set(MOCK_PAGE);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(clear?.isConnected).toBe(false);
+    expect(document.activeElement).toBe(input());
+  });
+
   it('shortens a long term in the empty state', () => {
     type('x'.repeat(60));
     wait(300);

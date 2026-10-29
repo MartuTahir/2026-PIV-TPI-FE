@@ -118,6 +118,9 @@ export class ChestsManagePageComponent {
   /** A response may arrive after the professor left the page: no focus work then. */
   private destroyed = false;
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly searchField = viewChild<string, ElementRef<HTMLElement>>('searchField', {
+    read: ElementRef,
+  });
 
   readonly courseId = input.required<string>();
 
@@ -280,12 +283,21 @@ export class ChestsManagePageComponent {
     this.appliedSearch.set(this.searchTerm());
   }
 
-  /** The empty state's button: the search and the filters of the popover. */
+  /**
+   * The empty state's button: the search and the filters of the popover. The button leaves with
+   * the empty state, so focus goes to the search field, where the professor types the next term.
+   */
   protected clearFilters(): void {
     this.searchQuery.set('');
     this.appliedSearch.set('');
     this.selectedStatus.set('ALL');
     this.page.set(0);
+    afterNextRender(
+      () => {
+        if (!this.destroyed) this.searchField()?.nativeElement.querySelector('input')?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Resets the filters of the popover and leaves the search as it is. */
