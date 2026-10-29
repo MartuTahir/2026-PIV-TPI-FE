@@ -357,9 +357,9 @@ export class MainLayoutComponent {
       'organization-session-mismatch',
   );
   protected readonly brandName = computed(() =>
-    this.isPlatform() || !this.organizationRoutePrefix()
-      ? 'TUP'
-      : organizationBrandName(this.organizationContext.organization()) || 'TUP',
+    this.organizationRoutePrefix()
+      ? organizationBrandName(this.organizationContext.organization())
+      : '',
   );
   protected readonly brandLogoUrl = computed(() =>
     this.isPlatform() || !this.organizationRoutePrefix()
