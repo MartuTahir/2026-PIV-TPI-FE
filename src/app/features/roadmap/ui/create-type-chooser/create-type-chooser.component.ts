@@ -18,6 +18,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
 
@@ -45,7 +46,15 @@ const KINDS: readonly { kind: CreateKind; icon: GenericOptionCard['icon'] }[] = 
  */
 @Component({
   selector: 'app-create-type-chooser',
-  imports: [GenericButton, GenericCallout, GenericModal, GenericOptionCards, GenericSelect, TPipe],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericOptionCards,
+    GenericSelect,
+    TPipe,
+  ],
   templateUrl: './create-type-chooser.component.html',
   styleUrl: './create-type-chooser.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

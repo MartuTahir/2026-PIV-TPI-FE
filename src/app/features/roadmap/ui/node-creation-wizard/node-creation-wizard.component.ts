@@ -36,6 +36,7 @@ import {
 import { ruleLeavesTyped } from '../../domain/rule-tree';
 import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ROADMAP_HELP_TOPICS } from '../../help-topics';
@@ -208,6 +209,7 @@ const NODE_NAME_MIN = 2;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     EntityEditorDialogComponent,
     NgTemplateOutlet,
     GenericButton,

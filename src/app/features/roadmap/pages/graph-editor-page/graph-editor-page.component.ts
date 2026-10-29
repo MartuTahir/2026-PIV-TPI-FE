@@ -40,6 +40,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
@@ -310,6 +311,7 @@ interface PendingConnection {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     ErrorStateComponent,
     EntityEditorDialogComponent,
     SectionFormModalComponent,
