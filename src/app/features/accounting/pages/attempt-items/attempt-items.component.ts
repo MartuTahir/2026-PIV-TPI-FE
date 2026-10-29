@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ElementRef,
   Component,
   computed,
   effect,
@@ -14,10 +15,10 @@ import {
   GenericBadge,
   GenericButton,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericIcon,
   GenericIconButton,
   GenericItemIcon,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -38,9 +39,9 @@ import {
 } from '../../data-access/attempt-items';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
-/** An item of the attempt with what became of it, once there is a result. */
+/** An item of the attempt with where it stands; no outcome while the inventory is being read. */
 interface AttemptItemRow extends AttemptItem {
-  outcome: AttemptItemOutcome;
+  outcome: AttemptItemOutcome | null;
 }
 
 /** Badge of each outcome: the label says it, the tone only repeats it. */
@@ -52,15 +53,26 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 
   pending: 'neutral',
 };
 
+/** Sprites shown on the closed bar; the count tells the rest. */
+const BAR_SPRITES = 4;
+
+let nextId = 0;
+
 /**
  * Which equipped items an attempt entered with, and, once it has a result, which of them the
- * result spent. The items come from the entry question of the roadmap, checked against what the
- * Motor reserved, or from Accounting when it says which challenge reserved them. They are kept for
- * the tab, because a settled attempt moves them out of RESERVED.
+ * result spent. The items come from the entry question of the roadmap, or from Accounting when it
+ * says which challenge reserved them, and are kept for the tab, because a settled attempt moves
+ * them out of RESERVED. Each one shows where it stands, read from the inventory.
  *
- * Closed by default while the attempt runs and open once there is a result; the student can hide
- * it for the attempt after a confirmation. It renders nothing when the attempt entered without
- * items or without the course, which travels with an attempt opened from the roadmap.
+ * Closed it is a single line: a button with the sprites and the count that opens the detail.
+ * `inline` opens it below the line (classic view, open by default once there is a result);
+ * `overlay` opens it floating under the button (arcade view, over the scene). The student can
+ * hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
+ * with placeholders until the inventory answers; without items or without the course it renders
+ * nothing.
+ *
+ * Built from `GenericButton` (with `ariaExpanded`/`ariaControls`) because `GenericDisclosure` has
+ * no single-line density yet: ui-kit#298.
  */
 @Component({
   selector: 'app-attempt-items',
@@ -68,66 +80,92 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 
     GenericBadge,
     GenericButton,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericIcon,
     GenericIconButton,
     GenericItemIcon,
+    GenericSkeleton,
     HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.overlay]': "mode() === 'overlay'",
+    '(keydown.escape)': 'closeFromKeyboard()',
+  },
   template: `
     @if (rows(); as rows) {
-      <generic-disclosure
-        class="attempt-items"
-        data-testid="attempt-items"
-        [title]="title() | t"
-        [summary]="summary()"
-        [count]="rows.length"
-        [(open)]="expanded"
-      >
-        <span disclosureActions class="actions">
-          <app-help-hint [topic]="help" placement="left" />
-          <button
-            genericIconButton
-            size="sm"
-            type="button"
-            [attr.aria-label]="'attemptItems.hide' | t"
-            (click)="confirmingHide.set(true)"
-          >
-            <generic-icon name="close" [size]="16" />
-          </button>
-        </span>
-        <ul class="items">
-          @for (row of rows; track row.id) {
-            <li class="item">
-              @if (row.art; as art) {
-                <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="24" />
-              }
-              <span>{{ row.name }}</span>
-              <generic-badge size="sm" [tone]="toneOf(row.outcome)">
-                {{ 'attemptItems.outcome.' + row.outcome | t }}
-              </generic-badge>
-            </li>
-          }
-        </ul>
-        @if (settled() ? pending() : notTaken()) {
-          <p class="note">
-            {{ (settled() ? 'attemptItems.pendingNote' : 'attemptItems.notTakenNote') | t }}
-          </p>
+      <div class="attempt-items" data-testid="attempt-items">
+        <div class="bar">
           <generic-button
-            variant="link"
+            class="toggle"
+            variant="ghost"
             size="sm"
-            [disabled]="items.isLoading()"
-            (click)="items.reload()"
+            [ariaExpanded]="expanded()"
+            [ariaControls]="panelId"
+            (click)="expanded.set(!expanded())"
           >
-            {{ 'attemptItems.refresh' | t }}
+            <span class="toggle-content">
+              <span class="sprites" aria-hidden="true">
+                @for (row of rows.slice(0, barSprites); track row.id) {
+                  @if (row.art; as art) {
+                    <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="18" />
+                  }
+                }
+              </span>
+              <span>{{ title() | t }}</span>
+              <span class="count">{{ rows.length }}</span>
+              <generic-icon class="chevron" name="chevron" [size]="14" />
+            </span>
           </generic-button>
-        }
-        @if (!settled()) {
-          <p class="note">{{ 'attemptItems.spentNote' | t }}</p>
-        }
-      </generic-disclosure>
+          <span class="actions">
+            <app-help-hint [topic]="help" [placement]="mode() === 'overlay' ? 'bottom' : 'left'" />
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              [attr.aria-label]="'attemptItems.hide' | t"
+              (click)="confirmingHide.set(true)"
+            >
+              <generic-icon name="close" [size]="16" />
+            </button>
+          </span>
+        </div>
+        <div class="panel" [id]="panelId" [hidden]="!expanded()">
+          <ul class="items">
+            @for (row of rows; track row.id) {
+              <li class="item">
+                @if (row.art; as art) {
+                  <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="24" />
+                }
+                <span>{{ row.name }}</span>
+                @if (row.outcome; as outcome) {
+                  <generic-badge size="sm" [tone]="toneOf(outcome)">
+                    {{ 'attemptItems.outcome.' + outcome | t }}
+                  </generic-badge>
+                } @else {
+                  <generic-skeleton class="badge-placeholder" variant="text" [lines]="1" />
+                }
+              </li>
+            }
+          </ul>
+          @if (settled() ? pending() : notTaken()) {
+            <p class="note">
+              {{ (settled() ? 'attemptItems.pendingNote' : 'attemptItems.notTakenNote') | t }}
+            </p>
+            <generic-button
+              variant="link"
+              size="sm"
+              [disabled]="items.isLoading()"
+              (click)="items.reload()"
+            >
+              {{ 'attemptItems.refresh' | t }}
+            </generic-button>
+          }
+          @if (!settled()) {
+            <p class="note">{{ 'attemptItems.spentNote' | t }}</p>
+          }
+        </div>
+      </div>
       <generic-confirm-modal
         [(open)]="confirmingHide"
         [title]="'attemptItems.hideConfirm.title' | t"
@@ -148,10 +186,73 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 
       display: none;
     }
 
-    .actions {
+    :host(.overlay) {
+      position: relative;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .toggle-content {
       display: inline-flex;
       align-items: center;
       gap: var(--space-2);
+    }
+
+    .sprites {
+      display: inline-flex;
+      gap: var(--space-1);
+    }
+
+    .count {
+      color: var(--tpi-text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chevron {
+      transform: rotate(90deg);
+      transition: transform 0.15s ease;
+    }
+
+    [aria-expanded='true'] .chevron {
+      transform: rotate(-90deg);
+    }
+
+    .actions {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      margin-inline-start: auto;
+    }
+
+    /* Over the scene the actions stay next to the button: there is no row to push them to. */
+    :host(.overlay) .actions {
+      margin-inline-start: 0;
+    }
+
+    .panel {
+      padding-block: var(--space-2);
+    }
+
+    .panel[hidden] {
+      display: none;
+    }
+
+    /* Over the scene the detail floats under the button, on a surface that reads on any backdrop. */
+    :host(.overlay) .panel {
+      position: absolute;
+      inset-block-start: calc(100% + var(--space-2));
+      inset-inline-start: 0;
+      z-index: 3;
+      width: min(22rem, 80vw);
+      padding: var(--space-3);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--tpi-radius-md);
+      background: var(--tpi-surface);
+      color: var(--tpi-text);
     }
 
     .items {
@@ -171,9 +272,19 @@ const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 
       color: var(--tpi-text);
     }
 
+    .badge-placeholder {
+      width: 5rem;
+    }
+
     .note {
       margin: var(--space-2) 0 0;
       color: var(--tpi-text-secondary);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chevron {
+        transition: none;
+      }
     }
   `,
 })
@@ -185,6 +296,8 @@ export class AttemptItemsComponent {
   readonly attemptId = input.required<string>();
   /** True once the attempt has its result: the items are then read again to tell what was spent. */
   readonly settled = input(false);
+  /** `inline` opens the detail below the line; `overlay` floats it under the button. */
+  readonly mode = input<'inline' | 'overlay'>('inline');
 
   private readonly accounting = inject(AccountingApiService);
 
@@ -192,6 +305,9 @@ export class AttemptItemsComponent {
     this.hidden() ? undefined : (this.course() ?? undefined),
   );
   protected readonly help = ACCOUNTING_HELP_TOPICS.itemUse;
+  protected readonly panelId = `attempt-items-${nextId++}`;
+  protected readonly barSprites = BAR_SPRITES;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Items the attempt entered with, as this tab saw them. */
   private readonly entered = linkedSignal<string, AttemptEntry | null>({
@@ -208,8 +324,11 @@ export class AttemptItemsComponent {
     source: this.attemptId,
     computation: attemptId => isAttemptItemsHidden(attemptId),
   });
-  /** Closed while the attempt runs, so it does not take room from the questions; open with a result. */
-  protected readonly expanded = linkedSignal(() => this.settled());
+  /**
+   * Closed while the attempt runs, so it does not take room from the questions; open with a
+   * result in the classic view. Over the scene it opens only when asked.
+   */
+  protected readonly expanded = linkedSignal(() => this.settled() && this.mode() === 'inline');
   protected readonly confirmingHide = signal(false);
 
   constructor() {
@@ -241,21 +360,29 @@ export class AttemptItemsComponent {
     });
   }
 
-  /** The rows to show, or null while there is nothing to tell (or the attempt used no items). */
+  /**
+   * The rows to show, or null while there is nothing to tell (or the attempt used no items). The
+   * entry kept on the roadmap is drawn at once; the state of each item comes with the inventory.
+   */
   protected readonly rows = computed<AttemptItemRow[] | null>(() => {
     const challengeId = this.challenge();
-    if (this.hidden() || !this.course() || !challengeId || !this.items.hasValue()) return null;
-    const inventory = this.items.value()?.items ?? [];
+    if (this.hidden() || !this.course() || !challengeId) return null;
+    const loaded = this.items.hasValue();
+    const inventory = loaded ? (this.items.value()?.items ?? []) : [];
     const settled = this.settled();
     let entered = this.entered()?.items ?? null;
-    if (entered === null && settled) {
+    if (entered === null && settled && loaded) {
       // Opened after the result: only Accounting's record can tell what was spent.
       entered = consumedBy(inventory, challengeId);
     }
     if (!entered?.length) return null;
     return entered.map(item => ({
       ...item,
-      outcome: settled ? outcomeOf(item, inventory, challengeId) : stateOf(item, inventory),
+      outcome: !loaded
+        ? null
+        : settled
+          ? outcomeOf(item, inventory, challengeId)
+          : stateOf(item, inventory),
     }));
   });
 
@@ -271,16 +398,15 @@ export class AttemptItemsComponent {
     this.settled() ? 'attemptItems.settledTitle' : 'attemptItems.enteredTitle',
   );
 
-  /** The names, shown while the box is closed. */
-  protected readonly summary = computed(
-    () =>
-      this.rows()
-        ?.map(row => row.name)
-        .join(', ') ?? '',
-  );
-
   protected toneOf(outcome: AttemptItemOutcome): 'primary' | 'gold' | 'success' | 'neutral' {
     return OUTCOME_TONE[outcome];
+  }
+
+  /** `Esc` closes the floating detail and gives the focus back to its button. */
+  protected closeFromKeyboard(): void {
+    if (this.mode() !== 'overlay' || !this.expanded()) return;
+    this.expanded.set(false);
+    this.host.nativeElement.querySelector<HTMLButtonElement>('.toggle button')?.focus();
   }
 
   /** Hides the box for the rest of the attempt, once the student confirmed it. */

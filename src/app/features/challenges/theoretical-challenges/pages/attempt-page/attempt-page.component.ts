@@ -429,6 +429,14 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   </generic-button>
                 }
                 <ng-container [ngTemplateOutlet]="modeControl" />
+                <!-- Over the scene the entry items are a button: the detail floats under it. -->
+                <app-attempt-items
+                  mode="overlay"
+                  [courseId]="entryCourseId"
+                  [challengeId]="view()?.challengeId ?? null"
+                  [attemptId]="attemptId()"
+                  [settled]="submitted()"
+                />
               </div>
               <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />

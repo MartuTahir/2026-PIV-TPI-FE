@@ -224,6 +224,57 @@ describe('AttemptItemsComponent', () => {
     expect(sessionStorage.getItem('educa_attempt_items_hidden:att-1')).toBe('1');
   });
 
+  it('draws the kept entry at once, with placeholders until the inventory answers', async () => {
+    enteredWith(['a', 'Escudo'], ['b', 'Poción']);
+    render();
+
+    expect(box()).not.toBeNull();
+    expect(toggle()?.textContent).toContain('2');
+    expect(box()?.querySelectorAll('generic-skeleton')).toHaveLength(2);
+    expect(box()?.querySelector('generic-badge')).toBeNull();
+
+    await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Poción', 'RESERVED')]);
+
+    expect(box()?.querySelector('generic-skeleton')).toBeNull();
+    expect(rowsText()).toEqual(['Escudo Reservado', 'Poción Reservado']);
+  });
+
+  it('is a single closed line while answering, and opens its detail from the button', async () => {
+    enteredWith(['a', 'Escudo']);
+    render();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+    const panel = (): HTMLElement | null =>
+      box()?.querySelector<HTMLElement>(`#${toggle()?.getAttribute('aria-controls')}`) ?? null;
+
+    expect(panel()?.hidden).toBe(true);
+
+    toggle()?.click();
+    fixture.detectChanges();
+
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+    expect(panel()?.hidden).toBe(false);
+  });
+
+  it('over the scene opens only when asked, even with a result, and closes with Esc', async () => {
+    enteredWith(['a', 'Escudo']);
+    fixture.componentRef.setInput('mode', 'overlay');
+    render({ settled: true });
+    await answer([unit('a', 'Escudo', 'CONSUMED')]);
+
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    toggle()?.click();
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+
+    (fixture.nativeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle());
+  });
+
   it('renders nothing and reads nothing without the course', () => {
     render({ courseId: null });
 
