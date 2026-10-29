@@ -86,7 +86,7 @@ describe('FormLeave', () => {
       const navigate = vi.fn(() => Promise.resolve(true));
       vi.spyOn(router, 'navigateByUrl').mockImplementation(navigate);
       dirty.set(true);
-      leave.canLeave('/marketplace/manage/C1/goals');
+      leave.canLeave('/courses/C1/market/goals');
       leave.confirm();
       await Promise.resolve();
       return navigate;
@@ -100,7 +100,7 @@ describe('FormLeave', () => {
 
       const navigate = await confirmHeld();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', { replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith('/courses/C1/market/goals', { replaceUrl: true });
     });
 
     it('navigates normally when the browser cannot report history positions', async () => {
@@ -108,7 +108,7 @@ describe('FormLeave', () => {
 
       const navigate = await confirmHeld();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+      expect(navigate).toHaveBeenCalledWith('/courses/C1/market/goals', {
         replaceUrl: false,
       });
     });
@@ -118,7 +118,7 @@ describe('FormLeave', () => {
 
       const navigate = await confirmHeld();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+      expect(navigate).toHaveBeenCalledWith('/courses/C1/market/goals', {
         replaceUrl: false,
       });
     });
@@ -132,14 +132,14 @@ describe('FormLeave', () => {
       navigationTriggeredBy('imperative');
       const navigate = await confirmHeld();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+      expect(navigate).toHaveBeenCalledWith('/courses/C1/market/goals', {
         replaceUrl: false,
       });
     });
   });
 
   describe('staying after the browser Back or Forward button', () => {
-    const URL = '/marketplace/manage/C1/goals';
+    const URL = '/courses/C1/market/goals';
     const STATE = { navigationId: 7 };
     let location: Location;
 
@@ -225,15 +225,15 @@ describe('FormLeave', () => {
 
   it('leaves without asking after a successful save, even though the form is still dirty', async () => {
     const navigate = vi.spyOn(router, 'navigate').mockImplementation(() => {
-      expect(leave.canLeave('/marketplace/manage/C1/goals')).toBe(true);
+      expect(leave.canLeave('/courses/C1/market/goals')).toBe(true);
       return Promise.resolve(true);
     });
     dirty.set(true);
 
-    leave.leaveAfterSave(['/marketplace/manage', 'C1', 'goals']);
+    leave.leaveAfterSave(['/courses', 'C1', 'market', 'goals']);
     await Promise.resolve();
 
-    expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('asks the browser to confirm a reload only while the form is dirty', () => {
