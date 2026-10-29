@@ -363,6 +363,7 @@
             (cancelled)="closeCreation()"
             (completed)="saveCreatedNode($event)"
             (sectionCompleted)="saveCreatedSection($event)"
+            (subsectionCompleted)="saveCreatedSubsection($event)"
           />
         } @else if (pendingEnds(); as ends) {
           <app-pending-relation-inspector

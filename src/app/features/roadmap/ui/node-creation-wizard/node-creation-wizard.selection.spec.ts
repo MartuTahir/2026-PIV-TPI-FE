@@ -6,6 +6,7 @@ import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
   isCreatableNodeType,
+  nodeResultFromEditor,
 } from './node-creation-wizard.selection';
 
 /** A start/end boundary as the backend sends it (HU-64). */
@@ -66,5 +67,45 @@ describe('node creation wizard: unit boundaries (HU-64)', () => {
 
     expect(insertionNodesOf(unit).map(node => node.id)).toEqual(['n-1']);
     expect(insertionNodesOf(undefined)).toEqual([]);
+  });
+});
+
+describe('shared editor creation adapter', () => {
+  it('preserves the destination and explicit rule while mapping the node', () => {
+    const rule = {
+      op: 'OR' as const,
+      operands: [{ elementId: 'required', elementType: 'NODE' as const }],
+    };
+    const result = nodeResultFromEditor(
+      {
+        title: '  Practice  ',
+        description: 'Description',
+        nodeType: 'practical-challenge',
+        challengeId: 'challenge',
+        rule,
+      },
+      'section',
+      'previous',
+      { op: 'AND', operands: [] },
+    );
+    expect(result.sectionId).toBe('section');
+    expect(result.position).toBe('previous');
+    expect(result.node.name).toBe('Practice');
+    expect(result.node.challengeId).toBe('challenge');
+    expect(result.rule).toEqual(rule);
+  });
+
+  it('keeps the preloaded rule when the shared editor does not change it', () => {
+    const rule = {
+      op: 'AND' as const,
+      operands: [{ elementId: 'source', elementType: 'SECTION' as const }],
+    };
+    const result = nodeResultFromEditor(
+      { title: 'Reading', description: '', nodeType: 'theory' },
+      'section',
+      '__end',
+      rule,
+    );
+    expect(result.rule).toEqual(rule);
   });
 });

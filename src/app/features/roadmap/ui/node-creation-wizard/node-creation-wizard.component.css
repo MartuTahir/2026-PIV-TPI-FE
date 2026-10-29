@@ -41,30 +41,6 @@
   font-size: var(--fs-lead);
 }
 
-.availability {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.availability h4 {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.grid-2 {
-  display: grid;
-  gap: var(--space-2);
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-}
-
-/* Kit fields must shrink within their grid column, including long translated labels. */
-.grid-2 > * {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -96,30 +72,6 @@
   margin: 0;
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
-}
-
-.review {
-  display: grid;
-  gap: calc(var(--space-1) * 1.5);
-  margin: 0;
-}
-
-.review div {
-  display: grid;
-  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
-  gap: var(--space-2);
-  font-size: var(--fs-small);
-}
-
-.review dt {
-  min-width: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.review dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .inline-wizard {
@@ -269,4 +221,18 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   white-space: nowrap;
+}
+
+.panel-body.editor-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.editor-body app-entity-editor-dialog {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }

@@ -11,6 +11,7 @@ import {
   type IconKey,
   type LivesPolicy,
   type NodeType,
+  type RuleGroup,
 } from '../roadmap/roadmap.models';
 
 /** Why the node dialog was left: uploading a resource, or authoring the selected challenge. */
@@ -52,6 +53,7 @@ export interface NodeWizardDraft {
   readonly description: string;
   readonly contentId: string;
   readonly challengeId: string;
+  readonly challengeTitle?: string;
   readonly difficulty: Difficulty;
   readonly isMandatory: boolean;
   readonly livesPolicy: 'STANDARD' | 'RECOVERY';
@@ -63,6 +65,9 @@ export interface NodeWizardDraft {
   readonly timeLimitField: string;
   readonly prerequisiteId?: string;
   readonly prerequisiteKind?: 'node' | 'section';
+  readonly iconKey?: IconKey;
+  readonly allowedItemEffects?: ItemEffect[];
+  readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
   readonly challengeCreatedNotice?: boolean;

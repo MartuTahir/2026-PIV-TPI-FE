@@ -1122,6 +1122,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.wizardDraft.set({
           ...draft,
           challengeId: challenge.id,
+          challengeTitle: challenge.title ?? '',
           nodeType:
             challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
           difficulty: challenge.difficulty ?? draft.difficulty,
@@ -1131,6 +1132,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       },
       error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
     });
+  }
+
+  saveCreatedSubsection(result: { parentId: string; name: string }): void {
+    if (this.creationSaving()) return;
+    this.creationSaving.set(true);
+    this.store.addZone(
+      result.parentId,
+      result.name,
+      () => {
+        this.creationSaving.set(false);
+        this.closeCreation();
+      },
+      { onError: () => this.creationSaving.set(false) },
+    );
   }
 
   saveCreatedSection(result: SectionWizardResult): void {

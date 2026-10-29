@@ -661,19 +661,23 @@
                     <!-- Column titles; type and difficulty filter the list from their own title. -->
                     <div class="challenge-columns">
                       <span>{{ 'entityEditor.challengeList.columns.title' | t }}</span>
-                      <generic-dropdown
-                        class="column-filter"
-                        truncate
-                        matchTriggerWidth
-                        [label]="typeColumnLabel()"
-                        [menuLabel]="'entityEditor.challengeList.type' | t"
-                        [items]="challengeTypeItems()"
-                        (itemSelect)="setChallengeTypeFilter($event.id)"
-                      >
-                        @if (challengeTypeFilter() !== 'ALL') {
-                          <span class="filter-dot" aria-hidden="true"></span>
-                        }
-                      </generic-dropdown>
+                      @if (lockChallengeType()) {
+                        <span>{{ 'entityEditor.challengeList.columns.type' | t }}</span>
+                      } @else {
+                        <generic-dropdown
+                          class="column-filter"
+                          truncate
+                          matchTriggerWidth
+                          [label]="typeColumnLabel()"
+                          [menuLabel]="'entityEditor.challengeList.type' | t"
+                          [items]="challengeTypeItems()"
+                          (itemSelect)="setChallengeTypeFilter($event.id)"
+                        >
+                          @if (challengeTypeFilter() !== 'ALL') {
+                            <span class="filter-dot" aria-hidden="true"></span>
+                          }
+                        </generic-dropdown>
+                      }
                       <generic-dropdown
                         class="column-filter"
                         truncate

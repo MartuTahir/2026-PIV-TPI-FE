@@ -21854,9 +21854,10 @@
       "sectionForm": "2. Unidade",
       "prerequisites": "5. Pré-requisitos"
     },
-    "kindQuestion": "O que você deseja criar?",
+    "kindQuestion": "Que nó você quer criar?",
     "kindLabel": "Criar",
     "kind": {
+      "subsection": "Subseção",
       "node": "Um nó",
       "section": "Uma unidade"
     },

@@ -1879,7 +1879,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
-                    name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
+                    challengeTitle: challenge.title ?? '',
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1895,7 +1895,7 @@ export class RoadmapSectionNodesComponent {
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
-            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
+            challengeTitle: challenge.title ?? '',
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
             challengeCreatedNotice: true,

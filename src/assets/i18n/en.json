@@ -21961,9 +21961,10 @@
       "sectionForm": "2. Unit",
       "prerequisites": "5. Prerequisites"
     },
-    "kindQuestion": "What do you want to create?",
+    "kindQuestion": "What node would you like to create?",
     "kindLabel": "Create",
     "kind": {
+      "subsection": "Subsection",
       "node": "A node",
       "section": "A unit"
     },

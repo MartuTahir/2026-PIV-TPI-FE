@@ -321,6 +321,7 @@ interface PublishedResource {
 })
 export class EntityEditorDialogComponent implements OnInit {
   readonly presentation = input<'drawer' | 'inline'>('drawer');
+  readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -373,6 +374,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
+  /** The graph picker fixes the modality before opening this editor. */
+  readonly lockChallengeType = input(false);
 
   /**
    * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
@@ -825,8 +828,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.challengeCatalog()
       .challenges.filter(
         c =>
-          c.challengeId !== lost &&
-          (type === 'ALL' || c.type === type) &&
+          (!this.lockChallengeType() || c.type === this.challengePoolType()) &&
+          (this.lockChallengeType() || type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
       )
@@ -2215,7 +2218,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly submitted = signal(false);
 
   /** A request is in flight (a new challenge in the Motor, an upload): saving waits for it. */
-  readonly saveBlocked = computed(() => this.challengeAuthoring() || this.uploadingResource());
+  readonly saveBlocked = computed(
+    () => this.saving() || this.challengeAuthoring() || this.uploadingResource(),
+  );
 
   /**
    * What the title field says after a first attempt to save: that it is missing (every form needs
