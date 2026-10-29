@@ -85,7 +85,7 @@ export class CourseAccountingService {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Active enrollments of the signed-in student. */
+  /** Shared active enrollments resource; a reload/loading transition is visible to every course ref. */
   readonly enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined> =
     this.enrollmentsApi.myEnrollmentsResource(() => this.studentId() !== undefined);
 

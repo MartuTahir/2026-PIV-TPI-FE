@@ -111,7 +111,7 @@ describe('MenuEquipmentComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'No hay un curso seleccionado.',
+      'No estás inscripto en este curso.',
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();

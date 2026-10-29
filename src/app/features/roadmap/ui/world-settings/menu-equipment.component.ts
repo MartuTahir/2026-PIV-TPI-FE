@@ -36,7 +36,7 @@ import { EconomyInventoryComponent } from '../../../accounting/ui/economy-invent
         (retry)="accounting.reload()"
       />
     } @else if (accounting.noCourse()) {
-      <p>{{ 'worldMenu.noCourse' | t }}</p>
+      <p>{{ 'worldMenu.notEnrolled' | t }}</p>
     } @else if (accounting.value(); as course) {
       <app-economy-inventory
         [course]="course"

@@ -29608,6 +29608,7 @@
     "equipment": "Equipamiento",
     "loading": "Cargando…",
     "noCourse": "No hay un curso seleccionado.",
+    "notEnrolled": "No estás inscripto en este curso.",
     "loadError": "No pudimos cargar esta sección.",
     "retry": "Reintentar",
     "noWellbeing": "Todavía no hay datos suficientes de bienestar.",

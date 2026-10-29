@@ -533,6 +533,8 @@ describe('WorldMenu profile', () => {
     };
     const chosen = applyArchetype(avatars.read(), 'Mage');
     profile.updateDraft(chosen);
+    expect(profile.draft().characterClass).toBe('Mage');
+    expect(fixture.componentInstance.dirty()).toBe(true);
     finish();
     await pending;
     await Promise.resolve();
@@ -540,6 +542,30 @@ describe('WorldMenu profile', () => {
     expect(profile.draft().characterClass).toBe('Mage');
     expect(fixture.componentInstance.dirty()).toBe(true);
     fixture.componentInstance.save();
+    expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ characterClass: 'Mage' }));
+  });
+  it('keeps the saved choice when load resolves after Save', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    const { fixture, avatars } = await create(pending);
+    const profile = fixture.componentInstance as unknown as {
+      updateDraft(config: AvatarModularConfig): void;
+      draft(): AvatarModularConfig;
+    };
+    const chosen = applyArchetype(avatars.read(), 'Mage');
+    profile.updateDraft(chosen);
+    fixture.componentInstance.save();
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+    finish();
+    await pending;
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(profile.draft().characterClass).toBe('Mage');
+    expect(fixture.componentInstance.dirty()).toBe(false);
     expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ characterClass: 'Mage' }));
   });
   it('shows the cached avatar editor while the persisted avatar request is still pending', async () => {
