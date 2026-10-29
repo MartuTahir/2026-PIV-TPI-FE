@@ -141,6 +141,7 @@
   min-height: 0;
   overflow: auto;
   background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
 }
 

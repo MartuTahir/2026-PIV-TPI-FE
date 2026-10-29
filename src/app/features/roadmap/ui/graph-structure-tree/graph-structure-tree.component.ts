@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { Section } from '../../data-access/roadmap/roadmap.models';
@@ -16,11 +16,13 @@ interface TreeItem extends GraphTreeSelection {
   level: number;
   parentId: string | null;
   hasChildren: boolean;
+  count?: number;
+  nodeType?: string;
 }
 
 @Component({
   selector: 'app-graph-structure-tree',
-  imports: [GenericButton, TPipe],
+  imports: [GenericButtonStyle, GenericIconButton, TPipe],
   templateUrl: './graph-structure-tree.component.html',
   styleUrl: './graph-structure-tree.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +42,9 @@ export class GraphStructureTreeComponent {
 
   private readonly items = computed(() => {
     const items: TreeItem[] = [];
+    const countNodes = (section: Section): number =>
+      section.activities.length +
+      (section.subsections ?? []).reduce((sum, child) => sum + countNodes(child), 0);
     const visit = (sections: readonly Section[], level: number, parentId: string | null): void => {
       for (const section of sections) {
         items.push({
@@ -49,6 +54,7 @@ export class GraphStructureTreeComponent {
           level,
           parentId,
           hasChildren: !!section.subsections?.length || !!section.activities.length,
+          count: countNodes(section),
         });
         visit(section.subsections ?? [], level + 1, section.id);
         for (const node of section.activities) {
@@ -59,6 +65,7 @@ export class GraphStructureTreeComponent {
             level: level + 1,
             parentId: section.id,
             hasChildren: false,
+            nodeType: node.type,
           });
         }
       }
