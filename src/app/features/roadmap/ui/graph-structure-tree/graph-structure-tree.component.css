@@ -134,3 +134,13 @@
   font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
 }
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.tree-row .tree-item {
+  flex: 1;
+}

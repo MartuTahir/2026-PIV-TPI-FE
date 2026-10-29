@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericDropdown, type GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
@@ -249,7 +249,7 @@ const LABELS_ALL_FROM = 0.95;
   selector: 'app-learning-map-canvas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericDropdown, GenericButtonStyle, TPipe],
   templateUrl: './learning-map-canvas.component.html',
   styleUrl: './learning-map-canvas.component.css',
 })
@@ -271,6 +271,8 @@ export class LearningMapCanvasComponent {
    * them from the store with their theme and each card's rule in words (`canvasUnits`).
    */
   readonly units = input.required<readonly LearningMapUnit[]>();
+  readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly sectionAction = output<{ id: string; action: string }>();
   readonly nodeShape = input<NodeShape>('card');
   /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);

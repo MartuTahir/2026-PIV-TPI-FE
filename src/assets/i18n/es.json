@@ -31975,6 +31975,20 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "sectionActions": {
+      "menu": "Acciones de {{ name }}",
+      "add": "Agregar subsección",
+      "rename": "Cambiar nombre",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "up": "Subir",
+      "down": "Bajar",
+      "delete": "Eliminar",
+      "save": "Guardar",
+      "saved": "Cambio de sección guardado.",
+      "failed": "No se pudo guardar el cambio de sección.",
+      "confirmDelete": "¿Eliminar esta sección y sus subsecciones?"
+    },
     "mobile": {
       "new": "Nuevo",
       "menu": "Opciones del mapa",

@@ -31149,6 +31149,20 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "sectionActions": {
+      "menu": "Ações de {{ name }}",
+      "add": "Adicionar subseção",
+      "rename": "Renomear",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "up": "Subir",
+      "down": "Descer",
+      "delete": "Excluir",
+      "save": "Salvar",
+      "saved": "Alteração da seção salva.",
+      "failed": "Não foi possível salvar a alteração da seção.",
+      "confirmDelete": "Excluir esta seção e suas subseções?"
+    },
     "mobile": {
       "new": "Novo",
       "menu": "Opções do mapa",

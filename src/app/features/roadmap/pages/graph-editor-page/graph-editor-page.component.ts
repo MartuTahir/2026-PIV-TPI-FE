@@ -30,6 +30,7 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSelect,
+  type GenericMenuItem,
   type GenericRadioOption,
   type GenericSegmentedOption,
   type GenericSelectOption,
@@ -908,6 +909,143 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     else this.contextualPanelOpen.set(false);
   }
 
+  readonly sectionActionBusy = signal(false);
+  readonly renamingSectionId = signal<string | null>(null);
+  readonly sectionNameDraft = signal('');
+  readonly deletingSectionId = signal<string | null>(null);
+  readonly sectionMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
+    this.i18n.lang();
+    const menus = new Map<string, GenericMenuItem[]>();
+    if (!this.isOwnRoadmap()) return menus;
+    const visit = (sections: readonly Section[], depth: number): void => {
+      const siblings = [...sections].sort((a, b) => a.order - b.order);
+      siblings.forEach((section, index) => {
+        if (!isSectionManagedInCourses(section)) {
+          const items: GenericMenuItem[] = [];
+          const add = (id: string): void => {
+            items.push({ id, label: this.i18n.t(`graphEditor.sectionActions.${id}`) });
+          };
+          if (depth < 5) add('add');
+          add('rename');
+          add(section.visible === false ? 'show' : 'hide');
+          if (index > 0) add('up');
+          if (index < siblings.length - 1) add('down');
+          add('delete');
+          menus.set(section.id, items);
+        }
+        visit(section.subsections ?? [], depth + 1);
+      });
+    };
+    visit(this.store.sections(), 1);
+    return menus;
+  });
+
+  sectionAction(request: { id: string; action: string }): void {
+    const section = this.store.sectionById(request.id);
+    if (
+      !section ||
+      this.sectionActionBusy() ||
+      !this.sectionMenus()
+        .get(request.id)
+        ?.some(item => item.id === request.action)
+    )
+      return;
+    this.selectedId.set(null);
+    this.selectedUnitId.set(request.id);
+    this.openContextualPanel();
+    switch (request.action) {
+      case 'add':
+        this.zoneName.set('');
+        this.zoneFormOpen.set(true);
+        this.focusAfterRender('#section-zone-name input');
+        break;
+      case 'rename':
+        this.sectionNameDraft.set(section.name);
+        this.renamingSectionId.set(section.id);
+        this.focusAfterRender('#section-rename input');
+        break;
+      case 'delete':
+        this.deletingSectionId.set(section.id);
+        break;
+      case 'show':
+      case 'hide':
+        this.sectionActionBusy.set(true);
+        this.store.updateSectionVisibility(
+          section.id,
+          request.action === 'show',
+          () => this.sectionActionComplete(section.id),
+          () => this.sectionActionFailed(),
+        );
+        break;
+      case 'up':
+      case 'down': {
+        const siblings = section.parentSectionId
+          ? (this.store.sectionById(section.parentSectionId)?.subsections ?? [])
+          : this.store.sections();
+        const ordered = [...siblings].sort((a, b) => a.order - b.order);
+        const index = ordered.findIndex(item => item.id === section.id);
+        const other = index + (request.action === 'up' ? -1 : 1);
+        if (index < 0 || other < 0 || other >= ordered.length) return;
+        [ordered[index], ordered[other]] = [ordered[other], ordered[index]];
+        this.sectionActionBusy.set(true);
+        this.store.reorderSections(
+          ordered.map(item => item.id),
+          () => this.sectionActionComplete(section.id),
+          () => this.sectionActionFailed(),
+        );
+      }
+    }
+  }
+
+  saveSectionName(): void {
+    const section = this.store.sectionById(this.renamingSectionId() ?? '');
+    const name = this.sectionNameDraft().trim();
+    if (!section || name.length < 3 || name.length > 80 || this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.store.editSection(
+      section.id,
+      { name, xpThreshold: section.xpThreshold, biome: section.biome },
+      () => {
+        this.renamingSectionId.set(null);
+        this.sectionActionComplete(section.id);
+      },
+      () => this.sectionActionFailed(),
+    );
+  }
+
+  deleteSection(): void {
+    const id = this.deletingSectionId();
+    if (!id || this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.store.removeSection(
+      id,
+      () => {
+        this.deletingSectionId.set(null);
+        this.selectedUnitId.set(null);
+        this.sectionActionComplete(id);
+      },
+      () => this.sectionActionFailed(),
+    );
+  }
+
+  private sectionActionComplete(id: string): void {
+    this.store.reloadConfirmed(
+      () => {
+        this.sectionActionBusy.set(false);
+        this.announce('graphEditor.sectionActions.saved');
+        this.focusAfterRender(
+          `[data-section="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"], .tree-toggle`,
+        );
+      },
+      () => this.sectionActionFailed(),
+    );
+  }
+
+  private sectionActionFailed(): void {
+    this.sectionActionBusy.set(false);
+    this.liveAlert.set(this.i18n.t('graphEditor.sectionActions.failed'));
+  }
+
   readonly zoneFormOpen = signal(false);
   readonly zoneSaving = signal(false);
   readonly zoneName = signal('');
@@ -945,8 +1083,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.zoneSaving.set(false);
         this.zoneFormOpen.set(false);
         this.zoneName.set('');
+        this.sectionActionComplete(id);
       },
-      { onError: () => this.zoneSaving.set(false) },
+      {
+        onError: () => {
+          this.zoneSaving.set(false);
+          this.sectionActionFailed();
+        },
+      },
     );
   }
 

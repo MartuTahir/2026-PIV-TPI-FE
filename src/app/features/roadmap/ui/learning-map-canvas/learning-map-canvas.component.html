@@ -188,6 +188,15 @@
             >
               <span aria-hidden="true">+</span>
             </button>
+            @if (sectionMenus().get(unit.id); as menu) {
+              <generic-dropdown
+                iconOnly
+                align="right"
+                [label]="'graphEditor.sectionActions.menu' | t: { name: unit.name }"
+                [items]="menu"
+                (itemSelect)="sectionAction.emit({ id: unit.id, action: $event.id })"
+              />
+            }
           </header>
           <button
             type="button"

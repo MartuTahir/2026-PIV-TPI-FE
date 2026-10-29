@@ -515,6 +515,50 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
+        const allSections = withSubsections(roadmap.sections);
+        const first = allSections.find(section => section.id === orderedIds[0]);
+        if (first?.parentSectionId) {
+          const parent = allSections.find(section => section.id === first.parentSectionId);
+          const siblings = [...(parent?.subsections ?? [])].sort((a, b) => a.order - b.order);
+          if (
+            siblings.length !== orderedIds.length ||
+            orderedIds.some(id => !siblings.some(section => section.id === id))
+          ) {
+            return throwError(
+              () =>
+                new RoadmapApiError(
+                  'reorderSections',
+                  400,
+                  'section.cannot-move',
+                  'Invalid siblings',
+                ),
+            );
+          }
+          const index = orderedIds.findIndex((id, position) => siblings[position]?.id !== id);
+          if (index < 0) return of(void 0);
+          const moved = siblings.find(section => section.id === orderedIds[index]);
+          if (!moved) return of(void 0);
+          return this.http
+            .patch<ApiResponse<BackendSectionResponse>>(
+              `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
+              { sortOrder: siblings[index].order },
+            )
+            .pipe(map((): void => undefined));
+        }
+        const rootSiblings = [...roadmap.sections].sort((a, b) => a.order - b.order);
+        const changed = orderedIds.filter((id, index) => rootSiblings[index]?.id !== id);
+        if (orderedIds.length === rootSiblings.length && changed.length === 2) {
+          const index = orderedIds.findIndex((id, position) => rootSiblings[position]?.id !== id);
+          const moved = rootSiblings.find(section => section.id === orderedIds[index]);
+          if (moved && rootSiblings.some(section => section.id === changed[1])) {
+            return this.http
+              .patch<ApiResponse<BackendSectionResponse>>(
+                `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
+                { sortOrder: rootSiblings[index].order },
+              )
+              .pipe(map((): void => undefined));
+          }
+        }
         const sectionsById = new Map(roadmap.sections.map(s => [s.id, s]));
         const updates: { id: string; name: string; newOrder: number; biome?: Biome }[] = [];
         orderedIds.forEach((id, index) => {

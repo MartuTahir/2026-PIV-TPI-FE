@@ -157,6 +157,8 @@
       <ng-template #treeContent>
         <app-graph-structure-tree
           [sections]="store.sections()"
+          [sectionMenus]="sectionMenus()"
+          (sectionAction)="sectionAction($event)"
           [selectedId]="selectedUnitId() ?? selectedId()"
           [collapsedIds]="collapsedTreeIds()"
           (select)="selectTreeItem($event)"
@@ -234,6 +236,8 @@
         <app-learning-map-canvas
           [nodeShape]="nodeShape()"
           [units]="canvasUnits()"
+          [sectionMenus]="sectionMenus()"
+          (sectionAction)="sectionAction($event)"
           [relations]="canvasRelations()"
           [regionLinks]="regionLinks()"
           [selectedId]="selectedRelationKey() || selectedUnitId() ? null : selectedId()"
@@ -489,6 +493,53 @@
                 }
               </section>
             }
+            @if (sectionMenus().get(unit.id); as actions) {
+              <div class="section-actions">
+                @for (action of actions; track action.id) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="sectionActionBusy()"
+                    (click)="sectionAction({ id: unit.id, action: action.id })"
+                  >
+                    {{ action.label }}
+                  </button>
+                }
+              </div>
+              @if (renamingSectionId() === unit.id) {
+                <generic-input
+                  id="section-rename"
+                  [label]="'graphEditor.sectionActions.rename' | t"
+                  [value]="sectionNameDraft()"
+                  (valueChange)="sectionNameDraft.set($event)"
+                />
+                <button
+                  type="button"
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="
+                    sectionActionBusy() ||
+                    sectionNameDraft().trim().length < 3 ||
+                    sectionNameDraft().trim().length > 80
+                  "
+                  (click)="saveSectionName()"
+                >
+                  {{ 'graphEditor.sectionActions.save' | t }}
+                </button>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  (click)="renamingSectionId.set(null)"
+                >
+                  {{ 'graphEditor.inspector.cancel' | t }}
+                </button>
+              }
+            }
             @if (!isOwnRoadmap()) {
               <a
                 genericButton
@@ -505,6 +556,7 @@
             @if (selectedSectionDepth() > 0 && selectedSectionDepth() < 5) {
               @if (zoneFormOpen()) {
                 <generic-input
+                  id="section-zone-name"
                   [label]="'graphEditor.wizard.zoneName' | t"
                   [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
                   [value]="zoneName()"
@@ -720,4 +772,15 @@
   [cancelLabel]="'graphEditor.inspector.cancel' | t"
   (confirmed)="confirmSectionRemoval()"
   (cancelled)="pendingSectionRemoval.set(null)"
+/>
+
+<generic-confirm-modal
+  [open]="!!deletingSectionId()"
+  [title]="'graphEditor.sectionActions.delete' | t"
+  [message]="'graphEditor.sectionActions.confirmDelete' | t"
+  [confirmLabel]="'graphEditor.sectionActions.delete' | t"
+  [cancelLabel]="'graphEditor.inspector.cancel' | t"
+  [destructive]="true"
+  (confirmed)="deleteSection()"
+  (cancelled)="deletingSectionId.set(null)"
 />

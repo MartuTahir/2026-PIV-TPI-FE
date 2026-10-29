@@ -362,3 +362,9 @@
     display: none;
   }
 }
+
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -31975,6 +31975,20 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "sectionActions": {
+      "menu": "Actions for {{ name }}",
+      "add": "Add subsection",
+      "rename": "Rename",
+      "show": "Show",
+      "hide": "Hide",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Delete",
+      "save": "Save",
+      "saved": "Section change saved.",
+      "failed": "The section change could not be saved.",
+      "confirmDelete": "Delete this section and its subsections?"
+    },
     "mobile": {
       "new": "New",
       "menu": "Map options",

@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle, GenericIconButton } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericDropdown,
+  GenericIconButton,
+  type GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { Section } from '../../data-access/roadmap/roadmap.models';
@@ -22,13 +27,15 @@ interface TreeItem extends GraphTreeSelection {
 
 @Component({
   selector: 'app-graph-structure-tree',
-  imports: [GenericButtonStyle, GenericIconButton, TPipe],
+  imports: [GenericDropdown, GenericButtonStyle, GenericIconButton, TPipe],
   templateUrl: './graph-structure-tree.component.html',
   styleUrl: './graph-structure-tree.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GraphStructureTreeComponent {
   readonly sections = input.required<readonly Section[]>();
+  readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly sectionAction = output<{ id: string; action: string }>();
   readonly selectedId = input<string | null>(null);
   readonly collapsedIds = input<readonly string[]>([]);
   // The editor contract names this domain event select.
@@ -146,7 +153,7 @@ export class GraphStructureTreeComponent {
     }
     event.preventDefault();
     if (target) {
-      const tree = (event.currentTarget as HTMLElement).parentElement;
+      const tree = (event.currentTarget as HTMLElement).closest('[role="tree"]');
       const elements = tree?.querySelectorAll<HTMLElement>('[role="treeitem"]');
       elements?.[items.indexOf(target)]?.focus();
     }
