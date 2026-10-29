@@ -117,6 +117,8 @@ import {
   setDraftOp,
   type RequirementDraft,
 } from '../../domain/requirement-picker';
+import { nodeMoveViolations } from '../../domain/semantic-move';
+import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-message';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
 import { hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
@@ -1180,6 +1182,85 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const id = this.selectedId();
     return id ? (this.nodesById().get(id) ?? null) : null;
   });
+
+  readonly moveSectionTarget = linkedSignal(() => this.owner()?.unitId ?? '');
+  readonly moveSectionBusy = signal(false);
+  readonly moveSectionError = signal('');
+  readonly moveSectionOptions = computed<GenericSelectOption[]>(() => {
+    const result: GenericSelectOption[] = [];
+    const visit = (sections: readonly Section[], depth: number): void => {
+      for (const section of sections) {
+        result.push({ value: section.id, label: `${'— '.repeat(depth)}${section.name}` });
+        visit(section.subsections ?? [], depth + 1);
+      }
+    };
+    visit(this.store.sections(), 0);
+    return result;
+  });
+  readonly moveSectionPreflight = computed(() => {
+    const owner = this.owner();
+    const target = this.moveSectionTarget();
+    if (!owner || !target || owner.unitId === target)
+      return this.i18n.t('graphEditor.data.moveSection.choose');
+    const violations = nodeMoveViolations(
+      this.store.sections(),
+      this.store.connections(),
+      owner.id,
+      target,
+    );
+    if (violations === null) return this.i18n.t('graphEditor.save.invalid');
+    if (violations.length)
+      return this.i18n.t('graphEditor.data.moveSection.moveRejected', {
+        reason: this.reasonText(violations[0].reasons),
+      });
+    return '';
+  });
+
+  readonly moveSectionReason = computed(
+    () => this.moveSectionError() || this.moveSectionPreflight(),
+  );
+
+  setMoveSection(value: string): void {
+    this.moveSectionError.set('');
+    this.moveSectionTarget.set(value);
+  }
+
+  moveSelectedToSection(): void {
+    const owner = this.owner();
+    if (!owner || this.moveSectionBusy() || this.moveSectionPreflight()) return;
+    this.moveSectionError.set('');
+    this.moveSectionBusy.set(true);
+    this.announce('graphEditor.data.moveSection.saving');
+    this.store.moveActivityToSection(
+      owner.id,
+      this.moveSectionTarget(),
+      () => {
+        this.store.reloadConfirmed(
+          () => {
+            this.moveSectionBusy.set(false);
+            this.announce('graphEditor.data.moveSection.saved');
+            afterNextRender(
+              () => this.graphCanvas()?.focusElement({ id: owner.id, kind: 'node' }),
+              { injector: this.injector },
+            );
+          },
+          () => {
+            this.moveSectionBusy.set(false);
+            this.moveSectionError.set(this.i18n.t('graphEditor.save.refreshFailed'));
+            this.liveAlert.set(this.moveSectionError());
+          },
+        );
+      },
+      error => {
+        this.moveSectionBusy.set(false);
+        this.moveSectionError.set(
+          roadmapErrorMessage(error, this.i18n.t('graphEditor.data.moveSection.failed'), this.i18n),
+        );
+        this.liveAlert.set(this.moveSectionError());
+        this.focusAfterRender('app-node-inspector .move-section select');
+      },
+    );
+  }
 
   /** Saved activity of the active node: what «Guardar» on «Datos» edits. */
   private readonly ownerActivity = computed<Activity | null>(() => {

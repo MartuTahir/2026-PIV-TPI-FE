@@ -191,6 +191,13 @@ export class NodeInspectorComponent {
   readonly dataSaving = input(false);
   /** Failure of the last «Datos» save; empty when none. */
   readonly dataError = input('');
+  readonly moveSectionOptions = input<GenericSelectOption[]>([]);
+  readonly moveSectionValue = input('');
+  readonly moveSectionBusy = input(false);
+  readonly moveSectionReason = input('');
+  readonly moveSectionBlocked = input(false);
+  readonly moveSectionValueChange = output<string>();
+  readonly moveSectionRequested = output<void>();
 
   /** Every change of the name. */
   readonly dataNameChange = output<string>();

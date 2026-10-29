@@ -32143,6 +32143,12 @@
       "save": "Guardar datos",
       "saving": "Guardando…",
       "moveSection": {
+        "label": "Mover a sección",
+        "action": "Mover nodo",
+        "choose": "Elegí una sección distinta.",
+        "saving": "Moviendo nodo…",
+        "saved": "Nodo movido.",
+        "failed": "No se pudo mover el nodo. Revisá la sección y volvé a intentar.",
         "moveRejected": "No se puede mover el nodo: {{ reason }}.",
         "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»"
       }

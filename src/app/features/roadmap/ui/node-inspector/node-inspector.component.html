@@ -79,6 +79,26 @@
             </button>
           </generic-tooltip>
         </div>
+        <generic-select
+          class="move-section"
+          variant="native"
+          [label]="'graphEditor.data.moveSection.label' | t"
+          [options]="moveSectionOptions()"
+          [value]="moveSectionValue()"
+          [disabled]="moveSectionBusy()"
+          (valueChange)="moveSectionValueChange.emit($event)"
+        />
+        @if (moveSectionReason()) {
+          <p class="hint is-error" role="alert">{{ moveSectionReason() }}</p>
+        }
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="moveSectionBusy() || moveSectionBlocked()"
+          (click)="moveSectionRequested.emit()"
+        >
+          {{ 'graphEditor.data.moveSection.action' | t }}
+        </generic-button>
         @if (dataError()) {
           <p class="hint is-error" role="alert">{{ dataError() }}</p>
         }

@@ -31317,6 +31317,12 @@
       "save": "Salvar dados",
       "saving": "Salvando…",
       "moveSection": {
+        "label": "Mover para seção",
+        "action": "Mover nó",
+        "choose": "Escolha outra seção.",
+        "saving": "Movendo nó…",
+        "saved": "Nó movido.",
+        "failed": "Não foi possível mover o nó. Confira a seção e tente novamente.",
         "moveRejected": "Não é possível mover o nó: {{ reason }}.",
         "dragOnUnit": "Solte para mover o nó para «{{ name }}»"
       }

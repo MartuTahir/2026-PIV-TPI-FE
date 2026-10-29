@@ -32143,6 +32143,12 @@
       "save": "Save data",
       "saving": "Saving…",
       "moveSection": {
+        "label": "Move to section",
+        "action": "Move node",
+        "choose": "Choose a different section.",
+        "saving": "Moving node…",
+        "saved": "Node moved.",
+        "failed": "The node could not be moved. Check the section and try again.",
         "moveRejected": "The node cannot be moved: {{ reason }}.",
         "dragOnUnit": "Drop to move the node to “{{ name }}”"
       }

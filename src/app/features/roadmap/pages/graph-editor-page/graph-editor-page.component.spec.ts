@@ -129,6 +129,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const saveUnitRules = vi.fn();
   const addRelation = vi.fn();
   const editActivity = vi.fn();
+  const moveActivityToSection = vi.fn();
   const updateRelation = vi.fn();
   const removeRelation = vi.fn();
   const sectionsSignal = signal(sections);
@@ -168,6 +169,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
             sectionsSignal().find(section => section.id === id),
           addRelation,
           editActivity,
+          moveActivityToSection,
           updateRelation,
           removeRelation,
         },
@@ -183,6 +185,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
     saveUnitRules,
     addRelation,
     editActivity,
+    moveActivityToSection,
     updateRelation,
     removeRelation,
     sectionsSignal,
@@ -449,6 +452,28 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
 
 describe('GraphEditorPageComponent «Datos» tab', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('blocks a move to the current section and exposes the hierarchy', () => {
+    const { page, moveActivityToSection } = mount();
+    page.setTab('data');
+    page.setMoveSection('u3');
+
+    page.moveSelectedToSection();
+
+    expect(moveActivityToSection).not.toHaveBeenCalled();
+    expect(page.moveSectionPreflight()).not.toBe('');
+    expect(page.moveSectionOptions().map(option => option.value)).toContain('u3');
+  });
+
+  it('does not submit an invalid destination', () => {
+    const { page, moveActivityToSection } = mount();
+    page.setMoveSection('missing-section');
+
+    page.moveSelectedToSection();
+
+    expect(moveActivityToSection).not.toHaveBeenCalled();
+    expect(page.moveSectionPreflight()).not.toBe('');
+  });
 
   it('refuses a name shorter than three characters after trimming, with an inline error', () => {
     const { page, view, editActivity } = mount();
