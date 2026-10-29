@@ -6313,6 +6313,10 @@
           "actions": "Actions"
         },
         "card": {
+          "compactProgress": "{{ confirmed }} / {{ target }} coins",
+          "remainingCoins": "{{ amount }} coins remaining",
+          "rewardLabel": "Reward",
+          "rewardFallback": "Goal reward",
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
@@ -6796,6 +6800,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Can be picked",
+          "blocked": "Cannot be picked"
+        },
+        "state": {
+          "INACTIVE": "paused",
+          "EXPIRED": "expired"
+        },
+        "soldOut": "sold out",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — unavailable: {{ reason }}",
+        "keptOption": "{{ name }} — the saved copy is kept",
+        "blocked": {
+          "TTL_BOOST": "boost by duration",
+          "INCOMPLETE": "incomplete configuration"
+        },
+        "rowError": {
+          "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
+          "rejected": "The market did not accept this offer as a prize. Pick another one."
+        },
+        "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
+        "createOffer": "Create an offer",
+        "loadFailedTitle": "The course offers could not be loaded"
+      },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
         "versionConflict": "The chest was modified by another user. Reload the page to view the changes.",
@@ -25632,22 +25661,26 @@
           "no": "No"
         },
         "actions": {
+          "EDIT_TAGS": "Edit tags",
+          "EDIT_TITLE": "Edit title",
+          "EDIT_BODY": "Edit content",
           "HIDE_CONTENT": "Hide content",
           "RESTORE_CONTENT": "Restore content",
-          "CLOSE_QUESTION": "Close question",
-          "REOPEN": "Reopen question",
-          "LOCK": "Lock",
-          "UNLOCK": "Unlock",
-          "DUPLICATE": "Mark as duplicate",
-          "FEATURE": "Feature",
-          "DISMISS_REPORT": "Dismiss report"
+          "MARK_DUPLICATE": "Mark as duplicate",
+          "FEATURE_POST": "Feature post",
+          "CLOSE_POST": "Close post",
+          "REOPEN_POST": "Reopen post",
+          "LOCK_POST": "Lock post",
+          "UNLOCK_POST": "Unlock post",
+          "unknown": "Unknown action"
         },
         "roles": {
           "STUDENT": "Student",
           "PROFESSOR": "Professor",
           "PROFESSOR_READ_ONLY": "Professor (read-only)",
           "GESTOR": "Manager",
-          "ADMIN": "Administrator"
+          "ADMIN": "Administrator",
+          "unknown": "Unknown"
         },
         "target": {
           "viewPost": "View question",

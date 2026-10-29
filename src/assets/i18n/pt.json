@@ -6768,6 +6768,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Podem ser escolhidas",
+          "blocked": "Não podem ser escolhidas"
+        },
+        "state": {
+          "INACTIVE": "pausada",
+          "EXPIRED": "vencida"
+        },
+        "soldOut": "esgotada",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — indisponível: {{ reason }}",
+        "keptOption": "{{ name }} — a cópia salva é mantida",
+        "blocked": {
+          "TTL_BOOST": "boost por tempo",
+          "INCOMPLETE": "configuração incompleta"
+        },
+        "rowError": {
+          "blocked": "Esta oferta não pode ser prêmio ({{ reason }}). Escolha outra.",
+          "rejected": "O mercado não aceitou esta oferta como prêmio. Escolha outra."
+        },
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
+        "createOffer": "Criar uma oferta",
+        "loadFailedTitle": "Não foi possível carregar as ofertas do curso"
+      },
       "errors": {
         "limitReached": "Você atingiu o limite de compras para este baú neste período.",
         "versionConflict": "O baú foi modificado por outro usuário. Recarregue a página para ver as alterações.",
@@ -25731,22 +25756,26 @@
           "no": "Não"
         },
         "actions": {
+          "EDIT_TAGS": "Editar tags",
+          "EDIT_TITLE": "Editar título",
+          "EDIT_BODY": "Editar conteúdo",
           "HIDE_CONTENT": "Ocultar conteúdo",
           "RESTORE_CONTENT": "Restaurar conteúdo",
-          "CLOSE_QUESTION": "Fechar pergunta",
-          "REOPEN": "Reabrir pergunta",
-          "LOCK": "Bloquear",
-          "UNLOCK": "Desbloquear",
-          "DUPLICATE": "Marcar como duplicada",
-          "FEATURE": "Destacar",
-          "DISMISS_REPORT": "Descartar denúncia"
+          "MARK_DUPLICATE": "Marcar como duplicada",
+          "FEATURE_POST": "Destacar publicação",
+          "CLOSE_POST": "Fechar publicação",
+          "REOPEN_POST": "Reabrir publicação",
+          "LOCK_POST": "Bloquear publicação",
+          "UNLOCK_POST": "Desbloquear publicação",
+          "unknown": "Ação desconhecida"
         },
         "roles": {
           "STUDENT": "Aluno",
           "PROFESSOR": "Professor",
           "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
           "GESTOR": "Gestor",
-          "ADMIN": "Administrador"
+          "ADMIN": "Administrador",
+          "unknown": "Desconhecido"
         },
         "target": {
           "viewPost": "Ver pergunta",
