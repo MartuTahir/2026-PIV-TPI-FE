@@ -27,6 +27,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -138,6 +139,7 @@ export class AdminAuditPageComponent {
   private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
 
   protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
 
@@ -147,6 +149,12 @@ export class AdminAuditPageComponent {
    * explains it. Strictly `null`: `undefined` is a session without claims yet, not the platform.
    */
   readonly platformScope = computed(() => this.tokenStore.organizationId() === null);
+
+  /**
+   * Whether the users and access history is offered. It needs `users.audit.read`, apart from the
+   * Backoffice code the route asks: without it users-service would answer 403.
+   */
+  readonly canReadUsersAudit = computed(() => this.permissions.can('readUsersAudit'));
 
   /** The tab on screen: the Backoffice parameters, or users and access (users-service). */
   readonly activeTab = signal<AuditTab>('parameters');
@@ -164,6 +172,9 @@ export class AdminAuditPageComponent {
 
   selectTab(id: string): void {
     if ((id !== 'parameters' && id !== 'users') || this.platformScope()) {
+      return;
+    }
+    if (id === 'users' && !this.canReadUsersAudit()) {
       return;
     }
     this.closeChange();

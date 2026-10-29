@@ -140,6 +140,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readGoalContributors',
     'manageTerms',
     'readAdministrativeAudit',
+    'readUsersAudit',
     'editCourseCatalog',
     'createSubject',
     'viewIaGovernanceAlerts',
@@ -591,6 +592,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['settleAuctions', 'market.auction-settlement.write'],
     ['previewChallenges', 'engine-challenge.challenge.read'],
     ['readAdministrativeAudit', 'backoffice.audit.read'],
+    ['readUsersAudit', 'users.audit.read'],
   ];
 
   for (const [capability, code] of MAPPED) {

@@ -193,23 +193,27 @@ describe('AdminAuditPageComponent scope and real failures', () => {
   });
 
   describe('organization session', () => {
+    // Without claims there is no role yet, so the users history (its own code) is not offered.
     it.each([
-      ['an organization', 'org-tup'],
-      ['no claims yet', undefined],
-    ])('with%s_opening_queriesTheHistoryAndShowsNoScopeNotice', async (_name, organizationId) => {
-      // GIVEN / WHEN
-      open(organizationId);
-      await answerAudit();
+      ['an organization', 'org-tup', true],
+      ['no claims yet', undefined, false],
+    ])(
+      'with%s_opening_queriesTheHistoryAndShowsNoScopeNotice',
+      async (_name, organizationId, usersTab) => {
+        // GIVEN / WHEN
+        open(organizationId);
+        await answerAudit();
 
-      // THEN
-      const text = root().textContent ?? '';
-      expect(text).not.toContain(PLATFORM_TITLE);
-      expect(root().querySelector('generic-tabs')).not.toBeNull();
-      expect(root().querySelector('app-admin-audit-filters')).not.toBeNull();
-      expect(root().querySelector('app-admin-audit-table')?.textContent).toContain(
-        'Vidas del alumno',
-      );
-    });
+        // THEN
+        const text = root().textContent ?? '';
+        expect(text).not.toContain(PLATFORM_TITLE);
+        expect(root().querySelector('generic-tabs') !== null).toBe(usersTab);
+        expect(root().querySelector('app-admin-audit-filters')).not.toBeNull();
+        expect(root().querySelector('app-admin-audit-table')?.textContent).toContain(
+          'Vidas del alumno',
+        );
+      },
+    );
 
     it('thenLeavingForThePlatform_dropsTheScreenAndAsksNothingMore', async () => {
       // GIVEN the history on screen

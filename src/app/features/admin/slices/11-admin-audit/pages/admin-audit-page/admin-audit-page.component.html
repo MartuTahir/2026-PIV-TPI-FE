@@ -14,20 +14,23 @@
       [description]="'admin.backoffice.audit.platformScope.description' | t"
     />
   } @else {
-    <!-- One tab per audit source: each pages, filters and counts its whole history on the server. -->
-    <generic-tabs
-      idPrefix="audit-tabs"
-      [tabs]="tabs()"
-      [activeId]="activeTab()"
-      (activeIdChange)="selectTab($event)"
-    />
+    <!-- One tab per audit source: each pages, filters and counts its whole history on the server.
+       Without the users code there is one source left, so no tabs. -->
+    @if (canReadUsersAudit()) {
+      <generic-tabs
+        idPrefix="audit-tabs"
+        [tabs]="tabs()"
+        [activeId]="activeTab()"
+        (activeIdChange)="selectTab($event)"
+      />
+    }
 
     <!-- Hidden, not destroyed: switching tabs keeps the filters and the page of each one. -->
     <section
       class="tab-panel"
-      role="tabpanel"
       id="audit-tabs-panel-parameters"
-      aria-labelledby="audit-tabs-tab-parameters"
+      [attr.role]="canReadUsersAudit() ? 'tabpanel' : null"
+      [attr.aria-labelledby]="canReadUsersAudit() ? 'audit-tabs-tab-parameters' : null"
       [hidden]="activeTab() !== 'parameters'"
     >
       <app-admin-audit-filters (filtersApplied)="applyFilters($event)">

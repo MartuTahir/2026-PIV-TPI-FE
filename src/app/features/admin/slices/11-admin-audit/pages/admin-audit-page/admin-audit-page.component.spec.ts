@@ -18,6 +18,10 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import {
+  Capability,
+  PermissionsService,
+} from '../../../../../../core/services/permissions.service';
+import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
   AuditExport,
@@ -127,6 +131,7 @@ describe('AdminAuditPageComponent', () => {
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
+    granted: (capability: Capability) => boolean = (): boolean => true,
   ): Promise<void> {
     lookupStub = {
       users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
@@ -162,6 +167,10 @@ describe('AdminAuditPageComponent', () => {
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         { provide: ReportExportService, useValue: reportExports },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: Capability): boolean => granted(capability) },
+        },
         i18n,
         provideSystemSettingsTesting(),
       ],
@@ -493,6 +502,28 @@ describe('AdminAuditPageComponent', () => {
       const parameters = element().querySelector<HTMLElement>('#audit-tabs-panel-parameters');
       expect(parameters?.hidden).toBe(true);
       expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
+    });
+
+    it('withoutTheUsersAuditCode_offersOnlyTheParametersHistory', async () => {
+      // GIVEN a pack with backoffice.audit.read but not users.audit.read: users-service answers 403
+      await createFixture(
+        { value: { items: [entry], total: 1, nextOffset: null } },
+        provideSpanishI18n(),
+        capability => capability !== 'readUsersAudit',
+      );
+
+      // WHEN the users tab is asked for anyway
+      fixture.componentInstance.selectTab('users');
+      fixture.detectChanges();
+
+      // THEN no tabs, no users panel, and the parameters history is not a tab panel of nothing
+      expect(element().querySelector('generic-tabs')).toBeNull();
+      expect(element().querySelector('app-users-audit-panel')).toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      const parameters = element().querySelector<HTMLElement>('#audit-tabs-panel-parameters');
+      expect(parameters?.hidden).toBe(false);
+      expect(parameters?.getAttribute('role')).toBeNull();
+      expect(parameters?.getAttribute('aria-labelledby')).toBeNull();
     });
 
     it('selectTab_unknownId_isIgnored', async () => {
