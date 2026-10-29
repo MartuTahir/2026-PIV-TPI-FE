@@ -15,6 +15,7 @@ import type {
   CohortCommunity,
   CohortMe,
   CohortPermissions,
+  ModerationActionResponse,
   ModerationAuditQuery,
   ReportItem,
   ReportPage,
@@ -22,6 +23,7 @@ import type {
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
 import { ModerationPageComponent } from './moderation-page.component';
 import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
 
@@ -619,10 +621,22 @@ describe('ModerationPageComponent', () => {
     expect(pageResource.reload).toHaveBeenCalled();
   });
 
-  it('runs a hide decision with the reason the moderator wrote, and re-reads the tray', () => {
+  it('runs a hide decision with the reason the moderator wrote, and applies it to the tray', () => {
+    const moderated: ModerationActionResponse = {
+      targetType: 'POST',
+      targetId: 'post-1',
+      action: 'HIDE',
+      hidden: true,
+      reportId: 'report-1',
+      reportStatus: 'RESOLVED',
+    };
     moderate.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
+      subscribe: (observer: { next: (value: ModerationActionResponse) => void }) =>
+        observer.next(moderated),
     });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -655,7 +669,7 @@ describe('ModerationPageComponent', () => {
       reason: 'insultos',
       reportId: 'report-1',
     });
-    expect(pageResource.reload).toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'RESOLVED', true);
     expect(
       TestBed.inject(ToastService)
         .toasts()
@@ -695,9 +709,13 @@ describe('ModerationPageComponent', () => {
   });
 
   it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {
+    const dismissed = report({ status: 'DISMISSED', targetHidden: false });
     resolveReport.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
+      subscribe: (observer: { next: (value: ReportItem) => void }) => observer.next(dismissed),
     });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -730,6 +748,7 @@ describe('ModerationPageComponent', () => {
       resolutionNotes: 'no incumple',
     });
     expect(moderate).not.toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'DISMISSED', false);
   });
 
   it('sends the moderator to the thread of the reported question', () => {

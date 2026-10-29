@@ -29,7 +29,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import type { ReportItem, ReportStatus } from '../../data-access/community.models';
+import type {
+  ModerationActionResponse,
+  ReportItem,
+  ReportStatus,
+} from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
 import { DebouncedSearch, SEARCH_DEBOUNCE_MS } from '../../data-access/debounced-search';
@@ -610,7 +614,7 @@ export class ModerationPageComponent {
     this.closeDecision();
   }
 
-  /** Runs the confirmed decision and re-reads the tray: the report changed status. */
+  /** Runs the confirmed decision and applies it to the loaded tray: the report changed status. */
   protected confirmDecision(reason: string): void {
     const decision = this.decision();
     const item = this.decisionItem();
@@ -620,7 +624,7 @@ export class ModerationPageComponent {
     this.submitting.set(true);
     this.decisionError.set(null);
 
-    const request: Observable<unknown> =
+    const request: Observable<ReportItem | ModerationActionResponse> =
       decision === 'dismiss'
         ? this.community.resolveReport(item.id, { status: 'DISMISSED', resolutionNotes: reason })
         : this.community.moderate(item.targetType, item.targetId, {
@@ -630,11 +634,13 @@ export class ModerationPageComponent {
           });
 
     request.subscribe({
-      next: () => {
+      next: res => {
         this.submitting.set(false);
         this.closeDecision();
         this.toastId = this.toast.success(this.message(this.toastKey(decision)));
-        this.store.reload();
+        if ('reportStatus' in res)
+          this.store.applyDecision(item, res.reportStatus ?? item.status, res.hidden);
+        else this.store.applyDecision(item, res.status, res.targetHidden);
       },
       error: (error: unknown) => {
         this.submitting.set(false);
