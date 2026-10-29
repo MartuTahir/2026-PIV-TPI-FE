@@ -18,6 +18,24 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it('preserves Space activation when a HUD button keeps focus', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.bindInput();
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.focus();
+    try {
+      const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      step(c, 10);
+      expect(c.char.position.length()).toBe(0);
+    } finally {
+      button.remove();
+      c.dispose();
+    }
+  });
   it.each(['w', 'ArrowUp'])('moves with %s after clicking a HUD button', key => {
     const c = ctrl();
     c.char = new THREE.Group();

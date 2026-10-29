@@ -94,3 +94,9 @@ Ranking, wellbeing and equipment load failures use the shared ErrorStateComponen
 MenuProfileComponent exposes a dedicated profileStatus TemplateRef. WorldSettingsComponent renders that live region in its footer while the profile is active, next to the existing Save/Close actions; the standalone profile reuses the same feedback with its own Save action. Avatar persistence feedback and balance loading/error feedback are independent, so a save confirmation cannot hide the balance retry. The host does not render a second Save button.
 
 Editable color palettes always expose the rainbow picker, including configurations starting with a named preset. The native input receives the matching swatch hex or the first available swatch as its initial value; selecting an arbitrary hex follows the existing shared harbor/menu output pipeline. Palette capability is explicit: guitar A/B are baked model texture variants and set customColor=false, since the renderer and sanitizer do not accept arbitrary RGB for that field. Visibility no longer depends on the current value starting with a hash.
+
+## Student-only panels and native HUD activation
+
+The section list is reactive: staff-only sessions see Options, Ranking and Profile. Wellbeing uses the same student-session predicate as HexWorldPageComponent (matching the full page student guard). Equipment uses PermissionsService.can('viewOwnInventory'), including its existing role-bound catalogue policy. Unavailable panels cannot be selected or instantiated through the menu. If a session/capability change disallows an already visited panel, it is removed and the active section returns to Options. No new capability, endpoint or route guard is introduced.
+
+CharacterController leaves Space untouched when a button, button role, link or summary owns focus, preserving native activation. WASD and arrows still work after a HUD click; editable fields and open dialogs continue owning their keys.

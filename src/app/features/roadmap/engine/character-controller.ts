@@ -67,6 +67,13 @@ export class CharacterController {
       )
         return;
       const k = e.key.toLowerCase();
+      // Space belongs to the focused HUD control; WASD/arrows may still steer after a click.
+      if (
+        k === ' ' &&
+        e.target instanceof Element &&
+        e.target.closest('button, [role="button"], a[href], summary')
+      )
+        return;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.clearTarget(); // the keyboard takes control (also of a route)
