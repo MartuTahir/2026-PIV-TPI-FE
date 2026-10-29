@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,14 +15,11 @@ import {
   GenericCallout,
   GenericDropdown,
   GenericIcon,
-  GenericSpinner,
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
 import { chatNotificationTitle, visibleNoticeBody } from '../../data-access/chat-bell-title';
-import { isActionExecuted } from '../../data-access/models/notification.model';
 import {
   getAlertTone,
   isRetentionAlert,
@@ -55,7 +51,6 @@ const MENU_OPEN = 'open';
     GenericCallout,
     GenericDropdown,
     GenericIcon,
-    GenericSpinner,
     NotificationIconComponent,
     NotificationMuteComponent,
     TPipe,
@@ -113,32 +108,11 @@ const MENU_OPEN = 'open';
           </div>
         }
 
-        @if (showsAction() || (isUrgent() && item().targetUrl)) {
+        @if (isUrgent() && item().targetUrl) {
           <footer class="card-footer">
-            @if (showsAction()) {
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="isActionDisabled()"
-                (click)="onExecuteAction($event)"
-              >
-                @if (executingActionId() === item().id) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                }
-                {{ getActionLabel() }}
-              </generic-button>
-            }
-            @if (isUrgent() && item().targetUrl) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                type="button"
-                (click)="onActionClick($event)"
-              >
-                {{ 'notifications.card.manageRetention' | t }}
-              </generic-button>
-            }
+            <generic-button variant="ghost" size="sm" type="button" (click)="onActionClick($event)">
+              {{ 'notifications.card.manageRetention' | t }}
+            </generic-button>
           </footer>
         }
       </div>
@@ -322,7 +296,6 @@ const MENU_OPEN = 'open';
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly notificationsService = inject(NotificationsService);
-  private readonly toast = inject(ToastService);
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
@@ -339,12 +312,6 @@ export class NotificationCardComponent {
 
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
-
-  /** ID of the notification currently executing an action, or null if none. */
-  readonly executingActionId = signal<string | null>(null);
-
-  /** Tracks local execution state after successful action call. */
-  readonly isActionLocallyExecuted = signal<boolean>(false);
 
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
@@ -450,16 +417,6 @@ export class NotificationCardComponent {
     this.handleAction();
   }
 
-  /** The notice has a button of its own: the server marked it, or sent a label. */
-  showsAction(): boolean {
-    const current = this.item();
-    return (
-      current.isActionable === true ||
-      Boolean(current.actionLabel?.trim()) ||
-      Boolean(current.actionType?.trim())
-    );
-  }
-
   /**
    * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
    */
@@ -490,45 +447,6 @@ export class NotificationCardComponent {
 
   private handleAction(): void {
     this.actionSelected.emit(this.item());
-  }
-
-  isActionDisabled(): boolean {
-    const current = this.item();
-    return (
-      this.executingActionId() === current.id ||
-      isActionExecuted(current) ||
-      this.isActionLocallyExecuted()
-    );
-  }
-
-  getActionLabel(): string {
-    const current = this.item();
-    if (isActionExecuted(current) || this.isActionLocallyExecuted()) {
-      return this.i18n.t('notifications.actionExecuted');
-    }
-    return current.actionLabel ?? this.i18n.t('notifications.executeAction');
-  }
-
-  onExecuteAction(event: MouseEvent): void {
-    event.stopPropagation();
-    const current = this.item();
-    if (this.isActionDisabled()) {
-      return;
-    }
-
-    this.executingActionId.set(current.id);
-    this.notificationsService.executeAction(current.id).subscribe({
-      next: response => {
-        this.executingActionId.set(null);
-        this.isActionLocallyExecuted.set(true);
-        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
-        this.notificationsService.markAsRead(current.id);
-      },
-      error: (_err: HttpErrorResponse) => {
-        this.executingActionId.set(null);
-        this.toast.error(this.i18n.t('notifications.actionError'));
-      },
-    });
   }
 }
 

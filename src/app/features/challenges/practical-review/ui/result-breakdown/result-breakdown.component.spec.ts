@@ -132,9 +132,50 @@ describe('ResultBreakdownComponent', () => {
     expect(host.querySelector('.mini')).toBeNull();
   });
 
-  it('opens the row under its minimum first, with its evidence and its account', () => {
-    expect(component.openId()).toBe('CORRECTNESS');
+  it('hides not-applicable and zero-weight rows but keeps a weighted zero-contribution row', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({
+          id: 'not-applicable',
+          state: 'notApplicable',
+          weight: 20,
+          score: null,
+          contribution: null,
+        }),
+        row({ id: 'zero-weight', weight: 0, score: 100, contribution: 0 }),
+        row({ id: 'zero-contribution', weight: 30, score: 0, contribution: 0 }),
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(component.views().map(view => view.id)).toEqual(['zero-contribution']);
+    expect(host.querySelectorAll('tbody tr.row').length).toBe(1);
+    expect(host.querySelector('tbody tr[data-row-id="not-applicable"]')).toBeNull();
+    expect(host.querySelector('tbody tr[data-row-id="zero-weight"]')).toBeNull();
+  });
+
+  it('shows XP for a criterion when the engine sends its raw ID', () => {
+    fixture.componentRef.setInput('experienceRows', [{ rowId: 'CORRECTNESS', xpAwarded: 12 }]);
+    fixture.detectChanges();
+
+    expect(component.views()[0].experienceText).toBe('12');
+
+    fixture.componentRef.setInput('experienceRows', [
+      { rowId: 'dimension-CORRECTNESS', xpAwarded: 18 },
+    ]);
+    fixture.detectChanges();
+    expect(component.views()[0].experienceText).toBe('18');
+  });
+
+  it('shows row evidence only for the row selected by the parent', () => {
+    fixture.componentRef.setInput('selectionControlled', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.eval-detail')).toBeNull();
+    fixture.componentRef.setInput('selectedRowId', 'CORRECTNESS');
+    fixture.detectChanges();
     const text = host.textContent ?? '';
+    expect(host.querySelector('.row-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(text).toContain('7 de 14 casos de prueba superados.');
     expect(text).toContain('No pasaron: overweight, negative weight.');
     expect(text).toContain('50 × 50 % = 25 puntos');
@@ -164,18 +205,28 @@ describe('ResultBreakdownComponent', () => {
   });
 
   it('toggles one row at a time from its name button', () => {
-    const toggles = host.querySelectorAll<HTMLButtonElement>('.row-toggle');
-    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
-    toggles[1].click();
+    fixture.componentRef.setInput('selectionControlled', true);
     fixture.detectChanges();
-    expect(component.openId()).toBe('STYLE');
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.row-toggle');
+    const emitted: (string | null)[] = [];
+    component.rowToggled.subscribe(id => emitted.push(id));
     expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
     toggles[1].click();
     fixture.detectChanges();
-    expect(component.openId()).toBeNull();
+    expect(emitted.at(-1)).toBe('STYLE');
+    fixture.componentRef.setInput('selectedRowId', 'STYLE');
+    fixture.detectChanges();
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    toggles[1].click();
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toBeNull();
   });
 
   it('tones a row and its detail red under its minimum and green once it meets it', () => {
+    fixture.componentRef.setInput('selectionControlled', true);
+    fixture.componentRef.setInput('selectedRowId', 'CORRECTNESS');
+    fixture.detectChanges();
     expect(component.views()[0].tone).toBe('danger');
     expect(host.querySelector('.eval-detail.is-fail')).not.toBeNull();
     expect(component.views()[1].tone).toBeNull();

@@ -320,24 +320,35 @@ export function suggestRarity(itemValue: number, chestPrice: number): ChestRarit
 }
 
 /**
- * Formats a probability value (percentage from 0 to 100) into a display string.
+ * Percent sign after a formatted probability. Spanish and Portuguese separate it with a
+ * non-breaking space ("17,65 %"); English writes it right after the number ("17.65%").
+ * Built by hand because `Intl` with `style: 'percent'` places the space differently per engine.
+ */
+function percentSuffix(locale: string): string {
+  return locale.toLowerCase().startsWith('en') ? '%' : ' %';
+}
+
+/**
+ * Formats a probability value (percentage from 0 to 100) into a display string in `locale`,
+ * the locale of the active language (`I18nPort.locale()`).
  * Returns an empty string when absent, invalid or negative.
- * Formats up to 2 decimal places, omitting trailing zeroes (e.g. 25 -> "25%", 12.5 -> "12,5%").
+ * Formats up to 2 decimal places, omitting trailing zeroes
+ * (es-AR: 25 -> "25 %", 12.5 -> "12,5 %"; en: 12.5 -> "12.5%").
  */
 export function formatProbability(
   probability: number | string | null | undefined,
-  locale = 'es-AR',
+  locale: string,
 ): string {
   if (probability == null || probability === '') {
     return '';
   }
   const num = typeof probability === 'number' ? probability : Number.parseFloat(probability);
-  if (Number.isNaN(num) || num < 0) {
+  if (!Number.isFinite(num) || num < 0) {
     return '';
   }
   const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(num);
-  return `${formatted}%`;
+  return `${formatted}${percentSuffix(locale)}`;
 }

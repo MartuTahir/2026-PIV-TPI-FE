@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { DefaultUrlSerializer, Router, UrlTree } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../auth/auth.service';
@@ -26,6 +26,8 @@ describe('authInterceptor with the Google types', () => {
   let router: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    parseUrl: (url: string) => UrlTree;
+    createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
   let toast: { error: ReturnType<typeof vi.fn> };
@@ -34,6 +36,10 @@ describe('authInterceptor with the Google types', () => {
     router = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      parseUrl: (url: string): UrlTree => new DefaultUrlSerializer().parse(url),
+      createUrlTree: vi.fn((commands: readonly string[]): UrlTree =>
+        new DefaultUrlSerializer().parse(commands.join('/')),
+      ),
       url: '/login',
     };
     toast = { error: vi.fn() };
@@ -84,10 +90,15 @@ describe('authInterceptor with the Google types', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('still opens /account-pending for a pending account, with no toast', () => {
+  it('still opens the platform /account-pending for a pending account, with no toast', () => {
+    // The bare /login belongs to the platform namespace, so its gate stays under /platform.
     router.url = '/login';
     fail('pending-account', 403);
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/account-pending');
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/platform', 'account-pending'],
+      expect.anything(),
+    );
+    expect(String(router.navigateByUrl.mock.calls[0]?.[0])).toBe('/platform/account-pending');
     expect(toast.error).not.toHaveBeenCalled();
   });
 });

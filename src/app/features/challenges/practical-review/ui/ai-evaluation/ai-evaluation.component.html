@@ -1,4 +1,3 @@
-<p class="scope">{{ 'practicalReview.aiEvaluation.scope' | t }}</p>
 <dl class="scores">
   <div>
     <dt>{{ 'practicalReview.aiEvaluation.originalScore' | t }}</dt>
@@ -13,9 +12,6 @@
 </dl>
 @if (evaluatedAt(); as date) {
   <p class="scope">{{ 'practicalReview.aiEvaluation.evaluatedAt' | t: { date } }}</p>
-}
-@if (evaluation().currentScore !== null && evaluation().currentScore !== undefined) {
-  <p class="scope">{{ 'practicalReview.aiEvaluation.originalCriteria' | t }}</p>
 }
 @if (evaluation().dimensions.length === 0) {
   <p class="scope">{{ 'practicalReview.aiEvaluation.noCriteria' | t }}</p>

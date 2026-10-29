@@ -187,7 +187,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly parametersService = inject(ParametersService);
 
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isReadOnly = computed(() => !this.permissions.can('manageSystemSettings'));
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);

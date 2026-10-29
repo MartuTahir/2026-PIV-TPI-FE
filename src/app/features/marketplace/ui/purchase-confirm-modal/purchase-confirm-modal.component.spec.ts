@@ -1,6 +1,7 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { PurchaseConfirmModalComponent } from './purchase-confirm-modal.component';
@@ -119,34 +120,88 @@ describe('PurchaseConfirmModalComponent', () => {
     expect(item?.querySelector('generic-item-icon')).not.toBeNull();
   });
 
-  it('uses the shared type labels', () => {
+  it('uses the shared type labels or a custom badgeLabel when present', () => {
     setOffer({ itemType: 'BOOST_XP' });
     expect(host.querySelector('.item generic-badge')?.textContent).toContain('Potenciador de XP');
 
     setOffer({ itemType: 'LIFE' });
     expect(host.querySelector('.item generic-badge')?.textContent).toContain('Vida extra');
+
+    setOffer({ itemType: 'SHIELD', badgeLabel: 'Épico' });
+    expect(host.querySelector('.item generic-badge')?.textContent).toContain('Épico');
   });
 
-  it('leaves the effect and the stock to the card and the detail page', () => {
+  it('shows the effect summary and stock availability in the item facts', () => {
     setOffer({ totalStock: 10 });
 
-    const dialog = host.querySelector('[role="dialog"]');
-    const terms = Array.from(host.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-    expect(terms).not.toContain('Efecto');
-    expect(terms).not.toContain('Disponibles');
-    const text = dialog?.textContent?.replace(/\s+/g, ' ');
-    expect(text).not.toContain('Absorbe 2 golpes');
-    expect(text).not.toContain('3 de 10');
+    expect(fact('Efecto')).toBe('Absorbe 2 golpes');
+    expect(fact('Disponibilidad')).toBe('Quedan 3 de 10');
 
     setOffer({ limitedStock: false, availableStock: null });
-    expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Sin límite');
+    expect(fact('Disponibilidad')).toBe('Sin límite de unidades');
+  });
+
+  it('shows shield charges (uses) and challenge applicability when present in the model', () => {
+    setOffer({
+      itemType: 'SHIELD',
+      configuration: {
+        charges: 2,
+        applicableChallenges: 'THEORETICAL_ONLY',
+        effectSummary: 'Absorbe 2 golpes',
+      },
+    });
+
+    expect(fact('Efecto')).toBe('Absorbe 2 golpes');
+    expect(fact('Protecciones')).toBe('2 protecciones');
+    expect(fact('Dónde sirve')).toBe('Sirve solo en cuestionarios teóricos');
+  });
+
+  it('shows boost multiplier, duration or exam uses, consumption rule and summary', () => {
+    setOffer({
+      itemType: 'BOOST_XP',
+      configuration: {
+        multiplier: 2,
+        boostMode: 'TTL',
+        durationMinutes: 30,
+        consumptionRule: 'ALWAYS_CONSUME',
+        effectSummary: 'Doble XP durante media hora',
+      },
+    });
+
+    expect(fact('Efecto')).toBe('Multiplica por 2 la XP que ganás');
+    expect(fact('Cuándo aplica')).toBe('Durante 30 minutos desde que lo activás');
+    expect(fact('Consumo')).toBe('Se gasta en cada intento, apruebes o no');
+    expect(fact('Resumen')).toBe('Doble XP durante media hora');
+
+    setOffer({
+      itemType: 'BOOST_COINS',
+      configuration: {
+        multiplier: 1.5,
+        boostMode: 'PER_EXAM',
+        attempts: 3,
+        consumptionRule: 'CONSUME_ON_PASS_ONLY',
+      },
+    });
+
+    expect(fact('Efecto')).toBe('Multiplica por 1,5 las monedas que ganás');
+    expect(fact('Cuándo aplica')).toBe('En tus próximos 3 intentos de examen');
+    expect(fact('Consumo')).toBe('Solo se gasta si aprobás');
+  });
+
+  it('shows extra lives granted for LIFE offers', () => {
+    setOffer({
+      itemType: 'LIFE',
+      configuration: { livesGranted: 2 },
+    });
+
+    expect(fact('Vidas')).toBe('Te da 2 vidas extra');
   });
 
   it('omits the validity row without a publication expiry', () => {
     open();
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(host.querySelector('.facts')).toBeNull();
+    expect(fact('Vigencia')).toBe('');
   });
 
   it('shows a validity row when publicationExpiresAt is present', () => {
@@ -193,14 +248,16 @@ describe('PurchaseConfirmModalComponent', () => {
     expect(balanceText()).not.toContain('Te quedan');
   });
 
-  it('hides the balance block while the balance is unknown', () => {
+  it('hides the balance block while the balance is unknown and still shows the item price in facts', () => {
     fixture.componentInstance.balance.set(null);
     open();
     expect(host.querySelector('.balance')).toBeNull();
+    expect(fact('Precio')).toBe('350 monedas');
 
     fixture.componentInstance.balance.set(undefined);
     fixture.detectChanges();
     expect(host.querySelector('.balance')).toBeNull();
+    expect(fact('Precio')).toBe('350 monedas');
   });
 
   it('projects [footer] content into the modal footer slot', () => {
@@ -216,13 +273,38 @@ describe('PurchaseConfirmModalComponent', () => {
     return host.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
   }
 
-  it('stages the mascot over a kit card that holds the item, as on the login', () => {
-    open();
+  it('stages the mascot only when open, centred at rest, and tracks the pointer inside the modal', () => {
+    vi.useFakeTimers();
+    try {
+      // Closed modal: mascot is not mounted, so pointer movement on the page does not affect it.
+      expect(host.querySelector('app-mascot')).toBeNull();
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 800, clientY: 600 }));
+      vi.advanceTimersByTime(500);
 
-    const rig = host.querySelector('[role="dialog"] .rig');
-    expect(rig?.querySelector('app-mascot')).not.toBeNull();
-    expect(rig?.querySelector('generic-card .item h3')?.textContent).toContain('Escudo Rúnico');
-    expect(mood()).toBe('idle');
+      open();
+
+      const rig = host.querySelector('[role="dialog"] .rig');
+      const mascot = rig?.querySelector('app-mascot');
+      const pupils = mascot?.querySelector<SVGGElement>('.m-pupil-g');
+      const body = mascot?.querySelector<SVGRectElement>('.m-body');
+      expect(mascot).not.toBeNull();
+      expect(rig?.querySelector('generic-card .item h3')?.textContent).toContain('Escudo Rúnico');
+      expect(mood()).toBe('idle');
+      expect(pupils?.style.transform).toBe('');
+
+      vi.spyOn(body!, 'getBoundingClientRect').mockReturnValue({
+        left: 200,
+        top: 80,
+        width: 100,
+        height: 80,
+      } as DOMRect);
+
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 220 }));
+      vi.advanceTimersByTime(1500);
+      expect(pupils?.style.transform).toContain('translate(');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('makes the mascot react to a failed purchase request', () => {

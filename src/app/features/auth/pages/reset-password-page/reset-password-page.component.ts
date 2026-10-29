@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
@@ -52,6 +53,8 @@ export class ResetPasswordPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
+  protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly i18n = inject(I18nPort);
 
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
@@ -122,6 +125,6 @@ export class ResetPasswordPageComponent {
   }
 
   protected goLogin(): void {
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(this.loginUrl);
   }
 }

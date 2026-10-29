@@ -9,14 +9,18 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 
 import { EMPTY, defer, expand, interval, retry, switchMap, timer } from 'rxjs';
 
 import { GenericCallout, GenericProgress, GenericQrCode } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { organizationSlugFromUrl } from '../../../../../core/organization/organization-slug.util';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { AttendanceQrToken } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
+import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path';
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
@@ -135,6 +139,8 @@ const COUNTDOWN_TICK_MS = 100;
 export class AttendanceQrProjectorComponent {
   private readonly service = inject(AttendanceService);
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
+  private readonly tokenStore = inject(TokenStoreService);
 
   readonly classId = input.required<string>();
   readonly present = input<number>(0);
@@ -150,7 +156,12 @@ export class AttendanceQrProjectorComponent {
     const token = this.token();
     if (!token) return '';
     const origin = this.document.location.origin;
-    return `${origin}/attendance/scan#c=${encodeURIComponent(this.classId())}&t=${encodeURIComponent(token)}`;
+    const slug = attendanceScanSlug(
+      organizationSlugFromUrl(this.router.url),
+      this.tokenStore.organizationSlug(),
+    );
+    if (!slug) return '';
+    return `${origin}${attendanceScanPath(slug)}#c=${encodeURIComponent(this.classId())}&t=${encodeURIComponent(token)}`;
   });
 
   constructor() {
