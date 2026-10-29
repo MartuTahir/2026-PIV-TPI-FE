@@ -70,28 +70,34 @@
       }
     </div>
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
-      @if (asksModality()) {
-        <div class="field nochg practical-only">
-          <div class="lbl">
-            <label for="modality">
-              <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
-              <span class="req">*</span>
-            </label>
-            <app-field-help placement="right" field="modality" />
-          </div>
-          <generic-select
-            id="modality"
-            class="field-select"
-            [label]="'challengeCreate.ui.definition.modality' | t"
-            [labelHidden]="true"
-            [value]="practicalType()"
-            (valueChange)="practicalType.set($event)"
-            [options]="practicalTypeOptions()"
-            [disabled]="disabled() || readOnly()"
-            [required]="true"
-          />
+      <div class="field nochg practical-only">
+        <div class="lbl">
+          <label for="modality">
+            <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-help placement="right" field="modality" />
         </div>
-      }
+        <generic-select
+          id="modality"
+          class="field-select"
+          [label]="'challengeCreate.ui.definition.modality' | t"
+          [labelHidden]="true"
+          [value]="practicalType()"
+          (valueChange)="practicalType.set($event)"
+          [options]="practicalTypeOptions()"
+          [disabled]="disabled() || readOnly() || modalityLocked()"
+          [required]="true"
+        />
+        @if (modalityLocked()) {
+          <p class="field-hint">
+            {{
+              'challengeCreate.ui.definition.modalityLocked'
+                | t: { language: languageLabel(), modality: practicalTypeOptions()[0]?.label ?? '' }
+            }}
+          </p>
+        }
+      </div>
       <div class="field practical-only">
         <div class="lbl">
           <label for="language">
@@ -112,28 +118,29 @@
           [required]="true"
         />
       </div>
-      @if (offersFrontendChoices()) {
-        <div class="field practical-only">
-          <div class="lbl">
-            <label for="frontendKind">
-              <span>{{ 'practicalFrontend.label' | t }}</span>
-              <span class="req">*</span>
-            </label>
-            <app-field-help placement="right" field="frontend" />
-          </div>
-          <generic-select
-            id="frontendKind"
-            class="field-select"
-            [label]="'practicalFrontend.label' | t"
-            [labelHidden]="true"
-            [value]="frontendKind()"
-            (valueChange)="frontendKind.set($event)"
-            [options]="frontendOptions()"
-            [disabled]="disabled() || readOnly()"
-            [required]="true"
-          />
+      <div class="field practical-only">
+        <div class="lbl">
+          <label for="frontendKind">
+            <span>{{ 'practicalFrontend.label' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-help placement="right" field="frontend" />
         </div>
-      }
+        <generic-select
+          id="frontendKind"
+          class="field-select"
+          [label]="'practicalFrontend.label' | t"
+          [labelHidden]="true"
+          [value]="frontendKind()"
+          (valueChange)="frontendKind.set($event)"
+          [options]="frontendOptions()"
+          [disabled]="disabled() || readOnly() || !offersFrontendChoices()"
+          [required]="true"
+        />
+        @if (!offersFrontendChoices()) {
+          <p class="field-hint">{{ 'practicalFrontend.requiresJava' | t }}</p>
+        }
+      </div>
     }
   </div>
 </section>

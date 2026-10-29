@@ -18635,6 +18635,7 @@
   },
   "practicalFrontend": {
     "label": "Frontend",
+    "requiresJava": "Frontend somente está disponível com Java.",
     "options": {
       "none": "Sem front-end",
       "angular": "Angular",
@@ -28111,6 +28112,7 @@
         "description": "Descrição (opcional)",
         "descriptionPlaceholder": "Breve descrição do desafio",
         "modality": "Modalidade",
+        "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível.",
         "type": "Tipo de desafio",
         "practical": "Prático",
         "theoretical": "Teórico",

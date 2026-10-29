@@ -82,6 +82,21 @@ export class ChallengeDefinitionCardComponent {
     () => this.programmingLanguage() !== String(ProgrammingLanguage.Sql),
   );
 
+  /**
+   * A language can leave a single modality (JavaScript its algorithms, SQL its query): the field
+   * stays on screen disabled and names that pair instead of silently forcing it.
+   */
+  readonly modalityLocked = computed(
+    () => !this.asksModality() || this.practicalTypeOptions().length === 1,
+  );
+
+  /** Label of the chosen language, to name it in the reason its modality is locked. */
+  readonly languageLabel = computed(
+    () =>
+      this.languageOptions().find(option => option.value === this.programmingLanguage())?.label ??
+      this.programmingLanguage(),
+  );
+
   readonly frontendOptions = computed(() => {
     this.i18n.lang();
     return this.frontendKinds().map(frontendKind => {

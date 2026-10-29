@@ -16,3 +16,10 @@
   width: 100%;
   height: 40px;
 }
+
+/* Why a constrained select stays locked: the field says it instead of hiding the choice. */
+.field-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

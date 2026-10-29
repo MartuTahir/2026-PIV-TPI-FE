@@ -58,15 +58,52 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(elementOf(fixture).querySelector('.practical-only')).toBeNull();
   });
 
-  it('does not ask for the modality of an SQL challenge, which the SQL setup picks', () => {
+  it('keeps the SQL modality on screen, locked, with the single choice named', () => {
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
 
+    fixture.componentRef.setInput('practicalTypeOptions', [
+      { value: 'SQL_QUERY', label: 'Consulta SQL' },
+    ]);
+    fixture.componentRef.setInput('languageOptions', [{ value: 'SQL', label: 'SQL' }]);
     component.programmingLanguage.set('SQL');
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('#modality')).toBeNull();
-    expect(elementOf(fixture).querySelector('#language')).not.toBeNull();
+
+    const root = elementOf(fixture);
+    expect(root.querySelector('#modality')).not.toBeNull();
+    expect(component.modalityLocked()).toBe(true);
+    expect(root.textContent).toContain('Con SQL sólo está disponible: Consulta SQL.');
+    expect(root.querySelector('#language')).not.toBeNull();
+  });
+
+  it('locks a single-modality language with the pair named instead of forcing it silently', () => {
+    fixture.componentRef.setInput('practicalTypeOptions', [
+      { value: 'ALGORITHMS_WITH_TESTS', label: 'Algoritmos con tests automáticos' },
+    ]);
+    fixture.componentRef.setInput('languageOptions', [
+      { value: 'JAVASCRIPT', label: 'JavaScript' },
+    ]);
+    component.programmingLanguage.set('JAVASCRIPT');
+    fixture.detectChanges();
+
+    const root = elementOf(fixture);
+    expect(component.modalityLocked()).toBe(true);
+    expect(root.querySelector('#modality')).not.toBeNull();
+    expect(root.textContent).toContain(
+      'Con JavaScript sólo está disponible: Algoritmos con tests automáticos.',
+    );
+    expect(root.querySelector('#frontendKind')).not.toBeNull();
+
+    // A language with several modalities gets the field open and the reason gone.
+    fixture.componentRef.setInput('practicalTypeOptions', [
+      { value: 'ALGORITHMS_WITH_TESTS', label: 'Algoritmos con tests automáticos' },
+      { value: 'REFACTORING', label: 'Refactorización' },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.modalityLocked()).toBe(false);
+    expect(root.textContent).not.toContain('Con JavaScript sólo está disponible');
   });
 
   it('disables both type options when the type is locked', () => {
@@ -108,7 +145,10 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.frontendKind()).toBe('none');
-    expect(elementOf(fixture).querySelector('#frontendKind')).toBeNull();
+    const root = elementOf(fixture);
+    // The field stays on screen, locked, and says why instead of disappearing (error sheet row).
+    expect(root.querySelector('#frontendKind')).not.toBeNull();
+    expect(root.textContent).toContain('Frontend sólo está disponible con Java.');
   });
 
   it('renders title and description errors with invalid field feedback', () => {
