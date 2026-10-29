@@ -119,7 +119,7 @@ import {
             >
               {{ statusLabel() }}
             </generic-badge>
-            @if (!canManage()) {
+            @if (!enterMode() && !canManage()) {
               <generic-badge size="sm" tone="neutral" appearance="outline">
                 <span class="vit-lock">
                   <generic-icon name="lock" [size]="14" />
@@ -195,7 +195,7 @@ import {
                 <span class="badge-text">{{ statusInfo().label | t }}</span>
               </span>
             </generic-badge>
-            @if (!canManage()) {
+            @if (!enterMode() && !canManage()) {
               <generic-badge size="sm" tone="neutral" appearance="outline">
                 <span class="vit-lock">
                   <generic-icon name="lock" [size]="14" />
@@ -266,6 +266,7 @@ export class VitrinaCardComponent {
   readonly summary = input<CohortCatalogSummaryState>(undefined);
 
   readonly view = input<'cards' | 'list'>('cards');
+  readonly enterMode = input(false);
 
   /** The title link of the layout in view; it is absent until that layout is rendered. */
   private readonly titleLink = viewChild<ElementRef<HTMLElement>>('titleLink');
@@ -294,6 +295,7 @@ export class VitrinaCardComponent {
   });
   readonly roleLabel = computed(() => {
     this.i18n.lang();
+    if (this.enterMode()) return '';
     const key = `marketplace.misc.vitrina.role.${this.cohort().professorRole}`;
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
@@ -321,6 +323,11 @@ export class VitrinaCardComponent {
 
   /** One action style for every card; only its words change. */
   readonly actionLabel = computed(() => {
+    if (this.enterMode()) {
+      return this.isEmpty()
+        ? 'marketplace.misc.vitrina.shop.see'
+        : 'marketplace.misc.vitrina.shop.enter';
+    }
     if (!this.canManage()) {
       return 'marketplace.misc.vitrina.view';
     }
