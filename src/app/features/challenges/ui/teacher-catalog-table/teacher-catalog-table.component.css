@@ -168,7 +168,8 @@ time {
 }
 
 /* The kit's icon-only trigger ships at 32px; WCAG 2.2 SC 2.5.8 asks for at least
-   24px and 44px keeps it comfortable on touch, so the catalog row grows it. */
+   24px and 44px keeps it comfortable on touch, so the catalog row grows it.
+   Temporary workaround until the kit ships the variant: ui-kit#299. */
 .table-actions ::ng-deep .tpi-action-dropdown .tpi-btn-icon {
   min-inline-size: 44px;
   min-block-size: 44px;
