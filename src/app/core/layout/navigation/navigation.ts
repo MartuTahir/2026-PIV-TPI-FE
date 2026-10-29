@@ -236,12 +236,14 @@ export function primaryRole(roles: readonly Role[]): Role {
   return ROLE_PRECEDENCE.find(role => roles.includes(role)) ?? 'STUDENT';
 }
 
-/** The navigation the shell shows for a session: the Backoffice roles get the groups they may open. */
+/**
+ * The navigation the shell shows for a session, for its most privileged role. It is the same menu
+ * the rail builds with {@link navigationForRole}, so the breadcrumb never names a section the rail
+ * hides (an ADMIN or GESTOR without `openBackoffice` gets only the home and the courses).
+ */
 export function navigationFor(
   roles: readonly Role[],
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
-  const role = primaryRole(roles);
-  if (role === 'GESTOR') return withManagerRanking(backofficeNavigation(can));
-  return role === 'ADMIN' ? backofficeNavigation(can) : NAVIGATION_BY_ROLE[role];
+  return navigationForRole(primaryRole(roles), can);
 }

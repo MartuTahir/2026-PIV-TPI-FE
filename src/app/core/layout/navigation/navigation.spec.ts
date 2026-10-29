@@ -74,6 +74,24 @@ describe('shell navigation', () => {
     expect(secondaryOf(navigationFor(['ADMIN'], all))).not.toContain('/ranking');
   });
 
+  it('builds the session navigation as the rail does, also without Backoffice access', () => {
+    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const professorWithUsers = (capability: string): boolean =>
+      capability === 'openBackoffice' || capability === 'readUsers';
+
+    for (const role of ['ADMIN', 'GESTOR'] as const) {
+      expect(navigationFor([role], noBackoffice)).toEqual(navigationForRole(role, noBackoffice));
+      expect(navigationFor([role], () => true)).toEqual(navigationForRole(role, () => true));
+    }
+    expect(navigationFor(['GESTOR'], noBackoffice).primary.map(item => item.path)).toEqual([
+      '/dashboard',
+      '/courses',
+    ]);
+    expect(navigationFor(['PROFESSOR', 'STUDENT'], professorWithUsers)).toEqual(
+      navigationForRole('PROFESSOR', professorWithUsers),
+    );
+  });
+
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {
     const gestor = backofficeNavigation(capability =>
       ['readUsers', 'manageWhitelist'].includes(capability),
