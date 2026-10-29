@@ -573,13 +573,22 @@ export class RoadmapStore {
    * @param options.quiet the editor syncs on its own when it opens: no success toast, and a 404
    *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
    */
-  syncSections(options: { quiet?: boolean } = {}): void {
-    if (this._sectionSync().status === 'syncing') return;
+  syncSections(options: { quiet?: boolean; onOk?: () => void; onError?: () => void } = {}): void {
+    if (this._sectionSync().status === 'syncing') {
+      options.onError?.();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      options.onError?.();
+      return;
+    }
     // The sync mirrors Courses into the primary roadmap and answers it: it would replace a
     // non-primary roadmap open on the map (T-57.3).
-    if (this._roadmapId()) return;
+    if (this._roadmapId()) {
+      options.onError?.();
+      return;
+    }
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -593,6 +602,7 @@ export class RoadmapStore {
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
+        options.onOk?.();
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
@@ -607,6 +617,7 @@ export class RoadmapStore {
         this._sectionSync.set(
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
+        options.onError?.();
       },
     });
   }

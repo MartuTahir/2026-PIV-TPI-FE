@@ -550,10 +550,9 @@
                 {{ 'graphEditor.wizard.openGeneral' | t }}
               </a>
             }
-            @if (selectedSectionManaged()) {
-              <p class="hint">{{ 'graphEditor.ownership.zoneInCourses' | t }}</p>
-            }
-            @if (selectedSectionDepth() > 0 && selectedSectionDepth() < 5) {
+            @if (
+              !selectedSectionManaged() && selectedSectionDepth() > 0 && selectedSectionDepth() < 5
+            ) {
               @if (zoneFormOpen()) {
                 <generic-input
                   id="section-zone-name"
@@ -784,3 +783,34 @@
   (confirmed)="deleteSection()"
   (cancelled)="deletingSectionId.set(null)"
 />
+
+@if (managedEditing(); as section) {
+  <app-section-form-modal
+    mode="edit"
+    [entityKind]="section.parentSectionId ? 'subsection' : 'section'"
+    [section]="section"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="saveManagedSection($event)"
+    (cancelled)="managedEditing.set(null)"
+  />
+}
+@if (managedParent()) {
+  <app-section-form-modal
+    mode="create"
+    entityKind="subsection"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="saveManagedSection($event)"
+    (cancelled)="managedParent.set(null)"
+  />
+}
+@if (managedDeleting(); as section) {
+  <app-section-delete-confirm-modal
+    [section]="section"
+    [submitting]="sectionActionBusy()"
+    [error]="managedError()"
+    (confirmed)="deleteManagedSection()"
+    (cancelled)="managedDeleting.set(null)"
+  />
+}

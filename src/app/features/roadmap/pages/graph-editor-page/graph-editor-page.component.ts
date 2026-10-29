@@ -41,6 +41,13 @@ import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.g
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import type { SectionResponse } from '../../../courses/data-access/section.models';
+import {
+  SectionFormModalComponent,
+  type SectionFormValue,
+} from '../../../courses/ui/section-form-modal/section-form-modal.component';
+import { SectionDeleteConfirmModalComponent } from '../../../courses/ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import type {
   CourseContent,
@@ -276,6 +283,8 @@ interface PendingConnection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorStateComponent,
+    SectionFormModalComponent,
+    SectionDeleteConfirmModalComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
@@ -328,6 +337,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly contents = inject(CourseContentService);
+  private readonly coursesSections = inject(SectionsService);
   readonly contentUploading = signal(false);
   readonly contentUploadError = signal<string | null>(null);
   readonly uploadedContent = signal<CourseContent | null>(null);
@@ -916,11 +926,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly sectionMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
     const menus = new Map<string, GenericMenuItem[]>();
-    if (!this.isOwnRoadmap()) return menus;
     const visit = (sections: readonly Section[], depth: number): void => {
       const siblings = [...sections].sort((a, b) => a.order - b.order);
       siblings.forEach((section, index) => {
-        if (!isSectionManagedInCourses(section)) {
+        if (isSectionManagedInCourses(section) || this.isOwnRoadmap()) {
           const items: GenericMenuItem[] = [];
           const add = (id: string): void => {
             items.push({ id, label: this.i18n.t(`graphEditor.sectionActions.${id}`) });
@@ -953,6 +962,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
+    if (section.courseSectionId) {
+      this.managedSectionAction(section, request.action);
+      return;
+    }
     switch (request.action) {
       case 'add':
         this.zoneName.set('');
@@ -995,6 +1008,147 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         );
       }
     }
+  }
+
+  readonly managedEditing = signal<SectionResponse | null>(null);
+  readonly managedDeleting = signal<SectionResponse | null>(null);
+  readonly managedParent = signal<SectionResponse | null>(null);
+  readonly managedError = signal('');
+
+  private managedSectionAction(section: Section, action: string): void {
+    if (!section.courseSectionId) return;
+    this.sectionActionBusy.set(true);
+    this.managedError.set('');
+    this.coursesSections.getAllActiveSections(this.courseCohortId()).subscribe({
+      next: sections => {
+        const target = sections.find(item => item.id === section.courseSectionId);
+        if (!target) {
+          this.sectionActionFailed();
+          return;
+        }
+        if (action === 'rename' || action === 'delete' || action === 'add') {
+          this.sectionActionBusy.set(false);
+          if (action === 'rename') this.managedEditing.set(target);
+          else if (action === 'delete') this.managedDeleting.set(target);
+          else this.managedParent.set(target);
+          return;
+        }
+        if (action === 'show' || action === 'hide') {
+          this.coursesSections
+            .updateSection(target.id, {
+              title: target.title,
+              description: target.description,
+              isVisible: action === 'show',
+            })
+            .subscribe({
+              next: () => this.managedActionComplete(section.id),
+              error: () => this.sectionActionFailed(),
+            });
+          return;
+        }
+        if (action === 'up' || action === 'down') {
+          const siblings = sections
+            .filter(item => (item.parentSectionId ?? null) === (target.parentSectionId ?? null))
+            .sort((a, b) => a.orderIndex - b.orderIndex);
+          const index = siblings.findIndex(item => item.id === target.id);
+          const other = index + (action === 'up' ? -1 : 1);
+          if (index < 0 || other < 0 || other >= siblings.length) {
+            this.sectionActionFailed();
+            return;
+          }
+          [siblings[index], siblings[other]] = [siblings[other], siblings[index]];
+          const ordered: string[] = [];
+          const visited = new Set<string>();
+          const visit = (item: SectionResponse): void => {
+            if (visited.has(item.id)) return;
+            visited.add(item.id);
+            ordered.push(item.id);
+            const children =
+              item.id === target.parentSectionId
+                ? siblings
+                : sections
+                    .filter(child => child.parentSectionId === item.id)
+                    .sort((a, b) => a.orderIndex - b.orderIndex);
+            children.forEach(visit);
+          };
+          const roots = target.parentSectionId
+            ? sections
+                .filter(item => !item.parentSectionId)
+                .sort((a, b) => a.orderIndex - b.orderIndex)
+            : siblings;
+          roots.forEach(visit);
+          sections.forEach(visit);
+          this.coursesSections.reorderSections(this.courseCohortId(), ordered).subscribe({
+            next: () => this.managedActionComplete(section.id),
+            error: () => this.sectionActionFailed(),
+          });
+        }
+      },
+      error: () => this.sectionActionFailed(),
+    });
+  }
+
+  saveManagedSection(value: SectionFormValue): void {
+    const target = this.managedEditing();
+    const parent = this.managedParent();
+    const id = this.selectedUnitId();
+    if ((!target && !parent) || !id || this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.managedError.set('');
+    const request = target
+      ? this.coursesSections.updateSection(target.id, {
+          title: value.title,
+          description: value.description,
+          isVisible: value.isVisible,
+        })
+      : this.coursesSections.createSection(this.courseCohortId(), {
+          title: value.title,
+          description: value.description,
+          isVisible: value.isVisible,
+          parentSectionId: parent?.id,
+        });
+    request.subscribe({
+      next: () => {
+        this.managedEditing.set(null);
+        this.managedParent.set(null);
+        this.managedActionComplete(id);
+      },
+      error: () => {
+        this.sectionActionBusy.set(false);
+        this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
+      },
+    });
+  }
+
+  deleteManagedSection(): void {
+    const target = this.managedDeleting();
+    const id = this.selectedUnitId();
+    if (!target || !id || this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.managedError.set('');
+    this.coursesSections.deleteSection(target.id).subscribe({
+      next: () => {
+        this.managedDeleting.set(null);
+        this.selectedUnitId.set(null);
+        this.managedActionComplete(id);
+      },
+      error: () => {
+        this.sectionActionBusy.set(false);
+        this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
+      },
+    });
+  }
+
+  private managedActionComplete(id: string): void {
+    if (this.store.roadmapId()) {
+      this.sectionActionComplete(id);
+      return;
+    }
+    this.store.syncSections({
+      quiet: true,
+      onOk: () => this.sectionActionComplete(id),
+      onError: () => this.sectionActionFailed(),
+    });
   }
 
   saveSectionName(): void {
