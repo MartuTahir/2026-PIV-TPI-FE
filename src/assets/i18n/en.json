@@ -481,6 +481,7 @@
       "practical-content-not-ready": "The challenge content is not confirmed yet.",
       "theoretical-content-not-ready": "The challenge content is not confirmed yet.",
       "refactoring-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
+      "refactoring-metrics-unavailable": "The solution could not be analyzed, so it was not scored as zero. Ask the teacher to review the submission.",
       "bug-fix-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
       "terms-pending": "You have to accept the current terms and conditions before continuing.",
       "resource-not-found": "We could not find what you were looking for.",
@@ -1348,7 +1349,8 @@
         "atLeast": "To pass: {{ value }} or more"
       },
       "gateFlag": "{{ name }} below the minimum",
-      "barTotal": "Total {{ value }} of 100"
+      "barTotal": "Total {{ value }} of 100",
+      "xpBoostMarketLink": "Get more in the marketplace"
     }
   },
   "challengeForm": {
@@ -16520,6 +16522,7 @@
       "hud": {
         "title": "Customize",
         "liveView": "3D Harbor · Live view",
+        "customColor": "Choose a custom color",
         "ready": "Done",
         "readyAria": "Save changes and return to the harbor",
         "closeAria": "Close the editor and return to the harbor",
@@ -19831,7 +19834,7 @@
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
-    "settings": "⚙️ Settings",
+    "settings": "Options",
     "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
@@ -19865,7 +19868,6 @@
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
-    "readSummary": "You read {{ read }} of {{ available }}. Tap one to go to it on the map.",
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
@@ -23210,6 +23212,7 @@
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
+        "FORBIDDEN": "No permission",
         "PENDING": "Running",
         "PENDING_DELAYED": "Running (delayed)",
         "STALE": "Outdated",
@@ -23266,7 +23269,7 @@
       "previewLimits": {
         "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
         "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "source": "The draft needs at least one source file of the challenge language to be tested."
       },
       "missingTitle": "Required files are missing",
       "missingBody": "The challenge is not complete yet. Add or fix these files before saving:",
@@ -23674,6 +23677,7 @@
     "retry": "Retry",
     "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
+    "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."
   },
   "codeLines": {
@@ -25347,6 +25351,7 @@
         "actions": "Actions",
         "actionsFor": "Actions for {{ name }}",
         "revoke": "Revoke",
+        "reassign": "Reassign",
         "unknownStudent": "Student name unavailable",
         "noExpiry": "No expiry",
         "revocationReasonLabel": "Revocation reason:",
@@ -25358,6 +25363,7 @@
       },
       "assign": {
         "title": "Assign moderator",
+        "reassignTitle": "Reassign moderator",
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
@@ -25394,28 +25400,27 @@
         }
       },
       "page": {
-        "title": "Moderators",
         "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
         "assignButton": "Assign moderator",
-        "loading": "Loading the moderators of the cohort",
         "loadError": {
           "title": "We could not load the moderators",
           "description": "We could not load the moderators. Try again in a moment."
         },
         "retry": "Try again",
-        "denied": {
-          "title": "You cannot manage moderators",
-          "description": "Only the teaching team of the cohort can assign and revoke moderators."
-        },
-        "permissionsError": {
-          "title": "We could not load your permissions in this cohort",
-          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
-        },
         "toast": {
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
-        },
-        "entryLink": "Manage moderators"
+        }
+      },
+      "filters": {
+        "searchLabel": "Search moderators",
+        "searchPlaceholder": "Student, who assigned, reason or date…",
+        "statusLabel": "Status",
+        "all": "All",
+        "results": "Moderators found: {{ count }}.",
+        "noResultsTitle": "No moderator matches the filters",
+        "noResultsDescription": "Try another search or change the status.",
+        "reset": "Clear filters"
       }
     },
     "markdown": {
@@ -25617,6 +25622,18 @@
         "title": "How to answer",
         "step1": "Write your answer clearly and respectfully.",
         "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "reports": {
+        "title": "Reports",
+        "step1": "Each report points at a question, answer or comment someone in the cohort finds inappropriate, with its reason.",
+        "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit."
+      },
+      "audit": {
+        "title": "Audit",
+        "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
+        "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
+        "step3": "Teachers, managers and administrators see it; student moderators do not."
       }
     },
     "moderation": {
@@ -25626,10 +25643,15 @@
       "loading": "Loading the reports of the cohort",
       "readOnlyDescription": "The community is archived: you can read the reports, but you cannot resolve them.",
       "tabs": {
+        "reports": "Reports",
+        "audit": "Audit",
+        "moderators": "Moderators"
+      },
+      "statusFilter": {
+        "label": "Status",
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed",
-        "audit": "Audit"
+        "dismissed": "Rejected"
       },
       "audit": {
         "title": "Moderation Audit",
@@ -25642,7 +25664,12 @@
         "filterModeratorAll": "All moderators",
         "filterReset": "Clear filters",
         "filteredEmptyTitle": "No results for selected filters",
-        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "filteredEmptyDescription": "Try another search or change the action or moderator filters.",
+        "search": {
+          "label": "Search the audit",
+          "placeholder": "Moderator, action, content or reason…",
+          "results": "Entries found: {{ count }}."
+        },
         "table": {
           "caption": "Moderation audit history",
           "date": "Date",
@@ -25718,13 +25745,13 @@
       "status": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Rejected"
       },
       "actions": {
         "menu": "Report actions",
         "viewThread": "View thread",
         "hide": "Hide",
-        "dismiss": "Dismiss",
+        "dismiss": "Reject",
         "restore": "Restore"
       },
       "table": {
@@ -25753,8 +25780,8 @@
           "description": "The reports you resolve will be listed here."
         },
         "dismissed": {
-          "title": "No dismissed reports",
-          "description": "The reports you dismiss will be listed here."
+          "title": "No rejected reports",
+          "description": "The reports you reject will be listed here."
         }
       },
       "pagination": {
@@ -25782,7 +25809,7 @@
         "results": "Reports found: {{ count }}.",
         "clear": "Clear search",
         "noResultsTitle": "The search found no reports",
-        "noResultsDescription": "No report in this tab matches “{{ term }}”. Try another word or clear the search."
+        "noResultsDescription": "No report with this status matches “{{ term }}”. Try another word or clear the search."
       },
       "permissionsError": {
         "title": "We could not load your permissions in this cohort",
@@ -25798,6 +25825,10 @@
         "visible": "Visible",
         "restored": "Restored",
         "gone": "No longer exists"
+      },
+      "intro": {
+        "reports": "Review what the community reported and decide what to do with each piece of content.",
+        "audit": "History of the moderation actions of the cohort: who did what and why."
       }
     },
     "postModeration": {
@@ -25844,7 +25875,8 @@
         "notFound": "That question no longer exists.",
         "invalid": "We could not apply the action with that data. Check the reason and try again.",
         "generic": "We could not apply the action. Try again in a moment."
-      }
+      },
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "duplicate": {
       "title": "Mark as duplicate",
@@ -25900,30 +25932,31 @@
       "title": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
       "subtitle": "By {{ author }} · reported by {{ reporter }}",
       "subtitleAuthorOnly": "By {{ author }}",
       "subtitleReporterOnly": "Reported by {{ reporter }}",
       "body": {
         "hide": "The content is hidden from the cohort and every pending report about it is resolved with this reason.",
-        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are dismissed with this reason.",
-        "dismiss": "The content stays visible and every pending report about it is dismissed."
+        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are rejected with this reason.",
+        "dismiss": "The content stays visible and every pending report about it is rejected."
       },
       "reasonLabel": "Reason for the decision",
       "reasonHint": "It is logged in the history and the author sees it.",
       "reasonPlaceholder": {
         "hide": "Explain why you hide this content…",
         "restore": "Explain why you restore this content…",
-        "dismiss": "Explain why you dismiss this report…"
+        "dismiss": "Explain why you reject this report…"
       },
       "reasonRequired": "The reason is required",
       "confirm": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "hidden": {
       "badge": "Hidden",
@@ -25936,7 +25969,7 @@
     },
     "toast": {
       "hidden": "Content hidden. The author can see the reason.",
-      "dismissed": "Report dismissed.",
+      "dismissed": "Report rejected.",
       "restored": "Content restored."
     },
     "errors": {
@@ -25970,18 +26003,18 @@
         "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
       },
       "dismiss": {
-        "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
-        "session": "Your session ended before dismissing the report. Sign in again to keep moderating.",
+        "offline": "We could not reject the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before rejecting the report. Sign in again to keep moderating.",
         "forbidden": "You can no longer resolve reports of this cohort; your moderator assignment may have expired.",
         "notFound": "That report no longer exists. Refresh the tray.",
         "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
         "readOnly": "The community is archived: reports cannot be resolved.",
-        "invalid": "We could not dismiss the report with that data. Check the reason and try again.",
-        "tooMany": "You took many actions in a row. Wait a few seconds and dismiss it again.",
+        "invalid": "We could not reject the report with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and reject it again.",
         "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
         "server": "The server had a problem and the report is still pending. Try again in a while.",
         "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped rejecting the report. Reload the page and try again; if it keeps happening, tell the team."
       },
       "restore": {
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
@@ -26184,6 +26217,8 @@
       "selectLabel": "Forum"
     },
     "thread": {
+      "resolutionOfLabel": "Resolution of:",
+      "resolutionUntitled": "Untitled challenge",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
@@ -26281,10 +26316,6 @@
       "edit": {
         "title": "Edit post",
         "answerTitle": "Edit answer",
-        "titleLabel": "Title",
-        "titleHint": "Between 10 and 255 characters.",
-        "tagsLabel": "Tags",
-        "tagsHint": "Between 1 and 5, comma-separated.",
         "contentLabel": "Content",
         "reasonLabel": "Edit reason",
         "reasonHint": "Mandatory when editing someone else's content.",
@@ -26292,9 +26323,6 @@
         "saving": "Saving...",
         "cancel": "Cancel",
         "errors": {
-          "titleRequired": "Title cannot be empty.",
-          "titleLength": "Title must be between 10 and 255 characters.",
-          "tagsCount": "Must include between 1 and 5 tags.",
           "contentRequired": "Content cannot be empty.",
           "contentLength": "Content cannot exceed 30,000 characters.",
           "reasonRequired": "Reason is required when editing third-party content.",
@@ -26355,7 +26383,8 @@
         }
       },
       "filterByTag": "See questions tagged {{ tag }}",
-      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit."
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit.",
+      "pageTitle": "Question"
     },
     "votes": {
       "upvote": "Upvote",
@@ -26380,9 +26409,6 @@
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
-      "challengeLabel": "Challenge",
-      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
-      "challengeHint": "Unique identifier of the challenge being resolved.",
       "forumLabel": "Target forum",
       "forumPlaceholder": "Select a forum",
       "titleInputLabel": "Title",
@@ -26393,11 +26419,23 @@
       "tabWrite": "Write",
       "tabPreview": "Preview",
       "tabsAriaLabel": "Content editor",
+      "backToThread": "Back to the post",
+      "editNotAllowed": "You cannot edit this post. It may be closed or deleted, or belong to someone else.",
+      "lockedHint": "The type and the forum of a post cannot be changed while editing it.",
+      "bodyLockedHint": "Only the author or the teaching staff can change the text. You can edit the title and the tags.",
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
       "previewEmpty": "No content to preview.",
       "challengeSelectLabel": "Select challenge",
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
-      "challengeManualToggle": "Enter ID manually",
-      "challengeListToggle": "Choose from my challenges",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
       "tagsHint": "Between 1 and 5, separated by commas.",
@@ -26411,8 +26449,11 @@
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
       "successResolutionBody": "Your resolution was successfully published.",
-      "challengesLoading": "Loading completed challenges…",
-      "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
+      "challengesLoading": "Loading challenges…",
+      "challengesFailure": "We couldn't load the challenges. Try again in a moment.",
+      "challengeUntitled": "Untitled challenge",
+      "challengesEmptyTitle": "There are no challenges to pick yet",
+      "challengesEmptyDescription": "To publish a resolution, a student must have completed the challenge of this cohort first.",
       "titleCount": "{{ count }}/{{ max }} characters",
       "removeTag": "Remove tag {{ tag }}",
       "maxTagsReached": "Maximum of 5 tags reached",
@@ -26562,7 +26603,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators"
+      "pendingAria": "{{ count }} pending reports"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
@@ -29529,6 +29570,87 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    }
+  },
+  "worldSettings": {
+    "title": "Options",
+    "subtitle": "Make the experience yours",
+    "sections": "Settings sections",
+    "sound": "Sound",
+    "camera": "Cameras",
+    "effects": "Effects",
+    "soundHint": "Adjust the world volume to your liking.",
+    "music": "Music",
+    "musicHint": "The soundtrack of each world",
+    "soundEffects": "Sound effects",
+    "soundEffectsHint": "Footsteps, buttons, rewards and game sounds",
+    "cameraHint": "Choose how you explore the world.",
+    "effectsHint": "Customize the visual effects of the world.",
+    "visualEffects": "Visual effects",
+    "visualEffectsHint": "Particles, lighting and ambient animations. Does not change sound.",
+    "instant": "Changes apply immediately",
+    "overviewCameraHint": "The archipelago camera is fixed. This preference applies inside stages.",
+    "overviewEffectsHint": "This visual effects preference applies inside stages."
+  },
+  "nodeMenu": {
+    "toggle": "Nodes · {{ count }}",
+    "go": "Go to node",
+    "goNamed": "Go to {{ name }}",
+    "details": "More details",
+    "detailsNamed": "More details about {{ name }}",
+    "goPrerequisite": "Go to prerequisite"
+  },
+  "worldMenu": {
+    "sections": "Menu sections",
+    "title": "Menu",
+    "wellbeing": "Wellbeing",
+    "ranking": "Ranking",
+    "profile": "Profile",
+    "inventory": "Inventory",
+    "equipment": "Equipment",
+    "loading": "Loading…",
+    "noCourse": "No course selected.",
+    "loadError": "We could not load this section.",
+    "retry": "Retry",
+    "noWellbeing": "There is not enough wellbeing data yet.",
+    "noRanking": "No ranking positions are available yet.",
+    "you": "You",
+    "points": "points",
+    "xp": "XP",
+    "coins": "Coins",
+    "lives": "Lives",
+    "balanceUnavailable": "Coins and lives are unavailable.",
+    "character": "Character",
+    "cape": "Cape",
+    "helmet": "Helmet",
+    "saveAvatar": "Save",
+    "avatarApplied": "Avatar updated.",
+    "avatarLocalOnly": "The avatar is saved on this device. We will retry syncing it.",
+    "characters": {
+      "Knight": "Knight",
+      "Barbarian": "Barbarian",
+      "Mage": "Mage",
+      "Ranger": "Ranger",
+      "Rogue": "Rogue",
+      "Skeleton_Warrior": "Skeleton warrior",
+      "Skeleton_Mage": "Skeleton mage",
+      "Skeleton_Rogue": "Skeleton rogue",
+      "Skeleton_Minion": "Skeleton",
+      "Mannequin": "Mannequin"
+    },
+    "experience": "Experience",
+    "level": "Level {{ level }}",
+    "levelProgressAria": "Level {{ level }} progress",
+    "noPet": "No pet equipped.",
+    "petPreview": "3D preview of your equipped pet",
+    "wellbeingTabs": {
+      "score": "Overall score",
+      "evolution": "Trend",
+      "pillars": "Pillars",
+      "improvement": "Improvement",
+      "previous": "Previous recommendation",
+      "next": "Next recommendation",
+      "page": "Recommendation {{page}}"
     }
   }
 }
