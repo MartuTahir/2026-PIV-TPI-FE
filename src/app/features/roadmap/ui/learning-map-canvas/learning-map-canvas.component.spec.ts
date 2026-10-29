@@ -206,7 +206,7 @@ describe('LearningMapCanvasComponent', () => {
   // When the teacher picks a source, presses Escape, then picks a source and a target,
   // Then only the second, complete pair is emitted.
   it('picks a source then a target in connect mode, and Escape cancels', () => {
-    const connections = collect(fixture.componentInstance.connect);
+    const connections = collect(fixture.componentInstance.connectRequested);
     setInput('connectMode', true);
 
     cards()[0].click();
@@ -217,7 +217,9 @@ describe('LearningMapCanvasComponent', () => {
     cards()[2].click();
 
     // The pair is what matters; the event also carries where the picker should open.
-    expect(connections.map(({ from, to }) => ({ from, to }))).toEqual([{ from: 'A', to: 'E' }]);
+    expect(connections.map(({ sourceId, targetId }) => ({ from: sourceId, to: targetId }))).toEqual(
+      [{ from: 'A', to: 'E' }],
+    );
   });
 
   // Rule: collapsed regions keep only their header and say so to assistive tech
@@ -234,12 +236,11 @@ describe('LearningMapCanvasComponent', () => {
     expect(cards().map(item => item.dataset['node'])).toEqual(['E']);
   });
 
-  // Rule: a region shows its biome icon, accent and node count; empty regions have no toggle
-  // because there is nothing to hide (learning-map-editor.md › What the map shows).
+  // Rule: every region shows its biome, level, node count and accessible collapse control.
   // Given «Fundamentos» with two nodes and «Vacía» with none,
   // When the canvas renders,
-  // Then each header shows icon, name and count, and only the populated one can collapse.
-  it('labels each region with icon, accent, name and count, without a toggle when empty', () => {
+  // Then each header shows its icon, name, count and collapse state.
+  it('labels each region with icon, accent, name and count', () => {
     const fundamentos = region('u1');
     const empty = region('u4');
 
@@ -247,11 +248,11 @@ describe('LearningMapCanvasComponent', () => {
     expect(fundamentos.getAttribute('data-view')).toBe('expanded');
     expect(text(fundamentos.querySelector('.region-icon'))).toBe('🌲');
     expect(text(fundamentos.querySelector('.region-name'))).toBe('Fundamentos');
-    expect(text(fundamentos.querySelector('.region-count'))).toBe('2 nodos');
+    expect(text(fundamentos.querySelectorAll('.region-count')[1])).toBe('2 nodos');
     expect(fundamentos.querySelector('.region-toggle')).not.toBeNull();
     expect(empty.classList.contains('is-empty')).toBe(true);
-    expect(text(empty.querySelector('.region-count'))).toBe('0 nodos');
-    expect(empty.querySelector('.region-toggle')).toBeNull();
+    expect(text(empty.querySelectorAll('.region-count')[1])).toBe('0 nodos');
+    expect(empty.querySelector('.region-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(empty.querySelector('ul.cards')).toBeNull();
   });
 
@@ -403,7 +404,7 @@ describe('LearningMapCanvasComponent', () => {
   // When the teacher presses it again,
   // Then nothing is emitted, the source is released and «Relación cancelada» is announced.
   it('cancels when the source card is pressed twice', () => {
-    const connections = collect(fixture.componentInstance.connect);
+    const connections = collect(fixture.componentInstance.connectRequested);
     setInput('connectMode', true);
 
     clickButton(card('A'));
@@ -595,7 +596,7 @@ describe('LearningMapCanvasComponent', () => {
   // Then the source mark is gone with nothing announced, and that press picks a new source
   // instead of completing a relation from the stale one.
   it('forgets a picked source when connect mode is switched off', () => {
-    const connections = collect(fixture.componentInstance.connect);
+    const connections = collect(fixture.componentInstance.connectRequested);
     setInput('connectMode', true);
     clickButton(card('A'));
     const picked = announcement();
@@ -649,7 +650,7 @@ describe('LearningMapCanvasComponent region views', () => {
     expect(region('lab').getAttribute('data-view')).toBe('summary');
     expect(cards()).toHaveLength(4);
     expect(text(moreButton())).toBe('+6 más');
-    expect(text(region('lab').querySelector('.region-count'))).toBe('10 nodos');
+    expect(text(region('lab').querySelectorAll('.region-count')[1])).toBe('10 nodos');
   });
 
   // Rule: the summary keeps entry points (no prerequisite) and landmarks first, then fills the
@@ -771,7 +772,7 @@ describe('LearningMapCanvasComponent selection emphasis', () => {
   // Then every card and relation is «normal» and no region is dimmed.
   it('keeps everything at normal strength without a selection', () => {
     expect(new Set(Object.values(emphasis()))).toEqual(new Set(['normal']));
-    expect(host().querySelectorAll('g.edge-group[data-emphasis="normal"]')).toHaveLength(3);
+    expect(host().querySelectorAll('g.edge-group[data-emphasis="normal"]')).toHaveLength(1);
     expect(host().querySelectorAll('section.region.is-dimmed')).toHaveLength(0);
   });
 
@@ -785,8 +786,8 @@ describe('LearningMapCanvasComponent selection emphasis', () => {
 
     expect(emphasis()).toEqual({ A: 'focus', D: 'dim', E: 'focus', F: 'dim' });
     expect(edgeGroup('solid').getAttribute('data-emphasis')).toBe('focus');
-    expect(edgeGroup('dashed').getAttribute('data-emphasis')).toBe('dim');
-    expect(edgeGroup('dotted').getAttribute('data-emphasis')).toBe('dim');
+    expect(host().querySelector('g.edge-group[data-style="dashed"]')).toBeNull();
+    expect(host().querySelector('g.edge-group[data-style="dotted"]')).toBeNull();
     expect(region('u4').classList.contains('is-dimmed')).toBe(true);
     expect(region('u1').classList.contains('is-dimmed')).toBe(false);
     expect(region('u3').classList.contains('is-dimmed')).toBe(false);
@@ -828,9 +829,9 @@ describe('LearningMapCanvasComponent selection emphasis', () => {
     setInput('selectedRelationKey', 'rel-1');
 
     expect(emphasis()).toEqual({ A: 'dim', D: 'focus', E: 'dim', F: 'focus' });
-    expect(edgeGroup('dashed').getAttribute('data-emphasis')).toBe('focus');
+    expect(host().querySelector('g.edge-group[data-style="dashed"]')).toBeNull();
     expect(edgeGroup('solid').getAttribute('data-emphasis')).toBe('dim');
-    expect(edgeGroup('dotted').getAttribute('data-emphasis')).toBe('dim');
+    expect(host().querySelector('g.edge-group[data-style="dotted"]')).toBeNull();
   });
 
   // Rule: a stale relation key (deleted meanwhile) must not dim the whole map (component: focus
@@ -899,32 +900,26 @@ describe('LearningMapCanvasComponent relations', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  // Rule: prerequisites are solid with an arrow, recommendations dashed with the informational
-  // arrow, symmetric relations dotted without arrow (learning-map-editor.md › Screen structure).
+  // Rule: only prerequisites are drawn; informational relations stay untouched in storage.
   // Given one relation of each type,
   // When the canvas renders,
-  // Then each line carries its kind, its style and the right arrowhead (or none).
-  it('draws each relation type with its line style and arrowhead', () => {
+  // Then the prerequisite has its arrowhead and informational relations are not drawn.
+  it('draws prerequisite arrows but not informational relations', () => {
     const marker = (lineStyle: string): string | null =>
       edgeGroup(lineStyle).querySelector('path.edge')!.getAttribute('marker-end');
 
     expect(edgeGroup('solid').getAttribute('data-kind')).toBe('requires');
-    expect(edgeGroup('dashed').getAttribute('data-kind')).toBe('info');
-    expect(edgeGroup('dotted').getAttribute('data-kind')).toBe('info');
+    expect(host().querySelector('g.edge-group[data-style="dashed"]')).toBeNull();
+    expect(host().querySelector('g.edge-group[data-style="dotted"]')).toBeNull();
     expect(marker('solid')).toBe('url(#lm-arrow-normal)');
-    expect(marker('dashed')).toBe('url(#lm-arrow-info)');
-    expect(marker('dotted')).toBeNull();
   });
 
-  // Rule: hidden relations stay on the map but look apart («Mostrar relaciones ocultas»,
-  // learning-map-editor.md › Screen structure).
+  // Rule: informational relations, including hidden ones, are not shown in this editor.
   // Given the symmetric relation flagged hidden,
   // When the canvas renders,
-  // Then only its line carries the hidden class.
-  it('marks hidden relations with the hidden class', () => {
-    expect(edgeGroup('dotted').querySelector('path.edge')!.classList.contains('is-hidden')).toBe(
-      true,
-    );
+  // Then the informational line is absent and the prerequisite stays visible.
+  it('does not draw hidden informational relations', () => {
+    expect(host().querySelector('g.edge-group[data-style="dotted"]')).toBeNull();
     expect(edgeGroup('solid').querySelector('path.edge')!.classList.contains('is-hidden')).toBe(
       false,
     );
@@ -967,7 +962,7 @@ describe('LearningMapCanvasComponent relations', () => {
     // ARROW_GAP (7 px) leaves room for the arrowhead before the target card.
     expect(numbers.slice(-2)).toEqual([target.x - 7, target.y + target.height / 2]);
     expect(pending[0].getAttribute('marker-end')).toBe('url(#lm-arrow-info)');
-    expect(host().querySelectorAll('path.edge')).toHaveLength(3);
+    expect(host().querySelectorAll('path.edge')).toHaveLength(1);
   });
 });
 

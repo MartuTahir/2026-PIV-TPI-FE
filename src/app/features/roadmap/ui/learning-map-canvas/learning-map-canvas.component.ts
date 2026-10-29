@@ -1230,8 +1230,8 @@ export class LearningMapCanvasComponent {
     }
     const node = this.nodeAt(pointer);
     const section = node ? null : this.sectionAt(pointer);
-    const target = node ?? section?.id ?? null;
-    const targetKind = node ? 'node' : section ? 'section' : null;
+    const target = node ?? (section?.header ? section.id : null);
+    const targetKind = node ? 'node' : section?.header ? 'section' : null;
     const status =
       target && targetKind
         ? this.connectionStatus(
