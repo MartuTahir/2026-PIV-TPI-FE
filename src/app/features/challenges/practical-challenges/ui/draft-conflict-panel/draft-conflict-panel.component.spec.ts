@@ -11,7 +11,7 @@ describe('DraftConflictPanelComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const actionButtons = (): HTMLElement[] =>
-    Array.from(host().querySelectorAll('.draft-conflict__actions generic-button'));
+    Array.from(host().querySelectorAll('.draft-conflict-actions generic-button'));
 
   const saved: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },

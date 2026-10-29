@@ -58,49 +58,24 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
       >
         @defer {
           <app-monaco-diff-editor
-            class="diff-viewer__editor"
+            class="diff-viewer-editor"
             [original]="activeOriginal()"
             [modified]="activeModified()"
             [language]="language()"
           />
         } @placeholder {
-          <div class="diff-viewer__loading">
+          <div class="diff-viewer-loading">
             <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
           </div>
         } @loading {
-          <div class="diff-viewer__loading">
+          <div class="diff-viewer-loading">
             <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
           </div>
         }
       </div>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: grid;
-        gap: 0.75rem;
-      }
-
-      .diff-viewer__editor {
-        display: block;
-        min-height: 26rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        overflow: hidden;
-      }
-
-      .diff-viewer__loading {
-        display: grid;
-        place-items: center;
-        min-height: 26rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-        border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-      }
-    `,
-  ],
+  styleUrls: ['./workspace-diff-viewer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceDiffViewerComponent {

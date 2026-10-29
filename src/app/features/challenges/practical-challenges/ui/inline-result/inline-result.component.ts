@@ -55,39 +55,7 @@ interface ItemRow {
       </section>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .result {
-        display: grid;
-        gap: var(--space-3);
-      }
-
-      .grade {
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-        margin: 0;
-      }
-
-      .items {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .item {
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-      }
-    `,
-  ],
+  styleUrls: ['./inline-result.component.css'],
 })
 export class InlineResultComponent {
   /** The graded result of the attempt. */
