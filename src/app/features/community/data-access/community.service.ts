@@ -230,11 +230,20 @@ export class CommunityService {
    * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
    * block when it fails, so there is no global toast.
    *
-   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
+   *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.
    * @returns Resource with the first page of that tab.
    */
   postsPreview(
-    query: () => { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined,
+    query: () =>
+      | {
+          cohortId: string;
+          tab: FeedTab;
+          size: number;
+          forumId?: string;
+          authorScope?: 'students';
+        }
+      | undefined,
   ): HttpResourceRef<FeedPostsPage | undefined> {
     return this.http.resource<FeedPostsPage>(() => {
       const current = query();
@@ -242,6 +251,7 @@ export class CommunityService {
       // Without a forum the preview covers the whole community (side column).
       let params = new HttpParams().set('tab', current.tab).set('size', current.size);
       if (current.forumId) params = params.set('forum_id', current.forumId);
+      if (current.authorScope) params = params.set('author_scope', current.authorScope);
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
         params,
