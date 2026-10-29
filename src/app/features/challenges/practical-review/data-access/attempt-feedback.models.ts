@@ -435,6 +435,8 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
+  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  studentId?: string;
 }
 
 /** One attempt of the challenge, taken from the student's own attempt list. */

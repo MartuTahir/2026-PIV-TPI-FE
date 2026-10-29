@@ -1,4 +1,14 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models';
@@ -10,7 +20,7 @@ const QUESTION: FormQuestion = {
   questionType: 'SCALE_NPS_1_10',
   required: true,
   orderIndex: 1,
-  availableOptions: [],
+  availableOptions: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
 };
 
 describe('SurveyNpsComponent', () => {
@@ -19,14 +29,19 @@ describe('SurveyNpsComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async (): Promise<void> => {
+    await TestBed.configureTestingModule({
       imports: [SurveyNpsComponent],
       providers: [provideSpanishI18n()],
-    });
+    }).compileComponents();
+
     fixture = TestBed.createComponent(SurveyNpsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('question', QUESTION);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
   });
 
   function select(value: number | null): void {
@@ -47,6 +62,15 @@ describe('SurveyNpsComponent', () => {
       '9',
       '10',
     ]);
+  });
+
+  it('renders 10 rating scale buttons with numbers 1 through 10', () => {
+    select(null);
+    const buttons = host().querySelectorAll('.nps-score-btn');
+    expect(buttons.length).toBe(10);
+    expect(buttons[0].textContent?.trim()).toBe('1');
+    expect(buttons[9].textContent?.trim()).toBe('10');
+    expect(component.isAnswered()).toBe(false);
   });
 
   it('shows the question, marks it required and explains both ends of the scale', () => {
@@ -83,24 +107,40 @@ describe('SurveyNpsComponent', () => {
     expect(host().querySelector('.nps-box')?.classList).toContain('is-answered');
   });
 
-  it('paints detractors, passives and promoters with their tone', () => {
+  it('marks selected score with aria-checked and is-selected class', () => {
+    select(8);
+
+    const selectedBtn = host().querySelector('.nps-score-btn.is-selected');
+    expect(selectedBtn).not.toBeNull();
+    expect(selectedBtn?.textContent?.trim()).toBe('8');
+    expect(selectedBtn?.getAttribute('aria-checked')).toBe('true');
+    expect(component.isAnswered()).toBe(true);
+  });
+
+  it('paints detractors, passives and promoters with their tone and button variants', () => {
     select(null);
     expect(component.scoreBadgeTone()).toBe('primary');
 
     select(1);
     expect(component.scoreBadgeTone()).toBe('danger');
+    expect(component.scoreButtonVariant('1')).toBe('danger');
     select(6);
     expect(component.scoreBadgeTone()).toBe('danger');
+    expect(component.scoreButtonVariant('6')).toBe('danger');
 
     select(7);
     expect(component.scoreBadgeTone()).toBe('primary');
+    expect(component.scoreButtonVariant('7')).toBe('primary');
     select(8);
     expect(component.scoreBadgeTone()).toBe('primary');
+    expect(component.scoreButtonVariant('8')).toBe('primary');
 
     select(9);
     expect(component.scoreBadgeTone()).toBe('success');
+    expect(component.scoreButtonVariant('9')).toBe('success');
     select(10);
     expect(component.scoreBadgeTone()).toBe('success');
+    expect(component.scoreButtonVariant('10')).toBe('success');
   });
 
   it('answers the question with the score as a number', () => {

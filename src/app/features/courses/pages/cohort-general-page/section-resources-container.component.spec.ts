@@ -302,6 +302,19 @@ describe('SectionResourcesContainerComponent', () => {
       },
     ]);
     expect(host.textContent).toContain('Guía.pdf');
+
+    const menu = host.querySelector<HTMLElement>(
+      'app-roadmap-section-nodes generic-dropdown.row-menu',
+    );
+    const trigger = menu?.querySelector<HTMLButtonElement>('button');
+    expect(trigger?.getAttribute('aria-label')).toContain('Acciones del material');
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+    const actions = [...nodes.rowMenus().values()][0].map(item => item.label);
+    expect(actions).toContain('Editar nodo');
+    expect(actions).toContain('Eliminar');
   });
 
   it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {

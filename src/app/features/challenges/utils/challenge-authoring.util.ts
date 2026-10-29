@@ -64,6 +64,16 @@ export function localDateOf(moment: Date = new Date()): string {
   return `${moment.getFullYear()}-${month}-${day}`;
 }
 
+/** Days a new challenge stays open by default: a due date of today would close it the same day. */
+export const DEFAULT_DEADLINE_DAYS = 7;
+
+/** Local `YYYY-MM-DD` a new challenge is due by default, {@link DEFAULT_DEADLINE_DAYS} after `moment`. */
+export function defaultDeadlineDateOf(moment: Date = new Date()): string {
+  const due = new Date(moment);
+  due.setDate(due.getDate() + DEFAULT_DEADLINE_DAYS);
+  return localDateOf(due);
+}
+
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
 export type DueDateProblem = '' | 'deadlinePast';
 

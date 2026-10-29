@@ -10,7 +10,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { chestPrizeCountText } from '../../data-access/chest-count.text';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
+import { chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
@@ -39,7 +41,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
           </generic-badge>
           @if (chest().warnings.length > 0) {
             <generic-badge size="sm" tone="gold">
-              {{ chest().warnings.length }}
+              {{ warningCountLabel() }}
             </generic-badge>
           }
         </div>
@@ -98,10 +100,9 @@ export class ChestManageRowComponent {
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
 
-  protected readonly prizesCountLabel = computed(() => {
-    const count = this.chest().prizes.length;
-    return this.i18n.t('marketplace.chests.manage.list.prizesCount', { count });
-  });
+  protected readonly prizesCountLabel = computed(() =>
+    chestPrizeCountText(this.chest().prizes.length, this.i18n),
+  );
 
   protected readonly limitText = computed(() => {
     const limit = this.chest().purchaseLimit;
@@ -114,4 +115,8 @@ export class ChestManageRowComponent {
       period,
     });
   });
+
+  protected readonly warningCountLabel = computed(() =>
+    chestWarningCountText(this.chest().warnings.length, this.i18n),
+  );
 }

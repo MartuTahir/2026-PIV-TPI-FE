@@ -5,11 +5,11 @@
     </generic-callout>
   }
 
-  @if (serverWarnings().length > 0) {
+  @if (warningTexts().length > 0) {
     <generic-callout tone="warning" [title]="'marketplace.chests.manage.form.warningsTitle' | t">
       <ul class="warnings-list">
-        @for (w of serverWarnings(); track $index) {
-          <li>{{ w.message }}</li>
+        @for (text of warningTexts(); track $index) {
+          <li>{{ text }}</li>
         }
       </ul>
     </generic-callout>
@@ -156,7 +156,7 @@
             variant="secondary"
             size="sm"
             (click)="addPrize()"
-            [disabled]="availableOffers().length === 0"
+            [disabled]="!hasEligibleOffers()"
           >
             <generic-icon name="plus" [size]="16" />
             {{ 'marketplace.chests.manage.form.addPrize' | t }}
@@ -164,10 +164,22 @@
         }
       </div>
 
-      @if (availableOffers().length === 0) {
-        <p class="empty-offers-notice">
-          {{ 'marketplace.chests.manage.form.noOffersAvailable' | t }}
-        </p>
+      @if (!isFrozen() && !hasEligibleOffers()) {
+        <div class="empty-offers-notice">
+          <p>
+            {{
+              (availableOffers().length === 0
+                ? 'marketplace.chests.manage.form.noOffersAvailable'
+                : 'marketplace.chests.prizeOffers.noEligible'
+              ) | t
+            }}
+          </p>
+          @if (createOfferLink(); as offerLink) {
+            <a genericButton variant="link" size="sm" [routerLink]="offerLink">
+              {{ 'marketplace.chests.prizeOffers.createOffer' | t }}
+            </a>
+          }
+        </div>
       }
 
       @if (prizesError()) {
@@ -198,8 +210,10 @@
                       [label]="'marketplace.chests.manage.form.prizeOffer' | t"
                       [ariaLabel]="'marketplace.chests.manage.form.prizeOffer' | t"
                       [options]="offerSelectOptions()"
+                      [groups]="offerSelectGroups()"
                       [placeholder]="'marketplace.chests.manage.form.selectOfferPlaceholder' | t"
                       [value]="entry.sourceOfferId !== null ? String(entry.sourceOfferId) : ''"
+                      [error]="prizeOfferErrors()[entry.id] ?? ''"
                       (valueChange)="onOfferSelected(entry, $event)"
                       [disabled]="isFrozen()"
                     />

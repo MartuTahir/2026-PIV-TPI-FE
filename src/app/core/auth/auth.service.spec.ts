@@ -1,7 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { EMPTY, firstValueFrom } from 'rxjs';
+
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +13,8 @@ import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from './auth.service';
 import { SessionNoticeService } from './session-notice.service';
@@ -66,7 +71,21 @@ describe('AuthService role appearance', () => {
     localStorage.clear();
     document.documentElement.removeAttribute('data-appearance');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -96,7 +115,21 @@ describe('AuthService role appearance', () => {
     loadUser('ADMIN');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
 
@@ -122,7 +155,21 @@ describe('AuthService profile photo', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -368,6 +415,43 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
     expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('completes cleanly when a scope change cancels refresh while the browser lock is held', async () => {
+    const cancelRefreshOnScopeChange: HttpInterceptorFn = (request, next) =>
+      request.url === API.refresh ? EMPTY : next(request);
+    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_name: string, callback: () => Promise<unknown>): Promise<unknown> => callback(),
+      },
+    });
+
+    try {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([cancelRefreshOnScopeChange])),
+          provideHttpClientTesting(),
+        ],
+      });
+      httpMock = TestBed.inject(HttpTestingController);
+      auth = TestBed.inject(AuthService);
+      const restored = firstValueFrom(auth.restoreSessionOnBoot());
+
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+
+      await expect(restored).resolves.toBeUndefined();
+      httpMock.expectNone(API.refresh);
+      httpMock.verify();
+    } finally {
+      if (originalLocks) {
+        Object.defineProperty(navigator, 'locks', originalLocks);
+      } else {
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+    }
   });
 });
 

@@ -227,14 +227,16 @@
             <generic-button variant="primary" size="sm" (click)="goToCalibration.emit()">
               {{ 'admin.llm.functions.goToCalibration' | t }}
             </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="busy()"
-              (click)="dropCandidate.emit(candidateId)"
-            >
-              {{ 'admin.llm.functions.dropCandidate' | t }}
-            </generic-button>
+            @if (editable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="busy()"
+                (click)="dropCandidate.emit(candidateId)"
+              >
+                {{ 'admin.llm.functions.dropCandidate' | t }}
+              </generic-button>
+            }
           </div>
         </generic-callout>
       }
@@ -508,14 +510,16 @@
       >
         {{ 'admin.llm.functions.discard' | t }}
       </generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="busy() || saving() || !!problem()"
-        (click)="save()"
-      >
-        {{ saveLabel() }}
-      </generic-button>
+      @if (editable()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="busy() || saving() || !!problem()"
+          (click)="save()"
+        >
+          {{ saveLabel() }}
+        </generic-button>
+      }
     } @else {
       @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
         <generic-button
