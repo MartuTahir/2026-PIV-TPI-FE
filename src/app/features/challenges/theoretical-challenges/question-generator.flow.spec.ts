@@ -101,6 +101,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   beforeEach(() => {
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    // jsdom does not implement it; the generator scrolls its header after each render.
+    Element.prototype.scrollIntoView = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -121,6 +123,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
             hasAnyRole: (): boolean => true,
             isAuthenticated: signal(true),
             userId: signal(null),
+            organizationId: (): string | null => 'org-tup',
+            registerRemoteSessionCleanup: vi.fn(),
           },
         },
       ],
