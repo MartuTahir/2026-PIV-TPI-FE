@@ -189,15 +189,13 @@ export class AttendanceScanPageComponent {
     return this.claim() !== undefined || this.state() === 'error';
   }
 
-  /**
-   * Sends the student to the login of the organization the scan belongs to and back to this page
-   * (without the fragment). The root `/login` would guess the organization from nothing.
-   */
+  /** Sends the student to the login of the organization named by the route or session. */
   protected goToLogin(): void {
-    const slug = attendanceScanSlug(
-      organizationSlugFromUrl(this.router.url),
-      this.tokenStore.organizationSlug(),
-    );
+    const slug = this.organizationSlug();
+    if (!slug) {
+      this.showMissingOrganizationError();
+      return;
+    }
     void this.router.navigateByUrl(
       organizationLoginTree(this.router, attendanceScanPath(slug), slug),
     );
@@ -250,6 +248,11 @@ export class AttendanceScanPageComponent {
     const { pathname, search } = this.document.location;
     this.document.defaultView?.history.replaceState(null, '', `${pathname}${search}`);
 
+    if (!this.organizationSlug()) {
+      this.showMissingOrganizationError();
+      return;
+    }
+
     this.pendingScan = scanned;
     this.claimTicket(scanned);
   }
@@ -266,6 +269,10 @@ export class AttendanceScanPageComponent {
 
   /** The ticket cookie is in place: log in if needed, then show what is about to be confirmed. */
   private afterTicket(): void {
+    if (!this.organizationSlug()) {
+      this.showMissingOrganizationError();
+      return;
+    }
     if (!this.tokenStore.isAuthenticated()) {
       this.state.set('login');
       return;
@@ -278,6 +285,18 @@ export class AttendanceScanPageComponent {
       },
       error: (error: unknown) => this.fail(error),
     });
+  }
+
+  private organizationSlug(): string | null {
+    return attendanceScanSlug(
+      organizationSlugFromUrl(this.router.url),
+      this.tokenStore.organizationSlug(),
+    );
+  }
+
+  private showMissingOrganizationError(): void {
+    this.errorMessage.set(this.i18n.t('courses.attendance.errors.generic'));
+    this.state.set('error');
   }
 
   private fail(error: unknown): void {
