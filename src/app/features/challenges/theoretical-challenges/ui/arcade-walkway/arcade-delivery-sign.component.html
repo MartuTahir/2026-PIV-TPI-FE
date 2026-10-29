@@ -17,7 +17,7 @@
         type="button"
         class="sign-button secondary"
         (keydown)="$event.stopPropagation()"
-        (click)="cancel.emit()"
+        (click)="dismissed.emit()"
       >
         {{ 'arcadeWalkway.exitCancel' | t }}
       </button>

@@ -27,7 +27,7 @@ export class ArcadeDeliverySignComponent {
   readonly phase = input.required<DeliveryPhase>();
   /** How many questions have no answer yet; the sign warns about them. */
   readonly pendingCount = input(0);
-  readonly cancel = output<void>();
+  readonly dismissed = output<void>();
   readonly confirm = output<void>();
   readonly seeResult = output<void>();
 

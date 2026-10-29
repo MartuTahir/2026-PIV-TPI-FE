@@ -491,7 +491,7 @@
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (keydown.escape)="cancelExit()"
-      (cancel)="cancelExit()"
+      (dismissed)="cancelExit()"
       (confirm)="confirmExit()"
       (seeResult)="seeResult.emit()"
     ></section>
