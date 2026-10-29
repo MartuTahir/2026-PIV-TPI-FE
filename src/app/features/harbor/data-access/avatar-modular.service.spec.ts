@@ -38,7 +38,14 @@ describe('AvatarModularService error channel', () => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
-        { provide: TokenStoreService, useValue: { userId: (): string => 'avatar-student' } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            userId: (): string => 'avatar-student',
+            // Only a student owns a global avatar in Roadmap.
+            hasAnyRole: (roles: readonly string[]): boolean => roles.includes('STUDENT'),
+          },
+        },
         { provide: HttpGenericService, useValue: http },
         { provide: ToastService, useValue: toast },
       ],
