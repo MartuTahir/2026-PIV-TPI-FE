@@ -217,11 +217,9 @@ describe('CatalogManageListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(element().querySelectorAll('app-shop-course-item app-shop-course-card').length).toBe(
-        2,
-      );
-      expect(element().querySelector('.vit-cta a')?.getAttribute('href')).toBe(
-        '/marketplace/course/c-1',
+      expect(element().querySelectorAll('app-shop-course-item app-vitrina-card').length).toBe(2);
+      expect(element().querySelector('app-vitrina-card a')?.getAttribute('href')).toBe(
+        '/courses/c-1/market',
       );
       expect(element().textContent).not.toContain('Gestionar vitrina');
     });
@@ -260,7 +258,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
       const grid = element().querySelector('.vit-list');
       expect(grid?.getAttribute('data-view')).toBe('cards');
-      expect(element().querySelector('app-shop-course-card article')?.classList).not.toContain(
+      expect(element().querySelector('app-vitrina-card article')?.classList).not.toContain(
         'is-list',
       );
 
@@ -268,9 +266,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(grid?.getAttribute('data-view')).toBe('list');
-      expect(element().querySelector('app-shop-course-card article')?.classList).toContain(
-        'is-list',
-      );
+      expect(element().querySelector('app-vitrina-card article')?.classList).toContain('is-list');
     });
 
     it('names the items "cursos", not "cohortes", in its loading and pagination texts', () => {

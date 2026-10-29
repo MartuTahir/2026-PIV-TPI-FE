@@ -20,10 +20,15 @@ import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
-import type {
-  ModerationAuditAction,
-  ModerationAuditItem,
+import {
+  MODERATION_AUDIT_ACTIONS,
+  type ModerationAuditItem,
 } from '../../data-access/community.models';
+import {
+  moderationAuditActionLabel,
+  moderationAuditActionTone,
+  moderationAuditRoleLabel,
+} from '../../data-access/moderation-audit';
 
 /**
  * Presentational table displaying immutable moderation audit records (HU-C6.6).
@@ -119,22 +124,11 @@ export class ModerationAuditTableComponent {
 
   protected readonly actionOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const actions: ModerationAuditAction[] = [
-      'HIDE_CONTENT',
-      'RESTORE_CONTENT',
-      'CLOSE_QUESTION',
-      'REOPEN',
-      'LOCK',
-      'UNLOCK',
-      'DUPLICATE',
-      'FEATURE',
-      'DISMISS_REPORT',
-    ];
     return [
       { value: '', label: this.i18n.t('community.moderation.audit.filterActionAll') },
-      ...actions.map(action => ({
+      ...MODERATION_AUDIT_ACTIONS.map(action => ({
         value: action,
-        label: this.i18n.t(`community.moderation.audit.actions.${action}`),
+        label: this.actionLabel(action),
       })),
     ];
   });
@@ -163,22 +157,15 @@ export class ModerationAuditTableComponent {
   }
 
   actionTone(action: string): Tone {
-    switch (action) {
-      case 'HIDE_CONTENT':
-      case 'LOCK':
-      case 'CLOSE_QUESTION':
-        return 'danger';
-      case 'RESTORE_CONTENT':
-      case 'UNLOCK':
-      case 'REOPEN':
-        return 'success';
-      case 'FEATURE':
-        return 'gold';
-      case 'DUPLICATE':
-        return 'secondary';
-      default:
-        return 'neutral';
-    }
+    return moderationAuditActionTone(action);
+  }
+
+  actionLabel(action: string): string {
+    return moderationAuditActionLabel(this.i18n, action);
+  }
+
+  roleLabel(role: string | null): string {
+    return moderationAuditRoleLabel(this.i18n, role);
   }
 
   targetLink(item: ModerationAuditItem): readonly (string | number)[] | null {
