@@ -1343,7 +1343,8 @@
         "atLeast": "Para aprovar: {{ value }} ou mais"
       },
       "gateFlag": "{{ name }} abaixo do mínimo",
-      "barTotal": "Total {{ value }} de 100"
+      "barTotal": "Total {{ value }} de 100",
+      "reward": "Recompensa"
     }
   },
   "challengeForm": {
@@ -16475,6 +16476,7 @@
       "hud": {
         "title": "Personalização",
         "liveView": "Cais 3D · Visão ao vivo",
+        "customColor": "Escolher uma cor personalizada",
         "ready": "Pronto",
         "readyAria": "Salvar alterações e voltar ao cais",
         "closeAria": "Fechar o editor e voltar ao cais",
@@ -19786,7 +19788,7 @@
     "myClasses": "← Meus cursos",
     "backToWorlds": "◀ Mundos",
     "progressTitle": "Nós visitados: {{ visited }} de {{ total }} · Leituras obrigatórias: {{ reading }}",
-    "settings": "⚙️ Configurações",
+    "settings": "Opções",
     "settingsAvatar": "Personagem: {{ name }}",
     "controlsHelp": "Controles do mundo",
     "worlds": "Mundos",
@@ -19820,7 +19822,6 @@
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "readSummary": "Você leu {{ read }} de {{ available }}. Toque em um para ir até ele no mapa.",
     "noNodes": "Esta unidade ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",
@@ -23743,6 +23744,7 @@
     "retry": "Tentar novamente",
     "errorForbidden": "Só o professor responsável pelo curso pode alterar o personagem-guia.",
     "previewAria": "Pré-visualização de {{ name }}",
+    "rotateHint": "Arraste para girar o personagem. Você também pode usar as setas esquerda e direita.",
     "noPreview": "Seu navegador não pode exibir a visualização 3D."
   },
   "codeLines": {
@@ -29010,6 +29012,87 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    }
+  },
+  "worldSettings": {
+    "title": "Opções",
+    "subtitle": "Personalize sua experiência",
+    "sections": "Seções de configurações",
+    "sound": "Som",
+    "camera": "Câmeras",
+    "effects": "Efeitos",
+    "soundHint": "Ajuste o volume do mundo ao seu gosto.",
+    "music": "Música",
+    "musicHint": "A trilha sonora de cada cenário",
+    "soundEffects": "Efeitos sonoros",
+    "soundEffectsHint": "Passos, botões, recompensas e sons do jogo",
+    "cameraHint": "Escolha como explorar o mundo.",
+    "effectsHint": "Personalize os efeitos visuais do cenário.",
+    "visualEffects": "Efeitos visuais",
+    "visualEffectsHint": "Partículas, luzes e animações ambientais. Não altera o som.",
+    "instant": "As alterações são aplicadas imediatamente",
+    "overviewCameraHint": "A câmera do arquipélago é fixa. Esta preferência se aplica dentro das etapas.",
+    "overviewEffectsHint": "Esta preferência de efeitos visuais se aplica dentro das etapas."
+  },
+  "nodeMenu": {
+    "toggle": "Nós · {{ count }}",
+    "go": "Ir ao nó",
+    "goNamed": "Ir para {{ name }}",
+    "details": "Mais detalhes",
+    "detailsNamed": "Mais detalhes de {{ name }}",
+    "goPrerequisite": "Ir ao pré-requisito"
+  },
+  "worldMenu": {
+    "sections": "Seções do menu",
+    "title": "Menu",
+    "wellbeing": "Bem-estar",
+    "ranking": "Ranking",
+    "profile": "Perfil",
+    "inventory": "Inventário",
+    "equipment": "Equipamento",
+    "loading": "Carregando…",
+    "noCourse": "Nenhum curso selecionado.",
+    "loadError": "Não foi possível carregar esta seção.",
+    "retry": "Tentar novamente",
+    "noWellbeing": "Ainda não há dados suficientes de bem-estar.",
+    "noRanking": "Ainda não há posições disponíveis.",
+    "you": "Você",
+    "points": "pontos",
+    "xp": "XP",
+    "coins": "Moedas",
+    "lives": "Vidas",
+    "balanceUnavailable": "Moedas e vidas indisponíveis.",
+    "character": "Personagem",
+    "cape": "Capa",
+    "helmet": "Capacete",
+    "saveAvatar": "Salvar",
+    "avatarApplied": "Avatar atualizado.",
+    "avatarLocalOnly": "O avatar está salvo neste dispositivo. Tentaremos sincronizá-lo novamente.",
+    "characters": {
+      "Knight": "Cavaleiro",
+      "Barbarian": "Bárbaro",
+      "Mage": "Mago",
+      "Ranger": "Explorador",
+      "Rogue": "Ladino",
+      "Skeleton_Warrior": "Guerreiro esqueleto",
+      "Skeleton_Mage": "Mago esqueleto",
+      "Skeleton_Rogue": "Ladino esqueleto",
+      "Skeleton_Minion": "Esqueleto",
+      "Mannequin": "Manequim"
+    },
+    "experience": "Experiência",
+    "level": "Nível {{ level }}",
+    "levelProgressAria": "Progresso do nível {{ level }}",
+    "noPet": "Nenhum mascote equipado.",
+    "petPreview": "Prévia 3D do seu mascote equipado",
+    "wellbeingTabs": {
+      "score": "Pontuação geral",
+      "evolution": "Evolução",
+      "pillars": "Pilares",
+      "improvement": "Melhoria",
+      "previous": "Recomendação anterior",
+      "next": "Próxima recomendação",
+      "page": "Recomendação {{page}}"
     }
   }
 }

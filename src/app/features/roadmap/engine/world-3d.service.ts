@@ -1,4 +1,5 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
@@ -578,6 +579,49 @@ export interface WorldCallbacks {
 
 @Injectable()
 export class World3dService {
+  private readonly worldAudio = inject(AudioService);
+  private avatarRefreshGeneration = 0;
+
+  /** Replaces the player's appearance without rebuilding the stage or moving the character. */
+  async refreshAvatar(): Promise<void> {
+    const controller = this.charController;
+    const config = this.avatarModular.read();
+    if (!controller?.char || !config || !this.renderer) return;
+    const generation = ++this.avatarRefreshGeneration;
+    try {
+      const avatar = await this.avatarModular.buildAvatar(config);
+      if (
+        generation !== this.avatarRefreshGeneration ||
+        controller !== this.charController ||
+        !this.renderer
+      ) {
+        avatar.detach();
+        return;
+      }
+      await controller.setAvatar(avatar, this.scene);
+      controller.setViewFirst(this.camController?.view === 'first');
+    } catch (error: unknown) {
+      this.logger.error('Could not refresh the player avatar', error);
+    }
+  }
+
+  // Persist overlay state across async initialization and unit reloads.
+  private controlsBlocked = false;
+
+  setControlsBlocked(blocked: boolean): void {
+    this.controlsBlocked = blocked;
+    this.charController?.setInputBlocked(blocked);
+  }
+
+  /** Every new controller inherits the current overlay lock before input is bound. */
+  private createCharacterController(): CharacterController {
+    const controller = new CharacterController(this.assets, this.sx, this.sz, running =>
+      this.worldAudio.playFootstep(running),
+    );
+    controller.setInputBlocked(this.controlsBlocked);
+    return controller;
+  }
+
   private readonly textures = new WorldTextures();
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
@@ -2177,7 +2221,7 @@ export class World3dService {
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
-    this.charController = new CharacterController(this.assets, this.sx, this.sz);
+    this.charController = this.createCharacterController();
     this.charController.bindInput();
 
     // Click-to-move: right click or tap (dragging does not move)
@@ -2931,6 +2975,14 @@ export class World3dService {
       }
       this.camController.snapTo(char);
     }
+    return true;
+  }
+
+  /** Locate any map node, including locked ones, without changing access or progress. */
+  focusNode(nodeId: string): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point || this.isDestroyed || !this.camController) return false;
+    this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
     return true;
   }
 
