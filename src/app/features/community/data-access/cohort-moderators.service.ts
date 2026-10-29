@@ -1,4 +1,4 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -7,6 +7,8 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AssignModeratorRequest,
   CohortModerator,
+  ModeratorPage,
+  ModeratorQuery,
   RevokeModeratorRequest,
 } from './community.models';
 
@@ -20,9 +22,16 @@ const INLINE_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) 
 export class CohortModeratorsService {
   private readonly http = inject(HttpGenericService);
 
-  /** Assignments of the cohort, newest first. */
-  list(cohortId: string): Observable<CohortModerator[]> {
-    return this.http.get<CohortModerator[]>(moderatorsPath(cohortId), INLINE_FAILURE);
+  /** One page of the assignments of the cohort, filtered and ordered by the backend. */
+  list(cohortId: string, query: ModeratorQuery): Observable<ModeratorPage> {
+    let params = new HttpParams()
+      .set('page', query.page)
+      .set('size', query.size)
+      .set('sort', query.sort)
+      .set('direction', query.direction);
+    if (query.status) params = params.set('status', query.status);
+    if (query.search) params = params.set('search', query.search);
+    return this.http.get<ModeratorPage>(moderatorsPath(cohortId), { ...INLINE_FAILURE, params });
   }
 
   /** Makes a student of the cohort a moderator. */

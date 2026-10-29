@@ -30,10 +30,10 @@
   font-size: var(--fs-small);
 }
 
+/* Same gap as the reports tab leaves between its table and its pager. */
 .pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--space-4);
+  display: block;
+  margin-block-start: var(--space-5);
 }
 
 .visually-hidden {

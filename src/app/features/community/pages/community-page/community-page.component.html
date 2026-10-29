@@ -156,7 +156,21 @@
                   [title]="'community.management.' + item.key | t"
                   [icon]="item.icon"
                   [link]="item.link"
-                />
+                >
+                  <!-- The work waiting in the tray, so a moderator sees it without opening it. -->
+                  @if (pendingReportsCount() > 0) {
+                    <generic-badge
+                      trailing
+                      tone="danger"
+                      size="sm"
+                      [attr.aria-label]="
+                        'community.management.pendingAria' | t: { count: pendingReportsCount() }
+                      "
+                    >
+                      {{ pendingReportsCount() }}
+                    </generic-badge>
+                  }
+                </generic-list-item>
               }
             </div>
           </nav>

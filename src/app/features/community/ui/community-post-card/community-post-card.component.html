@@ -82,7 +82,13 @@
 
       <div class="head">
         <h3 class="title" [id]="titleId()">
-          <a class="title-link" [routerLink]="threadLink()" [attr.title]="card().title">
+          <!-- The feed query rides along, so the thread can return to the same forum, filters and page. -->
+          <a
+            class="title-link"
+            [routerLink]="threadLink()"
+            queryParamsHandling="preserve"
+            [attr.title]="card().title"
+          >
             {{ card().title }}
           </a>
         </h3>
