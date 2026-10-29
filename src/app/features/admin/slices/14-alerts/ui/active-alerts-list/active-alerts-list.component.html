@@ -118,6 +118,20 @@
           </div>
 
           <div class="alert-footer">
+            <generic-tooltip [text]="'admin.alerts.list.delete' | t">
+              <generic-button
+                class="delete-alert-button"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                destructive
+                [ariaLabel]="deleteLabel(alert)"
+                [disabled]="deleting()"
+                (click)="delete.emit(alert)"
+              >
+                <generic-icon name="trash" />
+              </generic-button>
+            </generic-tooltip>
             @if (alert.notifiedAt) {
               <generic-button variant="ghost" size="sm" class="notified-button" [disabled]="true">
                 {{ notifiedLabel(alert) }}
@@ -127,6 +141,7 @@
                 variant="primary"
                 size="sm"
                 class="notify-button"
+                [disabled]="deleting()"
                 (click)="notify.emit(alert)"
               >
                 {{ 'admin.alerts.list.notify' | t }}
@@ -152,6 +167,25 @@
         <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.status }}</generic-badge>
       }
     </ng-template>
+    <!-- ui-review: the requested direct trash action must remain visible instead of an ellipsis menu. -->
+    <ng-template genericTableCell="actions" let-row>
+      @if (alertOf(row); as alert) {
+        <generic-tooltip [text]="'admin.alerts.list.delete' | t">
+          <generic-button
+            class="delete-alert-button"
+            variant="ghost"
+            size="sm"
+            iconOnly
+            destructive
+            [ariaLabel]="deleteLabel(alert)"
+            [disabled]="deleting()"
+            (click)="delete.emit(alert)"
+          >
+            <generic-icon name="trash" />
+          </generic-button>
+        </generic-tooltip>
+      }
+    </ng-template>
     <ng-template genericTableCell="notification" let-row>
       @if (alertOf(row); as alert) {
         @if (alert.notifiedAt) {
@@ -162,6 +196,7 @@
             variant="secondary"
             size="sm"
             class="notify-button"
+            [disabled]="deleting()"
             (click)="notify.emit(alert)"
           >
             {{ 'admin.alerts.list.notify' | t }}

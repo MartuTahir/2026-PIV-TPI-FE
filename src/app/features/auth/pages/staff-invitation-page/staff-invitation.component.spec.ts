@@ -59,7 +59,7 @@ function stubTermsService(
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
-  let location: { replaceState: ReturnType<typeof vi.fn> };
+  let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
@@ -83,7 +83,7 @@ describe('StaffInvitationComponent', () => {
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
   ): void {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -467,7 +467,7 @@ describe('StaffInvitationComponent', () => {
   });
 
   it('uses the same invalid-link message when peek fails', () => {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),

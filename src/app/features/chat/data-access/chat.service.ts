@@ -251,13 +251,16 @@ export class ChatService {
   }
 
   /**
-   * Asks someone the caller has never written to (`POST /api/notifications/chat/requests`).
-   * The room opens for both only after that person accepts.
+   * Writes to someone the caller has never written to (`POST /api/notifications/chat/requests`).
+   * The first message travels with the request; the room opens for both only after that person
+   * accepts.
    */
   createMessageRequest(request: CreateMessageRequest): Observable<MessageRequestOutcome> {
+    // The panel shows the refusal on its form, so the global toast would only repeat it.
     return this.http.post<MessageRequestOutcome, CreateMessageRequest>(
       `${CHAT_API}/requests`,
       request,
+      QUIET_FAILURE,
     );
   }
 

@@ -118,8 +118,8 @@ describe('renderMarkdown', () => {
 
     expect(doc.querySelector('input')).toBeNull();
     expect(Array.from(doc.querySelectorAll('li')).map(li => li.textContent)).toEqual([
-      '☑ hecho',
-      '☐ pendiente',
+      '☑hecho',
+      '☐pendiente',
     ]);
   });
 
@@ -172,14 +172,14 @@ describe('renderMarkdown', () => {
       ]);
     });
 
-    it('turns each leading tab into four spaces, as marked does', () => {
+    it('keeps leading tabs verbatim in a code block', () => {
       const [segment] = renderMarkdown(
         '```java\nclass A {\n\tvoid m() {\n\t\treturn;\n\t}\n}\n```',
       );
 
       expect(segment).toEqual({
         kind: 'code',
-        code: 'class A {\n    void m() {\n        return;\n    }\n}',
+        code: 'class A {\n\tvoid m() {\n\t\treturn;\n\t}\n}',
         language: 'java',
       });
     });

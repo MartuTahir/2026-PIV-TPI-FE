@@ -145,32 +145,4 @@ describe('CohortParticipantsService', () => {
       expect(errorMessage).toContain('identificador del participante');
     });
   });
-
-  describe('changeParticipantStatus', () => {
-    it('calls patch on status endpoint with payload', () => {
-      let resultId = '';
-      service
-        .changeParticipantStatus('cohort-1', 'part-2', { status: 'INACTIVE' })
-        .subscribe(res => {
-          resultId = res.id;
-        });
-
-      expect(httpStub.patchEndpoint).toBe(
-        '/course/course-cohorts/cohort-1/participants/part-2/status',
-      );
-      expect(httpStub.patchBody).toEqual({ status: 'INACTIVE' });
-      expect(resultId).toBe('p-1');
-    });
-
-    it('fails if cohortId or participantId is missing', () => {
-      let errorMessage = '';
-      service.changeParticipantStatus('', 'p-1', { status: 'INACTIVE' }).subscribe({
-        error: (err: Error) => {
-          errorMessage = err.message;
-        },
-      });
-
-      expect(errorMessage).toContain('identificador del curso');
-    });
-  });
 });

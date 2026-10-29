@@ -197,7 +197,7 @@ describe('ActiveAlertsListComponent', () => {
     // THEN: only the moment it fired takes the strong style
     const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
     expect(triggered.length).toBe(1);
-    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).toContain('Fecha de Emisión:');
     expect(triggered[0].textContent).not.toContain('Inactiva desde');
   });
 
@@ -341,6 +341,43 @@ describe('ActiveAlertsListComponent', () => {
   });
 
   describe('cards or table', () => {
+    it('disables notification in both views while deletion is pending', () => {
+      render(mockAlerts);
+      const notify = vi.fn();
+      component.notify.subscribe(notify);
+      fixture.componentRef.setInput('deleting', true);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const button = root().querySelector<HTMLButtonElement>('.notify-button button');
+        expect(button?.disabled).toBe(true);
+        button?.click();
+      }
+      expect(notify).not.toHaveBeenCalled();
+      expect(component.columns().find(column => column.key === 'actions')?.align).toBe('right');
+    });
+    it('offers labelled delete controls for active and inactive alerts in both views', () => {
+      const deleted = vi.fn();
+      component.delete.subscribe(deleted);
+      render(mockAlerts);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const buttons = root().querySelectorAll<HTMLButtonElement>('.delete-alert-button button');
+        expect(buttons.length).toBe(2);
+        expect(buttons[0].getAttribute('aria-label')).toContain('Programación IV');
+        expect(buttons[1].getAttribute('aria-label')).toContain('Global');
+        buttons[1].click();
+        expect(deleted).toHaveBeenLastCalledWith(mockAlerts[1]);
+      }
+      expect(root().querySelector('thead')?.textContent).toContain('Fecha de Emisión');
+      expect(root().querySelector('thead')?.textContent).toContain('Acciones');
+      fixture.componentRef.setInput('deleting', true);
+      fixture.detectChanges();
+      expect(root().querySelector<HTMLButtonElement>('.delete-alert-button button')?.disabled).toBe(
+        true,
+      );
+    });
     it('mode_noSavedChoice_startsWithCards', () => {
       render(mockAlerts);
 

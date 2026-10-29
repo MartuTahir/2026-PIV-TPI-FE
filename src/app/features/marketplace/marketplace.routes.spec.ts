@@ -44,6 +44,7 @@ interface TokenStoreStub {
   roles: () => Role[];
   isAdmin: () => boolean;
   hasAnyRole: (allowed: Role[]) => boolean;
+  organizationId: () => string | null;
 }
 
 function stubStore(roles: Role[]): TokenStoreStub {
@@ -52,6 +53,8 @@ function stubStore(roles: Role[]): TokenStoreStub {
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    // An organization session: a platform one (null) is denied every organization capability.
+    organizationId: () => 'org-1',
   };
 }
 
@@ -476,7 +479,26 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
       '/marketplace/manage/c-1/auctions/a-1/edit',
       ['Cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
+    ['/marketplace/manage/c-1/chests', ['Cursos', 'Mercado', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/publish', ['Cursos', 'Mercado', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests/ch-1', ['Cursos', 'Mercado', 'Cofres', 'Detalle del cofre']],
+    [
+      '/marketplace/manage/c-1/chests/ch-1/edit',
+      ['Cursos', 'Mercado', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
+    ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);
+  });
+});
+
+describe('course chests student route', () => {
+  it('resolves student chests route under the course', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/course/c-1/chests');
+    expect(router.url).toBe('/marketplace/course/c-1/chests');
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
+      'course/:courseId/chests',
+    );
   });
 });

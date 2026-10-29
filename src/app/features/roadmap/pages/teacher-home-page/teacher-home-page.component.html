@@ -77,14 +77,16 @@
                   >
                     {{ 'teacherHome.edit' | t }}
                   </a>
-                  <a
-                    genericButton
-                    size="sm"
-                    variant="gold"
-                    [routerLink]="['/roadmap/badges', a.courseCohortId]"
-                  >
-                    {{ 'teacherHome.badges' | t }}
-                  </a>
+                  @if (permissions.can('manageBadges')) {
+                    <a
+                      genericButton
+                      size="sm"
+                      variant="gold"
+                      [routerLink]="['/roadmap/badges', a.courseCohortId]"
+                    >
+                      {{ 'teacherHome.badges' | t }}
+                    </a>
+                  }
                   <a
                     genericButton
                     size="sm"
