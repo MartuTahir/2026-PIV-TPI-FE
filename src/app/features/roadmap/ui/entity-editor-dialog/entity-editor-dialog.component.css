@@ -759,16 +759,6 @@
 
 /* ---------------------------------------------------------------- challenge card */
 
-.challenge-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--bg-surface-alt, var(--bg-surface));
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
 .challenge-card-icon {
   display: flex;
   flex: 0 0 auto;
@@ -824,12 +814,6 @@
 }
 
 /* Inside a disclosure the body keeps its own rhythm, away from the summary line. */
-.group-body {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-}
-
 .group-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
@@ -939,4 +923,103 @@
 
 .rules-panel {
   gap: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- origin toggle */
+
+/*
+ * The pair that decides where a value comes from sits in the disclosure head, to the right of the
+ * title, as the mock asks. It is two pressed-state buttons, so the state is read without colour.
+ */
+.origin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---------------------------------------------------------------- group body */
+
+/*
+ * Two columns: the field the node may set, and the value the challenge already brings. The right
+ * column is read-only, so the teacher can compare before overriding.
+ */
+.group-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding-top: var(--space-2);
+}
+
+.group-body.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (width <= 40rem) {
+  .group-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.group-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.group-field.window-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inherited-block {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-3);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.inherited-label {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.inherited-block .inherited-value {
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+  background: none;
+  border: 0;
+}
+
+.inherited-block generic-badge {
+  justify-self: start;
+}
+
+/* ---------------------------------------------------------------- challenge card */
+
+.challenge-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card, var(--radius-control));
+}
+
+.challenge-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.challenge-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

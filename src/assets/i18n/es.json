@@ -20666,7 +20666,8 @@
         "lives": "Vidas",
         "ai": "Inteligencia artificial",
         "items": "Ítems permitidos en el desafío"
-      }
+      },
+      "replacesHere": "Se sustituye solo en este nodo"
     },
     "ai": {
       "rolesLabel": "Asistentes que puede usar el nodo",
@@ -20722,7 +20723,8 @@
       "editOriginal": "Editar desafío original",
       "confirmedShort": "Confirmado",
       "typeLabel": "Práctico",
-      "noChallengeYet": "Este nodo todavía no tiene desafío."
+      "noChallengeYet": "Este nodo todavía no tiene desafío.",
+      "pickChallenge": "Elegir desafío"
     },
     "nodeOptions": {
       "heading": "Opciones del nodo",
@@ -20966,7 +20968,9 @@
       "difficulty": "Dificultad: {{ value }}",
       "edit": "Editar desafío",
       "change": "Cambiar"
-    }
+    },
+    "titleNode": "Título del nodo",
+    "descriptionNodeOptional": "Descripción del nodo (opcional)"
   },
   "courseEditor": {
     "backToCourse": "Volver al curso",

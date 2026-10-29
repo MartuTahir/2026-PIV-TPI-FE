@@ -27,6 +27,7 @@ import {
   GenericDrawer,
   GenericIcon,
   GenericIconPicker,
+  type GenericIconName,
   type GenericIconPickerOption,
   GenericInput,
   GenericImportButton,
@@ -1810,6 +1811,11 @@ export class EntityEditorDialogComponent implements OnInit {
   setIconKey(value: string): void {
     if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
   }
+
+  /** Glyph of the challenge card: what kind of challenge the node carries. */
+  readonly challengeGlyph = computed<GenericIconName>(() =>
+    this.isExam() ? 'medal' : this.createdChallengeType() === 'PRACTICAL' ? 'swords' : 'quiz',
+  );
 
   /** Type of the node as the header badge names it. */
   readonly nodeTypeLabelOf = computed(() => {

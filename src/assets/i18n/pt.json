@@ -20653,7 +20653,8 @@
         "lives": "Vidas",
         "ai": "Inteligência artificial",
         "items": "Itens permitidos no desafio"
-      }
+      },
+      "replacesHere": "Substituído apenas neste nó"
     },
     "ai": {
       "rolesLabel": "Assistentes que este nó pode usar",
@@ -20709,7 +20710,8 @@
       "editOriginal": "Editar desafio original",
       "confirmedShort": "Confirmado",
       "typeLabel": "Prático",
-      "noChallengeYet": "Este nó ainda não tem desafio."
+      "noChallengeYet": "Este nó ainda não tem desafio.",
+      "pickChallenge": "Escolher desafio"
     },
     "nodeOptions": {
       "heading": "Opções do nó",
@@ -20964,7 +20966,9 @@
     "removePublishedResourceBody": "Você vai remover {{ name }} desta seção. Esta ação não pode ser desfeita.",
     "removePublishedResourceConfirm": "Excluir recurso",
     "resourceRemovalErrorTitle": "Não foi possível excluir o recurso",
-    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente."
+    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente.",
+    "titleNode": "Título do nó",
+    "descriptionNodeOptional": "Descrição do nó (opcional)"
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",

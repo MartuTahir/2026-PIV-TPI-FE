@@ -20666,7 +20666,8 @@
         "lives": "Lives",
         "ai": "Artificial intelligence",
         "items": "Items allowed in the challenge"
-      }
+      },
+      "replacesHere": "Replaced on this node only"
     },
     "ai": {
       "rolesLabel": "Assistants this node may use",
@@ -20722,7 +20723,8 @@
       "editOriginal": "Edit original challenge",
       "confirmedShort": "Confirmed",
       "typeLabel": "Practical",
-      "noChallengeYet": "This node has no challenge yet."
+      "noChallengeYet": "This node has no challenge yet.",
+      "pickChallenge": "Choose challenge"
     },
     "nodeOptions": {
       "heading": "Node options",
@@ -20966,7 +20968,9 @@
       "difficulty": "Difficulty: {{ value }}",
       "edit": "Edit challenge",
       "change": "Change"
-    }
+    },
+    "titleNode": "Node title",
+    "descriptionNodeOptional": "Node description (optional)"
   },
   "courseEditor": {
     "backToCourse": "Back to the course",

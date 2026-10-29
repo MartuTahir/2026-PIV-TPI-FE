@@ -76,7 +76,8 @@ describe('ChallengePoolStore', () => {
     store();
     await settle();
     http.expectNone(() => true);
-    expect(store().catalog().PRACTICAL.status).toBe('loading');
+    // «No request» is not a pending answer: reporting it as loading spun the selector for ever.
+    expect(store().catalog().PRACTICAL.status).toBe('empty');
   });
 
   it('never asks for the staff-only pool without the permission to read it (a student)', async () => {

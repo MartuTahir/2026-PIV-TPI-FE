@@ -1364,6 +1364,8 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
     fixture.componentRef.setInput('initialAvailable', false);
     fixture.componentRef.setInput('challengePool', pool);
     await fixture.whenStable();
+    // The list lives in the picker: open it so the draft can be read as the chosen row.
+    component.openChallengeSelection();
     fixture.detectChanges();
   }
 
