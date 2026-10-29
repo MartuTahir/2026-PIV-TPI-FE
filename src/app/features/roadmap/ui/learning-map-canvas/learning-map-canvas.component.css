@@ -596,3 +596,23 @@
   outline: 2px dashed var(--tpi-danger);
   outline-offset: 2px;
 }
+
+.node-add {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 4;
+  opacity: 0;
+}
+
+.node-add:focus-visible,
+.card-slot:hover .node-add,
+.card-slot:focus-within .node-add {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .node-add {
+    opacity: 1;
+  }
+}

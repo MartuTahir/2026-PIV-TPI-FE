@@ -241,6 +241,13 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.creationContext()).toEqual({ sectionId: 'u1', prerequisiteId: 'A' });
   });
 
+  it('announces typed section prerequisites in the creation context', () => {
+    const { page } = mount();
+    page.openCreation({ sectionId: 'u2', prerequisiteId: 'u1', prerequisiteKind: 'section' });
+    expect(page.liveStatus()).toContain('Práctica');
+    expect(page.liveStatus()).toContain('Fundamentos');
+  });
+
   it('opens creation instead of navigating when adding a node', () => {
     const { page } = mount();
     page.onAddNode();

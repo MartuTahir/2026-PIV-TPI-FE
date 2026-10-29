@@ -93,6 +93,17 @@
                 {{ unit.name }}
               </button>
             </h3>
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="region-add"
+              [attr.aria-label]="'graphEditor.frame.addSection' | t: { name: unit.name }"
+              (click)="requestCreation(unit.id, undefined, $event)"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
             @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
               <button
                 type="button"
@@ -176,7 +187,7 @@
                 genericButton
                 variant="quiet"
                 size="sm"
-                (click)="addNode.emit(unit.id)"
+                (click)="requestCreation(unit.id, undefined, $event); addNode.emit(unit.id)"
               >
                 {{ 'graphEditor.canvas.addFirstNode' | t }}
               </button>
@@ -233,6 +244,17 @@
                     <span class="visually-hidden" [id]="'lm-desc-' + node.id">
                       {{ cardDescription(node) }}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    class="node-add"
+                    [attr.aria-label]="'graphEditor.frame.addAfterNode' | t: { name: node.name }"
+                    (click)="requestCreation(unit.id, node.id, $event)"
+                  >
+                    <span aria-hidden="true">+</span>
                   </button>
                   <button
                     type="button"

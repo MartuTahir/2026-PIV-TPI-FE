@@ -32008,6 +32008,8 @@
       "collapseAll": "Collapse all"
     },
     "frame": {
+      "addSection": "Add node in {{ name }}",
+      "addAfterNode": "Add node requiring {{ name }}",
       "level": "Level {{ n }}"
     },
     "overview": {
@@ -32361,6 +32363,12 @@
       "save": "Save"
     },
     "wizard": {
+      "contextChallengeUnavailable": "To keep this requirement, link an existing challenge. You can create a new one before returning to the map.",
+      "contextFreePrerequisite": "New node requiring {{ prerequisite }}; choose its section.",
+      "sectionRequired": "Requires the {{ name }} section",
+      "clearPrerequisite": "Remove requirement",
+      "contextSection": "New node in {{ section }}.",
+      "contextPrerequisite": "New node in {{ section }}, requiring {{ prerequisite }}.",
       "openGeneral": "Create units in General",
       "noLinkedSection": "This section is not linked to Courses; select existing material.",
       "uploadFailed": "The content could not be uploaded. Check the details and try again.",

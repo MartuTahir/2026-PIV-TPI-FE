@@ -55,6 +55,7 @@ export interface LearningMapConnectionRequest {
 export interface LearningMapCreateRequest {
   readonly sectionId?: string;
   readonly prerequisiteId?: string;
+  readonly prerequisiteKind?: 'node' | 'section';
 }
 
 /** Validation feedback; reason is a display-ready localized message. */
@@ -1112,6 +1113,12 @@ export class LearningMapCanvasComponent {
     this.announcement.set(`${element.textContent?.trim() ?? ''}: ${feedback}`);
   }
 
+  /** Opens node creation at a section, optionally requiring the given node. */
+  protected requestCreation(sectionId: string, prerequisiteId?: string, event?: Event): void {
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+    this.createRequested.emit({ sectionId, ...(prerequisiteId ? { prerequisiteId } : {}) });
+  }
+
   /** A port click provides a keyboard and single-pointer alternative to dragging. */
   protected activatePort(endpoint: LearningMapEndpoint): void {
     const source = this.keyboardSource();
@@ -1136,7 +1143,11 @@ export class LearningMapCanvasComponent {
     if (!source) return;
     this.keyboardSource.set(null);
     this.keyboardTarget.set(null);
-    this.createRequested.emit({ ...(sectionId ? { sectionId } : {}), prerequisiteId: source.id });
+    this.createRequested.emit({
+      ...(sectionId ? { sectionId } : {}),
+      prerequisiteId: source.id,
+      ...(source.kind === 'section' ? { prerequisiteKind: 'section' as const } : {}),
+    });
     this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
   }
 
@@ -1153,6 +1164,7 @@ export class LearningMapCanvasComponent {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
     this.connectFrom.set(null);
     this.lastClient = { x: event.clientX, y: event.clientY };
     this.relationDrag.set({
@@ -1239,6 +1251,7 @@ export class LearningMapCanvasComponent {
     this.createRequested.emit({
       ...(section ? { sectionId: section.id } : {}),
       prerequisiteId: drag.source,
+      ...(drag.sourceKind === 'section' ? { prerequisiteKind: 'section' as const } : {}),
     });
     this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
   }
@@ -1581,7 +1594,29 @@ export class LearningMapCanvasComponent {
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
-    const endpoint = this.endpointOf(target);
+    const endpoint =
+      this.endpointOf(target) ??
+      this.endpointOf(
+        target?.closest('.card-slot')?.querySelector('[data-node]') ??
+          target?.closest('.region-head')?.querySelector('[data-section]') ??
+          null,
+      );
+    if (
+      event.key.toLowerCase() === 'n' &&
+      endpoint &&
+      !this.keyboardSource() &&
+      !this.relationDrag()
+    ) {
+      const sectionId =
+        endpoint.kind === 'section'
+          ? endpoint.id
+          : this.units().find(unit => unit.nodes.some(node => node.id === endpoint.id))?.id;
+      if (sectionId) {
+        event.preventDefault();
+        this.requestCreation(sectionId, endpoint.kind === 'node' ? endpoint.id : undefined);
+      }
+      return;
+    }
     if (event.key.toLowerCase() === 'c' && endpoint && !this.keyboardSource()) {
       event.preventDefault();
       this.connectFrom.set(null);

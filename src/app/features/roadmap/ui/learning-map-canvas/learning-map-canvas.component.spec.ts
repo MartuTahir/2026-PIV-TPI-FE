@@ -471,6 +471,70 @@ describe('LearningMapCanvasComponent', () => {
     ]);
   });
 
+  it('opens creation when a relation drag lands in a section body or empty space', () => {
+    const creations = collect(fixture.componentInstance.createRequested);
+    const connections = collect(fixture.componentInstance.connectRequested);
+    const canvas = fixture.componentInstance as unknown as {
+      startRelationDrag(event: PointerEvent, endpoint: { id: string; kind: 'node' }): void;
+      onPointerMove(event: PointerEvent): void;
+      onPointerUp(event: PointerEvent): void;
+    };
+    const pointer = (x: number, y: number): PointerEvent =>
+      ({
+        button: 0,
+        pointerId: 1,
+        clientX: x,
+        clientY: y,
+        preventDefault: () => undefined,
+        stopPropagation: () => undefined,
+      }) as PointerEvent;
+    const source = layout().nodes.get('A')!;
+    const destination = layout().regions.get('u4')!;
+    canvas.startRelationDrag(pointer(source.x, source.y), { id: 'A', kind: 'node' });
+    const body = pointer(
+      destination.x + destination.width / 2,
+      destination.y + destination.height - 5,
+    );
+    canvas.onPointerMove(body);
+    canvas.onPointerUp(body);
+    canvas.startRelationDrag(pointer(source.x, source.y), { id: 'A', kind: 'node' });
+    const empty = pointer(layout().width + 200, layout().height + 200);
+    canvas.onPointerMove(empty);
+    canvas.onPointerUp(empty);
+    expect(creations).toEqual([{ sectionId: 'u4', prerequisiteId: 'A' }, { prerequisiteId: 'A' }]);
+    expect(connections).toEqual([]);
+  });
+
+  it('requests contextual creation from section and node add controls', () => {
+    const requests = collect(fixture.componentInstance.createRequested);
+    clickButton(region('u1').querySelector<HTMLButtonElement>('.region-add')!);
+    clickButton(card('A').parentElement!.querySelector<HTMLButtonElement>('.node-add')!);
+    expect(requests).toEqual([{ sectionId: 'u1' }, { sectionId: 'u1', prerequisiteId: 'A' }]);
+  });
+
+  it('requests the same contextual creation with N on a section or node', () => {
+    const requests = collect(fixture.componentInstance.createRequested);
+    region('u1')
+      .querySelector<HTMLButtonElement>('[data-section]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));
+    card('A').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }),
+    );
+    expect(requests).toEqual([{ sectionId: 'u1' }, { sectionId: 'u1', prerequisiteId: 'A' }]);
+  });
+
+  it('keeps section origin kind in keyboard creation requests', () => {
+    const requests = collect(fixture.componentInstance.createRequested);
+    clickButton(region('u1').querySelector<HTMLButtonElement>('.region-handle')!);
+    const create = Array.from(region('u4').querySelectorAll<HTMLButtonElement>('button')).find(
+      button => text(button) === 'Crear acá',
+    )!;
+    clickButton(create);
+    expect(requests).toEqual([
+      { sectionId: 'u4', prerequisiteId: 'u1', prerequisiteKind: 'section' },
+    ]);
+  });
+
   it('requests creation inside a section with a selected prerequisite', () => {
     const requests = collect(fixture.componentInstance.createRequested);
     clickButton(card('A').parentElement!.querySelector<HTMLButtonElement>('.node-handle')!);

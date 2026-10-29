@@ -61,7 +61,11 @@ import type {
   RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  withSubsections,
+  XP_BY_DIFFICULTY,
+} from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   canvasVerdictOf,
@@ -77,6 +81,7 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { type RuleCandidate } from '../../domain/unlock-rules';
+import { prerequisitePolicy } from '../../domain/prerequisite-policy';
 import { BIOME_LABEL } from '../labels';
 import { PrerequisitesStepComponent } from '../prerequisites-step/prerequisites-step.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -687,6 +692,25 @@ const NODE_NAME_MIN = 2;
       @if (activeStepId() === 'prerequisites') {
         <div class="pane">
           <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
+          @if (
+            initialSectionRequired() &&
+            initialPrerequisiteKind() === 'section' &&
+            initialPrerequisiteId()
+          ) {
+            <generic-callout
+              tone="info"
+              [title]="'graphEditor.wizard.sectionRequired' | t: { name: initialSectionName() }"
+            >
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                (click)="initialSectionRequired.set(false)"
+              >
+                {{ 'graphEditor.wizard.clearPrerequisite' | t }}
+              </generic-button>
+            </generic-callout>
+          }
           @if (prerequisiteCanvas(); as canvas) {
             <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
           } @else {
@@ -833,6 +857,13 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly initialSectionId = input<string>('');
   readonly initialPrerequisiteId = input<string>('');
+  readonly initialPrerequisiteKind = input<'node' | 'section'>('node');
+  readonly initialSectionRequired = signal(true);
+  readonly initialSectionName = computed(
+    () =>
+      withSubsections(this.sections()).find(section => section.id === this.initialPrerequisiteId())
+        ?.name ?? this.initialPrerequisiteId(),
+  );
   readonly allowSectionCreation = input(true);
   readonly initialDraft = input<NodeWizardDraft | null>(null);
   readonly canCreateChallenge = input(false);
@@ -1213,11 +1244,11 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   readonly sectionOptions = computed(() =>
-    this.sections().map(s => ({ value: s.id, label: s.name })),
+    withSubsections(this.sections()).map(s => ({ value: s.id, label: s.name })),
   );
 
   readonly sectionName = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
+    () => withSubsections(this.sections()).find(s => s.id === this.sectionId())?.name ?? '—',
   );
 
   /** Positions the assistant offers: start, after each existing node, or the end of the unit. */
@@ -1240,7 +1271,7 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
   readonly unitNodes = computed(() =>
-    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
+    insertionNodesOf(withSubsections(this.sections()).find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -1589,9 +1620,13 @@ export class NodeCreationWizardComponent implements OnInit {
       }
       return [...activities.slice(0, index), stand, ...activities.slice(index)];
     };
-    const sections = this.sections().map(section =>
-      section.id === sectionId ? { ...section, activities: place(section.activities) } : section,
-    );
+    const placeInSection = (items: readonly Section[]): Section[] =>
+      items.map(section => ({
+        ...section,
+        activities: section.id === sectionId ? place(section.activities) : section.activities,
+        subsections: placeInSection(section.subsections ?? []),
+      }));
+    const sections = placeInSection(this.sections());
     return requirementCanvasOf(sections, 'node', NEW_NODE_ID, this.connections());
   });
 
@@ -1632,10 +1667,47 @@ export class NodeCreationWizardComponent implements OnInit {
     this.editedPrerequisites.set(draft);
   }
 
+  private readonly initialSectionVerdict = computed(() => {
+    const prerequisite = this.initialPrerequisiteId();
+    const sectionId = this.sectionId();
+    if (
+      !this.initialSectionRequired() ||
+      this.initialPrerequisiteKind() !== 'section' ||
+      !prerequisite ||
+      !sectionId
+    )
+      return null;
+    const insert = (sections: readonly Section[]): Section[] =>
+      sections.map(section => ({
+        ...section,
+        activities:
+          section.id === sectionId
+            ? [
+                ...section.activities,
+                {
+                  id: NEW_NODE_ID,
+                  name: this.newNodeName(),
+                  type: this.nodeType(),
+                  isMandatory: this.isMandatory(),
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ]
+            : section.activities,
+        subsections: insert(section.subsections ?? []),
+      }));
+    return prerequisitePolicy(insert(this.sections()), this.connections())(
+      { id: NEW_NODE_ID, kind: 'node' },
+      { id: prerequisite, kind: 'section' },
+    );
+  });
+
   /** Why the rule cannot be saved yet, in words; empty when it can. */
   readonly prerequisitesBlocked = computed(() => {
     this.i18n.lang();
     const draft = this.prerequisiteDraft();
+    if (this.initialSectionVerdict() && !this.initialSectionVerdict()?.allowed)
+      return this.i18n.t('requirementsPicker.invalidBlock');
     if (invalidMinXpGroupIds(draft).length > 0) return this.i18n.t('requirementsPicker.xpInvalid');
     const verdictOf = this.prerequisiteVerdictOf();
     if (verdictOf && invalidDraftLeafIds(draft, verdictOf).length > 0) {
@@ -1650,7 +1722,16 @@ export class NodeCreationWizardComponent implements OnInit {
     const order = new Map(
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
     );
-    return draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+    const rule = draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+    const prerequisite = this.initialPrerequisiteId();
+    return this.initialSectionRequired() &&
+      this.initialPrerequisiteKind() === 'section' &&
+      prerequisite
+      ? {
+          ...rule,
+          operands: [...rule.operands, { elementId: prerequisite, elementType: 'SECTION' }],
+        }
+      : rule;
   });
 
   /** «Se desbloquea con», for the review step. */
@@ -1660,11 +1741,19 @@ export class NodeCreationWizardComponent implements OnInit {
     const names = new Map(
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.name]) : [],
     );
-    return requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
+    const summary = requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
       and: this.i18n.t('rulesWizard.group.and'),
       or: this.i18n.t('rulesWizard.group.or'),
       xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
     });
+    if (this.initialPrerequisiteKind() !== 'section' || !this.initialPrerequisiteId())
+      return summary;
+    const section = withSubsections(this.sections()).find(
+      item => item.id === this.initialPrerequisiteId(),
+    );
+    return [summary, section?.name ?? this.initialPrerequisiteId()]
+      .filter(Boolean)
+      .join(` ${this.i18n.t('rulesWizard.group.and')} `);
   });
 
   readonly canCreate = computed(
@@ -1679,7 +1768,7 @@ export class NodeCreationWizardComponent implements OnInit {
     if (!this.initialDraft() && this.initialSectionId())
       this.sectionId.set(this.initialSectionId());
     const prerequisite = this.initialPrerequisiteId();
-    if (prerequisite && !this.initialDraft()) {
+    if (prerequisite && this.initialPrerequisiteKind() === 'node' && !this.initialDraft()) {
       this.editedPrerequisites.set({
         ...emptyRequirementDraft(),
         operands: [requirementLeaf(prerequisite)],

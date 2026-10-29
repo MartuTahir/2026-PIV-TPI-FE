@@ -127,7 +127,6 @@
           (selectNode)="onSelectNode({ id: $event })"
           (selectRelation)="onCanvasRelation($event)"
           (selectUnit)="onSelectUnit($event)"
-          (addNode)="onAddNode()"
           (connect)="onConnect($event)"
         />
         @if (popoverAnchor(); as anchor) {
@@ -228,10 +227,15 @@
           ›
         </button>
         @if (creationContext(); as context) {
+          @if (context.prerequisiteId) {
+            <generic-callout tone="info">
+              {{ 'graphEditor.wizard.contextChallengeUnavailable' | t }}
+            </generic-callout>
+          }
           <app-node-creation-wizard
             presentation="inline"
             [initialDraft]="wizardDraft()"
-            [canCreateChallenge]="canAuthorChallenges()"
+            [canCreateChallenge]="canAuthorChallenges() && !context.prerequisiteId"
             [challengeAuthoring]="challengeAuthoring()"
             [challengePool]="challengePoolStore.catalog()"
             [materialsOf]="materialsOf"
@@ -249,6 +253,7 @@
             [connections]="store.connections()"
             [initialSectionId]="context.sectionId ?? ''"
             [initialPrerequisiteId]="context.prerequisiteId ?? ''"
+            [initialPrerequisiteKind]="context.prerequisiteKind ?? 'node'"
             [allowSectionCreation]="isOwnRoadmap()"
             [saving]="creationSaving()"
             (cancelled)="closeCreation()"

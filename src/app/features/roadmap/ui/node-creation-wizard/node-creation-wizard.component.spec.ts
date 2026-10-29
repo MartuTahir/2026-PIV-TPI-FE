@@ -71,6 +71,32 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('accepts a nested section as the creation destination', async () => {
+    const sections: Section[] = [{ ...UNITS[0], subsections: [UNITS[1]] }];
+    const fixture = await create(sections, 'u2');
+    expect(fixture.componentInstance.sectionOptions()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: 'u2' })]),
+    );
+    expect(fixture.componentInstance.sectionName()).toBe('Unidad 2');
+    expect(fixture.componentInstance.prerequisiteCanvas()).not.toBeNull();
+  });
+
+  it('preloads a section prerequisite as a typed rule and allows removing it', async () => {
+    const fixture = await create(UNITS, 'u2');
+    fixture.componentRef.setInput('initialPrerequisiteId', 'u1');
+    fixture.componentRef.setInput('initialPrerequisiteKind', 'section');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.prerequisiteRule().operands).toContainEqual({
+      elementId: 'u1',
+      elementType: 'SECTION',
+    });
+    fixture.componentInstance.initialSectionRequired.set(false);
+    expect(fixture.componentInstance.prerequisiteRule().operands).not.toContainEqual({
+      elementId: 'u1',
+      elementType: 'SECTION',
+    });
+  });
+
   it('requires a Courses section identity for direct upload when requested', async () => {
     const fixture = await create(
       [{ ...UNITS[0], courseSectionId: 'courses-section' }, UNITS[1]],

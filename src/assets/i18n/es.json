@@ -32008,6 +32008,8 @@
       "collapseAll": "Contraer todo"
     },
     "frame": {
+      "addSection": "Agregar nodo en {{ name }}",
+      "addAfterNode": "Agregar nodo que requiere {{ name }}",
       "level": "Nivel {{ n }}"
     },
     "overview": {
@@ -32361,6 +32363,12 @@
       "save": "Guardar"
     },
     "wizard": {
+      "contextChallengeUnavailable": "Para conservar este requisito, vinculá un desafío existente. Podés crear uno nuevo antes de volver al mapa.",
+      "contextFreePrerequisite": "Nuevo nodo con {{ prerequisite }} como requisito; elegí su sección.",
+      "sectionRequired": "Requiere la sección {{ name }}",
+      "clearPrerequisite": "Quitar requisito",
+      "contextSection": "Nuevo nodo en {{ section }}.",
+      "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
       "openGeneral": "Crear unidades en General",
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",

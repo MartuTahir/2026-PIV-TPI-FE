@@ -785,6 +785,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
+    if (context.sectionId) {
+      const section = this.nameOf(context.sectionId, 'section');
+      if (context.prerequisiteId)
+        this.announce('graphEditor.wizard.contextPrerequisite', {
+          section,
+          prerequisite: this.nameOf(context.prerequisiteId, context.prerequisiteKind ?? 'node'),
+        });
+      else this.announce('graphEditor.wizard.contextSection', { section });
+    } else if (context.prerequisiteId) {
+      this.announce('graphEditor.wizard.contextFreePrerequisite', {
+        prerequisite: this.nameOf(context.prerequisiteId, context.prerequisiteKind ?? 'node'),
+      });
+    } else this.announce('graphEditor.connect.createRequested');
     this.uploadedContent.set(null);
     this.contentUploadError.set(null);
     this.contextualPanelOpen.set(true);
