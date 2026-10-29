@@ -472,7 +472,7 @@ export class PostEditorPageComponent {
     );
   }
 
-  /** Announces publication after uploads and opens the feed of its forum. */
+  /** Announces publication after uploads; the page then opens the feed of its forum, the drawer stays put. */
   private finishPostNavigation(forumId?: string, postType?: PostType): void {
     if (!forumId || !postType) return;
     const title = this.i18n.t('community.postEditor.successToastTitle');
@@ -484,6 +484,7 @@ export class PostEditorPageComponent {
     this.formDirty.set(false);
     this.toast.success(title, detail);
     this.published.emit();
+    if (this.embedded()) return;
 
     const cohort = this.cohortId();
     if (cohort) {

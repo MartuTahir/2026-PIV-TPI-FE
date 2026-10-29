@@ -613,11 +613,11 @@ export class CommunityPageComponent {
     this.requestCloseQuestionDrawer();
   }
 
-  /** The editor already toasts; the list and the discovery sections reload to show the new post. */
+  /** The editor already toasts; only the visible view reloads and the URL stays. */
   onQuestionPublished(): void {
     this.isQuestionDrawerOpen.set(false);
-    this.feed.reload();
-    this.discovery.reloadAll();
+    if (this.feed.isDiscovery()) this.discovery.reloadAll();
+    else this.feed.reload();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */

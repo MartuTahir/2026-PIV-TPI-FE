@@ -594,7 +594,7 @@ describe('PostEditorPageComponent', () => {
       expect(routerMock.navigate).not.toHaveBeenCalled();
     });
 
-    it('tells the host when the post is published, then opens the feed as on the page', () => {
+    it('does not navigate after publishing from the feed drawer', () => {
       const published = vi.fn();
       component.published.subscribe(published);
 
@@ -608,9 +608,7 @@ describe('PostEditorPageComponent', () => {
       });
 
       expect(published).toHaveBeenCalledTimes(1);
-      expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
-        queryParams: { foro: 'f-1' },
-      });
+      expect(routerMock.navigate).not.toHaveBeenCalled();
     });
   });
 

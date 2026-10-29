@@ -23,6 +23,8 @@ import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.s
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
+import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { FeedCard } from '../../data-access/feed-view';
 import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
@@ -1036,7 +1038,7 @@ describe('CommunityPageComponent', () => {
       expect(drawerEditor()).toBeNull();
     });
 
-    it('closes after publishing and stays on the forum feed', () => {
+    it('closes after publishing without navigating', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       communityService.createPost.mockReturnValue(
         of({ id: 'post-9', forumId: 'f-1', postType: 'QUESTION' }),
@@ -1054,9 +1056,7 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       expect(drawerEditor()).toBeNull();
-      expect(navigate).toHaveBeenCalledWith(['/courses', mockCohortId, 'community'], {
-        queryParams: { foro: 'f-1' },
-      });
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -1495,13 +1495,34 @@ describe('CommunityPageComponent', () => {
       expect(root().querySelector('app-community-feed')).toBeNull();
     });
 
-    it('reloads the discovery sections after a publish, since the list is not requested there', async () => {
+    it('reloads only the discovery sections in discovery mode', async () => {
       await open('/?foro=f-1');
-      const reloadAll = vi.spyOn(component.discovery, 'reloadAll');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const reload = vi.spyOn(feedStore, 'reload');
 
       component.onQuestionPublished();
 
-      expect(reloadAll).toHaveBeenCalled();
+      expect(reloadAll).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads only the list after publishing in list mode', async () => {
+      await open('/?tab=recent&browse=1&foro=f1');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reload = vi.spyOn(feedStore, 'reload');
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const navigate = vi.spyOn(router, 'navigate');
+      const url = router.url;
+
+      component.onQuestionPublished();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reloadAll).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe(url);
     });
 
     it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(
