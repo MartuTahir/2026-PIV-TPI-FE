@@ -103,14 +103,15 @@ export class PostEditorPageComponent {
   private createdPostId: string | null = null;
   private nextAttachmentUploadId = 0;
 
-  // Only a student has its own attempts (engine-challenge.my-attempt.read); Motor caps the page at 48.
-  protected readonly attemptsResource = this.attemptsService.resource(
-    () =>
-      this.permissions.can('viewOwnAttempts')
-        ? { page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }
-        : undefined,
-    new HttpContext().set(SKIP_ERROR_TOAST, true),
-  );
+  // Only a student has its own attempts (engine-challenge.my-attempt.read); walks every page so none is missed.
+  protected readonly attemptsResource = rxResource({
+    params: () => (this.permissions.can('viewOwnAttempts') ? true : undefined),
+    stream: () =>
+      this.attemptsService.listAll(
+        { size: 48, search: '', status: 'COMPLETED', type: '' },
+        new HttpContext().set(SKIP_ERROR_TOAST, true),
+      ),
+  });
 
   readonly cohortId = computed(
     () =>
@@ -191,7 +192,7 @@ export class PostEditorPageComponent {
   private readonly completedChallengeIds = computed(() => {
     const attempts =
       !this.attemptsResource.error() && this.attemptsResource.hasValue()
-        ? (this.attemptsResource.value()?.data ?? [])
+        ? (this.attemptsResource.value() ?? [])
         : [];
     return new Set(
       attempts
