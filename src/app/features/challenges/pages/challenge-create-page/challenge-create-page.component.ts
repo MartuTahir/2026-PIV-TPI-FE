@@ -843,6 +843,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const type = this.practicalType();
       untracked(() => this.selection.challengeType.set(type));
     });
+    // Picking a technology the chosen modality does not accept (SQL under algorithms) moves the
+    // modality to one it accepts, so the pick and the modality are never a circular restriction.
+    effect(() => {
+      const type = this.selection.challengeType();
+      if (!type || !(FORM_PRACTICAL_TYPES as readonly string[]).includes(type)) return;
+      untracked(() => {
+        if (this.practicalType() !== type) this.practicalType.set(type);
+      });
+    });
     // A resolved language that does not offer the chosen modality (a query technology only offers
     // the query) never swaps it silently: the author confirms the replacement or changes the pick.
     effect(() => {

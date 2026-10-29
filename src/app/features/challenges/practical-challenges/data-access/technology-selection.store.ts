@@ -14,8 +14,9 @@ import {
   SelectionRequest,
   SelectionResolution,
   TechnologyOption,
-  disabledReasonOf,
+  compatibleTypeOf,
   parseSelectionResolution,
+  unavailableReasonOf,
 } from './technology-selection.models';
 
 const COMPOSITION_ENDPOINT = '/practical-challenge/technology-catalog/composition';
@@ -131,16 +132,30 @@ export class TechnologySelectionStore {
       (this.state() === 'answered' && this.result()?.executionFunction != null),
   );
 
-  /** Why a technology cannot be ticked for the current challenge type, or null when it can. */
+  /**
+   * Why a technology cannot be ticked, or null when it can. The current challenge type never
+   * disables it: ticking a technology that needs another type moves the type (see `toggle`).
+   */
   disabledReason(option: TechnologyOption): string | null {
-    return disabledReasonOf(option, this.challengeType());
+    return unavailableReasonOf(option);
   }
 
-  /** Ticks or unticks one technology; the answer to a function question never outlives its pick. */
+  /**
+   * Ticks or unticks one technology; the answer to a function question never outlives its pick.
+   * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
+   * one it does, so the pick and the type are chosen together instead of blocking each other.
+   */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
-    if (checked) next.add(id);
-    else next.delete(id);
+    if (checked) {
+      next.add(id);
+      const option = this.options().find(entry => entry.id === id);
+      const current = this.challengeType();
+      const compatible = option ? compatibleTypeOf(option, current) : null;
+      if (compatible && compatible !== current) this.challengeType.set(compatible);
+    } else {
+      next.delete(id);
+    }
     this.picked.set(next);
     this.answer.set(null);
   }

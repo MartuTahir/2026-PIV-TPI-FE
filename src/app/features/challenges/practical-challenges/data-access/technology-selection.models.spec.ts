@@ -1,8 +1,10 @@
 import {
+  compatibleTypeOf,
   disabledReasonOf,
   parseSelectionResolution,
   parseTechnologyOptions,
   technologyKindOf,
+  unavailableReasonOf,
 } from './technology-selection.models';
 
 describe('technologyKindOf', () => {
@@ -142,6 +144,33 @@ describe('disabledReasonOf', () => {
   it('explains a type whose pairs are all refused, and a type the language does not offer', () => {
     expect(disabledReasonOf(option, 'B')).toBe('Off B');
     expect(disabledReasonOf(option, 'C')).toBe('');
+  });
+});
+
+describe('compatibleTypeOf', () => {
+  const sql = parseTechnologyOptions([
+    {
+      id: 'sql',
+      available: true,
+      capabilities: ['SQL_QUERY'],
+      challengeTypes: [
+        { challengeType: 'ALGORITHMS', frontendKind: 'none', available: false },
+        { challengeType: 'SQL_QUERY', frontendKind: 'none', available: true },
+      ],
+    },
+  ])[0];
+
+  it('moves to the one type SQL supports and keeps a supported type', () => {
+    expect(compatibleTypeOf(sql, 'ALGORITHMS')).toBe('SQL_QUERY');
+    expect(compatibleTypeOf(sql, undefined)).toBe('SQL_QUERY');
+    expect(compatibleTypeOf(sql, 'SQL_QUERY')).toBe('SQL_QUERY');
+  });
+
+  it('offers nothing for a technology that is unavailable or accepts no type', () => {
+    const off = parseTechnologyOptions([{ id: 'x', available: false }])[0];
+    expect(compatibleTypeOf(off, 'ALGORITHMS')).toBeNull();
+    expect(unavailableReasonOf(sql)).toBeNull();
+    expect(unavailableReasonOf(off)).toBe('');
   });
 });
 

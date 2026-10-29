@@ -5,7 +5,7 @@ import {
   ExecutionFunction,
   SelectionResolution,
   TechnologyOption,
-  disabledReasonOf,
+  unavailableReasonOf,
 } from './technology-selection.models';
 import { SelectionState, TechnologySelectionStore } from './technology-selection.store';
 
@@ -57,7 +57,7 @@ export class FakeTechnologySelectionStore {
   retries = 0;
 
   disabledReason(option: TechnologyOption): string | null {
-    return disabledReasonOf(option, this.challengeType());
+    return unavailableReasonOf(option);
   }
 
   toggle(id: string, checked: boolean): void {

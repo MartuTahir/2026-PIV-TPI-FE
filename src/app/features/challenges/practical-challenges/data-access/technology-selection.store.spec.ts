@@ -22,6 +22,14 @@ function option(id: string, overrides: Partial<TechnologyOption> = {}): Technolo
   };
 }
 
+function pair(
+  challengeType: string,
+  available: boolean,
+  reason: string | null = null,
+): TechnologyOption['combinations'][number] {
+  return { challengeType, frontendKind: 'none', persistenceKind: 'none', available, reason };
+}
+
 const CATALOG = [
   option('java'),
   option('javascript', { kind: 'dual' }),
@@ -255,7 +263,7 @@ describe('TechnologySelectionStore', () => {
     expect(store.resolved()).toBe(true);
   });
 
-  it('explains why a technology cannot be ticked for the chosen type', () => {
+  it('explains why a technology cannot be ticked, whatever the current type', () => {
     const unavailable = option('angular', {
       available: false,
       reason: 'Angular frontend stack is not configured for composition',
@@ -264,22 +272,78 @@ describe('TechnologySelectionStore', () => {
       'Angular frontend stack is not configured for composition',
     );
     const limited = option('java', {
-      combinations: [
-        {
-          challengeType: 'BUG_FIXING',
-          frontendKind: 'none',
-          persistenceKind: 'none',
-          available: false,
-          reason: 'No template',
-        },
-      ],
+      combinations: [pair('BUG_FIXING', false, 'No template')],
     });
-    store.challengeType.set('BUG_FIXING');
     expect(store.disabledReason(limited)).toBe('No template');
     store.challengeType.set('SQL_QUERY');
-    expect(store.disabledReason(limited)).toBe('');
-    store.challengeType.set(undefined);
-    expect(store.disabledReason(limited)).toBeNull();
+    expect(store.disabledReason(limited)).toBe('No template');
+  });
+
+  describe('technology and modality picked together', () => {
+    const JAVA = option('java', {
+      language: 'JAVA',
+      combinations: [pair('ALGORITHMS', true), pair('SQL_QUERY', false, 'Java has no SQL')],
+    });
+    const SQL = option('sql', {
+      language: 'SQL',
+      kind: 'neutral',
+      combinations: [
+        pair('ALGORITHMS', false, 'SQL only supports SQL_QUERY'),
+        pair('SQL_QUERY', true),
+      ],
+    });
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, SQL]);
+    });
+
+    it('keeps SQL selectable under the initial modality', () => {
+      store.challengeType.set('ALGORITHMS');
+      expect(store.disabledReason(SQL)).toBeNull();
+      expect(store.disabledReason(JAVA)).toBeNull();
+    });
+
+    it('moves the modality to SQL_QUERY when SQL is picked', async () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('keeps the modality when the picked technology already accepts it', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('java', true);
+      expect(store.challengeType()).toBe('ALGORITHMS');
+    });
+
+    it('still rejects an incompatible pair through the resolver answer', async () => {
+      store.challengeType.set('SQL_QUERY');
+      store.toggle('sql', true);
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL).flush({
+        catalog_version: 1,
+        selection: ['java', 'sql'],
+        status: 'UNSUPPORTED',
+        unsupported_reason: 'combination_unavailable',
+        message: 'Java and SQL cannot be combined',
+      });
+      await settle();
+      expect(store.resolved()).toBe(false);
+    });
+
+    it('does not move the modality for a technology that accepts none', () => {
+      const none = option('legacy', { combinations: [pair('ALGORITHMS', false, 'Off')] });
+      fakeLanguageCatalog().options.set([none]);
+      store.challengeType.set('SQL_QUERY');
+      store.toggle('legacy', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      http.match(URL);
+    });
   });
   it('invalidates a resolved answer synchronously when the type changes', async () => {
     store.toggle('java', true);
