@@ -298,3 +298,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The name in the list opens the detail; it reads as the plain name, not as a link or a button. */
+.catalog-row-open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+}
+
+.catalog-row-open:hover {
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+}
+
+/* Detail of a badge: the medallion big, its tags, then what earns it. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+  text-align: center;
+}
+
+.detail-image {
+  display: block;
+  width: 9rem;
+  height: 9rem;
+  object-fit: contain;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  max-width: 100%;
+}
+
+.detail-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

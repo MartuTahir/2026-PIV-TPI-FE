@@ -7,7 +7,20 @@
         <app-pixel-icon [grid]="pixelIcon().grid" [colors]="pixelIcon().colors" [size]="56" />
       }
       <div class="title catalog-card-title">
-        <generic-title [attr.id]="titleId()" [level]="3">{{ name() }}</generic-title>
+        <generic-title [attr.id]="titleId()" [level]="3">
+          <!-- A kit button whose click area is stretched over the whole card (see the CSS), so the
+               card opens as one target without nesting buttons inside a button. -->
+          <button
+            type="button"
+            genericButton
+            variant="link"
+            class="open"
+            [attr.aria-label]="'badges.catalog.openAria' | t: { name: name() }"
+            (click)="open.emit(badge())"
+          >
+            {{ name() }}
+          </button>
+        </generic-title>
         @if (ownedByTeacher() && editable() && editableHelp(); as topic) {
           <app-help-hint [topic]="topic" />
         }

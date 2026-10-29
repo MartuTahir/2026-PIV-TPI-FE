@@ -3476,6 +3476,12 @@
       "editTitle": "Editar insignia",
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
+      "openAria": "Ver el detalle de {{ name }}",
+      "detail": {
+        "how": "Cómo se consigue",
+        "about": "Sobre esta insignia",
+        "close": "Cerrar"
+      },
       "editBlocked": "No se puede editar: a su regla le falta el criterio.",
       "delete": "Eliminar",
       "deleteAria": "Eliminar la insignia {{ name }}",
@@ -3563,6 +3569,17 @@
       "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
       "title": "Mis insignias",
       "earnedCount": "Insignias obtenidas ({{ n }})",
+      "viewLabel": "Vista de las insignias",
+      "viewCards": "Tarjetas",
+      "viewCardsTitle": "Ver como tarjetas",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Tus insignias del curso",
+      "col": {
+        "name": "Insignia",
+        "how": "Cómo se consigue",
+        "date": "Fecha de obtención"
+      },
       "detail": {
         "how": "Cómo se consigue",
         "about": "Sobre esta insignia",

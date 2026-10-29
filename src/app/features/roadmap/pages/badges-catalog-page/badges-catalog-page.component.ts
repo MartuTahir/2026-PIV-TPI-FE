@@ -87,6 +87,7 @@ import {
   BadgeIconTier,
   badgeCategory,
 } from '../../data-access/badges/badges.models';
+import { badgeReason } from '../../data-access/badges/badge-showcase';
 import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -1345,6 +1346,41 @@ export class BadgesCatalogPageComponent {
   protected criterionLabel(c: BadgeCriterion): string {
     this.i18n.lang();
     return this.i18n.t(`badges.criteria.${c}`);
+  }
+
+  // ── detail of a badge, opened by clicking its card or its name in the list
+  /** Id of the badge whose detail is open. */
+  protected readonly detailId = signal<string | null>(null);
+  protected readonly detailOpen = signal(false);
+
+  /** The badge of the open detail, read from the catalog so an edit or a hide shows at once. */
+  protected readonly detail = computed(() => {
+    this.i18n.lang();
+    const badge = this.badges().find(b => b.badgeId === this.detailId());
+    if (!badge) return null;
+    const how = badgeReason(this.i18n, badge);
+    const about = badgeDescription(this.i18n, badge).trim();
+    return {
+      badge,
+      name: badgeName(this.i18n, badge),
+      imageUrl: this.insigniaImage(badge.code, badge.iconTier),
+      pixel: this.icon(badge),
+      how,
+      // The free text of the teacher, when it says more than the rule already does.
+      about: about && about !== how ? about : '',
+      canEdit: this.isTeacher() && badge.origin === 'TEACHER' && isBadgeEditable(badge),
+    };
+  });
+
+  protected openDetail(badge: BadgeCatalog): void {
+    this.detailId.set(badge.badgeId);
+    this.detailOpen.set(true);
+  }
+
+  /** Goes from the detail to the editor of the same badge. */
+  protected editFromDetail(badge: BadgeCatalog): void {
+    this.detailOpen.set(false);
+    this.startEdit(badge);
   }
 
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {

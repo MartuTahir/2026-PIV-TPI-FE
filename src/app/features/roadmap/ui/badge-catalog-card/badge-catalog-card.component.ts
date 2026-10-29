@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericText,
   GenericTitle,
@@ -33,6 +34,7 @@ import { PixelIconComponent } from '../pixel-icon/pixel-icon.component';
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericText,
     GenericTitle,
@@ -55,6 +57,8 @@ export class BadgeCatalogCardComponent {
   /** Help of the badges the teacher can edit. */
   readonly editableHelp = input<HelpTopic>();
 
+  /** The teacher asks for the detail of the badge (the title, stretched over the whole card). */
+  readonly open = output<BadgeCatalog>();
   readonly edit = output<BadgeCatalog>();
   readonly remove = output<BadgeCatalog>();
   /** The teacher asks to turn the system badge off in the course, or back on. */

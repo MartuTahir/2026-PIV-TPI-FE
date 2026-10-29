@@ -67,6 +67,27 @@ describe('BadgeCatalogCardComponent', () => {
     );
   });
 
+  it('opens the detail when the title is clicked, whoever looks', () => {
+    for (const canManage of [true, false]) {
+      TestBed.resetTestingModule();
+      const { fixture, el } = render(TEACHER_BADGE, canManage);
+      const emitted: BadgeCatalog[] = [];
+      fixture.componentInstance.open.subscribe(b => emitted.push(b));
+
+      el.querySelector<HTMLElement>('button.open')!.click();
+
+      expect(emitted).toEqual([TEACHER_BADGE]);
+    }
+  });
+
+  it('names the card button with the badge it opens', () => {
+    const { el } = render(TEACHER_BADGE, true);
+
+    expect(el.querySelector('button.open')?.getAttribute('aria-label')).toContain(
+      'Ver el detalle de',
+    );
+  });
+
   it('offers a teacher to hide a system badge and tells the parent when asked', () => {
     const { fixture, el } = render(SYSTEM_BADGE, true);
     const emitted: BadgeCatalog[] = [];

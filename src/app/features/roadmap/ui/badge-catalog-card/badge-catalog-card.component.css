@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: block;
   height: 100%;
 }
@@ -75,4 +76,36 @@
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
+}
+
+/* The title button covers the whole card, so the card is one click target. It reads as the
+   plain title: same color and weight, no link look. */
+.open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+}
+
+.open:hover {
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: '';
+}
+
+/* What the teacher can do on the card stays above that area and keeps its own click. */
+.title app-help-hint,
+.footer {
+  position: relative;
+  z-index: 1;
 }

@@ -379,7 +379,16 @@
               } @else {
                 <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="40" />
               }
-              <span>{{ i.name }}</span>
+              <button
+                type="button"
+                genericButton
+                variant="link"
+                class="catalog-row-open"
+                [attr.aria-label]="'badges.catalog.openAria' | t: { name: i.name }"
+                (click)="openDetail(i)"
+              >
+                {{ i.name }}
+              </button>
               @if (isTeacher() && i.origin === 'TEACHER' && isBadgeEditable(i)) {
                 <app-help-hint [topic]="help.teacherBadge" />
               }
@@ -473,6 +482,7 @@
               [canManage]="roles.role() === 'TEACHER'"
               [busy]="saving() || deleting() || changingVisibility()"
               [editableHelp]="help.teacherBadge"
+              (open)="openDetail($event)"
               (edit)="startEdit($event)"
               (remove)="askRemove($event)"
               (toggleHidden)="changeVisibility($event, !$event.hidden)"
@@ -518,6 +528,57 @@
     (confirmed)="confirmRemove()"
     (cancelled)="cancelRemove()"
   />
+
+  <generic-modal
+    [(open)]="detailOpen"
+    size="md"
+    [title]="detail()?.name ?? ''"
+    [closeLabel]="'badges.catalog.detail.close' | t"
+  >
+    @if (detail(); as d) {
+      <div class="detail">
+        @if (d.imageUrl) {
+          <img class="detail-image" [src]="d.imageUrl" alt="" />
+        } @else {
+          <app-pixel-icon [grid]="d.pixel.grid" [colors]="d.pixel.colors" [size]="96" />
+        }
+        <div class="detail-tags">
+          <generic-badge
+            [tone]="d.badge.origin === 'SYSTEM' ? 'secondary' : 'primary'"
+            appearance="outline"
+            size="sm"
+          >
+            {{ 'badges.catalog.origin.' + d.badge.origin | t }}
+          </generic-badge>
+          @if (d.badge.hidden) {
+            <generic-badge tone="neutral" size="sm">
+              {{ 'badges.catalog.hiddenTag' | t }}
+            </generic-badge>
+          }
+        </div>
+        <section class="detail-section">
+          <generic-subtitle>{{ 'badges.catalog.detail.how' | t }}</generic-subtitle>
+          <p class="detail-text">{{ d.how }}</p>
+        </section>
+        @if (d.about) {
+          <section class="detail-section">
+            <generic-subtitle>{{ 'badges.catalog.detail.about' | t }}</generic-subtitle>
+            <p class="detail-text">{{ d.about }}</p>
+          </section>
+        }
+        @if (d.canEdit) {
+          <generic-button
+            variant="secondary"
+            size="md"
+            type="button"
+            (click)="editFromDetail(d.badge)"
+          >
+            {{ 'badges.catalog.edit' | t }}
+          </generic-button>
+        }
+      </div>
+    }
+  </generic-modal>
 
   <generic-modal
     [(open)]="suggestedPanelOpen"

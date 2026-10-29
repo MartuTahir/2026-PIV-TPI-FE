@@ -59,6 +59,8 @@ interface BadgesCatalogInternals {
   valueError: Signal<string>;
   createSuggested: () => void;
   openSuggested: () => void;
+  openDetail: (badge: BadgeCatalog) => void;
+  detailOpen: WritableSignal<boolean>;
   closeSuggested: () => void;
   toggleSuggested: (key: string, checked: boolean) => void;
   pickAllSuggested: (all: boolean) => void;
@@ -552,6 +554,30 @@ describe('BadgesCatalogPageComponent', () => {
     });
     expect(comp.saving()).toBe(false);
     expect(comp.showForm()).toBe(false);
+  });
+
+  it('opens the detail of a badge with how it is earned, and goes from there to its editor', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+    const comp = component as unknown as BadgesCatalogInternals;
+
+    comp.openDetail(SAMPLE_BADGE);
+    harness.detectChanges();
+
+    const detail = harness.routeNativeElement!.querySelector('.detail')?.textContent ?? '';
+    expect(comp.detailOpen()).toBe(true);
+    expect(detail).toContain('Cómo se consigue');
+    expect(detail).toContain('Editar');
+
+    const edit = [
+      ...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.detail button'),
+    ].find(b => b.textContent?.includes('Editar'));
+    edit!.click();
+    harness.detectChanges();
+
+    expect(comp.detailOpen()).toBe(false);
+    expect(comp.editing()).toEqual(SAMPLE_BADGE);
   });
 
   it('lists each node with its unit on a second line, not as a chip on the same row', async () => {

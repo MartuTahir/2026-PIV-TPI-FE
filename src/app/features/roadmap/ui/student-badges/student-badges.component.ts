@@ -14,11 +14,18 @@ import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   type GenericAchievementBadge,
+  type InsigniaKind,
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
   GenericInsigniaIcon,
   GenericModal,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+  GenericViewToggle,
+  type ViewMode,
   GenericSpinner,
   GenericSubtitle,
   ThemeService as UiThemeService,
@@ -28,6 +35,10 @@ import { AccentService } from '../../../../core/accent/accent.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import {
@@ -43,6 +54,9 @@ import { ThemeService as RoadmapThemeService } from '../../data-access/theme/the
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
 
+/** Where the student's choice of cards or list is remembered. */
+const VIEW_KEY = 'tpi.view.roadmap.mybadges';
+
 /**
  * «Mis insignias» of a course for the student: the earned ones, saying why each was earned and
  * when, and the pending ones, saying what earns them. Same data as their row of the ranking, in a
@@ -56,6 +70,9 @@ import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
     GenericEmptyState,
     GenericInsigniaIcon,
     GenericModal,
+    GenericTable,
+    GenericTableCell,
+    GenericViewToggle,
     GenericSpinner,
     GenericSubtitle,
     TPipe,
@@ -110,6 +127,69 @@ export class StudentBadgesComponent {
     );
   });
 
+  // ── cards or list, as in the teacher's catalog
+  protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
+
+  protected onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
+  }
+
+  /** Columns of the list of earned badges; a pending one has no date yet. */
+  protected readonly earnedColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'name', header: this.i18n.t('badges.mine.col.name') },
+      { key: 'how', header: this.i18n.t('badges.mine.col.how'), priority: 'secondary' },
+      { key: 'date', header: this.i18n.t('badges.mine.col.date'), priority: 'secondary' },
+    ];
+  });
+
+  protected readonly pendingColumns = computed<GenericTableColumn[]>(() =>
+    this.earnedColumns().slice(0, 2),
+  );
+
+  protected readonly earnedRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.badges.hasValue() ? this.badges.value().earned : []).map(b => ({
+      badgeId: b.badgeId,
+      name: badgeName(this.i18n, b),
+      how: badgeReason(this.i18n, b),
+      date: badgeDate(this.regional, b.grantedIn),
+    }));
+  });
+
+  protected readonly pendingRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.badges.hasValue() ? this.badges.value().pending : []).map(b => ({
+      badgeId: b.badgeId,
+      name: badgeName(this.i18n, b),
+      how: badgeReason(this.i18n, b),
+    }));
+  });
+
+  private readonly badgeById = computed(() => {
+    const value = this.badges.hasValue() ? this.badges.value() : undefined;
+    return new Map([...(value?.earned ?? []), ...(value?.pending ?? [])].map(b => [b.badgeId, b]));
+  });
+
+  /** Badge behind a table row; the cell template needs the whole badge, the row only has text. */
+  protected badgeOf(row: GenericTableRow): StudentBadge | undefined {
+    return this.badgeById().get(String(row['badgeId']));
+  }
+
+  protected rowImage(b: StudentBadge): string | undefined {
+    return insignia3dImageOf(b.code, this.insigniaThemeKey(), b.iconTier);
+  }
+
+  protected rowArt(b: StudentBadge): InsigniaKind {
+    return insigniaArtOf(b.code);
+  }
+
+  protected rowColor(b: StudentBadge): string {
+    return insigniaColorOf(b.code, b.iconTier) ?? 'var(--accent-primary)';
+  }
+
   // ── detail of a badge, opened by clicking its card
   /** Id of the badge whose detail is open. */
   protected readonly detailId = signal<string | null>(null);
@@ -140,7 +220,11 @@ export class StudentBadgesComponent {
   });
 
   protected openDetail(item: GenericAchievementBadge): void {
-    this.detailId.set(item.id);
+    this.showDetail(item.id);
+  }
+
+  protected showDetail(id: string): void {
+    this.detailId.set(id);
     this.detailOpen.set(true);
   }
 

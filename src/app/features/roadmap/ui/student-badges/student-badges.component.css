@@ -103,3 +103,30 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.mine-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The name in the list opens the detail; it reads as the name, not as a button. */
+.row-name {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.row-insignia {
+  display: block;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.row-open {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}

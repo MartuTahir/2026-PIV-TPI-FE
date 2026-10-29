@@ -3476,6 +3476,12 @@
       "editTitle": "Edit badge",
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
+      "openAria": "See the detail of {{ name }}",
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
       "editBlocked": "It cannot be edited: its rule has no criterion.",
       "delete": "Delete",
       "deleteAria": "Delete the badge {{ name }}",
@@ -3563,6 +3569,17 @@
       "openFromCourse": "Open the ranking from one of your courses to see your badges",
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
+      "viewLabel": "Badges view",
+      "viewCards": "Cards",
+      "viewCardsTitle": "View as cards",
+      "viewList": "List",
+      "viewListTitle": "View as list",
+      "tableCaption": "Your badges of the course",
+      "col": {
+        "name": "Badge",
+        "how": "How to earn it",
+        "date": "Date earned"
+      },
       "detail": {
         "how": "How to earn it",
         "about": "About this badge",

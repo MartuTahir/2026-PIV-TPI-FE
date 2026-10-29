@@ -3469,6 +3469,12 @@
       "editTitle": "Editar insígnia",
       "edit": "Editar",
       "editAria": "Editar a insígnia {{ name }}",
+      "openAria": "Ver o detalhe de {{ name }}",
+      "detail": {
+        "how": "Como se conquista",
+        "about": "Sobre esta insígnia",
+        "close": "Fechar"
+      },
       "editBlocked": "Não é possível editar: falta o critério na regra dela.",
       "delete": "Excluir",
       "deleteAria": "Excluir a insígnia {{ name }}",
@@ -3556,6 +3562,17 @@
       "openFromCourse": "Abra o ranking a partir de um dos seus cursos para ver suas insígnias",
       "title": "Minhas insígnias",
       "earnedCount": "Insígnias obtidas ({{ n }})",
+      "viewLabel": "Visualização das insígnias",
+      "viewCards": "Cartões",
+      "viewCardsTitle": "Ver como cartões",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Suas insígnias do curso",
+      "col": {
+        "name": "Insígnia",
+        "how": "Como se conquista",
+        "date": "Data de obtenção"
+      },
       "detail": {
         "how": "Como se conquista",
         "about": "Sobre esta insígnia",
