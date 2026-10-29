@@ -6313,6 +6313,10 @@
           "actions": "Acciones"
         },
         "card": {
+          "compactProgress": "{{ confirmed }} / {{ target }} monedas",
+          "remainingCoins": "Faltan {{ amount }} monedas",
+          "rewardLabel": "Recompensa",
+          "rewardFallback": "Recompensa de la meta",
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
@@ -6796,6 +6800,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Se pueden elegir",
+          "blocked": "No se pueden elegir"
+        },
+        "state": {
+          "INACTIVE": "pausada",
+          "EXPIRED": "vencida"
+        },
+        "soldOut": "agotada",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — no disponible: {{ reason }}",
+        "keptOption": "{{ name }} — se mantiene la copia guardada",
+        "blocked": {
+          "TTL_BOOST": "boost por tiempo",
+          "INCOMPLETE": "configuración incompleta"
+        },
+        "rowError": {
+          "blocked": "Esta oferta no se puede dar como premio ({{ reason }}). Elegí otra.",
+          "rejected": "El mercado no aceptó esta oferta como premio. Elegí otra."
+        },
+        "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
+        "createOffer": "Crear una oferta",
+        "loadFailedTitle": "No se pudieron cargar las ofertas del curso"
+      },
       "errors": {
         "limitReached": "Alcanzaste el límite de compras para este cofre en este período.",
         "versionConflict": "El cofre fue modificado por otro usuario. Recargá la página para ver los cambios.",
@@ -25629,22 +25658,26 @@
           "no": "No"
         },
         "actions": {
+          "EDIT_TAGS": "Editar etiquetas",
+          "EDIT_TITLE": "Editar título",
+          "EDIT_BODY": "Editar contenido",
           "HIDE_CONTENT": "Ocultar contenido",
           "RESTORE_CONTENT": "Restaurar contenido",
-          "CLOSE_QUESTION": "Cerrar pregunta",
-          "REOPEN": "Reabrir pregunta",
-          "LOCK": "Bloquear",
-          "UNLOCK": "Desbloquear",
-          "DUPLICATE": "Marcar duplicado",
-          "FEATURE": "Destacar",
-          "DISMISS_REPORT": "Desestimar reporte"
+          "MARK_DUPLICATE": "Marcar duplicado",
+          "FEATURE_POST": "Destacar publicación",
+          "CLOSE_POST": "Cerrar publicación",
+          "REOPEN_POST": "Reabrir publicación",
+          "LOCK_POST": "Bloquear publicación",
+          "UNLOCK_POST": "Desbloquear publicación",
+          "unknown": "Acción desconocida"
         },
         "roles": {
           "STUDENT": "Alumno",
           "PROFESSOR": "Docente",
           "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
           "GESTOR": "Gestor",
-          "ADMIN": "Administrador"
+          "ADMIN": "Administrador",
+          "unknown": "Desconocido"
         },
         "target": {
           "viewPost": "Ver pregunta",

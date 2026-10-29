@@ -21,7 +21,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericIcon,
   GenericItemIcon,
   GenericConfirmModal,
   GenericProgress,
@@ -67,7 +66,6 @@ const CLOCK_TICK_MS = 30_000;
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericIcon,
     GenericItemIcon,
     GenericConfirmModal,
     GenericProgress,
@@ -257,7 +255,7 @@ const CLOCK_TICK_MS = 30_000;
               <div class="progress-header">
                 <div class="amounts">
                   <span class="confirmed">
-                    <generic-icon name="coin" [size]="16" />
+                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                     <strong>{{ coins(g.confirmedAmount) }}</strong>
                     <span class="target">/ {{ coins(g.targetAmount) }}</span>
                   </span>
