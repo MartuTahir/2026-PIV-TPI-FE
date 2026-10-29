@@ -150,12 +150,47 @@ const toScreen = (x: number, y: number): { x: number; y: number } => {
  * The limits (35 %–160 %) keep cards readable on one end and the map overviewable on the other.
  */
 describe('LearningMapCanvasComponent external selection', () => {
-  it('focuses a requested node through the canvas API', () => {
+  it('opens collapsed ancestors before focusing a nested node', async () => {
+    fixture.componentRef.setInput('units', [
+      { ...UNITS[0], nodes: [] },
+      {
+        id: 'child',
+        parentId: 'u1',
+        name: 'Child',
+        icon: '🌲',
+        accent: 'success',
+        nodes: [node('Z')],
+      },
+    ]);
+    fixture.componentRef.setInput('initiallyCollapsed', ['u1', 'child']);
+    fixture.detectChanges();
+    fixture.componentInstance.focusElement({ id: 'Z', kind: 'node' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(host().querySelector('[data-node="Z"]')).not.toBeNull();
+  });
+
+  it('focuses a requested node through the canvas API', async () => {
     resize(800, 600);
     const card = cards()[0];
     const focus = vi.spyOn(card, 'focus');
     fixture.componentInstance.focusElement({ id: card.dataset['node']!, kind: 'node' });
+    fixture.detectChanges();
+    await fixture.whenStable();
     expect(focus).toHaveBeenCalled();
+  });
+});
+
+describe('LearningMapCanvasComponent viewport resize', () => {
+  it('preserves the world point at the viewport centre', () => {
+    resize(800, 600);
+    const before = camera();
+    const x = (400 - before.x) / before.zoom;
+    const y = (300 - before.y) / before.zoom;
+    resize(600, 600);
+    const after = camera();
+    expect((300 - after.x) / after.zoom).toBeCloseTo(x);
+    expect((300 - after.y) / after.zoom).toBeCloseTo(y);
   });
 });
 

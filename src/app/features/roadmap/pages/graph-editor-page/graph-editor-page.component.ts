@@ -42,6 +42,7 @@ import type {
   CourseContent,
   SectionContentPublishRequest,
 } from '../../../courses/data-access/course-content.models';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
@@ -290,7 +291,11 @@ interface PendingConnection {
   providers: [GraphEditorSession, ChallengePoolStore],
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
-  host: { '(window:resize)': 'measureWorkspace()', '(keydown.escape)': 'cancelPickMode()' },
+  host: {
+    '(window:resize)': 'measureWorkspace()',
+    '(keydown.escape)': 'cancelPickMode()',
+    '(window:keydown)': 'onPanelKeydown($event)',
+  },
 })
 export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Translates every label, option, sentence and announcement of the page. */
@@ -310,6 +315,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly contents = inject(CourseContentService);
   readonly contentUploading = signal(false);
   readonly contentUploadError = signal<string | null>(null);
@@ -350,6 +356,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       const sections = this.store.sections();
       if (sections.length) untracked(() => this.resumeWizard());
     });
+    effect(() => {
+      const userId = this.tokenStore.userId();
+      if (!userId) return;
+      untracked(() => this.restorePanelPreferences(userId));
+    });
+    effect(() => {
+      const requested = this.requestedNode();
+      const nodes = this.nodes();
+      if (
+        !this.initialRequestedNodeOpened &&
+        requested &&
+        nodes.some(node => node.id === requested)
+      ) {
+        this.initialRequestedNodeOpened = true;
+        untracked(() => this.contextualPanelOpen.set(true));
+      }
+    });
     // After each render where something above the workspace may have changed its height.
     afterRenderEffect(() => {
       this.store.roadmapStatus();
@@ -373,13 +396,69 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly workspaceHeight = signal<number | null>(null);
 
-  /**
-   * The inspector opens on its own while the teacher has not closed it; once closed by hand it
-   * stays closed (selection does not reopen it) until the teacher opens it again.
-   */
-  private readonly inspectorManuallyClosed = signal(false);
-  /** Whether the inspector column shows; when folded, the floating «Inspector» button does. */
-  readonly inspectorOpen = computed(() => !this.inspectorManuallyClosed());
+  readonly treeCollapsed = signal(false);
+  readonly sidePanelCollapsed = signal(false);
+  private readonly contextualPanelOpen = signal(false);
+  private initialRequestedNodeOpened = false;
+  readonly inspectorOpen = computed(() => !this.sidePanelCollapsed() || this.contextualPanelOpen());
+
+  private restorePanelPreferences(userId: string): void {
+    this.treeCollapsed.set(false);
+    this.sidePanelCollapsed.set(false);
+    try {
+      const value = localStorage.getItem(`roadmap.panels.${userId}`);
+      if (!value) return;
+      const parsed: unknown = JSON.parse(value);
+      if (typeof parsed !== 'object' || !parsed) return;
+      const state = parsed as Record<string, unknown>;
+      if (typeof state['tree'] === 'boolean') this.treeCollapsed.set(state['tree']);
+      if (typeof state['side'] === 'boolean') this.sidePanelCollapsed.set(state['side']);
+    } catch {
+      /* Storage can be unavailable. */
+    }
+  }
+
+  private savePanelPreferences(): void {
+    const userId = this.tokenStore.userId();
+    if (!userId) return;
+    try {
+      localStorage.setItem(
+        `roadmap.panels.${userId}`,
+        JSON.stringify({ tree: this.treeCollapsed(), side: this.sidePanelCollapsed() }),
+      );
+    } catch {
+      /* The current session keeps its preference without storage. */
+    }
+  }
+
+  toggleTreePanel(): void {
+    this.treeCollapsed.update(value => !value);
+    this.savePanelPreferences();
+    this.announce(
+      this.treeCollapsed()
+        ? 'graphEditor.panels.treeClosedStatus'
+        : 'graphEditor.panels.treeOpenStatus',
+    );
+    this.focusAfterRender('.tree-toggle');
+  }
+
+  onPanelKeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented)
+      return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    )
+      return;
+    if (event.key === '[') {
+      event.preventDefault();
+      this.toggleTreePanel();
+    }
+    if (event.key === ']') {
+      event.preventDefault();
+      this.toggleInspector();
+    }
+  }
 
   /**
    * Recomputes `workspaceHeight` on window resize (host listener) and after renders that may move
@@ -403,8 +482,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * element.
    */
   toggleInspector(): void {
-    this.inspectorManuallyClosed.set(this.inspectorOpen());
-    this.focusAfterRender(this.inspectorOpen() ? '.inspector-close' : '.inspector-open');
+    const close = this.inspectorOpen();
+    this.sidePanelCollapsed.set(close);
+    this.contextualPanelOpen.set(false);
+    this.savePanelPreferences();
+    this.announce(
+      close ? 'graphEditor.panels.sideClosedStatus' : 'graphEditor.panels.sideOpenStatus',
+    );
+    this.focusAfterRender(close ? '.inspector-open' : '.inspector-close');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -616,6 +701,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
+    this.contextualPanelOpen.set(!!this.selectedUnitId());
   }
 
   readonly zoneFormOpen = signal(false);
@@ -686,6 +772,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!relation) return;
     this.selectedUnitId.set(null);
     if (!this.isSelectedRelation(relation)) this.selectRelation(relation);
+    else this.contextualPanelOpen.set(true);
   }
 
   /** Opens the assistant without navigating away from the graph. */
@@ -700,7 +787,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationContext.set(context);
     this.uploadedContent.set(null);
     this.contentUploadError.set(null);
-    this.inspectorManuallyClosed.set(false);
+    this.contextualPanelOpen.set(true);
     this.store.loadMaterials();
     this.focusAfterRender(
       '.inline-wizard input, .inline-wizard [role=radio], #inline-wizard-title',
@@ -710,6 +797,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   closeCreation(): void {
     const context = this.creationContext();
     this.creationContext.set(null);
+    this.contextualPanelOpen.set(false);
     this.wizardDraft.set(null);
     if (
       !this.challengeAuthoring() &&
@@ -1056,11 +1144,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     this.mode.set('select');
     this.creationContext.set(null);
-    this.inspectorManuallyClosed.set(false);
+    this.contextualPanelOpen.set(true);
     if (item.kind === 'section') {
       this.selectedId.set(null);
       this.closeEdgeEditor(false);
       this.selectedUnitId.set(item.id);
+      this.contextualPanelOpen.set(true);
     } else this.onSelectNode({ id: item.id });
     afterNextRender(() => this.graphCanvas()?.focusElement(item), { injector: this.injector });
   }
@@ -1873,6 +1962,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
+    this.contextualPanelOpen.set(true);
     this.closePicker();
     const owner = this.nodesById().get(node.id);
     if (owner) {
@@ -2418,7 +2508,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   openPendingInInspector(): void {
     this.pendingInInspector.set(true);
-    this.inspectorManuallyClosed.set(false);
+    this.contextualPanelOpen.set(true);
     this.focusAfterRender('#graph-panel-title');
   }
 
@@ -2636,6 +2726,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       return;
     }
     this.selectedRelationKey.set(relation.key);
+    this.contextualPanelOpen.set(true);
     this.edgeSaving.set(false);
     this.confirmRemoveRelation.set(false);
     this.announce('graphEditor.edge.opened', { text: this.relationText(relation) });
@@ -2650,6 +2741,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const key = this.selectedRelationKey();
     if (!key) return;
     this.selectedRelationKey.set(null);
+    this.contextualPanelOpen.set(false);
     this.confirmRemoveRelation.set(false);
     if (returnFocus) this.focusAfterRender(`[data-relation-key="${CSS.escape(key)}"]`);
   }

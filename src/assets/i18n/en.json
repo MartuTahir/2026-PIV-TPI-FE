@@ -31974,6 +31974,16 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "panels": {
+      "treeClosedStatus": "Structure closed.",
+      "treeOpenStatus": "Structure open.",
+      "sideClosedStatus": "Panel closed.",
+      "sideOpenStatus": "Panel open.",
+      "treeOpen": "Open structure",
+      "treeClosed": "Close structure",
+      "sideOpen": "Open panel",
+      "sideClosed": "Close panel"
+    },
     "save": {
       "sectionTooDeep": "The section has reached the maximum depth of five. Choose a shallower section.",
       "nodePartial": "The node was created, but its requirement was not saved: {{ reason }}",

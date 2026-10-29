@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -258,6 +259,7 @@ export class LearningMapCanvasComponent {
    * canvas goes away.
    */
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   /** Computes positions; a provided {@link MAP_LAYOUT_ENGINE} swaps dagre out, canvas untouched. */
   private readonly engine =
     inject(MAP_LAYOUT_ENGINE, { optional: true }) ?? new DagreLayoutEngine();
@@ -764,11 +766,11 @@ export class LearningMapCanvasComponent {
         ? null
         : new ResizeObserver(entries => {
             const rect = entries[0]?.contentRect;
-            if (rect) this.viewportSize.set({ width: rect.width, height: rect.height });
+            if (rect) this.resizeViewport(rect.width, rect.height);
           });
     afterNextRender(() => {
       const element = this.viewport().nativeElement;
-      this.viewportSize.set({ width: element.clientWidth, height: element.clientHeight });
+      this.resizeViewport(element.clientWidth, element.clientHeight);
       observer?.observe(element);
     });
     this.destroyRef.onDestroy(() => {
@@ -1030,22 +1032,49 @@ export class LearningMapCanvasComponent {
     return null;
   }
 
-  /** Focuses an endpoint and reveals it in the camera. */
+  private resizeViewport(width: number, height: number): void {
+    const old = this.viewportSize();
+    const camera = this.camera();
+    const worldX = (old.width / 2 - camera.x) / camera.zoom;
+    const worldY = (old.height / 2 - camera.y) / camera.zoom;
+    this.viewportSize.set({ width, height });
+    if (this.fitted && old.width > 0 && old.height > 0 && width > 0 && height > 0) {
+      this.setCamera(centreOn(camera, worldX, worldY, { width, height }));
+    }
+  }
+
+  /** Opens hidden ancestors, then focuses and centres an endpoint after its layout is rendered. */
   focusElement(endpoint: LearningMapEndpoint): void {
-    this.focusEndpoint(endpoint);
-    const rect =
-      endpoint.kind === 'node'
-        ? this.layout().nodes.get(endpoint.id)
-        : this.layout().regions.get(endpoint.id);
-    if (rect)
-      this.setCamera(
-        centreOn(
-          this.camera(),
-          rect.x + rect.width / 2,
-          rect.y + rect.height / 2,
-          this.viewportSize(),
-        ),
-      );
+    const units = this.units();
+    let unit =
+      endpoint.kind === 'section'
+        ? units.find(item => item.id === endpoint.id)
+        : units.find(item => item.nodes.some(node => node.id === endpoint.id));
+    const seen = new Set<string>();
+    while (unit && !seen.has(unit.id)) {
+      seen.add(unit.id);
+      this.setView(unit, 'expanded');
+      unit = units.find(item => item.id === unit?.parentId);
+    }
+    afterNextRender(
+      () => {
+        this.focusEndpoint(endpoint);
+        const rect =
+          endpoint.kind === 'node'
+            ? this.layout().nodes.get(endpoint.id)
+            : this.layout().regions.get(endpoint.id);
+        if (rect)
+          this.setCamera(
+            centreOn(
+              this.camera(),
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+              this.viewportSize(),
+            ),
+          );
+      },
+      { injector: this.injector },
+    );
   }
 
   private focusEndpoint(endpoint: LearningMapEndpoint): void {

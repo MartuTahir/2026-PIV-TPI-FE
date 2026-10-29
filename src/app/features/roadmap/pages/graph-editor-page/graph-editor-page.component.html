@@ -46,9 +46,24 @@
       #workspace
       class="workspace"
       [class.is-collapsed]="!inspectorOpen()"
+      [class.tree-collapsed]="treeCollapsed()"
       [style.height.px]="workspaceHeight()"
     >
-      <aside class="structure-pane">
+      <button
+        type="button"
+        genericIconButton
+        size="sm"
+        class="tree-toggle"
+        aria-controls="graph-structure"
+        [attr.aria-expanded]="!treeCollapsed()"
+        [attr.aria-label]="
+          (treeCollapsed() ? 'graphEditor.panels.treeOpen' : 'graphEditor.panels.treeClosed') | t
+        "
+        (click)="toggleTreePanel()"
+      >
+        {{ treeCollapsed() ? '›' : '‹' }}
+      </button>
+      <aside id="graph-structure" class="structure-pane" [hidden]="treeCollapsed()">
         <app-graph-structure-tree
           [sections]="store.sections()"
           [selectedId]="selectedUnitId() ?? selectedId()"

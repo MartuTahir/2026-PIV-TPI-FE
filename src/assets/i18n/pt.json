@@ -31148,6 +31148,16 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "panels": {
+      "treeClosedStatus": "Estrutura fechada.",
+      "treeOpenStatus": "Estrutura aberta.",
+      "sideClosedStatus": "Painel fechado.",
+      "sideOpenStatus": "Painel aberto.",
+      "treeOpen": "Abrir estrutura",
+      "treeClosed": "Fechar estrutura",
+      "sideOpen": "Abrir painel",
+      "sideClosed": "Fechar painel"
+    },
     "save": {
       "sectionTooDeep": "A seção atingiu a profundidade máxima de cinco níveis. Escolha uma seção menos profunda.",
       "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",

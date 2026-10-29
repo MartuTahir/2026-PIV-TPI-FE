@@ -247,6 +247,22 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.creationContext()).toEqual({});
   });
 
+  it('toggles the structure panel with a shortcut and ignores modified shortcuts', () => {
+    const { page } = mount({});
+    page.onPanelKeydown(new KeyboardEvent('keydown', { key: '[' }));
+    expect(page.treeCollapsed()).toBe(true);
+    page.onPanelKeydown(new KeyboardEvent('keydown', { key: '[', ctrlKey: true }));
+    expect(page.treeCollapsed()).toBe(true);
+  });
+
+  it('temporarily opens the inspector on selection without changing its preference', () => {
+    const { page } = mount({});
+    page.sidePanelCollapsed.set(true);
+    page.onSelectNode({ id: 'A' });
+    expect(page.inspectorOpen()).toBe(true);
+    expect(page.sidePanelCollapsed()).toBe(true);
+  });
+
   it('starts with the overview when no node is requested', () => {
     const { page, view } = mount({});
     expect(page.selectedId()).toBeNull();
