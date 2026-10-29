@@ -21,6 +21,7 @@ import { AdminDashboardsService } from '../../data-access/admin-dashboards.servi
 import {
   AccountingMetricsData,
   CourseMetricsData,
+  MarketMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
 
@@ -43,6 +44,9 @@ describe('AdminDashboardsPageComponent', () => {
           { label: 'DRAFT', value: 1 },
           { label: 'ARCHIVED', value: 1 },
         ],
+        totalEnrollments: 50,
+        activeEnrollments: 45,
+        totalProfessors: 4,
       }),
     getUserMetrics: (): Observable<UserMetricsData> =>
       of<UserMetricsData>({
@@ -54,12 +58,38 @@ describe('AdminDashboardsPageComponent', () => {
           { label: 'PENDING_COURSE', value: 5 },
           { label: 'PENDING_EMAIL', value: 4 },
         ],
+        activeLast24h: 3,
+        activeLast7d: 8,
+        activeLast30d: 12,
+        twoFactorEnabledPct: 60,
+        signups: [{ period: '2026-10', count: 17 }],
       }),
     getAccountingMetrics: (): Observable<AccountingMetricsData> =>
       of<AccountingMetricsData>({
         totalCoins: 500,
         totalLives: 15,
         courseBalances: [{ courseId: 'c1', courseName: 'Curso 1', coins: 200, lives: 5 }],
+        coinsEarned: 600,
+        coinsSpent: 100,
+        coinsInCirculation: 500,
+        coinsReserved: 20,
+        avgCoinsPerStudent: 25,
+        livesLost: 5,
+        studentsWithoutLives: 1,
+        cohortsWithAccounts: 2,
+      }),
+    getMarketMetrics: (): Observable<MarketMetricsData> =>
+      of<MarketMetricsData>({
+        coursesWithSales: 2,
+        totalSales: 10,
+        confirmedOrders: 9,
+        failedOrders: 1,
+        grossRevenue: 3000,
+        activeOffers: 5,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 9 },
+          { label: 'FAILED', value: 1 },
+        ],
       }),
   };
 
@@ -135,6 +165,17 @@ describe('AdminDashboardsPageComponent', () => {
     expect(
       host.querySelector('#admin-dashboards-panel-accounting generic-title app-help-hint'),
     ).toBeNull();
+
+    // Market tab active
+    component.onTabSelected('market');
+    fixture.detectChanges();
+    const marketTabHelp = host.querySelector(
+      '#admin-dashboards-panel-market .title-row app-help-hint',
+    );
+    expect(marketTabHelp).not.toBeNull();
+    expect(
+      host.querySelector('#admin-dashboards-panel-market generic-title app-help-hint'),
+    ).toBeNull();
   });
 
   it('should switch tabs and update active tab signal', (): void => {
@@ -143,6 +184,9 @@ describe('AdminDashboardsPageComponent', () => {
 
     component.onTabSelected('accounting');
     expect(component.selectedTab()).toBe('accounting');
+
+    component.onTabSelected('market');
+    expect(component.selectedTab()).toBe('market');
   });
 
   it('defaults date filter to one week (from 7 days ago to today)', (): void => {
@@ -220,6 +264,16 @@ describe('AdminDashboardsPageComponent', () => {
       'admin-dashboards-tab-accounting',
     );
     expect(accountingPanel?.getAttribute('tabindex')).toBe('0');
+
+    // Switch to market
+    component.onTabSelected('market');
+    fixture.detectChanges();
+
+    const marketPanel = host.querySelector<HTMLElement>('#admin-dashboards-panel-market');
+    expect(marketPanel).not.toBeNull();
+    expect(marketPanel?.getAttribute('role')).toBe('tabpanel');
+    expect(marketPanel?.getAttribute('aria-labelledby')).toBe('admin-dashboards-tab-market');
+    expect(marketPanel?.getAttribute('tabindex')).toBe('0');
   });
 
   it('renders loading skeleton when course catalog state is loading', (): void => {
@@ -252,6 +306,23 @@ describe('AdminDashboardsPageComponent', () => {
     expect(errorContainer?.textContent).toContain(
       'No se pudieron cargar las métricas de usuarios.',
     );
+  });
+
+  it('renders loading skeleton and danger callout on market tab when appropriate', (): void => {
+    component.onTabSelected('market');
+    component.marketLoading.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="market-loading"]')).not.toBeNull();
+
+    component.marketLoading.set(false);
+    component.marketError.set('No se pudieron cargar las métricas de mercado.');
+    fixture.detectChanges();
+
+    const errorContainer = host.querySelector<HTMLElement>('[data-testid="market-error"]');
+    expect(errorContainer).not.toBeNull();
+    expect(errorContainer?.textContent).toContain('No se pudieron cargar las métricas de mercado.');
   });
 
   it('translates user status and role enums in the active language', async (): Promise<void> => {
@@ -291,6 +362,23 @@ describe('AdminDashboardsPageComponent', () => {
       { label: 'Active', value: 3 },
       { label: 'Planned', value: 1 },
       { label: 'Finished', value: 1 },
+    ]);
+  });
+
+  it('translates market order statuses in the active language', async (): Promise<void> => {
+    // Starts in Spanish
+    expect(component.marketChartPoints()).toEqual([
+      { label: 'Confirmada', value: 9 },
+      { label: 'Fallida', value: 1 },
+    ]);
+
+    // Switch to English
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    expect(component.marketChartPoints()).toEqual([
+      { label: 'Confirmed', value: 9 },
+      { label: 'Failed', value: 1 },
     ]);
   });
 

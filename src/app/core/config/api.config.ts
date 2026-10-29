@@ -238,4 +238,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
+  // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
+  adminUserStats: `${API_BASE}/api/users/admin/stats`,
+  courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
+  accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
 } as const;

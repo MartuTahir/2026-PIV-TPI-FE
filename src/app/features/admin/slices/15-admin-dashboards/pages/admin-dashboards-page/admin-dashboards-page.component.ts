@@ -23,11 +23,12 @@ import { AdminDashboardsService } from '../../data-access/admin-dashboards.servi
 import {
   AccountingMetricsData,
   CourseMetricsData,
+  MarketMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
 import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
-export type DashboardTab = 'courses' | 'users' | 'accounting';
+export type DashboardTab = 'courses' | 'users' | 'accounting' | 'market';
 
 @Component({
   selector: 'app-admin-dashboards-page',
@@ -59,6 +60,9 @@ export class AdminDashboardsPageComponent {
 
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
+
+  readonly marketLoading = signal(true);
+  readonly marketError = signal<string | null>(null);
 
   readonly coursesState = this.dashboardsService.courseCatalogState;
 
@@ -95,6 +99,9 @@ export class AdminDashboardsPageComponent {
     plannedCourses: 0,
     finishedCourses: 0,
     statusDistribution: [],
+    totalEnrollments: 0,
+    activeEnrollments: 0,
+    totalProfessors: 0,
   };
 
   private readonly initialUserMetrics: UserMetricsData = {
@@ -102,12 +109,35 @@ export class AdminDashboardsPageComponent {
     activeUsers: 0,
     roleDistribution: [],
     statusDistribution: [],
+    activeLast24h: 0,
+    activeLast7d: 0,
+    activeLast30d: 0,
+    twoFactorEnabledPct: 0,
+    signups: [],
   };
 
   private readonly initialAccountingMetrics: AccountingMetricsData = {
     totalCoins: 0,
     totalLives: 0,
     courseBalances: [],
+    coinsEarned: 0,
+    coinsSpent: 0,
+    coinsInCirculation: 0,
+    coinsReserved: 0,
+    avgCoinsPerStudent: 0,
+    livesLost: 0,
+    studentsWithoutLives: 0,
+    cohortsWithAccounts: 0,
+  };
+
+  private readonly initialMarketMetrics: MarketMetricsData = {
+    coursesWithSales: 0,
+    totalSales: 0,
+    confirmedOrders: 0,
+    failedOrders: 0,
+    grossRevenue: 0,
+    activeOffers: 0,
+    orderStatusDistribution: [],
   };
 
   private readonly queryRange = computed(() => {
@@ -175,10 +205,39 @@ export class AdminDashboardsPageComponent {
     },
   );
 
+  readonly marketMetrics = toSignal(
+    this.queryRange$.pipe(
+      filter((range): range is { from: string; to: string } => range !== null),
+      tap(() => {
+        this.marketLoading.set(true);
+        this.marketError.set(null);
+      }),
+      switchMap(range =>
+        this.dashboardsService.getMarketMetrics(range.from, range.to).pipe(
+          tap({
+            next: () => {
+              this.marketLoading.set(false);
+              this.marketError.set(null);
+            },
+            error: () => {
+              this.marketLoading.set(false);
+              this.marketError.set(this.i18n.t('admin.dashboards.market.error'));
+            },
+          }),
+          catchError(() => of(this.initialMarketMetrics)),
+        ),
+      ),
+    ),
+    {
+      initialValue: this.initialMarketMetrics,
+    },
+  );
+
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
     { id: 'users', label: this.i18n.t('admin.dashboards.tabs.users') },
     { id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') },
+    { id: 'market', label: this.i18n.t('admin.dashboards.tabs.market') },
   ]);
 
   readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
@@ -212,13 +271,21 @@ export class AdminDashboardsPageComponent {
     })),
   );
 
+  readonly marketChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return this.marketMetrics().orderStatusDistribution.map(item => ({
+      label: this.translateMarketOrderStatus(item.label),
+      value: item.value,
+    }));
+  });
+
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);
   }
 
   private initialTab(): DashboardTab {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    return tab === 'users' || tab === 'accounting' ? tab : 'courses';
+    return tab === 'users' || tab === 'accounting' || tab === 'market' ? tab : 'courses';
   }
 
   setFromDate(value: string): void {
@@ -277,6 +344,12 @@ export class AdminDashboardsPageComponent {
 
   private translateAccountStatus(status: string): string {
     const key = `admin.dashboards.userStatuses.${status}`;
+    const translated = this.i18n.t(key);
+    return translated !== key ? translated : status;
+  }
+
+  private translateMarketOrderStatus(status: string): string {
+    const key = `admin.dashboards.marketOrderStatuses.${status}`;
     const translated = this.i18n.t(key);
     return translated !== key ? translated : status;
   }
