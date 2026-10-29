@@ -125,7 +125,11 @@ export interface MarketMetricsData {
 
 /** Port for administrative accounting/economy data. Decoupled from personal student wallet. */
 export interface AdminAccountingSource {
-  getAccountingData(from?: string, to?: string): Observable<AccountingMetricsData>;
+  getAccountingData(
+    from?: string,
+    to?: string,
+    courseId?: string,
+  ): Observable<AccountingMetricsData>;
 }
 
 export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(

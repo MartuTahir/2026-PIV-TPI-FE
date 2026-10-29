@@ -39,37 +39,54 @@ export class AdminDashboardsService {
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
 
-  getCourseMetrics(from?: string, to?: string): Observable<CourseMetricsData> {
+  getCourseMetrics(from?: string, to?: string, courseId?: string): Observable<CourseMetricsData> {
     this.courseCatalog.ensureLoaded();
     return toObservable(this.courseCatalog.entries, { injector: this.injector }).pipe(
       switchMap(courses => {
-        const isFiltered = Boolean(from ?? to);
-        const filtered = isFiltered
-          ? courses.filter(c => this.isCourseInRange(c, from, to))
-          : courses;
+        const isFiltered = Boolean(from ?? to ?? courseId);
+        let filtered = courses;
+        if (from || to) {
+          filtered = filtered.filter(c => this.isCourseInRange(c, from, to));
+        }
+        if (courseId) {
+          filtered = filtered.filter(c => c.id === courseId);
+        }
 
         const total = filtered.length;
         const active = filtered.filter(c => c.status === 'ACTIVE').length;
         const planned = filtered.filter(c => c.status === 'DRAFT').length;
         const finished = filtered.filter(c => c.status === 'ARCHIVED').length;
 
+        const fallbackDistribution: { label: string; value: number }[] = [];
+        if (active > 0) fallbackDistribution.push({ label: 'ACTIVE', value: active });
+        if (planned > 0) fallbackDistribution.push({ label: 'DRAFT', value: planned });
+        if (finished > 0) fallbackDistribution.push({ label: 'ARCHIVED', value: finished });
+
         const fallbackMetrics: CourseMetricsData = {
           totalCourses: total,
           activeCourses: active,
           plannedCourses: planned,
           finishedCourses: finished,
-          statusDistribution: [
-            { label: 'ACTIVE', value: active },
-            { label: 'DRAFT', value: planned },
-            { label: 'ARCHIVED', value: finished },
-          ],
+          statusDistribution: fallbackDistribution,
           totalEnrollments: 0,
           activeEnrollments: 0,
           totalProfessors: 0,
         };
 
+        let params = new HttpParams();
+        if (from) {
+          params = params.set('from', from);
+        }
+        if (to) {
+          params = params.set('to', to);
+        }
+        if (courseId) {
+          params = params.set('courseId', courseId);
+        }
+
         return this.http
           .get<CourseCohortsSummaryDto>(API.courseCohortsSummary, {
+            params,
             context: new HttpContext().set(SKIP_ERROR_TOAST, true),
           })
           .pipe(
@@ -105,13 +122,16 @@ export class AdminDashboardsService {
     );
   }
 
-  getUserMetrics(from?: string, to?: string): Observable<UserMetricsData> {
+  getUserMetrics(from?: string, to?: string, courseId?: string): Observable<UserMetricsData> {
     let params = new HttpParams();
     if (from) {
       params = params.set('from', from);
     }
     if (to) {
       params = params.set('to', to);
+    }
+    if (courseId) {
+      params = params.set('courseId', courseId);
     }
 
     return this.http
@@ -139,21 +159,30 @@ export class AdminDashboardsService {
             signups: stats.signups ?? [],
           };
         }),
-        catchError(() => this.fallbackUserMetrics(from, to)),
+        catchError(() => this.fallbackUserMetrics(from, to, courseId)),
       );
   }
 
-  getAccountingMetrics(from?: string, to?: string): Observable<AccountingMetricsData> {
-    return this.accountingSource.getAccountingData(from, to);
+  getAccountingMetrics(
+    from?: string,
+    to?: string,
+    courseId?: string,
+  ): Observable<AccountingMetricsData> {
+    return courseId
+      ? this.accountingSource.getAccountingData(from, to, courseId)
+      : this.accountingSource.getAccountingData(from, to);
   }
 
-  getMarketMetrics(from?: string, to?: string): Observable<MarketMetricsData> {
+  getMarketMetrics(from?: string, to?: string, courseId?: string): Observable<MarketMetricsData> {
     let params = new HttpParams();
     if (from) {
       params = params.set('from', from);
     }
     if (to) {
       params = params.set('to', to);
+    }
+    if (courseId) {
+      params = params.set('courseId', courseId);
     }
 
     return this.http
@@ -177,7 +206,71 @@ export class AdminDashboardsService {
       );
   }
 
-  private fallbackUserMetrics(from?: string, to?: string): Observable<UserMetricsData> {
+  private fallbackUserMetrics(
+    from?: string,
+    to?: string,
+    courseId?: string,
+  ): Observable<UserMetricsData> {
+    if (courseId) {
+      return this.http
+        .get<{ content?: { role?: string; status?: string }[]; totalElements?: number }>(
+          `/api/course/course-cohorts/${encodeURIComponent(courseId)}/participants?page=0&size=100`,
+          { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        )
+        .pipe(
+          map(res => {
+            const participants = res.content ?? [];
+            const total = res.totalElements ?? participants.length;
+            const active = participants.filter(
+              p => (p.status ?? '').toUpperCase() === 'ACTIVE',
+            ).length;
+
+            const roleCounts = participants.reduce<Record<string, number>>((acc, p) => {
+              const role = p.role ?? 'STUDENT';
+              acc[role] = (acc[role] ?? 0) + 1;
+              return acc;
+            }, {});
+
+            const statusCounts = participants.reduce<Record<string, number>>((acc, p) => {
+              const status = (p.status ?? 'ACTIVE').toUpperCase();
+              acc[status] = (acc[status] ?? 0) + 1;
+              return acc;
+            }, {});
+
+            return {
+              totalUsers: total,
+              activeUsers: active,
+              roleDistribution: Object.entries(roleCounts).map(([label, value]) => ({
+                label,
+                value,
+              })),
+              statusDistribution: Object.entries(statusCounts).map(([label, value]) => ({
+                label,
+                value,
+              })),
+              activeLast24h: active,
+              activeLast7d: active,
+              activeLast30d: active,
+              twoFactorEnabledPct: 0,
+              signups: [],
+            };
+          }),
+          catchError(() =>
+            of({
+              totalUsers: 0,
+              activeUsers: 0,
+              roleDistribution: [],
+              statusDistribution: [],
+              activeLast24h: 0,
+              activeLast7d: 0,
+              activeLast30d: 0,
+              twoFactorEnabledPct: 0,
+              signups: [],
+            }),
+          ),
+        );
+    }
+
     return this.usersService.listUsers({ quiet: true }).pipe(
       map(users => {
         const isFiltered = Boolean(from ?? to);

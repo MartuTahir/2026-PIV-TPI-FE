@@ -374,4 +374,77 @@ describe('AdminDashboardsService', () => {
       expect(data.studentsWithoutLives).toBe(2);
     });
   });
+  it('should pass courseId parameter to course cohorts summary and filter catalog entries when courseId is provided', () => {
+    service.getCourseMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalCourses).toBe(1);
+      expect(metrics.activeCourses).toBe(1);
+      expect(metrics.statusDistribution).toEqual([{ label: 'ACTIVE', value: 1 }]);
+    });
+    TestBed.flushEffects();
+
+    expect(mockHttp.get).toHaveBeenCalledWith(API.courseCohortsSummary, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
+  });
+
+  it('should pass courseId parameter to user admin stats when courseId is provided', () => {
+    service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(2);
+    });
+
+    expect(mockHttp.get).toHaveBeenCalledWith(API.adminUserStats, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
+  });
+
+  it('should fallback to participants endpoint when user admin stats fails with courseId', () => {
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url === API.adminUserStats) {
+        return throwError(() => new Error('U1 error'));
+      }
+      if (url.includes('/participants')) {
+        return of({
+          totalElements: 3,
+          content: [
+            { id: 'p1', role: 'STUDENT', status: 'ACTIVE' },
+            { id: 'p2', role: 'STUDENT', status: 'ACTIVE' },
+            { id: 'p3', role: 'PROFESSOR', status: 'INACTIVE' },
+          ],
+        });
+      }
+      return of({});
+    });
+
+    service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(3);
+      expect(metrics.activeUsers).toBe(2);
+      expect(metrics.roleDistribution).toEqual([
+        { label: 'STUDENT', value: 2 },
+        { label: 'PROFESSOR', value: 1 },
+      ]);
+      expect(metrics.statusDistribution).toEqual([
+        { label: 'ACTIVE', value: 2 },
+        { label: 'INACTIVE', value: 1 },
+      ]);
+    });
+  });
+
+  it('should pass courseId parameter to accounting source when courseId is provided', () => {
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith(
+      '2026-10-18',
+      '2026-10-25',
+      'c1',
+    );
+  });
+
+  it('should pass courseId parameter to market sales summary when courseId is provided', () => {
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    expect(mockHttp.get).toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
+  });
 });

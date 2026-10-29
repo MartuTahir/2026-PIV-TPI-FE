@@ -12555,7 +12555,8 @@
         "coinsEarned": "Coins earned",
         "coinsSpent": "Coins spent",
         "cohortsWithAccounts": "Cohorts with active accounts",
-        "studentsWithoutLives": "Students without lives"
+        "studentsWithoutLives": "Students without lives",
+        "error": "Could not load economy metrics."
       },
       "filters": {
         "label": "Date filter",
@@ -12564,7 +12565,8 @@
         "reset": "Reset to one week",
         "missing": "Complete the start and end dates.",
         "reversed": "The end date cannot be earlier than the start date.",
-        "future": "The period cannot include future dates."
+        "future": "The period cannot include future dates.",
+        "course": "Course"
       },
       "help": {
         "overview": {

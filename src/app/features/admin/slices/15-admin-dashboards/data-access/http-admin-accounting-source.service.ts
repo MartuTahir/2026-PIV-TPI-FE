@@ -15,13 +15,20 @@ import type {
 export class HttpAdminAccountingSource implements AdminAccountingSource {
   private readonly http = inject(HttpGenericService);
 
-  getAccountingData(from?: string, to?: string): Observable<AccountingMetricsData> {
+  getAccountingData(
+    from?: string,
+    to?: string,
+    courseId?: string,
+  ): Observable<AccountingMetricsData> {
     let params = new HttpParams();
     if (from) {
       params = params.set('from', from);
     }
     if (to) {
       params = params.set('to', to);
+    }
+    if (courseId) {
+      params = params.set('courseId', courseId);
     }
 
     return this.http

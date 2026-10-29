@@ -12512,7 +12512,8 @@
         "coinsEarned": "Moedas emitidas",
         "coinsSpent": "Moedas consumidas",
         "cohortsWithAccounts": "Cohortes com contas ativas",
-        "studentsWithoutLives": "Estudantes sem vidas"
+        "studentsWithoutLives": "Estudantes sem vidas",
+        "error": "Não foi possível carregar as métricas de economia."
       },
       "filters": {
         "label": "Filtragem por data",
@@ -12521,7 +12522,8 @@
         "reset": "Redefinir para uma semana",
         "missing": "Preencha a data de início e de término.",
         "reversed": "A data de término não pode ser anterior à data de início.",
-        "future": "O período não pode incluir datas futuras."
+        "future": "O período não pode incluir datas futuras.",
+        "course": "Curso"
       },
       "help": {
         "overview": {
