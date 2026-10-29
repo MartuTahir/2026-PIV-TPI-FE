@@ -3851,6 +3851,8 @@
       "validatingSubtitle": "Ya activaste tu cuenta, pero falta un paso más",
       "emailCopy": "Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y tu email está en la lista habilitada, después de verificarlo tu cuenta quedará activa sin pasar por el padrón.",
       "validatingCopy": "El sistema de Cursos todavía tiene que validar tu padrón. Esto pasa de forma automática y no hay nada que puedas hacer para acelerarlo — pero podés volver a chequear en cualquier momento.",
+      "unknownTitle": "Estado de la cuenta no disponible",
+      "unknownCopy": "No pudimos consultar el estado de tu cuenta. Probá de nuevo en unos segundos.",
       "stillPendingEmail": "Tu email todavía no fue verificado.",
       "stillPending": "Todavía sigue pendiente. Probá de nuevo más tarde.",
       "nowActive": "¡Tu cuenta ya está activa! Iniciá sesión de nuevo para que se actualice.",

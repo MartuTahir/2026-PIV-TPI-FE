@@ -11,7 +11,8 @@ type CheckState = 'idle' | 'checking' | 'error' | 'still-pending' | 'now-active'
 /**
  * Pending account gate screen. Shown when the session exists but the account
  * is not fully active yet (email verification pending, or padrón validation
- * still in progress on the Cursos side).
+ * still in progress on the Cursos side). When the state could not be read at all it says so and
+ * retries, instead of claiming the account is pending.
  */
 @Component({
   selector: 'app-account-pending-page',
@@ -27,7 +28,8 @@ export class AccountPendingPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly loginUrl = authScopedPath(this.router, 'login');
 
-  private readonly checkRequested = signal(false);
+  // Unknown state (the boot /me failed): ask right away instead of waiting for the button.
+  private readonly checkRequested = signal(this.tokenStore.accountStateUnknown());
   protected readonly statusResource = this.authService.meResource(() => this.checkRequested());
   protected readonly checkState = computed<CheckState>(() => {
     if (!this.checkRequested()) return 'idle';
@@ -39,6 +41,10 @@ export class AccountPendingPageComponent {
     this.statusResource.error()
       ? this.tokenStore.accountStatus()
       : (this.statusResource.value()?.accountStatus ?? this.tokenStore.accountStatus()),
+  );
+  /** No state was ever read: showing the padrón text would state something nobody confirmed. */
+  protected readonly isUnknown = computed(
+    () => this.accountStatus() === null && this.tokenStore.accountStateUnknown(),
   );
   protected readonly isPendingEmail = computed(() => this.accountStatus() === 'PENDING_EMAIL');
   protected readonly logoutConfirmOpen = signal(false);

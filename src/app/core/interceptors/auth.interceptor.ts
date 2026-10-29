@@ -370,6 +370,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       case 'pending-account':
+        tokenStore.markPendingAccountGate();
         if (!router.url.endsWith('/account-pending')) {
           announceGate('/account-pending', toast, i18n);
           void router.navigateByUrl(

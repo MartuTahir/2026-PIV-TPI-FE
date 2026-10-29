@@ -27,6 +27,7 @@ type AccountStatus = 'PENDING' | 'ACTIVE';
 
 interface GatesState {
   accountStatus?: AccountStatus | null;
+  accountStateUnknown?: boolean;
   mustChangePassword?: boolean;
   onboardingPending?: boolean;
   termsReacceptanceRequired?: boolean;
@@ -46,6 +47,7 @@ function stubStore(
   | 'organizationSlug'
   | 'hasAnyRole'
   | 'accountStatus'
+  | 'accountStateUnknown'
   | 'mustChangePassword'
   | 'onboardingPending'
   | 'termsReacceptanceRequired'
@@ -59,7 +61,10 @@ function stubStore(
     organizationId: signal<string | null>('org-1').asReadonly(),
     organizationSlug: signal<string | null>(null).asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
-    accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
+    accountStatus: signal(
+      gates.accountStatus === null ? null : (gates.accountStatus ?? 'ACTIVE'),
+    ).asReadonly(),
+    accountStateUnknown: signal(gates.accountStateUnknown ?? false).asReadonly(),
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
     onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
     termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
@@ -232,6 +237,29 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/account-pending');
+  });
+
+  it('sends an unknown account state to /account-pending without the pending notice', () => {
+    TestBed.configureTestingModule({
+      providers: [provideFakeI18n({ 'auth.gates.accountPending': 'notice' })],
+    });
+    setup(true, ['STUDENT'], { accountStatus: null, accountStateUnknown: true });
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/account-pending');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pending notice for a null status the server confirmed as pending', () => {
+    TestBed.configureTestingModule({
+      providers: [provideFakeI18n({ 'auth.gates.accountPending': 'notice' })],
+    });
+    setup(true, ['STUDENT'], { accountStatus: null });
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never));
+    expect(info.mock.calls).toEqual([['notice']]);
   });
 
   it('sends a forced password change to /change-password', () => {

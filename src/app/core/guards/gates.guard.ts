@@ -55,6 +55,11 @@ export const gatesGuard: CanActivateFn = () => {
     return router.parseUrl(authScopedPath(routeRouter, path));
   };
 
+  // Unknown state (/me failed without a pending-account gate): the page itself offers the retry,
+  // so the "account pending" notice would be a false statement.
+  if (tokenStore.accountStateUnknown()) {
+    return router.parseUrl(authScopedPath(routeRouter, '/account-pending'));
+  }
   if (tokenStore.accountStatus() !== 'ACTIVE') {
     return redirect('/account-pending');
   }

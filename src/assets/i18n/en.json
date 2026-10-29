@@ -3851,6 +3851,8 @@
       "validatingSubtitle": "You activated your account, but one more step is left",
       "emailCopy": "Open the link we sent to your email and press the activation button. If you are a teacher and your email is on the enabled list, your account will be active once you verify it, without going through the roster.",
       "validatingCopy": "The Courses system still has to validate your roster entry. This happens automatically and there is nothing you can do to speed it up — but you can check again at any time.",
+      "unknownTitle": "Account status unavailable",
+      "unknownCopy": "We couldn't check your account status. Try again in a few seconds.",
       "stillPendingEmail": "Your email has not been verified yet.",
       "stillPending": "It is still pending. Try again later.",
       "nowActive": "Your account is now active! Sign in again so it refreshes.",

@@ -1,7 +1,9 @@
 <div class="account-pending">
   <div class="account-pending-card">
     <div class="account-pending-emoji" aria-hidden="true">
-      @if (isPendingEmail()) {
+      @if (isUnknown()) {
+        ⚠️
+      } @else if (isPendingEmail()) {
         📧
       } @else {
         ⏳
@@ -10,28 +12,36 @@
 
     <generic-title [level]="1" class="account-pending-title">
       {{
-        (isPendingEmail()
-          ? 'auth.accountPending.emailTitle'
-          : 'auth.accountPending.validatingTitle'
+        (isUnknown()
+          ? 'auth.accountPending.unknownTitle'
+          : isPendingEmail()
+            ? 'auth.accountPending.emailTitle'
+            : 'auth.accountPending.validatingTitle'
         ) | t
       }}
     </generic-title>
 
-    <p class="account-pending-subtitle">
-      {{
-        (isPendingEmail()
-          ? 'auth.accountPending.emailSubtitle'
-          : 'auth.accountPending.validatingSubtitle'
-        ) | t
-      }}
-    </p>
+    @if (isUnknown()) {
+      <p class="account-pending-copy">{{ 'auth.accountPending.unknownCopy' | t }}</p>
+    } @else {
+      <p class="account-pending-subtitle">
+        {{
+          (isPendingEmail()
+            ? 'auth.accountPending.emailSubtitle'
+            : 'auth.accountPending.validatingSubtitle'
+          ) | t
+        }}
+      </p>
 
-    <p class="account-pending-copy">
-      {{
-        (isPendingEmail() ? 'auth.accountPending.emailCopy' : 'auth.accountPending.validatingCopy')
-          | t
-      }}
-    </p>
+      <p class="account-pending-copy">
+        {{
+          (isPendingEmail()
+            ? 'auth.accountPending.emailCopy'
+            : 'auth.accountPending.validatingCopy'
+          ) | t
+        }}
+      </p>
+    }
 
     @switch (checkState()) {
       @case ('still-pending') {

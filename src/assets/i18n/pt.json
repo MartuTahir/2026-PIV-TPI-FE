@@ -3854,6 +3854,8 @@
       "validatingSubtitle": "Você já ativou sua conta, mas falta mais uma etapa",
       "emailCopy": "Abra o link que enviamos para o seu e-mail e pressione o botão de ativação. Se você é docente e seu e-mail está na lista de habilitados, depois de verificá-lo sua conta ficará ativa sem passar pela lista.",
       "validatingCopy": "O sistema de Cursos ainda precisa validar sua inclusão na lista. Isso acontece de forma automática e não há nada que você possa fazer para acelerar — mas você pode conferir de novo a qualquer momento.",
+      "unknownTitle": "Estado da conta indisponível",
+      "unknownCopy": "Não conseguimos consultar o estado da sua conta. Tente novamente em alguns segundos.",
       "stillPendingEmail": "Seu e-mail ainda não foi verificado.",
       "stillPending": "Ainda está pendente. Tente novamente mais tarde.",
       "nowActive": "Sua conta agora está ativa! Faça login novamente para atualizar.",

@@ -48,7 +48,10 @@ describe('AccountPendingPageComponent logout confirmation', () => {
         provideSpanishI18n(),
         {
           provide: TokenStoreService,
-          useValue: { accountStatus: (): string => 'PENDING_EMAIL' },
+          useValue: {
+            accountStatus: (): string => 'PENDING_EMAIL',
+            accountStateUnknown: (): boolean => false,
+          },
         },
         {
           provide: AuthService,
@@ -154,7 +157,13 @@ describe('AccountPendingPageComponent language', () => {
       providers: [
         provideRouter([]),
         english ? provideEnglishI18n() : provideSpanishI18n(),
-        { provide: TokenStoreService, useValue: { accountStatus: (): string => status } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            accountStatus: (): string => status,
+            accountStateUnknown: (): boolean => false,
+          },
+        },
         { provide: AuthService, useValue: { meResource: (): object => statusResourceStub() } },
       ],
     });
@@ -179,5 +188,76 @@ describe('AccountPendingPageComponent language', () => {
     const en = render('PENDING_COURSES', true);
     expect(en).toContain('Account under validation');
     expect(en).not.toContain('Cuenta en validación');
+  });
+});
+
+describe('AccountPendingPageComponent with an unknown account state', () => {
+  let fixture: ComponentFixture<AccountPendingPageComponent>;
+  let host: HTMLElement;
+  let enabled: () => boolean;
+
+  beforeEach(() => {
+    accountStatus.set(undefined);
+    isLoading.set(false);
+    statusError.set(undefined);
+    reload.mockReset();
+
+    TestBed.configureTestingModule({
+      imports: [AccountPendingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { accountStatus: (): null => null, accountStateUnknown: (): boolean => true },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            meResource: (isEnabled: () => boolean): object => {
+              enabled = isEnabled;
+              return statusResourceStub();
+            },
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(AccountPendingPageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  it('queries the account state on entry, without waiting for the button', () => {
+    expect(enabled()).toBe(true);
+  });
+
+  it('says the state could not be read and never mentions the padrón while loading', () => {
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Estado de la cuenta no disponible');
+    expect(host.textContent).not.toContain('padrón');
+    expect(host.textContent).toContain('Verificando…');
+  });
+
+  it('keeps the unknown copy and offers the retry when the query fails', () => {
+    statusError.set(new Error('service unavailable'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No pudimos consultar el estado de tu cuenta');
+    expect(host.textContent).not.toContain('padrón');
+    const retry = Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+    retry?.click();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('shows the padrón text once the server reports PENDING_COURSE', () => {
+    accountStatus.set({ accountStatus: 'PENDING_COURSE' });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Cuenta en validación');
+    expect(host.textContent).toContain('padrón');
   });
 });

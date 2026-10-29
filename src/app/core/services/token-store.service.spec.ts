@@ -83,6 +83,34 @@ describe('TokenStoreService', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  describe('accountStateUnknown', () => {
+    it('is false without a session', () => {
+      expect(service.accountStateUnknown()).toBe(false);
+    });
+
+    it('is true for a session whose /me never answered', () => {
+      service.markSessionEstablished();
+
+      expect(service.accountStateUnknown()).toBe(true);
+    });
+
+    it('is false once the server answered with the pending-account gate', () => {
+      service.markSessionEstablished();
+      service.markPendingAccountGate();
+
+      expect(service.accountStateUnknown()).toBe(false);
+    });
+
+    it('is true again after a clear() forgets the gate', () => {
+      service.markSessionEstablished();
+      service.markPendingAccountGate();
+      service.clear({ broadcast: false });
+      service.markSessionEstablished();
+
+      expect(service.accountStateUnknown()).toBe(true);
+    });
+  });
+
   describe('session hint', () => {
     const HINT_KEY = 'fu-session-hint';
 

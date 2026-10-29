@@ -40,6 +40,7 @@ describe('authInterceptor', () => {
   let toastSpy: { error: ReturnType<typeof vi.fn> };
   let tokenStoreSpy: {
     patchClaims: ReturnType<typeof vi.fn>;
+    markPendingAccountGate: ReturnType<typeof vi.fn>;
     organizationSlug: ReturnType<typeof vi.fn>;
     rememberedOrganizationSlug: ReturnType<typeof vi.fn>;
   };
@@ -71,6 +72,7 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      markPendingAccountGate: vi.fn(),
       organizationSlug: vi.fn(() => null),
       rememberedOrganizationSlug: vi.fn(() => null),
     };
@@ -674,6 +676,7 @@ describe('authInterceptor', () => {
       );
 
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/account-pending');
+      expect(tokenStoreSpy.markPendingAccountGate).toHaveBeenCalledOnce();
       expect((error as ApiError).slug).toBe('pending-account');
       expect((error as ApiError).params).toEqual({ accountStatus: 'PENDING' });
     });
@@ -1266,6 +1269,7 @@ describe('authInterceptor gate notices', () => {
           provide: TokenStoreService,
           useValue: {
             patchClaims: vi.fn(),
+            markPendingAccountGate: vi.fn(),
             organizationSlug: vi.fn(() => null),
             rememberedOrganizationSlug: vi.fn(() => null),
           },
@@ -1331,6 +1335,7 @@ describe('authInterceptor with the case converter', () => {
           provide: TokenStoreService,
           useValue: {
             patchClaims: vi.fn(),
+            markPendingAccountGate: vi.fn(),
             organizationSlug: vi.fn(() => null),
             rememberedOrganizationSlug: vi.fn(() => null),
           },

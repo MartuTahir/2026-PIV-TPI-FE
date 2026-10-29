@@ -73,6 +73,7 @@ export class TokenStoreService {
   private readonly _claims = signal<SessionClaims | null>(null);
   private readonly _authenticated = signal(false);
   private readonly _scopeRevision = signal(0);
+  private readonly _pendingAccountGate = signal(false);
   private remoteSessionCleanup: (() => void) | null = null;
   private lastOrganizationSlug: string | null = null;
 
@@ -83,6 +84,14 @@ export class TokenStoreService {
   readonly roles = computed<Role[]>(() => this._claims()?.roles ?? []);
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
   readonly accountStatus = computed(() => this._claims()?.est ?? null);
+  /**
+   * A session exists but /me never gave the account state, and the server did not answer with the
+   * explicit `pending-account` gate either (a 404/503 from the gateway, a timeout): the state is
+   * unknown, which is not the same as pending.
+   */
+  readonly accountStateUnknown = computed(
+    () => this._authenticated() && this._claims() === null && !this._pendingAccountGate(),
+  );
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
   readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
@@ -130,6 +139,7 @@ export class TokenStoreService {
     }
     this._claims.set(claims);
     this._authenticated.set(true);
+    this._pendingAccountGate.set(false);
     this.lastOrganizationSlug = claims.organizationSlug ?? null;
     this.channel?.postMessage({
       type: SESSION_CHANGED,
@@ -184,6 +194,11 @@ export class TokenStoreService {
     this.writeSessionHint(true);
   }
 
+  /** The server answered `pending-account`: the account state is known to be not active yet. */
+  markPendingAccountGate(): void {
+    this._pendingAccountGate.set(true);
+  }
+
   /** Partial merge with no network call — optimistic shortcut after finishing onboarding. */
   patchClaims(partial: Partial<SessionClaims>): void {
     const current = this._claims();
@@ -206,6 +221,7 @@ export class TokenStoreService {
     }
     this._claims.set(null);
     this._authenticated.set(false);
+    this._pendingAccountGate.set(false);
     if (!options.keepHint) this.writeSessionHint(false);
     if (options.broadcast ?? true) {
       this.channel?.postMessage(SESSION_CLEARED);
