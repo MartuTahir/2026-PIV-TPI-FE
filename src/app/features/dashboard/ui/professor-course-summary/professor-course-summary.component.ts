@@ -39,6 +39,9 @@ import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card
         (openRoadmap)="roadmapOpened.emit($event.id)"
       >
         <div dashboard-actions class="summary-actions">
+          <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
+            {{ 'homeSummary.openCourse' | t }}
+          </a>
           <a
             genericButton
             variant="ghost"

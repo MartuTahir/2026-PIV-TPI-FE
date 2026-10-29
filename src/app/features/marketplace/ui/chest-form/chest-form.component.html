@@ -1,0 +1,287 @@
+<form class="chest-form" (submit)="$event.preventDefault(); onSubmit()">
+  @if (isFrozen()) {
+    <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
+      <p>{{ 'marketplace.chests.manage.detail.prizesFrozenNotice' | t }}</p>
+    </generic-callout>
+  }
+
+  @if (warningTexts().length > 0) {
+    <generic-callout tone="warning" [title]="'marketplace.chests.manage.form.warningsTitle' | t">
+      <ul class="warnings-list">
+        @for (text of warningTexts(); track $index) {
+          <li>{{ text }}</li>
+        }
+      </ul>
+    </generic-callout>
+  }
+
+  <generic-card class="form-section">
+    <div class="section-content">
+      <h3 class="section-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h3>
+
+      <div class="field-grid">
+        <generic-input
+          class="name-field"
+          [label]="'marketplace.chests.manage.form.nameLabel' | t"
+          [placeholder]="'marketplace.chests.manage.form.namePlaceholder' | t"
+          [value]="name()"
+          (valueChange)="name.set($event); nameTouched.set(true); markDirty()"
+          [error]="nameError()"
+          [required]="true"
+        />
+
+        <generic-input
+          class="price-field"
+          type="number"
+          [label]="'marketplace.chests.manage.form.priceLabel' | t"
+          [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+          [value]="coinPrice() !== null ? String(coinPrice()) : ''"
+          (valueChange)="onPriceChange($event)"
+          [error]="priceError()"
+          [required]="true"
+        />
+      </div>
+
+      <generic-textarea
+        class="desc-field"
+        [label]="'marketplace.chests.manage.form.descriptionLabel' | t"
+        [placeholder]="'marketplace.chests.manage.form.descriptionPlaceholder' | t"
+        [value]="description()"
+        (valueChange)="description.set($event); markDirty()"
+      />
+
+      <div class="switch-row">
+        <generic-switch
+          [label]="'marketplace.chests.manage.form.showProbabilitiesLabel' | t"
+          [hint]="'marketplace.chests.manage.form.showProbabilitiesHint' | t"
+          [checked]="showProbabilities()"
+          (checkedChange)="showProbabilities.set($event); markDirty()"
+        />
+      </div>
+    </div>
+  </generic-card>
+
+  <generic-card class="form-section">
+    <div class="section-content">
+      <h3 class="section-title">{{ 'marketplace.chests.manage.form.weightsSectionTitle' | t }}</h3>
+      <p class="section-desc">
+        {{ 'marketplace.chests.manage.form.weightsSectionDescription' | t }}
+      </p>
+
+      @if (weightsError()) {
+        <p class="section-error" role="alert">{{ weightsError() }}</p>
+      }
+
+      <div class="weights-grid">
+        <generic-input
+          type="number"
+          [label]="'marketplace.chests.manage.form.weightCommon' | t"
+          [value]="String(weightCommon())"
+          (valueChange)="weightCommon.set(+$event); markDirty()"
+          [disabled]="isFrozen()"
+        />
+        <generic-input
+          type="number"
+          [label]="'marketplace.chests.manage.form.weightRare' | t"
+          [value]="String(weightRare())"
+          (valueChange)="weightRare.set(+$event); markDirty()"
+          [disabled]="isFrozen()"
+        />
+        <generic-input
+          type="number"
+          [label]="'marketplace.chests.manage.form.weightEpic' | t"
+          [value]="String(weightEpic())"
+          (valueChange)="weightEpic.set(+$event); markDirty()"
+          [disabled]="isFrozen()"
+        />
+        <generic-input
+          type="number"
+          [label]="'marketplace.chests.manage.form.weightLegendary' | t"
+          [value]="String(weightLegendary())"
+          (valueChange)="weightLegendary.set(+$event); markDirty()"
+          [disabled]="isFrozen()"
+        />
+      </div>
+    </div>
+  </generic-card>
+
+  <generic-card class="form-section">
+    <div class="section-content">
+      <h3 class="section-title">{{ 'marketplace.chests.manage.form.limitSectionTitle' | t }}</h3>
+
+      <div class="switch-row">
+        <generic-switch
+          [label]="'marketplace.chests.manage.form.limitEnable' | t"
+          [checked]="limitEnabled()"
+          (checkedChange)="limitEnabled.set($event); markDirty()"
+        />
+      </div>
+
+      @if (limitEnabled()) {
+        <div class="limit-fields">
+          <generic-input
+            type="number"
+            [label]="'marketplace.chests.manage.form.limitMaxLabel' | t"
+            [value]="limitMax() !== null ? String(limitMax()) : ''"
+            (valueChange)="limitMax.set(+$event); markDirty()"
+            [error]="limitMaxError()"
+            [required]="true"
+          />
+          <generic-select
+            [label]="'marketplace.chests.manage.form.limitPeriodLabel' | t"
+            [options]="periodOptions()"
+            [value]="limitPeriod()"
+            (valueChange)="limitPeriod.set($any($event)); markDirty()"
+          />
+        </div>
+      }
+    </div>
+  </generic-card>
+
+  <generic-card class="form-section">
+    <div class="section-content">
+      <div class="section-header-row">
+        <div>
+          <h3 class="section-title">
+            {{ 'marketplace.chests.manage.form.prizesSectionTitle' | t }}
+          </h3>
+          <p class="section-desc">
+            {{ 'marketplace.chests.manage.form.prizesSectionDescription' | t }}
+          </p>
+        </div>
+
+        @if (!isFrozen()) {
+          <generic-button
+            type="button"
+            variant="secondary"
+            size="sm"
+            (click)="addPrize()"
+            [disabled]="!hasEligibleOffers()"
+          >
+            <generic-icon name="plus" [size]="16" />
+            {{ 'marketplace.chests.manage.form.addPrize' | t }}
+          </generic-button>
+        }
+      </div>
+
+      @if (!isFrozen() && !hasEligibleOffers()) {
+        <div class="empty-offers-notice">
+          <p>
+            {{
+              (availableOffers().length === 0
+                ? 'marketplace.chests.manage.form.noOffersAvailable'
+                : 'marketplace.chests.prizeOffers.noEligible'
+              ) | t
+            }}
+          </p>
+          @if (createOfferLink(); as offerLink) {
+            <a genericButton variant="link" size="sm" [routerLink]="offerLink">
+              {{ 'marketplace.chests.prizeOffers.createOffer' | t }}
+            </a>
+          }
+        </div>
+      }
+
+      @if (prizesError()) {
+        <p class="section-error" role="alert">{{ prizesError() }}</p>
+      }
+
+      @if (prizes().length > 0) {
+        <div class="prizes-table-wrapper">
+          <!-- ui-kit#216: GenericTable lacks inline input editing and custom cell actions -->
+          <table class="prizes-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'marketplace.chests.manage.form.prizeOffer' | t }}</th>
+                <th scope="col">{{ 'marketplace.chests.manage.form.prizeRarity' | t }}</th>
+                <th scope="col">{{ 'marketplace.chests.manage.form.prizeProbability' | t }}</th>
+                @if (!isFrozen()) {
+                  <th scope="col">
+                    <span class="tpi-sr-only">{{ 'common.actions.delete' | t }}</span>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of prizes(); track entry.id) {
+                <tr class="prize-row">
+                  <td class="offer-col">
+                    <generic-select
+                      [label]="'marketplace.chests.manage.form.prizeOffer' | t"
+                      [ariaLabel]="'marketplace.chests.manage.form.prizeOffer' | t"
+                      [options]="offerSelectOptions()"
+                      [groups]="offerSelectGroups()"
+                      [placeholder]="'marketplace.chests.manage.form.selectOfferPlaceholder' | t"
+                      [value]="entry.sourceOfferId !== null ? String(entry.sourceOfferId) : ''"
+                      [error]="prizeOfferErrors()[entry.id] ?? ''"
+                      (valueChange)="onOfferSelected(entry, $event)"
+                      [disabled]="isFrozen()"
+                    />
+                  </td>
+                  <td class="rarity-col">
+                    <div class="rarity-select-group">
+                      <generic-select
+                        [label]="'marketplace.chests.manage.form.prizeRarity' | t"
+                        [ariaLabel]="'marketplace.chests.manage.form.prizeRarity' | t"
+                        [options]="rarityOptions()"
+                        [value]="entry.rarity"
+                        (valueChange)="onRaritySelected(entry, $event)"
+                        [disabled]="isFrozen()"
+                      />
+                      @if (entry.suggestedRarity) {
+                        <span class="suggested-hint">
+                          {{
+                            'marketplace.chests.manage.form.prizeSuggestedRarity'
+                              | t: { rarity: rarityLabel(entry.suggestedRarity) }
+                          }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td class="prob-col">
+                    <generic-badge size="sm" [tone]="rarityTone(entry.rarity)">
+                      {{ prizeProbabilities()[entry.id] }}
+                    </generic-badge>
+                  </td>
+                  @if (!isFrozen()) {
+                    <td class="action-col">
+                      <generic-button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        destructive
+                        [ariaLabel]="'marketplace.chests.manage.form.removePrize' | t"
+                        (click)="removePrize(entry.id)"
+                      >
+                        <generic-icon name="trash" [size]="16" />
+                      </generic-button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </generic-card>
+
+  <div class="form-actions">
+    <generic-button
+      type="button"
+      variant="ghost"
+      (click)="cancelled.emit()"
+      [disabled]="submitting()"
+    >
+      {{ 'marketplace.chests.manage.form.cancel' | t }}
+    </generic-button>
+
+    <generic-button type="submit" variant="primary" [disabled]="submitting()">
+      {{
+        initialChest()
+          ? ('marketplace.chests.manage.form.saveChanges' | t)
+          : ('marketplace.chests.manage.form.saveDraft' | t)
+      }}
+    </generic-button>
+  </div>
+</form>

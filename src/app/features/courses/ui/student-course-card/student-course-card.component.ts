@@ -64,6 +64,7 @@ export class StudentCourseCardComponent {
   readonly course = input.required<StudentCourse>();
   readonly view = input<StudentCourseCardView>('cards');
   readonly enterLabel = input.required<string>();
+  readonly opensAdventure = input(false);
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
@@ -183,7 +184,11 @@ export class StudentCourseCardComponent {
 
   private openChosenMode(): void {
     const id = this.course().id;
-    this.opened.emit(id);
+    if (this.opensAdventure()) {
+      this.openRoadmap.emit(id);
+    } else {
+      this.opened.emit(id);
+    }
   }
 
   protected readonly modalityLabel = computed(() => {

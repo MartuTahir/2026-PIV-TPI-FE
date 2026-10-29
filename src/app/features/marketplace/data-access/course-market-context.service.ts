@@ -48,6 +48,9 @@ export class CourseMarketContextService {
   /** Whether the hub offers the own-inventory section (students only). */
   readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
+  /** Whether the hub offers the catalog management screens (professors). */
+  readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
+
   private readonly cohorts = new Map<string, CohortResource>();
 
   /** Calendar end date from the same cached cohort lookup. */

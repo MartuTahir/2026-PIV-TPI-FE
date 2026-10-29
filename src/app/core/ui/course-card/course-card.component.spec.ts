@@ -35,18 +35,16 @@ describe('CourseCardComponent', () => {
     expect(roadmap).toEqual([]);
   });
 
+  it('keeps the enter button opening the course, once per click', () => {
+    element().querySelector<HTMLElement>('generic-button.enter')!.click();
+
+    expect(opened).toEqual(['cohort-1']);
+  });
+
   it('keeps the Adventure Mode button opening the roadmap without opening the course', () => {
     element().querySelector<HTMLElement>('generic-button.roadmap')!.click();
 
     expect(roadmap).toEqual(['cohort-1']);
     expect(opened).toEqual([]);
-  });
-
-  it('opens the course when Enter is pressed on the card', () => {
-    const card = element().querySelector<HTMLElement>('article.card')!;
-    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-
-    expect(opened).toEqual(['cohort-1']);
-    expect(roadmap).toEqual([]);
   });
 });

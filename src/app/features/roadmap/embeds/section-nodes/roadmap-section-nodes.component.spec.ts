@@ -1954,6 +1954,68 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(queryParams?.['type']).toBe('PRACTICAL');
   });
 
+  it('comes back to the same saved node, not a new one, after authoring its challenge', () => {
+    asProfessor();
+    const section = store()
+      .sections()
+      .find(candidate => candidate.activities.length > 0);
+    expect(section).toBeDefined();
+    if (!section) return;
+    const node = section.activities[0];
+    const first = mount(section.name);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    first.componentInstance.editNode(section.id, node);
+
+    first.componentInstance.onCreateChallenge(section.id, {
+      title: 'Nombre que escribió',
+      description: '',
+      nodeType: 'practical-challenge',
+    });
+    expect(TestBed.inject(NodeDraftStorage).waitingCourseSectionId()).not.toBeNull();
+    first.destroy();
+
+    const returned = mount(section.name);
+    expect(returned.componentInstance.editing()).toMatchObject({
+      isNew: false,
+      sectionId: section.id,
+      nodeId: node.id,
+      title: 'Nombre que escribió',
+    });
+  });
+
+  it('opens the data of a practical challenge first when editing it from its node', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.editNode(section.id, {
+      id: 'existing-node',
+      name: 'Parcial',
+      type: 'practical-challenge',
+    } as Activity);
+
+    component.onEditChallenge(section.id, {
+      result: {
+        title: 'Parcial',
+        description: '',
+        nodeType: 'practical-challenge',
+        challengeId: 'challenge-77',
+        usesAi: true,
+      },
+      challengeTitle: 'Parcial',
+      challengeType: 'PRACTICAL',
+    } as unknown as Parameters<typeof component.onEditChallenge>[1]);
+
+    // The challenge data comes first; its screen continues to the content from there.
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'challenge-77', 'edit']);
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({
+      origin: 'course',
+      nodeUnitId: section.id,
+      returnUrl: router.url,
+    });
+  });
+
   it('offers authoring a challenge to a professor', async () => {
     asProfessor();
     const section = store().sections()[0];

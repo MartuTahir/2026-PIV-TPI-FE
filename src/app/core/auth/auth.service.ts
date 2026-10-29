@@ -1,10 +1,13 @@
 import { HttpClient, HttpContext, HttpResourceRef } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   catchError,
+  defaultIfEmpty,
   defer,
   finalize,
+  filter,
   firstValueFrom,
   from,
   map,
@@ -15,14 +18,12 @@ import {
   tap,
 } from 'rxjs';
 
+import { AppearanceService } from '@2026-p4-fe/ui';
+
 import { API } from '../config/api.config';
 import { HttpGenericService } from '../http';
-import {
-  BOOT_SESSION_CHECK,
-  httpStatusOf,
-  SILENT_AUTH_CHECK,
-  SKIP_ERROR_TOAST,
-} from '../interceptors/auth.interceptor';
+import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
+import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import { resetSessionState } from './session-reset';
 import { SessionNoticeService } from './session-notice.service';
@@ -50,9 +51,12 @@ import {
 import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { organizationSlugFromUrl } from '../organization/organization-slug.util';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { AppearanceService } from '@2026-p4-fe/ui';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
+import { isPlatformNamespace } from './auth-navigation.util';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 
@@ -69,6 +73,7 @@ interface CurrentUser {
 
 /** localStorage key used by the UI kit's AppearanceService. */
 const APPEARANCE_STORAGE_KEY = 'generic-ui-appearance';
+const NO_REFRESH_RESPONSE = Symbol('no-refresh-response');
 
 /** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
@@ -76,8 +81,11 @@ export class AuthService {
   private static readonly REFRESH_LOCK = 'fu-auth-refresh';
 
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router, { optional: true });
   private readonly genericHttp = inject(HttpGenericService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly userCapabilities = inject(UserCapabilitiesService);
+  private readonly organizationStorage = inject(OrganizationScopedStorageService);
   private readonly appearanceService = inject(AppearanceService);
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
   private readonly toast = inject(ToastService);
@@ -95,6 +103,9 @@ export class AuthService {
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    this.tokenStore.registerRemoteSessionCleanup(() =>
+      this.clearLocalSession({ broadcast: false }),
+    );
     // Follows the session subject, including a logout broadcast from another tab, so no
     // student-scoped hand-over state survives an auth boundary.
     effect(() => this.launchHandoff.bindSession(this.tokenStore.userId()));
@@ -105,8 +116,12 @@ export class AuthService {
    * cookie skipped it; in that case the claims are loaded like after a verified code.
    */
   login(body: LoginRequest): Observable<LoginResponse> {
+    const isPlatformLogin = isPlatformNamespace(this.router);
     return this.http
-      .post<LoginResponse>(API.login, body)
+      .post<LoginResponse>(
+        isPlatformLogin ? API.platformLogin : API.login,
+        isPlatformLogin ? body : this.withOrganizationSlug(body),
+      )
       .pipe(
         switchMap(response =>
           isLoginChallenge(response) ? of(response) : this.adoptSession(response),
@@ -120,7 +135,10 @@ export class AuthService {
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
     return this.http
-      .post<SessionResponse>(API.verify2fa, body)
+      .post<SessionResponse>(
+        isPlatformNamespace(this.router) ? API.platformVerify2fa : API.verify2fa,
+        isPlatformNamespace(this.router) ? body : this.withOrganizationSlug(body),
+      )
       .pipe(switchMap(session => this.adoptSession(session)));
   }
 
@@ -138,14 +156,17 @@ export class AuthService {
    * session is the same one a correct second-factor code opens.
    */
   loginWithGoogle(credential: string): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.googleLogin, { credential }).pipe(
+    const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
+    return this.http.post<SessionResponse>(url, { credential }).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
     );
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
-  refresh(options: { silent?: boolean; boot?: boolean } = {}): Observable<SessionResponse> {
+  refresh(
+    options: { silent?: boolean; boot?: boolean; namespace?: 'platform' } = {},
+  ): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
     }
@@ -153,7 +174,10 @@ export class AuthService {
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, options.silent ?? false)
       .set(BOOT_SESSION_CHECK, options.boot ?? false);
-    this.refreshInFlight$ = this.postRefresh(context).pipe(
+    this.refreshInFlight$ = this.postRefresh(
+      context,
+      options.namespace ?? this.sessionNamespace(),
+    ).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
       finalize(() => {
@@ -168,15 +192,21 @@ export class AuthService {
    * Serializes refresh-token rotation across browser tabs to avoid presenting
    * the same rotating cookie twice.
    */
-  private postRefresh(context: HttpContext): Observable<SessionResponse> {
+  private postRefresh(context: HttpContext, namespace?: 'platform'): Observable<SessionResponse> {
+    const url = namespace ? API.platformRefresh : API.refresh;
+    const body = namespace ? {} : this.refreshBody();
     const request = (): Observable<SessionResponse> =>
-      this.http.post<SessionResponse>(API.refresh, {}, { context });
+      this.http.post<SessionResponse>(url, body, { context });
     if (typeof navigator === 'undefined' || !navigator.locks) {
       return request();
     }
 
     return defer(() =>
-      from(navigator.locks.request(AuthService.REFRESH_LOCK, () => firstValueFrom(request()))),
+      from(
+        navigator.locks.request(AuthService.REFRESH_LOCK, () =>
+          firstValueFrom(request().pipe(defaultIfEmpty(NO_REFRESH_RESPONSE))),
+        ),
+      ).pipe(filter((session): session is SessionResponse => session !== NO_REFRESH_RESPONSE)),
     );
   }
 
@@ -236,6 +266,8 @@ export class AuthService {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
     }
+    this.organizationStorage.clearCurrentAccount();
+    this.userCapabilities.clearSession();
     this.tokenStore.clear(options);
     this.currentUser.set(null);
     resetSessionState();
@@ -296,6 +328,7 @@ export class AuthService {
           }),
         );
       }),
+      defaultIfEmpty(undefined),
     );
   }
 
@@ -323,35 +356,82 @@ export class AuthService {
   }
 
   activate(body: ActivateAccountRequest): Observable<void> {
-    return this.http.post<void>(API.activate, body);
+    return this.http.post<void>(API.activate, this.withOrganizationSlug(body));
   }
 
   resendActivation(body: ResendActivationRequest): Observable<void> {
-    return this.http.post<void>(API.resendActivation, body);
+    return this.http.post<void>(API.resendActivation, this.withOrganizationSlug(body));
   }
 
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
-    return this.http.post<void>(API.passwordReset, body);
+    const url = isPlatformNamespace(this.router) ? API.platformPasswordReset : API.passwordReset;
+    return this.http.post<void>(url, this.withOrganizationSlug(body));
   }
 
   requestSecondaryPasswordReset(body: PasswordResetRequest): Observable<SecondaryResetResponse> {
-    return this.http.post<SecondaryResetResponse>(API.passwordResetSecondary, body);
+    return this.http.post<SecondaryResetResponse>(
+      isPlatformNamespace(this.router)
+        ? API.platformPasswordResetSecondary
+        : API.passwordResetSecondary,
+      this.withOrganizationSlug(body),
+    );
   }
 
   sendAlternateCode(body: AlternateCodeRequest): Observable<AlternateCodeResponse> {
-    return this.http.post<AlternateCodeResponse>(API.alternateCode, body);
+    return this.http.post<AlternateCodeResponse>(
+      isPlatformNamespace(this.router) ? API.platformAlternateCode : API.alternateCode,
+      this.withOrganizationSlug(body),
+    );
   }
 
-  confirmSecondaryEmailLink(body: { token: string }): Observable<void> {
-    return this.http.post<void>(API.secondaryEmailConfirm, body);
+  confirmSecondaryEmailLink(body: { token: string; organizationSlug?: string }): Observable<void> {
+    return this.http.post<void>(API.secondaryEmailConfirm, this.withOrganizationSlug(body));
   }
 
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
-    return this.http.post<void>(API.passwordResetConfirm, body);
+    const url = isPlatformNamespace(this.router)
+      ? API.platformPasswordResetConfirm
+      : API.passwordResetConfirm;
+    return this.http.post<void>(url, this.withOrganizationSlug(body));
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {
     return this.http.post<void>(API.passwordChange, body);
+  }
+
+  /** Refreshes a platform session through its dedicated Users contract. */
+  private sessionNamespace(): 'platform' | undefined {
+    // The entry URL carries the active organization before stale session claims are replaced.
+    if (this.organizationSlugFromPath()) return undefined;
+    if (isPlatformNamespace(this.router)) return 'platform';
+    if (this.tokenStore.userId()) {
+      return this.tokenStore.organizationId() === null ? 'platform' : undefined;
+    }
+    return undefined;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    const routerUrl = this.router?.url ?? '';
+    const url =
+      routerUrl && routerUrl !== '/'
+        ? routerUrl
+        : typeof location === 'undefined'
+          ? ''
+          : `${location.pathname}${location.search}${location.hash}`;
+    return organizationSlugFromUrl(url);
+  }
+
+  private refreshBody(): { organizationSlug?: string } {
+    const organizationSlug =
+      this.organizationSlugFromPath() ?? this.tokenStore.organizationSlug() ?? undefined;
+    return organizationSlug ? { organizationSlug } : {};
+  }
+
+  private withOrganizationSlug<T extends { organizationSlug?: string }>(body: T): T {
+    const organizationSlug = this.organizationSlugFromPath() ?? this.tokenStore.organizationSlug();
+    return organizationSlug && !isPlatformNamespace(this.router)
+      ? { ...body, organizationSlug }
+      : body;
   }
 
   patchOnboarding(body: OnboardingRequest): Observable<void> {
@@ -404,6 +484,7 @@ export class AuthService {
 
   private storeCurrentUser(me: MeResponse): void {
     this.tokenStore.setFromMe(me);
+    this.userCapabilities.sessionEstablished();
     publishDevGatewayIdentity(me.id, [me.role]);
     const legacyRole =
       me.role === 'PROFESSOR'
