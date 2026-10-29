@@ -10,7 +10,7 @@
                 variant="quiet"
                 type="button"
                 class="title-toggle"
-                [disabled]="archivingChallengeId() === item.id"
+                [disabled]="rowInFlight(item)"
                 [attr.aria-expanded]="item.id === selectedChallengeId()"
                 aria-controls="challenge-side-panel"
                 [attr.data-challenge-trigger]="item.id"
@@ -23,7 +23,7 @@
               <generic-dropdown
                 iconOnly
                 align="right"
-                [disabled]="archivingChallengeId() === item.id"
+                [disabled]="rowInFlight(item)"
                 [label]="'teacherCatalog.columns.actions' | t"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
@@ -106,7 +106,7 @@
               variant="quiet"
               type="button"
               class="title-toggle"
-              [disabled]="archivingChallengeId() === item.id"
+              [disabled]="rowInFlight(item)"
               [class.is-selected]="item.id === selectedChallengeId()"
               [attr.aria-expanded]="item.id === selectedChallengeId()"
               aria-controls="challenge-side-panel"
@@ -197,7 +197,7 @@
           <generic-dropdown
             iconOnly
             align="right"
-            [disabled]="archivingChallengeId() === item.id"
+            [disabled]="rowInFlight(item)"
             [label]="'teacherCatalog.columns.actions' | t"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"

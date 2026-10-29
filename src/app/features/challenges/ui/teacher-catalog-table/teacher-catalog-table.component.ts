@@ -130,6 +130,14 @@ export class TeacherCatalogTableComponent {
     return this.canViewTracking() && item.status !== 'DRAFT';
   }
 
+  /**
+   * A status PATCH for the challenge is in flight (archiving or publishing): the whole row
+   * answers as disabled, so a second status operation can never race the first one.
+   */
+  rowInFlight(item: Challenge): boolean {
+    return this.archivingChallengeId() === item.id || this.publishingChallengeId() === item.id;
+  }
+
   rowActionsFor(item: Challenge): GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);

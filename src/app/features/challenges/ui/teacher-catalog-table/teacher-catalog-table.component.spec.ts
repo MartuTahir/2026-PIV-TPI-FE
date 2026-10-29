@@ -261,7 +261,7 @@ describe('TeacherCatalogTableComponent', () => {
     expect(actions.some(a => a.id === 'history')).toBe(false);
   });
 
-  describe('a row whose archive request is running', () => {
+  describe('a row whose status request is running', () => {
     it('disables the whole row: title, menu and every action', async () => {
       fixture.componentRef.setInput('archivingChallengeId', draft.id);
       await fixture.whenStable();
@@ -274,6 +274,19 @@ describe('TeacherCatalogTableComponent', () => {
       const actions = component.rowActionsFor(draft);
       expect(actions.length).toBeGreaterThan(0);
       expect(actions.every(action => action.disabled)).toBe(true);
+    });
+
+    it('holds the row the same way while its publish request runs', async () => {
+      fixture.componentRef.setInput('publishingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.title-toggle')?.disabled).toBe(true);
+      expect(element.querySelector('generic-dropdown button')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      // Its publish item keeps the visible-but-disabled contract of the menu.
+      const publish = component.rowActionsFor(draft).find(action => action.id === 'publish');
+      expect(publish?.disabled).toBe(true);
     });
 
     it('leaves the other rows of the catalog alone', async () => {
