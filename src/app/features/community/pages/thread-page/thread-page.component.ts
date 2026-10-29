@@ -40,7 +40,11 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import {
+  addedAgentMention,
+  appendAgentMention,
+  mentionsAgent,
+} from '../../../../shared/agent/agent.models';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   classifyAttachmentUploadError,
@@ -696,6 +700,7 @@ export class ThreadPageComponent implements OnInit {
     const p = this.post();
     if (!p) return;
 
+    const previousText = p.contentMarkdown ?? '';
     this.isUpdatingPost.set(true);
     const tags = this.parseTags(this.editPostTags());
     const request: UpdatePostRequest = {
@@ -720,6 +725,12 @@ export class ThreadPageComponent implements OnInit {
           this.isUpdatingPost.set(false);
           this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
           this.restorePostFocus();
+          if (
+            this.canMentionAgent() &&
+            addedAgentMention(previousText, request.contentMarkdown ?? '')
+          ) {
+            this.waitForAgent(p.id);
+          }
         },
         error: err => {
           this.isUpdatingPost.set(false);
@@ -793,6 +804,7 @@ export class ThreadPageComponent implements OnInit {
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
+    const previousText = this.answers().find(a => a.id === answerId)?.contentMarkdown ?? '';
     this.isUpdatingAnswer.set(true);
     const request: UpdateAnswerRequest = {
       contentMarkdown: this.editAnswerContent().trim(),
@@ -813,6 +825,12 @@ export class ThreadPageComponent implements OnInit {
           this.isUpdatingAnswer.set(false);
           this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
           this.restoreAnswerFocus(answerId);
+          if (
+            this.canMentionAgent() &&
+            addedAgentMention(previousText, request.contentMarkdown ?? '')
+          ) {
+            this.waitForAgent(answerId);
+          }
         },
         error: err => {
           this.isUpdatingAnswer.set(false);

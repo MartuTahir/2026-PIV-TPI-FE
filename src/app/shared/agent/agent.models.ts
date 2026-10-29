@@ -44,12 +44,28 @@ export function agentReasonKey(reason: AgentUnavailableReason): string {
   return `agent.unavailable.${reason}`;
 }
 
+/** Fenced code blocks (``` or ~~~, closed by the same fence or by the end of the text). */
+const FENCED_CODE = /(```|~~~)[\s\S]*?(?:\1|$)/g;
+
+/** Inline code spans between backticks. */
+const INLINE_CODE = /`[^`]*`/g;
+
+/** `@agente` not preceded by a letter, digit, `_`, `@` or `.` and not followed by a letter, digit or `_`. */
+const AGENT_MENTION = /(?<![\p{L}\p{N}_@.])@agente(?![\p{L}\p{N}_])/iu;
+
 /**
- * Whether a text mentions the agent as `@agente`, ignoring case. The mention may follow an opening
- * sign, parenthesis or quote (`¿@agente`, `(@agente)`, `"@agente"`), but not a word (`mail@agente`).
+ * Whether a text mentions the agent as `@agente`, ignoring case. Same rule as the backend's mention
+ * detector: the mention is not glued to a word before (`mail@agente`) or after (`@agentes`), and
+ * text inside code blocks or inline code does not count.
  */
 export function mentionsAgent(text: string): boolean {
-  return /(^|[\s¿¡("'«])@agente(?=$|[\s.,;:!?)"'»])/iu.test(text);
+  const withoutCode = text.replace(FENCED_CODE, ' ').replace(INLINE_CODE, ' ');
+  return AGENT_MENTION.test(withoutCode);
+}
+
+/** Whether an edit adds a mention of the agent that the previous text did not have. */
+export function addedAgentMention(previous: string, current: string): boolean {
+  return mentionsAgent(current) && !mentionsAgent(previous);
 }
 
 /** Adds `@agente ` at the end of a draft, with one space before it when the draft needs it. */
