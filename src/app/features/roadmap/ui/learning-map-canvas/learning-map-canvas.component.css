@@ -616,3 +616,22 @@
     opacity: 1;
   }
 }
+
+.edge-actions {
+  position: absolute;
+  z-index: 8;
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  transform: translate(-50%, 0);
+}
+
+.edge-actions p {
+  margin: 0 0 var(--space-2);
+}
+
+.edge-hit:focus-visible {
+  stroke: var(--tpi-primary);
+  stroke-width: 4;
+}

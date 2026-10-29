@@ -31203,6 +31203,11 @@
       "confirm": "Confirmar"
     },
     "connect": {
+      "remove": {
+        "action": "Remover requisito",
+        "confirm": "Remover este requisito? {{ text }}",
+        "cancel": "Cancelar"
+      },
       "nodePort": "Conectar de ou para {{ name }}",
       "sectionPort": "Conectar de ou para a seção {{ name }}",
       "pickTarget": "Escolha um destino para o pré-requisito; Escape cancela.",

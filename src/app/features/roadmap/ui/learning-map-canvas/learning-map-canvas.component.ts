@@ -317,6 +317,14 @@ export class LearningMapCanvasComponent {
    * for hidden ends expands their regions instead and emits nothing.
    */
   readonly selectRelation = output<string>();
+  readonly removeEdgeRequested = output<{
+    ownerId: string;
+    ownerKind: 'node' | 'section';
+    leafId: string;
+    leafKind: 'node' | 'section';
+  }>();
+  protected readonly focusedEdgeKey = signal<string | null>(null);
+  protected readonly edgeConfirmation = signal<string | null>(null);
   /** Id of the unit whose name the teacher pressed in a region header. */
   readonly selectUnit = output<string>();
   /**
@@ -1403,6 +1411,70 @@ export class LearningMapCanvasComponent {
   }
 
   /** A line that stands for hidden ends expands their regions; any other selects the relation. */
+  /** Focuses a rendered arrow after cancelling or a rejected removal. */
+  focusRelation(key: string): void {
+    this.viewport()
+      .nativeElement.querySelector<SVGElement>(`[data-edge-key="${CSS.escape(key)}"]`)
+      ?.focus();
+  }
+
+  protected onEdgeBlur(event: FocusEvent): void {
+    this.hoveredRelation.set(null);
+    const next = event.relatedTarget;
+    if (next && !(next instanceof Element && next.closest('.edge-actions')))
+      this.focusedEdgeKey.set(null);
+  }
+
+  protected beginEdgeRemoval(item: DrawnRelation): void {
+    if (item.relation.kind !== 'requires' || item.members.length !== 1 || item.hiddenRegions.length)
+      return;
+    this.focusedEdgeKey.set(item.relation.key);
+    this.edgeConfirmation.set(item.relation.key);
+    afterNextRender(
+      () => this.viewport().nativeElement.querySelector<HTMLElement>('[data-edge-cancel]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected cancelEdgeRemoval(): void {
+    const key = this.edgeConfirmation();
+    this.edgeConfirmation.set(null);
+    if (key) afterNextRender(() => this.focusRelation(key), { injector: this.injector });
+  }
+
+  protected confirmEdgeRemoval(item: DrawnRelation): void {
+    this.edgeConfirmation.set(null);
+    const relation = item.relation;
+    this.removeEdgeRequested.emit({
+      ownerId: relation.targetId,
+      ownerKind: relation.targetKind ?? 'node',
+      leafId: relation.sourceId,
+      leafKind: relation.sourceKind ?? 'node',
+    });
+    afterNextRender(() => this.focusRelation(relation.key), { injector: this.injector });
+  }
+
+  protected onEdgeKeydown(event: KeyboardEvent, item: DrawnRelation): void {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.beginEdgeRemoval(item);
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const arrows = Array.from(
+      this.viewport().nativeElement.querySelectorAll<SVGElement>('[data-edge-key]'),
+    );
+    const current = arrows.indexOf(event.currentTarget as SVGElement);
+    if (current < 0 || !arrows.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    arrows[
+      (current + (event.key === 'ArrowRight' ? 1 : -1) + arrows.length) % arrows.length
+    ].focus();
+  }
+
   protected chooseRelation(item: DrawnRelation): void {
     if (item.hiddenRegions.length > 0) {
       const next = new Map(this.views());
@@ -1592,6 +1664,17 @@ export class LearningMapCanvasComponent {
       event.preventDefault();
       this.connectFrom.set(null);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
+      return;
+    }
+    if (
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      target === this.viewport().nativeElement
+    ) {
+      const selected = this.drawn().find(item => item.relation.key === this.selectedRelationKey());
+      if (selected?.relation.kind === 'requires') {
+        event.preventDefault();
+        this.beginEdgeRemoval(selected);
+      }
       return;
     }
     const endpoint =

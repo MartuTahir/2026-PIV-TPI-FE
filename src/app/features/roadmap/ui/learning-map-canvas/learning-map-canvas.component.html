@@ -332,9 +332,12 @@
               role="button"
               tabindex="0"
               [attr.aria-label]="item.relation.sentence"
+              [attr.data-edge-key]="item.relation.key"
+              [attr.aria-pressed]="selectedRelationKey() === item.relation.key"
               [attr.d]="item.route.d"
-              (focus)="hoveredRelation.set(item.members[0])"
-              (blur)="hoveredRelation.set(null)"
+              (keydown)="onEdgeKeydown($event, item)"
+              (focus)="hoveredRelation.set(item.members[0]); focusedEdgeKey.set(item.relation.key)"
+              (blur)="onEdgeBlur($event)"
               (keydown.enter)="chooseRelation(item)"
               (keydown.space)="$event.preventDefault(); chooseRelation(item)"
               (click)="chooseRelation(item)"
@@ -370,6 +373,64 @@
                 : drag.reason || ('graphEditor.connect.invalid' | t)
             }}
           </span>
+        }
+      }
+      @for (item of drawn(); track item.relation.key) {
+        @if (
+          item.relation.kind === 'requires' &&
+          item.members.length === 1 &&
+          !item.hiddenRegions.length &&
+          (focusedEdgeKey() ?? selectedRelationKey()) === item.relation.key
+        ) {
+          <div
+            class="edge-actions"
+            tabindex="-1"
+            [style.left.px]="item.route.label.x"
+            [style.top.px]="item.route.label.y"
+            (keydown.escape)="cancelEdgeRemoval()"
+          >
+            @if (edgeConfirmation() === item.relation.key) {
+              <div
+                role="group"
+                [attr.aria-label]="
+                  'graphEditor.connect.remove.confirm' | t: { text: item.relation.sentence }
+                "
+              >
+                <p>
+                  {{ 'graphEditor.connect.remove.confirm' | t: { text: item.relation.sentence } }}
+                </p>
+                <button
+                  type="button"
+                  genericButton
+                  variant="danger"
+                  size="sm"
+                  (click)="confirmEdgeRemoval(item)"
+                >
+                  {{ 'graphEditor.connect.remove.action' | t }}
+                </button>
+                <button
+                  type="button"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  data-edge-cancel
+                  (click)="cancelEdgeRemoval()"
+                >
+                  {{ 'graphEditor.connect.remove.cancel' | t }}
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                (click)="beginEdgeRemoval(item)"
+              >
+                {{ 'graphEditor.connect.remove.action' | t }}
+              </button>
+            }
+          </div>
         }
       }
       @for (item of drawn(); track item.relation.key) {

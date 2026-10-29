@@ -32029,6 +32029,11 @@
       "confirm": "Confirmar"
     },
     "connect": {
+      "remove": {
+        "action": "Quitar requisito",
+        "confirm": "¿Quitar este requisito? {{ text }}",
+        "cancel": "Cancelar"
+      },
       "nodePort": "Conectar desde o hacia {{ name }}",
       "sectionPort": "Conectar desde o hacia la sección {{ name }}",
       "pickTarget": "Elegí un destino para el requisito; Escape cancela.",

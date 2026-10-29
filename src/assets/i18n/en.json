@@ -32029,6 +32029,11 @@
       "confirm": "Confirm"
     },
     "connect": {
+      "remove": {
+        "action": "Remove requirement",
+        "confirm": "Remove this requirement? {{ text }}",
+        "cancel": "Cancel"
+      },
       "nodePort": "Connect from or to {{ name }}",
       "sectionPort": "Connect from or to section {{ name }}",
       "pickTarget": "Choose a destination for the prerequisite; Escape cancels.",

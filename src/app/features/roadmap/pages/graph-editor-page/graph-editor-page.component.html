@@ -126,6 +126,7 @@
           [pendingLinks]="pendingLinks()"
           (selectNode)="onSelectNode({ id: $event })"
           (selectRelation)="onCanvasRelation($event)"
+          (removeEdgeRequested)="removeEdgeFromCanvas($event)"
           (selectUnit)="onSelectUnit($event)"
           (connect)="onConnect($event)"
         />

@@ -708,6 +708,14 @@ describe('graph connection requests', () => {
     );
   });
 
+  it('uses the shared pessimistic rule command for a canvas arrow', () => {
+    const { page, saveRules } = mount();
+    const before = page.graphEdges();
+    page.removeEdgeFromCanvas({ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalled();
+    expect(page.graphEdges()).toEqual(before);
+  });
+
   it('removes a saved leaf without flattening the rest of the rule', () => {
     const { page, saveRules } = mount();
     page.removeSavedConnection({ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' });

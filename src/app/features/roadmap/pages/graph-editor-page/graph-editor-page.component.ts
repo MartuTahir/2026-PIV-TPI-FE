@@ -1503,7 +1503,48 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (connection) this.removeSavedConnection(connection);
   }
 
-  removeSavedConnection(connection: Omit<InspectorConnection, 'name'>): void {
+  removeEdgeFromCanvas(connection: Omit<InspectorConnection, 'name'>): void {
+    const edge = this.relations().find(
+      relation =>
+        relation.kind === 'requires' &&
+        relation.targetId === connection.ownerId &&
+        (relation.targetKind ?? 'node') === connection.ownerKind &&
+        relation.sourceId === connection.leafId &&
+        (relation.sourceKind ?? 'node') === connection.leafKind,
+    );
+    if (!edge) {
+      this.removalError.set(this.i18n.t('graphEditor.save.invalid'));
+      this.liveAlert.set(this.removalError());
+      return;
+    }
+    this.removeSavedConnection(connection, success => {
+      if (!success) {
+        afterNextRender(() => this.graphCanvas()?.focusRelation(edge.key), {
+          injector: this.injector,
+        });
+        return;
+      }
+      this.closeEdgeEditor(false);
+      this.mode.set('select');
+      if (connection.ownerKind === 'node') this.onSelectNode({ id: connection.ownerId });
+      else {
+        this.selectedId.set(null);
+        this.selectedUnitId.set(connection.ownerId);
+        this.contextualPanelOpen.set(true);
+      }
+      this.announce('graphEditor.save.saved');
+      afterNextRender(
+        () =>
+          this.graphCanvas()?.focusElement({ id: connection.ownerId, kind: connection.ownerKind }),
+        { injector: this.injector },
+      );
+    });
+  }
+
+  removeSavedConnection(
+    connection: Omit<InspectorConnection, 'name'>,
+    completed?: (success: boolean) => void,
+  ): void {
     const owner: LearningMapEndpoint = { id: connection.ownerId, kind: connection.ownerKind };
     if (this.savingOwner() || (owner.kind === 'node' && this.drafts().has(owner.id))) {
       const reason = this.i18n.t(
@@ -1511,6 +1552,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       );
       this.removalError.set(reason);
       this.liveAlert.set(reason);
+      completed?.(false);
       return;
     }
     const original = this.connectionRule(owner);
@@ -1519,8 +1561,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       !ruleLeavesTyped(original, owner.kind).some(
         leaf => leaf.id === connection.leafId && leaf.kind === connection.leafKind,
       )
-    )
+    ) {
+      this.removalError.set(this.i18n.t('graphEditor.save.invalid'));
+      this.liveAlert.set(this.removalError());
+      completed?.(false);
       return;
+    }
     const remove = (group: RuleGroup): RuleGroup => ({
       ...group,
       operands: group.operands.flatMap<RuleNode>(item => {
@@ -1545,7 +1591,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       next,
       () => {
         this.announce('graphEditor.save.saved');
-        this.focusAfterRender('app-node-inspector .requirement-list button, #graph-panel-title');
+        if (completed) completed(true);
+        else
+          this.focusAfterRender('app-node-inspector .requirement-list button, #graph-panel-title');
       },
       error => {
         const code =
@@ -1585,6 +1633,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           ),
         );
         this.liveAlert.set(this.removalError());
+        completed?.(false);
       },
     );
   }
