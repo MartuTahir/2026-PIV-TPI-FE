@@ -527,18 +527,27 @@ export const MODERATION_AUDIT_ACTIONS = [
 /** One of the audited moderation actions. */
 export type ModerationAuditAction = (typeof MODERATION_AUDIT_ACTIONS)[number];
 
+/** Platform roles the backend stores as `moderator_system_role` of an audit entry. */
+export const MODERATION_AUDIT_ROLES = [
+  'ADMIN',
+  'GESTOR',
+  'PROFESSOR',
+  'PROFESSOR_READ_ONLY',
+  'STUDENT',
+] as const;
+
 /** One entry in the cohort moderation audit log. */
 export interface ModerationAuditItem {
   readonly id: string;
-  readonly cohortId: string;
+  readonly cohortId?: string;
   readonly createdAt: string;
   readonly moderatorUserId: string;
   readonly moderatorDisplayName?: string | null;
-  /** Platform role of the moderator when acting; null when the backend did not say. */
-  readonly moderatorRole: CohortRole | null;
-  /** Acted as a student moderator of the cohort, not by its own role. */
+  /** Platform role of the moderator when acting (`moderator_system_role`), not a cohort role. */
+  readonly moderatorRole: string | null;
+  /** Whether the moderator acted as a student moderator (`is_cohort_moderator_delegation`). */
   readonly isDelegated: boolean;
-  /** Code of the action; usually a {@link ModerationAuditAction}, kept open for new codes. */
+  /** One of {@link MODERATION_AUDIT_ACTIONS}; kept as a string so unknown codes still render. */
   readonly action: string;
   readonly targetType: ReportTargetType;
   readonly targetId: string;

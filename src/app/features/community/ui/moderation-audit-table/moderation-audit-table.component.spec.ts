@@ -1,13 +1,24 @@
+import { type Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  provideSpanishI18n,
+} from '../../../../core/i18n/i18n-testing';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
-import type { ModerationAuditItem } from '../../data-access/community.models';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import {
+  MODERATION_AUDIT_ACTIONS,
+  type ModerationAuditItem,
+} from '../../data-access/community.models';
+import { toModerationAuditPage } from '../../data-access/moderation-audit';
+import { MODERATION_AUDIT_BACKEND_PAGE } from '../../data-access/moderation-audit.fixtures';
 import { ModerationAuditTableComponent } from './moderation-audit-table.component';
 
 function item(overrides: Partial<ModerationAuditItem> = {}): ModerationAuditItem {
@@ -193,9 +204,9 @@ describe('ModerationAuditTableComponent', () => {
     ]);
   });
 
-  it('reads an action or a role it does not know as words, and a missing role as a dash', () => {
+  it('reads an action or a role it does not know as words, and a missing role as unknown', () => {
     expect(component.actionLabel('ARCHIVE_POST')).toBe('Archive post');
-    expect(component.roleLabel(null)).toBe('—');
+    expect(component.roleLabel(null)).toBe('community.moderation.audit.roles.unknown');
     expect(component.actionTone('CLOSE_POST')).toBe('danger');
     expect(component.actionTone('REOPEN_POST')).toBe('success');
     expect(component.roleTone('PROFESSOR')).toBe('primary');
@@ -272,5 +283,59 @@ describe('ModerationAuditTableComponent', () => {
       item({ targetType: 'POST', targetId: 'p-1', targetPostId: null }),
     );
     expect(link).toEqual(['/courses', 'c-1', 'community', 'posts', 'p-1']);
+  });
+});
+
+describe('ModerationAuditTableComponent with a real backend page', () => {
+  const render = async (i18n: Provider): Promise<HTMLElement> => {
+    await TestBed.configureTestingModule({
+      imports: [ModerationAuditTableComponent],
+      providers: [
+        i18n,
+        provideRouter([]),
+        { provide: MiniProfileService, useValue: { get: (): Observable<MiniProfile> => NEVER } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ModerationAuditTableComponent);
+    const page = toModerationAuditPage(transformKeys(MODERATION_AUDIT_BACKEND_PAGE, snakeToCamel));
+    fixture.componentRef.setInput('items', page.items);
+    fixture.componentRef.setInput('total', page.total);
+    fixture.componentRef.setInput('pageSize', 20);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('shows translated actions and roles, never raw keys, in Spanish', async () => {
+    const host = await render(provideSpanishI18n());
+    const text = host.querySelector('generic-table')?.textContent ?? '';
+
+    expect(text).not.toContain('community.moderation');
+    expect(text).not.toContain('undefined');
+    expect(text).toContain('Cerrar publicación');
+    expect(text).toContain('Editar etiquetas');
+    expect(text).toContain('Docente (solo lectura)');
+  });
+
+  it('shows translated actions and roles, never raw keys, in English', async () => {
+    const host = await render(provideEnglishI18n());
+    const text = host.querySelector('generic-table')?.textContent ?? '';
+
+    expect(text).not.toContain('community.moderation');
+    expect(text).not.toContain('undefined');
+    expect(text).toContain('Unlock post');
+    expect(text).toContain('Administrator');
+  });
+
+  it('offers one action filter option per action code the backend records', async () => {
+    const host = await render(provideSpanishI18n());
+    const options = Array.from(host.querySelectorAll('generic-select option')).map(
+      option => (option as HTMLOptionElement).value,
+    );
+
+    expect(options.filter(value => value !== '')).toEqual(
+      expect.arrayContaining([...MODERATION_AUDIT_ACTIONS]),
+    );
+    expect(options).not.toContain('CLOSE_QUESTION');
   });
 });

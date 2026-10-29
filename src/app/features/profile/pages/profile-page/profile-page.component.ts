@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
@@ -42,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -194,9 +195,20 @@ export class ProfilePageComponent {
   /** Coming back from /profile/sessions: land on the card the user left from, not the top. */
   private returnToSessions = false;
 
-  /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
-  protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
-  protected readonly enrollmentsLoading = signal(false);
+  /** Only a student has enrollments: read once `/me` says so, and not again when `/me` refreshes. */
+  private readonly isStudent = computed(() => this.me()?.role === 'STUDENT');
+  /** `undefined` keeps the read idle until `/me` says the user is a student. */
+  private readonly enrollmentsParams = computed(() => this.isStudent() || undefined);
+  private readonly enrollmentsResource = rxResource({
+    params: this.enrollmentsParams,
+    stream: () => this.profileService.myEnrollments(),
+  });
+  /** Student enrollments: `undefined` until loaded, `null` if the read failed (the panel retries it). */
+  protected readonly enrollments = computed<StudentEnrollment[] | null | undefined>(() => {
+    if (this.enrollmentsResource.hasValue()) return this.enrollmentsResource.value();
+    return this.enrollmentsResource.error() ? null : undefined;
+  });
+  protected readonly enrollmentsLoading = this.enrollmentsResource.isLoading;
   /**
    * Per-status counts of the whitelist review queue, read only by whoever may manage it.
    * Asking for the counts keeps the page from downloading the whole queue just to count it.
@@ -497,18 +509,9 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  protected loadEnrollments(): void {
-    this.enrollmentsLoading.set(true);
-    this.profileService
-      .myEnrollments()
-      .pipe(
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(enrollments => {
-        this.enrollments.set(enrollments);
-        this.enrollmentsLoading.set(false);
-      });
+  /** Reads only the courses again after a failed load; the rest of the profile stays as it is. */
+  protected retryEnrollments(): void {
+    this.enrollmentsResource.reload();
   }
 
   /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
@@ -930,7 +933,6 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me) this.accountLinks.seed(me);
-        if (me?.role === 'STUDENT') this.loadEnrollments();
         if (me && this.returnToSessions) {
           // Only on arrival: a later refresh of `me` must not yank the page back to the card.
           this.returnToSessions = false;
@@ -981,11 +983,12 @@ export class ProfilePageComponent {
   protected confirmRevoke(): void {
     if (this.revoking()) return;
     this.revoking.set(true);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.termsService.revokeTerms().subscribe({
       next: () => {
         this.revoking.set(false);
         this.authService.clearLocalSession();
-        void this.router.navigateByUrl('/login');
+        void this.router.navigateByUrl(loginPath);
       },
       error: () => {
         this.revoking.set(false);
@@ -1008,9 +1011,10 @@ export class ProfilePageComponent {
   /** Closes the confirm dialog and ends the session. */
   protected confirmLogout(): void {
     this.logoutConfirmOpen.set(false);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

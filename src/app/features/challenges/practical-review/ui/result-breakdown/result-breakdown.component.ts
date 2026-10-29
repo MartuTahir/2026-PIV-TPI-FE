@@ -1,11 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
   linkedSignal,
+  output,
   signal,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -113,13 +117,19 @@ export class ResultBreakdownComponent {
   private readonly regional = inject(RegionalFormatService);
 
   readonly breakdown = input.required<ResultBreakdown>();
+  readonly selectedRowId = input<string | null>(null);
+  readonly activeRowId = input<string | null>(null);
+  readonly hoveredBarRowId = input<string | null>(null);
+  readonly selectionControlled = input(false);
+  readonly rowToggled = output<string | null>();
+  readonly rowHovered = output<string | null>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
   /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
   readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
   /**
    * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
-   * student's use of the AI tutor (`aiUse`), which has its own texts and no account of points.
+   * student's use of the AI tutor (`aiUse`), which has its own texts and weighted point account.
    */
   readonly variant = input<'result' | 'aiUse'>('result');
 
@@ -127,9 +137,13 @@ export class ResultBreakdownComponent {
   readonly textKey = computed(() => (this.variant() === 'aiUse' ? `${KEY}.aiUse` : `${KEY}`));
 
   /** A column nobody has a value for would only repeat "not available" on every row. */
-  readonly showWeight = computed(() => this.breakdown().rows.some(row => row.weight !== null));
+  private readonly visibleRows = computed(() =>
+    this.breakdown().rows.filter(row => row.state !== 'notApplicable' && row.weight !== 0),
+  );
+
+  readonly showWeight = computed(() => this.visibleRows().some(row => row.weight !== null));
   readonly showContribution = computed(() =>
-    this.breakdown().rows.some(
+    this.visibleRows().some(
       row =>
         row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
     ),
@@ -150,11 +164,14 @@ export class ResultBreakdownComponent {
 
   readonly views = computed<RowView[]>(() => {
     this.i18n.lang();
-    return this.breakdown().rows.map((row, index) => this.viewOf(row, index));
+    const rows = this.breakdown().rows;
+    return rows.flatMap((row, index) =>
+      row.state === 'notApplicable' || row.weight === 0 ? [] : [this.viewOf(row, index)],
+    );
   });
 
-  /** Opens the row that explains the result first: one under its minimum, else one with evidence. */
-  readonly openId = linkedSignal<RowView[], string | null>({
+  /** Non-linked breakdowns retain their original first-row-open behavior. */
+  readonly defaultOpenId = linkedSignal<RowView[], string | null>({
     source: () => this.views(),
     computation: views =>
       (
@@ -162,6 +179,15 @@ export class ResultBreakdownComponent {
         views.find(view => view.lines.length > 0) ??
         views[0]
       )?.id ?? null,
+  });
+
+  private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
+  private readonly scrollToSelectedRow = afterRenderEffect(() => {
+    const selected = this.selectedRowId();
+    if (!selected) return;
+    this.criterionRows()
+      .find(row => row.nativeElement.dataset['rowId'] === selected)
+      ?.nativeElement.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   });
 
   /** Rows whose whole evidence list is open. */
@@ -180,12 +206,19 @@ export class ResultBreakdownComponent {
   });
 
   isOpen(id: string): boolean {
-    return this.openId() === id;
+    return this.selectionControlled()
+      ? this.selectedRowId() === id || this.hoveredBarRowId() === id
+      : this.defaultOpenId() === id || this.hoveredBarRowId() === id;
   }
 
   /** Opens a row and closes the one that was open; a second click closes it. */
   toggle(id: string): void {
-    this.openId.update(current => (current === id ? null : id));
+    const currentSelection = this.selectionControlled()
+      ? this.selectedRowId()
+      : this.defaultOpenId();
+    const selected = currentSelection === id ? null : id;
+    if (!this.selectionControlled()) this.defaultOpenId.set(selected);
+    this.rowToggled.emit(selected);
   }
 
   /** The whole row can be clicked; its name button handles its own clicks and the keyboard. */
@@ -241,11 +274,14 @@ export class ResultBreakdownComponent {
     return this.t(`state.${state}`);
   }
 
-  /** Motor prefixes rubric criterion identifiers in the published experience rows. */
+  /** Accept the documented criterion/dimension IDs and their raw equivalents. */
   private experienceRow(row: BreakdownRow): { rowId: string; xpAwarded: number } | null {
-    if (row.dimension !== null) return null;
-    const rowId = `criterion-${row.id}`;
-    return this.experienceRows()?.find(item => item.rowId === rowId) ?? null;
+    const prefixedId =
+      row.dimension === null ? `criterion-${row.id}` : `dimension-${row.dimension}`;
+    return (
+      this.experienceRows()?.find(item => item.rowId === prefixedId || item.rowId === row.id) ??
+      null
+    );
   }
 
   private linesOf(row: BreakdownRow): LineView[] {
@@ -357,7 +393,7 @@ export class ResultBreakdownComponent {
         wide: true,
       });
     }
-    if (this.variant() === 'result') {
+    if (this.variant() === 'result' || row.contribution !== null) {
       facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
     }
     return facts;

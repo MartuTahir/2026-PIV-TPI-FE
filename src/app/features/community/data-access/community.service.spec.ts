@@ -14,6 +14,7 @@ try {
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
@@ -22,6 +23,7 @@ import {
   CohortMe,
   FeedPage,
   Forum,
+  ModerationAuditPage,
   ModerationAuditQuery,
   PostComment,
   PostDetail,
@@ -29,6 +31,7 @@ import {
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
+import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
 type MutationCall = [string, unknown, { context: HttpContext }];
@@ -936,6 +939,19 @@ describe('CommunityService', () => {
       expect(request?.params.get('size')).toBe('20');
       expect(request?.params.has('action')).toBe(false);
       expect(request?.params.has('moderator_user_id')).toBe(false);
+    });
+
+    it('adapts the backend page so the platform role and the delegation reach the view', () => {
+      service.moderationAuditPage(() => undefined);
+      const options = httpMock.resource.mock.calls[0][1] as
+        { parse?: (raw: unknown) => ModerationAuditPage } | undefined;
+
+      const page = options?.parse?.(transformKeys(MODERATION_AUDIT_BACKEND_PAGE, snakeToCamel));
+      expect(page?.items[1]).toMatchObject({
+        moderatorRole: 'STUDENT',
+        isDelegated: true,
+        action: 'EDIT_TITLE',
+      });
     });
   });
 });

@@ -68,7 +68,7 @@ describe('ShopCourseCardComponent', () => {
     const focusable = el.querySelectorAll('article a[href], article button, article [tabindex]');
     expect(focusable.length).toBe(1);
     expect(focusable[0]?.tagName).toBe('A');
-    expect(focusable[0]?.getAttribute('href')).toBe('/marketplace/course/c-1');
+    expect(focusable[0]?.getAttribute('href')).toBe('/courses/c-1/market');
     expect(focusable[0]?.classList).toContain('tpi-btn');
   });
 

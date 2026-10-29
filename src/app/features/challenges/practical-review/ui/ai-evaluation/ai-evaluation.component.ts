@@ -65,7 +65,8 @@ export class AiEvaluationComponent {
       weight: typeof dimension.weight === 'number' ? dimension.weight : null,
       configuredWeight: null,
       score: dimension.score,
-      contribution: null,
+      contribution:
+        typeof dimension.weight === 'number' ? (dimension.score * dimension.weight) / 100 : null,
       minimum: null,
       belowMinimum: false,
       cappedByCorrectness: false,

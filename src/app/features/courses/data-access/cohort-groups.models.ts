@@ -62,6 +62,9 @@ export interface CohortParticipantPageResponse {
   totalPages?: number;
 }
 
+/** Label of a participant the response gives no name or email for (a student reading the roster). */
+export const UNNAMED_PARTICIPANT_LABEL = 'Estudiante sin nombre';
+
 /** Returns the most useful human-readable label available for a participant. */
 export function cohortParticipantName(participant: CohortParticipant): string {
   const user = participant.user;
@@ -74,7 +77,7 @@ export function cohortParticipantName(participant: CohortParticipant): string {
   const fullName = participant.fullName?.trim() ?? user?.fullName?.trim();
   if (fullName) return fullName;
   if (composedName) return composedName;
-  return cohortParticipantEmail(participant) ?? 'Estudiante sin nombre';
+  return cohortParticipantEmail(participant) ?? UNNAMED_PARTICIPANT_LABEL;
 }
 
 /** Returns the participant email regardless of the response shape used by the service. */

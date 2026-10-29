@@ -43,7 +43,7 @@ import {
   TagResponse,
   VoteValue,
 } from './community.models';
-import { toModerationAuditPage } from './moderation-audit.mapper';
+import { toModerationAuditPage } from './moderation-audit';
 // Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
 import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 

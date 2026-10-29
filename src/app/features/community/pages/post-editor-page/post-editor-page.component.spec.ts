@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   MyAttemptsPage,
@@ -28,7 +29,8 @@ describe('PostEditorPageComponent', () => {
     uploadAttachment: ReturnType<typeof vi.fn>;
   };
   let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
-  let lastAttemptsQuery: MyAttemptsQuery | null = null;
+  let permissionsMock: { can: ReturnType<typeof vi.fn> };
+  let lastAttemptsQuery: MyAttemptsQuery | null | undefined = null;
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -219,7 +221,7 @@ describe('PostEditorPageComponent', () => {
     };
 
     myAttemptsServiceMock = {
-      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery) => {
+      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery | undefined) => {
         lastAttemptsQuery = queryFn();
         return {
           value: signal(mockAttemptsData),
@@ -230,6 +232,8 @@ describe('PostEditorPageComponent', () => {
         };
       }),
     };
+
+    permissionsMock = { can: vi.fn().mockReturnValue(true) };
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
@@ -265,6 +269,7 @@ describe('PostEditorPageComponent', () => {
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
+        { provide: PermissionsService, useValue: permissionsMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
@@ -612,6 +617,7 @@ describe('PostEditorPageComponent', () => {
   it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
     expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
     expect(lastAttemptsQuery?.status).toBe('COMPLETED');
+    expect(lastAttemptsQuery?.size).toBe(48);
 
     // Only chal-1 and chal-2 (cohort-100 + COMPLETED) are included.
     // chal-other-cohort (cohort-other-999) and chal-open (STARTED) are filtered out.
@@ -631,6 +637,15 @@ describe('PostEditorPageComponent', () => {
     expect(newComponent.routeChallengeId()).toBe('chal-999');
     expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
     expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
+  });
+
+  it('does not read own attempts for a role without them, such as a professor', () => {
+    permissionsMock.can.mockImplementation(
+      (capability: string) => capability !== 'viewOwnAttempts',
+    );
+    TestBed.createComponent(PostEditorPageComponent);
+    expect(permissionsMock.can).toHaveBeenCalledWith('viewOwnAttempts');
+    expect(lastAttemptsQuery).toBeUndefined();
   });
 
   it('does not create a second post while the first publication is pending', () => {

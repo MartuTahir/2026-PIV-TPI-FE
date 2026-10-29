@@ -62,6 +62,22 @@
           {{ 'admin.backoffice.parameters.create.capabilitySelectHint' | t }}
         </p>
 
+        @if (selectedCapability(); as cap) {
+          <div class="field-span-2 selected-setting-explanation">
+            <h4 class="subsection-heading">
+              {{ 'admin.backoffice.parameters.create.selectedSettingTitle' | t }}
+            </h4>
+            <p>
+              {{
+                cap.description || ('admin.backoffice.parameters.create.catalogNoDescription' | t)
+              }}
+            </p>
+          </div>
+        }
+        <span class="selection-announcement" aria-live="polite" aria-atomic="true">
+          {{ selectedCapability()?.description ?? '' }}
+        </span>
+
         @if (!ownerMicroservice()) {
           <p class="field-span-2 empty-caps-hint">
             {{ 'admin.backoffice.parameters.create.capabilitiesOwnerRequired' | t }}
@@ -197,9 +213,78 @@
             [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
             [options]="valueTypeOptions()"
             [disabled]="submitting()"
-            [(value)]="valueType"
+            [value]="valueType()"
+            (valueChange)="onValueTypeChange($event)"
           />
+        }
 
+        @if (selectedCapability(); as cap) {
+          @if (cap.readiness === 'PLANNED') {
+            <div class="field-span-2">
+              <generic-callout
+                tone="warning"
+                [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
+              >
+                <p>
+                  {{ 'admin.backoffice.parameters.create.plannedCalloutMessage' | t }}
+                </p>
+              </generic-callout>
+            </div>
+          }
+          <div class="field-span-2 form-step-heading">
+            <generic-title [level]="3">
+              {{ 'admin.backoffice.parameters.create.catalogDetailsTitle' | t }}
+            </generic-title>
+            <p>{{ 'admin.backoffice.parameters.create.catalogDetailsHint' | t }}</p>
+          </div>
+          <generic-data-list
+            class="field-span-2 declared-setting-details"
+            [items]="capabilityDetails()"
+            [columns]="1"
+          />
+        } @else if (isCatalogMode()) {
+          <div class="field-span-2" role="alert">
+            <generic-callout
+              tone="danger"
+              [title]="'admin.backoffice.parameters.create.capabilityUnavailableTitle' | t"
+            >
+              <p>{{ 'admin.backoffice.parameters.create.capabilityUnavailableBody' | t }}</p>
+            </generic-callout>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- STEP 2: Valor inicial -->
+    <div class="step-pane" [hidden]="currentStep() !== 2">
+      <div class="fields-grid">
+        <div class="field-span-2 form-step-heading">
+          <generic-title [level]="3">
+            {{ 'admin.backoffice.parameters.create.initialValueStepTitle' | t }}
+          </generic-title>
+          <p class="step-instruction">
+            {{
+              (isCatalogMode()
+                ? 'admin.backoffice.parameters.create.catalogInitialValueHint'
+                : 'admin.backoffice.parameters.create.manualInitialValueHint'
+              ) | t
+            }}
+          </p>
+        </div>
+
+        @if (selectedCapability(); as cap) {
+          @if (hasDeclaredLimits()) {
+            <div class="field-span-2 declared-limits">
+              <h4 class="subsection-heading">
+                {{ 'admin.backoffice.parameters.create.declaredLimitsTitle' | t }}
+              </h4>
+              <p>{{ 'admin.backoffice.parameters.create.declaredLimitsHint' | t }}</p>
+              <p>{{ formatCapabilityRules(cap.validation_rules) }}</p>
+            </div>
+          }
+        }
+
+        @if (isManualMode()) {
           <!-- Validation rules -->
           <fieldset
             class="rules-fieldset field-span-2"
@@ -207,9 +292,9 @@
             aria-labelledby="h-create-parameter-rules"
           >
             <div class="title-row">
-              <generic-title id="h-create-parameter-rules" [level]="3">
+              <h4 id="h-create-parameter-rules" class="subsection-heading">
                 {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
-              </generic-title>
+              </h4>
               <app-help-hint [topic]="help.validationRules" />
             </div>
 
@@ -310,64 +395,6 @@
             }
           </fieldset>
         }
-
-        @if (selectedCapability(); as cap) {
-          @if (cap.readiness === 'PLANNED') {
-            <div class="field-span-2">
-              <generic-callout
-                tone="warning"
-                [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
-              >
-                <p>
-                  {{
-                    'admin.backoffice.parameters.create.plannedCalloutMessage'
-                      | t: { micro: ownerMicroservice() }
-                  }}
-                </p>
-              </generic-callout>
-            </div>
-          }
-          <div class="field-span-2 form-step-heading">
-            <generic-title [level]="3">
-              {{ 'admin.backoffice.parameters.create.catalogDetailsTitle' | t }}
-            </generic-title>
-            <p>{{ 'admin.backoffice.parameters.create.catalogDetailsHint' | t }}</p>
-          </div>
-          <generic-data-list
-            class="field-span-2"
-            [items]="capabilityDetails()"
-            [columns]="2"
-            [dense]="true"
-          />
-        } @else if (isCatalogMode()) {
-          <div class="field-span-2" role="alert">
-            <generic-callout
-              tone="danger"
-              [title]="'admin.backoffice.parameters.create.capabilityUnavailableTitle' | t"
-            >
-              <p>{{ 'admin.backoffice.parameters.create.capabilityUnavailableBody' | t }}</p>
-            </generic-callout>
-          </div>
-        }
-      </div>
-    </div>
-
-    <!-- STEP 2: Valor inicial -->
-    <div class="step-pane" [hidden]="currentStep() !== 2">
-      <div class="fields-grid">
-        <div class="field-span-2 form-step-heading">
-          <generic-title [level]="3">
-            {{ 'admin.backoffice.parameters.create.initialValueStepTitle' | t }}
-          </generic-title>
-          <p class="step-instruction">
-            {{
-              (isCatalogMode()
-                ? 'admin.backoffice.parameters.create.catalogInitialValueHint'
-                : 'admin.backoffice.parameters.create.manualInitialValueHint'
-              ) | t
-            }}
-          </p>
-        </div>
 
         <!-- Default value (default_value) -->
         @if (isCatalogMode() && selectedCapability()?.value_type === 'BOOLEAN') {

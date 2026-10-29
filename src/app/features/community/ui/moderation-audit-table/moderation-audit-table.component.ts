@@ -23,21 +23,16 @@ import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-na
 import { ModerationFiltersComponent } from '../moderation-filters/moderation-filters.component';
 import {
   MODERATION_AUDIT_ACTIONS,
-  type CohortRole,
   type ModerationAuditItem,
 } from '../../data-access/community.models';
-
-/** Roles the audit has a translation for. */
-const KNOWN_ROLES: readonly CohortRole[] = [
-  'STUDENT',
-  'PROFESSOR',
-  'PROFESSOR_READ_ONLY',
-  'GESTOR',
-  'ADMIN',
-];
+import {
+  moderationAuditActionLabel,
+  moderationAuditActionTone,
+  moderationAuditRoleLabel,
+} from '../../data-access/moderation-audit';
 
 /** Badge tone of each role: the text always names the role, the tone only supports it. */
-const ROLE_TONE: Record<CohortRole, Tone> = {
+const ROLE_TONE: Readonly<Record<string, Tone>> = {
   ADMIN: 'gold',
   GESTOR: 'secondary',
   PROFESSOR: 'primary',
@@ -153,7 +148,7 @@ export class ModerationAuditTableComponent {
       { value: '', label: this.i18n.t('community.moderation.audit.filterActionAll') },
       ...MODERATION_AUDIT_ACTIONS.map(action => ({
         value: action,
-        label: this.i18n.t(`community.moderation.audit.actions.${action}`),
+        label: this.actionLabel(action),
       })),
     ];
   });
@@ -182,45 +177,18 @@ export class ModerationAuditTableComponent {
   }
 
   actionTone(action: string): Tone {
-    switch (action) {
-      case 'HIDE_CONTENT':
-      case 'LOCK_POST':
-      case 'CLOSE_POST':
-        return 'danger';
-      case 'RESTORE_CONTENT':
-      case 'UNLOCK_POST':
-      case 'REOPEN_POST':
-        return 'success';
-      case 'FEATURE_POST':
-        return 'gold';
-      case 'MARK_DUPLICATE':
-        return 'secondary';
-      default:
-        return 'neutral';
-    }
+    return moderationAuditActionTone(action);
   }
 
-  /**
-   * Name of an action for people. A code the front does not know yet (a new backend action)
-   * reads as words, never as a translation key.
-   */
   actionLabel(action: string): string {
-    this.i18n.lang();
-    return (MODERATION_AUDIT_ACTIONS as readonly string[]).includes(action)
-      ? this.i18n.t(`community.moderation.audit.actions.${action}`)
-      : humanizeCode(action);
+    return moderationAuditActionLabel(this.i18n, action);
   }
 
-  /** Name of the moderator's role, or a dash when the backend did not send it. */
-  roleLabel(role: CohortRole | null): string {
-    this.i18n.lang();
-    if (!role) return '—';
-    return KNOWN_ROLES.includes(role)
-      ? this.i18n.t(`community.moderation.audit.roles.${role}`)
-      : humanizeCode(role);
+  roleLabel(role: string | null): string {
+    return moderationAuditRoleLabel(this.i18n, role);
   }
 
-  roleTone(role: CohortRole | null): Tone {
+  roleTone(role: string | null): Tone {
     return role ? (ROLE_TONE[role] ?? 'neutral') : 'neutral';
   }
 
@@ -247,10 +215,4 @@ export class ModerationAuditTableComponent {
             : 'unknown';
     return this.i18n.t(`community.moderation.audit.target.${typeKey}`);
   }
-}
-
-/** `MARK_DUPLICATE` → «Mark duplicate»: a readable fallback for a code without translation. */
-function humanizeCode(code: string): string {
-  const words = code.toLowerCase().replace(/_/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : '—';
 }

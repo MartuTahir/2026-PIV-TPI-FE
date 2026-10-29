@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TPipe } from '../../../../core/i18n';
 
@@ -24,6 +25,7 @@ export class AccountPendingPageComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly loginUrl = authScopedPath(this.router, 'login');
 
   private readonly checkRequested = signal(false);
   protected readonly statusResource = this.authService.meResource(() => this.checkRequested());
@@ -58,8 +60,8 @@ export class AccountPendingPageComponent {
    */
   reLogin(): void {
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(this.loginUrl),
+      error: () => void this.router.navigateByUrl(this.loginUrl),
     });
   }
 
