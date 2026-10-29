@@ -12,7 +12,7 @@ import {
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p4-fe/ui';
 
@@ -38,6 +38,7 @@ import {
   PostType,
   UpdatePostRequest,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
@@ -76,6 +77,7 @@ import {
 })
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly attemptsService = inject(MyAttemptsService);
   private readonly cohortChallengesService = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -530,20 +532,7 @@ export class PostEditorPageComponent {
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.store.isLoading()) return;
-    this.store.setLoading(true);
-    this.communityService
-      .loadCohortData(cohortId)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.store.setLoading(false)),
-      )
-      .subscribe({
-        next: data => {
-          this.store.applyCohortData(data);
-          this.store.setError(null);
-        },
-        error: () => this.store.setError('community.errorState'),
-      });
+    this.cohortLoader.retry(cohortId, this.selectedForumId() || null);
   }
 
   canLeave(): boolean | Promise<boolean> {

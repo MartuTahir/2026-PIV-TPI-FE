@@ -21,6 +21,7 @@ import type {
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
@@ -137,6 +138,7 @@ describe('ModerationPageComponent', () => {
   let fixture: ComponentFixture<ModerationPageComponent>;
   let host: HTMLElement;
   let communityStore: CommunityStore;
+  const cohortLoader = { retry: vi.fn() };
   let pageResource: PageResource;
   let pageQuery: () => ReportPageQuery | undefined;
   let auditQuery: () => ModerationAuditQuery | undefined;
@@ -178,6 +180,7 @@ describe('ModerationPageComponent', () => {
             moderate,
           },
         },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         {
           provide: MiniProfileService,
           useValue: {
@@ -315,6 +318,18 @@ describe('ModerationPageComponent', () => {
       ),
     ).toBe(true);
     expect(pageQuery()).toBeUndefined();
+  });
+
+  it('retries the permissions without reloading the document', () => {
+    communityStore.setLoading(false);
+    communityStore.setError('community.errorState');
+    fixture.detectChanges();
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button'))
+      .find(button => button.textContent?.trim() === 'Reintentar')
+      ?.click();
+
+    expect(cohortLoader.retry).toHaveBeenCalledWith('cohort-1', null);
   });
 
   it('has no button to manage moderators in the header: they are a tab of the screen', () => {

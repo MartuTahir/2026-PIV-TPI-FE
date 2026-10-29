@@ -9,7 +9,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, type Params } from '@angular/router';
 
@@ -35,6 +34,7 @@ import type {
   ReportStatus,
 } from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { DebouncedSearch, SEARCH_DEBOUNCE_MS } from '../../data-access/debounced-search';
 import type { ModerationDecision } from '../../data-access/community.view';
@@ -318,8 +318,8 @@ export class ModerationPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
   private readonly pageTitle = inject(Title);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
 
   /** Store of the tray; the page owns it, so leaving the screen drops the state. */
   protected readonly store = inject(ModerationQueueStore);
@@ -586,9 +586,10 @@ export class ModerationPageComponent {
     return this.message(resultsKey, { count: String(total) });
   }
 
-  /** Loads the screen again, so the community access guard asks for the permissions anew. */
+  /** Reloads the cohort permissions without reloading the page. */
   protected retryPermissions(): void {
-    this.document.location.reload();
+    const cohortId = this.cohortId();
+    if (cohortId) this.cohortLoader.retry(cohortId, null);
   }
 
   protected reload(): void {
