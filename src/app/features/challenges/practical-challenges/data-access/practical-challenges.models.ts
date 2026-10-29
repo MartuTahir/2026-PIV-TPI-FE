@@ -372,23 +372,22 @@ export const isSupportedModality = (value: string | null | undefined): value is 
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
 
 /**
- * Practical types a professor can create in a language: the workspace ones, then bug hunting and
- * code completion, which are solved in the browser and only offered in Java, the one language
- * practical accepts them in. A server-driven catalog wins over the static rules.
+ * Practical types a professor can create in a language: the ones of {@link creatableTypesFor}
+ * (the server-driven catalog when it was read, the static rules otherwise), then bug hunting and
+ * code completion, which are solved in the browser, never run, and so offered in every language,
+ * SQL included.
  * @param language programming language picked for the challenge
  * @param descriptor language capability from the catalog, when it was read
- * @returns the creatable types, algorithms first
+ * @returns the creatable types, algorithms (or the SQL query) first
  */
 export const creatablePracticalTypes = (
   language: string,
   descriptor?: LanguageDescriptor,
-): readonly ChallengeType[] => {
-  const fromCatalog = catalogTypes(descriptor);
-  if (fromCatalog !== undefined) return fromCatalog;
-  return language === String(ProgrammingLanguage.Java)
-    ? [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion]
-    : creatableTypesFor(language);
-};
+): readonly ChallengeType[] => [
+  ...creatableTypesFor(language, descriptor),
+  ChallengeType.BugHunting,
+  ChallengeType.CodeCompletion,
+];
 
 /**
  * Indicates whether a practical type can be created in a language.
