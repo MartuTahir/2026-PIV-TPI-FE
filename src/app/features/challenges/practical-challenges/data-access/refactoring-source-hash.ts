@@ -8,8 +8,8 @@ const README_FILE = 'readme.md';
 /** Normalizes a repository path the same way the backend reads it. */
 const normalizePath = (path: string): string => path.replaceAll('\\', '/');
 
-/** Whether a path is the statement or the readme, which never identify the baseline. */
-const isStatementOrReadme = (path: string): boolean => {
+/** Whether a path is the statement or the readme, which affects no analysis or baseline. */
+export const isRefactoringDocumentation = (path: string): boolean => {
   const normalized = normalizePath(path).toLowerCase();
   return (
     normalized === STATEMENT_FILE ||
@@ -32,7 +32,7 @@ export async function refactoringSourceHash(
 ): Promise<string | null> {
   const identityFiles = files
     .filter(file => !isRefactoringTestPath(file.path, language))
-    .filter(file => !isStatementOrReadme(file.path))
+    .filter(file => !isRefactoringDocumentation(file.path))
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];

@@ -23282,6 +23282,7 @@
       "status": {
         "NOT_RUN": "Não executado",
         "UNAVAILABLE": "Estado não disponível",
+        "FORBIDDEN": "Sem permissão",
         "PENDING": "Em execução",
         "PENDING_DELAYED": "Em execução (atrasado)",
         "STALE": "Desatualizado",

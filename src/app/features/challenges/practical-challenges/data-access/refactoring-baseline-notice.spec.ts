@@ -296,6 +296,13 @@ describe('refactoringRunStatus', () => {
       },
     );
   });
+
+  it('shows a forbidden run instead of claiming it never ran', () => {
+    expect(refactoringRunStatus(null, true, false, false, false, false, true)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.refactoringBaseline.status.FORBIDDEN',
+      tone: 'gold',
+    });
+  });
 });
 
 describe('refactoringPreviewStatus', () => {

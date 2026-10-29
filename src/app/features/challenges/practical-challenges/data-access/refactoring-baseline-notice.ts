@@ -44,6 +44,7 @@ export interface RefactoringRunStatusView {
  * @param awaitingRun whether a save or retry is still waiting for its own run
  * @param delayed whether the run has been pending for longer than usual
  * @param stale whether the run belongs to different commits than the editor
+ * @param forbidden whether the caller may not read the run
  * @returns the badge of the saved baseline
  */
 export function refactoringRunStatus(
@@ -53,7 +54,9 @@ export function refactoringRunStatus(
   awaitingRun = false,
   delayed = false,
   stale = false,
+  forbidden = false,
 ): RefactoringRunStatusView {
+  if (forbidden) return forbiddenView();
   if (awaitingRun && !loadFailed) {
     return delayed ? pendingDelayedView() : statusView('PENDING');
   }
@@ -75,6 +78,10 @@ function pendingDelayedView(): RefactoringRunStatusView {
 
 function staleView(): RefactoringRunStatusView {
   return { labelKey: `${KEY}.status.STALE`, tone: 'gold', appearance: 'soft' };
+}
+
+function forbiddenView(): RefactoringRunStatusView {
+  return { labelKey: `${KEY}.status.FORBIDDEN`, tone: 'gold', appearance: 'soft' };
 }
 
 /**
@@ -376,10 +383,13 @@ export function refactoringMetricsComparison(
   baseline: RefactoringBaseline | null,
   preview: RefactoringPreview | null,
 ): RefactoringMetricsComparison {
-  // The backend only freezes `baseline_metrics` against a READY run. An INVALID or FAILED run
-  // may still carry analyzed metrics, but they are not a baseline and must not be presented as one.
-  const baselineMetrics =
-    preview?.baselineMetrics ?? (baseline?.status === 'READY' ? baseline.metrics : null);
+  // A preview carries the baseline its own run compared against. Never fall back to the saved run:
+  // it may belong to other commits, and a null means this preview has no comparable baseline.
+  const baselineMetrics = preview
+    ? preview.baselineMetrics
+    : baseline?.status === 'READY'
+      ? baseline.metrics
+      : null;
   const draftMetrics = preview?.metrics ?? null;
   const rows = METRIC_KEYS.map(key => ({
     key,

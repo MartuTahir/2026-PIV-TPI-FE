@@ -29,7 +29,6 @@ import {
   GenericDisclosure,
   GenericPageLoading,
   GenericInput,
-  GenericText,
   GenericMenuItem,
   GenericConfirmModal,
   GenericPopover,
@@ -151,7 +150,10 @@ import {
   refactoringRunStatus,
   refactoringSaveRequestProblem,
 } from '../../data-access/refactoring-baseline-notice';
-import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
+import {
+  isRefactoringDocumentation,
+  refactoringSourceHash,
+} from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -250,7 +252,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
-    GenericText,
     GenericTitle,
     GenericTooltip,
     GenericStatusIcon,
@@ -2050,6 +2051,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.awaitingRefactoringBaseline(),
       this.refactoringBaselineDelayed(),
       this.refactoringBaselineStale(),
+      this.refactoringBaselineForbidden(),
     ),
   );
   readonly refactoringCanRetryRun = computed(
@@ -2576,6 +2578,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const preview = this.refactoringPreview();
+      if (this.refactoringPreviewStale()) return;
       const notice = refactoringPreviewNotice(preview);
       if (!notice || notice.key === this.announcedRefactoringPreview) return;
       this.announcedRefactoringPreview = notice.key;
@@ -3888,7 +3891,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   rerunRefactoringBaseline(): void {
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
-    const signature = draftFilesSignature(files);
+    const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
     const problem = refactoringPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
@@ -3917,9 +3920,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.draftFiles().filter(file => !isRefactoringTestFile(file.path, this.language()));
   }
 
+  /** Files that identify the preview: documentation never changes what the analyzer measures. */
+  private refactoringPreviewSignatureFiles(): readonly WorkspaceFileDto[] {
+    return this.refactoringPreviewFiles().filter(file => !isRefactoringDocumentation(file.path));
+  }
+
   /** Signature of the files the preview would evaluate now, used to detect a stale result. */
   private refactoringDraftSignature(): string {
-    return draftFilesSignature(this.refactoringPreviewFiles());
+    return draftFilesSignature(this.refactoringPreviewSignatureFiles());
   }
 
   /**
