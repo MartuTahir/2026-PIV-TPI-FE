@@ -137,6 +137,18 @@ describe('ModerationAuditStore', () => {
     store = TestBed.inject(ModerationAuditStore);
   });
 
+  it('does not ask for the audit when the caller cannot read it', () => {
+    meSignal.set(me({ permissions: { ...permissions, canViewAudit: false } }));
+
+    expect(capturedQuery?.()).toBeUndefined();
+  });
+
+  it('does not ask for the audit while the permissions are unknown', () => {
+    meSignal.set(null);
+
+    expect(capturedQuery?.()).toBeUndefined();
+  });
+
   it('initializes with default pagination and empty filters', () => {
     expect(store.page()).toBe(0);
     expect(store.pageSize()).toBe(10);
@@ -195,15 +207,33 @@ describe('ModerationAuditStore', () => {
     expect(q?.moderatorUserId).toBe('mod-42');
   });
 
+  it('applies a search term, trimmed, and resets page to 0', () => {
+    store.selectPage(2);
+    store.setSearch('  ocultar ');
+
+    expect(store.search()).toBe('ocultar');
+    expect(store.page()).toBe(0);
+    expect(capturedQuery?.()?.search).toBe('ocultar');
+  });
+
+  it('leaves the search out of the query when it is empty', () => {
+    store.setSearch('ocultar');
+    store.setSearch('');
+
+    expect(capturedQuery?.()?.search).toBeUndefined();
+  });
+
   it('clears all filters with resetFilters', () => {
     store.filterByAction('CLOSE_POST');
     store.filterByModerator('mod-42');
+    store.setSearch('sofia');
     store.selectPage(3);
 
     store.resetFilters();
 
     expect(store.action()).toBeNull();
     expect(store.moderatorUserId()).toBeNull();
+    expect(store.search()).toBe('');
     expect(store.page()).toBe(0);
   });
 

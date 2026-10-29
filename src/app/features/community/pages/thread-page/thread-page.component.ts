@@ -12,7 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -65,6 +65,9 @@ import {
   getAttachmentDisplayName,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
+import { feedContextParams } from '../../data-access/feed-filters';
+import { moderationQuery, readModerationReturn } from '../../data-access/moderation-return';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import {
   DUPLICATE_ITEM_ID,
   MODERATION_ITEM_PREFIX,
@@ -138,6 +141,7 @@ export const AGENT_MAX_CHECKS = 24;
     ReportButtonComponent,
     VoteButtonsComponent,
     AgentNoteComponent,
+    PageComponent,
   ],
   templateUrl: './thread-page.component.html',
   styleUrl: './thread-page.component.css',
@@ -272,6 +276,38 @@ export class ThreadPageComponent implements OnInit {
 
   /** Current post UUID from route params. */
   readonly postId = signal<string>('');
+
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** The question is the page title; a neutral one while it loads or fails. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.post()?.title ?? this.i18n.t('community.thread.pageTitle');
+  });
+
+  /**
+   * Where the back link goes: the exact place of moderation the thread was opened from, or the
+   * community feed with the forum, filters and page its card kept on the link.
+   */
+  readonly back = computed(() => {
+    this.i18n.lang();
+    const community = ['/courses', this.cohortId(), 'community'];
+    const place = readModerationReturn(this.queryParamMap());
+    if (place) {
+      return {
+        link: [...community, 'moderation'],
+        label: this.i18n.t('community.moderation.title'),
+        query: moderationQuery(place),
+      };
+    }
+    return {
+      link: community,
+      label: this.i18n.t('community.title'),
+      query: feedContextParams(this.queryParamMap()),
+    };
+  });
 
   /** Authenticated user ID. */
   readonly currentUserId = computed(() => this.store.me()?.userId ?? '');
@@ -1020,9 +1056,13 @@ export class ThreadPageComponent implements OnInit {
 
   /** Moves the focus to the title of the question, where the result of the action shows. */
   private focusPostHeading(): void {
-    afterNextRender(() => this.document.querySelector<HTMLElement>('#thread-title')?.focus(), {
-      injector: this.injector,
-    });
+    // The page header renders the title focusable (tabindex -1).
+    afterNextRender(
+      () => this.document.querySelector<HTMLElement>('app-page generic-title')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
   }
 
   /** Re-reads the post and keeps only the fields a moderation action can change. */
