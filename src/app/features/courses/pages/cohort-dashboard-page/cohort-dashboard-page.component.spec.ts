@@ -12,6 +12,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
@@ -189,6 +190,7 @@ describe('CohortDashboardPageComponent', () => {
   let routeCohort: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let loadedCohort: WritableSignal<{ id: string } | null>;
   let canView: WritableSignal<boolean>;
+  let canReadAttendance: WritableSignal<boolean>;
   let routeQuery: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
 
@@ -237,6 +239,7 @@ describe('CohortDashboardPageComponent', () => {
     routeCohort = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-a' }));
     loadedCohort = signal<{ id: string } | null>({ id: 'cohort-a' });
     canView = signal(true);
+    canReadAttendance = signal(true);
     // The roster is stubbed so the reads of the blocks stay the only HTTP calls of the page.
     routeQuery = new BehaviorSubject(convertToParamMap({}));
     rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
@@ -259,6 +262,13 @@ describe('CohortDashboardPageComponent', () => {
         {
           provide: CohortContextFacade,
           useValue: { cohort: loadedCohort, canViewDashboard: canView },
+        },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'readCourseAttendance' && canReadAttendance(),
+          },
         },
       ],
     }).compileComponents();
@@ -702,6 +712,44 @@ describe('CohortDashboardPageComponent', () => {
     fixture.detectChanges();
     await settle();
   }
+
+  it('page_studentInsideAnOrganization_linksToTheProgressAndBackWithinTheSameOrganization', async () => {
+    // GIVEN: the tab is open under the namespace of an organization
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', children: [] }]);
+    await router.navigateByUrl('/o/acme/courses/cohort-a/dashboard');
+
+    // WHEN
+    await openOnStudent(customPeriod());
+    http.match(() => true);
+
+    // THEN: neither the progress nor the way back leave /o/acme
+    const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
+    expect(link?.getAttribute('href')).toBe(
+      '/o/acme/courses/cohort-a/students/student-1/progress' +
+        '?returnTo=%2Fo%2Facme%2Fcourses%2Fcohort-a%2Fdashboard',
+    );
+  });
+
+  it('page_studentChosenByAMemberWithoutAttendancePermission_readsNoAttendanceAndKeepsTheXp', async () => {
+    // GIVEN: an ADMIN, whose pack has no course.attendances.read (Courses answers 403)
+    canReadAttendance.set(false);
+    const period = customPeriod();
+
+    // WHEN
+    await openOnStudent(period);
+
+    // THEN: the personal series is read, the attendance history never is
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
+    http.expectNone(historyUrl('cohort-a'));
+    await settle();
+    expect(el().querySelector('app-cohort-student-attendance')).toBeNull();
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+    expect(el().querySelector('a.progress-link')).not.toBeNull();
+  });
 
   it('page_studentOfTheLinkNotInTheRoster_dropsItFromTheUrlAndSaysSo', async () => {
     // GIVEN

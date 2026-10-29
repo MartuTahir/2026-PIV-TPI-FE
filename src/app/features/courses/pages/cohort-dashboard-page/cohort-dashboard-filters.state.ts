@@ -13,6 +13,12 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { map } from 'rxjs';
 
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import {
   CohortDashboardFilters,
@@ -64,11 +70,36 @@ export interface CohortDashboardFiltersState {
   /** The cohort whose weekly XP is read: `undefined` while a student's series is shown instead. */
   readonly cohortXpId: Signal<string | undefined>;
   readonly progressLink: Signal<StudentProgressLink | null>;
+  /**
+   * Whether the attendance of the chosen student is offered. Courses answers its attendance reads
+   * only with `course.attendances.read`, which the ADMIN pack lacks (CRS-AUTHZ3), the same rule
+   * that hides the attendance tab of the cohort; without it nothing is read and nothing is drawn.
+   */
+  readonly canReadAttendance: Signal<boolean>;
   readonly attendance: DashboardBlock<StudentPeriodAttendance | null>;
   /** The weekly XP block of the cohort, or of the chosen student when there is one. */
   xpBlock(cohort: DashboardBlock<RoadmapXpTimeline>): DashboardBlock<RoadmapXpTimeline>;
   /** Takes a change of the toolbar; only a valid one reaches the URL and the reads. */
   change(next: CohortDashboardFilters): void;
+}
+
+/**
+ * The progress link of a student kept inside the `/o/:slug` namespace of the screen (the same
+ * `scopePath` rule as the layout), both the screen it opens and the summary "back" returns to.
+ *
+ * @param prefix the organization prefix of the current URL, `''` outside an organization
+ * @param ref the cohort and the student
+ * @returns the link, ready for `routerLink` and `queryParams`
+ */
+function scopedProgressLink(prefix: string, ref: StudentTarget): StudentProgressLink {
+  const summaryPath = `/courses/${encodeURIComponent(ref.cohortId)}/dashboard`;
+  const link = studentProgressLink(
+    ref.cohortId,
+    ref.studentId,
+    scopeOrganizationPath(prefix, summaryPath),
+  );
+  const [root = '/courses', ...rest] = link.commands;
+  return { ...link, commands: [scopeOrganizationPath(prefix, root), ...rest] };
 }
 
 /** The value of a read, or `undefined` while it has none (an errored read throws on `value()`). */
@@ -93,6 +124,8 @@ export function createCohortDashboardFilters(
 ): CohortDashboardFiltersState {
   const route = inject(ActivatedRoute);
   const router = inject(Router);
+  const currentUrl = injectCurrentUrl();
+  const permissions = inject(PermissionsService);
   const roster = inject(CohortRosterService);
   const reads = inject(CohortDashboardStudentService);
   const today = dayInStudentZone();
@@ -177,7 +210,10 @@ export function createCohortDashboardFilters(
   );
 
   const xpRead = reads.xpTimelineResource(target, period);
-  const history = reads.attendanceHistoryResource(() => target()?.cohortId);
+  const canReadAttendance = computed(() => permissions.can('readCourseAttendance'));
+  const history = reads.attendanceHistoryResource(() =>
+    canReadAttendance() ? target()?.cohortId : undefined,
+  );
   /**
    * The statuses only matter when the student has classes that count in the period. Reading them
    * otherwise is avoided on purpose: Courses creates the default settings of a cohort on that read.
@@ -234,14 +270,9 @@ export function createCohortDashboardFilters(
     cohortXpId: computed(() => (student() || studentPending() ? undefined : cohortId())),
     progressLink: computed(() => {
       const ref = target();
-      return ref
-        ? studentProgressLink(
-            ref.cohortId,
-            ref.studentId,
-            `/courses/${encodeURIComponent(ref.cohortId)}/dashboard`,
-          )
-        : null;
+      return ref ? scopedProgressLink(organizationPathPrefix(currentUrl()), ref) : null;
     }),
+    canReadAttendance,
     attendance,
     xpBlock: cohort => ({
       state: computed(() => (target() ? studentXp.state() : cohort.state())),

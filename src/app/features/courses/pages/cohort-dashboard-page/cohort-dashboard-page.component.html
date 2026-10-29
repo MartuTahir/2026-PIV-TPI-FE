@@ -40,13 +40,15 @@
       (retry)="progress.reload()"
     />
     @if (filters.student(); as student) {
-      <app-cohort-student-attendance
-        [state]="filters.attendance.state()"
-        [studentName]="student.name"
-        [attendance]="filters.attendance.data()"
-        [forbidden]="filters.attendance.forbidden()"
-        (retry)="filters.attendance.reload()"
-      />
+      @if (filters.canReadAttendance()) {
+        <app-cohort-student-attendance
+          [state]="filters.attendance.state()"
+          [studentName]="student.name"
+          [attendance]="filters.attendance.data()"
+          [forbidden]="filters.attendance.forbidden()"
+          (retry)="filters.attendance.reload()"
+        />
+      }
     }
     <app-cohort-xp-timeline
       [state]="xpTimeline.state()"
