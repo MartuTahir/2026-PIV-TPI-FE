@@ -234,22 +234,19 @@ const normalizePath = (path: string): string => path.replaceAll('\\', '/');
  * @returns whether the preview must leave the path out
  */
 export function isRefactoringTestPath(path: string, language: LanguageDefinition): boolean {
-  const normalized = normalizePath(path).toLowerCase();
+  const normalized = normalizePath(path);
   const rooted = `/${normalized}`;
-  const publicRoot = language.publicTests
-    ? `/${normalizePath(language.publicTests).toLowerCase()}/`
-    : null;
-  const privateRoot = language.privateTests
-    ? `/${normalizePath(language.privateTests).toLowerCase()}/`
-    : null;
+  const lowerRooted = rooted.toLowerCase();
+  const publicRoot = language.publicTests ? `/${normalizePath(language.publicTests)}/` : null;
+  const privateRoot = language.privateTests ? `/${normalizePath(language.privateTests)}/` : null;
   return (
-    rooted.includes('/tests/') ||
-    rooted.includes('/src/test/') ||
+    lowerRooted.includes('/tests/') ||
+    lowerRooted.includes('/src/test/') ||
     (publicRoot !== null &&
       (rooted === publicRoot.slice(0, -1) || rooted.startsWith(publicRoot))) ||
     (privateRoot !== null &&
       (rooted === privateRoot.slice(0, -1) || rooted.startsWith(privateRoot))) ||
-    (language.testNamePattern?.test(normalized) ?? false)
+    language.testNameEndings.some(ending => normalized.endsWith(ending))
   );
 }
 
@@ -262,22 +259,19 @@ export function isRefactoringTestPath(path: string, language: LanguageDefinition
  * @returns whether the preview must leave the path out
  */
 export function isRefactoringTestFile(path: string, language: LanguageDefinition): boolean {
-  const normalized = normalizePath(path).toLowerCase();
+  const normalized = normalizePath(path);
   const rooted = `/${normalized}`;
-  const publicRoot = language.publicTests
-    ? `/${normalizePath(language.publicTests).toLowerCase()}/`
-    : null;
-  const privateRoot = language.privateTests
-    ? `/${normalizePath(language.privateTests).toLowerCase()}/`
-    : null;
+  const lowerRooted = rooted.toLowerCase();
+  const publicRoot = language.publicTests ? `/${normalizePath(language.publicTests)}/` : null;
+  const privateRoot = language.privateTests ? `/${normalizePath(language.privateTests)}/` : null;
   return (
-    normalized.startsWith('tests/') ||
-    rooted.includes('/src/test/') ||
+    lowerRooted.startsWith('/tests/') ||
+    lowerRooted.includes('/src/test/') ||
     (publicRoot !== null &&
       (rooted === publicRoot.slice(0, -1) || rooted.startsWith(publicRoot))) ||
     (privateRoot !== null &&
       (rooted === privateRoot.slice(0, -1) || rooted.startsWith(privateRoot))) ||
-    (language.testNamePattern?.test(normalized) ?? false)
+    language.testNameEndings.some(ending => normalized.endsWith(ending))
   );
 }
 

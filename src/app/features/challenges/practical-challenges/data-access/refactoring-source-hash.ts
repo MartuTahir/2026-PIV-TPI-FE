@@ -8,7 +8,7 @@ const README_FILE = 'readme.md';
 /** Normalizes a repository path the same way the backend reads it. */
 const normalizePath = (path: string): string => path.replaceAll('\\', '/');
 
-/** Whether a path is the statement or the readme, which affects no analysis or baseline. */
+/** Whether a path is documentation the draft preview omits, case-insensitively. */
 export const isRefactoringDocumentation = (path: string): boolean => {
   const normalized = normalizePath(path).toLowerCase();
   return (
@@ -20,8 +20,31 @@ export const isRefactoringDocumentation = (path: string): boolean => {
 };
 
 /**
+ * Whether a path is the statement or the readme, which affects no analysis or baseline. Unlike
+ * the preview helper above, this matches `RefactoringSourceSet` exactly: both names are
+ * case-sensitive and the readme comes from the language layout.
+ * @param path repository path
+ * @param language language definition of the challenge
+ * @returns whether the path must stay out of the starter identity
+ */
+export const isRefactoringIdentityDocumentation = (
+  path: string,
+  language: LanguageDefinition,
+): boolean => {
+  const normalized = normalizePath(path);
+  const readme = normalizePath(language.setupPaths.readme);
+  return (
+    normalized === STATEMENT_FILE ||
+    normalized.endsWith(`/${STATEMENT_FILE}`) ||
+    (readme.length > 0 && (normalized === readme || normalized.endsWith(`/${readme}`)))
+  );
+};
+
+/**
  * Deterministic SHA-256 of the non-test starter files, matching
- * `RefactoringSourceSet.sourceHash` in the backend: sorted paths and contents separated by NUL.
+ * `RefactoringSourceSet.sourceHash` in the backend: sorted original paths and contents separated
+ * by NUL. The path is hashed as it arrives, without normalizing separators, because the backend
+ * hashes the path it stored.
  * @param files files of the saved template
  * @param language language definition used to leave tests out
  * @returns the hash, or null when Web Crypto is unavailable
@@ -32,12 +55,12 @@ export async function refactoringSourceHash(
 ): Promise<string | null> {
   const identityFiles = files
     .filter(file => !isRefactoringTestPath(file.path, language))
-    .filter(file => !isRefactoringDocumentation(file.path))
+    .filter(file => !isRefactoringIdentityDocumentation(file.path, language))
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   identityFiles.forEach(file => {
-    parts.push(encoder.encode(normalizePath(file.path)));
+    parts.push(encoder.encode(file.path));
     parts.push(new Uint8Array([0]));
     parts.push(encoder.encode(file.content));
     parts.push(new Uint8Array([0]));
