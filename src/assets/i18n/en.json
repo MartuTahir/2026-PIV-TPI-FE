@@ -4044,25 +4044,9 @@
       "DEACTIVATED": "Deactivated account"
     },
     "tabs": {
-      "account": "My account and courses",
-      "accountStaff": "My account",
+      "account": "My account",
       "appearance": "Appearance and color",
       "security": "Security and session"
-    },
-    "student": {
-      "title": "My active courses",
-      "retry": "Retry",
-      "lead": "Your active courses this term. Open any of them to see your units and challenges.",
-      "loading": "Loading your courses…",
-      "empty": "You are not enrolled in any active course yet.",
-      "errorTitle": "We couldn't load your courses",
-      "errorDescription": "Check your connection and tap Retry.",
-      "enter": "Open",
-      "enterCourse": "Open {{ course }}",
-      "columns": {
-        "course": "Course",
-        "period": "Term"
-      }
     },
     "professor": {
       "title": "Access for your team",
@@ -4418,7 +4402,8 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
-      "cityPlaceholder": "Choose a city",
+      "province": "Province",
+      "provincePlaceholder": "Choose a province",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
@@ -4548,7 +4533,7 @@
       "codesLeft": "Recovery codes available: {{ count }}.",
       "enable": "Turn on",
       "disable": "Turn off",
-      "regenerate": "New codes",
+      "regenerate": "Regenerate",
       "lowBadge": "Few codes left",
       "drawerTitle": "Authenticator app",
       "close": "Close",

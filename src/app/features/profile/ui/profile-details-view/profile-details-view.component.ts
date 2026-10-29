@@ -8,7 +8,11 @@ import {
   ProfileDetails,
   assignLinkSlots,
 } from '../../data-access/profile-details.models';
-import { countryLabel, timeZoneLabel } from '../../data-access/profile-details.options';
+import {
+  countryLabel,
+  placeLabelKey,
+  timeZoneLabel,
+} from '../../data-access/profile-details.options';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
 function textOrNull(value: string | null): string | null {
@@ -78,7 +82,7 @@ export class ProfileDetailsViewComponent {
       },
       {
         key: 'city',
-        label: 'profile.details.city',
+        label: placeLabelKey(details.country),
         value: textOrNull(details.city),
         wide: false,
       },

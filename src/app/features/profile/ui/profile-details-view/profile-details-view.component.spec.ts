@@ -42,6 +42,20 @@ describe('ProfileDetailsViewComponent', () => {
     expect(text).toContain('Mostrar mi email');
   });
 
+  it('names the place a province for Argentina and a city for any other country', () => {
+    render(details);
+    const labels = (): string[] =>
+      Array.from(host.querySelectorAll('.detail-item dt')).map(dt => dt.textContent?.trim() ?? '');
+    expect(labels()).toContain('Provincia');
+    expect(labels()).not.toContain('Ciudad');
+
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    render({ ...details, country: 'UY', city: 'Montevideo' });
+    expect(labels()).toContain('Ciudad');
+    expect(labels()).not.toContain('Provincia');
+  });
+
   it('shows "not set" for what the account never filled in', () => {
     render({ ...details, country: null, city: '  ', workplace: null, socialLinks: [] });
 
