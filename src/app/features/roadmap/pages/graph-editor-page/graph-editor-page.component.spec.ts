@@ -156,6 +156,8 @@ function mount(query: Record<string, string> = {}): Mounted {
           sections: sectionsSignal,
           connections: signal(connections),
           courseCohortId: signal('course-1'),
+          roadmapId: signal(null),
+          addZone: vi.fn(),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
           loadMaterials: vi.fn(),
@@ -204,6 +206,18 @@ const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP
 
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('does not create a subsection without a valid section and name', () => {
+    const { page } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    page.selectedUnitId.set('u1');
+    page.zoneName.set('ab');
+    page.createZone();
+    expect(store.addZone).not.toHaveBeenCalled();
+    page.zoneName.set('New subsection');
+    page.createZone();
+    expect(store.addZone).toHaveBeenCalledWith('u1', 'New subsection', expect.any(Function));
+  });
 
   it('opens creation with the canvas section and prerequisite context', () => {
     const { page } = mount();

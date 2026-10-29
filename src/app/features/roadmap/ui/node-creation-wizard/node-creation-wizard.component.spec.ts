@@ -71,6 +71,20 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('requires a Courses section identity for direct upload when requested', async () => {
+    const fixture = await create(
+      [{ ...UNITS[0], courseSectionId: 'courses-section' }, UNITS[1]],
+      'u1',
+    );
+    fixture.componentRef.setInput('courseCohortId', 'cohort');
+    fixture.componentRef.setInput('requireLinkedCourseSection', true);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.effectiveCourseSectionId()).toBe('courses-section');
+    expect(fixture.componentInstance.canUploadDirectly()).toBe(true);
+    fixture.componentInstance.sectionId.set('u2');
+    expect(fixture.componentInstance.canUploadDirectly()).toBe(false);
+  });
+
   it('renders inline without a drawer when requested and emits cancellation', async () => {
     const fixture = await create();
     fixture.componentRef.setInput('presentation', 'inline');

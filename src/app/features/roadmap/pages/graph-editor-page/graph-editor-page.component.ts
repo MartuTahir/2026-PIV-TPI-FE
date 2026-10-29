@@ -24,6 +24,7 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericIconButton,
+  GenericInput,
   GenericPageLoading,
   GenericSegmented,
   GenericSelect,
@@ -36,12 +37,18 @@ import {
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import {
   NodeDraftStorage,
@@ -109,6 +116,7 @@ import {
   setDraftOp,
   type RequirementDraft,
 } from '../../domain/requirement-picker';
+import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { initialGraphOwner } from '../../domain/graph-editor-entry';
 import { isRuleGroup, ruleLeaves, validateRule } from '../../domain/rule-tree';
 import { hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
@@ -137,6 +145,7 @@ import {
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
@@ -254,6 +263,7 @@ interface PendingConnection {
     GenericCheckbox,
     GenericConfirmModal,
     GenericIconButton,
+    GenericInput,
     GenericPageLoading,
     GenericSegmented,
     GenericSelect,
@@ -289,6 +299,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
+  private readonly contents = inject(CourseContentService);
+  readonly contentUploading = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
   readonly challengePoolStore = inject(ChallengePoolStore);
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   readonly challengeAuthoring = signal(false);
@@ -303,6 +317,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     (this.route.parent ?? this.route).paramMap.pipe(map(params => params.get('id') ?? '')),
     { initialValue: (this.route.parent ?? this.route).snapshot.paramMap.get('id') ?? '' },
   );
+
+  private readonly roadmaps = inject(CourseRoadmapsService).listResource(this.courseCohortId);
+  readonly isOwnRoadmap = computed(() => {
+    const selected = this.store.roadmapId();
+    const roadmaps = this.roadmaps.value() ?? [];
+    const roadmap = selected
+      ? roadmaps.find(item => item.roadmapId === selected)
+      : roadmaps.find(item => item.isPrimary);
+    return roadmap?.sectionSource === 'OWN';
+  });
 
   /** Opens the course in the store and keeps the workspace measured as the page renders. */
   constructor() {
@@ -578,6 +602,50 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
   }
 
+  readonly zoneFormOpen = signal(false);
+  readonly zoneName = signal('');
+  readonly selectedSectionManaged = computed(() =>
+    isSectionManagedInCourses(this.store.sectionById(this.selectedUnitId() ?? '')),
+  );
+  readonly selectedSectionDepth = computed(() => {
+    const find = (sections: readonly Section[], depth: number): number => {
+      for (const section of sections) {
+        if (section.id === this.selectedUnitId()) return depth;
+        const nested = find(section.subsections ?? [], depth + 1);
+        if (nested) return nested;
+      }
+      return 0;
+    };
+    return find(this.store.sections(), 1);
+  });
+
+  createZone(): void {
+    const id = this.selectedUnitId();
+    const name = this.zoneName().trim();
+    if (!id || this.selectedSectionDepth() >= 5 || name.length < 3 || name.length > 80) return;
+    this.store.addZone(id, name, () => {
+      this.zoneFormOpen.set(false);
+      this.zoneName.set('');
+    });
+  }
+
+  publishContent(request: SectionContentPublishRequest): void {
+    if (this.contentUploading()) return;
+    this.contentUploading.set(true);
+    this.contentUploadError.set(null);
+    this.contents.publish(this.courseCohortId(), request.draft, request.courseSectionId).subscribe({
+      next: content => {
+        this.contentUploading.set(false);
+        this.uploadedContent.set(content);
+        this.store.loadMaterials();
+      },
+      error: () => {
+        this.contentUploading.set(false);
+        this.contentUploadError.set(this.i18n.t('graphEditor.wizard.uploadFailed'));
+      },
+    });
+  }
+
   /**
    * An arrow clicked on the map opens the same relation inspector as the list. Unlike a row,
    * pressing the selected arrow again keeps it open; an unknown key is ignored.
@@ -599,6 +667,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
+    this.uploadedContent.set(null);
+    this.contentUploadError.set(null);
     this.inspectorManuallyClosed.set(false);
     this.store.loadMaterials();
     this.focusAfterRender(
@@ -717,6 +787,36 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       },
       error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
     });
+  }
+
+  saveCreatedSection(result: SectionWizardResult): void {
+    if (!this.isOwnRoadmap() || this.creationSaving()) return;
+    this.creationSaving.set(true);
+    this.store.addSection(
+      result.section,
+      result.position,
+      section => {
+        if (!result.ruleIds.length) {
+          this.creationSaving.set(false);
+          this.closeCreation();
+          return;
+        }
+        this.store.updateSectionRules(
+          section.id,
+          result.ruleMode,
+          result.ruleIds,
+          () => {
+            this.creationSaving.set(false);
+            this.closeCreation();
+          },
+          () => {
+            this.creationSaving.set(false);
+            this.closeCreation();
+          },
+        );
+      },
+      () => this.creationSaving.set(false),
+    );
   }
 
   saveCreatedNode(result: NodeWizardResult): void {

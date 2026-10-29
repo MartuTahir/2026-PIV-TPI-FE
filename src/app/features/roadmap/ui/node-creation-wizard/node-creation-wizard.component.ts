@@ -437,6 +437,9 @@ const NODE_NAME_MIN = 2;
             [(value)]="description"
           />
           @if (isTheory()) {
+            @if (requireLinkedCourseSection() && !canUploadDirectly()) {
+              <p class="field-hint">{{ 'graphEditor.wizard.noLinkedSection' | t }}</p>
+            }
             @if (canUploadDirectly()) {
               <div class="theory-source-toggle">
                 <generic-segmented
@@ -817,6 +820,7 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
   readonly courseCohortId = input<string>('');
   readonly courseSectionId = input<string>('');
+  readonly requireLinkedCourseSection = input(false);
   readonly contentUploading = input(false);
   readonly contentUploadError = input<string | null>(null);
   readonly uploadedContent = input<CourseContent | null>(null);
@@ -1296,13 +1300,31 @@ export class NodeCreationWizardComponent implements OnInit {
   private readonly selectUploadedContent = effect(() => {
     const content = this.uploadedContent();
     if (!content) return;
+    const wrongSection =
+      this.requireLinkedCourseSection() &&
+      content.courseSectionId !== this.effectiveCourseSectionId();
     untracked(() => {
+      if (wrongSection) {
+        if (this.contentId() === content.id) this.contentId.set('');
+        return;
+      }
       this.contentId.set(content.id);
       if (!this.name().trim()) this.name.set(content.title);
     });
   });
 
-  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly effectiveCourseSectionId = computed(() => {
+    if (!this.requireLinkedCourseSection()) return this.courseSectionId() || this.sectionId();
+    const find = (sections: readonly Section[]): string => {
+      for (const section of sections) {
+        if (section.id === this.sectionId()) return section.courseSectionId ?? '';
+        const nested = find(section.subsections ?? []);
+        if (nested) return nested;
+      }
+      return '';
+    };
+    return find(this.sections());
+  });
   readonly canUploadDirectly = computed(
     () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
   );

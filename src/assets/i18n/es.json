@@ -32350,6 +32350,9 @@
       "save": "Guardar"
     },
     "wizard": {
+      "openGeneral": "Crear unidades en General",
+      "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
+      "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
       "newZone": "+ Subsección",
       "newZoneOf": "Nueva zona de {{ name }}",
       "zoneName": "Nombre de la zona",

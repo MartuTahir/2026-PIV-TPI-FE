@@ -206,6 +206,13 @@
             [challengeAuthoring]="challengeAuthoring()"
             [challengePool]="challengePoolStore.catalog()"
             [materialsOf]="materialsOf"
+            [aiEnabled]="false"
+            [courseCohortId]="courseCohortId()"
+            [requireLinkedCourseSection]="true"
+            [contentUploading]="contentUploading()"
+            [contentUploadError]="contentUploadError()"
+            [uploadedContent]="uploadedContent()"
+            (contentUploadRequested)="publishContent($event)"
             (createChallenge)="onWizardCreateChallenge($event)"
             (retryChallengePool)="challengePoolStore.reload()"
             (retryMaterials)="store.loadMaterials()"
@@ -213,10 +220,11 @@
             [connections]="store.connections()"
             [initialSectionId]="context.sectionId ?? ''"
             [initialPrerequisiteId]="context.prerequisiteId ?? ''"
-            [allowSectionCreation]="false"
+            [allowSectionCreation]="isOwnRoadmap()"
             [saving]="creationSaving()"
             (cancelled)="closeCreation()"
             (completed)="saveCreatedNode($event)"
+            (sectionCompleted)="saveCreatedSection($event)"
           />
         } @else if (pendingEnds(); as ends) {
           <app-pending-relation-inspector
@@ -275,6 +283,49 @@
               {{ 'graphEditor.unit.orderShort' | t: { n: unit.order } }} ·
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodeCount } }}
             </p>
+            @if (!isOwnRoadmap()) {
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/courses', courseCohortId(), 'general']"
+              >
+                {{ 'graphEditor.wizard.openGeneral' | t }}
+              </a>
+            }
+            @if (selectedSectionManaged()) {
+              <p class="hint">{{ 'graphEditor.ownership.zoneInCourses' | t }}</p>
+            }
+            @if (selectedSectionDepth() > 0 && selectedSectionDepth() < 5) {
+              @if (zoneFormOpen()) {
+                <generic-input
+                  [label]="'graphEditor.wizard.zoneName' | t"
+                  [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+                  [value]="zoneName()"
+                  (valueChange)="zoneName.set($event)"
+                />
+                <button
+                  type="button"
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="zoneName().trim().length < 3 || zoneName().trim().length > 80"
+                  (click)="createZone()"
+                >
+                  {{ 'graphEditor.wizard.createZone' | t }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  (click)="zoneFormOpen.set(true)"
+                >
+                  {{ 'graphEditor.wizard.newZone' | t }}
+                </button>
+              }
+            }
             <a
               genericButton
               variant="ghost"
