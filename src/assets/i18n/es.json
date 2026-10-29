@@ -6800,6 +6800,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Se pueden elegir",
+          "blocked": "No se pueden elegir"
+        },
+        "state": {
+          "INACTIVE": "pausada",
+          "EXPIRED": "vencida"
+        },
+        "soldOut": "agotada",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — no disponible: {{ reason }}",
+        "keptOption": "{{ name }} — se mantiene la copia guardada",
+        "blocked": {
+          "TTL_BOOST": "boost por tiempo",
+          "INCOMPLETE": "configuración incompleta"
+        },
+        "rowError": {
+          "blocked": "Esta oferta no se puede dar como premio ({{ reason }}). Elegí otra.",
+          "rejected": "El mercado no aceptó esta oferta como premio. Elegí otra."
+        },
+        "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
+        "createOffer": "Crear una oferta",
+        "loadFailedTitle": "No se pudieron cargar las ofertas del curso"
+      },
       "errors": {
         "limitReached": "Alcanzaste el límite de compras para este cofre en este período.",
         "versionConflict": "El cofre fue modificado por otro usuario. Recargá la página para ver los cambios.",
