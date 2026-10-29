@@ -41,6 +41,7 @@ export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>([
   'MIN_XP',
   'LEVEL_REACHED',
   'MAX_STREAK',
+  'ZONE_P90',
 ]);
 
 /** What a badge measures, to browse the catalog by: derived from its criterion, never stored. */

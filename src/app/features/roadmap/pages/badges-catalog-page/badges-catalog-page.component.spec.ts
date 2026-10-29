@@ -505,7 +505,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.name.set('Nueva Medalla');
     comp.iconSel.set('GENERIC_GEM');
     comp.type.set('CROSS_CUTTING');
-    comp.criterion.set('ZONE_P90');
+    comp.criterion.set('FIRST_ON_NODE');
     harness.detectChanges();
 
     const fakeEvent = new Event('submit');
@@ -515,7 +515,7 @@ describe('BadgesCatalogPageComponent', () => {
       name: 'Nueva Medalla',
       icon: 'GENERIC_GEM',
       type: 'CROSS_CUTTING',
-      criterion: 'ZONE_P90',
+      criterion: 'FIRST_ON_NODE',
       valueCriterion: undefined,
       nodeId: undefined,
     });
@@ -566,7 +566,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.name.set('Repetida');
     comp.iconSel.set('GENERIC_STAR');
     comp.type.set('CROSS_CUTTING');
-    comp.criterion.set('ZONE_P90');
+    comp.criterion.set('FIRST_ON_NODE');
     harness.detectChanges();
 
     comp.submit(new Event('submit'));
@@ -594,7 +594,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.showForm.set(true);
     comp.name.set('Repetida');
     comp.iconSel.set('GENERIC_STAR');
-    comp.criterion.set('ZONE_P90');
+    comp.criterion.set('FIRST_ON_NODE');
     harness.detectChanges();
 
     comp.submit(new Event('submit'));
@@ -627,7 +627,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.name.set('Ajena');
     comp.iconSel.set('GENERIC_STAR');
     comp.type.set('CROSS_CUTTING');
-    comp.criterion.set('ZONE_P90');
+    comp.criterion.set('FIRST_ON_NODE');
     harness.detectChanges();
 
     comp.submit(new Event('submit'));
@@ -654,7 +654,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.showForm.set(true);
     comp.name.set('Otra');
     comp.iconSel.set('GENERIC_STAR');
-    comp.criterion.set('ZONE_P90');
+    comp.criterion.set('FIRST_ON_NODE');
     harness.detectChanges();
 
     comp.submit(new Event('submit'));
@@ -736,15 +736,35 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.visibleBadges().map(b => b.name)).toEqual(['Zeta', 'Primer intento', 'Pionero']);
     });
 
-    it('offers only what a teacher can reward: XP, level, streak or finishing a node', async () => {
+    it('offers only what a teacher can reward: XP, level, streak, ranking or finishing a node', async () => {
       const comp = await open([SAMPLE_BADGE]);
 
       expect(comp.rewardOptions().map(o => o.value)).toEqual([
         'MIN_XP',
         'LEVEL_REACHED',
         'MAX_STREAK',
+        'ZONE_P90',
         'NODE',
       ]);
+    });
+
+    it('asks the ranking reward for a top percentage of 1 to 50', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.changeReward('ZONE_P90');
+      comp.name.set('Élite');
+      comp.iconSel.set('badge_elite_zone');
+
+      expect(comp.rewardKind()).toBe('ZONE_P90');
+      expect(comp.valueHint()).toContain('Porcentaje');
+      expect(comp.formValid()).toBe(false);
+      comp.valueCriterion.set(51);
+      expect(comp.valueInvalid()).toBe(true);
+      comp.valueCriterion.set(10);
+      expect(comp.valueInvalid()).toBe(false);
+      expect(comp.formValid()).toBe(true);
+      expect(comp.ruleSentence()).toBe(
+        'Se gana al entrar en el 10 % superior del ranking del curso (por XP).',
+      );
     });
 
     it('turns each reward into the type and criterion the backend expects', async () => {
@@ -760,7 +780,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.criterion()).toBeNull();
       expect(comp.rewardKind()).toBe('NODE');
 
-      comp.changeReward('ZONE_P90');
+      comp.changeReward('FIRST_ON_NODE');
       expect(comp.rewardKind()).toBe('NODE');
     });
 
@@ -1231,7 +1251,7 @@ describe('BadgesCatalogPageComponent', () => {
       const old: BadgeCatalog = {
         ...SAMPLE_BADGE,
         badgeId: 'b-old',
-        criterion: 'ZONE_P90',
+        criterion: 'FIRST_ON_NODE',
         valueCriterion: undefined,
       };
 
@@ -1336,7 +1356,7 @@ describe('BadgesCatalogPageComponent', () => {
       comp.showForm.set(true);
       harness.detectChanges();
 
-      expect(harness.routeNativeElement!.querySelectorAll('.icon-option')).toHaveLength(13);
+      expect(harness.routeNativeElement!.querySelectorAll('.icon-option')).toHaveLength(23);
       expect(iconOption('badge_milestone_xp_gold')).not.toBeNull();
     });
 
@@ -1453,7 +1473,7 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.name.set('Maratonista');
       comp.iconSel.set('GENERIC_GEM');
-      comp.criterion.set('ZONE_P90');
+      comp.criterion.set('FIRST_ON_NODE');
       comp.submit(new Event('submit'));
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(1);

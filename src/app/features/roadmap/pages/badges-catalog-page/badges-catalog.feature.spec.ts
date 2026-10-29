@@ -44,7 +44,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
     type: 'CROSS_CUTTING',
     name: 'Insignia Inicial',
     description: 'Insignia inicial del curso',
-    criterion: 'ZONE_P90',
+    criterion: 'FIRST_ON_NODE',
     criterionValue: null,
     nodeId: null,
     iconCode: 'GENERIC_STAR',
@@ -117,7 +117,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Maestro del Algoritmo');
         comp.iconSel.set('GENERIC_GEM');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 
@@ -131,9 +131,9 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           expect(postReq.request.method).toBe('POST');
           expect(postReq.request.body).toEqual({
             name: 'Maestro del Algoritmo',
-            description: 'Entrada a zona P90',
+            description: 'Primero en completar un nodo',
             type: 'CROSS_CUTTING',
-            criterion: 'ZONE_P90',
+            criterion: 'FIRST_ON_NODE',
             criterionValue: null,
             nodeId: null,
             iconCode: 'GENERIC_GEM',
@@ -144,8 +144,8 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
             origin: 'TEACHER',
             type: 'CROSS_CUTTING',
             name: 'Maestro del Algoritmo',
-            description: 'Entrada a zona P90',
-            criterion: 'ZONE_P90',
+            description: 'Primero en completar un nodo',
+            criterion: 'FIRST_ON_NODE',
             criterionValue: null,
             nodeId: null,
             iconCode: 'GENERIC_GEM',
@@ -199,7 +199,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Insignia Invalida');
         comp.iconSel.set('GENERIC_STAR');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 
@@ -258,7 +258,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Insignia Ajena');
         comp.iconSel.set('GENERIC_STAR');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 

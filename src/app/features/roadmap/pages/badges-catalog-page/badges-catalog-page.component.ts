@@ -99,13 +99,14 @@ import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
+const DUPLICATE_RULE_KEY = 'badges.catalog.errors.duplicateRule';
 
 /**
  * What a teacher can reward when creating a badge, in the order of the selector. The other
  * criteria already come with the platform (the fixed badges), so creating them again would only
  * duplicate them; `NODE` is the badge of one node of the roadmap, which the platform cannot bring.
  */
-const REWARD_KINDS = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'NODE'] as const;
+const REWARD_KINDS = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'ZONE_P90', 'NODE'] as const;
 type RewardKind = (typeof REWARD_KINDS)[number];
 const CATEGORIES: BadgeCategory[] = ['PROGRESS', 'PERFORMANCE', 'NODES'];
 /** Art of milestone, level and streak that a teacher's badge may use besides the generic icons. */
@@ -115,6 +116,16 @@ const ART_ICONS = [
   'badge_milestone_xp_gold',
   'badge_level_up',
   'badge_streak_flame',
+  'badge_first_steps',
+  'badge_explorer',
+  'badge_marathon',
+  'badge_pioneer',
+  'badge_perfect_section',
+  'badge_first_try',
+  'badge_second_chance',
+  'badge_elite_zone',
+  'badge_boss',
+  'badge_event',
 ];
 /**
  * The badges a new course can start with: the ones the platform used to bring, now created for
@@ -142,6 +153,8 @@ const SUGGESTED_BADGES: {
  */
 const XP_MAX = 1_000_000;
 const STREAK_MAX = 365;
+/** Highest «top %» of the ranking a badge can ask for (the backend answers 400 beyond it). */
+const TOP_PERCENT_MAX = 50;
 /** Most levels a course can have (PAR-09 allows 200); used while the real count is not known. */
 const LEVELS_MAX = 200;
 const VIEW_KEY = 'tpi.view.roadmap.badges';
@@ -197,7 +210,12 @@ function visibilityErrorMessageKey(err: unknown): string {
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
 function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
+    if (err.code === 'badge.duplicate-rule') return DUPLICATE_RULE_KEY;
     if (err.status === 409 || err.code === 'badge.duplicate-name') return DUPLICATE_NAME_KEY;
+    if (err.code === 'badge.value-out-of-range') return 'badges.catalog.errors.valueOutOfRange';
+    if (err.code === 'badge.criterion-not-allowed') {
+      return 'badges.catalog.errors.criterionNotAllowed';
+    }
     if (err.status === 403 || err.code === 'course.not-owner') {
       return 'badges.catalog.errors.forbidden';
     }
@@ -630,6 +648,8 @@ export class BadgesCatalogPageComponent {
       }
       case 'MAX_STREAK':
         return this.i18n.t('badges.catalog.valueStreakDays');
+      case 'ZONE_P90':
+        return this.i18n.t('badges.catalog.valueTopPercent');
       default:
         return '';
     }
@@ -703,6 +723,8 @@ export class BadgesCatalogPageComponent {
         return XP_MAX;
       case 'MAX_STREAK':
         return STREAK_MAX;
+      case 'ZONE_P90':
+        return TOP_PERCENT_MAX;
       case 'LEVEL_REACHED':
         return this.levelCount() ?? LEVELS_MAX;
       default:
