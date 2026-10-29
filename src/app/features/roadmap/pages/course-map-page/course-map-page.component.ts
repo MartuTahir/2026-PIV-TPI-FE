@@ -3137,7 +3137,7 @@ export class CourseMapPageComponent {
     // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
     // was encoded as part of the path and led to the not-found page.
     return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-      queryParams: { owner, id, returnUrl: this.router.url },
+      queryParams: { owner, id, roadmap: this.store.roadmapId(), returnUrl: this.router.url },
     });
   }
 
@@ -3596,6 +3596,7 @@ export class CourseMapPageComponent {
           queryParams: {
             owner: 'node',
             id: dependent.id,
+            roadmap: this.store.roadmapId(),
             returnUrl: this.router.serializeUrl(next),
           },
         }),

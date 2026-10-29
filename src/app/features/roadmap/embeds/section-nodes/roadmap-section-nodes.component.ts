@@ -1221,7 +1221,12 @@ export class RoadmapSectionNodesComponent {
       (next, dependent) =>
         this.router.serializeUrl(
           this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-            queryParams: { owner: 'node', id: dependent.id, returnUrl: next },
+            queryParams: {
+              owner: 'node',
+              id: dependent.id,
+              roadmap: this.store.roadmapId(),
+              returnUrl: next,
+            },
           }),
         ),
       this.router.url,
