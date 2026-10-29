@@ -1,9 +1,10 @@
-import type { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { catchError, map, type Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { toRoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type {
@@ -28,12 +29,25 @@ const ROADMAP_API_PREFIX = '/roadmap';
 export class CourseRoadmapsService {
   private readonly http = inject(HttpGenericService);
 
+  /**
+   * Every screen that renders these reads explains its own loading/failure/missing state, so the
+   * requests stay quiet: the global toast would only repeat what the page already says.
+   */
+  private static quiet(): HttpContext {
+    return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  }
+
   /** Live roadmaps of the course, the primary first. Skips the call while the id is empty. */
   listResource(courseId: () => string): HttpResourceRef<CourseRoadmap[] | undefined> {
     return this.http.resource<CourseRoadmap[]>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps` : undefined;
+        return id
+          ? {
+              url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps`,
+              context: CourseRoadmapsService.quiet(),
+            }
+          : undefined;
       },
       { parse: raw => (raw as ApiResponse<CourseRoadmap[]> | null)?.data ?? [] },
     );
@@ -44,7 +58,12 @@ export class CourseRoadmapsService {
     return this.http.resource<CourseRoadmapSettings>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/settings` : undefined;
+        return id
+          ? {
+              url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/settings`,
+              context: CourseRoadmapsService.quiet(),
+            }
+          : undefined;
       },
       { parse: raw => (raw as ApiResponse<CourseRoadmapSettings>).data },
     );
