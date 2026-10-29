@@ -8,7 +8,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
-import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
+import {
+  BadgeCatalog,
+  BadgeCriterion,
+  BadgeIconTier,
+  BadgeType,
+} from '../../data-access/badges/badges.models';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -25,6 +30,9 @@ const permissionsStub = {
 
 interface BadgesCatalogInternals {
   store: RoadmapStore;
+  nodeComboOptions: Signal<
+    { value: string; label: string; description?: string; badge?: string }[]
+  >;
   retry: () => void;
   badges: Signal<BadgeCatalog[]>;
   loading: Signal<boolean>;
@@ -33,6 +41,7 @@ interface BadgesCatalogInternals {
   saving: Signal<boolean>;
   name: WritableSignal<string>;
   iconSel: WritableSignal<string | null>;
+  iconTierSel: WritableSignal<BadgeIconTier | null>;
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
   valueCriterion: WritableSignal<number | null>;
@@ -545,6 +554,70 @@ describe('BadgesCatalogPageComponent', () => {
     expect(comp.showForm()).toBe(false);
   });
 
+  it('lists each node with its unit on a second line, not as a chip on the same row', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    const page = component as unknown as BadgesCatalogInternals;
+    (TestBed.inject(RoadmapStore).sections as unknown as WritableSignal<unknown[]>).set([
+      {
+        name: 'Unidad de introducción a las bases de datos relacionales',
+        activities: [{ id: 'n-1', name: 'Diseño del modelo entidad-relación de una biblioteca' }],
+      },
+    ]);
+
+    expect(page.nodeComboOptions()).toEqual([
+      {
+        value: 'n-1',
+        label: 'Diseño del modelo entidad-relación de una biblioteca',
+        description: 'Unidad de introducción a las bases de datos relacionales',
+      },
+    ]);
+  });
+
+  it('sends the metal the teacher painted a simple icon with', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Oro puro');
+    comp.iconSel.set('generic_gem');
+    comp.iconTierSel.set('GOLD');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('FIRST_ON_NODE');
+    harness.detectChanges();
+
+    comp.submit(new Event('submit'));
+
+    expect(badgesDataMock.create).toHaveBeenCalledWith(
+      COURSE_ID,
+      expect.objectContaining({ icon: 'generic_gem', iconTier: 'GOLD' }),
+    );
+  });
+
+  it('sends the metal also with the art of the system badges: the color is for every icon', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Trofeo');
+    comp.iconSel.set('badge_milestone_xp_gold');
+    comp.iconTierSel.set('RUBY');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('FIRST_ON_NODE');
+    harness.detectChanges();
+
+    comp.submit(new Event('submit'));
+
+    expect(badgesDataMock.create).toHaveBeenCalledWith(
+      COURSE_ID,
+      expect.objectContaining({ icon: 'badge_milestone_xp_gold', iconTier: 'RUBY' }),
+    );
+  });
+
   it('creates a badge from the MAX_STREAK criterion, sending the streak days the teacher typed (T-73.6)', async () => {
     await setup();
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -847,6 +920,17 @@ describe('BadgesCatalogPageComponent', () => {
 
     it('does not offer them once the course has an XP badge', async () => {
       expect((await open([SAMPLE_BADGE])).canSuggest()).toBe(false);
+    });
+
+    it('does not offer them when the catalog failed to load, since an empty list is not an empty course', async () => {
+      await setup();
+      badgesDataMock.getCatalog.mockReturnValue(throwError(() => new Error('offline')));
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      await harness.fixture.whenStable();
+      const page = component as unknown as BadgesCatalogInternals;
+
+      expect(page.loadError()).toBe(true);
+      expect(page.canSuggest()).toBe(false);
     });
 
     it('creates the seven suggested badges one after another and says how many', async () => {
@@ -1239,7 +1323,7 @@ describe('BadgesCatalogPageComponent', () => {
 
     it('closes the form with Escape', async () => {
       const comp = await openForm();
-      const form = harness.routeNativeElement!.querySelector('form.catalog-form')!;
+      const form = harness.routeNativeElement!.querySelector('form.editor-modal')!;
 
       form.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       harness.detectChanges();
@@ -1249,7 +1333,7 @@ describe('BadgesCatalogPageComponent', () => {
 
     it('leaves an Escape already used by a list of the form to that list', async () => {
       const comp = await openForm();
-      const form = harness.routeNativeElement!.querySelector('form.catalog-form')!;
+      const form = harness.routeNativeElement!.querySelector('form.editor-modal')!;
       const used = new KeyboardEvent('keydown', {
         key: 'Escape',
         bubbles: true,
@@ -1429,7 +1513,7 @@ describe('BadgesCatalogPageComponent', () => {
       // The rule is not edited here: no type nor criterion fields in the form (the filter bar
       // above the catalog has its own «Tipo»).
       const formText =
-        harness.routeNativeElement!.querySelector('form.catalog-form')?.textContent ?? '';
+        harness.routeNativeElement!.querySelector('form.editor-modal')?.textContent ?? '';
       expect(formText).not.toContain('Tipo');
       expect(formText).not.toContain('Criterio');
     });

@@ -16,33 +16,76 @@
   <app-student-badges [courseCohortId]="courseCohortId()" />
 } @else {
   @if (roles.role() === 'TEACHER') {
-    @if (showForm()) {
-      <form class="catalog-form" (submit)="submit($event)" (keydown.escape)="onEscape($event)">
-        <generic-card padding="md">
-          <div class="catalog-form-body">
-            <generic-title [level]="2">
-              {{ (editing() ? 'badges.catalog.editTitle' : 'badges.catalog.newTitle') | t }}
-            </generic-title>
+    <generic-button
+      #newBadgeButton
+      variant="primary"
+      size="md"
+      class="new-badge"
+      (click)="showForm.set(true)"
+    >
+      {{ 'badges.catalog.new' | t }}
+    </generic-button>
+    @if (canSuggest()) {
+      <generic-callout tone="info" [title]="'badges.suggested.title' | t">
+        <p>{{ 'badges.suggested.description' | t }}</p>
+        <generic-button action variant="secondary" size="sm" (click)="openSuggested()">
+          {{ 'badges.suggested.create' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    <generic-modal
+      [open]="showForm()"
+      size="xl"
+      [dismissable]="false"
+      [title]="(editing() ? 'badges.catalog.editTitle' : 'badges.catalog.newTitle') | t"
+    >
+      @if (showForm()) {
+        <form class="editor-modal" (submit)="submit($event)" (keydown.escape)="onEscape($event)">
+          @if (errorKey(); as key) {
+            <generic-callout
+              id="badge-form-error"
+              tone="danger"
+              [title]="
+                (editing() ? 'badges.catalog.errors.titleEdit' : 'badges.catalog.errors.title') | t
+              "
+            >
+              <p>{{ key | t }}</p>
+            </generic-callout>
+          }
 
-            @if (errorKey(); as key) {
-              <generic-callout
-                id="badge-form-error"
-                tone="danger"
-                [title]="
-                  (editing() ? 'badges.catalog.errors.titleEdit' : 'badges.catalog.errors.title')
-                    | t
-                "
-              >
-                <p>{{ key | t }}</p>
-              </generic-callout>
-            }
+          <div class="editor-columns">
+            <div class="editor-visual">
+              <div class="editor-preview" role="group" aria-labelledby="editor-preview-title">
+                <span id="editor-preview-title" class="editor-preview-title">
+                  {{ 'badges.editor.previewTitle' | t }}
+                </span>
+                @if (previewBadges()[0]; as preview) {
+                  <div class="editor-preview-badge">
+                    @if (preview.imageUrl) {
+                      <img class="editor-preview-image" [src]="preview.imageUrl" alt="" />
+                    } @else if (previewIcon(); as pixel) {
+                      <app-pixel-icon [grid]="pixel.grid" [colors]="pixel.colors" [size]="96" />
+                    } @else {
+                      <span class="editor-preview-empty">
+                        {{ 'badges.editor.pickIconPreview' | t }}
+                      </span>
+                    }
+                    <div class="editor-preview-text">
+                      <strong class="editor-preview-name">{{ preview.label }}</strong>
+                      <span class="editor-preview-rule">{{ preview.description }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
 
-            <div class="editor-layout">
-              <section class="editor-section" aria-labelledby="editor-section-1">
-                <generic-title id="editor-section-1" [level]="3">
-                  <span class="editor-step" aria-hidden="true">1</span>
-                  {{ 'badges.editor.section1' | t }}
-                </generic-title>
+              <app-badge-tier-picker
+                [tier]="iconTierSel()"
+                (tierChange)="iconTierSel.set($event)"
+              />
+            </div>
+
+            <div class="editor-form">
+              <section class="editor-section" aria-label="{{ 'badges.catalog.name' | t }}">
                 <generic-input
                   #nameInput
                   class="field"
@@ -64,22 +107,20 @@
                     (valueChange)="description.set($event)"
                   />
                 }
-                <div class="catalog-form-icon">
-                  <span class="field-label field-label-block ui-font">
-                    {{ 'badges.catalog.icon' | t }}
-                  </span>
-                  <app-badge-icon-picker
-                    [options]="iconOptions()"
-                    [selected]="iconSel()"
-                    [recommended]="recommendedIconCodes()"
-                    (picked)="iconSel.set($event)"
-                  />
-                </div>
               </section>
-
+              <section class="editor-icons" aria-labelledby="editor-icons-title">
+                <generic-title id="editor-icons-title" [level]="3">
+                  {{ 'badges.catalog.icon' | t }}
+                </generic-title>
+                <app-badge-icon-picker
+                  [options]="iconOptions()"
+                  [selected]="iconSel()"
+                  [recommended]="recommendedIconCodes()"
+                  (picked)="iconSel.set($event)"
+                />
+              </section>
               <section class="editor-section" aria-labelledby="editor-section-2">
                 <generic-title id="editor-section-2" [level]="3">
-                  <span class="editor-step" aria-hidden="true">2</span>
                   {{ 'badges.editor.section2' | t }}
                 </generic-title>
                 @if (ruleLocked()) {
@@ -158,74 +199,33 @@
                 }
               </section>
             </div>
-            <div class="editor-footer">
-              <div class="editor-preview" role="group" aria-labelledby="editor-preview-title">
-                <span id="editor-preview-title" class="editor-preview-title">
-                  {{ 'badges.editor.previewTitle' | t }}
-                </span>
-                @if (previewBadges()[0]; as preview) {
-                  <div class="editor-preview-badge">
-                    @if (preview.imageUrl) {
-                      <img class="editor-preview-image" [src]="preview.imageUrl" alt="" />
-                    } @else if (iconSel(); as code) {
-                      <app-pixel-icon
-                        [grid]="genericIcon(code).grid"
-                        [colors]="genericIcon(code).colors"
-                        [size]="40"
-                      />
-                    }
-                    <div class="editor-preview-text">
-                      <strong class="editor-preview-name">{{ preview.label }}</strong>
-                      <span class="editor-preview-rule">{{ preview.description }}</span>
-                    </div>
-                  </div>
-                }
-              </div>
-              <div class="form-actions">
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                  [disabled]="!formValid() || saving()"
-                >
-                  {{
-                    (editing()
-                      ? saving()
-                        ? 'badges.catalog.saving'
-                        : 'badges.catalog.save'
-                      : saving()
-                        ? 'badges.catalog.creating'
-                        : 'badges.catalog.create'
-                    ) | t
-                  }}
-                </generic-button>
-                <generic-button variant="ghost" size="sm" type="button" (click)="requestClose()">
-                  {{ 'badges.catalog.cancel' | t }}
-                </generic-button>
-              </div>
-            </div>
           </div>
-        </generic-card>
-      </form>
-    } @else {
-      <generic-button
-        #newBadgeButton
-        variant="primary"
-        size="md"
-        class="new-badge"
-        (click)="showForm.set(true)"
-      >
-        {{ 'badges.catalog.new' | t }}
-      </generic-button>
-      @if (canSuggest()) {
-        <generic-callout tone="info" [title]="'badges.suggested.title' | t">
-          <p>{{ 'badges.suggested.description' | t }}</p>
-          <generic-button action variant="secondary" size="sm" (click)="openSuggested()">
-            {{ 'badges.suggested.create' | t }}
-          </generic-button>
-        </generic-callout>
+
+          <div class="form-actions">
+            <generic-button variant="ghost" size="md" type="button" (click)="requestClose()">
+              {{ 'badges.catalog.cancel' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              size="md"
+              type="submit"
+              [disabled]="!formValid() || saving()"
+            >
+              {{
+                (editing()
+                  ? saving()
+                    ? 'badges.catalog.saving'
+                    : 'badges.catalog.save'
+                  : saving()
+                    ? 'badges.catalog.creating'
+                    : 'badges.catalog.create'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        </form>
       }
-    }
+    </generic-modal>
   }
 
   @if (suggestedOutcome(); as outcome) {
@@ -374,7 +374,7 @@
         <ng-template genericTableCell="name" let-row>
           @if (badgeOf(row); as i) {
             <div class="catalog-row-name">
-              @if (insigniaImage(i.code); as imageUrl) {
+              @if (insigniaImage(i.code, i.iconTier); as imageUrl) {
                 <img class="catalog-row-insignia" [src]="imageUrl" alt="" />
               } @else {
                 <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="40" />
@@ -468,7 +468,7 @@
           <li class="catalog-item">
             <app-badge-catalog-card
               [badge]="i"
-              [imageUrl]="insigniaImage(i.code)"
+              [imageUrl]="insigniaImage(i.code, i.iconTier)"
               [pixelIcon]="icon(i)"
               [canManage]="roles.role() === 'TEACHER'"
               [busy]="saving() || deleting() || changingVisibility()"

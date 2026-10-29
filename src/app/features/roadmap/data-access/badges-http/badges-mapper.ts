@@ -20,6 +20,7 @@ export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): Stu
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
     grantedIn: dto.awardedAt ?? undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -38,6 +39,7 @@ export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCata
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
     hidden: dto.hidden === true ? true : undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -74,6 +76,7 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     criterionValue: dto.valueCriterion ?? null,
     nodeId: dto.nodeId ?? null,
     iconCode: toBackendIconCode(dto.icon),
+    iconTier: dto.iconTier ?? null,
   };
 }
 

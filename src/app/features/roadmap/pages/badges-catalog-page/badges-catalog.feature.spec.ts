@@ -140,6 +140,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
             criterionValue: null,
             nodeId: null,
             iconCode: 'GENERIC_GEM',
+            iconTier: null,
           });
 
           const createdBadgeDto: BackendBadgeResponse = {
@@ -182,7 +183,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form closes and saving resets
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(false);
-          expect(root.querySelector('form.catalog-form')).toBeNull();
+          expect(root.querySelector('form.editor-modal')).toBeNull();
 
           // Catalog refreshes with updated badge list
           expect(comp.badges().length).toBe(2);
@@ -231,7 +232,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form stays open
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(true);
-          expect(root.querySelector('form.catalog-form')).toBeTruthy();
+          expect(root.querySelector('form.editor-modal')).toBeTruthy();
 
           // A role=alert shows the error
           const alertEl = root.querySelector('[role="alert"]');
@@ -295,7 +296,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form stays open
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(true);
-          expect(root.querySelector('form.catalog-form')).toBeTruthy();
+          expect(root.querySelector('form.editor-modal')).toBeTruthy();
 
           // Catalog is unchanged
           expect(comp.badges().length).toBe(1);

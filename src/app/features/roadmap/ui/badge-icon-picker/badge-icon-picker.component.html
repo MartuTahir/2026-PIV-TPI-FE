@@ -2,14 +2,6 @@
   @if (guided()) {
     <p class="picker-hint">{{ 'badges.iconPicker.recommendedHint' | t }}</p>
   } @else {
-    <generic-search-field
-      class="picker-search"
-      [label]="'badges.iconPicker.searchLabel' | t"
-      [placeholder]="'badges.iconPicker.searchPlaceholder' | t"
-      [clearLabel]="'badges.iconPicker.clearSearch' | t"
-      [value]="query()"
-      (valueChange)="query.set($event)"
-    />
     @if (recommended().length === 0) {
       <p class="picker-hint">{{ 'badges.iconPicker.pickRewardHint' | t }}</p>
     }
@@ -35,10 +27,6 @@
       </button>
     }
   </div>
-
-  @if (visible().length === 0) {
-    <p class="picker-empty" role="status">{{ 'badges.iconPicker.noResults' | t }}</p>
-  }
 
   @if (recommended().length > 0) {
     <generic-button class="picker-toggle" variant="link" size="sm" (click)="toggleAll()">

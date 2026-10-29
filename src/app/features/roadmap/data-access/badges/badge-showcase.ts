@@ -76,7 +76,7 @@ export function badgeShowcaseItem(
     imageAlt: '',
     art: insigniaArtOf(badge.code),
     // Badges sharing an art (bronze, silver and gold milestones) differ by their own color
-    color: insigniaColorOf(badge.code),
+    color: insigniaColorOf(badge.code, badge.iconTier),
     earned,
     description: description || undefined,
   };

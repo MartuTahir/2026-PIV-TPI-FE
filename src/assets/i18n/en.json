@@ -3636,13 +3636,19 @@
         "description": "You entered the top 10 % of the course ranking."
       }
     },
+    "tier": {
+      "label": "Icon metal",
+      "none": "Original",
+      "BRONZE": "Bronze",
+      "SILVER": "Silver",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum",
+      "EMERALD": "Emerald",
+      "RUBY": "Ruby"
+    },
     "iconPicker": {
       "recommendedHint": "These fit best with what the badge rewards.",
-      "searchLabel": "Search icon",
-      "searchPlaceholder": "Search icon…",
-      "clearSearch": "Clear search",
       "pickRewardHint": "Pick what the badge rewards and the icons that fit best show first.",
-      "noResults": "No icon has that name.",
       "showAll": "See all icons ({{ n }})",
       "showRecommended": "See only the recommended"
     },
@@ -3677,7 +3683,7 @@
       "groupProgress": "Student progress",
       "groupPerformance": "Performance",
       "groupNodes": "Nodes and timing",
-      "section1": "Name and icon",
+      "pickIconPreview": "Pick an icon to see the badge.",
       "section2": "When it is earned",
       "previewTitle": "How the student sees it",
       "previewName": "Badge name",

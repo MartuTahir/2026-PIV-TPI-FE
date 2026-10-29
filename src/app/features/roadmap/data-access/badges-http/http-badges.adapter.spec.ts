@@ -248,6 +248,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: 500,
         nodeId: null,
         iconCode: 'GENERIC_STAR',
+        iconTier: null,
       });
       req.flush(envelope);
 
@@ -283,6 +284,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: null,
         nodeId: 'node-uuid-789',
         iconCode: 'GENERIC_SWORD',
+        iconTier: null,
       });
       req.flush({ success: true, data: {} });
     });
@@ -312,6 +314,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: null,
         nodeId: 'node-7',
         iconCode: 'GENERIC_GEM',
+        iconTier: null,
       });
       req.flush({
         success: true,

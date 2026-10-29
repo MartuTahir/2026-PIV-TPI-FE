@@ -84,6 +84,7 @@ import {
   NewBadge,
   BadgeType,
   BadgeCategory,
+  BadgeIconTier,
   badgeCategory,
 } from '../../data-access/badges/badges.models';
 import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
@@ -94,6 +95,8 @@ import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-cat
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import { recommendedIcons } from '../../ui/badge-icons/badge-icon-groups';
+import { tintIcon } from '../../ui/badge-icons/badge-icon-tier';
+import { BadgeTierPickerComponent } from '../../ui/badge-tier-picker/badge-tier-picker.component';
 import {
   BadgeIconPickerComponent,
   type BadgeIconOption,
@@ -247,6 +250,7 @@ function createErrorKey(err: unknown, editing = false): string {
   imports: [
     BadgeCatalogCardComponent,
     BadgeIconPickerComponent,
+    BadgeTierPickerComponent,
     BadgeStatsComponent,
     GenericBadge,
     GenericSegmented,
@@ -580,6 +584,13 @@ export class BadgesCatalogPageComponent {
   });
   protected readonly name = signal('');
   protected readonly iconSel = signal<string | null>(null);
+  /** Metal the icon is painted with; null keeps the icon's own colors. */
+  protected readonly iconTierSel = signal<BadgeIconTier | null>(null);
+  /** Pixel art of the icon chosen in the form, painted with the chosen metal. */
+  protected readonly previewIcon = computed<GenericIcon | null>(() => {
+    const code = this.iconSel();
+    return code ? tintIcon(this.genericIcon(code), this.iconTierSel()) : null;
+  });
   protected readonly type = signal<BadgeType>('CROSS_CUTTING');
   protected readonly criterion = signal<BadgeCriterion | null>(null);
   protected readonly valueCriterion = signal<number | null>(null);
@@ -591,11 +602,12 @@ export class BadgesCatalogPageComponent {
   /** Every icon of the picker with its name and art; re-read when the language or the theme change. */
   protected readonly iconOptions = computed<BadgeIconOption[]>(() => {
     this.i18n.lang();
+    const tier = this.iconTierSel();
     return this.genericIcons.map(code => ({
       code,
       label: this.iconName(code),
-      imageUrl: this.insigniaImage(code),
-      pixel: this.genericIcon(code),
+      imageUrl: this.insigniaImage(code, tier),
+      pixel: tintIcon(this.genericIcon(code), tier),
     }));
   });
 
@@ -625,11 +637,15 @@ export class BadgesCatalogPageComponent {
     return kind ? this.i18n.t(`badges.editor.rewardHint.${kind}`) : '';
   });
 
-  /** Every node of the roadmap for the searchable list; its unit is the chip and is searched too. */
+  /**
+   * Every node of the roadmap for the searchable list. Its unit goes on a second line under the
+   * name, not as a chip at the end of the row: a long node name and a long unit name would fight
+   * for the same line and overlap. The unit is searched too.
+   */
   protected readonly nodeComboOptions = computed<GenericComboboxOption[]>(() =>
     this.store
       .sections()
-      .flatMap(u => u.activities.map(a => ({ value: a.id, label: a.name, badge: u.name }))),
+      .flatMap(u => u.activities.map(a => ({ value: a.id, label: a.name, description: u.name }))),
   );
 
   private nodeName(id: string | null): string {
@@ -669,10 +685,10 @@ export class BadgesCatalogPageComponent {
       {
         id: 'preview',
         label: this.name().trim() || this.i18n.t('badges.editor.previewName'),
-        imageUrl: code ? this.insigniaImage(code) : undefined,
+        imageUrl: code ? this.insigniaImage(code, this.iconTierSel()) : undefined,
         imageAlt: '',
         art: insigniaArtOf(code ?? undefined),
-        color: insigniaColorOf(code ?? undefined),
+        color: insigniaColorOf(code ?? undefined, this.iconTierSel()),
         earned: true,
         description: this.ruleSentence() || this.i18n.t('badges.editor.pickRule'),
       },
@@ -830,6 +846,7 @@ export class BadgesCatalogPageComponent {
     const dto: NewBadge = {
       name: this.name().trim(),
       icon: this.iconSel()!,
+      iconTier: this.iconTierSel() ?? undefined,
       type: this.type(),
       criterion: this.type() === 'CROSS_CUTTING' ? this.criterion()! : undefined,
       valueCriterion: this.needsValue() ? this.valueCriterion()! : undefined,
@@ -850,6 +867,7 @@ export class BadgesCatalogPageComponent {
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
     this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
+    this.iconTierSel.set(badge.iconTier ?? null);
     this.ruleLocked.set(
       badge.type === 'CROSS_CUTTING' && !REWARD_KINDS.some(kind => kind === badge.criterion),
     );
@@ -857,6 +875,7 @@ export class BadgesCatalogPageComponent {
       name: badge.name,
       description: badge.description ?? '',
       icon: this.iconSel(),
+      tier: badge.iconTier ?? null,
       type: badge.type,
       criterion: badge.criterion ?? null,
       value: badge.valueCriterion ?? null,
@@ -883,6 +902,7 @@ export class BadgesCatalogPageComponent {
       name: this.name().trim(),
       description: this.description().trim(),
       icon: this.iconSel()!,
+      iconTier: this.iconTierSel() ?? undefined,
       type: locked ? badge.type : this.type(),
       criterion: locked
         ? badge.criterion
@@ -946,6 +966,9 @@ export class BadgesCatalogPageComponent {
   protected readonly canSuggest = computed(
     () =>
       this.isTeacher() &&
+      // An empty list from a catalog that did not load is not a course without those badges.
+      this.catalog.hasValue() &&
+      !this.loadError() &&
       !this.badges().some(
         b =>
           b.criterion === 'MIN_XP' ||
@@ -1205,6 +1228,7 @@ export class BadgesCatalogPageComponent {
     this.errorKey.set(null);
     this.name.set('');
     this.iconSel.set(null);
+    this.iconTierSel.set(null);
     this.type.set('CROSS_CUTTING');
     this.criterion.set(null);
     this.valueCriterion.set(null);
@@ -1244,6 +1268,7 @@ export class BadgesCatalogPageComponent {
     name: string;
     description: string;
     icon: string | null;
+    tier: BadgeIconTier | null;
     type: BadgeType;
     criterion: BadgeCriterion | null;
     value: number | null;
@@ -1259,6 +1284,7 @@ export class BadgesCatalogPageComponent {
         this.name() !== baseline.name ||
         this.description() !== baseline.description ||
         this.iconSel() !== baseline.icon ||
+        this.iconTierSel() !== baseline.tier ||
         this.type() !== baseline.type ||
         this.criterion() !== baseline.criterion ||
         this.valueCriterion() !== baseline.value ||
@@ -1268,6 +1294,7 @@ export class BadgesCatalogPageComponent {
     return (
       this.name().trim() !== '' ||
       this.iconSel() !== null ||
+      this.iconTierSel() !== null ||
       this.type() !== 'CROSS_CUTTING' ||
       this.criterion() !== null ||
       this.valueCriterion() !== null ||
@@ -1305,14 +1332,14 @@ export class BadgesCatalogPageComponent {
     read: ElementRef,
   });
 
-  protected insigniaImage(code: string): string | undefined {
+  protected insigniaImage(code: string, tier?: BadgeIconTier | null): string | undefined {
     const themeKey = [
       this.uiTheme.theme(),
       this.accent.active(),
       this.vision.mode(),
       this.roadmapTheme.environment(),
     ].join('|');
-    return insignia3dImageOf(code, themeKey);
+    return insignia3dImageOf(code, themeKey, tier);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {
@@ -1323,12 +1350,22 @@ export class BadgesCatalogPageComponent {
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {
     const code = i.code;
     const lower = code?.toLowerCase();
-    return (
+    const base =
       BADGE_ICONS[code] ??
       (lower ? BADGE_ICONS[lower] : undefined) ??
       GENERIC_ICONS[code] ??
       (lower ? GENERIC_ICONS[lower] : undefined) ??
-      GENERIC_ICONS['generic_star']
-    );
+      GENERIC_ICONS['generic_star'];
+    if (!code || !i.iconTier) return base;
+    // The template reads this on every pass: the same painted icon has to be the same object.
+    const key = code.toLowerCase() + '|' + i.iconTier;
+    let painted = this.paintedIcons.get(key);
+    if (!painted) {
+      painted = tintIcon(base, i.iconTier);
+      this.paintedIcons.set(key, painted);
+    }
+    return painted;
   }
+
+  private readonly paintedIcons = new Map<string, GenericIcon>();
 }

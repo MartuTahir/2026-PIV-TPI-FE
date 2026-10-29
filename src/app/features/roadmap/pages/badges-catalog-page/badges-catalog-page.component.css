@@ -28,30 +28,10 @@
   gap: var(--space-2);
 }
 
-.catalog-form {
-  display: block;
-  width: 100%;
-  margin-bottom: var(--space-5);
-}
-
 .catalog-loading {
   display: flex;
   justify-content: center;
   padding: var(--space-6) 0;
-}
-
-.catalog-form-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-/* Two columns on a wide screen, one on a narrow one: the form stays short. */
-.editor-layout {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
-  align-items: start;
 }
 
 .editor-section {
@@ -61,39 +41,8 @@
   min-width: 0;
 }
 
-.editor-step {
-  display: inline-grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-right: var(--space-2);
-  border-radius: 50%;
-  background: var(--tpi-primary);
-  color: var(--tpi-bg);
-  font-size: var(--fs-micro);
-}
-
 .editor-type-hint {
   margin: 0;
-}
-
-/* The preview is a slim strip beside the buttons, not a card of its own. */
-.editor-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--tpi-border);
-}
-
-.editor-preview {
-  display: flex;
-  flex: 1 1 18rem;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .editor-preview-title {
@@ -104,34 +53,9 @@
   text-transform: uppercase;
 }
 
-.editor-preview-badge {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.editor-preview-image {
-  display: block;
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  object-fit: contain;
-}
-
-.editor-preview-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .editor-preview-rule {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
-}
-
-.catalog-form-icon {
-  min-width: 0;
 }
 
 .field {
@@ -267,12 +191,6 @@
   border-style: dashed;
 }
 
-@media (width < 900px) {
-  .editor-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Cards of the modal where the teacher picks which suggested badges to create. */
 .catalog-stats {
   display: block;
@@ -297,4 +215,86 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+/* The editor is a panel: the badge and its fields on the left, every icon on the right. */
+.editor-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.editor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.editor-form,
+.editor-visual,
+.editor-icons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The badge as the student sees it, big, so a change of icon or metal reads at once. */
+.editor-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-4);
+  text-align: center;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.editor-preview-badge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.editor-preview-image {
+  display: block;
+  flex: none;
+  width: 8rem;
+  height: 8rem;
+  object-fit: contain;
+}
+
+.editor-preview-empty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  padding: var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  border: 2px dashed var(--tpi-border);
+  border-radius: 50%;
+}
+
+.editor-preview-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.editor-preview-name {
+  overflow-wrap: anywhere;
+}
+
+@media (width < 900px) {
+  .editor-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

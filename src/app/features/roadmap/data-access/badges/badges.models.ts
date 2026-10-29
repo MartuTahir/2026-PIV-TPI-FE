@@ -90,6 +90,17 @@ export interface BadgeStat {
   totalStudents: number;
 }
 
+/** Metal the teacher paints a badge icon with; the keys the backend accepts. */
+export const BADGE_ICON_TIERS = [
+  'BRONZE',
+  'SILVER',
+  'GOLD',
+  'PLATINUM',
+  'EMERALD',
+  'RUBY',
+] as const;
+export type BadgeIconTier = (typeof BADGE_ICON_TIERS)[number];
+
 export interface BadgeCatalog {
   badgeId: string;
   /** Internal stable key — icon key in `badge-icons.ts` (SYSTEM) or `generic-icons.ts` (TEACHER). */
@@ -106,6 +117,8 @@ export interface BadgeCatalog {
   nodeId?: string;
   /** Only SYSTEM badges: the teacher turned it off in this course (it is not awarded nor shown). */
   hidden?: boolean;
+  /** Metal the teacher painted the icon with; without it the icon keeps its own colors. */
+  iconTier?: BadgeIconTier;
 }
 
 /**
@@ -124,6 +137,8 @@ export interface StudentBadge {
   nodeId?: string;
   /** ISO-8601 instant when the badge was awarded; undefined when pending. */
   grantedIn?: string;
+  /** Metal the teacher painted the icon with; without it the icon keeps its own colors. */
+  iconTier?: BadgeIconTier;
 }
 
 export interface StudentBadges {
@@ -138,6 +153,8 @@ export interface NewBadge {
   description?: string;
   /** Code from `generic-icons.ts` — never one of the 15 fixed icons of the catalog. */
   icon: string;
+  /** Metal to paint the icon with; omitted to keep the icon's own colors. */
+  iconTier?: BadgeIconTier;
   type: BadgeType;
   criterion?: BadgeCriterion;
   valueCriterion?: number;

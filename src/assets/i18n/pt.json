@@ -3629,13 +3629,19 @@
         "description": "Você entrou nos 10 % melhores do ranking do curso."
       }
     },
+    "tier": {
+      "label": "Metal do ícone",
+      "none": "Original",
+      "BRONZE": "Bronze",
+      "SILVER": "Prata",
+      "GOLD": "Ouro",
+      "PLATINUM": "Platina",
+      "EMERALD": "Esmeralda",
+      "RUBY": "Rubi"
+    },
     "iconPicker": {
       "recommendedHint": "Estes combinam melhor com o que a insígnia premia.",
-      "searchLabel": "Buscar ícone",
-      "searchPlaceholder": "Buscar ícone…",
-      "clearSearch": "Limpar busca",
       "pickRewardHint": "Escolha o que a insígnia premia e os ícones que combinam melhor aparecem primeiro.",
-      "noResults": "Nenhum ícone com esse nome.",
       "showAll": "Ver todos os ícones ({{ n }})",
       "showRecommended": "Ver só os recomendados"
     },
@@ -3670,7 +3676,7 @@
       "groupProgress": "Progresso do aluno",
       "groupPerformance": "Desempenho",
       "groupNodes": "Nós e prazos",
-      "section1": "Nome e ícone",
+      "pickIconPreview": "Escolha um ícone para ver a insígnia.",
       "section2": "Quando se ganha",
       "previewTitle": "Como o aluno a vê",
       "previewName": "Nome da insígnia",

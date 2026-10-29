@@ -95,7 +95,13 @@ export class StudentBadgesComponent {
     this.i18n.lang(); // re-translate when the language changes
     const themeKey = this.insigniaThemeKey();
     return (this.badges.value()?.earned ?? []).map(b =>
-      badgeShowcaseItem(this.i18n, this.regional, b, true, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        b,
+        true,
+        insignia3dImageOf(b.code, themeKey, b.iconTier),
+      ),
     );
   });
 
@@ -113,7 +119,13 @@ export class StudentBadgesComponent {
     this.i18n.lang();
     const themeKey = this.insigniaThemeKey();
     return this.celebrated().map(b =>
-      badgeShowcaseItem(this.i18n, this.regional, b, true, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        b,
+        true,
+        insignia3dImageOf(b.code, themeKey, b.iconTier),
+      ),
     );
   });
 
@@ -173,7 +185,13 @@ export class StudentBadgesComponent {
     this.i18n.lang();
     const themeKey = this.insigniaThemeKey();
     return (this.badges.value()?.pending ?? []).map(b =>
-      badgeShowcaseItem(this.i18n, this.regional, b, false, insignia3dImageOf(b.code, themeKey)),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        b,
+        false,
+        insignia3dImageOf(b.code, themeKey, b.iconTier),
+      ),
     );
   });
 }

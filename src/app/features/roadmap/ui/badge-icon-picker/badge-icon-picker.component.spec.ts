@@ -41,11 +41,10 @@ describe('BadgeIconPickerComponent', () => {
   const names = (el: HTMLElement): string[] =>
     [...el.querySelectorAll<HTMLElement>('.icon-option')].map(b => b.getAttribute('aria-label')!);
 
-  it('shows every icon, with a search, until a reward is chosen', () => {
+  it('shows every icon until a reward is chosen', () => {
     const { el } = render();
 
     expect(names(el)).toHaveLength(OPTIONS.length);
-    expect(el.querySelector('generic-search-field')).not.toBeNull();
     expect(el.querySelector('.picker-toggle')).toBeNull();
   });
 
@@ -53,7 +52,6 @@ describe('BadgeIconPickerComponent', () => {
     const { el } = render({ recommended: ['generic_lightning', 'generic_gem'] });
 
     expect(names(el)).toEqual(['Rayo', 'Gema']);
-    expect(el.querySelector('generic-search-field')).toBeNull();
     expect(el.querySelector('.picker-toggle')?.textContent).toContain(`${OPTIONS.length}`);
   });
 
@@ -71,7 +69,6 @@ describe('BadgeIconPickerComponent', () => {
 
     expect(names(el)).toHaveLength(OPTIONS.length);
     expect(names(el)[0]).toBe('Rayo');
-    expect(el.querySelector('generic-search-field')).not.toBeNull();
 
     el.querySelector<HTMLElement>('.picker-toggle')!.click();
     fixture.detectChanges();
@@ -89,29 +86,6 @@ describe('BadgeIconPickerComponent', () => {
     fixture.detectChanges();
 
     expect(names(el)).toEqual(['Espada', 'Medalla']);
-  });
-
-  it('searches by name without caring for case or accents', () => {
-    const { fixture, el } = render();
-    const input = el.querySelector<HTMLInputElement>('generic-search-field input')!;
-
-    input.value = 'ESTRÉ';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect(names(el)).toEqual(['Estrella']);
-  });
-
-  it('says so when nothing matches the search', () => {
-    const { fixture, el } = render();
-    const input = el.querySelector<HTMLInputElement>('generic-search-field input')!;
-
-    input.value = 'zzz';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect(names(el)).toHaveLength(0);
-    expect(el.querySelector('.picker-empty')).not.toBeNull();
   });
 
   it('emits the code of the clicked icon and marks the chosen one', () => {

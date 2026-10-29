@@ -9,6 +9,50 @@ import { NewBadge } from '../badges/badges.models';
 import { BackendBadgeResponse, BackendStudentBadge } from './backend-badges.dto';
 
 describe('badges-mapper', () => {
+  describe('icon metal', () => {
+    it('sends the metal of the icon, or null when there is none', () => {
+      const base: NewBadge = { name: 'Oro', icon: 'GENERIC_STAR', type: 'PER_NODE', nodeId: 'n-1' };
+
+      expect(toBackendBadgeRequest({ ...base, iconTier: 'GOLD' }).iconTier).toBe('GOLD');
+      expect(toBackendBadgeRequest(base).iconTier).toBeNull();
+    });
+
+    it('brings the metal back on a catalog badge and on a student badge', () => {
+      const catalog = backendBadgeToBadgeCatalog({
+        id: 'b-1',
+        origin: 'TEACHER',
+        type: 'CROSS_CUTTING',
+        name: 'Rubí',
+        description: 'd',
+        criterion: 'MIN_XP',
+        criterionValue: 100,
+        iconCode: 'GENERIC_GEM',
+        iconTier: 'RUBY',
+      });
+      const student = backendStudentBadgeToStudentBadge({
+        badgeId: 'b-1',
+        name: 'Rubí',
+        description: 'd',
+        iconCode: 'GENERIC_GEM',
+        iconTier: 'RUBY',
+        type: 'CROSS_CUTTING',
+      });
+      const none = backendBadgeToBadgeCatalog({
+        id: 'b-2',
+        origin: 'SYSTEM',
+        type: 'CROSS_CUTTING',
+        name: 'Sin metal',
+        description: 'd',
+        iconCode: 'badge_explorer',
+        iconTier: null,
+      });
+
+      expect(catalog.iconTier).toBe('RUBY');
+      expect(student.iconTier).toBe('RUBY');
+      expect(none.iconTier).toBeUndefined();
+    });
+  });
+
   describe('toBackendBadgeRequest', () => {
     it('throws when criterion is missing for a CROSS_CUTTING badge', () => {
       const invalidDto: NewBadge = {
