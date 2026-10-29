@@ -81,8 +81,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           class="filter-to"
           type="date"
           [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
-          [value]="to() ?? ''"
-          [min]="from() ?? ''"
+          [value]="to()"
+          [min]="from()"
           [max]="today"
           (valueChange)="onToChange($event)"
         />

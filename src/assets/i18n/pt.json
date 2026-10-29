@@ -28072,7 +28072,7 @@
       "timeLimitPlaceholder": "Sem limite",
       "xpStandardHint": "Vazio usa o XP padrão desta dificuldade: {{baseXp}}. Você pode informar entre {{min}} e {{max}}.",
       "xpChangedHint": "Com pontuação completa concede até o XP indicado; com uma pontuação de aprovação menor, concede a parte proporcional. O padrão é {{baseXp}}. Informe entre {{min}} e {{max}}.",
-      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. Informe entre {{ min }} e {{ max }}.",
+      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. O padrão é {{ baseXp }}. Informe entre {{ min }} e {{ max }}.",
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
       "aiGroupLabel": "Onde a IA é usada",

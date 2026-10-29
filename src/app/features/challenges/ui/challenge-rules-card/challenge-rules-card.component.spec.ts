@@ -173,6 +173,8 @@ describe('ChallengeRulesCardComponent', () => {
 
     expect(component.xpLabel()).toBe('XP a otorgar');
     expect(component.xpHint()).toContain('Entrega 300 XP fijas al aprobar');
+    // The flat hint names the standard behind the range (error sheet, XP row).
+    expect(component.xpHint()).toContain(`El estándar es ${mediumContext.baseXp}`);
     component.updateXp('350');
 
     expect(component.settings().xp).toBe(350);
