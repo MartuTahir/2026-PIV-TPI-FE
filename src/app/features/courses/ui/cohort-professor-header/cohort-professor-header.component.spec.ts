@@ -204,6 +204,9 @@ describe('CohortProfessorHeaderComponent', () => {
     it('groups the write actions for a professor who can write', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
         'edit',
+        'participants',
+        'attendance',
+        'grades',
         'settings',
         'question-bank',
       ]);
@@ -230,16 +233,33 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
         'assign-professors',
         'edit',
+        'participants',
+        'attendance',
+        'grades',
         'settings',
         'question-bank',
       ]);
+    });
+
+    it('leaves out the sections the member pack cannot open, as the tabs do', () => {
+      fixture.componentRef.setInput('hiddenTabs', ['attendance']);
+      fixture.detectChanges();
+
+      expect(component.adminItems().map(item => item.id)).not.toContain('attendance');
+      expect(component.adminItems().map(item => item.id)).toContain('grades');
     });
 
     it('keeps course navigation available to a read-only professor', () => {
       fixture.componentRef.setInput('canWrite', false);
       fixture.detectChanges();
 
-      expect(component.adminItems().map(item => item.id)).toEqual(['settings', 'question-bank']);
+      expect(component.adminItems().map(item => item.id)).toEqual([
+        'participants',
+        'attendance',
+        'grades',
+        'settings',
+        'question-bank',
+      ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
 

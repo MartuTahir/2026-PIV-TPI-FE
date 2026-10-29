@@ -205,19 +205,16 @@ export class CohortProfessorNavComponent {
     exact: true,
   };
 
+  /**
+   * NAV-24: the professor shares the student's tabs, in the same order; what only the professor
+   * does (participants, attendance, grades) lives in the "Administrar curso" menu.
+   */
   private readonly allNavTabs: NavTab[] = [
     this.generalTab,
     { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
-    {
-      id: 'participants',
-      label: 'courses.nav.participants',
-      path: 'participants',
-      icon: 'user',
-    },
-    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
-    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+    { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'trophy' },
     { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   ];
 
   /** Tabs a student sees: course content, their progress, attempts and attendance. */

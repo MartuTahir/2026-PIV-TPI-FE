@@ -65,6 +65,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
  * manage the storefront, and course configuration) live behind the "Manage course" menu so the
  * header stays a compact identity block.
  */
+/** The professor sections reached from the "Administrar curso" menu instead of a tab (NAV-24). */
+const MENU_SECTIONS = ['participants', 'attendance', 'grades'] as const;
+export type CourseMenuSection = (typeof MENU_SECTIONS)[number];
+
 @Component({
   selector: 'app-cohort-professor-header',
   standalone: true,
@@ -92,12 +96,16 @@ export class CohortProfessorHeaderComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the course content shows its editing controls (NAV-23). */
   readonly editing = input<boolean>(false);
+  /** Sections the member's pack cannot open, as the tabs hide them (their endpoints answer 403). */
+  readonly hiddenTabs = input<readonly string[]>([]);
   readonly roleLabel = input<string>('');
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
   /** Asks the host to navigate to the course settings screen. */
   readonly openSettings = output<void>();
+  /** Asks the host to open a professor section that is not a tab (NAV-24). */
+  readonly openSection = output<CourseMenuSection>();
   /** Asks the host to turn the content editing on or off. */
   readonly toggleEditing = output<void>();
   /** Asks the host to navigate to the course groups screen. */
@@ -188,6 +196,9 @@ export class CohortProfessorHeaderComponent {
       items.push({ id: 'edit', label: this.i18n.t(label) });
     }
     if (!this.isStudent()) {
+      for (const id of MENU_SECTIONS.filter(id => !this.hiddenTabs().includes(id))) {
+        items.push({ id, label: this.i18n.t(`courses.nav.${id}`) });
+      }
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
       items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
@@ -204,6 +215,11 @@ export class CohortProfessorHeaderComponent {
   onAdminAction(item: GenericMenuItem): void {
     if (item.id === 'assign-professors') {
       this.assignProfessors.emit();
+      return;
+    }
+    const section = MENU_SECTIONS.find(id => id === item.id);
+    if (section) {
+      this.openSection.emit(section);
       return;
     }
     if (item.id === 'edit') {

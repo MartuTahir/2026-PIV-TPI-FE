@@ -19,6 +19,7 @@ describe('CohortProfessorNavComponent', () => {
         provideSpanishI18n(),
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/ranking', component: DummyRouteComponent },
           { path: 'courses/:cohortId/dashboard', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/community', component: DummyRouteComponent },
@@ -40,10 +41,13 @@ describe('CohortProfessorNavComponent', () => {
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(6);
-    expect(hrefs).toContain('/courses/test-cohort-123/general');
-    expect(hrefs).toContain('/courses/test-cohort-123/participants');
-    expect(hrefs).toContain('/courses/test-cohort-123/community');
+    // NAV-24: the student's tabs, in the same order; the rest is in "Administrar curso".
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/ranking',
+      '/courses/test-cohort-123/market',
+      '/courses/test-cohort-123/community',
+    ]);
     // NAV-20: the AI consumption lives in the configuration now.
     expect(hrefs).not.toContain('/courses/test-cohort-123/ai-consumption');
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
@@ -52,8 +56,8 @@ describe('CohortProfessorNavComponent', () => {
     // The bank moved to the "Administrar curso" menu of the header.
     expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
 
-    expect(compiled.textContent).toContain('Asistencias');
-    expect(compiled.textContent).toContain('Calificaciones');
+    expect(compiled.textContent).not.toContain('Asistencias');
+    expect(compiled.textContent).not.toContain('Calificaciones');
     expect(compiled.textContent).toContain('Comunidad');
     expect(compiled.textContent).not.toContain('Banco de preguntas');
     expect(compiled.textContent).not.toContain('IA');
@@ -115,8 +119,8 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).not.toContain('/courses/test-cohort-123/general');
     expect(hrefs).not.toContain('/courses/test-cohort-123/attendance');
     expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
-    expect(hrefs).toContain('/courses/test-cohort-123/participants');
-    expect(hrefs).toContain('/courses/test-cohort-123/grades');
+    expect(hrefs).toContain('/courses/test-cohort-123/ranking');
+    expect(hrefs).toContain('/courses/test-cohort-123/community');
   });
 
   it('shows student navigation with progress, ranking, market and community', () => {
@@ -141,14 +145,14 @@ describe('CohortProfessorNavComponent', () => {
   });
 
   it('highlights only the current remaining tab', async () => {
-    await router.navigateByUrl('/courses/test-cohort-123/participants');
+    await router.navigateByUrl('/courses/test-cohort-123/ranking');
     fixture.detectChanges();
 
     const activeLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
       'a.nav-link.active',
     );
     expect(activeLinks.length).toBe(1);
-    expect(activeLinks[0].textContent).toContain('Participantes');
+    expect(activeLinks[0].textContent).toContain('Ranking');
   });
 
   it('marks General as the only active tab on the general page', async () => {

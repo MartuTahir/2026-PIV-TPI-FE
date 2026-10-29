@@ -30,7 +30,10 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
-import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
+import {
+  CohortProfessorHeaderComponent,
+  CourseMenuSection,
+} from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
@@ -95,7 +98,9 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [editing]="facade.editing()"
+          [hiddenTabs]="hiddenTabs()"
           (toggleEditing)="facade.toggleEditing()"
+          (openSection)="goToCourseSection(currentCohort.id, $event)"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -342,7 +347,7 @@ export class CohortLayoutPageComponent {
 
   goToCourseSection(
     cohortId: string,
-    section: 'settings' | 'groups' | 'parameters' | 'question-bank',
+    section: 'settings' | 'groups' | 'parameters' | 'question-bank' | CourseMenuSection,
   ): void {
     if (!cohortId) return;
     void this.router.navigate(['/courses', cohortId, section]);
