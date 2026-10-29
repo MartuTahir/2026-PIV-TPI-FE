@@ -16946,7 +16946,8 @@
       "subtitles": {
         "edit": "Modifique o título, a descrição ou a visibilidade.",
         "subsection": "É criado dentro da seção selecionada e adicionado ao final.",
-        "section": "É criada oculta e adicionada ao final do curso."
+        "section": "É criada oculta e adicionada ao final do curso.",
+        "sectionVisible": "É criada visível, para aparecer no mapa, e adicionada ao final do curso."
       },
       "errorEdit": {
         "section": "Não foi possível salvar a seção",
@@ -31194,7 +31195,10 @@
       "save": "Salvar",
       "saved": "Alteração da seção salva.",
       "failed": "Não foi possível salvar a alteração da seção.",
-      "confirmDelete": "Excluir esta seção e suas subseções?"
+      "confirmDelete": "Excluir esta seção e suas subseções?",
+      "new": "Nova seção",
+      "created": "Seção “{{ name }}” criada e selecionada.",
+      "createdPending": "Seção criada no curso. Ela aparece no mapa quando o roadmap terminar de sincronizar."
     },
     "mobile": {
       "new": "Novo",
@@ -31698,6 +31702,10 @@
       "viewMaps": "Ver mapas do curso",
       "failed": "Não foi possível criar o mapa. Tente novamente em alguns minutos.",
       "defaultName": "Roadmap principal"
+    },
+    "emptyMap": {
+      "title": "Este mapa ainda não tem seções",
+      "body": "Crie a primeira seção para começar a adicionar nós e regras."
     }
   },
   "organization": {

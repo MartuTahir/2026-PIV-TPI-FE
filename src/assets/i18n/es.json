@@ -17053,7 +17053,8 @@
       "subtitles": {
         "edit": "Modificá el título, la descripción o la visibilidad.",
         "subsection": "Se crea dentro de la sección seleccionada y se agrega al final.",
-        "section": "Se crea oculta y se agrega al final del curso."
+        "section": "Se crea oculta y se agrega al final del curso.",
+        "sectionVisible": "Se crea visible, así aparece en el mapa, y se agrega al final del curso."
       },
       "errorEdit": {
         "section": "No se pudo guardar la sección",
@@ -32020,7 +32021,10 @@
       "save": "Guardar",
       "saved": "Cambio de sección guardado.",
       "failed": "No se pudo guardar el cambio de sección.",
-      "confirmDelete": "¿Eliminar esta sección y sus subsecciones?"
+      "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
+      "new": "Nueva sección",
+      "created": "Sección «{{ name }}» creada y seleccionada.",
+      "createdPending": "Sección creada en el curso. Aparece en el mapa cuando el roadmap termine de sincronizar."
     },
     "mobile": {
       "new": "Nuevo",
@@ -32524,6 +32528,10 @@
       "viewMaps": "Ver Mapas del curso",
       "failed": "No pudimos crear el mapa. Probá de nuevo en unos minutos.",
       "defaultName": "Roadmap principal"
+    },
+    "emptyMap": {
+      "title": "Este mapa todavía no tiene secciones",
+      "body": "Creá la primera sección para empezar a sumar nodos y reglas."
     }
   },
   "worldSettings": {

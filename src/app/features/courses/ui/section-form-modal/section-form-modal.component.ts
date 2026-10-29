@@ -150,6 +150,8 @@ export class SectionFormModalComponent {
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** Starting value of «Visible para estudiantes» when creating; the roadmap editor starts it on. */
+  readonly defaultVisible = input(false);
 
   readonly submitted = output<SectionFormValue>();
   readonly cancelled = output<void>();
@@ -160,7 +162,7 @@ export class SectionFormModalComponent {
   // it only recomputes when section() changes, so user edits are never overwritten.
   readonly title = linkedSignal(() => this.section()?.title ?? '');
   readonly description = linkedSignal(() => this.section()?.description ?? '');
-  readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? false);
+  readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? this.defaultVisible());
   readonly hasSubmitted = signal(false);
 
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
@@ -185,6 +187,8 @@ export class SectionFormModalComponent {
   readonly modalSubtitle = computed(() => {
     this.i18n.lang();
     if (this.mode() === 'edit') return this.i18n.t('courses.sectionForm.subtitles.edit');
+    if (this.entityKind() === 'section' && this.defaultVisible())
+      return this.i18n.t('courses.sectionForm.subtitles.sectionVisible');
     return this.i18n.t(
       this.entityKind() === 'subsection'
         ? 'courses.sectionForm.subtitles.subsection'

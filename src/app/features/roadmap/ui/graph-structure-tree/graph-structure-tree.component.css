@@ -16,21 +16,25 @@
 }
 
 .tree-head h2 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
   margin: 0;
-  padding-inline: var(--space-1);
+  padding-inline-start: var(--space-1);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 .tree-actions {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 0;
+}
+
+.tree-actions [genericButton] {
+  padding-inline: var(--space-2);
 }
 
 .tree-actions svg {

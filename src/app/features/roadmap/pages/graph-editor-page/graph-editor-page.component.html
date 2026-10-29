@@ -240,7 +240,20 @@
           (toggle)="toggleTree($event)"
           (expandAll)="collapsedTreeIds.set([])"
           (collapseAll)="collapseAllTree()"
-        ></app-graph-structure-tree>
+        >
+          @if (canCreateSections()) {
+            <button
+              type="button"
+              genericIconButton
+              size="sm"
+              [attr.aria-label]="'graphEditor.sectionActions.new' | t"
+              [attr.title]="'graphEditor.sectionActions.new' | t"
+              (click)="openNewSection()"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          }
+        </app-graph-structure-tree>
       </ng-template>
       @if (isMobile()) {
         <generic-drawer
@@ -293,6 +306,17 @@
           </generic-callout>
         }
 
+        @if (!store.sections().length && canCreateSections()) {
+          <generic-empty-state
+            class="empty-map"
+            [title]="'graphEditor.emptyMap.title' | t"
+            [description]="'graphEditor.emptyMap.body' | t"
+          >
+            <button action type="button" genericButton variant="primary" (click)="openNewSection()">
+              {{ 'graphEditor.sectionActions.new' | t }}
+            </button>
+          </generic-empty-state>
+        }
         <app-learning-map-canvas
           [nodeShape]="nodeShape()"
           (nodeShapeChange)="setNodeShape($event)"
@@ -772,7 +796,7 @@
     <app-create-type-chooser
       [sections]="store.sections()"
       [initialSectionId]="context.sectionId ?? ''"
-      [allowSectionCreation]="isOwnRoadmap()"
+      [allowSectionCreation]="canCreateSections()"
       (chosen)="onCreateChosen($event)"
       (cancelled)="closeCreation()"
     />
@@ -800,7 +824,7 @@
       [initialSectionId]="context.sectionId ?? ''"
       [initialPrerequisiteId]="context.prerequisiteId ?? ''"
       [initialPrerequisiteKind]="context.prerequisiteKind ?? 'node'"
-      [allowSectionCreation]="isOwnRoadmap()"
+      [allowSectionCreation]="canCreateSections()"
       [saving]="creationSaving()"
       (cancelled)="closeCreation()"
       (completed)="saveCreatedNode($event)"
@@ -905,6 +929,17 @@
     [requestError]="managedError()"
     (submitted)="saveManagedSection($event)"
     (cancelled)="managedEditing.set(null)"
+  />
+}
+@if (managedCreating()) {
+  <app-section-form-modal
+    mode="create"
+    entityKind="section"
+    [defaultVisible]="true"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="createManagedSection($event)"
+    (cancelled)="managedCreating.set(false)"
   />
 }
 @if (managedParent()) {

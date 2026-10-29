@@ -44,6 +44,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import type { SectionResponse } from '../../../courses/data-access/section.models';
 import {
@@ -584,7 +585,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     // A no-op when the course editor shell already opened this course; a direct link opens it.
     effect(() => {
       const course = this.courseCohortId();
-      if (course) untracked(() => this.store.ensureOpen(course));
+      if (course)
+        untracked(() => {
+          this.store.ensureOpen(course);
+          // The write role decides whether «Nueva sección» is offered, like in the General view.
+          this.cohortContext.loadCohort(course);
+        });
     });
     effect(() => {
       const sections = this.store.sections();
@@ -1327,6 +1333,80 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly managedDeleting = signal<SectionResponse | null>(null);
   readonly managedParent = signal<SectionResponse | null>(null);
   readonly managedError = signal('');
+  readonly managedCreating = signal(false);
+  private readonly cohortContext = inject(CohortContextFacade);
+  /** Same rule as the General view: a write role on a cohort that is not archived. */
+  readonly canCreateSections = computed(
+    () =>
+      this.cohortContext.cohort()?.id === this.courseCohortId() && this.cohortContext.canWrite(),
+  );
+
+  /** «Nueva sección» (structure pane, empty map): the chooser's section path, without the chooser. */
+  openNewSection(): void {
+    if (!this.canCreateSections() || this.creationSaving() || this.sectionActionBusy()) return;
+    if (this.isOwnRoadmap()) {
+      this.openCreation({});
+      this.creationKind.set('section');
+      return;
+    }
+    this.managedError.set('');
+    this.managedCreating.set(true);
+  }
+
+  /**
+   * Creates a Courses-managed section like the General view does, then syncs the roadmap so the
+   * frame appears, and selects it.
+   */
+  createManagedSection(value: SectionFormValue): void {
+    if (this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.managedError.set('');
+    this.coursesSections
+      .createSection(this.courseCohortId(), {
+        title: value.title,
+        description: value.description,
+        isVisible: value.isVisible,
+      })
+      .subscribe({
+        next: created => {
+          this.store.syncSections({
+            quiet: true,
+            includeSecondary: true,
+            onOk: () => {
+              this.managedCreating.set(false);
+              this.sectionActionBusy.set(false);
+              const section = this.store
+                .sections()
+                .find(item => item.courseSectionId === created.id);
+              if (!section) {
+                // Created in Courses, but the roadmap sync has not brought it in yet.
+                const message = this.i18n.t('graphEditor.sectionActions.createdPending');
+                this.liveStatus.set(message);
+                this.toast.show('info', message);
+                return;
+              }
+              this.selectedRelationKey.set(null);
+              this.selectedId.set(null);
+              this.selectedUnitId.set(section.id);
+              this.openContextualPanel();
+              this.announce('graphEditor.sectionActions.created', { name: section.name });
+              afterNextRender(
+                () => this.graphCanvas()?.focusElement({ id: section.id, kind: 'section' }),
+                { injector: this.injector },
+              );
+            },
+            onError: () => {
+              this.managedCreating.set(false);
+              this.sectionActionFailed();
+            },
+          });
+        },
+        error: () => {
+          this.sectionActionBusy.set(false);
+          this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
+        },
+      });
+  }
 
   private managedSectionAction(section: Section, action: string): void {
     if (!section.courseSectionId) return;
@@ -1623,6 +1703,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   onCreateChosen(choice: CreateChoice): void {
     const context = this.creationContext();
     if (!context) return;
+    if (choice.kind === 'section' && !this.isOwnRoadmap()) {
+      this.closeCreation();
+      this.openNewSection();
+      return;
+    }
     this.creationContext.set(
       choice.sectionId ? { ...context, sectionId: choice.sectionId } : context,
     );

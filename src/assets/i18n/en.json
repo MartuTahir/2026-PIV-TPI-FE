@@ -17053,7 +17053,8 @@
       "subtitles": {
         "edit": "Change the title, description or visibility.",
         "subsection": "It's created inside the selected section and added at the end.",
-        "section": "It's created hidden and added at the end of the course."
+        "section": "It's created hidden and added at the end of the course.",
+        "sectionVisible": "It's created visible so it shows on the map, and added at the end of the course."
       },
       "errorEdit": {
         "section": "Couldn't save the section",
@@ -32020,7 +32021,10 @@
       "save": "Save",
       "saved": "Section change saved.",
       "failed": "The section change could not be saved.",
-      "confirmDelete": "Delete this section and its subsections?"
+      "confirmDelete": "Delete this section and its subsections?",
+      "new": "New section",
+      "created": "Section “{{ name }}” created and selected.",
+      "createdPending": "Section created in the course. It shows on the map once the roadmap finishes syncing."
     },
     "mobile": {
       "new": "New",
@@ -32524,6 +32528,10 @@
       "viewMaps": "View course maps",
       "failed": "We could not create the map. Try again in a few minutes.",
       "defaultName": "Main roadmap"
+    },
+    "emptyMap": {
+      "title": "This map has no sections yet",
+      "body": "Create the first section to start adding nodes and rules."
     }
   },
   "worldSettings": {
