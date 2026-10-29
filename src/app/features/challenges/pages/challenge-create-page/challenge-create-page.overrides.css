@@ -111,7 +111,8 @@
   gap: 10px;
   color: var(--tpi-text);
 
-  --font: var(--font-body);
+  /* Follows the shell font of the appearance: Chakra Petch in arcade, Inter in sober. */
+  --font: var(--font-arcade);
 
   font-family: var(--font);
   font-size: var(--fs-body);
