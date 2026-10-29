@@ -571,7 +571,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
     ['readChallengePool', 'roadmap.challenge.read'],
-    ['viewOwnInventory', 'accounting.inventory.read'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -602,6 +601,14 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
     });
   }
+
+  it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
+    expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['accounting.inventory.read']).can('viewOwnInventory'),
+    ).toBe(false);
+  });
 
   it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
     const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);

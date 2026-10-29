@@ -58,14 +58,14 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(elementOf(fixture).querySelector('.practical-only')).toBeNull();
   });
 
-  it('does not ask for the modality of an SQL challenge, which the SQL setup picks', () => {
+  it('asks for the modality of an SQL challenge too, which can be a query or an inline type', () => {
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
 
     component.programmingLanguage.set('SQL');
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('#modality')).toBeNull();
+    expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
     expect(elementOf(fixture).querySelector('#language')).not.toBeNull();
   });
 
@@ -86,6 +86,23 @@ describe('ChallengeDefinitionCardComponent', () => {
 
     expect(component.frontendOptions().map(option => option.value)).toEqual(['none', 'angular']);
     expect(elementOf(fixture).querySelector('#frontendKind')).not.toBeNull();
+  });
+
+  it('forces the single-project frontend for refactoring', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.programmingLanguage.set('JAVA');
+    component.frontendKind.set('angular');
+    fixture.detectChanges();
+
+    component.onPracticalTypeChange('REFACTORING');
+    fixture.detectChanges();
+
+    expect(component.frontendKinds()).toEqual(['none']);
+    expect(component.offersFrontendChoices()).toBe(false);
+    expect(component.frontendKind()).toBe('none');
   });
 
   it('clears an unavailable frontend when the language changes', () => {
