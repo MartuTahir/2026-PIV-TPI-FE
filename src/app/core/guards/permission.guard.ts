@@ -1,5 +1,8 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
+import { defaultIfEmpty, map } from 'rxjs';
+
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 
@@ -11,11 +14,12 @@ import { TokenStoreService } from '../services/token-store.service';
  * CanActivateFn share GuardResult — so this does not fall through to the
  * wildcard 404.
  */
-export function permissionGuard(capability: Capability): CanMatchFn {
+export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
   return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
     const router = inject(Router);
+    const capabilities = inject(UserCapabilitiesService);
 
     /**
      * An anonymous visitor is not missing a CAPABILITY, they are missing a
@@ -29,7 +33,27 @@ export function permissionGuard(capability: Capability): CanMatchFn {
      */
     if (!tokenStore.isAuthenticated()) return true;
 
-    if (permissions.can(capability)) return true;
-    return router.createUrlTree(['/dashboard']);
+    const result = (): true | ReturnType<Router['createUrlTree']> => {
+      if (permissions.can(capability)) return true;
+      const navigation = router.currentNavigation();
+      const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
+      const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
+      const attemptedSegments =
+        router.parseUrl(attemptedUrl).root.children['primary']?.segments ?? [];
+      const organizationSlug =
+        attemptedSegments[0]?.path === 'o' ? attemptedSegments[1]?.path : undefined;
+      const target =
+        redirectTo === '/dashboard' && organizationSlug
+          ? ['/o', organizationSlug, 'dashboard']
+          : [redirectTo];
+      return router.createUrlTree(target, {
+        queryParams:
+          redirectTo === '/platform/access-denied' && attempted ? { returnUrl: attemptedUrl } : {},
+      });
+    };
+    if (capabilities.state() !== 'loading') return result();
+    // A load that ends without a value must still answer: an empty guard makes the router throw
+    // EmptyError and leaves a blank page, so it counts as an unknown snapshot and takes the denial path.
+    return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(result));
   };
 }

@@ -192,15 +192,17 @@
       {{ summary() }}
     </p>
     <div class="actions">
-      <generic-button
-        type="button"
-        variant="ghost"
-        size="md"
-        [disabled]="saving()"
-        (click)="openSaveDialog()"
-      >
-        {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveAsTemplate') | t }}
-      </generic-button>
+      @if (canSaveTemplates()) {
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="md"
+          [disabled]="saving()"
+          (click)="openSaveDialog()"
+        >
+          {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveAsTemplate') | t }}
+        </generic-button>
+      }
       <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
       <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
         {{ (running() ? 'admin.reportBuilder.form.running' : 'admin.reportBuilder.form.run') | t }}

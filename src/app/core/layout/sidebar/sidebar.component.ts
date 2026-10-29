@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
+import { isPlatformRoute, scopeOrganizationPath } from '../../organization/organization-route.util';
 import {
   injectCurrentUrl,
   isNavItemActive,
@@ -24,11 +25,28 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
-      @if (logoEnabled) {
+      @if (routePrefix()) {
+        <app-organization-brand
+          class="brand"
+          [homePath]="scopePath(homePath())"
+          [customBrand]="true"
+          [organizationName]="brandName()"
+          [organizationLogoUrl]="brandLogoUrl()"
+        />
+      } @else if (isPlatform()) {
+        <a
+          class="brand"
+          [routerLink]="homePath()"
+          [attr.aria-label]="'organization.platform.navigation.brand' | t"
+        >
+          {{ 'organization.platform.navigation.brand' | t }}
+        </a>
+      } @else if (logoEnabled) {
         <app-organization-brand class="brand" [homePath]="homePath()" />
       } @else {
-        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
-        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+          {{ brandName() || ('organization.platform.navigation.brand' | t) }}
+        </a>
       }
 
       <ul class="group" role="list">
@@ -59,7 +77,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
     <ng-template #railItem let-item>
       <a
         class="tpi-rail-item"
-        [routerLink]="item.path"
+        [routerLink]="scopePath(item.path)"
         [attr.aria-current]="isActive(item) ? 'page' : null"
         [attr.data-tooltip]="item.labelKey | t"
         [attr.aria-label]="item.labelKey | t"
@@ -74,8 +92,12 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
 })
 export class SidebarComponent {
   readonly navigation = input.required<RoleNavigation>();
+  readonly brandName = input('');
+  readonly brandLogoUrl = input<string | null>(null);
+  readonly routePrefix = input('');
 
   private readonly url = injectCurrentUrl();
+  protected readonly isPlatform = computed(() => isPlatformRoute(this.url()));
 
   protected isActive(item: NavItem): boolean {
     return isNavItemActive(item, this.url());
@@ -83,6 +105,10 @@ export class SidebarComponent {
 
   /** The brand links to the role's first destination (its home). */
   protected readonly homePath = computed(() => this.navigation().primary[0]?.path ?? '/dashboard');
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
 
   /** The organization logo replaces the text brand only when its flag is on (SYS-07). */
   protected readonly logoEnabled = environment.organizationLogoEnabled;

@@ -155,6 +155,12 @@ const PREVIEW_DEBOUNCE_MS = 400;
 const STATEMENT_FILE_PATH = 'consigna.md';
 
 /**
+ * Temporary user-authorized commit text for this setup page, whose message field has not been
+ * designed yet. It is not UI copy: /practical/edit collects the professor's real message.
+ */
+const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+
+/**
  * Tells whether a template path is the statement file.
  * @param path the repository relative path of a template file
  * @returns whether the file is the statement
@@ -2942,14 +2948,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           }),
         )
       : of(undefined);
+    // An isolated statement/title edit stays a PATCH: it must not create an artificial file save.
+    const original = this.originalFiles().filter(file => !isStatementFile(file.path));
+    const contentChanged =
+      files.length !== original.length ||
+      files.some(
+        file =>
+          original.find(originalFile => originalFile.path === file.path)?.content !== file.content,
+      );
     const saved = titleSaved.pipe(
       switchMap(() => {
         step = 'saveStatement';
         return statementSaved;
       }),
       switchMap(() => {
+        if (!contentChanged && deletedPaths.length === 0) return of(undefined);
         step = 'saveContent';
-        return this.service.syncTemplate(files, deletedPaths);
+        return this.service.syncTemplate(files, deletedPaths, SETUP_COMMIT_MESSAGE);
       }),
     );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
