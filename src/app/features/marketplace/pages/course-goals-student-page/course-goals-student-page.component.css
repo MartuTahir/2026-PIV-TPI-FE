@@ -126,13 +126,13 @@
 
 .loading-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
 .goals-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: var(--space-4);
   margin: 0;
@@ -223,10 +223,10 @@
     padding-top: var(--space-2);
   }
 
-  /* A page of goals is one row of three, beside the filters as in the shop. */
+  /* Cards use two columns, beside the filters as in the shop. */
   .goals-grid,
   .loading-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -243,5 +243,11 @@
   .filters {
     padding-right: 0;
     border-right: 0;
+  }
+}
+
+@media (width <= 600px) {
+  .goals-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

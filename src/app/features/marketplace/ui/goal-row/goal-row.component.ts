@@ -117,7 +117,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
           <dt class="visually-hidden">{{ 'marketplace.goals.progress.label' | t }}</dt>
           <dd>
             <span class="amounts">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <strong>{{ confirmedAmount() }}</strong>
               / {{ targetAmount() }} ({{ displayPercent() }}%)
             </span>
