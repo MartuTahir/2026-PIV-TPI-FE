@@ -12,6 +12,11 @@ import { RouterLink } from '@angular/router';
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
 import { humanDuration } from '../../../../core/utils/human-duration';
@@ -68,6 +73,7 @@ interface CommunityStatText {
 })
 export class CohortCommunitySummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly currentUrl = injectCurrentUrl();
 
   /** How the request of the community numbers is doing. */
   readonly state = input.required<BlockState>();
@@ -83,6 +89,19 @@ export class CohortCommunitySummaryComponent {
 
   /** Whether the section is open: it starts closed and opens on its own. */
   protected readonly open = signal(false);
+
+  /**
+   * Route commands of the community of the cohort, kept inside the `/o/:slug` namespace of the
+   * screen (the same `scopePath` rule as the layout), or `null` without a cohort.
+   */
+  protected readonly communityLink = computed<readonly string[] | null>(() => {
+    const id = this.cohortId();
+    if (!id) {
+      return null;
+    }
+    const prefix = organizationPathPrefix(this.currentUrl());
+    return [scopeOrganizationPath(prefix, '/courses'), id, 'community'];
+  });
 
   /** Nothing was published yet: one sentence instead of a grid of missing numbers. */
   protected readonly noData = computed(() => this.stats()?.status === 'NO_DATA');

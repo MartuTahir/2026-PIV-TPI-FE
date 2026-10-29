@@ -41,13 +41,8 @@
             {{ 'dashboards.course.summary.community.updatedAt' | t: { date: updated } }}
           </p>
         }
-        @if (cohortId(); as id) {
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            [routerLink]="['/courses', id, 'community']"
-          >
+        @if (communityLink(); as link) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="link">
             {{ 'dashboards.course.summary.community.goToCommunity' | t }}
           </a>
         }

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
@@ -120,6 +120,20 @@ describe('CohortCommunitySummaryComponent', () => {
     const link = el().querySelector<HTMLAnchorElement>('a[href]');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community');
     expect(link?.textContent).toContain('Ir a la comunidad');
+  });
+
+  it('ready_insideAnOrganization_linksToTheCommunityWithinTheSameOrganization', async () => {
+    // GIVEN
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', children: [] }]);
+    await router.navigateByUrl('/o/acme/courses/cohort-1/dashboard');
+
+    // WHEN
+    show({ state: 'ready', stats: stats() });
+
+    // THEN
+    const link = el().querySelector<HTMLAnchorElement>('a[href]');
+    expect(link?.getAttribute('href')).toBe('/o/acme/courses/cohort-1/community');
   });
 
   it('ready_realZeros_areDrawnAsZeroNotAsMissing', () => {

@@ -79,12 +79,12 @@ const wireTimeline = (cohortId: string): Record<string, unknown> =>
     ],
   });
 
-const wireCommunity = (cohortId: string): Record<string, unknown> => ({
+const wireCommunity = (cohortId: string, posts = 64, unanswered = 5): Record<string, unknown> => ({
   cohort_id: cohortId,
   status: 'OK',
   generated_at: '2026-10-26T12:00:00Z',
-  posts: 64,
-  questions_unanswered: 5,
+  posts,
+  questions_unanswered: unanswered,
   answers_validated_by_teacher: 12,
   open_reports: 1,
   active_participants_7d: 17,
@@ -100,6 +100,8 @@ describe('CohortDashboardPageComponent', () => {
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
+  const communityText = (): string =>
+    el().querySelector('app-cohort-community-summary')?.textContent ?? '';
 
   async function settle(): Promise<void> {
     await new Promise(resolve => setTimeout(resolve));
@@ -237,6 +239,7 @@ describe('CohortDashboardPageComponent', () => {
     answerAll('cohort-a');
     await settle();
     expect(text()).toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 64 · Preguntas sin responder: 5');
 
     // WHEN: the URL moves to B while the context still holds A
     routeCohort.next(convertToParamMap({ cohortId: 'cohort-b' }));
@@ -246,6 +249,7 @@ describe('CohortDashboardPageComponent', () => {
     http.expectNone(() => true);
     expect(text()).not.toContain('Inscripciones validadas');
     expect(text()).not.toContain('820,5');
+    expect(communityText()).not.toContain('Publicaciones: 64');
     expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
 
     // WHEN: B finishes loading in the context
@@ -255,11 +259,14 @@ describe('CohortDashboardPageComponent', () => {
     next.summary.flush(wireSummary('cohort-b', 7));
     next.progress.flush(wireProgress('cohort-b', 111.5));
     next.xp.flush(wireTimeline('cohort-b'));
+    next.community.flush(wireCommunity('cohort-b', 23, 2));
     await settle();
 
     // THEN
     expect(text()).toContain('111,5');
     expect(text()).not.toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 23 · Preguntas sin responder: 2');
+    expect(communityText()).not.toContain('Publicaciones: 64');
   });
 
   it('page_previousCohortStillInFlight_isCancelledAndNeverReplacesTheNewOne', async () => {
@@ -276,14 +283,18 @@ describe('CohortDashboardPageComponent', () => {
     next.summary.flush(wireSummary('cohort-b', 7));
     next.progress.flush(wireProgress('cohort-b', 111.5));
     next.xp.flush(wireTimeline('cohort-b'));
+    next.community.flush(wireCommunity('cohort-b', 23, 2));
     await settle();
 
     // THEN
     expect(late.summary.cancelled).toBe(true);
     expect(late.progress.cancelled).toBe(true);
     expect(late.xp.cancelled).toBe(true);
+    expect(late.community.cancelled).toBe(true);
     expect(text()).toContain('111,5');
     expect(text()).not.toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 23 · Preguntas sin responder: 2');
+    expect(communityText()).not.toContain('Publicaciones: 64');
   });
 
   it('page_answerNamingAnotherCohort_isNotDrawnAndTheOtherBlocksStayUsable', async () => {
@@ -426,6 +437,26 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('No tenés acceso a la actividad de la comunidad');
     expect(text()).toContain('Inscripciones validadas');
     expect(el().querySelectorAll('app-error-state button').length).toBe(0);
+  });
+
+  it('page_communityAnswerNamingAnotherCohort_failsOnlyTheCommunityBlockWithoutItsNumbers', async () => {
+    // GIVEN / WHEN: Community answers the numbers of a cohort different from the one asked
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-x', 999, 77));
+    await settle();
+
+    // THEN
+    expect(communityText()).toContain('No pudimos cargar la actividad de la comunidad');
+    expect(text()).not.toContain('999');
+    expect(text()).not.toContain('77');
+    expect(el().querySelector('app-cohort-community-summary generic-stat')).toBeNull();
+    expect(text()).toContain('Inscripciones validadas');
+    expect(text()).toContain('820,5');
+    expect(el().querySelectorAll('app-error-state').length).toBe(1);
   });
 
   it('page_communityUnavailable_retryReadsOnlyTheCommunityAgain', async () => {
