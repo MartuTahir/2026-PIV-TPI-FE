@@ -196,7 +196,7 @@ describe('ModerationAuditStore', () => {
   });
 
   it('clears all filters with resetFilters', () => {
-    store.filterByAction('CLOSE_QUESTION');
+    store.filterByAction('CLOSE_POST');
     store.filterByModerator('mod-42');
     store.selectPage(3);
 
