@@ -13,8 +13,7 @@
     [roadmapUnitId]="roadmapOnly() ? roadmapUnitId() : null"
     [resources]="resources()"
     [canLeaveToCreate]="true"
-    [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
-    [canAddHtmlPage]="!roadmapOnly()"
+    [courseSectionId]="roadmapOnly() ? (linkedCourseSectionId() ?? '') : courseSectionId()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
@@ -28,7 +27,7 @@
     <app-repository-folder-tree
       [contentId]="resource.id"
       [cohortId]="courseCohortId()"
-      [sectionId]="courseSectionId()"
+      [sectionId]="resource.courseSectionId"
       [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
     />
   </ng-template>

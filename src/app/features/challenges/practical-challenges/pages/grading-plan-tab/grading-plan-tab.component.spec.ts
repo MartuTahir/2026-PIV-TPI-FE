@@ -60,12 +60,16 @@ describe('GradingPlanTabComponent', () => {
       configuration: { label: 'Names', description: 'Clear names', params: {} },
     });
 
-  const documentOf = (items: GradingPlanItem[]): GradingPlanDocument => ({
+  const documentOf = (
+    items: GradingPlanItem[],
+    extra: Partial<GradingPlanDocument> = {},
+  ): GradingPlanDocument => ({
     schemaVersion: 1,
     language: 'JAVA',
     passingThreshold: 60,
     items,
     instructionSections: [],
+    ...extra,
   });
 
   const criterion = {
@@ -597,15 +601,80 @@ describe('GradingPlanTabComponent', () => {
     service['read'].mockReturnValue(readResponse.asObservable());
 
     tab().approvePrompts([entry]);
-    tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
     readResponse.next(refreshed);
     readResponse.complete();
 
     expect(tab().draft()?.passingThreshold).toBe(75);
-    expect(tab().draft()?.instructionSections).toEqual([
-      { sectionId: 's', title: 'Edited', content: 'Keep' },
-    ]);
     expect(tab().isDirty()).toBe(true);
+  });
+
+  describe('the base rules of the prompt', () => {
+    const pendingState = (promptInstructions?: string): GradingPlanState =>
+      stateOf(documentOf([ai('names', 100)], promptInstructions ? { promptInstructions } : {}), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      });
+
+    it('counts an edit of the rules as a change and goes back to nothing when restored', () => {
+      render(pendingState());
+      expect(tab().isDirty()).toBe(false);
+
+      tab().changePromptInstructions('Grade only the supplied criteria.');
+      expect(tab().draft()?.promptInstructions).toBe('Grade only the supplied criteria.');
+      expect(tab().isDirty()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().draft()?.promptInstructions).toBeNull();
+      expect(tab().isDirty()).toBe(false);
+    });
+
+    it('offers the saved prompt to approve until the rules are edited, then shows the draft', () => {
+      render(pendingState());
+      expect(tab().showReview()).toBe(true);
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions('Another text.');
+      expect(tab().showReview()).toBe(false);
+      // The same panel keeps going as the draft: nothing to approve until it is saved.
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('shows the saved prompt again when the saved plan already carries the same rules', () => {
+      render(pendingState('Own rules.'));
+      expect(tab().showReview()).toBe(true);
+      tab().changePromptInstructions('Own rules.');
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('keeps the text and says so when the backend answers a plan without the rules that were sent', () => {
+      render(pendingState());
+      // The backend ignores the field it does not know and answers the plan it already had.
+      service['save'].mockReturnValue(of(pendingState()));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(tab().draft()?.promptInstructions).toBe('Own rules.');
+      expect(tab().isDirty()).toBe(true);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('never approves by itself when it saves: the teacher approves the saved prompt', () => {
+      const state = pendingState();
+      render(state);
+      service['approvePrompt'].mockClear();
+      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(service['save']).toHaveBeenCalledTimes(1);
+      expect(service['approvePrompt']).not.toHaveBeenCalled();
+    });
   });
 
   it('adds a catalog criterion with its default parameters and edits them', () => {

@@ -22,6 +22,7 @@
         [selected]="activeKey()"
         [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
         [extraGroupLabel]="'rubricAuthoring.plan.groupAi' | t"
+        [showEmptyExtra]="aiOffered()"
         [readOnly]="activeView() === 'simulate'"
         [(collapsed)]="navCollapsed"
         (selectItem)="selectItem($event)"
@@ -290,22 +291,19 @@
               (styleChange)="applyStyleChecks($event)"
             ></app-grading-plan-item-panel>
           }
-          <app-grading-plan-instructions
-            [hidden]="activeKey() !== 'instructions'"
-            [sections]="doc.instructionSections"
-            [issues]="sectionIssues()"
-            [disabled]="locked()"
-            (sectionsChange)="changeSections($event)"
-          />
-          @if (showReview()) {
+          @if (showPromptPanel()) {
+            <!-- One panel for the saved prompt and for its draft: editing never loses its place. -->
             <app-grading-plan-prompt
-              [entries]="reviewEntries()"
+              [entries]="showReview() ? reviewEntries() : draftPrompts()"
               [weights]="reviewWeights()"
-              [loading]="promptsLoading()"
-              [failed]="promptsFailed()"
+              [loading]="showReview() ? promptsLoading() : draftLoading()"
+              [failed]="showReview() ? promptsFailed() : draftFailed()"
               [approving]="approving() !== null"
+              [draft]="!showReview()"
+              [instructions]="doc.promptInstructions ?? null"
+              (instructionsChange)="changePromptInstructions($event)"
               (approve)="approvePrompts($event)"
-              (retry)="retryPrompts()"
+              (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
             />
           }
         } @else {
@@ -326,7 +324,7 @@
       [open]="addOpen()"
       [dimensions]="dimensionChoices()"
       [catalog]="catalogChoices()"
-      [aiEnabled]="aiEnabled() === true"
+      [aiEnabled]="aiOffered()"
       [full]="full()"
       (addDimension)="addDimension($event)"
       (addCriterion)="addCriterion($event)"

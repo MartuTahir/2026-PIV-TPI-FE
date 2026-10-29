@@ -562,7 +562,7 @@ describe('TheoryBankPageComponent', () => {
   it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
     const page = render();
 
-    expect(pageText()).toContain('Importar desde archivo');
+    expect(pageText()).toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
   });
 

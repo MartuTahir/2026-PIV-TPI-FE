@@ -1288,18 +1288,51 @@ describe('WhitelistAdminPageComponent · requests', () => {
     });
   }
 
-  it('offers a retry when the requests cannot be loaded', () => {
+  const callout = (): string => normalize(root().querySelector('generic-callout')?.textContent);
+
+  it('offers a retry when the requests cannot be loaded, without claiming the service is off', () => {
     http.expectOne('/api/users/whitelist/requests').flush(null, {
       status: 500,
       statusText: 'Server Error',
     });
     fixture.detectChanges();
     show('Pendientes');
-    expect(root().textContent).toContain('No pudimos cargar las solicitudes.');
+    expect(callout()).toContain('No pudimos cargar las solicitudes.');
+    expect(callout()).toContain('Revisá tu conexión y volvé a intentar en unos segundos.');
+    expect(callout()).not.toContain('servicio');
     Array.from(root().querySelectorAll<HTMLButtonElement>('button'))
       .find(item => item.textContent?.trim() === 'Reintentar')!
       .click();
-    http.expectOne('/api/users/whitelist/requests').flush([]);
+    load([request('PENDING')]);
+    expect(root().querySelector('generic-callout')).toBeNull();
+    expect(row().textContent).toContain('request-1@utn.edu.ar');
+  });
+
+  it('says the service is unavailable only when the backend answers so', () => {
+    // The retry waits on an RxJS timer, which schedules with setInterval.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const unavailable = {
+      type: 'https://tpi.utn.edu.ar/errors/service-unavailable',
+      title: 'Service unavailable',
+      status: 503,
+      detail: 'users-service 10.0.0.12 is down',
+    };
+    const headers = { 'Retry-After': '0' };
+    http
+      .expectOne('/api/users/whitelist/requests')
+      .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
+    // The interceptor retries a 503 once, after the Retry-After delay, before giving up.
+    vi.advanceTimersByTime(1);
+    http
+      .expectOne('/api/users/whitelist/requests')
+      .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
+    fixture.detectChanges();
+    show('Finalizadas');
+    expect(callout()).toContain('No pudimos cargar las solicitudes.');
+    expect(callout()).toContain(
+      'El servicio no está disponible en este momento. Probá de nuevo en unos minutos.',
+    );
+    expect(callout()).not.toContain('10.0.0.12');
   });
 
   for (const returnedStatus of ['EXPIRED', 'PENDING'] as const) {

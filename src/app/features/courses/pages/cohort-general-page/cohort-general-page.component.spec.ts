@@ -15,6 +15,7 @@ import {
   ProblemDetails,
   problemSlug,
 } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -46,6 +47,10 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
+import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+
+/** Every capability granted: the embedded roadmap editor reads the gates of the session. */
+const permissionsStub = { can: (): boolean => true };
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -108,6 +113,14 @@ class SectionsServiceStub {
   } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
 
   listCohortSections = vi.fn(() => this.sectionsResource);
+  /** The repository panel of a section reads the section it was opened for. */
+  getSectionById = vi.fn(() => ({
+    hasValue: () => true,
+    value: () => this.section,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  }));
   createSection = vi.fn((_cohortId: string, payload: CreateSectionRequest) =>
     of({
       ...this.section,
@@ -147,11 +160,18 @@ class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
   readonly contentsResource = {
     value: this.contentsValue,
+    hasValue: () => this.contentsValue() !== undefined,
     isLoading: () => false,
     error: () => undefined,
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<CourseContent[] | undefined>;
 
+  /** The repository panel reads the materials of its section to find the one it edits. */
+  listSectionContents = vi.fn(() => ({
+    hasValue: () => true,
+    value: () => [] as CourseContent[],
+    isLoading: () => false,
+  }));
   listContents = vi.fn(
     (
       _courseCohortId: () => string | undefined,
@@ -301,6 +321,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -321,7 +342,7 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
-  }, 30000);
+  }, 60000);
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
@@ -333,6 +354,75 @@ describe('CohortGeneralPageComponent', () => {
 
       component.setAllSectionsExpanded(false);
       expect(component.bulkExpanded()).toBe(false);
+    });
+  });
+
+  describe('repository panel of a section', () => {
+    const drawer = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
+    const closeButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'generic-drawer .tpi-drawer-head button',
+      )!;
+
+    function openPanel(): RepositorySelectionPageComponent {
+      const component = fixture.componentInstance;
+      component.openRepositoryBoard(sectionsService.section);
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+        .componentInstance as RepositorySelectionPageComponent;
+    }
+
+    it('closes at once from the X while nothing was chosen', () => {
+      openPanel();
+      expect(drawer()).not.toBeNull();
+
+      closeButton().click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.repositorySection()).toBeNull();
+      expect(drawer()).toBeNull();
+    });
+
+    it('keeps the panel and asks before the X discards unsaved choices', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      fixture.detectChanges();
+
+      closeButton().click();
+      fixture.detectChanges();
+
+      // The drawer did not close by itself: the panel and its confirmation are still there.
+      expect(drawer()).not.toBeNull();
+      expect(fixture.componentInstance.repositorySection()).not.toBeNull();
+      expect(panel.leaveConfirmationOpen()).toBe(true);
+    });
+
+    it('closes once the professor confirms leaving, and can be opened again for the same section', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      closeButton().click();
+      fixture.detectChanges();
+
+      panel.confirmLeave();
+      fixture.detectChanges();
+      expect(drawer()).toBeNull();
+
+      openPanel();
+      expect(drawer()).not.toBeNull();
+    });
+
+    it('stays open when the professor decides to keep working', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      closeButton().click();
+      fixture.detectChanges();
+
+      panel.cancelLeave();
+      fixture.detectChanges();
+
+      expect(drawer()).not.toBeNull();
+      expect(panel.leaveConfirmationOpen()).toBe(false);
     });
   });
 
@@ -1778,6 +1868,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),

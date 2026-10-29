@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
@@ -121,6 +122,7 @@ interface YearGroup {
 })
 export class RankingCoursePickerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Courses of the user, as `/course/course-cohorts/me` lists them. */
   readonly courses = input.required<readonly CourseCohortItem[]>();
@@ -181,11 +183,8 @@ export class RankingCoursePickerComponent {
   }
 
   private readonly all = computed<PickerCourse[]>(() => {
-    const month = new Intl.DateTimeFormat(this.i18n.locale(), { month: 'short', year: 'numeric' });
-    const when = (date: string | undefined): string => {
-      const time = date ? Date.parse(date) : NaN;
-      return isNaN(time) ? '' : month.format(time);
-    };
+    const when = (date: string | undefined): string =>
+      date && !Number.isNaN(Date.parse(date)) ? this.regional.date(date) : '';
     return this.courses()
       .filter(course => !this.student() || course.status === 'ACTIVE')
       .map(course => {

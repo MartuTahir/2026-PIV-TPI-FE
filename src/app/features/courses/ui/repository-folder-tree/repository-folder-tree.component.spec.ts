@@ -87,6 +87,15 @@ describe('RepositoryFolderTreeComponent', () => {
     expect(links.some(link => link.getAttribute('href')?.includes('path=README.md'))).toBe(true);
   });
 
+  it('omits the section query for a course-level repository', () => {
+    fixture.componentRef.setInput('sectionId', null);
+
+    const link = host().querySelector<HTMLAnchorElement>('a');
+
+    expect(link?.getAttribute('href')).toContain('path=README.md');
+    expect(link?.getAttribute('href')).not.toContain('sectionId=');
+  });
+
   it('offers to retry a folder that could not be read', () => {
     failing.set(true);
     const element = host();
