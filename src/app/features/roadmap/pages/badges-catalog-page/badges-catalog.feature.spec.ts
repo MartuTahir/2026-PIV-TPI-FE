@@ -64,7 +64,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         provideSpanishI18n(),
         HttpBadgesAdapter,
         { provide: BadgesDataPort, useExisting: HttpBadgesAdapter },
-        // A teacher with `roadmap.badge.read`: without it the page sends no catalog request.
+        // A teacher with `roadmap.badges.read`: without it the page sends no catalog request.
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: RoadmapRoleService,
