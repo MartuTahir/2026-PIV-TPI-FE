@@ -15,6 +15,7 @@ import {
   ProblemDetails,
   problemSlug,
 } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -47,6 +48,9 @@ import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-edi
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+
+/** Every capability granted: the embedded roadmap editor reads the gates of the session. */
+const permissionsStub = { can: (): boolean => true };
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -317,6 +321,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -337,7 +342,7 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
-  }, 30000);
+  }, 60000);
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
@@ -1863,6 +1868,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),

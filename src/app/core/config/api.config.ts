@@ -20,9 +20,20 @@
 export const API_BASE = '';
 
 export const API = {
+  publicOrganization: (slug: string) =>
+    `${API_BASE}/api/users/public/organizations/${encodeURIComponent(slug)}`,
   login: `${API_BASE}/api/users/public/auth/login`,
   verify2fa: `${API_BASE}/api/users/public/auth/2fa/verify`,
+  platformLogin: `${API_BASE}/api/users/public/platform/login`,
+  platformVerify2fa: `${API_BASE}/api/users/public/platform/2fa/verify`,
   refresh: `${API_BASE}/api/users/public/auth/refresh`,
+  platformRefresh: `${API_BASE}/api/users/public/platform/refresh`,
+  // Platform twins of the public recovery and sign-in flows; the organization ones need a slug.
+  platformGoogleLogin: `${API_BASE}/api/users/public/platform/google`,
+  platformAlternateCode: `${API_BASE}/api/users/public/platform/2fa/alternate`,
+  platformPasswordReset: `${API_BASE}/api/users/public/platform/password/reset`,
+  platformPasswordResetSecondary: `${API_BASE}/api/users/public/platform/password/reset/secondary`,
+  platformPasswordResetConfirm: `${API_BASE}/api/users/public/platform/password/reset/confirm`,
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
@@ -86,6 +97,7 @@ export const API = {
   invitationResendOtp: `${API_BASE}/api/users/public/invitations/resend-otp`,
   invitationRedeem: `${API_BASE}/api/users/public/invitations/redeem`,
   me: `${API_BASE}/api/users/me`,
+  meCapabilities: `${API_BASE}/api/users/me/capabilities`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
   // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
   profileDetails: `${API_BASE}/api/users/me/profile-details`,
@@ -103,6 +115,67 @@ export const API = {
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
+  myOrganizationEmailDomains: `${API_BASE}/api/users/me/organization/allowed-email-domains`,
+  myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
+  platformOrganizations: `${API_BASE}/api/users/platform/organizations`,
+  platformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}`,
+  platformOrganizationEmailDomains: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
+  platformOrganizationBranding: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  suspendPlatformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
+  reactivatePlatformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
+  platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
+  suspendPlatformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/suspend`,
+  reactivatePlatformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/reactivate`,
+  platformAccountAccess: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/access`,
+  platformAccountEffectivePermissions: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/effective-permissions`,
+  platformAccountPack: (id: string, packId: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/packs/${encodeURIComponent(packId)}`,
+  platformAccountPermission: (id: string, code: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
+  organizationPermissionCatalogue: `${API_BASE}/api/users/permissions/catalogue`,
+  platformPermissionCatalogue: `${API_BASE}/api/users/platform/permissions/catalogue`,
+  organizationPacks: `${API_BASE}/api/users/packs`,
+  organizationPack: (id: string) => `${API_BASE}/api/users/packs/${encodeURIComponent(id)}`,
+  copyOrganizationPack: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/copy`,
+  organizationPackPermissions: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/permissions`,
+  organizationPackDefault: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/default`,
+  organizationPermissionRole: (role: string) =>
+    `${API_BASE}/api/users/permissions/roles/${encodeURIComponent(role)}`,
+  platformPacks: `${API_BASE}/api/users/platform/packs`,
+  platformPack: (id: string) => `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}`,
+  platformPackPermissions: (id: string) =>
+    `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}/permissions`,
+  platformPackDefault: (id: string) =>
+    `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}/default`,
+  platformPermissionRole: (role: string) =>
+    `${API_BASE}/api/users/platform/permissions/roles/${encodeURIComponent(role)}`,
+  platformBasePacks: `${API_BASE}/api/users/platform/base-packs`,
+  platformBasePackCatalogue: `${API_BASE}/api/users/platform/base-packs/catalogue`,
+  platformBasePackHistory: `${API_BASE}/api/users/platform/base-packs/history`,
+  platformBasePackPermission: (key: string, code: string) =>
+    `${API_BASE}/api/users/platform/base-packs/${encodeURIComponent(key)}/permissions/${encodeURIComponent(code)}`,
+  organizationAccountAccess: (id: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}`,
+  organizationAccountEffectivePermissions: (id: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/effective-permissions`,
+  organizationAccountPack: (id: string, packId: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/packs/${encodeURIComponent(packId)}`,
+  organizationAccountPermission: (id: string, code: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
   usersPaged: `${API_BASE}/api/users/paged`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,

@@ -80,6 +80,14 @@ describe('MyAttemptsService', () => {
     expect(resource.error()).toBeTruthy();
   });
 
+  it('sends nothing while the caller has no query, such as a role without own attempts', () => {
+    TestBed.runInInjectionContext(() =>
+      TestBed.inject(MyAttemptsService).resource(() => undefined),
+    );
+    TestBed.tick();
+    http.expectNone(req => req.url.includes('/engine-challenge/attempts/me'));
+  });
+
   it('cancels stale pages when filters change', () => {
     const query = signal<MyAttemptsQuery>({ page: 0, size: 12, search: '', status: '', type: '' });
     TestBed.runInInjectionContext(() => TestBed.inject(MyAttemptsService).resource(query));

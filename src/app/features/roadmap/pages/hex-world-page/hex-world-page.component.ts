@@ -884,14 +884,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return next ? this.i18n.t(next.key, next.params) : null;
   });
 
-  /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
+  /**
+   * Mandatory reading of this unit (HU: reading progress), for the HUD pill. Only a student has
+   * one: Roadmap answers 403 to the staff preview of the same unit.
+   */
   protected readonly readingProgress = rxResource({
     // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
     // ask for it (the rest of the page already treats non-students as a preview).
     params: () => {
       if (!this.isStudentSession()) return undefined;
       const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
+      return this.isStudentSession() && this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
         : undefined;
     },

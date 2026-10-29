@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
 import type { ChallengePoolType } from './challenge-pool.models';
@@ -32,6 +33,7 @@ describe('ChallengePoolStore', () => {
   let http: HttpTestingController;
   const roadmap = signal<object | null>(null);
   const courseCohortId = signal('c-1');
+  const canReadPool = signal(true);
 
   const settle = async (): Promise<void> => {
     TestBed.tick();
@@ -50,6 +52,7 @@ describe('ChallengePoolStore', () => {
   beforeEach(() => {
     roadmap.set(null);
     courseCohortId.set('c-1');
+    canReadPool.set(true);
     TestBed.configureTestingModule({
       providers: [
         // The real interceptor, so the specs read the snake_case wire like production does.
@@ -57,6 +60,13 @@ describe('ChallengePoolStore', () => {
         provideHttpClientTesting(),
         ChallengePoolStore,
         { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'readChallengePool' && canReadPool(),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -67,6 +77,14 @@ describe('ChallengePoolStore', () => {
     await settle();
     http.expectNone(() => true);
     expect(store().catalog().PRACTICAL.status).toBe('loading');
+  });
+
+  it('never asks for the staff-only pool without the permission to read it (a student)', async () => {
+    canReadPool.set(false);
+    roadmap.set({});
+    store();
+    await settle();
+    http.expectNone(() => true);
   });
 
   it('reads both modalities of the open course', async () => {

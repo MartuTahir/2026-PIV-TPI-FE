@@ -31,6 +31,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
@@ -117,6 +118,13 @@ export class GoldenSetRunsPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * Starting a run asks `llm.calibration.write` and the human ADMIN role (`requireHumanAdmin`):
+   * a PROFESSOR or GESTOR who reads the runs would only get 403, so they get no button.
+   */
+  readonly canStart = computed(() => this.permissions.can('startInstitutionalCalibration'));
 
   protected readonly help = GOLDEN_SET_RUNS_HELP_TOPICS;
 

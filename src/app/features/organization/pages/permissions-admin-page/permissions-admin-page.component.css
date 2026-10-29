@@ -1,0 +1,218 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  width: min(100%, 75rem);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.page-header,
+.section-heading,
+.role-section,
+.packs-section,
+.accounts-section,
+.role-pack,
+.loading {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.section-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.pack-toolbar,
+.pack-actions,
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pack-toolbar,
+.overlay-actions {
+  justify-content: flex-end;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+}
+
+h2 {
+  font-size: var(--fs-h2);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+}
+
+.page-header p,
+.section-heading p,
+.role-pack p,
+.pack-card p,
+.edit-description,
+.dialog-text {
+  color: var(--tpi-text-secondary);
+}
+
+.role-pack-heading,
+.pack-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.role-default {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.role-default-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pack-default-role {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pack-name {
+  font-weight: 600;
+}
+
+.permission-picker {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 50vh;
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.permission-list,
+.technical-codes,
+.pack-cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permission-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.permission-list li > span {
+  font-weight: 600;
+}
+
+.permission-list p {
+  color: var(--tpi-text-secondary);
+}
+
+.technical-codes {
+  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.technical-codes code {
+  color: var(--tpi-text-secondary);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.pack-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+.pack-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.pack-row-detail {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.pack-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.pack-fields generic-textarea {
+  grid-column: 1 / -1;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}
+
+.loading {
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+
+.overlay-actions {
+  margin-top: var(--space-2);
+}
+
+.dialog-text {
+  line-height: 1.5;
+}
+
+@media (width <= 48rem) {
+  .page {
+    padding: var(--space-4);
+  }
+
+  .section-heading,
+  .role-pack-heading,
+  .pack-card-heading,
+  .pack-fields {
+    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .pack-toolbar {
+    justify-content: flex-start;
+  }
+}
+
+@media (width <= 34rem) {
+  .pack-toolbar > generic-button,
+  .pack-actions > generic-button,
+  .overlay-actions > generic-button {
+    flex: 1 1 100%;
+  }
+}

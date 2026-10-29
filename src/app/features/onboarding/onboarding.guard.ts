@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+
+import { defaultAuthenticatedPath } from '../../core/auth/auth-navigation.util';
 import { TokenStoreService } from '../../core/services/token-store.service';
 
 /**
@@ -18,7 +20,7 @@ export const onboardingGuard: CanActivateFn = (_route, state) => {
 
   if (state.url.startsWith('/onboarding/github/callback')) return true;
   if (tokenStore.claims() !== null && !tokenStore.onboardingPending()) {
-    return router.createUrlTree(['/dashboard']);
+    return router.parseUrl(defaultAuthenticatedPath({ url: state.url || router.url }));
   }
   return true;
 };
