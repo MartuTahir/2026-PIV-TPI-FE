@@ -500,6 +500,31 @@
     }
   }
 
+  @if (isTeacher() && !loading() && !loadError() && badges().length > 0) {
+    <generic-disclosure
+      class="catalog-stats"
+      [title]="'badges.stats.title' | t"
+      [summary]="'badges.stats.summary' | t"
+      [open]="statsOpen()"
+      (openChange)="statsOpen.set($event)"
+    >
+      @if (stats.isLoading()) {
+        <div class="catalog-loading" aria-busy="true">
+          <generic-spinner size="md" [label]="'badges.stats.loading' | t" />
+        </div>
+      } @else if (stats.error()) {
+        <generic-callout tone="danger" [title]="'badges.stats.errorTitle' | t">
+          <p>{{ 'badges.stats.errorDescription' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="stats.reload()">
+            {{ 'badges.catalog.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <app-badge-stats [badges]="badges()" [stats]="stats.value() ?? []" />
+      }
+    </generic-disclosure>
+  }
+
   <generic-confirm-modal
     [(open)]="confirmOpen"
     [title]="'badges.catalog.deleteDialogTitle' | t"

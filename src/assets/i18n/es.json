@@ -3549,6 +3549,21 @@
       "perNodeAuto": "Insignia por nodo — se otorga al completar el nodo elegido.",
       "perNode": "Se gana al completar el nodo «{{ node }}»."
     },
+    "stats": {
+      "title": "Estadísticas de las insignias",
+      "summary": "Cuántos alumnos ganaron cada una, cuáles nadie ganó todavía y cuál se gana más.",
+      "loading": "Cargando las estadísticas…",
+      "errorTitle": "No se pudieron cargar las estadísticas",
+      "errorDescription": "Probá de nuevo en unos minutos.",
+      "noStudentsTitle": "Todavía no hay alumnos activos",
+      "noStudentsDescription": "Cuando haya alumnos inscriptos vas a ver cuántos ganaron cada insignia.",
+      "awarded": "Insignias entregadas",
+      "neverEarned": "Que nadie ganó todavía",
+      "mostEarned": "La más ganada",
+      "none": "Ninguna todavía",
+      "earnedOf": "{{ earned }} de {{ total }} alumnos",
+      "nobody": "Nadie la ganó todavía"
+    },
     "system": {
       "badge_first_steps": {
         "name": "Primeros pasos",

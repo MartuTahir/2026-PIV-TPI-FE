@@ -292,6 +292,11 @@
 }
 
 /* Cards of the modal where the teacher picks which suggested badges to create. */
+.catalog-stats {
+  display: block;
+  margin-top: var(--space-5);
+}
+
 .suggested-tools {
   display: flex;
   gap: var(--space-2);

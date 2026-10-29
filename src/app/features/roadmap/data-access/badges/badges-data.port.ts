@@ -1,7 +1,7 @@
 import { type ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, of } from 'rxjs';
-import { BadgeCatalog, NewBadge, StudentBadges } from './badges.models';
+import { BadgeCatalog, BadgeStat, NewBadge, StudentBadges } from './badges.models';
 
 /**
  * Single data gateway for the badge catalog — same pattern as {@link RoadmapDataPort}.
@@ -43,6 +43,15 @@ export abstract class BadgesDataPort {
     badgeId: string,
     hidden: boolean,
   ): Observable<BadgeCatalog>;
+  /**
+   * GET /api/roadmap/courses/{courseId}/badges/stats — PROFESOR / ADMIN only: how many students earned
+   * each badge of the course (the turned-off ones included), and how many students are active.
+   */
+  getStats(courseCohortId: string): Observable<BadgeStat[]> {
+    void courseCohortId;
+    return of([]);
+  }
+
   /**
    * Number of levels of the course (the PAR-09 curve it really uses), or `null` when it cannot be
    * known. A level badge for a level beyond it could never be earned.

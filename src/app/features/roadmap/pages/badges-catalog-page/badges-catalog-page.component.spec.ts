@@ -33,6 +33,7 @@ interface BadgesCatalogInternals {
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
   canSuggest: Signal<boolean>;
+  statsOpen: WritableSignal<boolean>;
   showHidden: WritableSignal<boolean>;
   hiddenCount: Signal<number>;
   changeVisibility: (badge: BadgeCatalog, hidden: boolean) => void;
@@ -93,6 +94,7 @@ interface BadgesDataPortMock {
   remove: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
   getLevelCount: ReturnType<typeof vi.fn>;
+  getStats: ReturnType<typeof vi.fn>;
   setHidden: ReturnType<typeof vi.fn>;
 }
 
@@ -126,6 +128,7 @@ describe('BadgesCatalogPageComponent', () => {
       remove: vi.fn(() => of(undefined)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
       getLevelCount: vi.fn(() => of(10)),
+      getStats: vi.fn(() => of([{ badgeId: 'b-1', earned: 2, totalStudents: 5 }])),
       setHidden: vi.fn(() => of(SAMPLE_BADGE)),
     };
 
@@ -1073,6 +1076,25 @@ describe('BadgesCatalogPageComponent', () => {
       await open([PLATFORM_BADGE]);
 
       expect(harness.routeNativeElement!.textContent).not.toContain('Ver ocultas');
+    });
+
+    it('does not ask for the statistics until the section is opened', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+      comp.statsOpen.set(true);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(badgesDataMock.getStats).toHaveBeenCalledWith(COURSE_ID);
+    });
+
+    it('offers the statistics only to a teacher', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+
+      expect(harness.routeNativeElement!.querySelector('.catalog-stats')).toBeNull();
     });
 
     it('says the unit of the value of each reward', async () => {

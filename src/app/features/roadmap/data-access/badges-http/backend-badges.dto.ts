@@ -31,6 +31,13 @@ export interface BackendBadgeResponse {
   hidden?: boolean;
 }
 
+/** Backend response DTO for the statistics of a badge (GET /courses/{courseId}/badges/stats). */
+export interface BackendBadgeStat {
+  badgeId: string;
+  earned: number;
+  totalStudents: number;
+}
+
 /**
  * Backend response DTO for a student's badge (HU-22, T-22.1: GET /courses/{courseId}/students/{studentId}/badges).
  * Properties in camelCase after caseConverterInterceptor.

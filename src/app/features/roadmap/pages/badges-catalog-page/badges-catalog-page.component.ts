@@ -39,6 +39,7 @@ import {
   GenericCombobox,
   type GenericComboboxOption,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericSearchField,
@@ -97,6 +98,7 @@ import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
+import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -238,6 +240,7 @@ function createErrorKey(err: unknown, editing = false): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BadgeCatalogCardComponent,
+    BadgeStatsComponent,
     GenericBadge,
     GenericSegmented,
     PixelIconComponent,
@@ -250,6 +253,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericTypeCard,
     GenericCombobox,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericEmptyState,
     GenericInput,
     GenericSearchField,
@@ -442,6 +446,14 @@ export class BadgesCatalogPageComponent {
 
   /** The catalog also lists the system badges the teacher turned off in the course. */
   protected readonly showHidden = signal(false);
+
+  /** The statistics section is open; the numbers are only asked for once it is. */
+  protected readonly statsOpen = signal(false);
+  protected readonly stats = rxResource({
+    params: () =>
+      this.isTeacher() && this.statsOpen() ? this.courseCohortId() || undefined : undefined,
+    stream: ({ params }) => this.data.getStats(params),
+  });
   protected readonly hiddenCount = computed(() => this.badges().filter(b => b.hidden).length);
   /** A badge is being turned off or back on. */
   protected readonly changingVisibility = signal(false);

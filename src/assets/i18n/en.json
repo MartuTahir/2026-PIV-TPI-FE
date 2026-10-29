@@ -3549,6 +3549,21 @@
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}»."
     },
+    "stats": {
+      "title": "Badge statistics",
+      "summary": "How many students earned each one, which nobody has earned yet and which is earned the most.",
+      "loading": "Loading the statistics…",
+      "errorTitle": "The statistics could not be loaded",
+      "errorDescription": "Try again in a few minutes.",
+      "noStudentsTitle": "There are no active students yet",
+      "noStudentsDescription": "Once students are enrolled you will see how many earned each badge.",
+      "awarded": "Badges awarded",
+      "neverEarned": "Nobody has earned yet",
+      "mostEarned": "Most earned",
+      "none": "None yet",
+      "earnedOf": "{{ earned }} of {{ total }} students",
+      "nobody": "Nobody has earned it yet"
+    },
     "system": {
       "badge_first_steps": {
         "name": "First steps",

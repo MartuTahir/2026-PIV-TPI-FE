@@ -7,8 +7,12 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BadgesDataPort } from '../badges/badges-data.port';
-import type { BadgeCatalog, NewBadge, StudentBadges } from '../badges/badges.models';
-import type { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
+import type { BadgeCatalog, BadgeStat, NewBadge, StudentBadges } from '../badges/badges.models';
+import type {
+  BackendBadgeResponse,
+  BackendBadgeStat,
+  BackendStudentBadges,
+} from './backend-badges.dto';
 import {
   backendBadgeToBadgeCatalog,
   backendStudentBadgeToStudentBadge,
@@ -208,6 +212,23 @@ export class HttpBadgesAdapter extends BadgesDataPort {
           backendBadgeToBadgeCatalog(response.data),
         ),
         this.fail('setHidden'),
+      );
+  }
+
+  override getStats(courseCohortId: string): Observable<BadgeStat[]> {
+    return this.http
+      .get<ApiResponse<BackendBadgeStat[]>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/badges/stats`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendBadgeStat[]>) =>
+          (response.data ?? []).map(s => ({
+            badgeId: s.badgeId,
+            earned: s.earned,
+            totalStudents: s.totalStudents,
+          })),
+        ),
+        this.fail('getStats'),
       );
   }
 

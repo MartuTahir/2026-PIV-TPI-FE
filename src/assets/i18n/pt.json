@@ -3549,6 +3549,21 @@
       "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}»."
     },
+    "stats": {
+      "title": "Estatísticas das insígnias",
+      "summary": "Quantos alunos ganharam cada uma, quais ninguém ganhou ainda e qual é a mais ganha.",
+      "loading": "Carregando as estatísticas…",
+      "errorTitle": "Não foi possível carregar as estatísticas",
+      "errorDescription": "Tente novamente em alguns minutos.",
+      "noStudentsTitle": "Ainda não há alunos ativos",
+      "noStudentsDescription": "Quando houver alunos matriculados você verá quantos ganharam cada insígnia.",
+      "awarded": "Insígnias concedidas",
+      "neverEarned": "Que ninguém ganhou ainda",
+      "mostEarned": "A mais ganha",
+      "none": "Nenhuma ainda",
+      "earnedOf": "{{ earned }} de {{ total }} alunos",
+      "nobody": "Ninguém ganhou ainda"
+    },
     "system": {
       "badge_first_steps": {
         "name": "Primeiros passos",

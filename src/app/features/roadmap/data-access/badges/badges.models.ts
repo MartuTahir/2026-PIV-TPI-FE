@@ -81,6 +81,15 @@ export function isBadgeEditable(badge: Pick<BadgeCatalog, 'type' | 'criterion'>)
   return badge.type !== 'CROSS_CUTTING' || !!badge.criterion;
 }
 
+/** How many students earned a badge of the course, for the teacher's statistics. */
+export interface BadgeStat {
+  badgeId: string;
+  /** Students who earned it. */
+  earned: number;
+  /** Students with an active enrollment in the course. */
+  totalStudents: number;
+}
+
 export interface BadgeCatalog {
   badgeId: string;
   /** Internal stable key — icon key in `badge-icons.ts` (SYSTEM) or `generic-icons.ts` (TEACHER). */
