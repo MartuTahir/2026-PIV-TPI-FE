@@ -2031,8 +2031,7 @@ describe('Learning map inspector · pending relation', () => {
    */
   it('moves the pending relation to the inspector with every type', () => {
     const { page } = mount();
-    page.toggleInspector();
-    expect(page.inspectorOpen()).toBe(false);
+    expect(page.inspectorOpen()).toBe(true);
     page.onConnect({ from: 'F', to: 'E' });
 
     page.openPendingInInspector();

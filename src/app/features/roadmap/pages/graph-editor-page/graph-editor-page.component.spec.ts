@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -15,6 +15,8 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { GraphEditorPageComponent } from './graph-editor-page.component';
@@ -136,6 +138,10 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const updateRelation = vi.fn();
   const removeRelation = vi.fn();
   const sectionsSignal = signal(sections);
+  const roadmapStatus = signal<'ready' | 'missing' | 'error'>('ready');
+  const listReload = vi.fn();
+  const createRoadmap = vi.fn(() => of({}));
+  const createSection = vi.fn(() => of({ id: 'course-section-new' }));
   TestBed.configureTestingModule({
     imports: [GraphEditorPageComponent],
     providers: [
@@ -145,7 +151,9 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
       {
         provide: CourseRoadmapsService,
         useValue: {
+          create: createRoadmap,
           listResource: () => ({
+            reload: listReload,
             value: signal([
               { roadmapId: 'primary', name: 'Primary', isPrimary: true, sectionSource: 'COURSE' },
               {
@@ -171,6 +179,15 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           }),
         },
       },
+      {
+        provide: CohortContextFacade,
+        useValue: {
+          cohort: signal({ id: 'course-1' }),
+          canWrite: signal(true),
+          loadCohort: vi.fn(),
+        },
+      },
+      { provide: SectionsService, useValue: { createSection } },
       { provide: PermissionsService, useValue: { can: (): boolean => false } },
       {
         provide: ActivatedRoute,
@@ -185,14 +202,16 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
         provide: RoadmapStore,
         useValue: {
           roadmap: signal(roadmap),
-          roadmapStatus: signal('ready'),
+          roadmapStatus,
           sections: sectionsSignal,
           connections: signal(connections),
           courseCohortId: signal('course-1'),
-          roadmapId: signal(null),
+          roadmapId: signal(query['roadmap'] ?? null),
           selectedGroupId: signal(null),
           availableGroups: signal([]),
           addZone: vi.fn(),
+          addSection: vi.fn(),
+          syncSections: vi.fn(),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
           loadMaterials: vi.fn(),
@@ -273,10 +292,10 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     expect(page.isMobile()).toBe(true);
     expect(page.mobilePanel()).toBeNull();
     const host = view.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-disclosure')).toBeTruthy();
-    expect(host.querySelector('.toolbar-search')).toBeTruthy();
+    expect(host.querySelector('generic-dropdown')).toBeTruthy();
+    expect(host.querySelector('.topbar-search')).toBeTruthy();
     const actions = host.querySelectorAll('.mobile-actions button');
-    expect(actions.length).toBe(3);
+    expect(actions.length).toBe(2);
     (actions[0] as HTMLButtonElement).click();
     view.detectChanges();
     expect(page.treeVisible()).toBe(true);
@@ -946,9 +965,9 @@ describe('graph connection requests', () => {
     const { page, saveUnitRules } = mount();
     page.selectedUnitId.set('u2');
     page.startPickMode();
-    page.pickCandidate({ id: 'A', kind: 'node' });
+    page.batchCanvasPick({ id: 'A', kind: 'node' });
+    page.saveBatch();
     expect(saveUnitRules).toHaveBeenCalled();
-    expect(page.pickOwner()).toBeNull();
   });
 
   it('adds an external node as a typed leaf to a section rule', () => {
@@ -1028,5 +1047,88 @@ describe('GraphEditorPageComponent roadmap context', () => {
     await change;
     expect(navigate).not.toHaveBeenCalled();
     expect(page.drafts().size).toBeGreaterThan(0);
+  });
+});
+
+describe('GraphEditorPageComponent creation entry points', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('creates a missing course roadmap from the empty state and reloads both resources', () => {
+    const { view } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    const api = TestBed.inject(CourseRoadmapsService);
+    (store.roadmapStatus as ReturnType<typeof signal<string>>).set('missing');
+    view.detectChanges();
+    const button = Array.from((view.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      element => element.textContent?.includes('Crear mapa del curso'),
+    );
+    expect(button).toBeTruthy();
+    button?.click();
+    expect(api.create).toHaveBeenCalledWith('course-1', expect.any(String));
+    expect(store.reload).toHaveBeenCalled();
+    expect(api.listResource(() => 'course-1').reload).toHaveBeenCalled();
+  });
+
+  it('keeps the retry action for a failed roadmap load', () => {
+    const { view } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    (store.roadmapStatus as ReturnType<typeof signal<string>>).set('error');
+    view.detectChanges();
+    const retry = (view.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-error-state button',
+    );
+    expect(retry).toBeTruthy();
+    retry?.click();
+    expect(store.reload).toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([{}, { roadmap: 'secondary' }])(
+    'offers section creation to writers for %o',
+    query => {
+      const { page, view } = mount(query);
+      page.onAddNode();
+      view.detectChanges();
+      expect(
+        (view.nativeElement as HTMLElement).querySelector('app-create-type-chooser')?.textContent,
+      ).toContain('Sección');
+    },
+  );
+
+  it('routes a course-managed section through the form, Courses and roadmap sync', () => {
+    const { page, view } = mount({});
+    const sections = TestBed.inject(SectionsService);
+    const store = TestBed.inject(RoadmapStore);
+    page.onAddNode();
+    page.onCreateChosen({ kind: 'section', sectionId: '' });
+    view.detectChanges();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
+    ).toBeTruthy();
+    const value = { title: 'New section', description: 'Description', isVisible: true };
+    page.createManagedSection(value);
+    expect(sections.createSection).toHaveBeenCalledWith('course-1', value);
+    const options = vi.mocked(store.syncSections).mock.calls[0][0];
+    expect(options?.quiet).toBe(true);
+    expect(options?.includeSecondary).toBe(true);
+    expect(typeof options?.onOk).toBe('function');
+  });
+
+  it('routes an OWN roadmap section through the creation drawer and store', () => {
+    const { page, view } = mount({ roadmap: 'secondary' });
+    const store = TestBed.inject(RoadmapStore);
+    page.onAddNode();
+    page.onCreateChosen({ kind: 'section', sectionId: '' });
+    view.detectChanges();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-node-creation-wizard'),
+    ).toBeTruthy();
+    const section = { name: 'New section', xpThreshold: 0 };
+    page.saveCreatedSection({ section, position: '__end', ruleIds: [], ruleMode: 'AND' });
+    expect(store.addSection).toHaveBeenCalledWith(
+      section,
+      '__end',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 });
