@@ -871,6 +871,32 @@ describe('CommunityService', () => {
     });
   });
 
+  describe('moderate', () => {
+    it('leaves an empty reason out, so the backend records «Sin motivo»', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'REOPEN', reason: '   ', reportId: null })
+        .subscribe();
+
+      const [url, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(url).toBe('/community/posts/post-1/moderation');
+      expect(body['reason']).toBeUndefined();
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ action: 'REOPEN', reportId: null });
+    });
+
+    it('sends a written reason trimmed', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'CLOSE', reason: '  resuelta  ', reportId: null })
+        .subscribe();
+
+      const [, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(body['reason']).toBe('resuelta');
+    });
+  });
+
   describe('moderation audit resource', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 

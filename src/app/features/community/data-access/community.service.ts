@@ -43,6 +43,7 @@ import {
   TagResponse,
   VoteValue,
 } from './community.models';
+import { toModerationAuditPage } from './moderation-audit.mapper';
 // Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
 import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
@@ -168,20 +169,24 @@ export class CommunityService {
   moderationAuditPage(
     query: () => ModerationAuditQuery | undefined,
   ): HttpResourceRef<ModerationAuditPage | undefined> {
-    return this.http.resource<ModerationAuditPage>(() => {
-      const current = query();
-      if (!current) return undefined;
-      let params = new HttpParams().set('page', current.page).set('size', current.size);
-      if (current.action) params = params.set('action', current.action);
-      if (current.moderatorUserId) {
-        params = params.set('moderator_user_id', current.moderatorUserId);
-      }
-      return {
-        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
-        params,
-        context: INLINE_FAILURE.context,
-      };
-    });
+    return this.http.resource<ModerationAuditPage>(
+      () => {
+        const current = query();
+        if (!current) return undefined;
+        let params = new HttpParams().set('page', current.page).set('size', current.size);
+        if (current.action) params = params.set('action', current.action);
+        if (current.moderatorUserId) {
+          params = params.set('moderator_user_id', current.moderatorUserId);
+        }
+        if (current.search) params = params.set('search', current.search);
+        return {
+          url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+          params,
+          context: INLINE_FAILURE.context,
+        };
+      },
+      { parse: toModerationAuditPage },
+    );
   }
 
   /**
@@ -274,9 +279,11 @@ export class CommunityService {
     body: ModerationActionRequest,
   ): Observable<ModerationActionResponse> {
     const segment = TARGET_SEGMENT[targetType];
+    // An empty reason is left out: the backend records «Sin motivo» for a reversible action.
+    const reason = body.reason?.trim();
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
-      body,
+      reason ? { ...body, reason } : { ...body, reason: undefined },
       INLINE_FAILURE,
     );
   }
