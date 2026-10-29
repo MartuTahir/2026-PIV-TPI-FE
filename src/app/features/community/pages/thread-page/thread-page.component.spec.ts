@@ -850,6 +850,61 @@ describe('ThreadPageComponent', () => {
     ).toBeNull();
   });
 
+  it('renders post-attachment-upload in compact mode when thread has no active uploads', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(
+      compiled.querySelector('app-post-attachment-upload .attachment-upload-compact'),
+    ).not.toBeNull();
+    expect(compiled.querySelector('app-post-attachment-upload .attachment-upload')).toBeNull();
+  });
+
+  it('automatically initiates upload when author selects files in thread without separate upload step', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file = new File(['code'], 'Main.java');
+    component.onAttachmentFilesSelected([file]);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      file,
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+  });
+
+  it('handles multi-file upload where one file fails, adding the succeeded file and leaving the failed one in queue', async () => {
+    const fileSuccess = new File(['class A {}'], 'A.java');
+    const fileFail = new File(['class B {}'], 'B.java');
+
+    communityService.uploadAttachment
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-a',
+          postId: 'post-1',
+          filename: 'A.java',
+          fileSize: 10,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      )
+      .mockReturnValueOnce(throwError(() => new Error('Storage error')));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.onAttachmentFilesSelected([fileSuccess, fileFail]);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-a')).toBe(true);
+    expect(component.attachmentUploads()).toHaveLength(1);
+    expect(component.attachmentUploads()[0].file.name).toBe('B.java');
+    expect(component.attachmentUploads()[0].status).toBe('failed');
+  });
+
   it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
     fixture.detectChanges();
     await fixture.whenStable();

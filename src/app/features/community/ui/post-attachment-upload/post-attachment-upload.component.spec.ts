@@ -226,4 +226,46 @@ describe('PostAttachmentUploadComponent', () => {
     expect(revokeUrl).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
+
+  it('collapses into a single compact button when compact is true and items is empty', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('items', []);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.attachment-upload')).toBeNull();
+    const compactContainer = element.querySelector('.attachment-upload-compact');
+    expect(compactContainer).not.toBeNull();
+    expect(compactContainer?.querySelector('generic-button')).not.toBeNull();
+  });
+
+  it('expands the full section when compact is true but there are queue items', () => {
+    const item: AttachmentUploadItem = {
+      id: 'item-1',
+      file: new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
+      progress: 0,
+      status: 'queued',
+      errorKey: null,
+    };
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('items', [item]);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.attachment-upload')).not.toBeNull();
+    expect(element.querySelector('.attachment-upload-compact')).toBeNull();
+  });
+
+  it('labels the modal confirm button as upload when showUploadAction is enabled', () => {
+    fixture.componentRef.setInput('showUploadAction', true);
+    component.pickerOpen.set(true);
+    fixture.detectChanges();
+
+    const modalElement = fixture.nativeElement as HTMLElement;
+    expect(modalElement.textContent).toContain('Subir archivos');
+
+    fixture.componentRef.setInput('showUploadAction', false);
+    fixture.detectChanges();
+    expect(modalElement.textContent).toContain('Agregar seleccionados');
+  });
 });

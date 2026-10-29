@@ -64,6 +64,20 @@ export class PostAttachmentUploadComponent {
   /** Shows per-file retry controls in an existing thread. */
   readonly showRetryAction = input(false);
 
+  /** Collapses the section into a compact button when the queue is empty. */
+  readonly compact = input(false);
+
+  /** Explicit confirmation button label key; defaults to 'upload' when showUploadAction is true, otherwise 'addSelected'. */
+  readonly confirmLabel = input<string | null>(null);
+
+  readonly resolvedConfirmLabel = computed(
+    () =>
+      this.confirmLabel() ??
+      (this.showUploadAction()
+        ? 'community.attachments.upload'
+        : 'community.attachments.addSelected'),
+  );
+
   /** Emits the files the user confirms in the UI kit's accessible picker. */
   readonly filesSelected = output<File[]>();
 

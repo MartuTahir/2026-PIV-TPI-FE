@@ -1418,13 +1418,14 @@ export class ThreadPageComponent implements OnInit {
     });
   }
 
-  /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
+  /** Adds selected files to the thread queue after checking author, lock, and read-only rules, and immediately starts uploading them. */
   onAttachmentFilesSelected(files: File[]): void {
     this.attachments.onAttachmentFilesSelected(
       files,
       this.canUploadAttachments(),
       this.post()?.attachments.length ?? 0,
     );
+    this.onUploadAttachments();
   }
 
   /** Removes a queued file and recalculates any capacity errors for the remaining files. */

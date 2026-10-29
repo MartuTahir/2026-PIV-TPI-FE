@@ -202,6 +202,7 @@
                     [disabled]="isUploadingAttachments()"
                     [showUploadAction]="true"
                     [showRetryAction]="true"
+                    [compact]="true"
                     (filesSelected)="onAttachmentFilesSelected($event)"
                     (removeRequested)="onAttachmentUploadRemoved($event)"
                     (uploadRequested)="onUploadAttachments()"
