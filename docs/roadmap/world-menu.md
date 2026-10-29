@@ -76,3 +76,7 @@ El [índice flotante de nodos](./floating-node-menu.md) forma parte de la misma 
 La matriz y los comandos reproducibles están en [validación de la entrega](./world-menu-validation.md). No ejecutar ng build localmente; usar las pruebas unitarias y npm run verify.
 
 La comprobación del bundle servido no equivale a una auditoría visual autenticada. Durante una recompilación Angular puede devolver el bundle anterior con HTTP 200. En el entorno Docker de desarrollo se observó CSS obsoleto pese al bind mount actualizado; cuando ocurra, ejecutar ng cache clean dentro del frontend, reiniciarlo y esperar a que termine. Verificar los estilos efectivos del bundle antes de pedir una recarga.
+
+## Review maintenance
+
+Both ranking views use coursePlacement and standingOf from the ranking domain for consecutive-place percentile zones and state classification. The compact view keeps unknown source metrics absent. World3dService methods are called directly; test doubles implement the same required methods. The unused hexWorld.readSummary dictionary entry has been removed from all three locales.

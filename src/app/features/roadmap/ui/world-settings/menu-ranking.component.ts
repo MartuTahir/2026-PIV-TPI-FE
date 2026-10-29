@@ -1,4 +1,3 @@
-import type { Zone } from '../../../ranking/data-access/ranking.models';
 import { RankingOwnCharacterComponent } from '../../../ranking/ui/ranking-own-character/ranking-own-character.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -17,7 +16,7 @@ import { RANKING_PROVIDERS } from '../../../ranking/ranking.providers';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { rankingRoadmapSelection } from '../../data-access/course-roadmaps/roadmap-selection';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { isCandidatePromotion, inRiskRegularity } from '../../../ranking/domain/ranking.rules';
+import { coursePlacement, standingOf, activeCutoffs } from '../../../ranking/domain/ranking.rules';
 import { menuRankingRows } from './menu-ranking';
 
 @Component({
@@ -181,24 +180,9 @@ export class MenuRankingComponent {
           ? view.list[row.sourceIndex]
           : source.find(candidate => candidate.position === row.position);
       const total = view.totalEnrolled;
-      const decile = Math.max(1, Math.floor(total / 10));
-      const zone: Zone =
-        total < 10
-          ? 'none'
-          : row.position <= decile
-            ? 'p90'
-            : row.position >= total - decile + 1
-              ? 'p10'
-              : 'none';
+      const { zone, percentile } = coursePlacement(row.position, total);
       const normalized = raw ? { ...raw, zone } : null;
-      const state =
-        normalized && total >= 10
-          ? isCandidatePromotion(normalized)
-            ? 'promo'
-            : inRiskRegularity(normalized)
-              ? 'risk'
-              : 'regular'
-          : null;
+      const state = normalized && activeCutoffs(total) ? standingOf(normalized) : null;
       return {
         position: row.position.toString(),
         // Keep identity searchable while rendering metadata as separate compact tags.
@@ -209,7 +193,7 @@ export class MenuRankingComponent {
         xp: raw?.xpTotal ?? '—',
         score: raw?.avgScore ?? '—',
         badges: raw?.badges ?? '—',
-        percentile: total > 0 ? Math.round(((total - row.position + 1) * 100) / total) : '—',
+        percentile: total > 0 ? percentile : '—',
         state: state ? this.i18n.t('ranking.page.state.' + state) : '—',
       };
     });

@@ -19797,7 +19797,6 @@
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "readSummary": "Você leu {{ read }} de {{ available }}. Toque em um para ir até ele no mapa.",
     "noNodes": "Esta unidade ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",

@@ -83,3 +83,9 @@ La revisión estática no demuestra contraste efectivo, ausencia de desbordamien
 - [ ] Nodos: localizar, abrir detalles, seguir requisitos y cerrar sin cambiar reglas de acceso.
 
 Las capturas aportadas durante la iteración y las comprobaciones HTTP del bundle ayudan a confirmar la versión servida. No sustituyen una nueva ejecución manual autenticada de este checklist. El PR se publica como borrador para esa revisión antes de fusionar.
+
+## Follow-up review validation
+
+The review regression set passed 259 tests across six files: stage music, ranking rules, the full ranking page, compact menu panels, the map page and dictionary parity. Tests cover application-base-relative audio paths, consecutive-place zone boundaries, empty/small cohorts and required World3dService methods in map test doubles. The map suite was rerun after completing the inline mocks (111 passing tests); the other five files passed 148 tests. The sandbox temporary-file ENOENT required running the suite on the host. jsdom still reports its existing unimplemented canvas/media APIs. No ng build was run.
+
+Ogg Opus compatibility was verified against the WebKit Safari 18.4 release article linked in stage-audio.md. Older Apple decoder support remains a documented limitation; no alternate audio assets or Safari playback verification are claimed.

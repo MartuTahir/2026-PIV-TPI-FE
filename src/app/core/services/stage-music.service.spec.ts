@@ -45,6 +45,20 @@ describe('StageMusicService', () => {
     vi.unstubAllGlobals();
   });
 
+  it('resolves assets under the application base path', () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.test/campus/';
+    document.head.prepend(base);
+    try {
+      service.select('harbor');
+      expect(new URL(player.src, document.baseURI).pathname).toBe(
+        '/campus/assets/music/stages/harbor.opus',
+      );
+    } finally {
+      base.remove();
+    }
+  });
+
   it('updates a playing track when the volume changes and restores mute', async () => {
     service.select('meadow');
     await vi.advanceTimersByTimeAsync(600);
@@ -104,7 +118,7 @@ describe('StageMusicService', () => {
     'zombie',
   ])('selects the asset for %s', stage => {
     service.select(stage);
-    expect(player.src).toBe(`/assets/music/stages/${stage}.opus`);
+    expect(player.src).toBe(`assets/music/stages/${stage}.opus`);
   });
 
   it('ignores autoplay rejection after the page has stopped', async () => {
@@ -125,7 +139,7 @@ describe('StageMusicService', () => {
   it('loops the selected track at 30 percent without restarting the same stage', async () => {
     service.select('meadow');
     service.select('meadow');
-    expect(player.src).toBe('/assets/music/stages/meadow.opus');
+    expect(player.src).toBe('assets/music/stages/meadow.opus');
     expect(player.loop).toBe(true);
     await vi.advanceTimersByTimeAsync(600);
     expect(player.volume).toBe(0.3);

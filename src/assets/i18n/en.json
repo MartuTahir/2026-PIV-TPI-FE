@@ -19797,7 +19797,6 @@
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
-    "readSummary": "You read {{ read }} of {{ available }}. Tap one to go to it on the map.",
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",

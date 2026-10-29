@@ -1012,7 +1012,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly menuGroupId = computed(() => this.store.selectedGroupId());
 
   protected refreshMenuAvatar(): void {
-    void this.world3d.refreshAvatar?.();
+    void this.world3d.refreshAvatar();
   }
 
   protected openSettings(): void {
@@ -1071,7 +1071,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() =>
-      this.world3d.setControlsBlocked?.(
+      this.world3d.setControlsBlocked(
         this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
       ),
     );
@@ -1806,7 +1806,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected pickNode(nodeId: string): void {
     this.closeContents();
     this.world3d.setSelectedNode(nodeId);
-    this.world3d.focusNode?.(nodeId);
+    this.world3d.focusNode(nodeId);
     if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
   }
 

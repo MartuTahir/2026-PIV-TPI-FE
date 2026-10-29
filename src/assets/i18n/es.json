@@ -19797,7 +19797,6 @@
     "tryAgainSoon": "No pudimos cargar este contenido. Revisá tu conexión e intentá de nuevo.",
     "lockedTitle": "Esta unidad está bloqueada",
     "lockedBody": "Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.",
-    "readSummary": "Leíste {{ read }} de {{ available }}. Tocá uno para ir hasta él en el mapa.",
     "noNodes": "Esta unidad todavía no tiene nodos.",
     "completed": "¡Unidad completada!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} cofres",

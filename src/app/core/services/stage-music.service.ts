@@ -49,7 +49,7 @@ export class StageMusicService implements OnDestroy {
       this.player.loop = true;
       this.player.volume = 0;
       this.player.preload = 'none';
-      this.player.src = `/assets/music/stages/${stage}.opus`;
+      this.player.src = `assets/music/stages/${stage}.opus`;
       this.play(generation);
     };
     if (this.playing && this.level > 0) this.fade(0, start);
