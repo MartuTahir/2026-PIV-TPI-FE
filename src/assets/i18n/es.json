@@ -9760,8 +9760,7 @@
           "notification": "Notificación",
           "actions": "Acciones"
         },
-        "delete": "Eliminar alerta",
-        "deleteLabel": "Eliminar alerta de {{ indicator }} — {{ course }}"
+        "delete": "Eliminar alerta"
       },
       "units": {
         "days": "días"
