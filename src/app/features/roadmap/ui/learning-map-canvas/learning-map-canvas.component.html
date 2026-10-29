@@ -86,6 +86,7 @@
           [attr.data-accent]="unit.accent"
           [attr.data-view]="viewOf(unit)"
           [class.is-empty]="isEmptyRegion(unit)"
+          [class.is-zone]="(unit.depth ?? 0) > 0"
           [class.is-dimmed]="regionDimmed(unit)"
           [class.is-selected]="selectedUnitId() === unit.id"
           [class.is-move-target]="nodeMove()?.targetSectionId === unit.id"
@@ -100,8 +101,25 @@
           <header
             [class.is-selected]="selectedUnitId() === unit.id"
             class="region-head"
-            [style.min-height.px]="metrics.regionHeader"
+            [style.height.px]="metrics.regionHeader"
           >
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="region-toggle"
+              [attr.aria-expanded]="viewOf(unit) !== 'collapsed'"
+              [attr.aria-label]="
+                (viewOf(unit) === 'collapsed'
+                  ? 'graphEditor.canvas.expandAria'
+                  : 'graphEditor.canvas.collapseAria'
+                ) | t: { unit: unit.name }
+              "
+              (click)="toggleCollapsed(unit)"
+            >
+              <span aria-hidden="true">{{ viewOf(unit) === 'collapsed' ? '▸' : '▾' }}</span>
+            </button>
             <span class="region-icon" aria-hidden="true">{{ unit.icon }}</span>
             <h3 class="region-title">
               <button
@@ -120,17 +138,6 @@
                 {{ unit.name }}
               </button>
             </h3>
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="region-add"
-              [attr.aria-label]="'graphEditor.frame.addSection' | t: { name: unit.name }"
-              (click)="requestCreation(unit.id, undefined, $event)"
-            >
-              <span aria-hidden="true">+</span>
-            </button>
             @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
               <button
                 type="button"
@@ -154,22 +161,6 @@
                 {{ 'graphEditor.canvas.summarise' | t }}
               </button>
             }
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="handle region-handle"
-              data-handle
-              [attr.aria-label]="'graphEditor.connect.sectionPort' | t: { name: unit.name }"
-              [attr.aria-pressed]="
-                keyboardSource()?.id === unit.id && keyboardSource()?.kind === 'section'
-              "
-              (pointerdown)="startRelationDrag($event, { id: unit.id, kind: 'section' })"
-              (click)="activatePort({ id: unit.id, kind: 'section' })"
-            >
-              <span aria-hidden="true">→</span>
-            </button>
             @if (keyboardSource()) {
               <button
                 type="button"
@@ -192,19 +183,29 @@
               genericButton
               variant="quiet"
               size="sm"
-              class="region-toggle"
-              [attr.aria-expanded]="viewOf(unit) !== 'collapsed'"
-              [attr.aria-label]="
-                (viewOf(unit) === 'collapsed'
-                  ? 'graphEditor.canvas.expandAria'
-                  : 'graphEditor.canvas.collapseAria'
-                ) | t: { unit: unit.name }
-              "
-              (click)="toggleCollapsed(unit)"
+              class="region-add"
+              [attr.aria-label]="'graphEditor.frame.addSection' | t: { name: unit.name }"
+              (click)="requestCreation(unit.id, undefined, $event)"
             >
-              <span aria-hidden="true">{{ viewOf(unit) === 'collapsed' ? '▸' : '▾' }}</span>
+              <span aria-hidden="true">+</span>
             </button>
           </header>
+          <button
+            type="button"
+            genericButton
+            variant="quiet"
+            size="sm"
+            class="handle region-handle"
+            data-handle
+            [attr.aria-label]="'graphEditor.connect.sectionPort' | t: { name: unit.name }"
+            [attr.aria-pressed]="
+              keyboardSource()?.id === unit.id && keyboardSource()?.kind === 'section'
+            "
+            (pointerdown)="startRelationDrag($event, { id: unit.id, kind: 'section' })"
+            (click)="activatePort({ id: unit.id, kind: 'section' })"
+          >
+            <span aria-hidden="true"></span>
+          </button>
 
           @if (isEmptyRegion(unit) && viewOf(unit) !== 'collapsed') {
             <div class="region-empty">
@@ -300,7 +301,7 @@
                     (pointerdown)="startRelationDrag($event, { id: node.id, kind: 'node' })"
                     (click)="activatePort({ id: node.id, kind: 'node' })"
                   >
-                    <span aria-hidden="true">→</span>
+                    <span aria-hidden="true"></span>
                   </button>
                 </li>
               }

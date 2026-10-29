@@ -148,13 +148,13 @@ export const MAP_METRICS = {
   cardWidth: 208,
   /** Card height in px: room for the name line and the meta line (type, «opcional», «borrador»). */
   cardHeight: 56,
-  /** Diameter of a circular node in world px. */
-  circleDiameter: 152,
+  /** Square layout slot for a circular node and its label, in world px. */
+  circleDiameter: 136,
   /**
    * Region header band in px; relations never route through it. A collapsed region is only this
    * tall.
    */
-  regionHeader: 52,
+  regionHeader: 46,
   /**
    * Entry lane under the header, in px: relations from other regions come in here, along its
    * centre line ({@link RegionLayout.topLaneY}).
