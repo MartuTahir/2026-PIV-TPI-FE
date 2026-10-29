@@ -24,6 +24,7 @@
 }
 
 .create-page .page {
+  /* ui-review: exact clearance for the fixed action bar; the largest space token (48px) would hide content behind it */
   padding: var(--space-5) var(--space-6) 110px;
   max-width: 1280px;
   margin: 0 auto;
@@ -34,7 +35,7 @@
   display: flex;
   align-items: flex-end;
   gap: var(--space-4);
-  margin-bottom: 20px;
+  margin-bottom: var(--space-4);
 }
 
 .create-page .page-head h1 {
@@ -54,8 +55,8 @@
 .create-page .card {
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
-  border-radius: 12px;
-  padding: 20px 22px;
+  border-radius: var(--radius-card);
+  padding: var(--space-4) var(--space-5);
 }
 
 .create-page .card + .card {
@@ -64,7 +65,7 @@
 
 .create-page .grid {
   display: grid;
-  gap: 18px 20px;
+  gap: var(--space-4) var(--space-4);
 }
 
 .create-page .full {
@@ -74,7 +75,7 @@
 .create-page .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -83,7 +84,7 @@
   font-size: var(--fs-small);
   font-weight: 600;
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
 }
 
@@ -136,8 +137,8 @@
   width: 100%;
   background: var(--tpi-surface-2);
   border: 1px solid var(--tpi-border);
-  border-radius: 8px;
-  padding: 9px var(--space-3);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
   height: 40px;
 }
 
@@ -181,9 +182,9 @@
   display: inline-flex;
   background: var(--tpi-surface-2);
   border: 1px solid var(--tpi-border);
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
+  border-radius: var(--radius-control);
+  padding: var(--space-1);
+  gap: var(--space-1);
   width: 100%;
 }
 
@@ -191,8 +192,8 @@
   flex: 1;
   border: 0;
   background: none;
-  padding: 7px 10px;
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-control);
   cursor: pointer;
   color: var(--tpi-text-secondary);
   white-space: nowrap;
@@ -222,8 +223,8 @@
 .create-page .chip {
   border: 1px solid var(--tpi-border);
   background: var(--tpi-surface-2);
-  border-radius: 999px;
-  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
   cursor: pointer;
   color: var(--tpi-text-secondary);
 }
@@ -246,7 +247,7 @@
 
 .create-page .quick {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   flex-wrap: wrap;
 }
 
@@ -262,7 +263,7 @@
 .create-page .quick button + button::before {
   content: '·';
   color: var(--tpi-text-muted);
-  margin-right: 6px;
+  margin-right: var(--space-1);
 }
 
 .create-page .stepper {
@@ -280,11 +281,11 @@
 }
 
 .create-page .stepper button:first-child {
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
 .create-page .stepper button:last-child {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 
 .create-page .stepper input {
@@ -299,9 +300,9 @@
   gap: var(--space-3);
   align-items: flex-start;
   cursor: pointer;
-  padding: 10px var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--tpi-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--tpi-surface-2);
 }
 
@@ -313,11 +314,11 @@
   flex: none;
   width: 36px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--tpi-surface-3);
   border: 1px solid var(--tpi-border-strong);
   position: relative;
-  margin-top: 1px;
+  margin-top: var(--space-1);
   transition: 0.15s;
 }
 
@@ -355,9 +356,9 @@
 
 .create-page .callout {
   display: flex;
-  gap: 10px;
-  padding: 10px var(--space-3);
-  border-radius: 8px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
   background: var(--tpi-primary-soft);
   color: var(--tpi-text);
   font-size: var(--fs-small);
@@ -369,28 +370,28 @@
 
 .create-page .drop {
   border: 1px dashed var(--tpi-border-strong);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
   text-align: center;
   color: var(--tpi-text-secondary);
 }
 
 .create-page .files {
   list-style: none;
-  margin: 10px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .create-page .files li {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: center;
   padding: var(--space-2) var(--space-3);
   background: var(--tpi-surface-2);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
 }
@@ -407,8 +408,8 @@
 .create-page .btn {
   border: 1px solid var(--tpi-border-strong);
   background: var(--tpi-surface-2);
-  padding: 9px var(--space-4);
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
   cursor: pointer;
   font-weight: 600;
   white-space: nowrap;
@@ -465,15 +466,15 @@
 .create-page kbd {
   border: 1px solid var(--tpi-border-strong);
   border-bottom-width: 2px;
-  border-radius: 4px;
-  padding: 0 5px;
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-1);
   font: 11px var(--font);
   color: var(--tpi-text-secondary);
 }
 
 .create-page .flow {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   font-size: var(--fs-micro);
   color: var(--tpi-text-muted);
@@ -486,8 +487,8 @@
 
 .create-page .flow i {
   font-style: normal;
-  padding: 2px var(--space-2);
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--tpi-surface-2);
   border: 1px solid var(--tpi-border);
 }
@@ -510,7 +511,7 @@
 .create-page .sum dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 6px 14px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   font-size: var(--fs-small);
 }
@@ -543,8 +544,8 @@
 .create-page .badge {
   display: inline-block;
   font-size: var(--fs-micro);
-  padding: 1px var(--space-2);
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--tpi-surface-3);
   color: var(--tpi-text-secondary);
 }
@@ -572,11 +573,13 @@
 .create-page .page {
   flex: 1;
   min-height: 0;
+
+  /* ui-review: exact viewport-fit padding (the page must never scroll); a space token would break the fit */
   padding: var(--space-3) var(--space-5) 76px;
   max-width: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .create-page .headrow {
@@ -596,5 +599,5 @@
   min-height: 0;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--space-3);
 }
