@@ -87,9 +87,21 @@ export class ModeratorsHistoryTableComponent {
     }));
   });
 
+  private readonly sortedRows = computed(() => {
+    const list = [...this.rows()];
+    return list.sort((a, b) => {
+      if (a.status === 'active' && b.status !== 'active') return -1;
+      if (a.status !== 'active' && b.status === 'active') return 1;
+      return 0;
+    });
+  });
+
   private readonly pageItems = computed(() => {
-    const start = Math.min(this.page(), Math.max(0, Math.ceil(this.rows().length / PAGE_SIZE) - 1));
-    return this.rows().slice(start * PAGE_SIZE, (start + 1) * PAGE_SIZE);
+    const start = Math.min(
+      this.page(),
+      Math.max(0, Math.ceil(this.sortedRows().length / PAGE_SIZE) - 1),
+    );
+    return this.sortedRows().slice(start * PAGE_SIZE, (start + 1) * PAGE_SIZE);
   });
 
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
