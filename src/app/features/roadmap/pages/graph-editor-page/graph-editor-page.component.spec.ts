@@ -247,8 +247,28 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     vi.unstubAllGlobals();
   });
 
+  it('moves focus into a drawer and returns it to its trigger after Escape', async () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.stubGlobal('innerWidth', 360);
+    const { view } = mount({});
+    const host = view.nativeElement as HTMLElement;
+    const trigger = host.querySelector<HTMLButtonElement>('.mobile-actions button');
+    expect(trigger).toBeTruthy();
+    trigger?.focus();
+    trigger?.click();
+    view.detectChanges();
+    await view.whenStable();
+    const dialog = host.querySelector<HTMLElement>('generic-drawer#graph-structure [role=dialog]');
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    await view.whenStable();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('opens only one drawer and opens the inspector for a selected node', () => {
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.stubGlobal('innerWidth', 360);
     const { page, view } = mount({});
     expect(page.isMobile()).toBe(true);
     expect(page.mobilePanel()).toBeNull();
@@ -268,7 +288,8 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     expect(
       (view.nativeElement as HTMLElement).querySelector('generic-drawer#graph-panel'),
     ).toBeTruthy();
-    page.closeMobilePanel('inspector');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
     expect(page.mobilePanel()).toBeNull();
   });
 });

@@ -653,8 +653,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     const element = this.workspace()?.nativeElement;
     if (!element) return;
-    // Narrow screens stack the inspector under the map: the page scrolls normally there.
-    if (window.innerWidth <= 780) {
+    // Narrow screens use overlay panels and let the page scroll normally.
+    if (this.isMobile()) {
       this.workspaceHeight.set(null);
       return;
     }
