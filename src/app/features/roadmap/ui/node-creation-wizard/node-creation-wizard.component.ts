@@ -14,11 +14,14 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericCheckbox,
   GenericDateTimeField,
   GenericInput,
+  GenericListItem,
+  GenericRadioList,
   GenericIcon,
   GenericIconButton,
   GenericDrawer,
@@ -210,11 +213,14 @@ const NODE_NAME_MIN = 2;
     OverlayFocusDirective,
     NgTemplateOutlet,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericCheckbox,
     GenericDateTimeField,
     GenericInput,
+    GenericListItem,
+    GenericRadioList,
     GenericIcon,
     GenericIconButton,
     GenericDrawer,
@@ -271,9 +277,19 @@ const NODE_NAME_MIN = 2;
             <li
               [class.is-done]="index < activeIndex()"
               [class.is-current]="index === activeIndex()"
-              [attr.aria-current]="index === activeIndex() ? 'step' : null"
             >
-              <span>{{ step.label }}</span>
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                type="button"
+                [disabled]="index > activeIndex()"
+                [attr.aria-current]="index === activeIndex() ? 'step' : null"
+                (click)="onStepClick(index)"
+              >
+                <span class="tpi-sr-only">{{ step.label }}</span>
+                <span aria-hidden="true">{{ step.label }}</span>
+              </button>
             </li>
           }
         </ol>
@@ -301,13 +317,18 @@ const NODE_NAME_MIN = 2;
                   {{ 'nodeWizard.noSectionsBody' | t }}
                 </generic-callout>
               } @else {
-                <generic-select
-                  [label]="'nodeWizard.section' | t"
-                  [placeholder]="'nodeWizard.sectionPlaceholder' | t"
-                  [options]="sectionOptions()"
-                  [(value)]="sectionId"
-                  [error]="sectionError()"
-                />
+                <div genericRadioList class="place" [attr.aria-label]="'nodeWizard.section' | t">
+                  @for (place of places(); track place.section.id) {
+                    <generic-list-item
+                      [style.padding-left]="'calc(8px + ' + place.depth + ' * 16px)'"
+                      [title]="place.section.name"
+                      [meta]="'courseEditor.nodesBadge' | t: { n: place.nodeCount }"
+                      [clickable]="true"
+                      [selected]="sectionId() === place.section.id"
+                      (itemClick)="sectionId.set(place.section.id)"
+                    />
+                  }
+                </div>
                 <!-- Where the node goes: asked with the unit, the student walks it in this order -->
                 @if (sectionId()) {
                   @if (unitNodes().length === 0) {
@@ -1303,6 +1324,25 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly canCreateSection = computed(() => {
     const length = this.newSectionName().trim().length;
     return length >= NAME_MIN && length <= NAME_MAX;
+  });
+
+  readonly places = computed(() => {
+    const flatten = (
+      sections: readonly Section[],
+      depth: number,
+    ): { section: Section; depth: number; nodeCount: number }[] =>
+      sections.flatMap(section => [
+        {
+          section,
+          depth,
+          nodeCount: withSubsections([section]).reduce(
+            (count, item) => count + insertionNodesOf(item).length,
+            0,
+          ),
+        },
+        ...flatten(section.subsections ?? [], depth + 1),
+      ]);
+    return flatten(this.sections(), 0);
   });
 
   readonly sectionOptions = computed(() =>
