@@ -135,6 +135,10 @@ describe('PlatformAccountsPageComponent', () => {
     expect(root().querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('keeps the toast for a failed pack read, which the page does not show', () => {
+    expect(TestBed.inject(AccessAdminService).packs).toHaveBeenCalledWith(expect.any(Function));
+  });
+
   it('does not expose account creation controls without the account write permission', () => {
     expect(root().querySelector('form.invite-form')).toBeNull();
     expect(root().textContent).not.toContain('Suspender cuenta');

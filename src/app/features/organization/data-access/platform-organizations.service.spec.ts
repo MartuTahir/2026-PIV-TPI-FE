@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { PlatformOrganizationsService } from './platform-organizations.service';
 
@@ -31,6 +32,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(`${API.platformOrganizations}?page=0&size=20`);
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       items: [
         {
@@ -82,6 +84,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.platformOrganization('org-1'));
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       id: 'org-1',
       slug: 'engineering',
@@ -116,6 +119,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.platformOrganizations);
     expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       slug: 'engineering',
       name: 'Engineering',
@@ -146,6 +150,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.suspendPlatformOrganization('org-1'));
     expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({});
     request.flush(null, { status: 204, statusText: 'No Content' });
   });
@@ -155,6 +160,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.reactivatePlatformOrganization('org-1'));
     expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({});
     request.flush(null, { status: 204, statusText: 'No Content' });
   });
@@ -168,6 +174,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.platformOrganizationEmailDomains('org-1'));
     expect(request.request.method).toBe('PUT');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       allowed_email_domains: ['frc.utn.edu.ar', 'example.edu'],
     });
@@ -185,6 +192,7 @@ describe('PlatformOrganizationsService', () => {
 
     const request = http.expectOne(API.platformOrganizationBranding('org-1'));
     expect(request.request.method).toBe('PUT');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       display_name: 'Ingeniería',
       logo_url: 'https://cdn.example.com/logo.png',

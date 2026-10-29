@@ -167,7 +167,8 @@ export class AccountAccessPageComponent {
     () => this.accountId(),
   );
   protected readonly catalogue = this.service.catalogue(() => this.scope);
-  protected readonly packs = this.service.packs(() => this.scope);
+  /** A failed read shows the partial access notice: no global toast. */
+  protected readonly packs = this.service.packs(() => this.scope, { quiet: true });
   protected readonly rolePack = this.service.rolePack(
     () => this.scope,
     () => {

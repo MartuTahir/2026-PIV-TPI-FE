@@ -192,6 +192,14 @@ describe('PermissionsAdminPageComponent', () => {
     );
   });
 
+  it('reads the packs and the role baseline quietly, since the page shows their failure', () => {
+    const service = TestBed.inject(AccessAdminService);
+    expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
+    expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
+      quiet: true,
+    });
+  });
+
   it('creates a scoped pack from the create drawer', () => {
     clickByText(root(), 'generic-button', 'Crear pack');
     expect(root().querySelector('generic-drawer [role="dialog"]')).not.toBeNull();

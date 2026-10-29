@@ -1,9 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
   CreatePlatformOrganizationRequest,
@@ -14,7 +15,19 @@ import {
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
 
-/** Users API for platform organization management. */
+/**
+ * Options of a request whose failure the screen shows itself, so the global toast is skipped.
+ * A new context per request, because the interceptor writes to it.
+ */
+function quiet(): { context: HttpContext } {
+  return { context: skipErrorToast() };
+}
+
+/**
+ * Users API for platform organization management. The list, create and detail screens show every
+ * failure themselves (forbidden, not found, conflict, validation in the form), so no request
+ * toasts.
+ */
 @Injectable({ providedIn: 'root' })
 export class PlatformOrganizationsService {
   private readonly http = inject(HttpGenericService);
@@ -26,7 +39,10 @@ export class PlatformOrganizationsService {
     return this.http.resource<PlatformOrganizationPage>(() => {
       const value = query();
       if (!value) return undefined;
-      return `${API.platformOrganizations}?page=${value.page}&size=${value.size}`;
+      return {
+        url: `${API.platformOrganizations}?page=${value.page}&size=${value.size}`,
+        ...quiet(),
+      };
     });
   }
 
@@ -34,7 +50,7 @@ export class PlatformOrganizationsService {
   organization(id: () => string | undefined): HttpResourceRef<PlatformOrganization | undefined> {
     return this.http.resource<PlatformOrganization>(() => {
       const value = id();
-      return value ? API.platformOrganization(value) : undefined;
+      return value ? { url: API.platformOrganization(value), ...quiet() } : undefined;
     });
   }
 
@@ -43,17 +59,18 @@ export class PlatformOrganizationsService {
     return this.http.post<PlatformOrganization, CreatePlatformOrganizationRequest>(
       API.platformOrganizations,
       body,
+      quiet(),
     );
   }
 
   /** Suspends an organization and revokes its active sessions. */
   suspend(id: string): Observable<void> {
-    return this.http.post<void>(API.suspendPlatformOrganization(id), {});
+    return this.http.post<void>(API.suspendPlatformOrganization(id), {}, quiet());
   }
 
   /** Reactivates an organization; its users must sign in again. */
   reactivate(id: string): Observable<void> {
-    return this.http.post<void>(API.reactivatePlatformOrganization(id), {});
+    return this.http.post<void>(API.reactivatePlatformOrganization(id), {}, quiet());
   }
 
   /** Replaces the full set of email domains allowed for an organization. */
@@ -64,6 +81,7 @@ export class PlatformOrganizationsService {
     return this.http.put<void, UpdateOrganizationEmailDomainsRequest>(
       API.platformOrganizationEmailDomains(id),
       body,
+      quiet(),
     );
   }
 
@@ -72,6 +90,7 @@ export class PlatformOrganizationsService {
     return this.http.put<void, UpdatePlatformOrganizationBrandingRequest>(
       API.platformOrganizationBranding(id),
       body,
+      quiet(),
     );
   }
 }

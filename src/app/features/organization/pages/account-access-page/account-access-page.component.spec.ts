@@ -239,6 +239,13 @@ describe('AccountAccessPageComponent', () => {
     expect(caption?.classList.contains('tpi-sr-only')).toBe(true);
   });
 
+  it('reads the packs quietly, since a failure shows the partial access notice', () => {
+    const service = TestBed.inject(AccessAdminService);
+    expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
+    // The role baseline only completes the sources: its failure is not shown, so it keeps the toast.
+    expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+  });
+
   it('keeps effective access visible when catalogue and pack reads are denied', () => {
     fixture.destroy();
     TestBed.resetTestingModule();

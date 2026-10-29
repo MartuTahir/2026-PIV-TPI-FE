@@ -6,6 +6,7 @@ import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { PlatformAccountsService } from './platform-accounts.service';
 
@@ -33,6 +34,7 @@ describe('PlatformAccountsService', () => {
 
     const request = http.expectOne(`${API.platformAccounts}?page=1&size=10`);
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       items: [
         {
@@ -68,6 +70,7 @@ describe('PlatformAccountsService', () => {
 
     const request = http.expectOne(API.platformAccounts);
     expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       first_names: 'Ada',
       last_names: 'Lovelace',
@@ -87,11 +90,13 @@ describe('PlatformAccountsService', () => {
     service.suspend('account-1').subscribe();
     const suspend = http.expectOne(API.suspendPlatformAccount('account-1'));
     expect(suspend.request.method).toBe('POST');
+    expect(suspend.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     suspend.flush(null, { status: 204, statusText: 'No Content' });
 
     service.reactivate('account-1').subscribe();
     const reactivate = http.expectOne(API.reactivatePlatformAccount('account-1'));
     expect(reactivate.request.method).toBe('POST');
+    expect(reactivate.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     reactivate.flush(null, { status: 204, statusText: 'No Content' });
   });
 });
