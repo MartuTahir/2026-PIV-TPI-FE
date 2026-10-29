@@ -1,3 +1,5 @@
+import { UNNAMED_PARTICIPANT_LABEL } from '../../courses/data-access/cohort-groups.models';
+
 const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const STUDENT_PREFIX = /^estudiante(?:\s+[0-9a-f]{4,})?$/i;
 
@@ -7,6 +9,7 @@ export function isPlaceholderPersonName(value: string | null | undefined): boole
   if (!name) return true;
   if (UUID_TEXT.test(name)) return true;
   if (STUDENT_PREFIX.test(name)) return true;
+  if (name === UNNAMED_PARTICIPANT_LABEL) return true;
   return /^(participante|un usuario|desconocido)$/i.test(name);
 }
 

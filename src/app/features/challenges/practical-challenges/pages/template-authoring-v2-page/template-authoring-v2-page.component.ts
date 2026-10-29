@@ -69,7 +69,10 @@ import {
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
-import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
+import {
+  BaselineReconciliation,
+  reconcileBaseline,
+} from '../../data-access/authoring-baseline-reconcile';
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
 import {
   AuthoringWorktreeComponent,
@@ -83,6 +86,8 @@ import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
   ChallengeProvisioningStatus,
+  TEMPLATE_REPOSITORY_CONFLICT_CODE,
+  TEMPLATE_REPOSITORY_CONFLICT_PROBLEM,
   TemplateBaselineRead,
   TemplateSource,
 } from '../../data-access/challenge-authoring.models';
@@ -181,6 +186,13 @@ import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
+
+/** One confirmed save: its frozen commit message and the challenge/token it was started for. */
+interface SaveRequest {
+  readonly commitMessage: string;
+  readonly challengeId: string;
+  readonly token: number;
+}
 
 const STATEMENT_FILE_NAME = 'consigna.md';
 const PREVIEW_DEBOUNCE_MS = 400;
@@ -3413,15 +3425,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
   private applyRepositoryBaseline(read: TemplateBaselineRead): void {
-    const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
-    const paths = new Set(result.files.map(file => file.path));
-    this.baseline.set(read.files.map(file => ({ ...file })));
-    // The refs are adopted with the files they were read with, which are now incorporated.
-    this.service.adoptBaselineRefs(read.refs);
-    this.draftFiles.set(result.files);
-    this.openPaths.update(open => open.filter(path => paths.has(path)));
-    const selected = this.selectedPath();
-    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    const result = this.incorporateBaseline(read);
     this.conflictPaths.set(result.conflictingPaths);
     this.baselineNotice.set(result.baselineChanged && result.conflictingPaths.length === 0);
     this.seededSource.set('REPOSITORY');
@@ -4604,11 +4608,62 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   private saveWithMessage(commitMessage: string, onSettled?: (saved: boolean) => void): void {
     if (!this.canSave()) return;
-    const submittedId = this.challengeId();
-    const token = ++this.saveToken;
+    const request: SaveRequest = {
+      commitMessage,
+      challengeId: this.challengeId(),
+      token: ++this.saveToken,
+    };
     this.saving.set(true);
     this.saveError.set('');
     this.gitAuthoringError.set(false);
+    if (!this.service.holdsRepositoryRefs()) {
+      // The repository is ready but the editor never read its refs (a snapshot baseline whose
+      // verification failed, or a read without ref headers): a save with them is always
+      // rejected, so read the current template first.
+      this.saveOnCurrentBaseline(request, onSettled);
+      return;
+    }
+    this.sendTemplateSync(request, onSettled);
+  }
+
+  /**
+   * Reads the current template, incorporates it and only then saves. When the read changes the
+   * baseline the professor reviews the merged copy (or its conflicts) before saving again.
+   */
+  private saveOnCurrentBaseline(request: SaveRequest, onSettled?: (saved: boolean) => void): void {
+    const id = this.challengeId();
+    this.service
+      .readTemplateBaseline(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          if (id !== this.challengeId()) return this.settleSave(false, onSettled);
+          const result = this.incorporateBaseline(read);
+          if (!this.service.holdsRepositoryRefs()) {
+            this.failSave('practicalAuthoringV2.saveRefsUnavailable', onSettled);
+          } else if (result.baselineChanged) {
+            this.saveMessage.set(this.i18n.t(this.baselineChangedKey(result)));
+            this.settleSave(false, onSettled);
+          } else {
+            this.sendTemplateSync(request, onSettled);
+          }
+        },
+        error: () => {
+          this.verifyFailed.set(true);
+          this.failSave('practicalAuthoringV2.saveError', onSettled);
+        },
+      });
+  }
+
+  /**
+   * Sends the working copy with the adopted refs.
+   * @param retryStaleRefs whether a stale-refs rejection over an unchanged template is sent again
+   */
+  private sendTemplateSync(
+    request: SaveRequest,
+    onSettled?: (saved: boolean) => void,
+    retryStaleRefs = true,
+  ): void {
     if (this.isBugFixing())
       this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
@@ -4619,13 +4674,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       .syncTemplate(
         savedFiles.map(file => ({ path: file.path, content: file.content })),
         deletedPaths,
-        commitMessage,
+        request.commitMessage,
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
-          if (submittedId !== this.challengeId()) {
-            if (this.saveToken === token) this.saving.set(false);
+          if (request.challengeId !== this.challengeId()) {
+            if (this.saveToken === request.token) this.saving.set(false);
             return;
           }
           this.baseline.set(savedFiles);
@@ -4633,30 +4688,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.baselineNotice.set(false);
           this.clearDraft();
           this.refreshBaselineAfterSave(this.challengeId());
-          // The resource is shared by every page instance: keep it fresh so a later visit does not
-          // seed from the pre-save files. The editor refs come from the read above, never from it.
-          this.filesResource.reload();
-          this.service.contentStatus.reload();
-          // The published revision only advances with the save: read it before offering
-          // the copilot a base revision, instead of keeping the pre-save value.
-          this.copilotMetadataRefreshing.set(true);
-          this.service.challenge.reload();
-          // Each save of a bug-fixing template runs its tests against the original code again.
-          if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
-          this.service.bugFixBaseline.reload();
-          // Each save of a refactoring template validates the starter again and freezes its metrics.
-          if (this.isRefactoring()) {
-            this.awaitNewRefactoringBaseline(result.commitSha);
-            this.service.clearRefactoringPreview();
-          }
-          this.service.refactoringBaseline.reload();
-          this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
-          this.saving.set(false);
-          onSettled?.(true);
+          this.completeSave(result.commitSha, onSettled);
         },
         error: (failure: unknown) => {
-          if (submittedId !== this.challengeId()) {
-            if (this.saveToken === token) this.saving.set(false);
+          if (request.challengeId !== this.challengeId()) {
+            if (this.saveToken === request.token) this.saving.set(false);
             return;
           }
           if (this.isProvisioningRefusal(failure)) {
@@ -4670,24 +4706,150 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             onSettled?.(false);
             return;
           }
-          this.gitAuthoringError.set(this.isGitAuthoringFailure(failure));
-          const problem = this.isGitAuthoringFailure(failure)
+          if (this.isRepositoryConflict(failure)) {
+            // Someone (or an earlier save whose answer was lost) moved the template: catch up.
+            this.recoverFailedSave(
+              request,
+              'practicalAuthoringV2.saveConflict',
+              onSettled,
+              retryStaleRefs,
+            );
+            return;
+          }
+          if (this.mayHaveCommitted(failure)) {
+            // The gateway gave up but the backend may still have committed: the refs the editor
+            // holds would then be stale, so read the template again before anything else.
+            this.recoverFailedSave(request, 'practicalAuthoringV2.saveError', onSettled);
+            return;
+          }
+          const gitFailure = this.isGitAuthoringFailure(failure);
+          this.gitAuthoringError.set(gitFailure);
+          const problem = gitFailure
             ? null
             : this.isRefactoring()
               ? (refactoringSaveRequestProblem(failure) ?? bugFixSaveRequestProblem(failure))
               : bugFixSaveRequestProblem(failure);
-          const error = this.i18n.t(
+          this.failSave(
             problem ??
-              (this.isGitAuthoringFailure(failure)
+              (gitFailure
                 ? 'challengeForm.errors.gitNotConfigured'
                 : 'practicalAuthoringV2.saveError'),
+            onSettled,
           );
-          this.saveMessage.set(error);
-          this.saveError.set(error);
-          this.saving.set(false);
-          onSettled?.(false);
         },
       });
+  }
+
+  /** Refreshes what a landed save affects and reports it. */
+  private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
+    // The resource is shared by every page instance: keep it fresh so a later visit does not
+    // seed from the pre-save files. The editor refs come from the baseline read, never from it.
+    this.filesResource.reload();
+    this.service.contentStatus.reload();
+    // The published revision only advances with the save; refresh it before offering the copilot
+    // a base revision for its next suggestion.
+    this.copilotMetadataRefreshing.set(true);
+    this.service.challenge.reload();
+    // Each save of a bug-fixing template runs its tests against the original code again.
+    if (this.isBugFixing()) this.awaitNewBaseline(commitSha);
+    this.service.bugFixBaseline.reload();
+    // Each save of a refactoring template validates the starter again and freezes its metrics.
+    if (this.isRefactoring()) {
+      this.awaitNewRefactoringBaseline(commitSha);
+      this.service.clearRefactoringPreview();
+    }
+    this.service.refactoringBaseline.reload();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+    this.settleSave(true, onSettled);
+  }
+
+  /**
+   * Re-reads the template after a save that was rejected as stale or whose answer was lost, and
+   * re-bases the working copy on it without discarding any edit. When the repository already
+   * holds the whole working copy the save did land; otherwise the professor reviews the merged
+   * copy (paths changed on both sides go to the conflict panel) and saves again.
+   * @param request the captured save being recovered
+   * @param failureKey message shown when the working copy is still unsaved
+   * @param resend whether to send the save again, once, when only the refs were stale
+   */
+  private recoverFailedSave(
+    request: SaveRequest,
+    failureKey: string,
+    onSettled?: (saved: boolean) => void,
+    resend = false,
+  ): void {
+    const id = this.challengeId();
+    this.service
+      .readTemplateBaseline(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          if (id !== this.challengeId()) return this.settleSave(false, onSettled);
+          const result = this.incorporateBaseline(read);
+          if (!this.isDirty()) {
+            this.clearDraft();
+            this.completeSave(undefined, onSettled);
+            return;
+          }
+          if (resend && !result.baselineChanged && this.service.holdsRepositoryRefs()) {
+            // Same content, current refs: the rejection was only about the refs the editor held.
+            this.sendTemplateSync(request, onSettled, false);
+            return;
+          }
+          this.persistDraft();
+          this.failSave(
+            result.conflictingPaths.length ? 'practicalAuthoringV2.saveConflict' : failureKey,
+            onSettled,
+          );
+        },
+        error: () => {
+          this.verifyFailed.set(true);
+          this.failSave(failureKey, onSettled);
+        },
+      });
+  }
+
+  /**
+   * Installs a template read as the editor baseline together with its refs, re-basing the
+   * working copy on it. Paths changed on both sides keep the local version and are listed for
+   * review.
+   * @param read template files and the refs they were served at
+   * @returns the reconciliation applied
+   */
+  private incorporateBaseline(read: TemplateBaselineRead): BaselineReconciliation {
+    const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
+    const paths = new Set(result.files.map(file => file.path));
+    this.baseline.set(read.files.map(file => ({ ...file })));
+    // The refs are adopted with the files they were read with, which are now incorporated.
+    this.service.adoptBaselineRefs(read.refs);
+    this.draftFiles.set(result.files);
+    this.openPaths.update(open => open.filter(path => paths.has(path)));
+    const selected = this.selectedPath();
+    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.verifyFailed.set(false);
+    if (result.baselineChanged) {
+      this.conflictPaths.set(result.conflictingPaths);
+      this.baselineNotice.set(result.conflictingPaths.length === 0);
+    }
+    return result;
+  }
+
+  private baselineChangedKey(result: BaselineReconciliation): string {
+    return result.conflictingPaths.length
+      ? 'practicalAuthoringV2.saveConflict'
+      : 'challengeProvisioning.baselineUpdated';
+  }
+
+  private failSave(key: string, onSettled?: (saved: boolean) => void): void {
+    const error = this.i18n.t(key);
+    this.saveMessage.set(error);
+    this.saveError.set(error);
+    this.settleSave(false, onSettled);
+  }
+
+  private settleSave(saved: boolean, onSettled?: (saved: boolean) => void): void {
+    this.saving.set(false);
+    onSettled?.(saved);
   }
 
   /** Whether the failure is the stable Git-authoring refusal the professor can fix from the profile. */
@@ -4713,18 +4875,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       .subscribe({
         next: read => {
           if (id !== this.challengeId()) return;
-          const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
-          const paths = new Set(result.files.map(file => file.path));
-          this.baseline.set(read.files.map(file => ({ ...file })));
-          this.service.adoptBaselineRefs(read.refs);
-          this.draftFiles.set(result.files);
-          this.openPaths.update(open => open.filter(path => paths.has(path)));
-          const selected = this.selectedPath();
-          if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
-          this.verifyFailed.set(false);
+          const result = this.incorporateBaseline(read);
           if (result.baselineChanged) {
-            this.conflictPaths.set(result.conflictingPaths);
-            this.baselineNotice.set(result.conflictingPaths.length === 0);
             this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
             this.persistDraft();
           }
@@ -4825,6 +4977,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       error instanceof ChallengeAuthoringWriteError &&
       error.status === 409 &&
       !!error.type?.endsWith(CHALLENGE_PROVISIONING_PROBLEM)
+    );
+  }
+  private isRepositoryConflict(error: unknown): boolean {
+    return (
+      error instanceof ChallengeAuthoringWriteError &&
+      error.status === 409 &&
+      (error.code === TEMPLATE_REPOSITORY_CONFLICT_CODE ||
+        !!error.type?.endsWith(TEMPLATE_REPOSITORY_CONFLICT_PROBLEM))
+    );
+  }
+  /** A gateway timeout or a lost connection says nothing about whether the commit landed. */
+  private mayHaveCommitted(error: unknown): boolean {
+    return (
+      error instanceof ChallengeAuthoringWriteError && (error.status === 0 || error.status >= 500)
     );
   }
   private retryAfterSeconds(header: string | undefined): number | undefined {

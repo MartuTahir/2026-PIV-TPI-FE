@@ -536,6 +536,18 @@ export class ChallengeAuthoringService {
   }
 
   /**
+   * Whether the editor baseline was read from the repository: its `main` ref carries a commit.
+   * A baseline read from the template snapshot (or none adopted yet) has no `main` commit, and a
+   * save with it is always rejected once the repository exists.
+   * @returns true when the adopted refs name the observed `main` commit
+   */
+  holdsRepositoryRefs(): boolean {
+    return !!this.baselineRefs?.some(
+      expectation => expectation.ref === MAIN_REF && expectation.sha,
+    );
+  }
+
+  /**
    * Edits the statement of the selected challenge. The backend re-derives the
    * `consigna.md` file on the challenge template.
    * @param statement new statement written by the professor

@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -31,9 +32,10 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 export class ForgotPasswordPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
   private readonly stage = inject(AuthStageController, { optional: true });
 
   readonly form = this.formBuilder.nonNullable.group({
@@ -74,7 +76,7 @@ export class ForgotPasswordPageComponent {
   }
 
   protected backToLogin(event: MouseEvent): void {
-    this.stage?.turnLink(event, () => void this.router.navigateByUrl('/login'));
+    this.stage?.turnLink(event, () => void this.router.navigateByUrl(this.loginUrl));
   }
 
   protected sendSecondary(): void {
