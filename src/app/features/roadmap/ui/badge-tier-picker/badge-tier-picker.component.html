@@ -3,8 +3,10 @@
   <div class="tier-options">
     <button
       type="button"
+      genericButton
+      size="sm"
       class="tier-chip"
-      [class.tier-chip-selected]="tier() === null"
+      [variant]="tier() === null ? 'secondary' : 'ghost'"
       [attr.aria-pressed]="tier() === null"
       (click)="tierChange.emit(null)"
     >
@@ -14,8 +16,10 @@
     @for (metal of tiers; track metal) {
       <button
         type="button"
+        genericButton
+        size="sm"
         class="tier-chip"
-        [class.tier-chip-selected]="tier() === metal"
+        [variant]="tier() === metal ? 'secondary' : 'ghost'"
         [attr.aria-pressed]="tier() === metal"
         (click)="tierChange.emit(metal)"
       >

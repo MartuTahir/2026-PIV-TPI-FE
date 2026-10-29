@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { BADGE_ICON_TIERS, type BadgeIconTier } from '../../data-access/badges/badges.models';
 import { TIER_COLORS } from '../badge-icons/badge-icon-tier';
 
 /**
- * Color of the badge: the original one of the icon or one of the metals. Each option shows its
- * color and its name, so it reads without having to guess what a bare circle means.
+ * Color of the badge: the original one of the icon or one of the metals. Each option is a kit
+ * button that shows its color and its name, so it reads without guessing what a bare circle means.
  */
 @Component({
   selector: 'app-badge-tier-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './badge-tier-picker.component.html',
   styleUrl: './badge-tier-picker.component.css',
 })

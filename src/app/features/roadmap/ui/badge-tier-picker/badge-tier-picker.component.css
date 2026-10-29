@@ -22,34 +22,11 @@
   gap: var(--space-2);
 }
 
-/* A chip with the color and its name; the chosen one is outlined so it does not rely on color. */
+/* The chip is a kit button; only the dot beside its name is ours. */
 .tier-chip {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
-  padding: var(--space-1) var(--space-3);
-  color: var(--tpi-text);
-  font: inherit;
-  font-size: var(--fs-micro);
-  cursor: pointer;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: 999px;
-}
-
-.tier-chip:hover {
-  border-color: var(--tpi-text-secondary);
-}
-
-.tier-chip:focus-visible {
-  outline: 3px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.tier-chip-selected {
-  font-weight: 700;
-  border-color: var(--tpi-text);
-  box-shadow: 0 0 0 1px var(--tpi-text);
 }
 
 .tier-dot {
