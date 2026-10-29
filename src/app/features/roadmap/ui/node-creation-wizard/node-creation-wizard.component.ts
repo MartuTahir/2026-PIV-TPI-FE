@@ -252,6 +252,7 @@ const NODE_NAME_MIN = 2;
       <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
         [steps]="steps()"
+        [orientation]="presentation() === 'inline' ? 'vertical' : 'horizontal'"
         [currentIndex]="activeIndex()"
         (stepClick)="onStepClick($event.index)"
       />

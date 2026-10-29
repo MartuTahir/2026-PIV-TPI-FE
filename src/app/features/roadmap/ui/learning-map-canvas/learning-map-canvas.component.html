@@ -100,7 +100,7 @@
           <header
             [class.is-selected]="selectedUnitId() === unit.id"
             class="region-head"
-            [style.height.px]="metrics.regionHeader"
+            [style.min-height.px]="metrics.regionHeader"
           >
             <span class="region-icon" aria-hidden="true">{{ unit.icon }}</span>
             <h3 class="region-title">
@@ -110,6 +110,7 @@
                 variant="quiet"
                 size="sm"
                 class="region-name"
+                [attr.title]="unit.name"
                 [attr.data-section]="unit.id"
                 [attr.data-drop]="keyboardDropState({ id: unit.id, kind: 'section' })"
                 [id]="'lm-region-' + unit.id"
