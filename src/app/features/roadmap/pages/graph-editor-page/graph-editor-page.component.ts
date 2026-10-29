@@ -1480,6 +1480,34 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  readonly selectedActivityIndex = computed(() => {
+    const node = this.owner();
+    if (!node) return -1;
+    const section = this.allSections().find(item => item.id === node.unitId);
+    return section?.activities.findIndex(item => item.id === node.id) ?? -1;
+  });
+  readonly canMoveSelectedUp = computed(() => this.selectedActivityIndex() > 0);
+  readonly canMoveSelectedDown = computed(() => {
+    const node = this.owner();
+    if (!node) return false;
+    const section = this.allSections().find(item => item.id === node.unitId);
+    const index = this.selectedActivityIndex();
+    return index >= 0 && index < (section?.activities.length ?? 0) - 1;
+  });
+
+  moveSelectedActivity(offset: number): void {
+    const node = this.owner();
+    if (!node || (offset < 0 ? !this.canMoveSelectedUp() : !this.canMoveSelectedDown())) return;
+    this.reorderNode({ nodeId: node.id, targetIndex: this.selectedActivityIndex() + offset });
+  }
+
+  connectSelectedActivity(): void {
+    const node = this.owner();
+    if (!node) return;
+    this.setMode('connect');
+    this.graphCanvas()?.beginConnection({ id: node.id, kind: 'node' });
+  }
+
   reorderNode(request: { nodeId: string; targetIndex: number }): void {
     if (this.moveSectionBusy()) return;
     const node = this.nodesById().get(request.nodeId);

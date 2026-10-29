@@ -9,6 +9,10 @@
       }
       {{ unitName() }}
     </p>
+    <generic-button variant="secondary" size="sm" (click)="connectRequested.emit()">
+      {{ 'graphEditor.mobile.connect' | t }}
+    </generic-button>
+
     <p
       class="unlock-state"
       [class.is-locked]="unlockState().locked"
@@ -78,6 +82,24 @@
               ⓘ
             </button>
           </generic-tooltip>
+        </div>
+        <div class="order-actions">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canMoveUp() || moveSectionBusy()"
+            (click)="moveUp.emit()"
+          >
+            {{ 'graphEditor.mobile.moveUp' | t }}
+          </generic-button>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canMoveDown() || moveSectionBusy()"
+            (click)="moveDown.emit()"
+          >
+            {{ 'graphEditor.mobile.moveDown' | t }}
+          </generic-button>
         </div>
         <generic-select
           class="move-section"

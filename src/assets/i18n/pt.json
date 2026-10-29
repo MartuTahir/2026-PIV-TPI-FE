@@ -31148,6 +31148,11 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "mobile": {
+      "connect": "Conectar",
+      "moveUp": "Subir",
+      "moveDown": "Descer"
+    },
     "context": {
       "roadmap": "Roteiro",
       "commission": "Comissão",

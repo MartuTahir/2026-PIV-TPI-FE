@@ -191,6 +191,11 @@ export class NodeInspectorComponent {
   readonly dataSaving = input(false);
   /** Failure of the last «Datos» save; empty when none. */
   readonly dataError = input('');
+  readonly canMoveUp = input(false);
+  readonly canMoveDown = input(false);
+  readonly moveUp = output<void>();
+  readonly moveDown = output<void>();
+  readonly connectRequested = output<void>();
   readonly moveSectionOptions = input<GenericSelectOption[]>([]);
   readonly moveSectionValue = input('');
   readonly moveSectionBusy = input(false);

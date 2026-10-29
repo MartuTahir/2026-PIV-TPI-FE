@@ -31974,6 +31974,11 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "mobile": {
+      "connect": "Connect",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
+    },
     "context": {
       "roadmap": "Roadmap",
       "commission": "Commission",

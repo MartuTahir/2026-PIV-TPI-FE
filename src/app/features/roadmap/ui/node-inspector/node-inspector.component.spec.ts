@@ -120,6 +120,9 @@ function mount(inputs: Record<string, unknown> = {}): Mounted {
       events.push([name, value]);
     };
   view.tabChange.subscribe(record('tab'));
+  view.moveUp.subscribe(record('moveUp'));
+  view.moveDown.subscribe(record('moveDown'));
+  view.connectRequested.subscribe(record('connect'));
   view.dataNameChange.subscribe(record('name'));
   view.dataMandatoryChange.subscribe(record('mandatory'));
   view.unlockChoiceChange.subscribe(record('unlock'));
@@ -332,6 +335,22 @@ describe('NodeInspectorComponent · «Datos»', () => {
    * When the teacher types a name and unticks the checkbox
    * Then the name shows with its limit and error, and both changes are emitted
    */
+  it('offers visible connect and reorder actions and disables unavailable moves', () => {
+    const { fixture, host, events } = mount({ tab: 'data', canMoveUp: false, canMoveDown: true });
+    expect(buttonByText(host, 'Subir').disabled).toBe(true);
+    buttonByText(host, 'Bajar').click();
+    buttonByText(host, 'Conectar').click();
+    expect(events).toEqual([
+      ['moveDown', undefined],
+      ['connect', undefined],
+    ]);
+    fixture.componentRef.setInput('canMoveUp', true);
+    fixture.componentRef.setInput('moveSectionBusy', true);
+    fixture.detectChanges();
+    expect(buttonByText(host, 'Subir').disabled).toBe(true);
+    expect(buttonByText(host, 'Bajar').disabled).toBe(true);
+  });
+
   it('renders the name and the mandatory choice and reports both changes', () => {
     const { host, events } = mount({
       tab: 'data',
