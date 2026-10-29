@@ -92,21 +92,19 @@ describe('attendance scan · anonymous student journey', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Confirmar asistencia');
   });
 
-  it('sends a legacy organization-less QR to the default organization login', async () => {
+  it('shows the existing error state when a legacy QR has no organization context', async () => {
     window.history.replaceState(null, '', '/attendance/scan#c=class-1&t=abc');
     await harness.navigateByUrl('/attendance/scan');
 
-    await clickLogin();
-
-    expect(TestBed.inject(Router).url).toBe(
-      '/o/tup/login?returnUrl=%2Fo%2Ftup%2Fattendance%2Fscan',
-    );
+    expect(harness.routeNativeElement!.textContent).toContain('No pudimos registrar tu asistencia');
+    expect(harness.routeNativeElement!.textContent).not.toContain('Iniciar sesión');
+    expect(claim).not.toHaveBeenCalled();
   });
 
-  it('sends the root /login of an old link to the default organization login', async () => {
+  it('sends an unscoped root /login to the platform login', async () => {
     await harness.navigateByUrl('/login');
 
-    expect(TestBed.inject(Router).url).toBe('/o/tup/login');
+    expect(TestBed.inject(Router).url).toBe('/platform/login');
   });
 
   it('keeps an explicit platform return on the platform login', async () => {

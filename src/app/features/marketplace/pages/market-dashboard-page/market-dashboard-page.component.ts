@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   GenericButton,
@@ -22,6 +31,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   selector: 'app-market-dashboard-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    NgTemplateOutlet,
     TPipe,
     GenericButton,
     GenericButtonStyle,
@@ -40,7 +50,9 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-      />
+      >
+        <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
+      </app-market-header>
       @if (showInventory()) {
         <section
           class="resources"
@@ -102,14 +114,14 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           icon="clock"
           [heading]="'marketplace.dashboard.teasers.auction' | t"
           [description]="'marketplace.dashboard.auctionDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'auctions']"
+          [link]="marketLink(courseId(), 'auctions')"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
         />
         <app-market-section-card
           icon="users"
           [heading]="'marketplace.dashboard.teasers.community' | t"
           [description]="'marketplace.dashboard.communityDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'goals']"
+          [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
         />
         <app-market-section-card
@@ -124,6 +136,8 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly catalog = viewChild(CatalogPageComponent);
+  readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);
 
