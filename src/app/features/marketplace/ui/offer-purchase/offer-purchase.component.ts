@@ -49,6 +49,7 @@ const SELF_ACTIVATING =
       </button>
       <app-purchase-button
         [label]="label()"
+        [showCoin]="price() !== null"
         [processing]="processing()"
         [disabled]="disabled()"
         keyShortcut="Enter"
