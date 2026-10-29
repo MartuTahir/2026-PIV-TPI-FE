@@ -31148,6 +31148,11 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "context": {
+      "roadmap": "Roteiro",
+      "commission": "Comissão",
+      "allCommissions": "Todas as comissões"
+    },
     "nodeShape": {
       "label": "Forma do nó",
       "card": "Cartão",

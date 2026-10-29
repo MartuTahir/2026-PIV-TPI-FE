@@ -11,6 +11,37 @@
       (retry)="store.reload()"
     />
   } @else {
+    <div class="map-context">
+      @if (commissionOptions().length > 1) {
+        <generic-select
+          class="context-select"
+          variant="native"
+          [label]="'graphEditor.context.commission' | t"
+          [options]="commissionOptions()"
+          [value]="selectedGroupId()"
+          (valueChange)="onCommissionChange($event)"
+        />
+      }
+      @if (roadmapOptions().length > 1) {
+        <generic-select
+          class="context-select roadmap-select"
+          variant="native"
+          [label]="'graphEditor.context.roadmap' | t"
+          [options]="roadmapOptions()"
+          [value]="activeRoadmapId()"
+          (valueChange)="onRoadmapChange($event)"
+        />
+      }
+      <p aria-live="polite" aria-atomic="true">
+        {{ 'graphEditor.context.roadmap' | t }}: {{ activeRoadmapName() }} ·
+        {{ 'graphEditor.context.commission' | t }}: {{ commissionLabel() }}
+      </p>
+    </div>
+    @if (hasNoVisibleRoadmaps()) {
+      <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
+        <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+      </generic-callout>
+    }
     <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
       <generic-input
         class="toolbar-search"
@@ -63,6 +94,7 @@
     }
 
     <div
+      [hidden]="hasNoVisibleRoadmaps()"
       #workspace
       class="workspace"
       [class.is-collapsed]="!inspectorOpen()"

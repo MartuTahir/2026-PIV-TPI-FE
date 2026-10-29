@@ -74,6 +74,7 @@ export const ROADMAP_ROUTES: Routes = [
             path: 'map',
             title: () => inject(I18nPort).t('graphEditor.title'),
             canDeactivate: [unsavedChangesGuard],
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
             loadComponent: () =>
               import('./pages/graph-editor-page/graph-editor-page.component').then(
                 m => m.GraphEditorPageComponent,

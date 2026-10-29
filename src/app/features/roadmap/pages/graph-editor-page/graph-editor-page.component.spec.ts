@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +14,8 @@ import type {
   RoadmapRelation,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { GraphEditorPageComponent } from './graph-editor-page.component';
 
@@ -140,6 +142,35 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
       provideRouter([]),
       provideHttpClient(),
       provideSpanishI18n(),
+      {
+        provide: CourseRoadmapsService,
+        useValue: {
+          listResource: () => ({
+            value: signal([
+              { roadmapId: 'primary', name: 'Primary', isPrimary: true, sectionSource: 'COURSE' },
+              {
+                roadmapId: 'secondary',
+                name: 'Secondary',
+                isPrimary: false,
+                sectionSource: 'OWN',
+                visibleToAll: false,
+                groupIds: ['group-1'],
+              },
+            ]),
+            error: signal(null),
+            isLoading: signal(false),
+          }),
+        },
+      },
+      {
+        provide: CohortGroupsService,
+        useValue: {
+          listGroups: () => ({
+            value: signal([{ id: 'group-1', name: 'Group 1' }]),
+            error: signal(null),
+          }),
+        },
+      },
       { provide: PermissionsService, useValue: { can: (): boolean => false } },
       {
         provide: ActivatedRoute,
@@ -159,6 +190,8 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           connections: signal(connections),
           courseCohortId: signal('course-1'),
           roadmapId: signal(null),
+          selectedGroupId: signal(null),
+          availableGroups: signal([]),
           addZone: vi.fn(),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
@@ -892,5 +925,55 @@ describe('graph connection requests', () => {
       targetKind: 'section',
     });
     expect(saveUnitRules).not.toHaveBeenCalled();
+  });
+});
+
+describe('GraphEditorPageComponent roadmap context', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('navigates to the selected secondary roadmap', async () => {
+    const { page } = mount({});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onRoadmapChange('secondary');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: null,
+      roadmap: 'secondary',
+      node: null,
+    });
+    expect(navigate.mock.calls[0][1]?.queryParamsHandling).toBe('merge');
+  });
+
+  it('removes the roadmap parameter for the primary roadmap', async () => {
+    const { page } = mount({ roadmap: 'secondary' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onRoadmapChange('primary');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: null,
+      roadmap: null,
+      node: null,
+    });
+  });
+
+  it('chooses a visible roadmap when the commission changes', async () => {
+    const { page } = mount({ roadmap: 'secondary' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onCommissionChange('other-group');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: 'other-group',
+      roadmap: null,
+      node: null,
+    });
+  });
+
+  it('asks before changing roadmaps with unsaved drafts', async () => {
+    const { page } = mount();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.setOp(1, 'AND');
+    const change = page.onRoadmapChange('secondary');
+    expect(page.confirmLeave()).toBe(true);
+    page.resolveLeave(false);
+    await change;
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.drafts().size).toBeGreaterThan(0);
   });
 });

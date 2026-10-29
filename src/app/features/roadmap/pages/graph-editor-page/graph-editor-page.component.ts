@@ -37,6 +37,7 @@ import {
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import type {
   CourseContent,
@@ -49,6 +50,7 @@ import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import {
@@ -339,6 +341,122 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   );
 
   private readonly roadmaps = inject(CourseRoadmapsService).listResource(this.courseCohortId);
+  private readonly groupsResource = inject(CohortGroupsService).listGroups(
+    () => this.courseCohortId() || undefined,
+  );
+  private readonly routeContext = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  readonly selectedGroupId = computed(() => this.routeContext().get('group') ?? '');
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('graphEditor.context.allCommissions') },
+    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
+      value: group.id,
+      label: group.name,
+    })),
+  ]);
+  readonly visibleRoadmaps = computed(() =>
+    roadmapsVisibleToGroup(
+      this.roadmaps.error() ? [] : (this.roadmaps.value() ?? []),
+      this.selectedGroupId() || null,
+    ),
+  );
+  readonly hasNoVisibleRoadmaps = computed(
+    () =>
+      !!this.selectedGroupId() &&
+      !this.roadmaps.isLoading() &&
+      !this.roadmaps.error() &&
+      this.visibleRoadmaps().length === 0,
+  );
+  readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
+    this.visibleRoadmaps().map(roadmap => ({ value: roadmap.roadmapId, label: roadmap.name })),
+  );
+  readonly primaryRoadmapId = computed(() => {
+    const roads = this.roadmaps.value() ?? [];
+    return roads.find(roadmap => roadmap.isPrimary)?.roadmapId ?? roads[0]?.roadmapId ?? '';
+  });
+  readonly activeRoadmapId = computed(
+    () => this.routeContext().get('roadmap') ?? this.primaryRoadmapId(),
+  );
+  readonly activeRoadmapName = computed(
+    () =>
+      (this.roadmaps.value() ?? []).find(roadmap => roadmap.roadmapId === this.activeRoadmapId())
+        ?.name ??
+      this.store.roadmap()?.name ??
+      '',
+  );
+  readonly commissionLabel = computed(() => {
+    const id = this.selectedGroupId() || this.store.selectedGroupId();
+    return id
+      ? (this.groupsResource.value()?.find(group => group.id === id)?.name ??
+          this.store.availableGroups().find(group => group.id === id)?.name ??
+          id)
+      : this.i18n.t('graphEditor.context.allCommissions');
+  });
+
+  async onRoadmapChange(id: string): Promise<void> {
+    if (
+      !id ||
+      id === this.activeRoadmapId() ||
+      !this.visibleRoadmaps().some(roadmap => roadmap.roadmapId === id)
+    )
+      return;
+    await this.navigateContext(id, this.selectedGroupId());
+  }
+
+  async onCommissionChange(groupId: string): Promise<void> {
+    const visible = roadmapsVisibleToGroup(this.roadmaps.value() ?? [], groupId || null);
+    const fallback =
+      visible.find(roadmap => roadmap.roadmapId === this.activeRoadmapId()) ??
+      visible.find(roadmap => roadmap.isPrimary) ??
+      visible[0];
+    await this.navigateContext(fallback?.roadmapId ?? '', groupId);
+  }
+
+  private async navigateContext(id: string, groupId: string): Promise<void> {
+    const changesRoadmap = !!id && id !== this.activeRoadmapId();
+    if (changesRoadmap && !(await this.canLeave())) {
+      this.restoreContextControls();
+      return;
+    }
+    const navigated = await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        group: groupId || null,
+        roadmap: id && id !== this.primaryRoadmapId() ? id : null,
+        ...(changesRoadmap ? { node: null } : {}),
+      },
+      queryParamsHandling: 'merge',
+    });
+    if (!navigated) {
+      this.restoreContextControls();
+      return;
+    }
+    if (changesRoadmap) this.resetRoadmapContext();
+  }
+
+  private restoreContextControls(): void {
+    this.host.nativeElement
+      .querySelectorAll<HTMLSelectElement>('.context-select select')
+      .forEach(select => {
+        select.value = select.closest('.roadmap-select')
+          ? this.activeRoadmapId()
+          : this.selectedGroupId();
+      });
+  }
+
+  private resetRoadmapContext(): void {
+    this.selectedId.set(null);
+    this.selectedUnitId.set(null);
+    this.selectedRelationKey.set(null);
+    this.creationContext.set(null);
+    this.wizardDraft.set(null);
+    this.pickOwner.set(null);
+    this.pickerOpen.set(false);
+    this.cancelPending(false);
+    this.contextualPanelOpen.set(false);
+  }
+
   readonly isOwnRoadmap = computed(() => {
     const selected = this.store.roadmapId();
     const roadmaps = this.roadmaps.value() ?? [];
@@ -350,6 +468,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /** Opens the course in the store and keeps the workspace measured as the page renders. */
   constructor() {
+    let previousRoadmap = this.routeContext().get('roadmap');
+    effect(() => {
+      const roadmap = this.routeContext().get('roadmap');
+      if (roadmap !== previousRoadmap) {
+        previousRoadmap = roadmap;
+        untracked(() => this.resetRoadmapContext());
+      }
+    });
     // A no-op when the course editor shell already opened this course; a direct link opens it.
     effect(() => {
       const course = this.courseCohortId();

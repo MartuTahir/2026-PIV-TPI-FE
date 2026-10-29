@@ -31974,6 +31974,11 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "context": {
+      "roadmap": "Roadmap",
+      "commission": "Commission",
+      "allCommissions": "All commissions"
+    },
     "nodeShape": {
       "label": "Node shape",
       "card": "Card",

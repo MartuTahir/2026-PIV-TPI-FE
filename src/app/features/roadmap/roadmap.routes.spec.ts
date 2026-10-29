@@ -151,6 +151,7 @@ describe('course map routing', () => {
     const { GraphEditorPageComponent } =
       await import('./pages/graph-editor-page/graph-editor-page.component');
     expect(map?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(map?.runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
     expect(await map?.loadComponent?.()).toBe(GraphEditorPageComponent);
     expect(graph?.redirectTo).toBe('map');
     expect(graph?.pathMatch).toBe('full');

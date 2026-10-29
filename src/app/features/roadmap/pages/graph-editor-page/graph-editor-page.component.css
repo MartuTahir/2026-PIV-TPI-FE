@@ -309,3 +309,15 @@
     overflow-y: visible;
   }
 }
+
+.map-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.map-context p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
