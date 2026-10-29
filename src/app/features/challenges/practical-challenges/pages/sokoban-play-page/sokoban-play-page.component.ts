@@ -14,6 +14,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericPageLoading,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -61,6 +62,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
     GenericConfirmModal,
     GenericEmptyState,
     GenericPageLoading,
+    GenericTitle,
     SokobanBoardComponent,
     ConfettiComponent,
     SokobanGateDialogComponent,
