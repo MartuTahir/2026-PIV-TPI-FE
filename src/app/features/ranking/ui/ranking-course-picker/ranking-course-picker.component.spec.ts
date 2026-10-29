@@ -203,6 +203,10 @@ describe('RankingCoursePickerComponent', () => {
     const shown = open(courses, { archived: '1' }).el;
     expect(titles(shown)).toEqual(['Algoritmos', 'Viejo']);
     expect(shown.textContent).toContain('Archivado');
+    const archivedRow = shown.querySelector('.status-archived.row')!;
+    expect(archivedRow.querySelector('.course-tags generic-badge')?.textContent).toContain(
+      'Archivado',
+    );
     TestBed.resetTestingModule();
 
     const asStudent = open(courses, { archived: '1' }, true).el;
@@ -224,23 +228,28 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('opens the ranking from the card action without nesting interactive elements', () => {
-    const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
-    const link = el.querySelector<HTMLAnchorElement>('a.course')!;
+  it.each(['cards', 'list'])(
+    'opens the ranking from the %s action without nested controls',
+    view => {
+      const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')], { view });
+      const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
-    expect(link.getAttribute('href')).toBe('/ranking/a');
-    expect(link.textContent).toContain('Ver ranking');
-    expect(link.getAttribute('aria-label')).toContain('Algoritmos');
-    expect(link.querySelector('svg.ranking-trophy')).toBeNull();
-    expect(link.querySelector('a, button')).toBeNull();
-    expect(el.querySelector('.course-card a.course')).toBe(link);
+      expect(link.getAttribute('href')).toBe('/ranking/a');
+      expect(link.textContent).toContain('Ver ranking');
+      expect(link.getAttribute('aria-label')).toContain('Algoritmos');
+      expect(link.querySelector('svg.ranking-trophy')).toBeNull();
+      expect(link.querySelector('a, button')).toBeNull();
+      expect(el.querySelector('.course-card a.course')).toBe(link);
 
-    // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
-    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
-    expect(opened).toEqual([]);
-    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(opened).toEqual(['a']);
-  });
+      // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
+      link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }),
+      );
+      expect(opened).toEqual([]);
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(opened).toEqual(['a']);
+    },
+  );
 
   it('keeps what is typed while the URL catches up with an earlier search', () => {
     vi.useFakeTimers();

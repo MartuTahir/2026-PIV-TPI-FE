@@ -126,6 +126,18 @@
                       }
                       <div class="course-divider" aria-hidden="true"></div>
                       <div class="course-tags">
+                        @if (view() === 'list') {
+                          <generic-badge
+                            [tone]="statusInfo(course.status).tone"
+                            appearance="solid"
+                            size="sm"
+                          >
+                            <span class="badge-content">
+                              <generic-icon [name]="statusInfo(course.status).icon" [size]="14" />
+                              <span>{{ 'courses.status.' + course.status | t }}</span>
+                            </span>
+                          </generic-badge>
+                        }
                         @if (course.commission) {
                           <generic-badge tone="neutral" size="md">
                             {{ 'ranking.picker.commission' | t: { commission: course.commission } }}
