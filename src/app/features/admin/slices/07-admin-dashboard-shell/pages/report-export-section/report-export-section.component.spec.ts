@@ -117,13 +117,15 @@ describe('ReportExportSectionComponent', () => {
   });
 
   it('names the course of every export it lists, instead of showing its identifier', () => {
-    panel().exportRequested.emit({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const cohortId = '0b9e3c1a-6f2d-4c8e-9a7b-2d5f1e3c4a6b';
+    panel().exportRequested.emit({ exportType: 'COHORT_SUMMARY', courseId: cohortId });
     requests.next({
       jobId: 'job-1',
       status: 'PENDING',
       exportType: 'COHORT_SUMMARY',
       format: 'CSV',
-      courseId: 'CURS-2W2',
+      courseId: cohortId,
       downloadUrl: null,
       expiresAt: null,
       createdAt: null,
@@ -133,12 +135,12 @@ describe('ReportExportSectionComponent', () => {
     fixture.detectChanges();
 
     TestBed.inject(HttpTestingController)
-      .expectOne('/api/course/course-cohorts/CURS-2W2')
+      .expectOne(`/api/course/course-cohorts/${cohortId}`)
       .flush({ courseBaseName: 'Programación IV' });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Programación IV');
-    expect(text).not.toContain('CURS-2W2');
+    expect(text).not.toContain(cohortId);
   });
 });

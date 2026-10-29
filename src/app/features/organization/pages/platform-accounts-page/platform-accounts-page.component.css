@@ -1,0 +1,154 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.page-header,
+.list-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.page-header > div,
+.list-heading > div,
+.invite-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+}
+
+h2 {
+  font-size: var(--fs-h2);
+}
+
+.page-header p,
+.list-heading p,
+.invite-section > p {
+  color: var(--tpi-text-secondary);
+}
+
+.invite-section {
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.default-pack-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.invite-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.password-warning {
+  font-weight: 700;
+}
+
+.temporary-password {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-bg);
+}
+
+.account-list,
+.loading-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-list.cards,
+.loading-list[data-view='cards'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+.account-list.rows,
+.loading-list[data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.account-list > li {
+  min-width: 0;
+}
+
+.created-at {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--tpi-text-secondary);
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pagination {
+  display: block;
+  padding-block: var(--space-4);
+}
+
+.result-region {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (width <= 40rem) {
+  .page {
+    padding: var(--space-4);
+  }
+
+  .page-header,
+  .list-heading {
+    flex-direction: column;
+  }
+
+  .invite-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.dialog-text {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
