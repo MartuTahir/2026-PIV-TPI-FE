@@ -10581,6 +10581,11 @@
               "cause": "A mensagem não indica qual sistema a enviou, então não pode ser atribuída.",
               "action": "Avise a equipe de {{ source }} para que indique o sistema que envia o evento."
             },
+            "ORGANIZATION_MISMATCH": {
+              "label": "Organização não confere",
+              "cause": "A organização que a mensagem traz não confere com a do seu contexto ou com a do curso já registrado, então não pode ser atribuída a nenhuma.",
+              "action": "Avise a equipe de {{ source }} para que envie o evento com a organização correta, a mesma no cabeçalho e no envelope."
+            },
             "INVALID_PAYLOAD": {
               "label": "Dados com formato incorreto",
               "cause": "Alguns dados do evento não têm o formato acordado (por exemplo, um texto onde se esperava um número).",

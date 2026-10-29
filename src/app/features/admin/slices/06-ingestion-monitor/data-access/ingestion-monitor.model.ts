@@ -27,6 +27,8 @@ export type IngestionFailureReason =
   | 'MALFORMED_ENVELOPE'
   | 'MISSING_IDENTIFIERS'
   | 'MISSING_PRODUCER'
+  // The organization of the event does not match its trusted context or its course (BE #294).
+  | 'ORGANIZATION_MISMATCH'
   | 'INVALID_PAYLOAD'
   | 'PROCESSING_ERROR';
 

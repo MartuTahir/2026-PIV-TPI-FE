@@ -10618,6 +10618,11 @@
               "cause": "The message does not say which system sent it, so it cannot be attributed.",
               "action": "Let the {{ source }} team know so they state the system that sends the event."
             },
+            "ORGANIZATION_MISMATCH": {
+              "label": "Organization does not match",
+              "cause": "The organization the message carries does not match its context or the one of the course already registered, so it cannot be attributed to any.",
+              "action": "Let the {{ source }} team know so they send the event with the right organization, the same in the header and in the envelope."
+            },
             "INVALID_PAYLOAD": {
               "label": "Data in the wrong format",
               "cause": "Some data of the event does not have the agreed format (for example, text where a number was expected).",
