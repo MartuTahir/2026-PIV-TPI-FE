@@ -3563,6 +3563,11 @@
       "openFromCourse": "Open the ranking from one of your courses to see your badges",
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
       "earnedLabel": "Earned",
       "lockedLabel": "Locked",
       "badgeLabel": "Badge",

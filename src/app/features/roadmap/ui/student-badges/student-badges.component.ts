@@ -13,9 +13,11 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
+  type GenericAchievementBadge,
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericInsigniaIcon,
   GenericModal,
   GenericSpinner,
   GenericSubtitle,
@@ -34,10 +36,12 @@ import {
   seenKey,
   writeSeen,
 } from '../../data-access/badges/badge-celebration';
-import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
+import { badgeDate, badgeReason, badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
+import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
+import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
 
 /**
  * «Mis insignias» of a course for the student: the earned ones, saying why each was earned and
@@ -50,6 +54,7 @@ import { insignia3dImageOf } from '../badge-icons/insignia-3d';
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericInsigniaIcon,
     GenericModal,
     GenericSpinner,
     GenericSubtitle,
@@ -104,6 +109,40 @@ export class StudentBadgesComponent {
       ),
     );
   });
+
+  // ── detail of a badge, opened by clicking its card
+  /** Id of the badge whose detail is open. */
+  protected readonly detailId = signal<string | null>(null);
+  protected readonly detailOpen = signal(false);
+
+  /** The badge of the open detail: big medallion, state, how it is earned and when. */
+  protected readonly detail = computed(() => {
+    this.i18n.lang();
+    const id = this.detailId();
+    const value = this.badges.hasValue() ? this.badges.value() : undefined;
+    const earnedBadge = value?.earned.find(b => b.badgeId === id);
+    const badge = earnedBadge ?? value?.pending.find(b => b.badgeId === id);
+    if (!badge) return null;
+    const how = badgeReason(this.i18n, badge);
+    const about = badgeDescription(this.i18n, badge).trim();
+    const date = earnedBadge ? badgeDate(this.regional, badge.grantedIn) : '';
+    return {
+      name: badgeName(this.i18n, badge),
+      earned: earnedBadge !== undefined,
+      imageUrl: insignia3dImageOf(badge.code, this.insigniaThemeKey(), badge.iconTier),
+      art: insigniaArtOf(badge.code),
+      color: insigniaColorOf(badge.code, badge.iconTier) ?? 'var(--accent-primary)',
+      how,
+      // The free text of the teacher, when it says more than the rule already does.
+      about: about && about !== how ? about : '',
+      date: date ? this.i18n.t('badges.mine.earnedOn', { date }) : '',
+    };
+  });
+
+  protected openDetail(item: GenericAchievementBadge): void {
+    this.detailId.set(item.id);
+    this.detailOpen.set(true);
+  }
 
   // ── celebration of a badge just earned
   private readonly document = inject(DOCUMENT);

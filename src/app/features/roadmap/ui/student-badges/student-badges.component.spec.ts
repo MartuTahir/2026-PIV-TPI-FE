@@ -88,6 +88,42 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     expect(text).toContain('XP mínimo acumulado: 500');
   });
 
+  describe('detail of a badge', () => {
+    const card = (el: HTMLElement, name: string): HTMLButtonElement | null =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label^="Insignia: ${name}"]`);
+
+    it('opens the detail of an earned badge with how it was earned and when', async () => {
+      const { fixture, el } = await render();
+
+      card(el, 'Sin rasguños')!.click();
+      fixture.detectChanges();
+
+      const detail = el.querySelector('.detail')?.textContent ?? '';
+      expect(detail).toContain('Obtenida');
+      expect(detail).toContain('12/10/2026');
+      expect(detail).toContain('Cómo se consigue');
+      expect(detail).toContain('Sección completada sin perder vidas');
+    });
+
+    it('opens the detail of a pending badge saying it is locked and what earns it', async () => {
+      const { fixture, el } = await render();
+
+      card(el, 'Experto')!.click();
+      fixture.detectChanges();
+
+      const detail = el.querySelector('.detail')?.textContent ?? '';
+      expect(detail).toContain('Bloqueada');
+      expect(detail).toContain('XP mínimo acumulado: 500');
+      expect(detail).not.toContain('Obtenida');
+    });
+
+    it('shows nothing of a detail until a card is clicked', async () => {
+      const { el } = await render();
+
+      expect(el.querySelector('.detail')).toBeNull();
+    });
+  });
+
   it('says there are none yet when nothing was earned', async () => {
     const { el } = await render(() => of({ earned: [], pending: [] }));
     expect(el.textContent).toContain('Todavía no hay insignias obtenidas en este curso');

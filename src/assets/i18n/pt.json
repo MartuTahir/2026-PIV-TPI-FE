@@ -3556,6 +3556,11 @@
       "openFromCourse": "Abra o ranking a partir de um dos seus cursos para ver suas insígnias",
       "title": "Minhas insígnias",
       "earnedCount": "Insígnias obtidas ({{ n }})",
+      "detail": {
+        "how": "Como se conquista",
+        "about": "Sobre esta insígnia",
+        "close": "Fechar"
+      },
       "earnedLabel": "Obtido",
       "lockedLabel": "Bloqueado",
       "badgeLabel": "Insígnia",

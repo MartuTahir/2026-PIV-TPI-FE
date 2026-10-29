@@ -20,7 +20,8 @@
     @if (earned().length > 0) {
       <generic-badge-showcase
         [badges]="earned()"
-        [interactive]="false"
+        [interactive]="true"
+        (badgeClick)="openDetail($event)"
         [earnedLabel]="'badges.mine.earnedLabel' | t"
         [lockedLabel]="'badges.mine.lockedLabel' | t"
         [badgeLabel]="'badges.mine.badgeLabel' | t"
@@ -40,7 +41,8 @@
       </generic-subtitle>
       <generic-badge-showcase
         [badges]="pending()"
-        [interactive]="false"
+        [interactive]="true"
+        (badgeClick)="openDetail($event)"
         [earnedLabel]="'badges.mine.earnedLabel' | t"
         [lockedLabel]="'badges.mine.lockedLabel' | t"
         [badgeLabel]="'badges.mine.badgeLabel' | t"
@@ -76,4 +78,37 @@
       {{ 'badges.celebration.view' | t }}
     </generic-button>
   </div>
+</generic-modal>
+
+<generic-modal
+  [(open)]="detailOpen"
+  size="md"
+  [title]="detail()?.name ?? ''"
+  [closeLabel]="'badges.mine.detail.close' | t"
+>
+  @if (detail(); as d) {
+    <div class="detail">
+      @if (d.imageUrl) {
+        <img class="detail-image" [src]="d.imageUrl" alt="" />
+      } @else {
+        <generic-insignia-icon [kind]="d.art" [color]="d.color" [size]="128" />
+      }
+      <p class="detail-status">
+        {{ (d.earned ? 'badges.mine.earnedLabel' : 'badges.mine.lockedLabel') | t }}
+        @if (d.date) {
+          · {{ d.date }}
+        }
+      </p>
+      <section class="detail-section">
+        <generic-subtitle>{{ 'badges.mine.detail.how' | t }}</generic-subtitle>
+        <p class="detail-text">{{ d.how }}</p>
+      </section>
+      @if (d.about) {
+        <section class="detail-section">
+          <generic-subtitle>{{ 'badges.mine.detail.about' | t }}</generic-subtitle>
+          <p class="detail-text">{{ d.about }}</p>
+        </section>
+      }
+    </div>
+  }
 </generic-modal>
