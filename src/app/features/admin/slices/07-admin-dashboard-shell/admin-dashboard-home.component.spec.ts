@@ -39,6 +39,7 @@ const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
+const PLATFORM_OVERVIEW = '/backoffice/reports/platform/overview';
 const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
 
 const courseCatalog = (courses: readonly { id: string; name: string }[]): unknown => ({
@@ -89,6 +90,18 @@ const kpi = (courseId: string | null, pct: number | null, insufficient = false):
   availableAfterCourseClose: false,
 });
 
+const platformOverview = (red = 7, yellow = 14, green = 119, rate = 85): unknown => ({
+  riskDistribution: {
+    status: 'AVAILABLE',
+    enrollments: red + yellow + green,
+    levels: { RED: red, YELLOW: yellow, GREEN: green },
+  },
+  approvalRate: {
+    status: 'AVAILABLE',
+    rate,
+  },
+});
+
 const panel = (courseId: string, red: number, yellow: number, green: number): unknown => ({
   courseId,
   students: [
@@ -124,6 +137,7 @@ const HEALTHY: Responses = {
     { id: 'C-1', name: 'Programación IV' },
     { id: 'C-2', name: 'Redes' },
   ]),
+  [PLATFORM_OVERVIEW]: platformOverview(),
   [AUDIT]: {
     items: [
       { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
@@ -295,7 +309,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links.length).toBe(3);
       expect(links.map(link => link.getAttribute('href'))).toEqual([
         '/admin/dashboards?tab=users',
-        '/admin/dashboards?tab=courses',
+        '/admin/dashboards?tab=courses&courseId=C-1',
         '/admin/dashboards?tab=accounting',
       ]);
       expect(links[0]?.textContent).toContain('Usuarios');
@@ -484,7 +498,11 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
+      expect(pickerOptions().map(option => option.label)).toEqual([
+        'Todos los cursos',
+        'Programación IV',
+        'Redes',
+      ]);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
       expect(statTexts()[1]).toContain('Programación IV');
       expect(text()).toContain('Redes');
@@ -500,7 +518,11 @@ describe('AdminDashboardHomeComponent', () => {
         ]),
       });
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
+      expect(pickerOptions().map(option => option.label)).toEqual([
+        'Todos los cursos',
+        'Alfa',
+        'Zeta',
+      ]);
     });
 
     it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
@@ -510,7 +532,7 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
       });
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(pickerOptions().map(option => option.value)).toEqual(['', 'C-1', 'C-2']);
     });
 
     it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
@@ -523,7 +545,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
       expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(pickerOptions().map(option => option.value)).toEqual(['', 'C-1', 'C-2']);
       http.expectNone(request => request.urlWithParams.includes('TUP-BO-FIX-2026'));
     });
 
@@ -537,11 +559,13 @@ describe('AdminDashboardHomeComponent', () => {
         ]),
       });
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(pickerOptions().map(option => option.value)).toEqual(['', 'C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
-      expect(pickerOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
-        true,
-      );
+      expect(
+        pickerOptions()
+          .slice(1)
+          .every(option => option.label.startsWith('Curso sin nombre')),
+      ).toBe(true);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
     });
 
@@ -1180,15 +1204,40 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
-    it('asks to pick a course instead of drawing an empty chart while none is selected', async () => {
+    it('shows platform-wide risk when all courses is selected or no specific course has alerts', async () => {
       create('all');
       await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
 
       expect(fixture.componentInstance.selectedCourse()).toBeNull();
-      expect(text()).toContain('Elegí un curso');
+      expect(fixture.componentInstance.studentsInCourse()).toBe(140);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(7);
       expect(
         host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
-      ).toBeNull();
+      ).not.toBeNull();
+    });
+
+    it('synchronizes risk chart and course dashboard link when selecting all courses option', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-1',
+      });
+
+      fixture.componentInstance.selectCourse('');
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+      });
+      expect(fixture.componentInstance.studentsInCourse()).toBe(140);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(7);
+      expect(fixture.componentInstance.riskFacts()).toContain('85%');
+      expect(host().querySelector('.risk-card')).not.toBeNull();
+      expect(host().querySelector('generic-empty-state')).toBeNull();
     });
   });
 
