@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth-context.tokens';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {

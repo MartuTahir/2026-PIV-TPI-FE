@@ -322,6 +322,17 @@ describe('ChannelMessageItemComponent', () => {
       expect(element.querySelector('.message__name')?.textContent).toContain('Ana Torres');
     });
 
+    it('calls the viewer "Vos" when the roster has no name for them', () => {
+      const element = render({
+        ...base,
+        from: 'me',
+        authorId: 'u-1',
+        authorName: 'Estudiante sin nombre',
+      });
+      expect(element.querySelector('.message__name')?.textContent).toContain('Vos');
+      expect(element.textContent).not.toContain('Estudiante sin nombre');
+    });
+
     it("does not offer the viewer's own line", () => {
       const element = render({ ...base, from: 'me', authorId: 'u-1' });
       expect(element.querySelector('app-user-mini-profile')).toBeNull();

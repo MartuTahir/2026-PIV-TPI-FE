@@ -17,6 +17,8 @@
  * - `template/files` answers a bare array; while PROVISIONING it adds `X-Template-Source: SNAPSHOT`
  *   and `X-Template-Snapshot-Id`;
  * - `template/sync` answers 409 `challenge-provisioning` + `Retry-After` unless READY;
+ * - `template/sync` requires a nonblank JSON `commit_message`; a `?message=` query never substitutes it;
+ * - `template/sync` of `demo-validating` answers 202 once, then commits when the same operation id resumes;
  * - the statement `PATCH` works in every state;
  * - `GET /challenges/:id` of an id that was never created answers 404, except the demo ids, which
  *   are created on first touch so they can be opened directly in the editor.
@@ -32,6 +34,7 @@ const DEMO_IDS = [
   'demo-ready',
   'demo-bug-hunting',
   'demo-code-completion',
+  'demo-validating',
 ];
 
 const MAIN_PATH = 'src/main/java/ar/edu/utn/Main.java';
@@ -123,7 +126,9 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       courseCohortId: DEMO_IDS.includes(id) ? 'mock-course-cohort' : null,
       ...extra,
     };
-    if (state.scenario === 'demo-ready') state.createdAt -= readyAfterMs;
+    if (state.scenario === 'demo-ready' || state.scenario === 'demo-validating') {
+      state.createdAt -= readyAfterMs;
+    }
     if (id === 'demo-bug-hunting' || id === 'demo-code-completion') {
       const bugHunting = id === 'demo-bug-hunting';
       state.type = bugHunting ? 'BUG_HUNTING' : 'CODE_COMPLETION';
@@ -204,7 +209,7 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
     };
   };
 
-  const problem = (res, status, slug, detailText, headers = {}) => {
+  const problem = (res, status, slug, detailText, headers = {}, extra = {}) => {
     for (const [name, value] of Object.entries(headers)) res.set(name, String(value));
     res
       .status(status)
@@ -216,6 +221,7 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
         detail: detailText,
         instance: '',
         request_id: randomUUID(),
+        ...extra,
       });
   };
 
@@ -288,6 +294,28 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
     if (statusOf(state) !== 'READY') {
       problem(res, 409, 'challenge-provisioning', 'The repository is still being created.', {
         'Retry-After': 2,
+      });
+      return;
+    }
+    if (typeof req.body?.commit_message !== 'string' || req.body.commit_message.trim() === '') {
+      problem(
+        res,
+        400,
+        'validation-error',
+        'The commit message is required.',
+        {},
+        {
+          code: 'VALIDATION_ERROR',
+          params: {},
+          errors: [{ field: 'commit_message', code: 'VALIDATION_REQUIRED', params: {} }],
+        },
+      );
+      return;
+    }
+    if (state.scenario === 'demo-validating' && !req.body?.operation_id) {
+      res.status(202).json({
+        operation_id: 'mock-save-1',
+        validation_id: 'mock-validation-1',
       });
       return;
     }

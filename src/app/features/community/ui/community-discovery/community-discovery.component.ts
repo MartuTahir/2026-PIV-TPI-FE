@@ -15,6 +15,7 @@ import { DiscoverySection } from '../../data-access/community-discovery.store';
 import { VoteValue } from '../../data-access/community.models';
 import { FeedTab, FeedTag } from '../../data-access/feed.models';
 import { FeedCard } from '../../data-access/feed-view';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 import { CommunityTagExplorerComponent } from '../community-tag-explorer/community-tag-explorer.component';
 
@@ -66,6 +67,10 @@ export class CommunityDiscoveryComponent {
   readonly votingIds = input<ReadonlySet<string>>(new Set());
   /** Whether the person may feature questions (permission and not read only). */
   readonly canFeature = input(false);
+
+  readonly viewer = input<ThreadViewerContext | null>(null);
+  readonly editRequested = output<string>();
+  readonly deleteRequested = output<string>();
 
   readonly vote = output<{ postId: string; value: VoteValue }>();
   /** The card whose «Destacar» or «Quitar destacado» was clicked. */

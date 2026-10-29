@@ -14,6 +14,7 @@ try {
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
@@ -22,6 +23,7 @@ import {
   CohortMe,
   FeedPage,
   Forum,
+  ModerationAuditPage,
   ModerationAuditQuery,
   PostComment,
   PostDetail,
@@ -29,6 +31,7 @@ import {
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
+import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
 type MutationCall = [string, unknown, { context: HttpContext }];
@@ -867,7 +870,53 @@ describe('CommunityService', () => {
       expect(request?.params.get('tab')).toBe('featured');
       expect(request?.params.get('size')).toBe('3');
       expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.params.has('author_scope')).toBe(false);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only posts written by students when the preview asks for that author scope', () => {
+      const query = signal<
+        | {
+            cohortId: string;
+            tab: 'unanswered';
+            size: number;
+            authorScope?: 'students';
+          }
+        | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      query.set({ cohortId: mockCohortId, tab: 'unanswered', size: 3, authorScope: 'students' });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('unanswered');
+      expect(request?.params.get('author_scope')).toBe('students');
+    });
+  });
+
+  describe('moderate', () => {
+    it('leaves an empty reason out, so the backend records «Sin motivo»', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'REOPEN', reason: '   ', reportId: null })
+        .subscribe();
+
+      const [url, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(url).toBe('/community/posts/post-1/moderation');
+      expect(body['reason']).toBeUndefined();
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ action: 'REOPEN', reportId: null });
+    });
+
+    it('sends a written reason trimmed', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'CLOSE', reason: '  resuelta  ', reportId: null })
+        .subscribe();
+
+      const [, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(body['reason']).toBe('resuelta');
     });
   });
 
@@ -910,6 +959,19 @@ describe('CommunityService', () => {
       expect(request?.params.get('size')).toBe('20');
       expect(request?.params.has('action')).toBe(false);
       expect(request?.params.has('moderator_user_id')).toBe(false);
+    });
+
+    it('adapts the backend page so the platform role and the delegation reach the view', () => {
+      service.moderationAuditPage(() => undefined);
+      const options = httpMock.resource.mock.calls[0][1] as
+        { parse?: (raw: unknown) => ModerationAuditPage } | undefined;
+
+      const page = options?.parse?.(transformKeys(MODERATION_AUDIT_BACKEND_PAGE, snakeToCamel));
+      expect(page?.items[1]).toMatchObject({
+        moderatorRole: 'STUDENT',
+        isDelegated: true,
+        action: 'EDIT_TITLE',
+      });
     });
   });
 });

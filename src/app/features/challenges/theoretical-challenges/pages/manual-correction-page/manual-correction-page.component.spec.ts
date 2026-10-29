@@ -424,9 +424,9 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
+    expect(text(fixture)).toContain('No tenés permiso para corregir esta respuesta.');
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the stale callout for a 409 the interceptor wrapped in an ApiError, never its detail', () => {
@@ -445,10 +445,12 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
-    expect(text(fixture)).not.toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('estado actual de la respuesta');
+    expect(text(fixture)).not.toContain(
+      'No pudimos confirmar que la nota se haya guardado. Actualizá el estado de las respuestas antes de volver a intentar.',
+    );
     expect(text(fixture)).not.toContain('la correccion ya fue asentada');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the settle failure for a generic ApiError, never its detail', () => {
@@ -467,7 +469,7 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('NullPointerException');
   });
 
@@ -624,6 +626,7 @@ describe('ManualCorrectionPageComponent', () => {
         title: 'Conflict',
         status: 409,
         detail: CORRECTION_EXPIRED_MESSAGE,
+        code: 'THEORY_CORRECTION_DEADLINE_PASSED',
         instance: '/theoretical-challenge/corrections/corr-1',
         requestId: 'r1',
       };
@@ -746,7 +749,13 @@ describe('ManualCorrectionPageComponent', () => {
       service.settle.mockReturnValue(
         throwError(
           () =>
-            new HttpErrorResponse({ status: 409, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+                message: CORRECTION_EXPIRED_MESSAGE,
+              },
+            }),
         ),
       );
 
@@ -766,7 +775,10 @@ describe('ManualCorrectionPageComponent', () => {
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { message: CORRECTION_EXPIRED_MESSAGE },
+            error: {
+              code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+              message: CORRECTION_EXPIRED_MESSAGE,
+            },
           }),
       ),
     );
@@ -796,10 +808,23 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
+
+  it.each([0, 403, 404, 409])(
+    'refreshes the queue after refused or uncertain writes (%s)',
+    status => {
+      pendingValue.set([answer()]);
+      service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+      expect(service.reload).toHaveBeenCalledTimes(1);
+      expect(text(fixture)).not.toContain('Venció el plazo de corrección');
+    },
+  );
 
   describe('moving between answers (HU123)', () => {
     const three = (): PendingCorrection[] => [
@@ -1037,7 +1062,14 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     click(fixture, 'Historial');
 
-    expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
+    expect(text(fixture)).toContain(
+      'No pudimos cargar el historial de esta corrección. Volvé a intentar la consulta.',
+    );
+    expect(text(fixture)).toContain('No pudimos cargar el historial');
+    service.history.mockReturnValue(of([]));
+    click(fixture, 'Reintentar');
+    expect(service.history).toHaveBeenCalledTimes(2);
+    expect(text(fixture)).toContain('Sin historial registrado');
   });
 
   it('HU34 (Task #4802): closes drawer when close button is clicked', () => {

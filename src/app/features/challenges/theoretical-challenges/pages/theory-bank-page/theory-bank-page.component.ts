@@ -44,6 +44,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { errorCodeMessage } from '../../../../../core/http';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
@@ -1315,8 +1316,7 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.categoryStatus.set(
-          parseBackendError(this.i18n, err).generalError ??
-            this.i18n.t('theoryBankUi.categories.deleteFailed'),
+          errorCodeMessage(err, this.i18n) ?? this.i18n.t('theoryBankUi.categories.deleteFailed'),
         );
         this.manager()?.focusList();
       },
@@ -1456,7 +1456,7 @@ export class TheoryBankPageComponent implements OnInit {
         // check with the copy of its own dictionary.
         this.assignError.set(
           parsed.fieldErrors['category_ids'] ??
-            parsed.generalError ??
+            errorCodeMessage(err, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
       },
@@ -1472,7 +1472,7 @@ export class TheoryBankPageComponent implements OnInit {
     const parsed = parseBackendError(this.i18n, err);
     return (
       parsed.fieldErrors['name'] ??
-      parsed.generalError ??
+      errorCodeMessage(err, this.i18n) ??
       this.i18n.t('theoryBankUi.categories.saveFailed')
     );
   }

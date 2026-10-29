@@ -9,6 +9,7 @@ import {
   JAVA_LANGUAGE,
   LanguageDescriptor,
   LanguageDefinition,
+  RefactoringCapability,
   languageDefinition,
 } from './language-registry';
 
@@ -26,6 +27,39 @@ function normalizeFrontendKinds(raw: unknown): readonly string[] {
     return ['none', ...unique];
   }
   return unique;
+}
+
+function stringList(raw: unknown): readonly string[] | undefined {
+  if (
+    !Array.isArray(raw) ||
+    !raw.every((item: unknown): item is string => typeof item === 'string')
+  ) {
+    return undefined;
+  }
+  return Array.from(new Set(raw));
+}
+
+function parseRefactoring(raw: unknown): RefactoringCapability | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const record = raw as Record<string, unknown>;
+  if (typeof record['supported'] !== 'boolean') return undefined;
+  const applicableDimensions = stringList(
+    record['applicableDimensions'] ?? record['applicable_dimensions'],
+  );
+  const availableStyleChecks = stringList(
+    record['availableStyleChecks'] ?? record['available_style_checks'],
+  );
+  const defaultStyleChecks = stringList(
+    record['defaultStyleChecks'] ?? record['default_style_checks'],
+  );
+  return {
+    supported: record['supported'],
+    applicableDimensions: (applicableDimensions ??
+      []) as RefactoringCapability['applicableDimensions'],
+    availableStyleChecks: (availableStyleChecks ??
+      []) as RefactoringCapability['availableStyleChecks'],
+    defaultStyleChecks: (defaultStyleChecks ?? []) as RefactoringCapability['defaultStyleChecks'],
+  };
 }
 
 export function parseCatalog(value: unknown): readonly LanguageDescriptor[] {
@@ -49,11 +83,19 @@ export function parseCatalog(value: unknown): readonly LanguageDescriptor[] {
   if (!valid) throw new Error('Invalid language catalog entry');
   return entries.map(entry => {
     const record = entry as Record<string, unknown>;
+    const challengeTypes = stringList(record['challengeTypes'] ?? record['challenge_types']);
+    const refactoring = parseRefactoring(record['refactoring']);
+    const descriptor: Record<string, unknown> = { ...record };
+    delete descriptor['challengeTypes'];
+    delete descriptor['challenge_types'];
+    delete descriptor['refactoring'];
     return {
-      ...(record as unknown as LanguageDescriptor),
+      ...(descriptor as unknown as LanguageDescriptor),
       availableFrontendKinds: normalizeFrontendKinds(
         record['availableFrontendKinds'] ?? record['available_frontend_kinds'],
       ),
+      ...(challengeTypes ? { challengeTypes } : {}),
+      ...(refactoring ? { refactoring } : {}),
     };
   });
 }
