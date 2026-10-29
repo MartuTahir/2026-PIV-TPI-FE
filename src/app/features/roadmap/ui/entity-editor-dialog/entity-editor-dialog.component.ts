@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -277,6 +277,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     DatePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
@@ -319,7 +320,7 @@ interface PublishedResource {
   styleUrls: ['./entity-editor-dialog.component.css', './entity-editor-dialog.fields.css'],
 })
 export class EntityEditorDialogComponent implements OnInit {
-  protected readonly help = ROADMAP_HELP_TOPICS;
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
