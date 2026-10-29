@@ -21,9 +21,9 @@
       <generic-badge-showcase
         [badges]="earned()"
         [interactive]="false"
-        [earnedLabel]="'ranking.detail.earned' | t"
-        [lockedLabel]="'ranking.detail.locked' | t"
-        [badgeLabel]="'ranking.detail.badge' | t"
+        [earnedLabel]="'badges.mine.earnedLabel' | t"
+        [lockedLabel]="'badges.mine.lockedLabel' | t"
+        [badgeLabel]="'badges.mine.badgeLabel' | t"
       />
     } @else {
       <generic-empty-state
@@ -41,9 +41,9 @@
       <generic-badge-showcase
         [badges]="pending()"
         [interactive]="false"
-        [earnedLabel]="'ranking.detail.earned' | t"
-        [lockedLabel]="'ranking.detail.locked' | t"
-        [badgeLabel]="'ranking.detail.badge' | t"
+        [earnedLabel]="'badges.mine.earnedLabel' | t"
+        [lockedLabel]="'badges.mine.lockedLabel' | t"
+        [badgeLabel]="'badges.mine.badgeLabel' | t"
       />
     </section>
   }
@@ -64,9 +64,9 @@
   <generic-badge-showcase
     [badges]="celebratedItems()"
     [interactive]="false"
-    [earnedLabel]="'ranking.detail.earned' | t"
-    [lockedLabel]="'ranking.detail.locked' | t"
-    [badgeLabel]="'ranking.detail.badge' | t"
+    [earnedLabel]="'badges.mine.earnedLabel' | t"
+    [lockedLabel]="'badges.mine.lockedLabel' | t"
+    [badgeLabel]="'badges.mine.badgeLabel' | t"
   />
   <div footer class="celebration-footer">
     <generic-button variant="ghost" size="md" type="button" (click)="celebrationOpen.set(false)">

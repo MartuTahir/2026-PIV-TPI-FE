@@ -3563,6 +3563,9 @@
       "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
       "title": "Mis insignias",
       "earnedCount": "Insignias obtenidas ({{ n }})",
+      "earnedLabel": "Obtenida",
+      "lockedLabel": "Bloqueada",
+      "badgeLabel": "Insignia",
       "pendingCount": "Insignias pendientes ({{ n }})"
     },
     "rule": {

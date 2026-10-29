@@ -3563,6 +3563,9 @@
       "openFromCourse": "Open the ranking from one of your courses to see your badges",
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
+      "earnedLabel": "Earned",
+      "lockedLabel": "Locked",
+      "badgeLabel": "Badge",
       "pendingCount": "Pending badges ({{ n }})"
     },
     "rule": {
