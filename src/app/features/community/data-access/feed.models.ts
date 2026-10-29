@@ -17,6 +17,9 @@ export const FEED_TABS = [
 
 export type FeedTab = (typeof FEED_TABS)[number];
 
+/** Author filter for feed queries: `'students'` drops the posts written by staff. */
+export type FeedAuthorScope = 'students';
+
 export const DEFAULT_FEED_TAB: FeedTab = 'recent';
 
 /** Page sizes the screen offers (list-views skill: 10, 12 or 20). */
