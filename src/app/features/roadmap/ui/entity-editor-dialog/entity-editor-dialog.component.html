@@ -2,7 +2,7 @@
   [closeLabel]="'common.actions.close' | t"
   [open]="true"
   [size]="htmlEditorOpen() ? 'xl' : 'lg'"
-  [title]="heading() || ('entityEditor.defaultHeading' | t)"
+  [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="requestCancel()"
 >
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
@@ -150,20 +150,199 @@
   }
 
   @if (!htmlEditorOpen()) {
+    <!--
+      The drawer head only takes a title and a subtitle, so the header of the editor is drawn here:
+      the trail to the record, the icon of the node, its name with the title as the subtitle, and
+      the state on the right. The dialog keeps its accessible name through `ariaLabel`.
+      TODO(ui-kit): replace with header slots on `GenericDrawer` when it has them.
+    -->
+    <header class="editor-head">
+      <generic-breadcrumb [items]="breadcrumbItems()" />
+      <div class="editor-head-main">
+        <span class="editor-head-icon" aria-hidden="true">
+          <app-icon-3d [iconKey]="effectiveIconKey()" [size]="40" />
+        </span>
+        <div class="editor-head-titles">
+          <h1>{{ heading() || ('entityEditor.defaultHeading' | t) }}</h1>
+          <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
+        </div>
+        <generic-badge tone="neutral" appearance="soft" size="md">
+          {{
+            (dirty()
+              ? 'entityEditor.header.unsavedBadge'
+              : showTabs()
+                ? 'entityEditor.header.nodeBadge'
+                : 'entityEditor.header.breadcrumbNode'
+            ) | t
+          }}
+        </generic-badge>
+      </div>
+    </header>
+
     <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
     @if (showTabs()) {
       <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
     }
 
+    @if (challengeSelectionOpen()) {
+      <!--
+        The picker takes over the panel: the pick is staged and only applied on confirm, so
+        leaving it never changes the node by accident.
+      -->
+      <section class="editor-panel picker-panel" aria-labelledby="challenge-picker-title">
+        <header class="config-head">
+          <h2 id="challenge-picker-title">{{ 'entityEditor.sections.challengeSelection' | t }}</h2>
+          @if (canAuthorChallenge()) {
+            <generic-button
+              variant="primary"
+              size="sm"
+              (click)="requestNewChallenge()"
+              [disabled]="challengeAuthoring()"
+            >
+              {{
+                (challengeAuthoring()
+                  ? 'entityEditor.challengeOpening'
+                  : 'entityEditor.challengePicker.createNew'
+                ) | t
+              }}
+            </generic-button>
+          }
+        </header>
+
+        @if (challengeId()) {
+          <div class="confirmed-strip">
+            <generic-status-icon tone="success" [size]="18" />
+            <span class="confirmed-strip-copy">
+              <span class="confirmed-strip-label">
+                {{ 'entityEditor.challengePicker.confirmed' | t }}
+              </span>
+              <strong>{{ selectedChallengeLabel() }}</strong>
+            </span>
+            <generic-badge tone="neutral" appearance="soft" size="sm">
+              {{ 'entityEditor.challengePicker.keptUntilConfirm' | t }}
+            </generic-badge>
+          </div>
+        }
+
+        <generic-search-field
+          [label]="'entityEditor.challengePicker.searchPlaceholder' | t"
+          [placeholder]="'entityEditor.challengePicker.searchPlaceholder' | t"
+          [clearLabel]="'challengePool.clear' | t"
+          [value]="challengeSearch()"
+          (valueChange)="challengeSearch.set($event)"
+        />
+
+        <div class="window-grid">
+          <generic-select
+            [label]="'entityEditor.challengeList.type' | t"
+            [options]="challengeTypeOptions()"
+            [value]="challengeTypeFilter()"
+            (valueChange)="setChallengeTypeFilter($event)"
+          />
+          <generic-select
+            [label]="'entityEditor.challengeList.difficulty' | t"
+            [options]="challengeDifficultyOptions()"
+            [value]="challengeDifficultyFilter()"
+            (valueChange)="setChallengeDifficultyFilter($event)"
+          />
+        </div>
+
+        <div class="picker-list-head">
+          <h3>{{ 'entityEditor.challengePicker.fullList' | t }}</h3>
+          <span class="field-hint">
+            {{
+              (filteredChallenges().length === 1
+                ? 'entityEditor.challengePicker.fullListCountOne'
+                : 'entityEditor.challengePicker.fullListCountMany'
+              ) | t: { count: filteredChallenges().length }
+            }}
+          </span>
+        </div>
+
+        @switch (challengeCatalog().status) {
+          @case ('loading') {
+            <div aria-live="polite" role="status">
+              <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+            </div>
+          }
+          @case ('error') {
+            <generic-callout tone="danger" [live]="false" [title]="'challengePool.errorTitle' | t">
+              {{ 'challengePool.errorKeep' | t }}
+              <generic-button action variant="ghost" size="sm" (click)="retryChallengePool.emit()">
+                {{ 'challengePool.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+          @case ('empty') {
+            <generic-callout tone="warning" [live]="false" [title]="'challengePool.emptyTitle' | t">
+              {{ 'entityEditor.challengeList.emptyBody' | t }}
+              <generic-button action variant="ghost" size="sm" (click)="retryChallengePool.emit()">
+                {{ 'challengePool.reload' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+          @default {
+            @if (filteredChallenges().length === 0) {
+              <p class="list-empty">{{ 'challengePool.emptyFilter' | t }}</p>
+            } @else {
+              <!-- ui-kit#162: selectable list with radio semantics, until the kit has a filterable listbox. -->
+              <div
+                class="challenge-list"
+                role="listbox"
+                [attr.aria-label]="'challengePool.label' | t"
+              >
+                @for (challenge of filteredChallenges(); track challenge.challengeId) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    class="challenge-option"
+                    [class.selected]="isPendingChallenge(challenge.challengeId)"
+                    [attr.aria-current]="challenge.challengeId === challengeId() ? 'true' : null"
+                    role="option"
+                    [attr.aria-selected]="isPendingChallenge(challenge.challengeId)"
+                    (click)="stageChallenge(challenge)"
+                  >
+                    <span class="radio-dot" aria-hidden="true"></span>
+                    <span class="challenge-option-copy">
+                      <strong class="item-name">
+                        {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
+                      </strong>
+                      <span class="challenge-option-meta">
+                        {{ 'entityEditor.challengeList.types.' + challenge.type | t }}
+                        @if (challenge.difficulty) {
+                          · {{ 'entityEditor.challengeList.difficulty' | t }}:
+                          {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
+                        }
+                      </span>
+                    </span>
+                    @if (challenge.challengeId === challengeId()) {
+                      <generic-badge tone="neutral" appearance="soft" size="sm">
+                        {{ 'entityEditor.challengePicker.currentTag' | t }}
+                      </generic-badge>
+                    } @else if (isPendingChallenge(challenge.challengeId)) {
+                      <generic-badge tone="primary" appearance="soft" size="sm">
+                        {{ 'entityEditor.challengePicker.pendingTag' | t }}
+                      </generic-badge>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          }
+        }
+      </section>
+    }
+
     <!-- IDENTIDAD -->
-    @if (!showTabs() || activeTab() === 'identity') {
+    @if (!challengeSelectionOpen() && (!showTabs() || activeTab() === 'identity')) {
       <section
         class="editor-panel"
         [attr.role]="showTabs() ? 'tabpanel' : null"
         [attr.id]="showTabs() ? tabPanelId('identity') : null"
         [attr.aria-labelledby]="showTabs() ? tabTabId('identity') : null"
       >
-        <fieldset class="editor-section">
+        <fieldset class="editor-section general-section">
           <legend>{{ 'entityEditor.sections.general' | t }}</legend>
           <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
           <generic-input
@@ -178,7 +357,7 @@
           <generic-textarea
             [label]="'entityEditor.descriptionOptional' | t"
             [placeholder]="'entityEditor.descriptionPlaceholder' | t"
-            [rows]="2"
+            [rows]="3"
             [(value)]="description"
           />
 
@@ -190,30 +369,24 @@
               [(value)]="nodeTypeValue"
             />
           }
-
-          @if (kind() === 'node' && supportsChallengeConfig()) {
-            <div class="field field-full icon-field">
-              {{ 'entityEditor.icon' | t }}
-              <div class="icon-options">
-                @for (code of iconKeys; track code) {
-                  <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-                  <button
-                    type="button"
-                    genericButton
-                    variant="quiet"
-                    class="icon-option"
-                    [class.icon-option-on]="iconKey() === code"
-                    [attr.aria-pressed]="iconKey() === code"
-                    [attr.aria-label]="iconKeyLabel[code] | t"
-                    (click)="iconKey.set(code)"
-                  >
-                    <app-icon-3d [iconKey]="code" [size]="36" />
-                  </button>
-                }
-              </div>
-            </div>
-          }
         </fieldset>
+
+        @if (kind() === 'node' && supportsChallengeConfig()) {
+          <!-- The icon of the node: the chosen one over the type's own, as a closed radio group. -->
+          <fieldset class="editor-section">
+            <legend>{{ 'entityEditor.icon' | t }}</legend>
+            <generic-icon-picker
+              [label]="'entityEditor.icon' | t"
+              [options]="iconOptions()"
+              [value]="effectiveIconKey()"
+              (valueChange)="setIconKey($event)"
+            >
+              <ng-template genericIconPickerPreview let-option>
+                <app-icon-3d [iconKey]="option.value" [size]="40" />
+              </ng-template>
+            </generic-icon-picker>
+          </fieldset>
+        }
 
         @if (kind() === 'section') {
           <div class="form-grid">
@@ -440,363 +613,372 @@
         }
 
         @if (kind() === 'node' && supportsChallengeConfig()) {
-          <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
-            @if (archivedChallengeChosen()) {
-              <generic-callout
-                class="archived-notice"
-                tone="danger"
-                [title]="'entityEditor.challengeArchivedTitle' | t"
-              >
-                {{ 'entityEditor.challengeArchivedBody' | t }}
-              </generic-callout>
-            }
-            @if (showChallengeSummary()) {
-              <!--
-                Back from the Motor with the challenge just created (the toast already said so): it
-                shows as a chosen row, like the ones of the list but larger, not the whole list.
-              -->
-              <div
-                class="challenge-chosen"
-                role="group"
-                [attr.aria-label]="'entityEditor.challengeSummary.chosen' | t"
-              >
-                <strong class="challenge-chosen-name">{{ selectedChallengeLabel() }}</strong>
-                <span class="challenge-chosen-tags">
-                  <generic-badge tone="neutral" appearance="soft" size="md">
-                    {{
-                      'entityEditor.challengeSummary.type'
-                        | t
-                          : {
-                              value:
-                                'entityEditor.challengeList.types.' + createdChallengeType() | t,
-                            }
-                    }}
-                  </generic-badge>
-                  <generic-badge tone="primary" appearance="soft" size="md">
-                    {{
-                      'entityEditor.challengeSummary.difficulty'
-                        | t: { value: 'entityEditor.difficulties.' + difficulty() | t }
-                    }}
-                  </generic-badge>
-                </span>
-                <span class="challenge-chosen-actions">
-                  @if (chosenQuizEdit(); as availability) {
-                    <app-quiz-edit-action
-                      [availability]="availability"
-                      (edit)="requestEditChallenge()"
-                    />
-                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="challengeAuthoring()"
-                      (click)="requestEditChallenge()"
-                    >
-                      {{ 'entityEditor.challengeSummary.edit' | t }}
-                    </generic-button>
-                  }
-                  <generic-button variant="ghost" size="sm" (click)="chooseAnotherChallenge()">
-                    {{ 'entityEditor.challengeSummary.change' | t }}
-                  </generic-button>
-                </span>
-              </div>
-            } @else {
-              <!-- Said once, next to the choice, and only after a first attempt to save. -->
-              @if (submitted() && !challengeId()) {
-                <generic-callout tone="danger" [title]="'challengePool.required' | t" />
-              }
-              @if (challengeId()) {
-                <p class="field-hint" aria-live="polite">
-                  {{
-                    'entityEditor.challengeList.selected' | t: { title: selectedChallengeLabel() }
-                  }}
-                </p>
-              }
-              <!--
-                One row: the title over the search as its label, the filters, and the action to
-                create a challenge closing the row, level with them. Where it leads is in the tooltip.
-              -->
-              <div class="challenge-filters">
-                <div class="challenge-search-col">
-                  <h3 class="list-title">{{ 'entityEditor.challengeList.title' | t }}</h3>
-                  @if (challengeListShown()) {
-                    <generic-search-field
-                      class="challenge-search"
-                      [label]="'entityEditor.challengeList.search' | t"
-                      [placeholder]="'entityEditor.challengeList.searchPlaceholder' | t"
-                      [clearLabel]="'challengePool.clear' | t"
-                      [value]="challengeSearch()"
-                      (valueChange)="challengeSearch.set($event)"
-                    />
-                  }
-                </div>
-                @if (canAuthorChallenge()) {
-                  <div class="new-challenge">
-                    <generic-button
-                      variant="primary"
-                      size="sm"
-                      [disabled]="challengeAuthoring()"
-                      (click)="requestNewChallenge()"
-                    >
-                      {{
-                        (challengeAuthoring()
-                          ? 'entityEditor.challengeOpening'
-                          : 'entityEditor.createChallenge'
-                        ) | t
-                      }}
-                    </generic-button>
-                    <generic-tooltip [text]="'entityEditor.newChallengeBody' | t">
-                      <generic-button
-                        variant="quiet"
-                        size="sm"
-                        [iconOnly]="true"
-                        class="help-icon"
-                        [ariaLabel]="
-                          'entityEditor.helpAbout'
-                            | t: { topic: ('entityEditor.createChallenge' | t) }
-                        "
-                      >
-                        <generic-status-icon tone="info" [size]="16" />
-                      </generic-button>
-                    </generic-tooltip>
-                  </div>
-                }
-              </div>
-              @switch (challengeCatalog().status) {
-                @case ('loading') {
-                  <div aria-live="polite" role="status">
-                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                  </div>
-                }
-                @case ('error') {
-                  <generic-callout
-                    tone="danger"
-                    [live]="false"
-                    [title]="'challengePool.errorTitle' | t"
-                  >
-                    {{ 'challengePool.errorKeep' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @case ('empty') {
-                  <generic-callout
-                    tone="warning"
-                    [live]="false"
-                    [title]="'challengePool.emptyTitle' | t"
-                  >
-                    {{ 'entityEditor.challengeList.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @default {
-                  <!-- ui-kit#162: selectable list of the catalog, until the kit has a filterable listbox. -->
-                  <div class="challenge-table">
-                    <!-- Column titles; type and difficulty filter the list from their own title. -->
-                    <div class="challenge-columns">
-                      <span>{{ 'entityEditor.challengeList.columns.title' | t }}</span>
-                      <generic-dropdown
-                        class="column-filter"
-                        truncate
-                        matchTriggerWidth
-                        [label]="typeColumnLabel()"
-                        [menuLabel]="'entityEditor.challengeList.type' | t"
-                        [items]="challengeTypeItems()"
-                        (itemSelect)="setChallengeTypeFilter($event.id)"
-                      >
-                        @if (challengeTypeFilter() !== 'ALL') {
-                          <span class="filter-dot" aria-hidden="true"></span>
-                        }
-                      </generic-dropdown>
-                      <generic-dropdown
-                        class="column-filter"
-                        truncate
-                        matchTriggerWidth
-                        [label]="difficultyColumnLabel()"
-                        [menuLabel]="'entityEditor.challengeList.difficulty' | t"
-                        [items]="challengeDifficultyItems()"
-                        (itemSelect)="setChallengeDifficultyFilter($event.id)"
-                      >
-                        @if (challengeDifficultyFilter() !== 'ALL') {
-                          <span class="filter-dot" aria-hidden="true"></span>
-                        }
-                      </generic-dropdown>
-                    </div>
-                    @if (filteredChallenges().length === 0) {
-                      <p class="list-empty">{{ 'challengePool.emptyFilter' | t }}</p>
-                    } @else {
-                      <div
-                        class="challenge-list"
-                        role="listbox"
-                        [attr.aria-label]="'challengePool.label' | t"
-                      >
-                        @for (challenge of filteredChallenges(); track challenge.challengeId) {
-                          <button
-                            type="button"
-                            genericButton
-                            variant="quiet"
-                            class="challenge-option"
-                            [class.selected]="challenge.challengeId === challengeId()"
-                            role="option"
-                            [attr.aria-selected]="challenge.challengeId === challengeId()"
-                            (click)="selectChallenge(challenge)"
-                          >
-                            <strong class="item-name">
-                              {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
-                            </strong>
-                            <span class="item-badge">
-                              <generic-badge tone="neutral" appearance="soft" size="sm">
-                                {{ 'entityEditor.challengeList.types.' + challenge.type | t }}
-                              </generic-badge>
-                            </span>
-                            <span class="item-badge">
-                              @if (challenge.difficulty) {
-                                <generic-badge tone="primary" appearance="soft" size="sm">
-                                  {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
-                                </generic-badge>
-                              }
-                            </span>
-                          </button>
-                        }
-                      </div>
-                    }
-                  </div>
-                }
-              }
-            }
-          </fieldset>
-        }
-      </section>
-    }
-
-    <!-- DISPONIBILIDAD -->
-    @if (showTabs() && activeTab() === 'availability') {
-      <section
-        class="editor-panel"
-        role="tabpanel"
-        [id]="tabPanelId('availability')"
-        [attr.aria-labelledby]="tabTabId('availability')"
-      >
-        <fieldset class="editor-section">
-          <legend>
-            <span>{{ 'entityEditor.sections.availability' | t }}</span>
-            <generic-tooltip [text]="'entityEditor.windowHint' | t">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [iconOnly]="true"
-                class="help-icon"
-                [ariaLabel]="
-                  'entityEditor.helpAbout'
-                    | t: { topic: ('entityEditor.sections.availability' | t) }
-                "
-              >
-                <generic-status-icon tone="info" [size]="16" />
-              </generic-button>
-            </generic-tooltip>
-          </legend>
-          <div class="window-grid">
-            <generic-date-time-field
-              [label]="'entityEditor.availableFrom' | t"
-              [hint]="'entityEditor.windowHint' | t"
-              [dateLabel]="'entityEditor.date' | t"
-              [max]="availableUntilField()"
-              [(value)]="availableFromField"
-            />
-            <generic-date-time-field
-              [label]="'entityEditor.availableUntil' | t"
-              [dateLabel]="'entityEditor.date' | t"
-              [min]="availableFromField()"
-              [error]="windowError()"
-              [(value)]="availableUntilField"
-            />
-          </div>
-        </fieldset>
-
-        @if (supportsChallengeConfig()) {
-          <fieldset class="editor-section">
-            <legend>
-              <span>{{ 'entityEditor.sections.challengeLimits' | t }}</span>
-              <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
+          <section class="node-card" aria-labelledby="node-challenge-title">
+            <header class="node-card-head">
+              <h2 id="node-challenge-title">
+                {{ 'entityEditor.sections.challengeSelection' | t }}
+              </h2>
+              <generic-tooltip [text]="'entityEditor.newChallengeBody' | t">
                 <generic-button
                   variant="quiet"
                   size="sm"
                   [iconOnly]="true"
-                  class="help-icon"
                   [ariaLabel]="
                     'entityEditor.helpAbout'
-                      | t: { topic: ('entityEditor.sections.challengeLimits' | t) }
+                      | t: { topic: ('entityEditor.sections.challengeSelection' | t) }
                   "
                 >
                   <generic-status-icon tone="info" [size]="16" />
                 </generic-button>
               </generic-tooltip>
-            </legend>
-            <div class="window-grid">
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'entityEditor.allowedRetries' | t"
-                [error]="retriesError()"
-                [(value)]="allowedRetriesField"
+            </header>
+
+            @if (archivedChallengeChosen()) {
+              <generic-callout tone="danger" [title]="'entityEditor.challengeArchivedTitle' | t">
+                {{ 'entityEditor.challengeArchivedBody' | t }}
+              </generic-callout>
+            }
+
+            @if (challengeId()) {
+              <!-- The challenge the node carries, read at a glance: what it is, how hard it is, and how it opens. -->
+              <div
+                class="challenge-card"
+                role="group"
+                [attr.aria-label]="'entityEditor.challengeSummary.chosen' | t"
+              >
+                <span class="challenge-card-icon" aria-hidden="true">
+                  <app-icon-3d [iconKey]="effectiveIconKey()" [size]="36" />
+                </span>
+                <span class="challenge-card-body">
+                  <strong class="challenge-card-name">{{ selectedChallengeLabel() }}</strong>
+                  <span class="challenge-card-tags">
+                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                      {{ 'entityEditor.challengeList.types.' + createdChallengeType() | t }}
+                    </generic-badge>
+                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                      {{
+                        'entityEditor.challengeSummary.difficulty'
+                          | t: { value: 'entityEditor.difficulties.' + difficulty() | t }
+                      }}
+                    </generic-badge>
+                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                      {{ 'entityEditor.xp' | t: { xp: difficultyXp() } }}
+                    </generic-badge>
+                  </span>
+                </span>
+                <generic-badge tone="success" appearance="soft" size="md">
+                  {{ 'entityEditor.challengePicker.confirmedShort' | t }}
+                </generic-badge>
+              </div>
+              <div class="node-card-actions">
+                <generic-button variant="secondary" size="sm" (click)="openChallengeSelection()">
+                  {{ 'entityEditor.challengePicker.change' | t }}
+                </generic-button>
+                @if (chosenQuizEdit(); as availability) {
+                  <app-quiz-edit-action
+                    [availability]="availability"
+                    (edit)="requestEditChallenge()"
+                  />
+                } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="challengeAuthoring()"
+                    (click)="requestEditChallenge()"
+                  >
+                    {{ 'entityEditor.challengePicker.editOriginal' | t }}
+                  </generic-button>
+                }
+              </div>
+            } @else {
+              <p class="field-hint">{{ 'entityEditor.challengePicker.noChallengeYet' | t }}</p>
+              @if (submitted()) {
+                <generic-callout tone="danger" [title]="'challengePool.required' | t" />
+              }
+              <div class="node-card-actions">
+                <generic-button variant="primary" size="sm" (click)="openChallengeSelection()">
+                  {{ 'entityEditor.challengePicker.change' | t }}
+                </generic-button>
+              </div>
+            }
+          </section>
+        }
+
+        @if (kind() === 'node' && (showsExamOption() || supportsChallengeConfig() || !isNew())) {
+          <!--
+            Node options: the exam switch, whether the node is mandatory and whether it is open.
+            The exam lives here and not with the type: it keeps the chosen challenge instead of
+            replacing it with another modality.
+          -->
+          <generic-disclosure
+            [title]="'entityEditor.nodeOptions.heading' | t"
+            [summary]="nodeOptionsSummary()"
+            [open]="nodeOptionsOpen()"
+            (openChange)="nodeOptionsOpen.set($event)"
+          >
+            <div class="node-options">
+              @if (showsExamOption()) {
+                <generic-checkbox
+                  [label]="'entityEditor.nodeOptions.examLabel' | t"
+                  [description]="'entityEditor.nodeOptions.examHint' | t"
+                  [checked]="isExamChosen()"
+                  (checkedChange)="setExam($event)"
+                />
+              }
+              @if (supportsChallengeConfig()) {
+                <generic-checkbox
+                  [label]="'entityEditor.challengeMandatory' | t"
+                  [description]="'entityEditor.challengeMandatoryHint' | t"
+                  [checked]="isMandatory()"
+                  (checkedChange)="isMandatory.set($event)"
+                />
+              } @else if (nodeType() === 'theory') {
+                <generic-checkbox
+                  [label]="'entityEditor.mandatory' | t"
+                  [checked]="isMandatory()"
+                  (checkedChange)="isMandatory.set($event)"
+                />
+              }
+              @if (!isNew()) {
+                <generic-checkbox
+                  [label]="'entityEditor.available' | t"
+                  [checked]="available()"
+                  (checkedChange)="available.set($event)"
+                />
+                @if (reenableHint()) {
+                  <p class="field-hint reenable-hint" role="status">
+                    {{ 'entityEditor.reenableHint' | t }}
+                  </p>
+                }
+              }
+            </div>
+          </generic-disclosure>
+        }
+      </section>
+    }
+
+    <!-- CONFIGURACIÓN -->
+    @if (!challengeSelectionOpen() && showTabs() && activeTab() === 'availability') {
+      <section
+        class="editor-panel config-panel"
+        role="tabpanel"
+        [id]="tabPanelId('availability')"
+        [attr.aria-labelledby]="tabTabId('availability')"
+      >
+        <header class="config-head">
+          <h2>{{ 'entityEditor.tabs.availability' | t }}</h2>
+          <generic-badge tone="neutral" appearance="soft" size="md">
+            {{
+              (ownGroups().length === 0
+                ? 'entityEditor.overrides.ownCountNone'
+                : ownGroups().length === 1
+                  ? 'entityEditor.overrides.ownCountOne'
+                  : 'entityEditor.overrides.ownCountMany'
+              ) | t: { count: ownGroups().length }
+            }}
+          </generic-badge>
+          <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [iconOnly]="true"
+              [ariaLabel]="
+                'entityEditor.helpAbout' | t: { topic: ('entityEditor.tabs.availability' | t) }
+              "
+            >
+              <generic-status-icon tone="info" [size]="16" />
+            </generic-button>
+          </generic-tooltip>
+        </header>
+
+        <!-- §1 Tiempo para resolver: the only group that opens with its own control shown. -->
+        <generic-disclosure
+          [title]="groupLabel('timeLimit')"
+          [summary]="summaryOf('timeLimit')"
+          [open]="isGroupOpen('timeLimit')"
+          (openChange)="setGroupOpen('timeLimit', $event)"
+        >
+          <div disclosureBadges>
+            <generic-badge
+              [tone]="isGroupOwn('timeLimit') ? 'primary' : 'neutral'"
+              appearance="soft"
+              size="sm"
+            >
+              {{
+                (isGroupOwn('timeLimit')
+                  ? 'entityEditor.overrides.ownChip'
+                  : 'entityEditor.overrides.inheritChip'
+                ) | t
+              }}
+            </generic-badge>
+          </div>
+          <div class="group-body">
+            <div class="group-grid">
+              <generic-segmented
+                [label]="'entityEditor.overrides.originLabel' | t"
+                [options]="originOptions()"
+                [value]="timeLimitOrigin()"
+                (valueChange)="setTimeLimitOrigin($event === 'own' ? 'own' : 'inherit')"
               />
               <generic-input
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.timeLimit' | t"
+                [hint]="'entityEditor.minutesPerAttempt' | t"
                 [error]="timeLimitError()"
+                [disabled]="timeLimitOrigin() === 'inherit'"
                 [(value)]="timeLimitField"
               />
             </div>
-          </fieldset>
-        }
+            <p class="inherited-value">
+              <strong>{{ 'entityEditor.overrides.inheritedValue' | t }}:</strong>
+              {{
+                (inherited().timeLimitMinutes === null
+                  ? 'entityEditor.overrides.inheritedNone'
+                  : 'entityEditor.overrides.inheritedMinutes'
+                ) | t: { minutes: inherited().timeLimitMinutes ?? 0 }
+              }}
+            </p>
+          </div>
+        </generic-disclosure>
+
+        <!-- §2 Disponibilidad y reintentos: the window is the node's own, the attempts inherit. -->
+        <generic-disclosure
+          [title]="groupLabel('retries')"
+          [summary]="summaryOf('retries')"
+          [open]="isGroupOpen('retries')"
+          (openChange)="setGroupOpen('retries', $event)"
+        >
+          <div disclosureBadges>
+            <generic-badge
+              [tone]="isGroupOwn('retries') ? 'primary' : 'neutral'"
+              appearance="soft"
+              size="sm"
+            >
+              {{
+                (isGroupOwn('retries')
+                  ? 'entityEditor.overrides.ownChip'
+                  : 'entityEditor.overrides.inheritChip'
+                ) | t
+              }}
+            </generic-badge>
+          </div>
+          <div class="group-body">
+            <p class="field-hint">{{ 'entityEditor.windowHint' | t }}</p>
+            <div class="window-grid">
+              <generic-date-time-field
+                [label]="'entityEditor.availableFrom' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [max]="availableUntilField()"
+                [(value)]="availableFromField"
+              />
+              <generic-date-time-field
+                [label]="'entityEditor.availableUntil' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [min]="availableFromField()"
+                [error]="windowError()"
+                [(value)]="availableUntilField"
+              />
+            </div>
+            <div class="group-grid">
+              <generic-segmented
+                [label]="'entityEditor.overrides.originLabel' | t"
+                [options]="originOptions()"
+                [value]="retriesOrigin()"
+                (valueChange)="setRetriesOrigin($event === 'own' ? 'own' : 'inherit')"
+              />
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [label]="'entityEditor.allowedRetries' | t"
+                [error]="retriesError()"
+                [disabled]="retriesOrigin() === 'inherit'"
+                [(value)]="allowedRetriesField"
+              />
+            </div>
+            <p class="inherited-value">
+              <strong>{{ 'entityEditor.overrides.inheritedValue' | t }}:</strong>
+              {{
+                (inherited().retries === null
+                  ? 'entityEditor.overrides.unlimitedRetries'
+                  : 'entityEditor.overrides.inheritedRetries'
+                ) | t: { retries: inherited().retries ?? 0 }
+              }}
+            </p>
+          </div>
+        </generic-disclosure>
 
         @if (supportsChallengeConfig()) {
-          <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
-            <generic-select
-              [label]="'entityEditor.difficulty' | t"
-              [options]="difficultyOptions()"
-              [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
-              [(value)]="difficultyValue"
-            />
-          </fieldset>
-        }
+          <!-- §3 Dificultad y experiencia -->
+          <generic-disclosure
+            [title]="groupLabel('difficulty')"
+            [summary]="summaryOf('difficulty')"
+            [open]="isGroupOpen('difficulty')"
+            (openChange)="setGroupOpen('difficulty', $event)"
+          >
+            <div disclosureBadges>
+              <generic-badge
+                [tone]="isGroupOwn('difficulty') ? 'primary' : 'neutral'"
+                appearance="soft"
+                size="sm"
+              >
+                {{
+                  (isGroupOwn('difficulty')
+                    ? 'entityEditor.overrides.ownChip'
+                    : 'entityEditor.overrides.inheritChip'
+                  ) | t
+                }}
+              </generic-badge>
+            </div>
+            <div class="group-body">
+              <div class="group-grid">
+                <generic-segmented
+                  [label]="'entityEditor.overrides.originLabel' | t"
+                  [options]="originOptions()"
+                  [value]="difficultyOrigin()"
+                  (valueChange)="setDifficultyOrigin($event === 'own' ? 'own' : 'inherit')"
+                />
+                <generic-select
+                  [label]="'entityEditor.difficulty' | t"
+                  [options]="difficultyOptions()"
+                  [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
+                  [disabled]="difficultyOrigin() === 'inherit'"
+                  [(value)]="difficultyValue"
+                />
+              </div>
+              <p class="inherited-value">
+                <strong>{{ 'entityEditor.overrides.inheritedValue' | t }}:</strong>
+                {{
+                  (inherited().difficulty === null
+                    ? 'entityEditor.overrides.inheritedNone'
+                    : 'entityEditor.challengeSummary.difficulty'
+                  )
+                    | t
+                      : {
+                          value:
+                            'entityEditor.difficulties.' + (inherited().difficulty ?? difficulty())
+                            | t,
+                        }
+                }}
+              </p>
+            </div>
+          </generic-disclosure>
 
-        @if (kind() === 'node') {
+          <!-- §4 Vidas: always the node's own, with no challenge to inherit it from. -->
           @if (isChallengeType()) {
-            <fieldset class="editor-section">
-              <legend>
-                <span>{{ 'entityEditor.sections.lives' | t }}</span>
-                <generic-tooltip [text]="'entityEditor.livesHint' | t">
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [iconOnly]="true"
-                    class="help-icon"
-                    [ariaLabel]="
-                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.sections.lives' | t) }
-                    "
-                  >
-                    <generic-status-icon tone="info" [size]="16" />
-                  </generic-button>
-                </generic-tooltip>
-              </legend>
-              <div class="lives-field">
+            <generic-disclosure
+              [title]="groupLabel('lives')"
+              [summary]="summaryOf('lives')"
+              [open]="isGroupOpen('lives')"
+              (openChange)="setGroupOpen('lives', $event)"
+            >
+              <div disclosureBadges>
+                <generic-badge tone="primary" appearance="soft" size="sm">
+                  {{ 'entityEditor.overrides.ownChip' | t }}
+                </generic-badge>
+              </div>
+              <div class="group-body">
+                <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
                 <generic-segmented
                   [label]="'entityEditor.livesPolicy' | t"
                   [options]="livesOptions()"
@@ -804,165 +986,252 @@
                   (valueChange)="setLivesPolicy($event)"
                 />
               </div>
-            </fieldset>
+            </generic-disclosure>
           }
 
-          <!-- An activity or resource (a reading) has nothing for the AI to do: no switch there. -->
+          <!-- §5 Inteligencia artificial: the switch, then which assistants it may use. -->
           @if (nodeType() !== 'theory') {
-            <fieldset class="editor-section">
-              <legend>{{ 'entityEditor.sections.ai' | t }}</legend>
-              <generic-switch
-                [label]="'entityEditor.usesAi' | t"
-                [hint]="usesAiHint()"
-                [disabled]="!aiAllowed()"
-                [(checked)]="usesAi"
-              />
-            </fieldset>
+            <generic-disclosure
+              [title]="groupLabel('ai')"
+              [summary]="summaryOf('ai')"
+              [open]="isGroupOpen('ai')"
+              (openChange)="setGroupOpen('ai', $event)"
+            >
+              <div disclosureBadges>
+                <generic-badge
+                  [tone]="isGroupOwn('ai') ? 'primary' : 'neutral'"
+                  appearance="soft"
+                  size="sm"
+                >
+                  {{
+                    (isGroupOwn('ai')
+                      ? 'entityEditor.overrides.ownChip'
+                      : 'entityEditor.overrides.inheritChip'
+                    ) | t
+                  }}
+                </generic-badge>
+              </div>
+              <div class="group-body">
+                <div class="group-grid">
+                  <generic-segmented
+                    [label]="'entityEditor.overrides.originLabel' | t"
+                    [options]="originOptions()"
+                    [value]="aiOrigin()"
+                    (valueChange)="setAiOrigin($event === 'own' ? 'own' : 'inherit')"
+                  />
+                  <generic-switch
+                    [label]="'entityEditor.usesAi' | t"
+                    [hint]="usesAiHint()"
+                    [disabled]="!aiAllowed()"
+                    [(checked)]="usesAi"
+                  />
+                </div>
+                @if (usesAi()) {
+                  <!-- Two assistants the node may ask for, each turned on by itself. -->
+                  <div
+                    class="ai-roles"
+                    role="group"
+                    [attr.aria-label]="'entityEditor.ai.rolesLabel' | t"
+                  >
+                    @for (role of aiRoleChoices(); track role.value) {
+                      <generic-checkbox
+                        [label]="role.label"
+                        [description]="role.description"
+                        [checked]="hasAiRole(role.value)"
+                        (checkedChange)="toggleAiRole(role.value)"
+                      />
+                    }
+                  </div>
+                  <!-- TODO(backend): `uses_ai` is a strict boolean today; the roles need a field. -->
+                  <p class="field-hint">{{ 'entityEditor.ai.rolesPending' | t }}</p>
+                }
+              </div>
+            </generic-disclosure>
           }
+
+          <!-- §6 Ítems permitidos -->
+          <generic-disclosure
+            [title]="groupLabel('items')"
+            [summary]="summaryOf('items')"
+            [open]="isGroupOpen('items')"
+            (openChange)="setGroupOpen('items', $event)"
+          >
+            <div disclosureBadges>
+              <generic-badge
+                [tone]="isGroupOwn('items') ? 'primary' : 'neutral'"
+                appearance="soft"
+                size="sm"
+              >
+                {{
+                  (isGroupOwn('items')
+                    ? 'entityEditor.overrides.ownChip'
+                    : 'entityEditor.overrides.inheritChip'
+                  ) | t
+                }}
+              </generic-badge>
+            </div>
+            <div class="group-body">
+              <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
+              <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
+            </div>
+          </generic-disclosure>
         }
 
         @if (supportsChallengeConfig()) {
-          <fieldset class="editor-section">
-            <legend>
-              <span>{{ 'entityEditor.allowedItems' | t }}</span>
-              <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
+          <div class="config-footer">
+            <p class="field-hint">
+              {{
+                (ownGroups().length === 1
+                  ? 'entityEditor.overrides.ownCountOne'
+                  : 'entityEditor.overrides.ownCountMany'
+                ) | t: { count: ownGroups().length }
+              }}
+            </p>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="ownGroups().length === 0"
+              (click)="inheritEverything()"
+            >
+              {{ 'entityEditor.overrides.inheritAll' | t }}
+            </generic-button>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- PRERREQUISITOS -->
+    @if (!challengeSelectionOpen() && showTabs() && activeTab() === 'rules' && showRules()) {
+      <section
+        class="editor-panel rules-panel"
+        role="tabpanel"
+        [id]="tabPanelId('rules')"
+        [attr.aria-labelledby]="tabTabId('rules')"
+      >
+        <header class="config-head">
+          <h2>{{ 'entityEditor.prerequisites.heading' | t }}</h2>
+          <generic-badge tone="neutral" appearance="soft" size="md">
+            {{ 'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length } }}
+          </generic-badge>
+          <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [iconOnly]="true"
+              [ariaLabel]="
+                'entityEditor.helpAbout' | t: { topic: ('entityEditor.prerequisites.heading' | t) }
+              "
+            >
+              <generic-status-icon tone="info" [size]="16" />
+            </generic-button>
+          </generic-tooltip>
+        </header>
+
+        @if (!showsRulePicker()) {
+          <generic-callout tone="info" [title]="'entityEditor.sections.rules' | t">
+            {{ 'rulesWizard.combinedHint' | t }}
+          </generic-callout>
+        } @else {
+          <section class="node-card" aria-labelledby="prerequisites-pick-title">
+            <header class="node-card-head">
+              <h3 id="prerequisites-pick-title">
+                {{ 'entityEditor.prerequisites.chooseHeading' | t }}
+              </h3>
+            </header>
+
+            <generic-search-field
+              [label]="'entityEditor.prerequisites.search' | t"
+              [placeholder]="'entityEditor.prerequisites.searchPlaceholder' | t"
+              [clearLabel]="'common.actions.clearFilters' | t"
+              [value]="prerequisiteSearch()"
+              (valueChange)="prerequisiteSearch.set($event)"
+            />
+
+            <div class="window-grid">
+              <generic-select
+                [label]="'entityEditor.prerequisites.unitFilter' | t"
+                [options]="prerequisiteUnitOptions()"
+                [value]="prerequisiteUnit()"
+                (valueChange)="setPrerequisiteUnit($event)"
+              />
+              <generic-select
+                [label]="'entityEditor.prerequisites.kindFilter' | t"
+                [options]="prerequisiteKindOptions()"
+                [value]="prerequisiteKind()"
+                (valueChange)="setPrerequisiteKind($event)"
+              />
+            </div>
+
+            @if (visiblePrerequisiteCount() === 0) {
+              <p class="list-empty">{{ 'entityEditor.prerequisites.noMatches' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="clearPrerequisiteFilters()">
+                {{ 'entityEditor.prerequisites.clearFilters' | t }}
+              </generic-button>
+            } @else {
+              <!--
+                Sections and subsections are picked as elements of their own, besides the nodes.
+                Their arrow only folds them; a click on the line picks.
+              -->
+              <app-prerequisite-picker
+                [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+                [sections]="filteredPrerequisiteSections()"
+                [selected]="ruleLeafIds()"
+                [selecting]="true"
+                [startCollapsed]="true"
+                (toggled)="toggleRuleLeaf($event)"
+                (cleared)="cancelRuleSelection()"
+              />
+            }
+          </section>
+
+          <section class="node-card" aria-labelledby="prerequisites-summary-title">
+            <header class="node-card-head">
+              <h3 id="prerequisites-summary-title">
+                {{ 'entityEditor.prerequisites.summaryHeading' | t }}
+              </h3>
+              <generic-badge tone="neutral" appearance="soft" size="md">
+                {{
+                  (ruleLeafIds().length === 0
+                    ? 'entityEditor.prerequisites.summaryNone'
+                    : ruleLeafIds().length === 1
+                      ? 'entityEditor.prerequisites.summaryOne'
+                      : 'entityEditor.prerequisites.summaryMany'
+                  ) | t: { count: ruleLeafIds().length }
+                }}
+              </generic-badge>
+              <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
                 <generic-button
                   variant="quiet"
                   size="sm"
                   [iconOnly]="true"
-                  class="help-icon"
                   [ariaLabel]="
-                    'entityEditor.helpAbout' | t: { topic: ('entityEditor.allowedItems' | t) }
+                    'entityEditor.helpAbout'
+                      | t: { topic: ('entityEditor.prerequisites.summaryHeading' | t) }
                   "
                 >
                   <generic-status-icon tone="info" [size]="16" />
                 </generic-button>
               </generic-tooltip>
-            </legend>
-            <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
-            <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
-          </fieldset>
-        }
-
-        @if (supportsChallengeConfig() || nodeType() === 'theory' || !isNew()) {
-          <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.sections.availabilityState' | t }}</legend>
-            @if (supportsChallengeConfig()) {
-              <generic-checkbox
-                [label]="'entityEditor.challengeMandatory' | t"
-                [description]="'entityEditor.challengeMandatoryHint' | t"
-                [checked]="isMandatory()"
-                (checkedChange)="isMandatory.set($event)"
-              />
-            } @else if (nodeType() === 'theory') {
-              <generic-checkbox
-                [label]="'entityEditor.mandatory' | t"
-                [checked]="isMandatory()"
-                (checkedChange)="isMandatory.set($event)"
-              />
-            }
-            @if (!isNew()) {
-              <generic-checkbox
-                [label]="'entityEditor.available' | t"
-                [checked]="available()"
-                (checkedChange)="available.set($event)"
-              />
-              @if (reenableHint()) {
-                <p class="field-hint reenable-hint" role="status">
-                  {{ 'entityEditor.reenableHint' | t }}
-                </p>
-              }
-            }
-          </fieldset>
-        }
-      </section>
-    }
-
-    <!-- REGLAS -->
-    @if (showTabs() && activeTab() === 'rules' && showRules()) {
-      <section
-        class="editor-panel"
-        role="tabpanel"
-        [id]="tabPanelId('rules')"
-        [attr.aria-labelledby]="tabTabId('rules')"
-      >
-        <fieldset class="editor-section rules-section">
-          <legend>
-            {{ 'entityEditor.sections.rules' | t }}
-            @if (!isNew()) {
-              · {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
-            }
-          </legend>
-          @if (!showsRulePicker()) {
-            <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
-          } @else {
-            <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
+            </header>
             @if (isNew()) {
               <p class="field-hint">{{ 'entityEditor.rulesPicker.newHint' | t }}</p>
             }
-
-            <!--
-            The same button opens and closes the mode, so the focus stays on it. While it is on, a
-            click outside the drawer does not close it and the pick can be dropped from here.
-          -->
-            <div class="rule-actions">
-              <generic-button
-                size="sm"
-                [variant]="selecting() ? 'secondary' : 'primary'"
-                (click)="toggleRuleSelection()"
-              >
-                {{
-                  (selecting()
-                    ? 'entityEditor.rulesPicker.finishSelection'
-                    : 'entityEditor.rulesPicker.startSelection'
-                  ) | t
-                }}
-              </generic-button>
-              @if (selecting()) {
-                <button
-                  type="button"
-                  genericButton
-                  variant="quiet"
-                  size="sm"
-                  class="rule-cancel"
-                  (click)="cancelRuleSelection()"
-                >
-                  {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
-                </button>
-              }
-            </div>
-
-            <!--
-            Sections and subsections are picked as elements of their own, besides the nodes.
-            Their arrow only folds them, in both modes; a click on the line picks.
-          -->
-            <app-prerequisite-picker
-              [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-              [sections]="rulePickerOptions().sections"
-              [selected]="selecting() ? ruleLeafIds() : []"
-              [selecting]="selecting()"
-              [startCollapsed]="true"
-              (toggled)="toggleRuleLeaf($event)"
-              (cleared)="cancelRuleSelection()"
-            />
-
             <!-- What is picked: its place in the rule, the way out of each one and the all / any choice. -->
             <app-requirements-rule-panel
               class="rule-panel"
               [rows]="ruleRows()"
               [marked]="ruleMarked()"
               [mode]="draftRuleMode()"
-              [editing]="selecting()"
+              [editing]="true"
               [summary]="ruleSummary()"
               (mark)="markRuleOperand($event)"
               (group)="groupRuleOperands($event)"
               (remove)="removeRuleOperand($event)"
               (modeChange)="setRuleMode($event)"
             />
-
             <p class="tpi-sr-only" aria-live="polite">{{ ruleAnnouncement() }}</p>
-          }
-        </fieldset>
+          </section>
+        }
       </section>
     }
   }
@@ -984,6 +1253,21 @@
           {{ (htmlSaving() ? 'courses.htmlPage.saving' : 'courses.htmlPage.save') | t }}
         </generic-button>
       </div>
+    } @else if (challengeSelectionOpen()) {
+      <!-- The picker owns the footer: the notice says the node does not change yet. -->
+      <p class="field-hint picker-notice">
+        {{ 'entityEditor.challengePicker.selectionNotice' | t }}
+      </p>
+      <generic-button variant="ghost" size="sm" (click)="cancelChallengeSelection()">
+        {{ 'entityEditor.challengePicker.cancelSelection' | t }}
+      </generic-button>
+      <generic-button
+        size="sm"
+        [disabled]="!canConfirmChallenge()"
+        (click)="confirmChallengeSelection()"
+      >
+        {{ 'entityEditor.challengePicker.confirmSelection' | t }}
+      </generic-button>
     } @else {
       <!-- Only after a first attempt: it covers the fields of the tabs the teacher is not on. -->
       @if (submitted() && blockingError()) {
@@ -998,7 +1282,6 @@
     }
   </div>
 </generic-drawer>
-
 <generic-confirm-modal
   [open]="richContentLeaveConfirmationOpen()"
   [title]="'courses.htmlPage.leave.title' | t"

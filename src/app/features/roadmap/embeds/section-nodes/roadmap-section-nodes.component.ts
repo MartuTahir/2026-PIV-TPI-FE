@@ -52,6 +52,8 @@ import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { challengeDefaultsOf } from '../../data-access/challenge-pool/challenge-defaults';
+import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
@@ -425,19 +427,22 @@ export class RoadmapSectionNodesComponent {
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
-   * Retries reported by the Motor for the node being edited (P-23): read-only, never saved.
+   * Configuration reported by the Motor for the node being edited (P-23): read-only, never saved.
    * Every selection starts a new read and cancels the previous one (`switchMap`), so a late
    * answer for another challenge never overwrites the one on screen (race condition).
    */
-  private readonly retriesRequests = new Subject<string | undefined>();
-  readonly retriesFromMotor = toSignal(
-    this.retriesRequests.pipe(
+  private readonly motorDefaultsRequests = new Subject<string | undefined>();
+  readonly challengeDefaultsFromMotor = toSignal(
+    this.motorDefaultsRequests.pipe(
       switchMap(challengeId =>
-        challengeId ? this.retriesOf(challengeId) : of<number | null>(null),
+        challengeId ? this.defaultsOf(challengeId) : of<MotorChallengeDefaults | null>(null),
       ),
     ),
     { initialValue: null },
   );
+
+  /** Retries the Motor brings for the node being edited; `null` while unknown or without a challenge. */
+  readonly retriesFromMotor = computed(() => this.challengeDefaultsFromMotor()?.retries ?? null);
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -1389,7 +1394,7 @@ export class RoadmapSectionNodesComponent {
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
         ...(challengeTitle ? { challengeTitle } : {}),
-        difficulty: r.difficulty,
+        difficulty: r.difficulty ?? undefined,
         livesPolicy: r.livesPolicy,
         available: r.available,
         iconKey: r.iconKey,
@@ -1658,35 +1663,35 @@ export class RoadmapSectionNodesComponent {
     this.loadRetriesFromMotor(node.challengeId);
   }
 
-  /** Starts the read of the Motor retries for a challenge; `undefined` clears the preview. */
+  /** Starts the read of the Motor defaults for a challenge; `undefined` clears the preview. */
   private loadRetriesFromMotor(challengeId: string | undefined): void {
-    this.retriesRequests.next(challengeId);
+    this.motorDefaultsRequests.next(challengeId);
   }
 
-  /** Clears the retries preview and cancels a read still in flight. */
+  /** Clears the defaults preview and cancels a read still in flight. */
   private resetRetries(): void {
-    this.retriesRequests.next(undefined);
+    this.motorDefaultsRequests.next(undefined);
   }
 
-  /** Retries of a challenge: its academic history, or the catalogue when it is not the author's. */
-  private retriesOf(challengeId: string): Observable<number | null> {
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
+  /** Defaults of a challenge: its academic history, or the catalogue when it is not the author's. */
+  private defaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
+    // Retries and settings live in the academic version, and only its author (or an admin) can
+    // read the history. A professor editing someone else's node falls back to the catalogue,
     // so that refusal is not worth a toast.
     return this.challenges
       .getChallengeVersions(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(versions => versions[0]?.retries ?? null),
-        catchError(() => this.catalogRetriesOf(challengeId)),
+        map(versions => challengeDefaultsOf(versions[0])),
+        catchError(() => this.catalogDefaultsOf(challengeId)),
       );
   }
 
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private catalogRetriesOf(challengeId: string): Observable<number | null> {
+  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  private catalogDefaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
     return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
+      map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
       catchError(() => of(null)),
     );
   }

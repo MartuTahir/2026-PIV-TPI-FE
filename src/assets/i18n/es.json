@@ -20625,6 +20625,116 @@
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
     "scopeTitle": "Alcance de estos cambios",
     "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
+    "xp": "{{ xp }} XP",
+    "minutesPerAttempt": "Minutos por intento.",
+    "header": {
+      "breadcrumbRoot": "Editor de recorrido",
+      "breadcrumbNode": "Nodo de desafío",
+      "nodeBadge": "Nodo de desafío",
+      "unsavedBadge": "Cambios sin guardar"
+    },
+    "overrides": {
+      "originLabel": "Origen del valor",
+      "own": "Solo este nodo",
+      "inherit": "Volver a heredar",
+      "ownChip": "Solo este nodo",
+      "inheritChip": "Heredado",
+      "ownCountOne": "{{ count }} grupo usa valores propios de este nodo.",
+      "ownCountMany": "{{ count }} grupos usan valores propios de este nodo.",
+      "ownCountNone": "Todos los valores los define el desafío.",
+      "inheritAll": "Volver a heredar todo",
+      "inheritedValue": "Valor heredado del desafío",
+      "inheritedNone": "El desafío no define este valor: lo decide el Motor.",
+      "noTimeLimit": "Sin límite de tiempo",
+      "inheritedMinutes": "{{ minutes }} min · lo define el desafío",
+      "ownMinutes": "{{ minutes }} min · solo este nodo",
+      "unlimitedRetries": "Reintentos ilimitados",
+      "inheritedRetries": "{{ retries }} intentos · los define el desafío",
+      "ownRetries": "{{ retries }} intentos · solo este nodo",
+      "inheritedDifficulty": "{{ value }} · {{ xp }} XP · lo define el desafío",
+      "ownDifficulty": "{{ value }} · {{ xp }} XP · solo este nodo",
+      "livesSummary": "Consume vida: {{ consume }} · Recuperación: {{ recovery }}",
+      "aiInherited": "Heredado del desafío",
+      "aiOwn": "Solo este nodo · {{ roles }}",
+      "aiOwnEmpty": "Solo este nodo · sin asistentes elegidos",
+      "itemsInherited": "Sin restricción · todos los ítems",
+      "itemsOwn": "{{ count }} de {{ total }} permitidos",
+      "groups": {
+        "timeLimit": "Tiempo para resolver",
+        "retries": "Disponibilidad y reintentos",
+        "difficulty": "Dificultad y experiencia",
+        "lives": "Vidas",
+        "ai": "Inteligencia artificial",
+        "items": "Ítems permitidos en el desafío"
+      }
+    },
+    "ai": {
+      "rolesLabel": "Asistentes que puede usar el nodo",
+      "roles": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Acompaña al alumno durante el intento y responde sus dudas."
+        },
+        "CORRECTOR": {
+          "label": "Corrector",
+          "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
+        }
+      },
+      "rolesPending": "El Motor todavía no guarda qué asistentes usa cada nodo: la elección se envía cuando esté disponible."
+    },
+    "prerequisites": {
+      "heading": "Prerrequisitos para desbloquear",
+      "selectedCount": "{{ count }} seleccionados",
+      "chooseHeading": "Elegir prerrequisitos",
+      "search": "Buscar nodo, unidad o subsección",
+      "searchPlaceholder": "Nombre del nodo, unidad o subsección…",
+      "unitFilter": "Unidad de origen",
+      "kindFilter": "Tipo de elemento",
+      "allUnits": "Todas las unidades",
+      "allKinds": "Todos los tipos",
+      "kinds": {
+        "unit": "Unidad",
+        "subsection": "Subsección",
+        "node": "Nodo"
+      },
+      "noMatches": "Ningún elemento coincide con la búsqueda o los filtros.",
+      "clearFilters": "Limpiar filtros",
+      "summaryHeading": "El alumno tiene que completar",
+      "summaryNone": "Sin prerrequisitos · 0 seleccionados",
+      "summaryOne": "{{ count }} elemento seleccionado",
+      "summaryMany": "{{ count }} elementos seleccionados",
+      "appliesNotice": "El prerrequisito desbloquea este nodo; no cambia el resto de la unidad."
+    },
+    "challengePicker": {
+      "confirmed": "Desafío confirmado en este nodo",
+      "keptUntilConfirm": "Se mantiene hasta confirmar",
+      "createNew": "Crear desafío nuevo",
+      "fullList": "Lista completa",
+      "fullListCountOne": "{{ count }} desafío",
+      "fullListCountMany": "{{ count }} desafíos",
+      "currentTag": "Actual",
+      "pendingTag": "Pendiente",
+      "searchPlaceholder": "Buscar por nombre del desafío",
+      "cancelSelection": "Cancelar selección",
+      "confirmSelection": "Confirmar selección",
+      "selectionNotice": "La selección no cambia hasta que la confirmes.",
+      "change": "Cambiar desafío",
+      "editOriginal": "Editar desafío original",
+      "confirmedShort": "Confirmado",
+      "typeLabel": "Práctico",
+      "noChallengeYet": "Este nodo todavía no tiene desafío."
+    },
+    "nodeOptions": {
+      "heading": "Opciones del nodo",
+      "summaryAvailable": "Disponible",
+      "summaryUnavailable": "No disponible",
+      "summaryMandatory": "Obligatorio",
+      "summaryOptional": "Opcional",
+      "summaryExam": "Examen",
+      "examLabel": "Es un examen",
+      "examHint": "El examen se rinde una vez por intento y exige un tiempo límite. Mantiene el desafío elegido."
+    },
+    "appliesNotice": "Los cambios se aplican solo a este nodo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -20717,7 +20827,9 @@
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consume vida",
-      "recovery": "Recuperación de vida"
+      "recovery": "Recuperación de vida",
+      "yes": "Sí",
+      "no": "No"
     },
     "livesHint": "Consume vida: cada intento gasta una vida del alumno. Recuperación de vida: el desafío devuelve vidas en vez de gastarlas.",
     "usesAi": "Usa IA",

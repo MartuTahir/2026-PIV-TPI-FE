@@ -14,6 +14,8 @@ import { finalize, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  type GenericBreadcrumbItem,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -21,9 +23,11 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericDateTimeField,
+  GenericDisclosure,
   GenericDrawer,
-  GenericDropdown,
   GenericIcon,
+  GenericIconPicker,
+  type GenericIconPickerOption,
   GenericInput,
   GenericImportButton,
   GenericModal,
@@ -69,12 +73,14 @@ import {
   type ChallengePoolChoices,
   type ChallengePoolItem,
   type ChallengePoolType,
+  type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
 import {
   ICON_KEYS,
   BASE_DIFFICULTIES,
   FALLBACK_XP_BY_DIFFICULTY,
+  defaultIconKeyOf,
   type Difficulty,
   type IconKey,
   type ItemEffect,
@@ -134,6 +140,7 @@ import {
   countIsInvalid,
   countOf,
   dateTimeFieldValue,
+  hasMandatoryChoice,
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
@@ -179,12 +186,38 @@ export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 export type NodeEditorTab = 'identity' | 'availability' | 'rules';
 
 /**
+ * Where a node setting comes from. A node inherits the challenge's own configuration until the
+ * teacher sets the value for this node only; the wire carries «no override» as an absent field
+ * (or `null` where the backend distinguishes it from an empty list), never as a made-up default.
+ */
+export type SettingOrigin = 'inherit' | 'own';
+
+/**
+ * Which assistant an AI-enabled node uses. A node may ask for the tutor, the corrector or both;
+ * the pair is kept sorted so the value compares and saves the same way whatever the click order.
+ */
+export type AiRole = 'TUTOR' | 'CORRECTOR';
+
+/** Every AI role the node may turn on, in display order. */
+export const AI_ROLES: readonly AiRole[] = ['TUTOR', 'CORRECTOR'];
+
+/**
+ * Groups of configuration the node may override, in the order the panel shows them. `lives` is
+ * there too although it never inherits: the backend keeps it as a node-only policy with no
+ * challenge or course default behind it, so it is always the node's own.
+ */
+export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | 'ai' | 'items';
+
+/**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
 const TAB_PREFIX = 'node-editor';
 
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
+
+/** One group of the prerequisites tree the panel can filter to. */
+export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
 export interface EditorResult {
   title: string;
@@ -211,8 +244,11 @@ export interface EditorResult {
   ruleMode?: PrerequisiteMode;
   /** Full rule when it says more than the flat fields (groups or a minimum XP). */
   rule?: RuleGroup;
-  // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
-  difficulty?: Difficulty;
+  /**
+   * Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent leaves the
+   * node as it is (a new node inherits the challenge's own); `null` gives back a saved override.
+   */
+  difficulty?: Difficulty | null;
   /** Effects of the items the node allows; absent means no override, [] means none. */
   allowedItemEffects?: ItemEffect[];
   /**
@@ -282,8 +318,10 @@ interface PublishedResource {
     GenericConfirmModal,
     GenericDateTimeField,
     GenericDrawer,
-    GenericDropdown,
+    GenericDisclosure,
+    GenericBreadcrumb,
     GenericIcon,
+    GenericIconPicker,
     GenericInput,
     GenericImportButton,
     GenericModal,
@@ -342,6 +380,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
+  /**
+   * Everything the linked challenge already carries in the Motor. A node that sets no override
+   * shows these values as the ones it inherits; `null` means the Motor decides.
+   */
+  readonly challengeDefaults = input<MotorChallengeDefaults | null>(null);
   /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
   readonly aiEnabled = input(true);
   /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
@@ -878,7 +921,10 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly showChallengeSummary = computed(
     () =>
-      !!this.challengeId() && !this.archivedChallengeChosen() && !this.choosingAnotherChallenge(),
+      !!this.challengeId() &&
+      !this.archivedChallengeChosen() &&
+      !this.choosingAnotherChallenge() &&
+      !this.challengeSelectionOpen(),
   );
 
   readonly createdChallengeType = computed(() =>
@@ -971,10 +1017,25 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
-      { id: 'identity', label: this.i18n.t('entityEditor.tabs.identity') },
-      { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
+      {
+        id: 'identity',
+        label: this.i18n.t('entityEditor.tabs.identity'),
+        icon: 'scroll',
+      },
+      {
+        id: 'availability',
+        label: this.i18n.t('entityEditor.tabs.availability'),
+        icon: 'sliders',
+      },
     ];
-    if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.showRules()) {
+      tabs.push({
+        id: 'rules',
+        label: this.i18n.t('entityEditor.tabs.rules'),
+        icon: 'key',
+        count: this.ruleLeafIds().length,
+      });
+    }
     return tabs;
   });
 
@@ -1035,6 +1096,11 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
+    // A node that never set a value of its own inherits the challenge's; one that did keeps it.
+    this.retriesOrigin.set(this.initialAllowedRetries() === undefined ? 'inherit' : 'own');
+    this.timeLimitOrigin.set(this.initialTimeLimitMinutes() === undefined ? 'inherit' : 'own');
+    this.difficultyOrigin.set(this.initialDifficulty() === undefined ? 'inherit' : 'own');
+    this.aiOrigin.set(this.initialUsesAi() ? 'own' : 'inherit');
     // No list means no override, which the Motor reads as every item allowed: a new challenge
     // and a node saved without one open with everything ticked. A saved or restored list (even an
     // empty one) is kept as it is.
@@ -1488,11 +1554,14 @@ export class EntityEditorDialogComponent implements OnInit {
     this.challengeId.set(challenge.challengeId);
     // A pick from the list closes it: the choice shows as the summary row.
     this.choosingAnotherChallenge.set(false);
-    // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
+    // The chosen challenge proposes its difficulty, but only while the node inherits it: a node
+    // that set one of its own keeps it.
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,
     );
-    if (match) this.difficulty.set(toNodeDifficulty(match.difficulty));
+    if (match && this.difficultyOrigin() === 'inherit') {
+      this.difficulty.set(toNodeDifficulty(match.difficulty));
+    }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
   }
@@ -1663,11 +1732,540 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Node types the dialog can set. */
   readonly nodeTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.nodeTypes.map(type => ({
-      value: type,
-      label: this.i18n.t(this.nodeTypeLabel[type]),
+    // An exam is not a modality of its own: it is the «es un examen» switch of the node options,
+    // which keeps the chosen challenge instead of dropping it as a type change would.
+    return this.nodeTypes
+      .filter(type => type !== 'boss')
+      .map(type => ({
+        value: type,
+        label: this.i18n.t(this.nodeTypeLabel[type]),
+      }));
+  });
+
+  /** Whether the node options card offers the exam switch: only a node that carries a challenge. */
+  readonly showsExamOption = computed(
+    () => this.kind() === 'node' && this.supportsChallengeConfig(),
+  );
+
+  /** Whether the node is an exam right now (backend `EXAM`, the `boss` type in the front). */
+  readonly isExamChosen = computed(() => this.isExam());
+
+  /** Icon the header tile and the picker show: the chosen one, or the type's own. */
+  readonly effectiveIconKey = computed<IconKey>(
+    () => this.iconKey() ?? defaultIconKeyOf(this.nodeType()),
+  );
+
+  /** Whether the node options section is open; closed by default, its summary says the state. */
+  readonly nodeOptionsOpen = signal(false);
+
+  /** State of the node options while the section is closed: available, mandatory, exam. */
+  nodeOptionsSummary(): string {
+    this.i18n.lang();
+    const parts = [
+      this.i18n.t(
+        this.available()
+          ? 'entityEditor.nodeOptions.summaryAvailable'
+          : 'entityEditor.nodeOptions.summaryUnavailable',
+      ),
+    ];
+    if (hasMandatoryChoice(this.nodeType())) {
+      parts.push(
+        this.i18n.t(
+          this.isMandatory()
+            ? 'entityEditor.nodeOptions.summaryMandatory'
+            : 'entityEditor.nodeOptions.summaryOptional',
+        ),
+      );
+    }
+    if (this.isExam()) parts.push(this.i18n.t('entityEditor.nodeOptions.summaryExam'));
+    return parts.join(' · ');
+  }
+
+  /** The two origins a group can have, as the segmented control names them. */
+  readonly originOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'own', label: this.i18n.t('entityEditor.overrides.own') },
+      { value: 'inherit', label: this.i18n.t('entityEditor.overrides.inherit') },
+    ];
+  });
+
+  /** Assistants of the node as the option cards bind them (a plain list of values). */
+  readonly aiRoleValues = computed<string[]>(() => [...this.aiRoles()]);
+
+  /** Stores the assistants the cards report, ignoring anything outside the catalogue. */
+  setAiRoles(values: readonly string[]): void {
+    this.aiRoles.set(AI_ROLES.filter(role => values.includes(role)));
+  }
+
+  /** Icon picker options: the catalogue, each named by its dictionary label. */
+  readonly iconOptions = computed<GenericIconPickerOption[]>(() => {
+    this.i18n.lang();
+    return ICON_KEYS.map(code => ({
+      value: code,
+      label: this.i18n.t(this.iconKeyLabel[code]),
     }));
   });
+
+  /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
+  setIconKey(value: string): void {
+    if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
+  }
+
+  /** Type of the node as the header badge names it. */
+  readonly nodeTypeLabelOf = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.nodeTypeLabel[this.nodeType()] ?? 'roadmapLabels.nodeType.theory');
+  });
+
+  /** Trail of the header: where the editor sits, then the kind of record it edits. */
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'editor', label: this.i18n.t('entityEditor.header.breadcrumbRoot') },
+      { id: 'node', label: this.i18n.t('entityEditor.header.breadcrumbNode') },
+    ];
+  });
+
+  /** Configuration groups the teacher opened; more than one can stay open at a time. */
+  readonly openConfigGroups = signal<readonly OverrideGroup[]>(['timeLimit']);
+
+  isGroupOpen(group: OverrideGroup): boolean {
+    return this.openConfigGroups().includes(group);
+  }
+
+  setGroupOpen(group: OverrideGroup, open: boolean): void {
+    this.openConfigGroups.update(groups =>
+      open ? [...new Set([...groups, group])] : groups.filter(item => item !== group),
+    );
+  }
+
+  /** One line the closed group shows, so its state is read without opening it. */
+  summaryOf(group: OverrideGroup): string {
+    this.i18n.lang();
+    const inherited = this.inherited();
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitOrigin() === 'inherit'
+          ? inherited.timeLimitMinutes === null
+            ? this.i18n.t('entityEditor.overrides.noTimeLimit')
+            : this.i18n.t('entityEditor.overrides.inheritedMinutes', {
+                minutes: inherited.timeLimitMinutes,
+              })
+          : this.i18n.t('entityEditor.overrides.ownMinutes', { minutes: this.timeLimitField() });
+      case 'retries':
+        return this.retriesOrigin() === 'inherit'
+          ? inherited.retries === null
+            ? this.i18n.t('entityEditor.overrides.unlimitedRetries')
+            : this.i18n.t('entityEditor.overrides.inheritedRetries', {
+                retries: inherited.retries,
+              })
+          : this.i18n.t('entityEditor.overrides.ownRetries', {
+              retries: this.allowedRetriesField(),
+            });
+      case 'difficulty':
+        return this.difficultyOrigin() === 'inherit'
+          ? this.i18n.t('entityEditor.overrides.inheritedDifficulty', {
+              value: this.i18n.t('entityEditor.difficulties.' + this.difficulty()),
+              xp: this.difficultyXp(),
+            })
+          : this.i18n.t('entityEditor.overrides.ownDifficulty', {
+              value: this.i18n.t('entityEditor.difficulties.' + this.difficulty()),
+              xp: this.difficultyXp(),
+            });
+      case 'lives':
+        return this.i18n.t('entityEditor.overrides.livesSummary', {
+          consume: this.i18n.t(
+            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.no' : 'entityEditor.lives.yes',
+          ),
+          recovery: this.i18n.t(
+            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
+          ),
+        });
+      case 'ai':
+        return this.aiOrigin() === 'inherit'
+          ? this.i18n.t('entityEditor.overrides.aiInherited')
+          : this.aiRoles().length === 0
+            ? this.i18n.t('entityEditor.overrides.aiOwnEmpty')
+            : this.i18n.t('entityEditor.overrides.aiOwn', {
+                roles: this.aiRoles()
+                  .map(role => this.i18n.t(`entityEditor.ai.roles.${role}.label`))
+                  .join(' · '),
+              });
+      case 'items':
+        return this.itemEffectsInherited()
+          ? this.i18n.t('entityEditor.overrides.itemsInherited')
+          : this.i18n.t('entityEditor.overrides.itemsOwn', {
+              count: this.itemEffects().length,
+              total: ITEM_EFFECTS.length,
+            });
+    }
+  }
+
+  /** Whether the group sets a value of its own, for its chip. */
+  isGroupOwn(group: OverrideGroup): boolean {
+    if (group === 'items') return !this.itemEffectsInherited();
+    if (group === 'lives') return true;
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitOrigin() === 'own';
+      case 'retries':
+        return this.retriesOrigin() === 'own';
+      case 'difficulty':
+        return this.difficultyOrigin() === 'own';
+      case 'ai':
+        return this.aiOrigin() === 'own';
+    }
+  }
+
+  /**
+   * Turns the node into an exam or back into the challenge it points at. Unlike a type change it
+   * keeps the linked challenge: an exam is the same challenge with the Motor exam flag on, so
+   * losing it would force the teacher to pick it again. The lives policy and the exam time limit
+   * are the two settings the backend ties to that flag.
+   */
+  setExam(isExam: boolean): void {
+    const target: NodeType = isExam ? 'boss' : this.challengeModality();
+    if (this.nodeType() === target) return;
+    this.nodeType.set(target);
+    if (isExam) {
+      this.livesPolicy.set('STANDARD');
+      if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+        this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+      }
+    }
+  }
+
+  /** Modality of the linked challenge, or of the current type when nothing is linked yet. */
+  private challengeModality(): NodeType {
+    const id = this.challengeId();
+    const match = this.challengeCatalog().challenges.find(entry => entry.challengeId === id);
+    if (match) return match.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
+    return this.nodeType() === 'theory' ? 'practical-challenge' : this.nodeType();
+  }
+
+  // ------------------------------------------------------------------ inherited settings
+
+  /**
+   * What the linked challenge already carries in the Motor. `null` everywhere while no challenge
+   * is linked: then there is nothing to inherit and the fields stay empty.
+   */
+  readonly inherited = computed<MotorChallengeDefaults>(() => {
+    const provided = this.challengeDefaults();
+    if (provided) return provided;
+    // Hosts (and specs) that only know the retries of the Motor keep reporting those.
+    const retries = this.retriesFromMotor();
+    return {
+      retries,
+      timeLimitMinutes: null,
+      allowedItemEffects: null,
+      usesAi: null,
+      difficulty: null,
+    };
+  });
+
+  /** Where the time limit of the node comes from: the challenge, or this node only. */
+  readonly timeLimitOrigin = signal<SettingOrigin>('inherit');
+  /** Where the attempts of the node come from: the challenge, or this node only. */
+  readonly retriesOrigin = signal<SettingOrigin>('inherit');
+  /** Where the difficulty of the node comes from: the challenge, or this node only. */
+  readonly difficultyOrigin = signal<SettingOrigin>('inherit');
+  /** Whether the node uses the AI of its challenge, or turns it on for itself. */
+  readonly aiOrigin = signal<SettingOrigin>('inherit');
+  /** Assistants an AI-enabled node asks for; empty while it inherits the challenge's AI. */
+  readonly aiRoles = signal<readonly AiRole[]>([]);
+
+  /** Every assistant the node can turn on, as the cards of the AI section list them. */
+  readonly aiRoleChoices = computed<
+    readonly { value: AiRole; label: string; description: string }[]
+  >(() => {
+    this.i18n.lang();
+    return AI_ROLES.map(role => ({
+      value: role,
+      label: this.i18n.t(`entityEditor.ai.roles.${role}.label`),
+      description: this.i18n.t(`entityEditor.ai.roles.${role}.description`),
+    }));
+  });
+
+  /**
+   * The item effects the node allows. «No override» is the whole catalogue, which is exactly what
+   * the backend reads as no restriction, so an untouched node saves nothing and the chip can say
+   * it inherits the challenge.
+   */
+  readonly itemEffectsInherited = computed(() => this.itemEffects().length === ITEM_EFFECTS.length);
+
+  /** Which groups set a value of their own, for the counter of the configuration panel. */
+  readonly ownGroups = computed<readonly OverrideGroup[]>(() => {
+    if (!this.supportsChallengeConfig()) return [];
+    const groups: OverrideGroup[] = [];
+    if (this.timeLimitOrigin() === 'own') groups.push('timeLimit');
+    if (this.retriesOrigin() === 'own') groups.push('retries');
+    if (this.difficultyOrigin() === 'own') groups.push('difficulty');
+    if (this.aiOrigin() === 'own') groups.push('ai');
+    if (!this.itemEffectsInherited()) groups.push('items');
+    return groups;
+  });
+
+  /** The groups whose value comes from the challenge, in the panel's order. */
+  readonly inheritedGroups = computed<readonly OverrideGroup[]>(() => {
+    if (!this.supportsChallengeConfig()) return [];
+    const own = new Set(this.ownGroups());
+    return (['timeLimit', 'retries', 'difficulty', 'ai', 'items'] as const).filter(
+      group => !own.has(group),
+    );
+  });
+
+  /** Human label of a group, for its chip and its summary line. */
+  groupLabel(group: OverrideGroup): string {
+    this.i18n.lang();
+    return this.i18n.t(`entityEditor.overrides.groups.${group}`);
+  }
+
+  /** Sets the time limit from the challenge or for this node only. */
+  setTimeLimitOrigin(origin: SettingOrigin): void {
+    this.timeLimitOrigin.set(origin);
+    if (origin === 'inherit') this.timeLimitField.set('');
+  }
+
+  /** Sets the attempts from the challenge or for this node only. */
+  setRetriesOrigin(origin: SettingOrigin): void {
+    this.retriesOrigin.set(origin);
+    if (origin === 'inherit') this.allowedRetriesField.set('');
+  }
+
+  /** Sets the difficulty from the challenge or for this node only. */
+  setDifficultyOrigin(origin: SettingOrigin): void {
+    this.difficultyOrigin.set(origin);
+    if (origin === 'inherit') {
+      const inherited = this.inherited().difficulty;
+      if (inherited) this.difficulty.set(toNodeDifficulty(inherited));
+    }
+  }
+
+  /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
+  setAiOrigin(origin: SettingOrigin): void {
+    this.aiOrigin.set(origin);
+    if (origin === 'inherit') {
+      this.usesAi.set(false);
+      this.aiRoles.set([]);
+    }
+  }
+
+  /** Turns one assistant on or off for an AI-enabled node. */
+  toggleAiRole(role: AiRole): void {
+    this.aiRoles.update(roles =>
+      roles.includes(role) ? roles.filter(item => item !== role) : [...roles, role],
+    );
+  }
+
+  /** Whether the node asks that assistant for this node only. */
+  hasAiRole(role: AiRole): boolean {
+    return this.aiRoles().includes(role);
+  }
+
+  /** Gives every overridable group back to the challenge, in one action. */
+  inheritEverything(): void {
+    this.setTimeLimitOrigin('inherit');
+    this.setRetriesOrigin('inherit');
+    this.setDifficultyOrigin('inherit');
+    this.setAiOrigin('inherit');
+    this.itemEffects.set([...ITEM_EFFECTS]);
+  }
+
+  // ------------------------------------------------------------------ challenge selection
+
+  /**
+   * Whether the challenge picker took over the panel. The pick is staged, not applied: leaving
+   * without confirming keeps the node's challenge as it was.
+   */
+  readonly challengeSelectionOpen = signal(false);
+  /** Challenge the teacher picked and did not confirm yet; empty while none is staged. */
+  readonly pendingChallengeId = signal('');
+  readonly pendingChallengeType = signal<ChallengePoolType | null>(null);
+
+  /** Whether the staged pick differs from the challenge the node has, so confirming changes it. */
+  readonly canConfirmChallenge = computed(
+    () => !!this.pendingChallengeId() && this.pendingChallengeId() !== this.challengeId(),
+  );
+
+  /** Opens the picker with the current challenge as the staged one. */
+  openChallengeSelection(): void {
+    this.pendingChallengeId.set(this.challengeId());
+    this.pendingChallengeType.set(this.challengeTypeOf(this.challengeId()));
+    this.challengeSelectionOpen.set(true);
+  }
+
+  /** Stages a pick from the list; nothing is applied until the teacher confirms. */
+  stageChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    this.pendingChallengeId.set(challenge.challengeId);
+    this.pendingChallengeType.set(challenge.type);
+  }
+
+  /** Leaves the picker without touching the node. */
+  cancelChallengeSelection(): void {
+    this.challengeSelectionOpen.set(false);
+    this.pendingChallengeId.set('');
+    this.pendingChallengeType.set(null);
+  }
+
+  /** Applies the staged pick: the node takes the challenge and its modality. */
+  confirmChallengeSelection(): void {
+    const id = this.pendingChallengeId();
+    const type = this.pendingChallengeType();
+    if (!id || !type) return;
+    this.selectChallenge({ challengeId: id, type });
+    this.challengeSelectionOpen.set(false);
+    this.pendingChallengeId.set('');
+    this.pendingChallengeType.set(null);
+  }
+
+  /** Modality of a challenge of the catalog, `null` when the catalog does not list it. */
+  private challengeTypeOf(challengeId: string): ChallengePoolType | null {
+    if (!challengeId) return null;
+    return (
+      this.challengeCatalog().challenges.find(entry => entry.challengeId === challengeId)?.type ??
+      null
+    );
+  }
+
+  /** Whether the staged challenge is the one the node already has. */
+  isPendingChallenge(challengeId: string): boolean {
+    return this.pendingChallengeId() === challengeId;
+  }
+
+  // ------------------------------------------------------------------ prerequisites filters
+
+  /** What the prerequisites tree searches for, by name. */
+  readonly prerequisiteSearch = signal('');
+  /** Unit the tree is filtered to; `all` lists every unit. */
+  readonly prerequisiteUnit = signal('all');
+  /** Kind of element the tree lists; `all` lists units, subsections and nodes. */
+  readonly prerequisiteKind = signal<PrerequisiteKindFilter>('all');
+
+  /** Units the tree can be filtered to, with the ones that hold something to require. */
+  readonly prerequisiteUnitOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = [
+      { value: 'all', label: this.i18n.t('entityEditor.prerequisites.allUnits') },
+    ];
+    for (const section of this.rulePickerOptions().sections) {
+      options.push({ value: section.element.id, label: section.element.name });
+    }
+    return options;
+  });
+
+  /** Kinds of element of the tree, as the filter names them. */
+  readonly prerequisiteKindOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('entityEditor.prerequisites.allKinds') },
+      { value: 'unit', label: this.i18n.t('entityEditor.prerequisites.kinds.unit') },
+      { value: 'subsection', label: this.i18n.t('entityEditor.prerequisites.kinds.subsection') },
+      { value: 'node', label: this.i18n.t('entityEditor.prerequisites.kinds.node') },
+    ];
+  });
+
+  /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
+    const query = this.prerequisiteSearch().trim().toLowerCase();
+    const unit = this.prerequisiteUnit();
+    const kind = this.prerequisiteKind();
+    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
+    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
+      const children = section.sections
+        .map(keep)
+        .filter((child): child is PrerequisiteSection => child !== null);
+      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
+      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
+      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
+      return {
+        element: section.element,
+        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
+        sections: children,
+      };
+    };
+    const units =
+      unit === 'all'
+        ? this.rulePickerOptions().sections
+        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
+    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
+  });
+
+  /** How many elements the current filters leave to pick, for the counter of the section. */
+  readonly visiblePrerequisiteCount = computed(() =>
+    countPrerequisiteElements(this.filteredPrerequisiteSections()),
+  );
+
+  /** Clears both filters and the search, back to the whole tree. */
+  clearPrerequisiteFilters(): void {
+    this.prerequisiteSearch.set('');
+    this.prerequisiteUnit.set('all');
+    this.prerequisiteKind.set('all');
+  }
+
+  setPrerequisiteUnit(value: string): void {
+    this.prerequisiteUnit.set(value || 'all');
+  }
+
+  setPrerequisiteKind(value: string): void {
+    if (value === 'all' || value === 'unit' || value === 'subsection' || value === 'node') {
+      this.prerequisiteKind.set(value);
+    }
+  }
+
+  // ------------------------------------------------------------------ unsaved changes
+
+  /**
+   * Whether the form differs from what the node had when it opened. Drives the header badge and
+   * nothing else: the dialog still saves with or without changes, as it always did.
+   */
+  readonly dirty = computed(() => {
+    // A new node has nothing to compare against: everything it holds is the form it starts with.
+    if (this.isNew()) return false;
+    const before = this.initialValues();
+    const after = this.currentValues();
+    return after.some((value, index) => value !== before[index]);
+  });
+
+  /** What the node had when it opened, in a fixed order that `currentValues` repeats. */
+  private readonly initialValues = computed<readonly unknown[]>(() => [
+    this.initialTitle().trim(),
+    this.initialDescription().trim(),
+    this.initialNodeType(),
+    this.initialChallengeId(),
+    this.initialIsMandatory(),
+    this.initialAvailable(),
+    this.initialIconKey() ?? '',
+    this.initialContentId() ?? NO_MATERIAL,
+    this.initialLivesPolicy(),
+    this.initialDifficulty() ?? '',
+    this.initialAllowedRetries() ?? null,
+    this.initialTimeLimitMinutes() ?? null,
+    this.initialAvailableFrom() ?? '',
+    this.initialAvailableUntil() ?? '',
+    this.initialUsesAi(),
+    this.initialItemEffects()?.slice().sort().join(',') ?? null,
+  ]);
+
+  /** What the form holds right now, in the same order as `initialValues`. */
+  private readonly currentValues = computed<readonly unknown[]>(() => [
+    this.title().trim(),
+    this.description().trim(),
+    this.nodeType(),
+    this.challengeId(),
+    this.isMandatory(),
+    this.available(),
+    this.iconKey() ?? '',
+    this.contentId(),
+    this.livesPolicy(),
+    this.difficultyOrigin() === 'own' ? this.difficulty() : '',
+    this.allowedRetriesField().trim() === '' ? null : (countOf(this.allowedRetriesField()) ?? null),
+    this.timeLimitField().trim() === '' ? null : (countOf(this.timeLimitField()) ?? null),
+    this.availableFromIso() ?? '',
+    this.availableUntilIso() ?? '',
+    this.usesAi(),
+    this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
+  ]);
 
   /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1896,23 +2494,10 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.ruleKinds().get(id) ?? 'node';
   }
 
-  startRuleSelection(): void {
-    this.startRulePicking();
-    this.selecting.set(true);
-    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionMode'));
-  }
-
-  toggleRuleSelection(): void {
-    if (this.selecting()) this.finishRuleSelection();
-    else this.startRuleSelection();
-  }
-
-  finishRuleSelection(): void {
-    if (!this.selecting()) return;
-    this.selecting.set(false);
-    this.ruleMarked.set([]);
-    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionKept'));
-  }
+  /**
+   * The tree is always pickable: the first pick opens the mode, and clearing the pick leaves it.
+   * There is no «start selecting» step any more, so the mode follows the picks themselves.
+   */
 
   toggleRuleLeaf(id: string): void {
     this.startRulePicking();
@@ -2167,16 +2752,60 @@ export class EntityEditorDialogComponent implements OnInit {
       ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
       ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
       rule: this.sendsRule() ? this.ruleTree() : undefined,
-      difficulty: this.supportsChallengeConfig() ? this.difficulty() : undefined,
+      // An inherited difficulty travels as «no value», which is what the backend reads as
+      // «the Motor decides»; a full replace clears the saved one with `null`.
+      difficulty: this.supportsChallengeConfig() ? this.sentDifficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
-      allowedRetries: this.supportsChallengeConfig()
-        ? countOf(this.allowedRetriesField())
+      allowedRetries:
+        this.supportsChallengeConfig() && this.retriesOrigin() === 'own'
+          ? countOf(this.allowedRetriesField())
+          : undefined,
+      timeLimitMinutes:
+        this.supportsChallengeConfig() && this.timeLimitOrigin() === 'own'
+          ? countOf(this.timeLimitField())
+          : undefined,
+      // «No override» is the whole catalogue, which the backend already reads as no restriction.
+      allowedItemEffects: this.supportsChallengeConfig()
+        ? this.itemEffectsInherited()
+          ? undefined
+          : [...this.itemEffects()]
         : undefined,
-      timeLimitMinutes: this.supportsChallengeConfig() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: this.supportsChallengeConfig() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };
   }
+
+  /**
+   * Difficulty as it travels: the chosen one when the node sets it, `null` when it has to give
+   * back the one it had saved, and `undefined` when the node never had one of its own.
+   */
+  private sentDifficulty(): Difficulty | null | undefined {
+    if (this.difficultyOrigin() === 'own') return this.difficulty();
+    return this.initialDifficulty() !== undefined ? null : undefined;
+  }
+}
+
+/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
+function matchesPrerequisiteSection(
+  section: PrerequisiteSection,
+  query: string,
+  kind: PrerequisiteKindFilter,
+): boolean {
+  const byKind =
+    kind === 'all' ||
+    (kind === 'unit' && section.element.path === '') ||
+    (kind === 'subsection' && section.element.path !== '') ||
+    kind === 'node';
+  if (!byKind) return false;
+  return !query || section.element.name.toLowerCase().includes(query);
+}
+
+/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
+function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
+  return sections.reduce(
+    (total, section) =>
+      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
+    0,
+  );
 }

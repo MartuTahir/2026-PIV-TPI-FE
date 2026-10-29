@@ -134,6 +134,8 @@ function sameCount(left: number | null | undefined, right: number | null | undef
 export function nodeEditNeedsFullReplace(r: EditorResult, current: EditableActivity): boolean {
   if (!sameBound(r.availableFrom, current.availableFrom)) return true;
   if (!sameBound(r.availableUntil, current.availableUntil)) return true;
+  // Giving back an overridden difficulty is a clear: only the full PUT can write it as «none».
+  if (r.difficulty === null) return true;
   const type = r.nodeType ?? current.type;
   if (!supportsChallengeConfig(type)) {
     // Leaving the challenge type drops the limits and the challenge: only the PUT can clear them.
@@ -211,7 +213,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     type: nodeType,
     isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
     description: r.description,
-    difficulty: supportsChallengeConfig(nodeType) ? r.difficulty : undefined,
+    difficulty: supportsChallengeConfig(nodeType) ? (r.difficulty ?? undefined) : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     challengeId: supportsChallengeConfig(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
@@ -252,8 +254,12 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
       ? (r.isMandatory ?? current.isMandatory)
       : current.isMandatory,
     description: r.description,
+    // `null` gives back the difficulty a node overrode: the Motor then applies the challenge's
+    // own. `undefined` leaves a node that never set one as it is.
     difficulty: supportsChallengeConfig(nodeType)
-      ? (r.difficulty ?? current.difficulty)
+      ? r.difficulty === null
+        ? undefined
+        : (r.difficulty ?? current.difficulty)
       : current.difficulty,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     resourceType: current.resourceType,

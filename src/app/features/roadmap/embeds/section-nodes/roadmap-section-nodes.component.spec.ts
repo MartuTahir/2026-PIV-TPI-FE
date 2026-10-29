@@ -76,6 +76,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     return fixture;
   }
 
+  /** Opens the challenge picker of the node dialog: the list lives behind «Cambiar desafío». */
+  function openChallengePicker(): void {
+    const change = spanishI18n().t('entityEditor.challengePicker.change');
+    const hosts = document.querySelectorAll('.roadmap-node-dialogs');
+    const host = hosts[hosts.length - 1];
+    const trigger = Array.from(host?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(
+      button => (button.textContent ?? '').includes(change),
+    );
+    trigger?.click();
+  }
+
   function buttonLabels(): string[] {
     const hosts = document.querySelectorAll('.roadmap-node-dialogs');
     const host = hosts[hosts.length - 1];
@@ -2024,6 +2035,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     await fixture.whenStable();
     fixture.detectChanges();
+    openChallengePicker();
+    fixture.detectChanges();
 
     expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(true);
   });
@@ -2519,6 +2532,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    openChallengePicker();
     fixture.detectChanges();
 
     expect(document.body.textContent).toContain('Desafío de otra cátedra');

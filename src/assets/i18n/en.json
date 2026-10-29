@@ -20625,6 +20625,116 @@
     "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
     "scopeTitle": "Scope of these changes",
     "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
+    "xp": "{{ xp }} XP",
+    "minutesPerAttempt": "Minutes per attempt.",
+    "header": {
+      "breadcrumbRoot": "Roadmap editor",
+      "breadcrumbNode": "Challenge node",
+      "nodeBadge": "Challenge node",
+      "unsavedBadge": "Unsaved changes"
+    },
+    "overrides": {
+      "originLabel": "Where the value comes from",
+      "own": "This node only",
+      "inherit": "Inherit again",
+      "ownChip": "This node only",
+      "inheritChip": "Inherited",
+      "ownCountOne": "{{ count }} group uses this node's own values.",
+      "ownCountMany": "{{ count }} groups use this node's own values.",
+      "ownCountNone": "The challenge defines every value.",
+      "inheritAll": "Inherit everything again",
+      "inheritedValue": "Value inherited from the challenge",
+      "inheritedNone": "The challenge sets no value here: the Motor decides.",
+      "noTimeLimit": "No time limit",
+      "inheritedMinutes": "{{ minutes }} min · set by the challenge",
+      "ownMinutes": "{{ minutes }} min · this node only",
+      "unlimitedRetries": "Unlimited attempts",
+      "inheritedRetries": "{{ retries }} attempts · set by the challenge",
+      "ownRetries": "{{ retries }} attempts · this node only",
+      "inheritedDifficulty": "{{ value }} · {{ xp }} XP · set by the challenge",
+      "ownDifficulty": "{{ value }} · {{ xp }} XP · this node only",
+      "livesSummary": "Consumes a life: {{ consume }} · Recovery: {{ recovery }}",
+      "aiInherited": "Inherited from the challenge",
+      "aiOwn": "This node only · {{ roles }}",
+      "aiOwnEmpty": "This node only · no assistant chosen",
+      "itemsInherited": "No restriction · every item",
+      "itemsOwn": "{{ count }} of {{ total }} allowed",
+      "groups": {
+        "timeLimit": "Time to solve",
+        "retries": "Availability and attempts",
+        "difficulty": "Difficulty and experience",
+        "lives": "Lives",
+        "ai": "Artificial intelligence",
+        "items": "Items allowed in the challenge"
+      }
+    },
+    "ai": {
+      "rolesLabel": "Assistants this node may use",
+      "roles": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Guides the student during the attempt and answers their questions."
+        },
+        "CORRECTOR": {
+          "label": "Corrector",
+          "description": "Grades the submission and drafts feedback when the student finishes."
+        }
+      },
+      "rolesPending": "The Motor does not store which assistants each node uses yet: the choice is sent once it does."
+    },
+    "prerequisites": {
+      "heading": "Prerequisites to unlock",
+      "selectedCount": "{{ count }} selected",
+      "chooseHeading": "Choose prerequisites",
+      "search": "Search a node, unit or subsection",
+      "searchPlaceholder": "Node, unit or subsection name…",
+      "unitFilter": "Source unit",
+      "kindFilter": "Element type",
+      "allUnits": "Every unit",
+      "allKinds": "Every type",
+      "kinds": {
+        "unit": "Unit",
+        "subsection": "Subsection",
+        "node": "Node"
+      },
+      "noMatches": "No element matches the search or the filters.",
+      "clearFilters": "Clear filters",
+      "summaryHeading": "The student has to complete",
+      "summaryNone": "No prerequisites · 0 selected",
+      "summaryOne": "{{ count }} element selected",
+      "summaryMany": "{{ count }} elements selected",
+      "appliesNotice": "The prerequisite unlocks this node; the rest of the unit does not change."
+    },
+    "challengePicker": {
+      "confirmed": "Challenge confirmed on this node",
+      "keptUntilConfirm": "Kept until you confirm",
+      "createNew": "Create new challenge",
+      "fullList": "Full list",
+      "fullListCountOne": "{{ count }} challenge",
+      "fullListCountMany": "{{ count }} challenges",
+      "currentTag": "Current",
+      "pendingTag": "Pending",
+      "searchPlaceholder": "Search by challenge name",
+      "cancelSelection": "Cancel selection",
+      "confirmSelection": "Confirm selection",
+      "selectionNotice": "The selection does not change until you confirm it.",
+      "change": "Change challenge",
+      "editOriginal": "Edit original challenge",
+      "confirmedShort": "Confirmed",
+      "typeLabel": "Practical",
+      "noChallengeYet": "This node has no challenge yet."
+    },
+    "nodeOptions": {
+      "heading": "Node options",
+      "summaryAvailable": "Available",
+      "summaryUnavailable": "Unavailable",
+      "summaryMandatory": "Mandatory",
+      "summaryOptional": "Optional",
+      "summaryExam": "Exam",
+      "examLabel": "This is an exam",
+      "examHint": "An exam is taken once per attempt and needs a time limit. It keeps the chosen challenge."
+    },
+    "appliesNotice": "Changes apply to this node only.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -20717,7 +20827,9 @@
     "livesPolicy": "Lives policy",
     "lives": {
       "consume": "Consume a life",
-      "recovery": "Life recovery"
+      "recovery": "Life recovery",
+      "yes": "Yes",
+      "no": "No"
     },
     "livesHint": "Consume a life: every attempt spends one of the student's lives. Life recovery: the challenge gives lives back instead of spending them.",
     "usesAi": "Uses AI",

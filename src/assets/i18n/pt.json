@@ -20612,6 +20612,116 @@
     "moveRejected": "Não é possível mover o nó: {{ reason }}."
   },
   "entityEditor": {
+    "xp": "{{ xp }} XP",
+    "minutesPerAttempt": "Minutos por tentativa.",
+    "header": {
+      "breadcrumbRoot": "Editor de percurso",
+      "breadcrumbNode": "Nó de desafio",
+      "nodeBadge": "Nó de desafio",
+      "unsavedBadge": "Alterações não salvas"
+    },
+    "overrides": {
+      "originLabel": "Origem do valor",
+      "own": "Somente este nó",
+      "inherit": "Herdar novamente",
+      "ownChip": "Somente este nó",
+      "inheritChip": "Herdado",
+      "ownCountOne": "{{ count }} grupo usa valores próprios deste nó.",
+      "ownCountMany": "{{ count }} grupos usam valores próprios deste nó.",
+      "ownCountNone": "O desafio define todos os valores.",
+      "inheritAll": "Herdar tudo novamente",
+      "inheritedValue": "Valor herdado do desafio",
+      "inheritedNone": "O desafio não define este valor: o Motor decide.",
+      "noTimeLimit": "Sem limite de tempo",
+      "inheritedMinutes": "{{ minutes }} min · definido pelo desafio",
+      "ownMinutes": "{{ minutes }} min · somente este nó",
+      "unlimitedRetries": "Tentativas ilimitadas",
+      "inheritedRetries": "{{ retries }} tentativas · definidas pelo desafio",
+      "ownRetries": "{{ retries }} tentativas · somente este nó",
+      "inheritedDifficulty": "{{ value }} · {{ xp }} XP · definido pelo desafio",
+      "ownDifficulty": "{{ value }} · {{ xp }} XP · somente este nó",
+      "livesSummary": "Consome vida: {{ consume }} · Recuperação: {{ recovery }}",
+      "aiInherited": "Herdado do desafio",
+      "aiOwn": "Somente este nó · {{ roles }}",
+      "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
+      "itemsInherited": "Sem restrição · todos os itens",
+      "itemsOwn": "{{ count }} de {{ total }} permitidos",
+      "groups": {
+        "timeLimit": "Tempo para resolver",
+        "retries": "Disponibilidade e tentativas",
+        "difficulty": "Dificuldade e experiência",
+        "lives": "Vidas",
+        "ai": "Inteligência artificial",
+        "items": "Itens permitidos no desafio"
+      }
+    },
+    "ai": {
+      "rolesLabel": "Assistentes que este nó pode usar",
+      "roles": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Acompanha o aluno durante a tentativa e responde suas dúvidas."
+        },
+        "CORRECTOR": {
+          "label": "Corretor",
+          "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
+        }
+      },
+      "rolesPending": "O Motor ainda não guarda quais assistentes cada nó usa: a escolha é enviada quando estiver disponível."
+    },
+    "prerequisites": {
+      "heading": "Pré-requisitos para desbloquear",
+      "selectedCount": "{{ count }} selecionados",
+      "chooseHeading": "Escolher pré-requisitos",
+      "search": "Buscar nó, unidade ou subseção",
+      "searchPlaceholder": "Nome do nó, unidade ou subseção…",
+      "unitFilter": "Unidade de origem",
+      "kindFilter": "Tipo de elemento",
+      "allUnits": "Todas as unidades",
+      "allKinds": "Todos os tipos",
+      "kinds": {
+        "unit": "Unidade",
+        "subsection": "Subseção",
+        "node": "Nó"
+      },
+      "noMatches": "Nenhum elemento corresponde à busca ou aos filtros.",
+      "clearFilters": "Limpar filtros",
+      "summaryHeading": "O aluno precisa completar",
+      "summaryNone": "Sem pré-requisitos · 0 selecionados",
+      "summaryOne": "{{ count }} elemento selecionado",
+      "summaryMany": "{{ count }} elementos selecionados",
+      "appliesNotice": "O pré-requisito desbloqueia este nó; o resto da unidade não muda."
+    },
+    "challengePicker": {
+      "confirmed": "Desafio confirmado neste nó",
+      "keptUntilConfirm": "Mantém-se até confirmar",
+      "createNew": "Criar novo desafio",
+      "fullList": "Lista completa",
+      "fullListCountOne": "{{ count }} desafio",
+      "fullListCountMany": "{{ count }} desafios",
+      "currentTag": "Atual",
+      "pendingTag": "Pendente",
+      "searchPlaceholder": "Buscar pelo nome do desafio",
+      "cancelSelection": "Cancelar seleção",
+      "confirmSelection": "Confirmar seleção",
+      "selectionNotice": "A seleção não muda até você confirmá-la.",
+      "change": "Trocar desafio",
+      "editOriginal": "Editar desafio original",
+      "confirmedShort": "Confirmado",
+      "typeLabel": "Prático",
+      "noChallengeYet": "Este nó ainda não tem desafio."
+    },
+    "nodeOptions": {
+      "heading": "Opções do nó",
+      "summaryAvailable": "Disponível",
+      "summaryUnavailable": "Indisponível",
+      "summaryMandatory": "Obrigatório",
+      "summaryOptional": "Opcional",
+      "summaryExam": "Exame",
+      "examLabel": "É um exame",
+      "examHint": "O exame é feito uma vez por tentativa e exige um limite de tempo. Mantém o desafio escolhido."
+    },
+    "appliesNotice": "As alterações se aplicam somente a este nó.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -20704,7 +20814,9 @@
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consumir vida",
-      "recovery": "Recuperação de vida"
+      "recovery": "Recuperação de vida",
+      "yes": "Sim",
+      "no": "Não"
     },
     "livesHint": "Consome vida: cada tentativa gasta uma vida do aluno. Recuperação de vida: o desafio devolve vidas em vez de gastá-las.",
     "usesAi": "Usa IA",
