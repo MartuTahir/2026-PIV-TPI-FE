@@ -13197,7 +13197,7 @@
       "regular": "Normal",
       "noZones": "Ainda não há zonas",
       "earned": "Obtido",
-      "locked": "O sistema preenche os critérios com o que você escreveu em cada um. Como os dados são enviados à IA e como ela responde é adicionado pelo sistema e não é mostrado.",
+      "locked": "Bloqueado",
       "badge": "Insígnia",
       "open": "Ver detalhes de {{ name }}",
       "coins": "Moedas",
