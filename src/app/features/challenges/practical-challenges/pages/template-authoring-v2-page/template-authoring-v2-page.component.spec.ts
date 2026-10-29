@@ -4107,7 +4107,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(fixture.componentInstance.calibrationCanWrite()).toBe(true);
     expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
-    expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+    expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
   });
 
   it('uses the challenge cohort when the URL carries no course', () => {
@@ -5528,7 +5528,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       // The page absorbs the failure of this read, so the interceptor must not toast it.
       const options = memberships.getMembership.mock.calls.at(-1)?.[1];
       expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
       expect(page.copilotGateReason()).toBeNull();
       expect(page.copilotEnabled()).toBe(true);
     });

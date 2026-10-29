@@ -1605,7 +1605,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readCohort(id: string): Observable<CourseCohortDetail> {
     const cached = this.cohortReads.get(id);
     if (cached) return cached;
-    const read = this.courses.getCohortById(id).pipe(
+    const read = this.courses.getCohortById(id, { quiet: true }).pipe(
       catchError((failure: unknown) => {
         this.cohortReads.delete(id);
         return throwError(() => failure);
