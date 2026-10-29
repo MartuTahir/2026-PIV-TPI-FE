@@ -7168,6 +7168,7 @@
       "openError": "Could not open the chat.",
       "institutionalLabel": "Institutional Teacher Message",
       "institutionalAria": "Institutional message sent by the teacher",
+      "broadcastLabel": "Broadcast message",
       "conversationTitle": "Conversation with the teacher",
       "loadingConversation": "Loading conversation",
       "errorTitle": "Error",

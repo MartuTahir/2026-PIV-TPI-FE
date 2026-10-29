@@ -598,6 +598,31 @@ describe('ChannelMessageItemComponent', () => {
     });
   });
 
+  describe('message delivered by a teacher broadcast', () => {
+    const notice: CourseChannelMessage = {
+      id: 'b-1',
+      text: 'Aviso para todos',
+      from: 'them',
+      authorRole: 'PROFESSOR',
+      status: 'DELIVERED',
+    };
+
+    it('draws the megaphone with a name a screen reader announces', () => {
+      const element = render({ ...notice, broadcast: true });
+
+      expect(element.querySelector('app-chat-broadcast-icon')).not.toBeNull();
+      expect(element.querySelector('.message__broadcast')?.textContent).toContain(
+        'Mensaje de difusión',
+      );
+    });
+
+    it('draws no megaphone on a message typed in the room', () => {
+      const element = render(notice);
+
+      expect(element.querySelector('app-chat-broadcast-icon')).toBeNull();
+    });
+  });
+
   describe('answer of the course @agente', () => {
     const answer: CourseChannelMessage = {
       id: 'agent-1',

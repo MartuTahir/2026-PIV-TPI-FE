@@ -33,6 +33,7 @@ import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profil
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { ChatAudioMessageComponent } from '../chat-audio-message/chat-audio-message.component';
 import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.component';
+import { ChatBroadcastIconComponent } from '../chat-broadcast-icon/chat-broadcast-icon.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
@@ -71,6 +72,8 @@ export interface CourseChannelMessage {
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** Delivered by a teacher broadcast: the bubble carries the megaphone. */
+  readonly broadcast?: boolean;
   /** True when the viewer has reported this message; shows the "En revisión" indicator. */
   readonly reported?: boolean;
   /** pending while moderation decides; cleared once the message is allowed to stand. */
@@ -112,6 +115,7 @@ export interface CourseChannelMessage {
     GenericButtonStyle,
     GenericIcon,
     GenericPopover,
+    ChatBroadcastIconComponent,
     InstitutionalMessageBadgeComponent,
     AgentSourcesComponent,
     ResolvedPersonNameComponent,
@@ -150,6 +154,12 @@ export interface CourseChannelMessage {
         }
         @if (showInstitutional()) {
           <app-institutional-message-badge />
+        }
+        @if (message().broadcast) {
+          <span class="message__broadcast" [attr.title]="'chat.teacherDirect.broadcastLabel' | t">
+            <app-chat-broadcast-icon />
+            <span class="message__sr-only">{{ 'chat.teacherDirect.broadcastLabel' | t }}</span>
+          </span>
         }
         @if (message().agent) {
           <generic-badge tone="secondary" appearance="soft" size="sm">
@@ -607,6 +617,12 @@ export interface CourseChannelMessage {
     .message--highlighted {
       outline: 3px solid var(--tpi-warning);
       outline-offset: 2px;
+    }
+
+    .message__broadcast {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-muted);
     }
 
     .message__sr-only {

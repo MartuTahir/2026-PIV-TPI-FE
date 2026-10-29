@@ -7136,6 +7136,7 @@
       "openError": "Não foi possível abrir o bate-papo.",
       "institutionalLabel": "Mensagem institucional docente",
       "institutionalAria": "Mensagem institucional enviada pelo docente",
+      "broadcastLabel": "Mensagem de difusão",
       "conversationTitle": "Conversa com o docente",
       "loadingConversation": "Carregando conversa",
       "errorTitle": "Erro",
