@@ -239,10 +239,7 @@ export class PostEditorPageComponent {
   });
 
   /** Staff see every published challenge of the cohort; a student only those he completed. */
-  private readonly isStaff = computed(() => {
-    const role = this.store.me()?.cohortRole;
-    return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
-  });
+  private readonly isStaff = computed(() => this.permissions.can('previewChallenges'));
 
   /** Published challenges of the cohort (Roadmap); 403 and 503 are shown inline, not as a toast. */
   protected readonly cohortChallenges = rxResource({

@@ -256,7 +256,7 @@ describe('PostEditorPageComponent', () => {
 
     cohortChallengesMock = { list: vi.fn().mockReturnValue(of(mockCohortChallenges)) };
 
-    permissionsMock = { can: vi.fn().mockReturnValue(true) };
+    permissionsMock = { can: vi.fn((c: string) => c !== 'previewChallenges') };
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
@@ -639,12 +639,14 @@ describe('PostEditorPageComponent', () => {
   });
 
   describe('challenge picker', () => {
-    const asStaff = (): void =>
+    const asStaff = (): void => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
       store.applyCohortData({
         me: { ...mockMe, cohortRole: 'PROFESSOR' },
         community: store.community()!,
         forums: mockForums,
       });
+    };
 
     const settled = async (): Promise<PostEditorPageComponent> => {
       const created = TestBed.createComponent(PostEditorPageComponent);
@@ -673,6 +675,23 @@ describe('PostEditorPageComponent', () => {
 
     it('lets staff pick every challenge of the cohort', async () => {
       asStaff();
+      const page = await settled();
+
+      expect(page.challengesList().map(option => option.id)).toEqual([
+        'chal-1',
+        'chal-2',
+        'chal-3',
+        CHALLENGE_UUID,
+      ]);
+    });
+
+    it('lets a global admin without a cohort role pick every challenge', async () => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: 'STUDENT' },
+        community: store.community()!,
+        forums: mockForums,
+      });
       const page = await settled();
 
       expect(page.challengesList().map(option => option.id)).toEqual([
