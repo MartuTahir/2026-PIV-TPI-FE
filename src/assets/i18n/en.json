@@ -9046,6 +9046,19 @@
         "parametersAudit": "Parameters audit"
       },
       "platformOnlyHint": "This report covers the whole platform.",
+      "dynamic": {
+        "courseHint": "The course comes from the report you generated.",
+        "readyTitle": "The report you generated is exported",
+        "missingTitle": "Generate a report first",
+        "missingBody": "This export uses the report you generated in the “Dynamic builder” tab. Generate it there and come back to this tab.",
+        "summary": {
+          "metrics": "Metrics: {{ metrics }}.",
+          "grouping": "Grouped by: {{ grouping }}.",
+          "ungrouped": "Not grouped.",
+          "risk": "Risk levels: {{ levels }}.",
+          "period": "Period: from {{ from }} to {{ to }}."
+        }
+      },
       "courseRequired": "The course is required for this report.",
       "wholePlatform": "The whole platform",
       "unnamedCourse": "Unnamed course",
@@ -9079,6 +9092,7 @@
         "expired": "The download link has expired. Generate the file again."
       },
       "failedDetail": "The report export could not be completed. Please request a new download.",
+      "failedDynamicDetail": "The report export could not be completed. If it covers a lot of data, try a shorter period or a single course and request it again.",
       "toast": {
         "ready": "Your {{ format }} is ready",
         "failed": "The {{ format }} could not be generated"

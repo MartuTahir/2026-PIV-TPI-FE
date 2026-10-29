@@ -53,14 +53,21 @@
       (valueChange)="onTypeChange($event)"
     />
 
+    <!-- With a report of the builder the course is the one of that report: shown, never asked. -->
     <app-course-picker
       [label]="'admin.reportExport.fields.course' | t"
-      [allowAll]="!courseRequired()"
+      [allowAll]="!courseRequired() && !definitionMissing()"
       [required]="courseRequired()"
-      [disabled]="platformOnly()"
-      [hint]="platformOnly() ? ('admin.reportExport.platformOnlyHint' | t) : ''"
+      [disabled]="platformOnly() || definitionRequired()"
+      [hint]="
+        platformOnly()
+          ? ('admin.reportExport.platformOnlyHint' | t)
+          : definition() && definitionRequired()
+            ? ('admin.reportExport.dynamic.courseHint' | t)
+            : ''
+      "
       [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
-      [value]="platformOnly() ? '' : courseId()"
+      [value]="shownCourseId()"
       (valueChange)="onCourseChange($event)"
     />
 
@@ -81,7 +88,7 @@
         type="submit"
         variant="primary"
         size="md"
-        [disabled]="submitting()"
+        [disabled]="submitting() || definitionMissing()"
       >
         {{
           submitting()
@@ -91,6 +98,29 @@
       </generic-button>
     </div>
   </form>
+
+  <!-- Under the form, so choosing the report does not push the fields down. -->
+  @if (definitionRequired()) {
+    <div class="dynamic-note">
+      @if (definition()) {
+        <generic-callout
+          tone="info"
+          density="compact"
+          [title]="'admin.reportExport.dynamic.readyTitle' | t"
+        >
+          <p>{{ definitionSummary() }}</p>
+        </generic-callout>
+      } @else {
+        <generic-callout
+          tone="warning"
+          density="compact"
+          [title]="'admin.reportExport.dynamic.missingTitle' | t"
+        >
+          <p>{{ 'admin.reportExport.dynamic.missingBody' | t }}</p>
+        </generic-callout>
+      }
+    </div>
+  }
 
   @if (error(); as message) {
     <generic-callout tone="danger" density="compact" [title]="'admin.reportExport.error.title' | t">
@@ -115,7 +145,7 @@
             <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
             @if (job.status === 'FAILED') {
               <small class="job-detail job-error">
-                {{ 'admin.reportExport.failedDetail' | t }}
+                {{ failureDetail(job) }}
               </small>
             } @else {
               <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>

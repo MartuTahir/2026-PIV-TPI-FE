@@ -9046,6 +9046,19 @@
         "parametersAudit": "Auditoría de parámetros"
       },
       "platformOnlyHint": "Este reporte abarca toda la plataforma.",
+      "dynamic": {
+        "courseHint": "El curso sale del reporte que generaste.",
+        "readyTitle": "Se exporta el reporte que generaste",
+        "missingTitle": "Primero generá un reporte",
+        "missingBody": "Este export usa el reporte que generaste en la pestaña “Constructor dinámico”. Generalo ahí y volvé a esta pestaña.",
+        "summary": {
+          "metrics": "Métricas: {{ metrics }}.",
+          "grouping": "Agrupado por: {{ grouping }}.",
+          "ungrouped": "Sin agrupar.",
+          "risk": "Niveles de riesgo: {{ levels }}.",
+          "period": "Período: del {{ from }} al {{ to }}."
+        }
+      },
       "courseRequired": "El curso es obligatorio para este reporte.",
       "wholePlatform": "Toda la plataforma",
       "unnamedCourse": "Curso sin nombre",
@@ -9079,6 +9092,7 @@
         "expired": "El enlace de descarga venció. Volvé a generar el archivo."
       },
       "failedDetail": "La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.",
+      "failedDynamicDetail": "La exportación del reporte no pudo completarse. Si abarca muchos datos, probá con un período más corto o con un solo curso y pedila de nuevo.",
       "toast": {
         "ready": "Tu {{ format }} está listo",
         "failed": "No se pudo generar el {{ format }}"

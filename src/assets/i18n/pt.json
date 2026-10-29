@@ -9018,6 +9018,19 @@
         "parametersAudit": "Auditoria de parâmetros"
       },
       "platformOnlyHint": "Este relatório abrange toda a plataforma.",
+      "dynamic": {
+        "courseHint": "O curso vem do relatório que você gerou.",
+        "readyTitle": "O relatório que você gerou será exportado",
+        "missingTitle": "Gere um relatório primeiro",
+        "missingBody": "Esta exportação usa o relatório que você gerou na aba “Construtor dinâmico”. Gere-o lá e volte para esta aba.",
+        "summary": {
+          "metrics": "Métricas: {{ metrics }}.",
+          "grouping": "Agrupado por: {{ grouping }}.",
+          "ungrouped": "Sem agrupamento.",
+          "risk": "Níveis de risco: {{ levels }}.",
+          "period": "Período: de {{ from }} a {{ to }}."
+        }
+      },
       "courseRequired": "O curso é obrigatório para este relatório.",
       "wholePlatform": "Toda a plataforma",
       "unnamedCourse": "Curso sem nome",
@@ -9051,6 +9064,7 @@
         "expired": "O link de download expirou. Gere o arquivo de novo."
       },
       "failedDetail": "A exportação do relatório não pôde ser concluída. Solicite um novo download.",
+      "failedDynamicDetail": "A exportação do relatório não pôde ser concluída. Se ele abrange muitos dados, tente um período mais curto ou um único curso e solicite de novo.",
       "toast": {
         "ready": "Seu {{ format }} está pronto",
         "failed": "Não foi possível gerar {{ format }}"
