@@ -300,6 +300,24 @@ export class LearningMapCanvasComponent {
   >(() => ({ allowed: true, reason: '' }));
   readonly connectRequested = output<LearningMapConnectionRequest>();
   readonly createRequested = output<LearningMapCreateRequest>();
+  readonly moveRequested = output<{ nodeId: string; targetSectionId: string }>();
+  readonly reorderRequested = output<{ nodeId: string; targetIndex: number }>();
+  readonly validateMove = input<
+    (nodeId: string, sectionId: string) => LearningMapConnectionValidation
+  >(() => ({ allowed: true, reason: '' }));
+  protected readonly nodeMove = signal<{
+    nodeId: string;
+    sectionId: string;
+    pointerId: number;
+    x: number;
+    y: number;
+    moved: boolean;
+    targetSectionId: string | null;
+    targetIndex: number;
+    reason: string;
+    valid: boolean;
+  } | null>(null);
+  private suppressNodeClick = false;
   readonly initiallyCollapsed = input<readonly string[]>([]);
   readonly collapseChanged = output<readonly string[]>();
   protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
@@ -922,6 +940,10 @@ export class LearningMapCanvasComponent {
    * cancels instead.
    */
   protected activate(node: LearningMapNode): void {
+    if (this.suppressNodeClick) {
+      this.suppressNodeClick = false;
+      return;
+    }
     if (!this.connectMode()) {
       this.selectNode.emit(node.id);
       return;
@@ -1539,7 +1561,55 @@ export class LearningMapCanvasComponent {
    * A cancelled pointer (system gesture, lost window) ends a relation drag without creating it;
    * any other cancelled pointer ends a pan like a release.
    */
+  protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
+    if (event.button !== 0 || this.connectMode() || this.relationDrag()) return;
+    this.nodeMove.set({
+      nodeId,
+      sectionId,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      targetSectionId: null,
+      targetIndex: -1,
+      reason: '',
+      valid: false,
+    });
+    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+  }
+
+  private updateNodeMove(event: PointerEvent): void {
+    const drag = this.nodeMove();
+    if (drag?.pointerId !== event.pointerId) return;
+    const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 8;
+    const point = this.toWorld(event.clientX, event.clientY);
+    const targetSectionId = moved ? (this.sectionAt(point)?.id ?? null) : null;
+    const targetNodeId = this.nodeAt(point);
+    const targetUnit = this.units().find(unit => unit.id === targetSectionId);
+    const nodes = targetUnit?.nodes.filter(node => node.id !== drag.nodeId) ?? [];
+    const index = nodes.findIndex(node => node.id === targetNodeId);
+    const rect = targetNodeId ? this.layout().nodes.get(targetNodeId) : null;
+    const targetIndex =
+      index < 0 ? nodes.length : index + (rect && point.x > rect.x + rect.width / 2 ? 1 : 0);
+    const validation =
+      targetSectionId && targetSectionId !== drag.sectionId
+        ? this.validateMove()(drag.nodeId, targetSectionId)
+        : { allowed: !!targetSectionId, reason: '' };
+    this.nodeMove.set({
+      ...drag,
+      moved,
+      targetSectionId,
+      targetIndex,
+      reason: validation.reason,
+      valid: validation.allowed,
+    });
+  }
+
   protected onPointerCancel(event: PointerEvent): void {
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.nodeMove.set(null);
+      return;
+    }
     if (this.relationDrag()?.pointerId === event.pointerId) {
       this.cancelRelationDrag();
       return;
@@ -1572,6 +1642,10 @@ export class LearningMapCanvasComponent {
    * distance from where it went down. Other pointers are ignored.
    */
   protected onPointerMove(event: PointerEvent): void {
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.updateNodeMove(event);
+      return;
+    }
     if (this.relationDrag()) {
       if (this.relationDrag()?.pointerId !== event.pointerId) return;
       this.updateRelationDrag(event.clientX, event.clientY);
@@ -1587,6 +1661,24 @@ export class LearningMapCanvasComponent {
 
   /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.updateNodeMove(event);
+      const drag = this.nodeMove();
+      this.nodeMove.set(null);
+      if (drag?.moved) {
+        this.suppressNodeClick = true;
+        setTimeout(() => {
+          this.suppressNodeClick = false;
+        }, 0);
+        if (drag.valid && drag.targetSectionId) {
+          if (drag.targetSectionId === drag.sectionId)
+            this.reorderRequested.emit({ nodeId: drag.nodeId, targetIndex: drag.targetIndex });
+          else
+            this.moveRequested.emit({ nodeId: drag.nodeId, targetSectionId: drag.targetSectionId });
+        } else if (drag.reason) this.announcement.set(drag.reason);
+      }
+      return;
+    }
     if (this.relationDrag()?.pointerId === event.pointerId) {
       this.updateRelationDrag(event.clientX, event.clientY);
       this.finishRelationDrag();

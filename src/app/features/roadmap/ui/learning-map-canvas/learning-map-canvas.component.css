@@ -635,3 +635,21 @@
   stroke: var(--tpi-primary);
   stroke-width: 4;
 }
+
+.region.is-move-target {
+  outline: 3px dashed var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.region.is-move-invalid {
+  outline-color: var(--tpi-danger);
+}
+
+.move-feedback {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+}

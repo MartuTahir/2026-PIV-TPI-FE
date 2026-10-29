@@ -54,6 +54,9 @@
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerCancel($event)"
   >
+    @if (nodeMove()?.moved && nodeMove()?.reason) {
+      <p class="move-feedback" role="status">{{ nodeMove()?.reason }}</p>
+    }
     <div
       class="world"
       [style.width.px]="layout().width"
@@ -68,6 +71,8 @@
           [class.is-empty]="isEmptyRegion(unit)"
           [class.is-dimmed]="regionDimmed(unit)"
           [class.is-selected]="selectedUnitId() === unit.id"
+          [class.is-move-target]="nodeMove()?.targetSectionId === unit.id"
+          [class.is-move-invalid]="nodeMove()?.targetSectionId === unit.id && !nodeMove()?.valid"
           [class.is-edge-end]="isEdgeEndpoint(unit.id)"
           [style.left.px]="regionRect(unit.id).x"
           [style.top.px]="regionRect(unit.id).y"
@@ -223,6 +228,7 @@
                       connectMode() ? connectFrom() === node.id : selectedId() === node.id
                     "
                     [attr.aria-describedby]="'lm-desc-' + node.id"
+                    (pointerdown)="startNodeMove($event, node.id, unit.id)"
                     (click)="activate(node)"
                   >
                     <span class="card-glyph" aria-hidden="true">{{ node.glyph }}</span>

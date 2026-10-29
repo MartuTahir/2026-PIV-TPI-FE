@@ -24,6 +24,18 @@ describe('roadmapErrorMessage', () => {
     }
   });
 
+  it('explains every content eligibility rejection returned by move', () => {
+    for (const code of [
+      'ROADMAP_NODE_CONTENT_SECTION_NOT_SYNCED',
+      'ROADMAP_NODE_CONTENT_UNKNOWN',
+      'ROADMAP_NODE_CONTENT_NOT_PUBLISHED',
+    ]) {
+      expect(roadmapErrorMessage({ backendCode: code, status: 409 }, FALLBACK, i18n)).toBe(
+        i18n.t(`errors.byCode.${code}`),
+      );
+    }
+  });
+
   it('uses the shared dictionary and preserves the backend interpolation params', () => {
     const translated = new FakeI18nPort({
       'errors.byCode.ROADMAP_NODE_RETRIES_OUT_OF_RANGE': 'Maximum retries: {{ maxRetries }}',

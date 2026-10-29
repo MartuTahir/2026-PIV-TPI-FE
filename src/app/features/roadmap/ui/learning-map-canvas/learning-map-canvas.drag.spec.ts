@@ -496,3 +496,52 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
     expect(pan().x).toBe(panned);
   });
 });
+
+describe('LearningMapCanvasComponent node movement', () => {
+  it('emits a reorder when a card body is dropped on another card in its section', () => {
+    mount(['A', 'B']);
+    fixture.componentRef.setInput('connectMode', false);
+    const requests: { nodeId: string; targetIndex: number }[] = [];
+    fixture.componentInstance.reorderRequested.subscribe(request => requests.push(request));
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointerup', b.x, b.y);
+    expect(requests).toEqual([{ nodeId: 'A', targetIndex: 0 }]);
+  });
+
+  it('emits a move when a card is dropped in another section', () => {
+    mount(['A']);
+    fixture.componentRef.setInput('connectMode', false);
+    fixture.componentRef.setInput('units', [
+      { id: 'u1', name: 'U1', icon: '🌲', accent: 'success', nodes: [node('A')] },
+      { id: 'u2', name: 'U2', icon: '🌲', accent: 'success', nodes: [node('B')] },
+    ]);
+    const moved = vi.fn();
+    fixture.componentInstance.moveRequested.subscribe(moved);
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointerup', b.x, b.y);
+    expect(moved).toHaveBeenCalledWith({ nodeId: 'A', targetSectionId: 'u2' });
+  });
+
+  it('cancels a body drag without emitting a move', () => {
+    mount(['A', 'B']);
+    fixture.componentRef.setInput('connectMode', false);
+    const moved = vi.fn();
+    fixture.componentInstance.moveRequested.subscribe(moved);
+    fixture.componentInstance.reorderRequested.subscribe(moved);
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointercancel', b.x, b.y);
+    expect(moved).not.toHaveBeenCalled();
+  });
+});

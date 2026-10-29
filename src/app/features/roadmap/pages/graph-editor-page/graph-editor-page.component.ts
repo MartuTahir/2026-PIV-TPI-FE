@@ -1197,24 +1197,33 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     visit(this.store.sections(), 0);
     return result;
   });
-  readonly moveSectionPreflight = computed(() => {
-    const owner = this.owner();
-    const target = this.moveSectionTarget();
-    if (!owner || !target || owner.unitId === target)
-      return this.i18n.t('graphEditor.data.moveSection.choose');
+  readonly validateNodeMove = (
+    nodeId: string,
+    target: string,
+  ): { allowed: boolean; reason: string } => {
+    const node = this.nodesById().get(nodeId);
+    if (!node || !target || node.unitId === target)
+      return { allowed: false, reason: this.i18n.t('graphEditor.data.moveSection.choose') };
     const violations = nodeMoveViolations(
       this.store.sections(),
       this.store.connections(),
-      owner.id,
+      nodeId,
       target,
     );
-    if (violations === null) return this.i18n.t('graphEditor.save.invalid');
+    if (violations === null)
+      return { allowed: false, reason: this.i18n.t('graphEditor.save.invalid') };
     if (violations.length)
-      return this.i18n.t('graphEditor.data.moveSection.moveRejected', {
-        reason: this.reasonText(violations[0].reasons),
-      });
-    return '';
-  });
+      return {
+        allowed: false,
+        reason: this.i18n.t('graphEditor.data.moveSection.moveRejected', {
+          reason: this.reasonText(violations[0].reasons),
+        }),
+      };
+    return { allowed: true, reason: '' };
+  };
+  readonly moveSectionPreflight = computed(
+    () => this.validateNodeMove(this.owner()?.id ?? '', this.moveSectionTarget()).reason,
+  );
 
   readonly moveSectionReason = computed(
     () => this.moveSectionError() || this.moveSectionPreflight(),
@@ -1227,22 +1236,31 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   moveSelectedToSection(): void {
     const owner = this.owner();
-    if (!owner || this.moveSectionBusy() || this.moveSectionPreflight()) return;
+    if (!owner) return;
+    this.moveNodeToSection(owner.id, this.moveSectionTarget(), true);
+  }
+
+  moveNodeToSection(nodeId: string, target: string, fromSelector = false): void {
+    const validation = this.validateNodeMove(nodeId, target);
+    if (this.moveSectionBusy()) return;
+    if (!validation.allowed) {
+      this.liveAlert.set(validation.reason);
+      return;
+    }
     this.moveSectionError.set('');
     this.moveSectionBusy.set(true);
     this.announce('graphEditor.data.moveSection.saving');
     this.store.moveActivityToSection(
-      owner.id,
-      this.moveSectionTarget(),
+      nodeId,
+      target,
       () => {
         this.store.reloadConfirmed(
           () => {
             this.moveSectionBusy.set(false);
             this.announce('graphEditor.data.moveSection.saved');
-            afterNextRender(
-              () => this.graphCanvas()?.focusElement({ id: owner.id, kind: 'node' }),
-              { injector: this.injector },
-            );
+            afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
+              injector: this.injector,
+            });
           },
           () => {
             this.moveSectionBusy.set(false);
@@ -1257,7 +1275,47 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           roadmapErrorMessage(error, this.i18n.t('graphEditor.data.moveSection.failed'), this.i18n),
         );
         this.liveAlert.set(this.moveSectionError());
-        this.focusAfterRender('app-node-inspector .move-section select');
+        if (fromSelector) this.focusAfterRender('app-node-inspector .move-section select');
+        else
+          afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
+            injector: this.injector,
+          });
+      },
+    );
+  }
+
+  reorderNode(request: { nodeId: string; targetIndex: number }): void {
+    if (this.moveSectionBusy()) return;
+    const node = this.nodesById().get(request.nodeId);
+    if (!node) return;
+    const section = withSubsections(this.store.sections()).find(item => item.id === node.unitId);
+    const remaining = section?.activities.filter(item => item.id !== node.id) ?? [];
+    if (!remaining.length) return;
+    const index = Math.max(0, Math.min(request.targetIndex, remaining.length));
+    if (section?.activities.findIndex(item => item.id === node.id) === index) return;
+    const neighbor = remaining[Math.min(index, remaining.length - 1)];
+    if (!neighbor) return;
+    this.moveSectionBusy.set(true);
+    this.announce('graphEditor.data.moveSection.saving');
+    const focus = (): void => {
+      afterNextRender(() => this.graphCanvas()?.focusElement({ id: node.id, kind: 'node' }), {
+        injector: this.injector,
+      });
+    };
+    this.store.moveActivityTo(
+      node.unitId,
+      node.id,
+      neighbor.id,
+      index < remaining.length,
+      () => {
+        this.moveSectionBusy.set(false);
+        this.announce('graphEditor.data.moveSection.saved');
+        focus();
+      },
+      () => {
+        this.moveSectionBusy.set(false);
+        this.liveAlert.set(this.i18n.t('graphEditor.data.moveSection.failed'));
+        focus();
       },
     );
   }
